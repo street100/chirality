@@ -84,7 +84,7 @@ left in place and `RETIRED` with a pointer. Six are `FIXED` and stay as history.
 
 | row | what | group | kind | origin | req | state | element |
 |---|---|---|---|---|---|---|---|
-| `baseline-alignment/AL1` | repair every gate that can pass by looking at nothing. First named instance: phases 29 and 30, `tools/test/encoding.sh:77-78` and `tools/test/recording.sh:109-110`, read `CC` and never `CHIRALITY_COMPILE`, so they judge `bin/chirality-bin` under any candidate | gates | tool | new | 1 | open | `unminted` |
+| `baseline-alignment/AL1` | repair every gate that can pass by looking at nothing. First named instance: phases 29 and 30, `tools/test/encoding.sh:77-78` and `tools/test/recording.sh:109-110`, read `CC` and never `CHIRALITY_COMPILE`, so they judge `bin/chirality-bin` under any candidate ⚑ *2026-10-01: the phases 29 and 30 instance repaired at `948b64f`; `AL10`'s probe is what keeps the class from returning.* | gates | tool | new | 1 | open | `unminted` |
 | `baseline-alignment/AL2` | the `check` subcommand separates its three failure classes | gates | tool | new | 1 | open | `unminted` |
 | `baseline-alignment/AL3` | close the residue the gate repair left: what the repaired gates still cannot see | gates | tool | new | 1 | open | `unminted` |
 | `baseline-alignment/AL4` | `.profile` gains an instance, or a limit row says why it has none | kinds | decision | new | 2 | open | `unminted` |
