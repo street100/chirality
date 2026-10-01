@@ -1542,3 +1542,17 @@
 - checked:  2026-10-01
 - owner:    `checker-core/CK3` (`E102`) for the depth check; `surface-syntax/SY7` for the other bounds (`13c83be`).
 - from:     none
+
+### PRB-110 `bover` reads four bytes from its `Pix` without checking its length, so an empty `Pix` composites from past its cell
+
+- state:    OPEN
+- author:   unreviewed
+- note:     none
+- level:    element
+- about:    E200 nb-bover
+- claim:    `lib/prelude/prelude.chiral:116-117` says `Pix` carries one pixel, four bytes, and `:130` declares `(extern bover (-> Bytes Cover Pix Bytes))` with nothing in the type holding the four. `nb-bover` (`lib/lowering/tal/bytes.chiral:777-787`) takes `blen` of the destination and the mask and never of the `Pix`, then passes it to `nb-bover-go`, which reads its bytes.
+- measured: **2026-10-01.** `(bget (bover (str->bytes "AAAA") (cover (str->bytes "Z")) (pix (str->bytes ""))) 0)` over `prelude/prelude` and `ports/ports` exits 65 with no fault; the same call with `(pix (str->bytes "BBBB"))` exits 82. The empty `Pix` is accepted and a value is computed from bytes past its cell. Found by the diagnostics revisit `6afb288`, which saw exit 97 on its own inputs, and reproduced by hand.
+- evidence: re-runnable: the two programs above. `lib/lowering/tal/bytes.chiral:777-787`; `lib/prelude/prelude.chiral:107-130`. `enforcement/N20`'s census counts 34 externs and predates `bover`, the 35th.
+- checked:  2026-10-01
+- owner:    `diagnostics/L8` (`6afb288`), which takes the trap at `nb-bover` with four other routines. The census gap is `enforcement/N20`'s.
+- from:     none
