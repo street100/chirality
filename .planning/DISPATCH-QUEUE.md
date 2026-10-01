@@ -212,7 +212,7 @@ Left, each small and none blocking the design wave:
 Asked by the author the same day: what this session left rough that the waves
 need first. In order, each with what it unblocks.
 
-1. **The edits today's rulings left, R1 to R7.** Mechanical, no call. The
+1. ⚑ *Done 2026-10-01: R1 to R7 landed, with R3b opened for `CK20`'s question 3.* **The edits today's rulings left, R1 to R7.** Mechanical, no call. The
    design runs on `N25`, `CK20` and `L5` read parts that still list answered
    questions as open, so these go before any design run touches them.
 2. ⚑ *Done 2026-10-01: eleven rows in [[bug-classes]] §Classes found 2026-10-01.*
@@ -234,7 +234,7 @@ need first. In order, each with what it unblocks.
    class, `:540` and `:541` gate `N15`, `:542` gates `N16`. `:85` needs a clerical
    close. Two author-only calls the screen counted went unnamed and are
    screened again before the batch.
-4. ⚑ *Ruled 2026-10-01: `G2` is FD-65, and `G3` is ruled as recommended in [[records/author-calls]]. The decision note under `docs/decisions/` is owed before `N30` and `N25` are designed.*
+4. ⚑ *Ruled 2026-10-01: `G2` is FD-65, and `G3` is ruled as recommended in [[records/author-calls]]. The decision note under `docs/decisions/` is owed before `N30` and `N25` are designed.* ⚑ *Note written 2026-10-01: [[decisions/decision-grade-factors]] (`ae3ee66`).*
    **The grade factor set, `G2` then `G3` in `.planning/GRADE-ARCHITECTURE.md`.**
    `enforcement/N30` (`E38`) locks the factor list and `N25` gives the effect
    row; both read as provisional until the factor-set decision says whether
