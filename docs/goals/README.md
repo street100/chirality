@@ -62,6 +62,7 @@ arc's `goal` field as `UNWRITTEN`, and it is an author call.
 | [[goals/ownership-and-trust]] | deferred out of scope 2026-08-31 | [[arcs/ownership-and-trust-arc]], deferred with the track |
 | [[goals/password-manager]] | stated 2026-09-23, unbuilt: one arc opened, four conditions unopened | [[arcs/custody-executes-arc]] |
 | [[goals/chirality-machine]] | stated 2026-10-01, unbuilt: no arc names it, two conditions sit on other goals' arcs, two with one half on the ownership track's arc, eight unopened | [[arcs/enforcement-arc]] and [[arcs/independent-judgment-arc]] for conditions 1 and 2, [[arcs/ownership-and-trust-arc]] for halves of 8 and 12 |
+| [[goals/key-custody]] | stated 2026-09-30 and 2026-10-01, unbuilt: no arc names it, twelve conditions unopened, five leaning on rows of other goals' arcs | rows on [[arcs/crypto-primitives-arc]], [[arcs/native-protocol-arc]], [[arcs/memory-discipline-arc]] and [[arcs/custody-executes-arc]], and a collision with [[arcs/ownership-and-trust-arc]] `O14` |
 
 `independent-judgment` carries an arc as of 2026-09-01 and still has no element.
 `README.md` lists it under Honest limits, and
@@ -178,6 +179,45 @@ own whose instruction set is the typed assembly and which carries every rule,
 the B mark among them. The two overlap in this goal's conditions 8 and 12, and
 the overlap sits on a build-deferred track. No arc names this goal yet, so
 `ledger-lint` check V reads it as a goal with no arc until the first one opens.
+
+[[goals/key-custody]] was stated by the author 2026-09-30 and 2026-10-01 and
+is also a derivation. The author's words are A1 to A18 in
+`.planning/KEY-STALL-DISCUSSION.md:23-44`, and the goal's first section cites the
+tracked text first: `PRINCIPLES.md:184-189` promises a split value whose only
+exit is a guarded combine, with shares move-only and zeroed on drop, and
+`docs/decisions/decision-deployment-custody.md:55-66` rules per-instance custody
+on two rungs. Five standing goals sit close and none claims it.
+[[goals/password-manager]] claims one tool, tiny and straightforward, whose
+vault cannot leak, and it consumes custody without claiming the custody model.
+Two of its conditions collide with the author's rulings: condition 3 derives the
+vault key from the person's secret through `crypto-primitives/K35`, where A8
+rules out a root (`docs/goals/password-manager.md:77-83`), and condition 2 allows
+`crypto-primitives/K26`, a cipher with no tag, where L3 makes access successful
+decryption (`docs/goals/password-manager.md:71-76`). [[goals/own-web]] condition
+4 claims the crypto primitives every layer uses, and the seal, the index and the
+derivation this goal needs are rows on its arc. One of them, `K35`, is a
+single-seed hierarchy A8 refuses for a stall's keys
+(`docs/arcs/crypto-primitives-arc.md:236`). [[goals/native-stack]] condition 4
+claims a store split t of n and reconstructed only by quorum
+(`docs/goals/native-stack.md:42-45`), and this goal holds K shares on the
+person's own device so that opening waits on nobody, the shape
+`.planning/KEY-STALL-DISCUSSION.md:55` records as the reason quorum opening in
+daily use was rejected. The two share Shamir at `native-protocol/N7`.
+[[goals/chirality-machine]] claims the silicon, and its condition 12 asks that a
+sealed compartment read only through its key
+(`docs/goals/chirality-machine.md:258-268`). This goal claims the custody that
+runs on every layer up to a person-carried device and stops where the hardware
+stops, so the machine is where its top layer would end. [[goals/ownership-and-trust]]
+comes closest. Its condition 6 claims the split as one type and its condition 7
+the register root, and it holds the secure datum model. This goal claims a
+person's keys under no root, and its register root holds the first key of one
+unlock at a time (`.planning/KEY-STALL-DISCUSSION.md:236-239`), where that
+goal's condition 7 and its row `O14` hold one master secret in registers with
+every per-datum key derived from it (`docs/goals/ownership-and-trust.md:60`,
+`docs/arcs/ownership-and-trust-arc.md:67`). That collision is stated in both
+the goal's honest limits and here, and nothing on the other side is edited. No
+arc names this goal yet, so `ledger-lint` check V reads it as a goal with no
+arc until the first one opens.
 
 [[goals/ownership-and-trust]] carries an arc as of 2026-09-02 and every row in
 it is deferred. The arc holds three minted elements, `E53`, `E71` and `E72`,

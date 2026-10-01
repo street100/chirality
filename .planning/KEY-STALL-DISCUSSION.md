@@ -211,8 +211,13 @@ crossing, quarantine what failed, and rebuild it from shares where shares exist.
 
 The tree already seats this: `.planning/RUNG-2-MAP.md:19` names *"the register
 root (TRESOR-style, derive-not-store)"* as a rung-2 guarantee, and `E42` holds
-critical sections and register-root custody, at PAPER. A18 brings a bridged
-form of it forward to rung 1.
+critical sections and register-root custody. ⚑ Corrected 2026-10-01 by the
+key-custody `goal-open` run: this read "at PAPER", which is `E42`'s
+reference-class column. `docs/elements/catalog.md:172` files `E42` built, its
+supervisor reached only from fixtures, and `docs/definitions/status-ledger.md:210`
+holds register-root custody at DESIGNED. A18 brings a bridged form of it forward
+to rung 1, against `docs/definitions/trust-boundary.md:127-129`, which says rung 1
+has no register custody.
 
 **One spec, two implementations.** This follows the global rule that
 modularity is conformance. It keeps the C piece from being a stand-in for
