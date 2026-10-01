@@ -11,6 +11,9 @@ updated: 2026-10-01
 - goals: [[goals/readable-surface]], condition 4: "**Regularity holds at the
   surface.** One shape, one meaning. Observed on the three current instances:
   file kinds, syntax and the error vocabulary."
+  ⚑ 2026-10-01: and [[goals/enforcement]], condition 1, for the eight source
+  classes at `docs/definitions/bug-classes.md:429-436`, whose `owner` cells name
+  this arc. Requirements 6 and 7 carry them.
 - reserved element block: **none**. One row carries `E49`, minted long before
   this file, and the other three carry arc-local ids per
   [[decisions/decision-work-ids]] spelling the letters `SY`, for surface syntax:
@@ -110,7 +113,8 @@ one thing the design stage may not do, so the ruling comes before the parser.
 
 ## REQUIREMENTS
 
-Five, each with the observation beside it, measured 2026-09-14.
+Seven, each with the observation beside it. One to five measured 2026-09-14,
+six and seven added 2026-10-01.
 
 1. **Stage 4 is ruled before a grammar is written.** Observed as a file under
    `docs/decisions/` naming the choice, the s-expr surface graduated or a second
@@ -119,6 +123,12 @@ Five, each with the observation beside it, measured 2026-09-14.
    (`docs/modules/modules-core.md:77`) as constraints on it. Today no such file
    exists and `docs/elements/catalog.md:179` states the live position as
    *"scaffold s-expr surface only"*.
+   ⚑ 2026-10-01: ruled in [[records/author-calls]], the stage-4 fork row
+   (`records/author-calls.md:543`). Both arms: raw s-expressions stay, and a
+   simpler coder surface is added over the same core that translates to raw and
+   back. The observation stands as written, since the note under
+   `docs/decisions/` is still absent; it now restates the reservations and the
+   losslessness law as constraints on the coder surface.
 
 2. **Every form the recognizer admits has one tracked row, and a form added
    without one fails.** Observed as a table whose row count equals the head
@@ -131,6 +141,11 @@ Five, each with the observation beside it, measured 2026-09-14.
    under `lib/` and `prog/` through both front-ends and fails on any difference
    in the resulting `Sig`. Today `bin/chirality` has four verbs
    (`bin/chirality:211-214`) and none of them loads a file twice.
+   ⚑ 2026-10-01: the `SY1` ruling adds the translation. Observed also as each
+   file read through the coder surface, shown as raw and read back, giving the
+   same tree, the round trip `read (show v) = v` that
+   `.planning/FILE-KIND-STRUCTURES.md` §The frame states for every kind, in both
+   directions. Raw is the golden side for good: the ruling keeps it.
 
 4. **The two reserved slots survive whatever the grammar becomes.** Observed as
    fixtures: a `(0 A (type 0))`, a `(1 x Ty)`, a `(w p Ty)` and a `=>` arrow
@@ -142,32 +157,63 @@ Five, each with the observation beside it, measured 2026-09-14.
    surface.** Observed by grep. Today three do, `docs/elements/catalog.md:179`,
    `records/conformance-map.md:178` and `lib/surface/sexp.chiral:4`, and the
    last names `sexp.py`, which `find` no longer returns.
+   ⚑ 2026-10-01: under the `SY1` ruling all three are wrong. The s-expression
+   surface is raw and stays, so it is a scaffold for nothing; the repair names
+   it raw.
+
+6. ⚑ **Added 2026-10-01. The raw reader meets the reader rules the findings
+   support.** The rules are the eleven of `.planning/SYNTAX-REWORK.md:213-267`,
+   each backed by FD-66 to FD-70 in [[records/findings]]. Observed as a refusal
+   fixture per rule under a registered phase. Today none exists, and three
+   probes accept what a rule refuses: bidi, invisible and confusable characters
+   (PRB-102), an integer literal past `I64` that wraps (PRB-108), and nesting of
+   5,000 that kills the compiler unrefused (PRB-109).
+
+7. ⚑ **Added 2026-10-01. Each source class is shown absent by a refusal
+   test.** The eight source rows of `docs/definitions/bug-classes.md:429-436`,
+   whose `owner` cells name this arc, under [[goals/enforcement]] condition 1.
+   Observed as one fixture per class that a registered phase runs and that goes
+   red when the class is reachable. Today no phase holds one, and three of the
+   eight read `N`, by construction with no gate.
 
 ## Roster
 
-Four rows. One carries `E49`, minted long before this file and homed by no
-roster until now; three are connective and carry arc-local ids. Ids spell `SY`.
-**This arc mints nothing and allocates no number.**
+Twelve rows. One carries `E49`, minted long before this file and homed by no
+roster until then; eleven carry arc-local ids. Ids spell `SY`.
+**This arc mints nothing and allocates no number.** ⚑ 2026-10-01: four rows
+became twelve. `SY5` to `SY12` opened on the `SY1` ruling, FD-66 to FD-70, the
+source classes at `docs/definitions/bug-classes.md:429-436` and PRB-102,
+PRB-103, PRB-104 and PRB-108; `SY1` to `SY4` were rescoped in place.
 
 | row | what | group | kind | origin | req | state | element |
 |---|---|---|---|---|---|---|---|
-| `surface-syntax/SY1` | the stage-4 fork ruled and written down: the s-expr surface graduated with its two reservations honored, or a second notation over the same core, with the reservations and the losslessness law restated as constraints on whichever arm wins. The ruling also settles the three stale claims of G5, which are wrong under one arm and true-until-retired under the other. **Blocking condition**: `E38`'s binder shape and `E39`'s effect row. `docs/definitions/syntax-evolution.md:86-88` states that deciding stage-4 syntax first re-occupies the reserved slot, and both elements are `design` and held by no roster | G1, G5 | decision | new | 1, 5 | open | `unminted` |
-| `surface-syntax/SY2` | the form inventory: every head `lib/surface/parse.chiral` admits, its corpus exemplar at `file:line`, and its kernel elaboration, in one table an instrument checks against the recognizer. The forms exist and the table does not, and the archived design names this the buildable-now artifact. **Blocking condition**: none measured. Nothing external gates this row | G2 | tool | bind | 2 | open | `unminted` |
-| `surface-syntax/SY3` | real surface syntax, stage 4: the concrete syntax and the front-end that reads it, producing the same `Surf` that `lib/surface/surface.chiral` already elaborates, so nothing below `elab`'s outputs moves. The kernel term language, the toplevel vocabulary, the binder quantities and the effect bit are the invariant set it may not shrink. **Blocking condition**: `SY1`, because the grammar is the thing that ruling picks | G3 | primitive | new | 3, 4 | open | `E49` |
-| `surface-syntax/SY4` | the judge: one file loaded through both front-ends, the two `Sig`s diffed over globals, types and profiles, run over the 198 `.chiral` files as a registered phase, with the s-expr side golden until the author retires it. Both halves it joins are built, the loader's `Sig` threading at `lib/surface/parse.chiral:1276-1310` and the corpus itself. **Blocking condition**: none for the harness. Its second front-end is `SY3`, and until that lands the harness runs one surface against itself, which is what makes it the acceptance test | G4 | law | connect | 3, 4 | open | `unminted` |
+| `surface-syntax/SY1` | the stage-4 fork, ⚑ **ruled 2026-10-01** (`records/author-calls.md:543`): both arms. Raw s-expressions stay, and a simpler coder surface is added over the same core that translates to raw and back. What the row still owes is forced by the ruling, so it builds direct with no design: the note under `docs/decisions/` naming the arm and restating the two reservations (`docs/definitions/syntax-evolution.md:40`, `:60`) and the losslessness law (`docs/modules/modules-core.md:77`) as constraints on the coder surface, and G5's three claims repaired to call the s-expression surface raw. The state reads `direct` once both land. **Left open by the author's *"maybe"***: whether raw is named a kind of its own, which is the kind map's question and [[arcs/file-types-arc]]'s (queue `SR8`). **Blocking condition**: none. The gate on `E38`'s binder and `E39`'s row moved to `SY3`, since choosing the arm writes no grammar | G1, G5 | decision | new | 1, 5 | open | `unminted` |
+| `surface-syntax/SY2` | the form inventory: every head `lib/surface/parse.chiral` admits, its corpus exemplar at `file:line`, and its kernel elaboration, in one table an instrument checks against the recognizer. The forms exist and the table does not, and the archived design names this the buildable-now artifact. ⚑ 2026-10-01: the draft exists. `.planning/FORM-INVENTORY.md`, queue row `SR7`, measured over 407 files with 304 refusal probes, is the draft this row's design adopts. **Blocking condition**: none measured. Nothing external gates this row | G2 | tool | bind | 2 | open | `unminted` |
+| `surface-syntax/SY3` | the coder surface, stage 4, re-read under the `SY1` ruling: a simpler notation over the same core, the view the 2026-10-01 kind map gives `.prog` (`.planning/FILE-KIND-STRUCTURES.md:425-439`), and the front-end that reads it, producing the same `Surf` that `lib/surface/surface.chiral` already elaborates, so nothing below `elab`'s outputs moves. It translates to raw and back. The kernel term language, the toplevel vocabulary, the binder quantities and the effect seat are the invariant set it may not shrink. Rule 10 of `.planning/SYNTAX-REWORK.md:254-256` and three source classes bind it: it maps one to one onto the tree; it carries no precedence table and requires grouping where operators mix (`docs/definitions/bug-classes.md:431`); binding stays a form of its own and an arm never falls through (`:430`, `:432`); its grammar meets `SY5`'s rule; and no tracked file claims it reads easier until a measurement in PLIERS's or Stefik's placebo design says so (FD-69). **Blocking condition**: `E38`'s binder shape (`enforcement/N30`, `open`) and `E39`'s effect row (`enforcement/N25`, `designed`), moved here from `SY1`. The slots also wait on the author's review of `.planning/FORM-INVENTORY.md` and of the required fields per kind of program (`.planning/SYNTAX-REWORK.md:354-380`), a shape that is unruled and holds no register row | G3 | primitive | new | 3, 4 | open | `E49` |
+| `surface-syntax/SY4` | the judge: one file loaded through both front-ends, the two `Sig`s diffed over globals, types and profiles, run over the 198 `.chiral` files as a registered phase. ⚑ 2026-10-01: and each file taken through the coder surface to raw and back, and from raw to the coder surface and back, to the same tree. Raw is the golden side and the `SY1` ruling keeps it, so nothing retires it. Both halves it joins are built, the loader's `Sig` threading at `lib/surface/parse.chiral:1276-1310` and the corpus itself. **Blocking condition**: none for the harness. Its second front-end is `SY3`, and until that lands the harness runs raw against itself, which is what makes it the acceptance test | G4 | law | connect | 3, 4 | open | `unminted` |
+| `surface-syntax/SY5` | the raw datum grammar stated and checked. Rule 2: deterministic and LL(1), every disambiguation in a production, no precedence declaration, no ordered choice, no rule resolved in prose, no feedback from bindings, checked by a tool (FD-67, FD-70). Rule 3: the whole file recognized before the loader reads a form, which is then handed a type that cannot hold an unread form (FD-67). Today the grammar is the code: `lib/surface/sexp.chiral` splits atoms on trivia and four delimiters at `:74-78` and no file states the grammar. `read-all-forms` (`:286`) recognizes a whole file first and is reached by nothing; `checker-core/CK3` holds reaching it. The coder surface's grammar in `SY3` meets the same rule. **Trigger**: `.planning/SYNTAX-REWORK.md:222-227`. **Blocking condition**: none measured | G6 | law | new | 6 | open | `unminted` |
+| `surface-syntax/SY6` | one spelling per datum, refused rather than repaired. Rule 4 and the class *a literal that silently becomes another value* (`docs/definitions/bug-classes.md:436`). An integer literal past the `I64` range is refused: `digits->i64` folds with no bound under a comment claiming the range was checked (`lib/surface/sexp.chiral:128-133`), and `99999999999999999999999` reads as `200376420520689663` (PRB-108). Numbers carry an explicit radix prefix and a leading `0` before a digit is refused; today `is-i64-lit` (`:118-124`) admits `007`. An unknown string escape is refused; today `esc-char` maps any `\X` to the byte `X` (`:179-186`), so one string has two spellings. **Trigger**: `.planning/SYNTAX-REWORK.md:228-230`, FD-66, FD-67, FD-70. **Blocking condition**: none measured | G6 | law | new | 6, 7 | open | `unminted` |
+| `surface-syntax/SY7` | the reader's bounds. Rule 5 and the class *a reader exhausted by nesting or size* (`docs/definitions/bug-classes.md:435`): token length, file size and any expansion bounded, each refusal naming the bound, and untrusted symbols kept out of any global intern table. The depth check itself is `checker-core/CK3`'s, `E102`, `building`: `MAX-DEPTH` is `200` at `lib/surface/sexp.chiral:44` and read by nothing, and nesting of 5,000 is OOM-killed with no refusal (PRB-109). This row owns the other bounds, their values, and the one refusal shape all four share. Which bounds and what values are a measurement the sources leave open (`.planning/SYNTAX-REWORK.md:261-266`). **Trigger**: `.planning/SYNTAX-REWORK.md:231-233`, FD-66, FD-67. **Blocking condition**: none measured. The refusal shape meets `CK3`'s depth check, and the design states the seam | G6 | law | new | 6, 7 | open | `unminted` |
+| `surface-syntax/SY8` | the reader's text policy. Rule 6 and the class *look-alike, bidirectional or invisible characters in source* (`docs/definitions/bug-classes.md:433`): a declared Unicode version and the UAX #31 requirements met, XID identifiers under NFC, the twelve `Bidi_Control` code points and invisible characters kept out of source, confusables caught by skeleton, and every line terminator handled. Today the reader is 8-bit clean (`lib/surface/sexp.chiral:74-78`); a U+202E comment, a U+202E string and a Cyrillic `а` in a def name all compile and run (PRB-102), and `lib/protocol/utf8.chiral` sits off the reader's path. **The shape is unruled.** FD-68 gives a list of refusals; the author's turn of 2026-10-01 asks for typed, extendible text instead, a profile per position whose constructors cannot build the abused value (`.planning/SYNTAX-REWORK.md:286-353`). The session's reading of that turn is unruled, holds no register row, and wants PRECIS (RFC 8264) and IDNA2008 checked first. **Blocking condition**: that author call. The design names both shapes and takes neither | G6 | law | new | 6, 7 | open | `unminted` |
+| `surface-syntax/SY9` | source equals its canonical print. Rule 7 and the class *a block whose extent the reader cannot see* (`docs/definitions/bug-classes.md:429`): one printer driven by the datum tree, reader and printer proved inverse in the shape of HOL4's `parse_print`, indentation that disagrees with the parentheses refused, and no rule reading columns that depend on tab width. Today `lib/surface/pretty.chiral` prints `Term`, and a grep over `lib/`, `prog/` and `tools/` finds no function printing a whole `Sexp`; `paren-audit` checks balance only. The term-level law `parse(source(t)) == t` stays `E146`'s in [[arcs/file-types-arc]] (§What this arc does not take); this row is the datum level of raw. **Trigger**: `.planning/SYNTAX-REWORK.md:245-248`, FD-66, FD-69, FD-70. **Blocking condition**: none measured | G6 | law | new | 6, 7 | open | `unminted` |
+| `surface-syntax/SY10` | a lossless syntax tree with an exact offset in the writer's file on every node. Rule 8. A three-line file missing one paren reports `unclosed ( at 591:48`, a line of the blob the resolver builds from the file and its imports (PRB-103), and the four `Sexp` formers at `lib/surface/sexp.chiral:12-16` carry no position and drop comments. The coder surface's round trip in `SY4` needs the same tree to keep comments. The seam with `checker-core/CK2`, `E101`, which owns `p-err`'s position in the recognizer, is stated in the design. **Trigger**: `.planning/SYNTAX-REWORK.md:249-250`, FD-70. **Blocking condition**: none measured | G6 | primitive | new | 6 | open | `unminted` |
+| `surface-syntax/SY11` | the reader's error states enumerated, each with a message listing what was expected, as Menhir and CompCert do, and known paren misuse refused by name. Rule 9, the reader half of PRB-104. Today the reader has five refusal texts (`lib/surface/sexp.chiral:194`, `:205`, `:220`, `:228`, `:240`), two of them naming no position, and `paren-fix` (`:290-315`) repairs one paren too many or too few and is reached by nothing. The def-level half of PRB-104 is `errors-as-values/EV15` and [[arcs/diagnostics-arc]]'s. **Trigger**: `.planning/SYNTAX-REWORK.md:251-253`, FD-69, FD-70. **Blocking condition**: none measured. It reads `SY5`'s grammar for the state list | G6 | law | new | 6 | open | `unminted` |
+| `surface-syntax/SY12` | a refusal test per source class, under a registered phase. Rule 11: no source measures a class disappearing (FD-66), so absence is shown class by class. Eight fixtures, one per row of `docs/definitions/bug-classes.md:429-436`. The three `N` rows have none today: *assignment read as a comparison* (`:430`), *a case arm falling through* (`:432`) and *code run while reading source* (`:434`, rule 1). Each holds by construction in raw, and the fixture is what turns the construction into a gate and carries it onto `SY3`. The five others get theirs as `SY3`, `SY6` to `SY9` land. **Trigger**: `.planning/SYNTAX-REWORK.md:218-221`, `:257-259`. **Blocking condition**: none for the three `N` fixtures | G6 | law | new | 7 | open | `unminted` |
 
 ### Coverage
 
-Run 2026-09-14 against the table above.
+Run 2026-09-14 against the four rows, and ⚑ again 2026-10-01 against twelve.
 
 - **Every requirement is served.** 1 and 5 by `SY1`, 2 by `SY2`, 3 and 4 by
-  `SY3` and `SY4`. No requirement is unscheduled.
-- **Every row serves a requirement.** All four name at least one. No row is out
-  of scope.
+  `SY3` and `SY4`, 6 by `SY5` to `SY11`, 7 by `SY6` to `SY9` and `SY12`. No
+  requirement is unscheduled.
+- **Every row serves a requirement.** All twelve name at least one. No row is
+  out of scope.
 - **Every `origin` is defensible from the measurement.**
   - `SY1` is `new` because no tracked file states the fork. The note that
     governs the surface governs the evolution of the one the tree has, and the
     graduated-against-replaced question appears in no `docs/decisions/` file.
+    The ruling now sits in the register, and the decision note is still absent.
   - `SY2` is `bind` because the forms exist and the inventory does not. Twenty
     one heads are dispatched across `lib/surface/parse.chiral:108`, `:181-190`
     and `:1276-1303`, and nothing surfaces them as data.
@@ -176,11 +222,20 @@ Run 2026-09-14 against the table above.
   - `SY4` is `connect` because both halves are built: the `Sig` the loop threads
     is live at `lib/surface/parse.chiral:1276-1310`, and the corpus the diff
     runs over is 198 files that compile today. The join is the missing step.
-- **Three rows read `unminted` and one reads `E49`.** `E49` carries ledger state
+  - `SY5` to `SY11` are `new`. Each asks the built reader for a guarantee it
+    does not give, measured in its row: no stated grammar, a wrapping literal
+    and a repairing escape, no bound read, 8-bit-clean text, no datum printer,
+    no position on a node, five free-text refusals.
+  - `SY12` is `new` because no phase holds a fixture for any source class.
+- **Eleven rows read `unminted` and one reads `E49`.** `E49` carries ledger state
   `design` (`docs/elements/ledger.md:93`) with no design artifact at
   `docs/arcs/parts/surface-syntax-SY3.md`, no SPEC under
   `docs/elements/specs/` and no worked example, so the roster state is `open`:
   the number is held and the pipeline is owed.
+- ⚑ **The group `G6`, the reader, is named in the rows and nowhere above.**
+  §What the tree already holds and §What is missing carry G1 to G5, and their
+  G6 lines are owed. The reader's built inventory is `checker-core`'s G1
+  (`docs/arcs/checker-core-arc.md:72-75`).
 
 ## What this arc does not take
 
@@ -214,6 +269,74 @@ Run 2026-09-14 against the table above.
   Requirement 5 is what `SY1` buys and this run edits none of the three files.
 
 ## Resume state
+
+⚑ **2026-10-01: RESCOPE. The `SY1` ruling and the reader research fold in:
+`SY5` to `SY12` open, `SY1` to `SY4` re-read, requirements 6 and 7 added, and
+[[goals/enforcement]] condition 1 joins the goal line.** Trigger: the stage-4
+fork row ruled in [[records/author-calls]] (`records/author-calls.md:543`);
+FD-66 to FD-70 as `.planning/SYNTAX-REWORK.md:213-267` reads them into eleven
+reader rules; the source classes at `docs/definitions/bug-classes.md:429-436`;
+PRB-102, PRB-103, PRB-104, PRB-108 and PRB-109. `records/surface-syntax.md`
+`SS-01` holds the row. Each item is settled one way: (a) a row here holds it,
+(b) a new row here, (c) another arc owns it, (d) an author call.
+
+| # | item | source | way | where |
+|---|---|---|---|---|
+| 1 | the reader runs nothing | rule 1, `SYNTAX-REWORK:218-221` | a, b | holds by construction; `SY12` gates it, `SY3` keeps it |
+| 2 | a deterministic LL(1) grammar, tool-checked | rule 2, `:222-225` | b | `SY5` |
+| 3 | the whole file recognized before it is read | rule 3, `:226-227` | b, c | `SY5`; reaching `read-all-forms` is `checker-core/CK3` |
+| 4 | refuse rather than repair, one spelling per datum | rule 4, `:228-230` | b | `SY6`; `paren-fix` in `SY11` |
+| 5 | bounds on depth, token, file, expansion | rule 5, `:231-233` | b, c | `SY7`; the depth check is `checker-core/CK3` |
+| 6 | a declared Unicode policy | rule 6, `:234-244` | b, d | `SY8`, blocked on the typed-text shape, no register row |
+| 7 | source equals its canonical print | rule 7, `:245-248` | b, c | `SY9`; the term-level law is `E146`, [[arcs/file-types-arc]] |
+| 8 | a lossless tree with file offsets | rule 8, `:249-250` | b | `SY10` |
+| 9 | error states enumerated, each saying what was expected | rule 9, `:251-253` | b | `SY11` |
+| 10 | a notation over raw: one to one, no precedence, measured | rule 10, `:254-256` | a | `SY3`, rescoped |
+| 11 | each class shown by a refusal test | rule 11, `:257-259` | b | `SY12` |
+| 12 | a block whose extent the reader cannot see | `bug-classes:429` | b | `SY9`; fixture `SY12` |
+| 13 | assignment read as a comparison | `:430` | a, b | `SY3`; fixture `SY12` |
+| 14 | operator precedence misread | `:431` | a | `SY3`; fixture `SY12` |
+| 15 | a case arm falling through | `:432` | a, b | `SY3`; fixture `SY12` |
+| 16 | look-alike, bidi or invisible characters | `:433` | b, d | `SY8` |
+| 17 | code run while reading source | `:434` | b | `SY12` |
+| 18 | a reader exhausted by nesting or size | `:435` | b, c | `SY7`; depth `checker-core/CK3` |
+| 19 | a literal that becomes another value | `:436` | b | `SY6` |
+| 20 | PRB-102, bidi, invisible, confusable accepted | `problems.md:1434` | b, d | `SY8` |
+| 21 | PRB-103, a position in the resolved blob | `:1448` | b | `SY10` |
+| 22 | PRB-104, refusals name no def or place | `:1462` | b, c | `SY11` for the reader; `errors-as-values/EV15` the flattening; the def-level names, places and missing arms [[arcs/diagnostics-arc]], which holds no row for them |
+| 23 | PRB-108, an `I64` literal wraps | `:1518` | b | `SY6` |
+| 24 | PRB-109, `MAX-DEPTH` unread, OOM at 5,000 | `:1532` | c, b | `checker-core/CK3`, `E102`, `building`; `SY7` the other bounds |
+| 25 | typed text in place of refusals | `SYNTAX-REWORK:286-353` | d | unruled, no register row; `SY8` waits on it |
+| 26 | required fields per kind of program | `:354-380` | d, c | unruled, no register row; `SY3`'s slots wait on it; each kind's content check is [[arcs/file-types-arc]]'s |
+| 27 | the form inventory | queue `SR7` | a | `SY2` adopts `.planning/FORM-INVENTORY.md` |
+| 28 | whether raw is a kind of its own | `author-calls.md:543` | c | [[arcs/file-types-arc]], queue `SR8` |
+
+**`SY1` stays `open`.** Its fork is ruled and what it owes is forced, so it
+takes no design. `direct` is terminal and set when the decision note and G5's
+repair land, so no state fits before them.
+
+**The seam with `checker-core`.** That arc holds the built reader as `E1`,
+`E101` and `E102` under [[goals/self-hosting]] (`docs/arcs/checker-core-arc.md:196-198`).
+`SY5` to `SY11` hold new guarantees on the same file,
+`lib/surface/sexp.chiral`, under this goal and [[goals/enforcement]]. Each design
+names the `CK` row it meets.
+
+**Handed to [[arcs/file-types-arc]]**, by the 2026-10-01 kind map
+(`.planning/FILE-KIND-STRUCTURES.md:407-472`), for its revisit, queue `SR8`:
+`.port` as the port-maker view, `.manifest` as the manifest realm, the split
+schema for raw `.chiral`, each kind's content check, whether raw is a kind of
+its own, and `MAP.md` §Extensions, where `.prog` becomes the coder view.
+
+**Owed outside this file's write surface.** The two author calls in items 25 and
+26 hold no register row. [[bug-classes]] `:429` and `:433` read `unrostered`, and
+the `owner` cells of PRB-102, PRB-103, PRB-108 and PRB-109 read `none`. The header's
+`checklist:` line reads that no `records/surface-syntax.md` exists, and its
+reserved-block line counts three arc-local ids. The arc
+registry row in [[arcs/README]] reads four rows. §What the tree already holds
+and §What is missing carry no G6 line.
+
+**The row to design first is `SY2`**, whose draft is in hand. Of the new rows,
+`SY5`, whose grammar `SY11` reads.
 
 Opened 2026-09-14 against [[goals/readable-surface]] condition 4, on the
 author's approval of the `surface-syntax` proposal in
