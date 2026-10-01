@@ -16,10 +16,17 @@ updated: 2026-09-18
   2026-09-18, and `:92-100` gives it both conditions in one sentence: each
   "rosters the elements of that subject that no other arc rosters, and states
   over the same code the reach and assertion requirements condition 4 names".
-  No second goal is served. [[goals/local-ai]] and [[goals/enforcement]] were
-  each tested against this roster and each is refused under *What this arc does
-  not take*. **This arc claims conditions 4 and 5 alone.** A standing rule
-  holds conditions 1 to 3 and that goal's §Arcs says so.
+  [[goals/local-ai]] was tested against this roster and is refused under *What
+  this arc does not take*. A standing rule holds conditions 1 to 3 and that
+  goal's §Arcs says so. ⚑ *This read that [[goals/enforcement]] was refused too
+  and that the arc claims self-hosting's conditions 4 and 5 alone. Since
+  2026-10-01 [[bug-classes]] names this arc as an owner, and the next line takes
+  that goal's condition 1.*
+- goals: [[goals/enforcement]], condition 1: "Every class in [[bug-classes]] and
+  every capability in [[status-ledger]] sits at ENFORCED, or its row says why it
+  does not," through the [[bug-classes]] rows that name this arc: stack
+  exhaustion (`:49`), suggested here, and a writable-executable image (`:392`),
+  owned by `SU1`. `SU17` and `SU18` serve `:49`.
 - reserved element block: **none**. All sixteen rows carry an element minted long
   before this file, and the arc-local ids per [[decisions/decision-work-ids]]
   spell the letters `SU`, for substrate: `substrate-floor/SU1` upward. `SB` was
@@ -169,13 +176,14 @@ Six, each with the observation beside it, measured 2026-09-18.
 
 ## Roster
 
-Sixteen rows. Every one carries an element minted long before this file and homed
-by no roster until now. Ids spell `SU`. **This arc mints nothing and allocates no
-number.**
+Eighteen rows. Sixteen carry an element minted long before this file and homed
+by no roster until now. `SU17` and `SU18` opened 2026-10-01 from the
+full-enforcement cascade and read `unminted`. Ids spell `SU`. **This arc mints
+nothing and allocates no number.**
 
 | row | what | group | kind | origin | req | state | element |
 |---|---|---|---|---|---|---|---|
-| `substrate-floor/SU1` | the typed W^X seal, named by the author and unbuilt. `docs/elements/catalog.md:126` opens `Not built.` and cites the entry stub's `mmap` and `mprotect` at `lib/lowering/compile-emit.chiral:43,62,83`, which are `SU3`'s reserve-commit: the `mprotect` passes prot `3`, `PROT_READ`+`PROT_WRITE` at `:87`, so there is no W→X transition to read. The W^X half is absent: `lib/lowering/x64/elf.chiral:59-60` writes one `RWE` segment in its own words and `:64` calls the split *"the named W^X follow-on"*, and `readelf -l bin/chirality-bin` reports one `RWE` `PT_LOAD`, re-verified 2026-09-18. **Wanted**: the typed seal `docs/examples/E20-loader.md:30-31` scopes, a mapping taken writable and then sealed executable so that W^X holds as a type fact; no `MapRW` or `MapRX` appears under `lib/` or `prog/` and `lib/loader.chiral` does not exist, measured 2026-09-18. **Blocking condition**: none. ⚑ **The author call this row carried is ruled**, `records/author-calls.md:100` on 2026-09-18: `E20` survives as that seal, module cell `loader` to `map-seal`, ledger state `built` to `design` at `a4d98ce`, so this row goes `built` to `open` and `bind` to `new`. The static-ELF segment split is `E34`'s, carried as a wanted on `lowering-and-emit/LE15`, and this arc still mints nothing | S1 | primitive | new | 1, 3 | open | `E20` |
+| `substrate-floor/SU1` | the typed W^X seal, named by the author and unbuilt. `docs/elements/catalog.md:126` opens `Not built.` and cites the entry stub's `mmap` and `mprotect` at `lib/lowering/compile-emit.chiral:43,62,83`, now `:44,63,84`, which are `SU3`'s reserve-commit: the `mprotect` passes prot `3`, `PROT_READ`+`PROT_WRITE` at `:88`, so there is no W→X transition to read. The W^X half is absent: `lib/lowering/x64/elf.chiral:59-60` writes one `RWE` segment in its own words and `:64` calls the split *"the named W^X follow-on"*, and `readelf -l bin/chirality-bin` reports one `RWE` `PT_LOAD`, re-verified 2026-10-01 with `elf.chiral` unchanged since this row was drawn. [[bug-classes]] `:392`, a writable-executable image, names this row as its owner. **Wanted**: the typed seal `docs/examples/E20-loader.md:30-31` scopes, a mapping taken writable and then sealed executable so that W^X holds as a type fact; no `MapRW` or `MapRX` appears under `lib/` or `prog/` and `lib/loader.chiral` does not exist, measured 2026-09-18. **Blocking condition**: none. ⚑ **The author call this row carried is ruled**, `records/author-calls.md:111` on 2026-09-18: `E20` survives as that seal, module cell `loader` to `map-seal`, ledger state `built` to `design` at `a4d98ce`, so this row goes `built` to `open` and `bind` to `new`. The static-ELF segment split is `E34`'s, carried as a wanted on `lowering-and-emit/LE15`, and this arc still mints nothing. ⚑ *This row cited the stub at `:87` and the ruling at `records/author-calls.md:100` until 2026-10-01. An import line added at `491936e` moved the stub one line down, and rows opened above the ruling moved it to `:111`* | S1 | primitive | new | 1, 3 | open | `E20` |
 | `substrate-floor/SU2` | the FFI trampoline, discharged by eviction and by no build, which is what the element asked for. `docs/elements/catalog.md:129` reads *"There is no FFI trampoline and no host to trampoline from"* and the ledger title reads *"evaporates on ELF"*; a grep for `ctypes` and `CFUNCTYPE` over `lib/` and `prog/` returns three comments about the evicted oracle and no binding, measured 2026-09-18. The artifact is an ELF entered at `_start`, written by `lib/lowering/x64/elf.chiral` at 82 lines, which the catalog cell counts correctly. **Wanted**: one assertion that no crossing enters through a host trampoline, so the discharge is gated rather than stated in prose. **Blocking condition**: none measured. This is the one element on the roster with no SPEC and no `docs/examples/` artifact, which is why it is the only row `ledger-lint` check AH raises | S1 | port | bind | 1, 3 | built | `E23` |
 | `substrate-floor/SU3` | the entry stub's reserve-commit split, built and universal, with its own name one version behind. `lib/lowering/compile-emit.chiral:36-37` describes the `PROT_NONE` reserve then the read-write commit, `:49` sets `reserve-bytes` to 68,719,476,736 and `:50` sets `init-commit` to 262,144, `:62` issues `mmap`(9) and `:83` issues `mprotect`(10), both checked with `exit_group` on failure. `docs/elements/catalog.md:356` records that the function is still *named* `entry-stub-v2` at `:59` and that its header cites the evicted oracle three times plus a byte-identity test that no longer exists. **Wanted**: the stale header and the version in the name repaired, and one assertion that the stub's two syscalls are the only two a program issues before its entry. **Blocking condition**: none measured | S1 | primitive | bind | 1, 3, 4 | built | `E89` |
 | `substrate-floor/SU4` | the arena as a bump region with a base and an end, built on both halves and pinned by no instrument. The stub stores the four cells at absolute vaddrs (`lib/lowering/compile-emit.chiral:37`), `x-fin` emits them page-aligned at `lib/lowering/x64/mach.chiral:537-543`, and `lib/memory/alloc.chiral` plus `lib/memory/alloc-growing.chiral` bump the cursor, all inside the closure through `lib/lowering/x64/emit.chiral:3-4`. `docs/elements/catalog.md:127` carries its own ⚑ that `lib/memory/arena.chiral` has **zero importers**, re-verified 2026-09-18. **Wanted**: the typed-arena bridge's status stated, and one assertion that reads `heapptr` back after a known allocation. **Blocking condition**: none measured. Whether `mem-region` is reached is `memory-discipline/M6` and this row takes neither it nor the reclamation question | S2 | primitive | bind | 1, 2, 5 | built | `E21` |
@@ -191,29 +199,40 @@ number.**
 | `substrate-floor/SU14` | the `Pool`-backed cell store, built as the thing its own cell said the language could not express, and undispatched. `lib/protocol/grid.chiral:28` declares `(data Grid ((n I64)) (grid (rows I64) (cols I64) (1 store (Pool n)) (cur Cursor) (pen Attrs)))`, a linear size-indexed native region with `cell-bytes` 16 at `:52` and one O(1) `pool-write` per cell; `lib/protocol/vt-parser.chiral:57` is the membrane that threads the linear grid. Measured 2026-09-18: `t4_codec` exits 42, `t4_grid` 42, `t4_minimal` 0, and no `tools/test/*.sh` names any of the three. `records/homing-triage.md:177` proposes [[arcs/display-calculus-arc]] and reads `clear`; **verified 2026-09-18 that that arc rosters no element at all**, its twenty element cells all reading `unminted`, and `display-calculus/C1` names this element inside its `what` cell while carrying `unminted`. **Wanted**: the three roots under a phase. **Blocking condition**: the phase is `lowering-and-emit/LE22`'s Phase 12 | S5 | primitive | bind | 1, 2 | built | `E111` |
 | `substrate-floor/SU15` | the allocator beyond the bump arena: region types and a collector outside the TCB. `docs/elements/catalog.md:128` reads *"bump arena only; region types deferred (edge 3)"* and the ledger reads `design`, which the roster's closed vocabulary has no word for and which is written `open` here. `records/lenses/unspoken.md` UNS-01 admits it as unhomed and stands at `open` with `author: unreviewed`; that row's `measured` field reads *"no file in docs/arcs/ names E22"* and is false as of `docs/arcs/memory-discipline-arc.md:26,39`, where that arc names the element in its prose and in its §3 table and rosters `E81` through `E85` instead. **Wanted when the class has an owner**: the profile's memory clause, linear or region, given a type-level meaning, with `E41`'s linear sum as the mechanism. **Blocking condition**: **which arc owns the REGION class**, narrowed 2026-09-18 and not cleared: `records/author-calls.md:85` ruled the **bounds** half BOTH, enforcement and diagnostics, and left `E22` and `E41` unseated, so what remains is an open author call carried verbatim under FLAGs. The reclamation discipline over the value-cell heap is `memory-discipline/M2` through `M5` and this row takes none of it | S6 | law | new | 6 | open | `E22` |
 | `substrate-floor/SU16` | region types retiring the runtime offset and bounds checks, the type-level half of the same class. `lib/memory/mem-region.chiral:41` is the branch it would discharge, `(<=i (+ used len) cap)` against a runtime witness, in a 75-line module with zero importers. `docs/elements/specs/E41-region-types-SPEC.md` reads `status: audited` and §1 scopes the element's refinement half to a linear arith-expression bound, a sum of atoms against an atom, with the general solver a non-goal. `records/lenses/problems.md` PRB-82 stands `OPEN` on `lib/typing/refine.chiral:7`, which routes a solver refactor here and is compiler source inside the blob. `records/lenses/unspoken.md` UNS-07 admits the element as unhomed. **Wanted when the class has an owner**: the linear sum `(<= (+ o s) cap)` decided at compile time for a constant offset. **Blocking condition**: **the same author call as `SU15`**, still out for the region half after the 2026-09-18 bounds ruling. The application operand and the `=>` binder scope are `enforcement/N22`'s by PRB-82's 2026-09-10 settlement and this row takes neither | S6 | law | new | 6 | open | `E41` |
+| `substrate-floor/SU17` | the stack bound: every compiled program runs on a stack of a stated size, and a call past it stops the program with a stated exit and a line naming the class. Today the floor sets no stack. The kernel's `RLIMIT_STACK` decides, and `bin/chirality` sets it unlimited on the compile, run and check paths (`:124`, `:149`, `:173`), as do 89 lines across 27 `tools/test/*.sh`. Measured 2026-10-01 with a one-function recursion of about 94 bytes a frame: under 8 MiB, depth 85,000 returns and 100,000 dies on `SIGSEGV` with no message; under unlimited, 10,000,000 returns at 937,472 KB max RSS, so the ceiling is the machine's memory and a deeper call meets the OOM killer. The compiler stands on the same floor: its self-compile dies on `SIGSEGV` under 8 MiB and passes under 64 MiB, byte-identical to `bin/chirality-bin`, at 341,696 KB max RSS. [[bug-classes]] `:49`, obligation P3.d (`:304`). **Wanted**: the bound set by the floor every program stands on, independent of the launching shell's limit, a guard below it, and an overflow that stops with a stated code. Cells R and C. **Blocking condition**: whether the bound exists and what sets it, an author call with no register row. The design can run first with the size a parameter | S1 | primitive | new | 1 | open | `unminted` |
+| `substrate-floor/SU18` | the stack gate: a fixture returning below `SU17`'s bound and one refused past it, both under a phase, and a mutant that removes the guard and reddens the phase. `prog/demo/_recurse-ceiling.prog` is the tree's one recursion-depth root, KNOWN_FAIL at `tools/test/run-tests.sh:173`: its entry type `(-> I64)` is refused with `load: arrow needs at least a domain and codomain`, measured 2026-10-01. With `(-> I64 I64)` the same body compiles, and at depth 1,000 exits 233, which is 1,001 mod 256. Cells P, N, G and M. **Wanted**: that root repaired into the positive fixture, a negative beside it, both named by a phase, and the mutant. **Blocking condition**: `SU17` | S1 | tool | new | 1 | open | `unminted` |
 
 ### Coverage
 
-Run 2026-09-18 against the table above.
+Run 2026-09-18 against the table above, and re-run 2026-10-01 when `SU17` and
+`SU18` opened.
 
-- **Every requirement is served.** 1 by `SU1` through `SU14`; 2 by `SU4`, `SU9`,
-  `SU12`, `SU13` and `SU14`; 3 by `SU1`, `SU2`, `SU3`, `SU5`, `SU6`, `SU7` and
+- **Every requirement is served.** 1 by `SU1` through `SU14`, `SU17` and `SU18`;
+  2 by `SU4`, `SU9`, `SU12`, `SU13` and `SU14`, and its instrument is
+  `lowering-and-emit/LE31` (`b1679e0`), a gate computing the import closure of
+  `prog/compiler.prog` that serves requirement 2 here, in
+  [[arcs/checker-core-arc]] and in [[arcs/lowering-and-emit-arc]]. This arc
+  supplies its list of named modules, the five requirement 2 names, and the
+  exemptions its rows state; 3 by `SU1`, `SU2`, `SU3`, `SU5`, `SU6`, `SU7` and
   `SU8`; 4 by `SU3`, `SU5` and `SU6`; 5 by `SU4` and `SU5`; 6 by `SU15` and
   `SU16`. No requirement is unscheduled.
-- **Every row serves a requirement.** All sixteen name at least one. No row is
-  out of scope.
-- **Thirteen rows are `built` and three are `open`, and the requirements they
+- **Every row serves a requirement.** All eighteen name at least one. No row is
+  out of scope. `SU17` and `SU18` sit under requirement 1 until a requirement
+  names the stack bound.
+- **Thirteen rows are `built` and five are `open`, and the requirements they
   serve are unmet, which is this arc's premise.** The state column is the
   pipeline's authority for a row; those thirteen elements are built and what
   their rows carry is the residue. Goal condition 4 is exactly the requirement
   that a built part run on a path something asserts. ⚑ **`SU1` read `built`
-  here until 2026-09-18**, when `records/author-calls.md:100` ruled `E20` the
+  here until 2026-09-18**, when `records/author-calls.md:111` ruled `E20` the
   surviving typed seal and its ledger state went `built` to `design`. `open` is
   the roster word for a row that holds a number and owes the pipeline.
 - **Every `origin` is defensible from the measurement.**
-  - `SU1`, `SU15` and `SU16` are `new` because the deliverable exists nowhere.
+  - `SU1`, `SU15`, `SU16`, `SU17` and `SU18` are `new` because the deliverable
+    exists nowhere. For `SU17` and `SU18` no file under `lib/` sets or reads a
+    stack bound and no phase runs a recursion past one.
     For `SU1` no `MapRW` or `MapRX` appears under `lib/` or `prog/` and
-    `lib/loader.chiral` does not exist, measured 2026-09-18. For the other two
+    `lib/loader.chiral` does not exist, measured 2026-09-18. For `SU15` and `SU16`
     there is no type-level discharge of a capacity check anywhere in the tree,
     and `lib/memory/mem-region.chiral:41` still branches at runtime.
   - The other thirteen are `bind` because the code is built and what is absent
@@ -452,6 +471,39 @@ artifacts, none of [[arcs/lowering-and-emit-arc]]'s eight were, and two of these
 are.
 
 ## Resume state
+
+⚑ **2026-10-01: RESCOPE. The full-enforcement cascade folds in: `SU17` opens
+for the stack bound, `SU18` for its gate, requirement 2 gains its instrument at
+`lowering-and-emit/LE31`, and the goal line adds [[goals/enforcement]]
+condition 1.** Trigger: queue row FE5, its substrate-floor half
+(`.planning/DISPATCH-QUEUE.md:117`); the [[bug-classes]] rows naming this arc
+(`:49`, `:392`, and the closure paragraph at `:225`); `lowering-and-emit/LE31`
+at `b1679e0`. Each item is settled one way: (a) a row here holds it, (a′) it
+widens one, (b) a new row here, (c) another arc owns it, (d) an author call.
+
+| # | item | source | way | where |
+|---|---|---|---|---|
+| 1 | stack exhaustion, the stop at run time, cells R and C | FE5; `bug-classes:49` | b | `SU17` |
+| 2 | stack exhaustion, fixtures, phase and mutant; `_recurse-ceiling.prog` KNOWN_FAIL on an arrow refusal | `bug-classes:49`; `run-tests.sh:173` | b | `SU18` |
+| 3 | stack exhaustion, cell J: stack depth carried as a bound in the type | `bug-classes:49`, P3.d at `:304` | c | `enforcement/N30`'s space grade, beside unbounded allocation at `:66`. `N30`'s row names allocation and fuel and no stack depth |
+| 4 | the compiler overflows an 8 MiB stack on its own self-compile | measured this run | b | `SU17`, which bounds every compiled program, the compiler among them |
+| 5 | a file nested 5,000 deep kills the compiler (PRB-109) | `records/lenses/problems.md` PRB-109 | c | `checker-core/CK3` (`E102`), PRB-109's owner. Under an 8 MiB stack n = 3,000 compiles at 2,172,144 KB max RSS and n = 5,000 is killed at 3,557,612 KB, so the memory is heap and the unlimited stack plays no part |
+| 6 | whether every program runs under an unlimited stack | `bin/chirality:124`, `:149`, `:173` | d | no ruling settles it. [[records/author-calls]] holds no row naming the stack or `ulimit`, and P3.d derives "stack depth carries a bound" from `PRINCIPLES.md:87-90`, which names non-termination and unbounded allocation and leaves the stack unnamed. A register row is owed. `SU17` is blocked on it |
+| 7 | a writable-executable image | `bug-classes:392` | a | `SU1` (`E20`). `elf.chiral` is unchanged and the binary carries one `RWE` `PT_LOAD`. `SU1`'s stub citations moved one line at `491936e` and its ruling citation to `records/author-calls.md:111`, ⚑ in the row |
+| 8 | the closure assertion for requirement 2 | `LE31`, `b1679e0`; `bug-classes:225` | c | `lowering-and-emit/LE31`, named in §Coverage. No row opens here |
+
+**Owed outside this run's write surface.** §REQUIREMENTS states no stack bound,
+and `SU17` and `SU18` sit under requirement 1 until a seventh says it. The
+reserved-block line reads that all sixteen rows carry an element. [[bug-classes]]
+`:49` reads `unrostered` where `SU17` and `SU18` hold it, and `enforcement/N30`
+names no stack depth. Item 6's register row. The `491936e` shift also reaches
+`SU3`, §What the tree already holds and §FLAGs, which cite the stub one line
+high, and §What is missing, the `S2 to S1` edge, §What this arc does not take,
+§FLAGs and the opening entry below cite the ruling at
+`records/author-calls.md:100`; `readelf` now reports the segment at
+`0x134178` against the `0x12a178` the tables carry. [[records/substrate-floor]]
+SU-04 carries the run. **Next**: `element-design` on `SU17`, whose mechanism
+can be drawn with the size a parameter while item 6 is out.
 
 Opened 2026-09-18 against [[goals/self-hosting]] condition 5, on the author's
 approval of the four subject arcs when that goal was amended at `2d8dbac` and the
