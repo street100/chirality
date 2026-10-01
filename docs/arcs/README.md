@@ -169,7 +169,7 @@ when this table and an arc file disagree.
 | [[arcs/baseline-alignment-arc]] | [[goals/presentability]] | 44 rows on 2026-09-04: 4 FIXED, 6 ACCEPTED, 34 open | none |
 | [[arcs/presentability-arc]] | [[goals/presentability]] | 3 rows, none started | none |
 | [[arcs/binary-split-arc]] | [[goals/presentability]] | 5 rows, none started | none |
-| [[arcs/independent-judgment-arc]] | [[goals/independent-judgment]] | 5 rows, none started | none |
+| [[arcs/independent-judgment-arc]] | [[goals/independent-judgment]] | 11 rows, none started. ⚑ *2026-10-01: `J6` to `J11` opened by `fc6375e`, `J8` serving requirement 4 (GAP-06).* | none |
 | [[arcs/bridge-arc]] | [[goals/bridge]] | 5 rows, C4 holds E40/E56 | none |
 | [[arcs/module-split-arc]] | [[goals/module-split]] | 4 rows, none started | none |
 | [[arcs/transport-arc]] | [[goals/local-ai]] | 4 rows, all four done 2026-09-02 and gated by Phase 20 | none |
