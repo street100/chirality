@@ -1,0 +1,1867 @@
+Cornucopia: Temporal Safety for CHERI Heaps
+Nathaniel Wesley Filardo,∗ Brett F. Gutstein,∗ Jonathan Woodruff,∗ Sam Ainsworth,∗ Lucian Paul-Trifu,∗
+Brooks Davis,† Hongyan Xia,∗ Edward Tomasz Napierala,∗ Alexander Richardson,∗ John Baldwin,‡
+David Chisnall,§ Jessica Clarke,∗ Khilan Gudka,∗ Alexandre Joannou,∗ A. Theodore Markettos,∗
+Alfredo Mazzinghi,∗ Robert M. Norton,∗ Michael Roe,∗ Peter Sewell,∗ Stacey Son,∗
+Timothy M. Jones,∗ Simon W. Moore,∗ Peter G. Neumann,† Robert N. M. Watson∗
+∗ University of Cambridge, Cambridge, UK; † SRI International, Menlo Park, CA, USA;
+
+§ Microsoft Research, Cambridge, UK; ‡ Ararat River Consulting, Walnut Creek, CA, USA
+
+While use-after-free heap vulnerabilities are ultimately due
+to application misuse of the malloc() and free() interface,
+complete sanitization of the vast legacy C code base, or even
+of highly maintained security-critical programs, has proved
+infeasible. Instead, we turn our attention to the allocator
+itself, and seek to robustly mitigate temporal-safety bugs.
+Many attempts have been made to mitigate temporal-safety
+vulnerabilities in existing architectures (discussed in §IX), and
+they have demonstrated that temporal safety is not possible for
+today’s computers without overheads above 5%, a threshold that
+has been identified as necessary for universal deployment [46].
+CHERI (§II-B) is a promising extension for general-purpose
+architectures that can replace integer pointers with unforgeable
+capability pointers. It has recently been adopted by Arm
+for their Morello prototype processor, SoC, and board [20].
+These capability pointers enforce spatial safety and are tagged,
+allowing them to be reliably identified in memory, consequently
+solving one of the major challenges to C temporal-safety
+systems. CHERIvoke [52] (§II-C and §II-D) proposed an
+algorithm for temporal safety in CHERI C and C++ using
+sweeping revocation, and modeled key aspects on x86 machines
+to characterize its performance.
+We present Cornucopia, a practical design and implementation of the algorithm for sweeping capability revocation
+that was proposed and modeled in the CHERIvoke paper.
+I. Introduction
+Cornucopia is implemented in CheriBSD, a CHERI-aware
+Memory allocators hold a special position within software fork of FreeBSD supporting the CheriABI [13] spatially and
+systems: they govern the object abstraction over memory. referentially safe process environment. Cornucopia consists of
+Specifically, they allocate regions of heap memory to store an in-kernel service (§IV-A), controlled via shared memory
+language-level objects (such as C-language structs), possibly (§IV-B) and new system calls (§IV-C), that uses architectural
+reusing address space previously occupied by objects no longer assistance (§IV-D) to instantiate the CHERIvoke sweep (§IV-E);
+in use. Explicitly managed memory allocators – those requiring and of changes to heap allocators for expressing revocation
+calls to free() rather than utilizing techniques such as garbage requests to the kernel (§V). Cornucopia also extends the initial
+collection – open the door to programmer-introduced bugs that CHERIvoke algorithm by introducing concurrent revocation,
+violate heap temporal safety, by allowing heap objects to alias. resulting in lower wall-clock overheads.
+In programs with these “use-after-free” flaws, more accurately A. Contributions
+termed use-after-reallocation, a heap object can be accessed
+erroneously after it has been free()-d and its underlying In this paper, we:
+memory has been reused for some other purpose, such as • Demonstrate how the CHERI architecture, CheriBSD operatstoring a different object or allocator metadata. These aliased
+ing system, and CHERI C/C++ toolchain compose to ensure
+accesses may leak information, damage allocator metadata, or
+that language-level pointers, implemented as capabilities,
+corrupt application data. Use-after-free flaws are prolific in
+can be identified exactly via sweeping. This identification
+C and C++ programs and have been exploited extensively in
+facilitates non-probabilistic temporal safety for the heap
+real-world systems [11, 46].
+(§II-B, §II-C, and §II-D).
+
+Abstract—Use-after-free violations of temporal memory safety
+continue to plague software systems, underpinning many highimpact exploits. The CHERI capability system shows great
+promise in achieving C and C++ language spatial memory safety,
+preventing out-of-bounds accesses. Enforcing language-level temporal safety on CHERI requires capability revocation, traditionally
+achieved either via table lookups (avoided for performance in
+the CHERI design) or by identifying capabilities in memory to
+revoke them (similar to a garbage-collector sweep). CHERIvoke,
+a prior feasibility study, suggested that CHERI’s tagged capabilities could make this latter strategy viable, but modeled only
+architectural limits and did not consider the full implementation
+or evaluation of the approach.
+Cornucopia is a lightweight capability revocation system for
+CHERI that implements non-probabilistic C/C++ temporal memory safety for standard heap allocations. It extends the CheriBSD
+virtual-memory subsystem to track capability flow through memory and provides a concurrent kernel-resident revocation service
+that is amenable to multi-processor and hardware acceleration.
+We demonstrate an average overhead of less than 2% and a worstcase of 8.9% for concurrent revocation on compatible SPEC
+CPU2006 benchmarks on a multi-core CHERI CPU on FPGA,
+and we validate Cornucopia against the Juliet test suite’s corpus
+of temporally unsafe programs. We test its compatibility with a
+large corpus of C programs by using a revoking allocator as the
+system allocator while booting multi-user CheriBSD. Cornucopia
+is a viable strategy for always-on temporal heap memory safety,
+suitable for production environments.
+
+Implement the CHERIvoke algorithm in CheriBSD on the capabilities that do not point to the start of a legitimate
+CHERI-MIPS processor [51].
+allocation, so that the attacker cannot deallocate objects they do
+• Extend the CHERIvoke sweeping revocation algorithm
+not own or otherwise cause internal allocator corruption. We
+to support (1) concurrent sweeping revocation that can assume that the allocator zeroes memory before it is reallocated,
+be performed in parallel with application threads (§III); so that adversaries cannot exploit uninitialized reads of heap
+(2) key cases in sweeping revocation beyond the user memory objects. Designing or augmenting memory allocators
+address space, including user capabilities in register files to meet these assumptions on CHERI platforms is discussed
+and kernel structures (§IV-A); (3) virtual-memory techniques in detail in §V.
+Questions of memory-object lifetime and temporal safety
+that facilitate tracking the spread of capabilities to efficiently
+prune pages from sweeping passes (§IV-D); and (4) asyn- also apply to the stack. We follow much of the existing literature
+chronous revocation that enables multiple allocators to safely [1, 12, 27] in focusing solely on the heap. Heap temporal safety
+and efficiently share kernel-managed sweeping resources violations are much more commonly exploited [12]. Moreover,
+stack-allocated object pointers are amenable to static escape
+(Appendices A and B).
+analysis [12, 49] and possibly-escaping objects can be relegated
+• Adapt dlmalloc and snmalloc to use Cornucopia and
+develop an allocator-agnostic wrapper that can augment to a heap.
+any existing allocator with temporal safety, facilitating an C. Non-Goals
+exploration of allocator designs and their implications for Cornucopia is intended for high-performance exploit mitigation,
+Cornucopia temporal safety (§V).
+and is not a sanitizer [45] for use as a debugging aid. Sanitizers
+• Evaluate Cornucopia-related OS and allocator changes on
+often aspire to catch even subtle or benign bugs and use probaan FPGA hardware prototype with respect to a broad range bilistic mechanisms to improve performance. Their performance
+of benchmarks, security-evaluation test cases, and general- and security properties make them unsuitable for deployment
+purpose applications including a full Unix-like OS. We as a mitigation in production environments. For example,
+demonstrate substantially greater efficiency and security AddressSanitizer [39], the most prolific run-time sanitizer,
+than prior work, which validates Cornucopia’s architectural is probabilistic, and therefore likely to be circumvented in
+viability and practicality (§VII and §VIII).
+a directed attack, and it incurs high performance overheads,
+even with hardware assistance [40]. In contrast, Cornucopia
+B. Threat Model
+absolutely enforces security-critical properties, and it does not
+We imagine that a non-malicious application with a potenrely on any probabilistic mechanisms; it achieves performance
+tially flawed implementation is exposed to an adversary who
+by sacrificing the detection of harmless use-after-free accesses
+manipulates program input in an attempt to trigger heap
+that do not yet alias new objects.
+object confusion and cause malicious program behavior. This
+Cornucopia prevents old capabilities from being used to
+adversary can directly invoke arbitrary sequences of malloc()
+access memory but cannot track integers, notably addresses,
+and free() and can perform arbitrary loads and stores within
+derived from CHERI capabilities. Cornucopia even preserves
+these allocations (of both data and capabilities; see §II-B).
+the addresses within a revoked capability. These aspects create
+This roughly corresponds to real-world situations in which
+opportunities for integer confusion issues; for example, a map
+an adversary can indirectly influence the heap activity of
+keying on an object’s address would continue to return any
+a target program, such as an adversary-controlled webpage
+previously associated data even after address reuse. Using
+being executed by a target JavaScript runtime or an adversarycapabilities whenever possible reduces these opportunities.
+controlled process using system calls to influence the heap of
+While the design of Cornucopia extends to guarding against
+a target kernel.
+address-space reuse across munmap() calls, we have not yet
+Cornucopia is designed to prevent the adversary from using implemented such protections (but see §X-B). The primary
+an old capability to access a region of the heap that has been allocators of our study (dlmalloc and snmalloc) do not
+reallocated. Allocators do not reallocate a region of memory release address space.
+until all capabilities to it have been revoked. Attempts to
+We do not attempt to detect or mitigate bugs within the
+access a free()-d heap memory object will succeed and see a allocator, kernel, or any other part of the trusted runtime.
+preserved version of the object until revocation; after revocation, The kernel freely manipulates the virtual-memory map, and
+they will result in a CHERI trap. In this way, Cornucopia may access all physical memory. The allocator freely arranges
+prevents heap aliasing and delivers temporal safety.
+memory into allocations, sets bounds on returned capabilities,
+We assume that the allocator (and compiler) correctly and retains access to allocated memory. We assume that these
+enforces spatial safety by setting bounds on allocated capa- components are constructed in good faith and can be made
+bilities that are architecturally guaranteed to be monotonically trustworthy.
+nonincreasing (see §II-B). The adversary is thus able to reduce
+II. Background
+bounds on capabilities given to them by malloc() but not to
+increase them beyond the bounds of the referenced memory A. Temporal Safety
+object. We further assume that the allocator is hardened against Traditionally, a system is said to be temporally safe if it
+malformed input to free(), such as invalid capabilities or does not allow a memory object to be accessed beyond its
+•
+
+declared lifetime. For an explicitly managed C heap, in which a
+memory object is considered live between when it is allocated
+by malloc() and freed by free(), violations of temporal
+safety have been equated with use-after-free flaws, which allow
+a dead (free()-d) heap object to be accessed via a stale (or
+dangling) reference. However, these flaws are only exploitable
+when the memory underlying the dead heap object has been
+reallocated, for example to store allocator-internal metadata
+or a new heap object, causing the old and new allocations to
+alias. Thus, a system that prevents this aliasing (i.e., one that
+prevents use-after-reallocation flaws) is also temporally safe.
+Heap-memory-object aliasing opens the door to exploits
+that can result in information leakage, data injection, and
+control-flow hijacking [46]. As a typical example of the latter,
+a dangling reference to the dead object might be used to mutate
+bytes interpreted as a code pointer in the aliased live object.
+
+mmap
+
+free
+
+malloc
+
+allocated
+
+free
+
+quarantined
+set shadow
+
+clear shadow
+revoked
+
+sweep
+
+painted
+
+Fig. 1. Address lifecycle in CHERIvoke. Solid edges represent transitions
+made on behalf of the application; dashed edges represent transitions made
+within the allocator.
+
+C. Capability Revocation
+
+Revocation, the act of retracting granted authority, is a key
+design concern in any capability system. Historically, a popular
+approach has been indirection, making each capability access
+indirect through protected tables, providing a single point
+for revocation of a capability and those derived from it [38].
+However, as capabilities are used far more often than they are
+revoked, this indirection is most often an unnecessary expense.
+In the interest of RISC-style high-performance execution,
+B. CHERI Capabilities and Spatial Safety
+CHERI does not utilize indirection tables, but uses tagged
+memory to protect capabilities distributed throughout program
+Traditional instruction-set architectures use machine-word pointmemory and register files. This direct capability pointer design
+ers to address memory. This makes pointers indistinguishable
+matches the typical execution style of C-language programs,
+from integers in execution, making it impossible to determine
+which allows pointers to spread throughout program memory
+what memory may be referenced on a finer granularity than
+and does not require implicit indirection on memory access.
+the entire address space: any word value can be constructed
+However, this model presents challenges for efficient revocation,
+and used as an address.
+as capabilities requiring revocation must be found. As CHERI
+CHERI [47] extends traditional instruction-set architectures capabilities do not overtly track their provenance, this search
+with a new architectural data type: unforgeable and bounded must involve sweeping through memory.
+capabilities, which can replace machine-word references to
+memory. CHERI capabilities allow hardware to efficiently D. CHERIvoke Algorithm for Sweeping Revocation
+enforce bounds atomically on every memory access. CHERI CHERIvoke [52] defines a sweeping revocation algorithm
+capabilities include permissions, which may restrict their use in atop CHERI, periodically scanning all application memory
+load, store, instruction fetch, and other accesses. Unforgeability to identify and remove capabilities that authorize access to
+is enforced using out-of-band tags on each capability-sized free()-d memory. Fig. 1 shows its address lifecycle; the two
+memory location; capabilities cannot be arbitrarily fabricated central aspects of its design are:
+but must be derived monotonically, i.e., from valid capabilities 1) A quarantine for free()-d memory, implemented in the
+to equal or larger regions with a superset of desired permissions.
+memory allocator, used to defer revocation until a threshold
+of unusable memory has accumulated.
+CheriABI [13] is a process environment (with attendant runtime code and compiler target) that uses CHERI architectures 2) A shadow bitmap, updated by allocators and read by the
+sweeping revoker, with one bit for each word of memory,
+to express every pointer in C and C++ programs as a capability,
+set if that word is in quarantine.
+completely eliminating raw machine-word addressing and
+enforcing ubiquitous spatial safety. Under CheriABI, every CHERIvoke can revoke arbitrary subsets of the address space
+pointer returned from a heap allocator is bounded by the size in a single sweep. Its performance should be weakly sensitive
+of the allocation, and references through that pointer can never only to memory layout and the number of free()-d regions
+reach addresses not included in that allocation. Unlike machine- being reclaimed, as it sweeps the entire address space. The
+word pointer programs, a CheriABI program can be trivially architectural nature of pointers means that CHERIvoke impleinspected dynamically at run time to determine the complete set mentations can be oblivious to any language-level types; casts,
+of virtual addresses that may ever be referenced by that program including to and from C’s void * and uintptr_t, preserve
+(without acquiring new capabilities from a more privileged the architectural tags. CHERIvoke also proposed two techniques
+source).
+designed to accelerate memory sweeps: (1) page-level tracking
+CHERI’s unforgeability and spatial safety limit an attacker’s of capabilities using an architectural capability dirty bit, and
+flexibility, as integers cannot be used as capabilities (pointers), (2) a CLoadTags instruction to load capability tags without
+and data pointers cannot be used as code pointers. Despite loading data into caches.
+CheriABI’s strong spatial safety, attackers nevertheless can
+The CHERIvoke experiments left a number of questions
+leverage temporal-safety vulnerabilities to corrupt heap alloca- unanswered. Performance of the algorithm was predicted using
+tions with existing capabilities.
+x86 machines, but the algorithm was not implemented on
+
+ker
+nel
+
+sta
+ck
+sha
+do
+w
+
+hea
+p
+
+ste
+rs
+ba
+ls
+glo
+
+reg
+i
+
+CHERI hardware, precluding validation against security test
+suites and full evaluation of the CLoadTags optimizations. The
+CHERIvoke simulation also neglected to consider capabilities
+beyond user memory (§IV-A) and did not define a software
+interface to revocation (§IV-B and §IV-C). Finally, while the
+CHERIvoke algorithm has the potential to be run concurrently
+with program execution, the experiment was limited to predicting sequential performance, leaving the possibility of a
+significant further reduction in overhead (§IV-D).
+III. Cornucopia Overview
+
+Cornucopia is a cooperative effort between a kernel service Fig. 2. The shadow bitmap within the process’s address space (not to scale)
+its correspondence with the rest of the address space. White boxes within
+and user-space allocators. The kernel allocates shadow-space and
+the heap represent live allocations with clear shadow bits, while black regions
+memory and performs sweeping revocation; user-space allo- represent free()-d space with set shadow bits. Pointers to allocations may
+cators manage buffering of quarantined allocations, painting be held in registers and in heap, stack, global, and kernel memory. Pointers to
+address space (red, ×) must be revoked before the referenced space
+the shadow memory, and calling into the kernel to perform free()-d
+is reused.
+revocation.
+Cornucopia elevates the CHERIvoke sweeping revoker into to access memory for which it does not have references. In
+the kernel for both correctness (§IV-A) and performance contrast, revocation requires extraordinary privilege to identify
+(§IV-D). The shadow bitmap is provided by the kernel as and modify capabilities from all of the user address space,
+a single reserved region of virtual address space, covering all from register files, and even from kernel structures. Privilege
+possible user addresses. The bitmap is the central communi- is also required to ensure that the shadow bitmap is mapped at
+cation channel from user-space to the revoker; it is written by a fixed offset in the address space that it represents to enable
+user allocators and read by the kernel revoker. For a single act efficient lookups. These mapping guarantees are most naturally
+maintained by the kernel. This avoids a new highly-privileged
+of revocation:
+CheriABI user space service, and preserves the kernel’s role
+1) The allocator sets every bit in the shadow bitmap correspondin address-space mapping.
+ing to the words in allocations that have been free()-d and
+A. Beyond User-Space Memory
+are now in quarantine.
+2) The kernel revoker sweeps through memory, consulting the CHERIvoke’s simulation considered the spread of pointers only
+shadow bitmap for each capability that is discovered, to within user-space memory. However, in order to completely
+determine whether it points into the quarantine.
+rule out temporal-safety violations, the revoker must reach
+3) When revocation is complete, the allocator clears the shadow application pointers that have spread beyond user-space memory.
+bits of address space now exiting quarantine.
+Specifically, the revoker must scan the register files of each
+Cornucopia generalizes CHERIvoke’s stop-the-world sweep, thread and must also consider pointers passed to the kernel.
+and implements a mostly concurrent multi-sweep kernel revoker. Most of these are ephemeral, associated with instances of
+The revoker initially sweeps memory while the application can typical system calls such as read(). Our revoker does not
+continue to run, and completes revocation by stopping the scan kernel memory, as capabilities from multiple address
+world to sweep only those pages that have accepted capability spaces appear and are not easily re-associated with their shadow
+writes during the initial sweep (§IV-D). (Objects free()-d bitmaps. Instead, during revocation, an application’s threads
+during concurrent revocation must wait for the next revocation will all be held at the system call boundary, ensuring that no
+to finish; see Appendix B.)
+system calls are in progress and all such ephemeral capabilities
+Cornucopia leaves the policy and work of quarantining to reside in the trap frame, not elsewhere in the kernel. The kernel
+user heap allocators. Heap allocators come in a variety of does, however, hold (or hoard) user-space pointers in its own
+designs and implementations as a result of many decades of data structures, past system-call invocation. Most often, these
+focused performance optimization effort. Delayed reuse, as are “cookies,” merely returned to the user program in response
+required by CHERIvoke, is indeed sometimes antithetical to to some event (e.g., kqueue triggers) and not directly used
+the design of existing allocators, and represents a fundamental by the kernel, but there are more complicated cases, such as
+change to the optimization criteria. We explore the impact asynchronous I/O (aio) tasks. Our revoker has specialized code
+of wrapping a Cornucopia shim around three allocators for each hoarding subsystem; while most merely revoke as if
+(§VII) and also explore integration into two allocators (§VIII the pointer were in user memory, the aio handler also cancels
+associated requests.
+and Appendices A and B).
+IV. Kernel Revocation Service
+Several key functions of Cornucopia are implemented as a
+FreeBSD kernel service. CheriABI code generally executes
+according to the principle of least privilege and is not able
+
+B. Maintaining the Shadow Bitmap
+Our prototype implementation of Cornucopia reserves a contiguous region of the address space for the shadow bitmap, as
+shown in Fig. 2, with one bit representing each 16-byte word
+
+state
+sf
+
+inter-
+
+initial
+
+intra-
+
+final
+
+exit
+
+D. Capability-Dirty Pages and Concurrent Revocation
+
+Two of the high-level optimizations we employ to reduce the
+performance overhead of sweeping revocation are (1) bypassing
+sweep
+sweep
+Sf
+pages that are known not to contain capabilities and (2) running
+the sweep mostly concurrently with the application being
+sweep
+sweep
+SF
+swept. Both of these optimizations involve tracking the flow
+sweep
+sF
+of capabilities through the system, which is made possible
+Fig. 3. The capability-dirty states for a page undergoing concurrent revocation, by the CHERI-MIPS processor’s ability to trap on stores of
+as time advances to the right. The four horizontal bands represent page states,
+valid capabilities to specified pages of the virtual address
+with s and f designating capability “sweep-clean” and “full-clean” respectively,
+while S and F designate corresponding dirty states. State transitions marked space [52]. By convention, pages that will trap on stores of
+with are cap-dirtying stores. The “sweep” boxes and associated transitions
+capability pointers are called cap-clean, and pages that allow
+represent the action of the sweeper; dotted lines indicate the effect of application
+such stores are called cap-dirty. CheriBSD has previously used
+capability stores concurrent with the sweeper. The shaded region runs with
+this mechanism to prevent the propagation of capability pointers
+the world stopped, which prevents concurrent stores.
+to certain pages, e.g. memory-mapped files. Cornucopia refines
+of user memory. Despite the current system revoking only heap the use of this mechanism to track pages that are
+objects, the shadow-map region is sufficient to represent all 1) full-clean, which the revoker has found to be devoid of
+valid user addresses.
+capabilities during a revocation pass, and
+The user-space allocator paints bits in the shadow bitmap 2) sweep-clean, which have not been the target of capability
+stores since they were last visited by the revoker.
+representing words of free()-d, quarantined memory (typically on free(), but any time prior to revocation suffices). The kernel service for Cornucopia maintains both a full-clean
+User-space requests a revocation sweep from the kernel, and flag and a sweep-clean flag per virtual page.
+the kernel service looks up each capability it encounters in the
+1) Bypassing Pages
+shadow bitmap to determine if it references free()-d memory.
+To track capability flow, our Cornucopia kernel modifications
+When the kernel sweep is complete, the user-space allocator initially arrange for capability stores to all pages to cause traps.
+zeroes bits of the shadow bitmap representing the words of When handling this trap, the kernel clears the sweep-clean
+memory that can now be reallocated to live objects.
+flag for the page and remaps it to henceforth permit stores.
+For simplicity, we can provide user-space with a capability During revocation, the revoker examines all pages that have the
+pointer to the entire shadow bitmap in response to a system call. sweep-clean flag clear (and also examines all pages that have
+More principled designs would aim to compartmentalize rights the full-clean flag clear). For each such page, it first sets the
+to the shadow bitmap. Where there may be multiple, possibly sweep-clean flag and arranges for subsequent capability stores
+unrelated, allocators within the same program, each allocator to trap then examines and revokes capabilities as appropriate. If
+should gain access only to those regions of the shadow space it does not encounter any capabilities that it leaves unrevoked
+corresponding to address space under that allocator’s control; on the page, it sets the full-clean flag. Under this scheme, if a
+absent control of the address space, access to the shadow revoker encounters a page that is both full-clean and sweepbitmap should not be possible. We have implemented such a clean, that page is guaranteed to be devoid of capabilities and
+mechanism and made use of it in our experimental allocator can be bypassed. Note that the full-clean flag is only updated
+integrations, but not in our wrapper; details are deferred to after a revocation pass; a page devoid of valid capabilities may
+thus incorrectly be marked as not full-clean; this causes slightly
+Appendix A.
+more work for the revoker but does not affect correctness.
+2) Concurrent Revocation
+C. Kernel Revocation API
+To minimize the amount of time spent with all application
+Our kernel exports a caprevoke() system call that uses the threads paused, we take inspiration from live migration [8] and
+calling thread to sweep the process’s memory and kernel- “Mostly Parallel Garbage Collection” [4] and split revocation
+hoarded capabilities. The basic form of this call promises that into two sweeps, which we call initial and final. The initial
+all memory will be swept and all pending revocations will be sweep can run concurrently with any other application thread.
+performed synchronously before the call returns. While the It visits pages by setting the sweep-clean flag, revoking
+calling thread is blocked for the duration of the scan, the scan appropriate capabilities, and possibly setting the full-clean
+may be otherwise mostly concurrent with other threads of the flag, as described above. The final sweep requires stopping
+application, and so allocators can achieve mostly-concurrent the threads associated with the current program, synchronizing
+revocation using a dedicated worker thread for revocation, as and/or flushing the caches of all cores involved in running said
+we explore below. Complete revocation requires eventually program, sweeping thread register files, and ransacking kernel
+stopping all application threads to sweep their register files as hoards of user capabilities. However, it need visit only those
+well as all pages that experienced new capability writes during pages that have been dirtied since the previous sweep (i.e., it
+the initial scan. However, the kernel takes pains to minimize can skip pages that are sweep-clean). The possible flows of a
+this “stop the world” period.
+page through revocation are summarized in Fig. 3.
+
+1 foreach page in userspace_pages
+2
+if (is_sweep_clean(page) && is_full_clean(page))
+3
+next page // skip completely clean
+4
+if (! initial_pass && is_sweep_clean(page))
+5
+next page // revisit only sweep - dirty
+6
+7
+// Assuming 128B cache lines & 16B caps , tags ≤ 0xFF.
+8
+tags = CLoadTags(page)
+9
+for (line = page; line < page + 4096; line += 128)
+10
+next_tags = CLoadTags(line + 128)
+11
+if (next_tags) prefetch(line + 128)
+12
+// Loop at most 8 times as tags ≤ 0xFF.
+13
+for (ptr = line; tags != 0; tags >>= 1, ptr += 16)
+14
+if (tags & 1)
+15
+cap = load(ptr)
+16
+if (shadow_bitmap(cap.base)) revoke(cap , ptr)
+17
+tags = next_tags
+
+Listing 1. Pseudo-code for the sweep of user-space memory.
+
+At present, our revoker can run concurrently with application
+threads, but only one thread at a time can actually perform
+revocation sweeps. Future work might investigate how the
+revoker would benefit from internal parallelism by allowing a
+single revocation sweep to be carried out in parallel by multiple
+cores. On a smaller scale, revocation passes are also amenable
+to vectorization and data-level parallelism more generally.
+E. The Revoker’s Inner Loop
+
+allocation due to pointer arithmetic (even though capabilities
+cannot be dereferenced out-of-bounds), CHERI guarantees that
+the base will lie within the original allocation, and will reliably
+be detected using shadow-bitmap lookup.
+If the capability under test must be revoked, an atomic
+compare-and-swap (CAS) safely replaces it with a tag-cleared
+version. In initial sweeps, a CAS failure causes the revoker to
+mark the page sweep-dirty and defer processing of that page
+until the next sweep. In the final, stop-the-world sweep there
+will be no CAS failures.
+V. User-Space Allocator
+Having explored the kernel component of Cornucopia, we
+turn our attention to the design of Cornucopia user-space
+heap allocators. Because Cornucopia’s temporal safety relies
+on memory allocators that enforce spatial safety and are
+hardened against malformed inputs to free(), we first discuss
+the process of making memory allocators CHERI-aware and
+spatially safe. We then describe the changes necessary to
+incorporate temporal safety with Cornucopia. These latter
+changes can be made mostly independently of the base allocator,
+so we introduce the design of a Cornucopia wrapper that allows
+CHERI-aware allocators to leverage Cornucopia with minimal
+modification.
+A. CHERI-Aware Allocators
+
+The revoker’s memory-scanning inner loop is shown in Listing 1, iterating through pages, cache lines, and capabilities
+with filters to avoid work at each level to save time, DRAM
+bandwidth, and cache contention.
+Making allocators CHERI-aware involves replacing all pointers
+On the page level, the full-clean and sweep-clean flags with bounded CHERI capabilities, which has a number of
+allow the revoker to skip pages that certainly do not contain implications for allocator design [13]. Most directly, capabilities
+capabilities to dead objects. For the cache line level, the given out by malloc() and accepted by free() are tightly
+capability iteration loop will exit when tags is zero so that a bounded to enforce spatial safety for heap memory objects.
+line with no tags will not be inspected at all. On the capability This means that allocators cannot use pointer arithmetic on
+level, each bit of tags is checked before loading a capability capabilities accepted by free() to access heap metadata
+and indexing the shadow bitmap.
+outside of the freed object, as is standard practice in some
+The CLoadTags instruction performs a non-temporal load existing allocators. Instead, CHERI-aware allocators internally
+of the capability tag bits of each cache line; that is, CLoadTags maintain capabilities from mmap() (which have a special
+will respond with tags stored either in tag caches or the software permission bit, VMMAP, set, indicating their provenance)
+centralized tag controller, but will not perturb data caches. to all of the memory they manage, including metadata. The
+Furthermore, the result of CLoadTags is used to prefetch allocator uses these to derive more tightly bounded capabilities
+data lines that hold capabilities, improving performance. Our for malloc()’s return values and to access allocator metadata
+cache implementation treats prefetched lines as non-temporal in free(). Capabilities returned to an application by malloc()
+by storing them in a fixed cache way of the L2 cache to reduce must have the VMMAP permission cleared: in order to support
+contention. As a result, our loop writes and over-writes lines the correct functioning of userspace allocators, VMMAP-bearing
+from this single cache way when pulling in capability-bearing capabilities are not subject to revocation.
+lines from the address space. Shadow-bitmap accesses are
+To provide a robust foundation for spatial safety, CHERIcached as standard data, as we expect to benefit from both aware allocators must also be hardened against invalid inputs
+temporal and spatial locality – although these are likely to to free(). Specifically, capabilities passed to free() must be
+contend with application accesses when sweeping concurrently. tagged, have appropriate permissions, and point legitimately
+In the concurrent revocation loop, the result from CLoadTags (within bounds) to the beginning of a non-free region of
+is used to authoritatively identify capabilities in a cache line, memory that was previously returned by malloc(). Otherwise,
+even though the tags may be stale and cause the sweep to miss an adversary might be able to deallocate objects they do not
+a capability. However, the capability store that caused tags to own by passing untagged capabilities or capabilities with outbecome stale will have marked the page sweep-dirty, causing of-bounds addresses to free(); alternatively, they might be
+the page to be revisited.
+able to corrupt the allocator’s internal state by free()-ing
+We test the base of each capability against the shadow capabilities with modified bases or addresses. Corruption of
+bitmap rather than the address. While the current address of allocator-internal state can result in capabilities being returned
+any capability is allowed to wander beyond the bounds of the by malloc() with bounds that violate desired safety properties.
+
+For a CHERI-aware allocator, we stipulate that the free() policy implemented as a universal wrapper is sufficient in most
+function must not accept capabilities that point to the middle cases.
+of an allocation or untagged or inappropriately permissioned C. A Wrapper for Temporal Safety
+capabilities.
+We modified our CHERI-aware memory allocators to per- CHERI-aware allocators can be augmented with Cornucopia
+form these checks. Validation of tags and permissions is in a minimally invasive way. Our temporally safe allocatorstraightforward, and the exact method for validating that a wrapper is easy to use, offers full protection, and can be
+capability points to the beginning of an allocation depends configured in many ways to explore the design space of
+on the allocator’s implementation. In slab allocators, such as temporally safe Cornucopia allocators. It incurs only slight
+snmalloc, free() first checks that the offset of the passed-in inefficiencies relative to integrating Cornucopia temporal safety
+capability is zero. This guarantees that the capability’s address directly into an allocator.
+The Cornucopia wrapper is a shared library that exports allois not out of bounds, and snmalloc does not return capabilities
+cation
+functions including malloc() and new and deallocation
+with non-zero offset, so the only possible valid offset is zero.
+free() then checks that the base (address) of the capability functions including free() and delete. When the wrapper
+is both within a slab and at a position consistent with the is preloaded by the run-time linker, its exported functions
+beginning of an allocation. In allocators that mix object sizes call the corresponding functions of the underlying allocator
+within an arena, such as dlmalloc, free() may validate the and perform the operations necessary to provide Cornucopia
+passed-in capability against a copy of the original capability temporal safety. For simplicity, we will focus our discussion on
+malloc() and free(), as other allocation and deallocation
+stored in metadata outside the bounds of the allocation.
+Some existing allocators, like snmalloc, already have the functions are similar.
+The only demand the Cornucopia wrapper makes on underoption to be built with checks that validate free()-d pointers’
+lying
+CHERI-aware allocators is that they export a function
+pointing to the beginning of an allocation. Informal testing
+called
+malloc_underlying_allocation() that takes in a
+suggested that such checks add a 1-2% cycle overhead on our
+capability
+corresponding to some allocation, validates that it
+evaluation platform.
+is not not malformed (as described in §V-A), and returns a
+capability whose bounds match those that were given for the
+B. Adding Temporal Safety with Cornucopia
+capability in the original call to malloc(). This information
+A few modifications are necessary to turn a spatially safe allows the wrapper to track the quarantine size correctly and
+CHERI-aware allocator into a temporally safe Cornucopia to revoke references to any part of the original allocation;
+allocator. When memory objects are free()-d, they must the bounds of the capability passed to the wrapper’s free()
+be put into a quarantine state until the next revocation pass function could have been shrunk by the application.
+has completed. The allocator must also keep track of the total
+The wrapper’s malloc() function calls the underlying
+amount of quarantined memory, and once the quarantine size allocator’s malloc(), increments a counter that tracks the total
+passes some threshold, the allocator must engage the kernel’s heap size by the size of the returned capability, and returns the
+revocation service by making the caprevoke() system call as capability. The wrapper’s free() function validates the passeddescribed above. The allocator must manage the shadow bitmap, in capability using malloc_underlying_allocation(), inensuring that regions corresponding to quarantined memory crements a counter that tracks the quarantine size by the size
+are set before the revocation pass and cleared afterwards. Once of the returned capability, then adds the returned capability to
+the quarantined memory has been revoked, it returns to the the quarantine list, which is implemented as a linked list of
+free state and can be safely reallocated.
+arrays that the wrapper manages using mmap().
+For a memory allocator to be safe in the face of uninitialized
+The wrapper checks whether to initiate a revocation pass
+reads on the heap, it must zero memory before reallocation. on calls to malloc(). When a revocation pass is initiated,
+This issue has long been understood and appears in the the wrapper iterates through the quarantine list and paints
+Common Criteria as Residual Information Protection [10]. This the shadow bitmap appropriately, calls the caprevoke()
+is orthogonal to techniques to prevent heap aliasing; many system call, iterates through the quarantine list to clear the
+existing temporal-safety studies have not evaluated how their shadow bitmap and free the quarantined allocations back to
+techniques compose with memory zeroing. We focus on the the underlying allocator, subtracts the quarantine size from
+cost of revocation, but do measure the cost of zeroing in §VII-A the heap size, and resets the quarantine size. Operations that
+and §VII-C.
+interact with the shadow bitmap use lightweight synchronization
+Key design choices in Cornucopia allocators include the to guarantee correctness even in multi-threaded scenarios.
+quarantine threshold value, the data structures used to track Revocation can be performed asynchronously in an offloaded
+quarantined memory objects, and whether it is possible to thread or synchronously in the application thread. If revocation
+coalesce objects in quarantine to reduce the work involved in is offloaded and performed asynchronously, the wrapper limits
+returning them to the free state. The optimal choices (as well the work that must be performed in the application thread.
+as the effect of quarantining in general) can depend on the While asynchronous revocation is in progress, the application
+design of the base CHERI-aware allocator, although a single thread can continue working and filling up a second quarantine.
+
+VI. Experimental Setup
+A. System Configuration
+All benchmarks are run on a dual-core configuration of the
+64-bit CHERI-MIPS processor [51] synthesized for the Stratix
+IV FPGA at 50 MHz. The pipelines are in-order and singleissue, roughly similar to the ARM7TDMI. The system has
+32-KiB per-core L1 I and D caches, and a 256-KiB L2
+cache shared by both cores. All caches are set-associative
+in a configuration matching widely-shipped ARM Cortex
+A53 configurations. Performance and memory scaling are
+broadly similar to these commercial implementations. CHERI
+is configured for 128-bit capabilities [50].
+Experiments are run on the SPEC CPU2006 [21] suite;
+while our headline figures come from the ref set, more
+complex overhead breakdowns were performed on test. We
+ran all benchmarks that executed under CheriABI [13] on the
+CHERI-MIPS FPGA (all benchmarks that were compatible
+with FreeBSD MIPS also ran under CheriABI). We set the
+quarantine limit to 25% of the total heap.
+B. Underlying allocators
+We use CHERI-aware forks of the existing dlmalloc,
+jemalloc, and snmalloc allocators. We investigate both
+wrapped and integrated versions of dlmalloc and snmalloc,
+and a wrapped version of jemalloc. Where only one result is
+presented, snmalloc is used since it is the fastest unmodified
+allocator. dlmalloc [26] is a coalescing free list allocator that
+was the default allocator for many Linux distributions. It is
+no longer considered state-of-the-art, but it remains in broad
+use. Its constant-time coalescing algorithm naturally aggregates
+free()-d memory into contiguous free()-d regions. This
+opens opportunities for releasing physical pages that are entirely
+in quarantine to be reused by the system, which we explore in
+§VIII-A. jemalloc [16] is a state-of-the-art slab allocator that
+was created for FreeBSD but is now widely used, including in
+Android. It optimizes for multi-threaded use by maintaining
+per-thread caches of recently free()-d memory that can be
+reallocated without costly synchronization. snmalloc [28] is
+a new allocator design from Microsoft Research intended for
+heavily multi-threaded workloads; it uses dedicated, per-thread
+
+Runtime Overhead (%)
+
+The application thread blocks if this second quarantine passes
+the revocation threshold while asynchronous revocation is still
+in progress.
+One cost of using the Cornucopia wrapper relative to direct
+allocator integration is that operations to validate or look up
+metadata for each freed capability must be performed twice:
+once by malloc_underlying_allocation() and once when
+the capability is freed back to the underlying allocator. In an
+integrated design, the allocator might avoid this duplicated work.
+Another cost is that data structures for storing the quarantine
+list must be maintained externally to the allocator, whereas an
+integrated design might reuse existing allocator metadata to
+track the quarantine list. Despite these costs, the wrapper is a
+useful way to easily deploy temporal safety and evaluate the
+design space.
+
+Interpose
+Quarantine
+Revoke
+O oad
+Bookkeeping
+Shadow
+Zero
+40
+Hmmer
+Omnetpp
+Astar
+Xalanc
+35
+30.92%
+28.64%
+30
+24.27%
+22.48%
+25
+18.87%
+17.19%
+20
+15
+9.17%
+7.39%
+7.18%
+10
+2.88%
+5 3.45%0.72%1.19%2.04%
+1.52%0.84%
+0
+oc oc oc ad oc oc oc ad oc oc oc ad oc oc oc ad
+all all all o all all all o all all all o all all all o
+dlm jem snmsn-o dlm jem snmsn-o dlm jem snmsn-o dlm jem snmsn-o
+
+
+
+
+
+
+
+
+
+Fig. 4. Run-time overheads for revocation using a generic wrapper around
+dlmalloc, jemalloc, or snmalloc on the worst-performing, CHERIcompatible SPEC CPU2006 test workloads. The baseline is pure-capability
+execution without temporal safety. The fastest case is snmalloc offloading
+revocation to a separate thread. The offload case performs revocation without
+memory zeroing.
+
+heap allocators, each of which maintain slab-like arenas, and
+uses message-passing for cross-thread work.
+VII. Evaluation
+Here we evaluate the Cornucopia wrapper. We see that it
+performs well across many different allocators even on the
+most challenging benchmarks in the SPEC CPU2006 suite, with
+costs mainly coming from the revocation sweep and quarantine
+bookkeeping. Cornucopia improves significantly on results
+from the literature, at 5.8% overhead using stop-the-world
+revocation, and less than 2% overhead when offloaded. Reevaluated on our FPGA system, the Boehm Garbage Collector
+and AddressSanitizer face 19× and 31× larger overheads,
+respectively.
+A. Decomposing Overheads
+Fig. 4 shows the sources of the cycle overheads of three
+allocators behind our Cornucopia wrapper. This study used
+the test workloads of the four worst performing of the eight
+CHERI-compatible SPEC CPU2006 integer benchmarks, and
+set the quarantine size to 25% of the heap. We decompose
+the overheads of Cornucopia into: (1) the wrapper interposing
+on the allocator (2) bookkeeping: validating wrapper function
+inputs (3) quarantining: delayed memory reuse (4) managing
+the shadow bitmap (5) sweeping revocation: temporal safety
+(6) zeroing memory before allocation. Finally, we include the
+overhead for offloading revocation to a dedicated thread under
+snmalloc, which had the best absolute performance of the
+three allocators.
+We observe an interesting variation in performance overheads
+between jemalloc and snmalloc. jemalloc and snmalloc
+achieve very similar performance on the baseline (while
+dlmalloc is notably slower in allocation-intensive workloads),
+but jemalloc develops a far greater overhead for quarantining
+allocations and free()-ing them in batches. This is due
+to the fast-path in jemalloc being the thread-local reuse
+of recently free()-d memory. free()-ing memory in large
+batches disrupts this optimization, causing jemalloc to resort
+to its slower path far more often. snmalloc uses entire threadexclusive slabs for its fast path, which is much less disturbed
+by batched reuse. This allows snmalloc to hold the overhead
+due to the quarantine buffer below 8.2% in the worst case.
+
+Performance Overhead (%)
+
+200
+
+431%
+
+543%
+
+2
+mk mmer antum netpp
+bzip
+gob
+h
+u
+om
+libq
+
+k
+g
+sjen lancbm
+xa
+
+Boehm GC
+AddressSanitizer
+Cornucopia
+Cornucopia Offload
+
+150
+100
+50
+0
+
+r
+
+asta
+
+Fig. 5. Performance overheads for the Cornucopia snmalloc wrapper versus
+Boehm GC and AddressSanitizer executing on the MIPS FPGA platform.
+The baseline for Cornucopia is CheriABI, and the baseline for the others is
+MIPS. MIPS and CheriABI are generally within 5% of each other [13]. All
+benchmarks are run in their test configuration.
+
+The worst case for snmalloc was the omnetpp benchmark,
+which has an offloaded overhead of 9.2%. If the kernel
+sweeping revocation passes were completely independent of
+the application, we could expect the performance with an
+offload thread to approximate the 8.2% cost of quarantine.
+Offloaded revocation incurs 1 percentage point additional
+overhead, indicating a reasonably small final sweep with
+program threads stopped (see §VII-C and Fig. 10).
+Sequential memory zeroing atop a revoking snmalloc incurs
+an additional overhead of less than 3% for the benchmarks of
+Fig. 4. Most of our subsequent measurements will focus on
+revocation and will run without zeroing.
+B. Cornucopia versus Boehm GC and AddressSanitizer
+In Fig. 5, we compare the Cornucopia-wrapper-with-snmalloc
+results against MIPS ports of AddressSanitizer [39] and Boehm
+GC [4] executing the CHERI-compatible benchmarks on our
+FPGA system. While the purpose and design of Cornucopia differs significantly from these tools, the performance comparison
+is instructive.
+AddressSanitizer’s primary performance overhead is its
+memory-validity checks that scale with data access, not with
+deallocation. As a result its highest overheads do not coincide
+with those of Boehm GC and Cornucopia, but it maintains a
+relatively predictable overhead of around 100%. This overhead
+is higher than reported on x86, which appears to be due to
+the shadow-map checking instructions bloating code due to the
+low instruction density of the MIPS ISA, combined with the
+scalar, in-order core being unable to execute these instructions
+in parallel. The overhead of AddressSanitizer on our MIPS
+implementation on FPGA has a geometric mean of 31× the
+overhead of single-threaded Cornucopia, and of 56× when
+offloaded.
+Boehm GC overheads scale with deallocation and memory
+size, similarly to Cornucopia, but the work that must be
+done to infer memory management without reliable pointer
+identification or quarantine metadata is formidable. The Boehm
+GC has a geometric mean of 19× the overhead of singlethreaded Cornucopia, and of 37× with offload.
+While these three tools are related, they have been designed
+with different motivations. AddressSanitizer intends to efficiently detect memory safety bugs with high probability, and so
+prioritizes detection latency, while Cornucopia and Boehm GC
+intend to prevent illegal behavior. Garbage collectors expend
+
+effort to automate memory management by inferring freed
+memory, while Cornucopia (and C in general) leverages manual
+management for performance.
+While the CHERI architecture could accelerate either of these
+algorithms, particularly Boehm GC, it is clear that these types
+of algorithms cannot approach the efficiency of Cornucopia
+without hardware support, as both must do significantly more
+work.
+C. General Overheads
+Fig. 6 shows the performance overhead of Cornucopia, using
+snmalloc on SPEC CPU2006 in ref mode, in comparison
+with numbers reported by software systems in the literature [12,
+25, 29]. The worst-case benchmark is omnetpp, which has a
+sequential overhead of 26.2% and an offloaded overhead of
+8.9%. These benchmarks yield a geometric mean sequential
+overhead of 5.8% and only 1.9% with offload. By comparison,
+other techniques in the literature suffer significantly higher
+average performance overheads: evaluated on the same subset
+of benchmarks that run on our MIPS system, we see overheads
+of 45% for DangSan, which stores lists of pointer locations,
+16% for pSweeper [29], which stores a single list of pointer
+locations and offloads revocation, 52% for Oscar, which uses
+the page table to revoke allocations, 18% for CRCount [41],
+which uses reference counting, and 68% for BOGO [54], which
+is built on top of Intel MPX. These techniques are also unable
+to give reliable memory consumption guarantees [52], and
+so suffer significantly in both the average and worst cases.
+While we should note that the numbers reported are run on
+vastly different platforms from ours, the great discrepancy in
+overheads demonstrates the scale of advantage that CHERI can
+provide for temporal safety when combined with an efficient
+algorithm.
+Fig. 7 shows the increase in DRAM traffic, both with and
+without offloading. The resulting DRAM overheads are similar
+in magnitude to sequential performance overhead, and are
+higher for the offload case due to two-phase sweeping and
+due to L2 cache contention during the sweep. As described in
+§IV-E, the sweep makes some effort to reduce cache disruption
+to the main program, but disruption is nevertheless apparent
+in concurrent results.
+Fig. 8 shows the rate of sweeps performed by each application. The number of sweeps during each benchmark varies
+based on the rate that memory is free()-d. As offloading
+introduces nondeterminism, the total space free()-d during
+a sweep may be sufficient to fill this additional buffer; when
+this happens, the benchmark blocks and waits for the sweep to
+finish. As this increases the size of the heap, the application
+subsequently performs fewer sweeps. astar alone reliably
+triggers this behavior, while omnetpp and xalancbmk do so
+only occasionally, and the remainder, never. Fig. 8 shows the
+most common case for each benchmark with error bars showing
+observed ranges.
+Fig. 9 charts the memory pages used by each benchmark
+process with Cornucopia protection. Our revocation sweep
+is triggered when 25% of the heap is in quarantine so
+
+Normalized Execution Time
+
+Cornucopia Inline
+Cornucopia Offload
+
+Oscar
+pSweeper-1s
+
+DangSan
+CRCount
+4.6 7.5 12.9
+
+2.0
+
+BOGO
+4.1
+
+1.8
+1.6
+1.4
+1.2
+1.0
+
+Sweeps / 10 Billion Cycles
+
+er
+um
+tpp sjeng cbmk
+n
+hmm bquant omne
+xala
+li
+Fig. 7. DRAM traffic overheads for Cornucopia, both single-threaded and in
+its concurrent offloaded form. Benchmarks used ref workloads.
+36
+27
+110
+44
+796
+398
+2.0
+Inline
+Offload
+1.5
+2
+
+bzip
+
+gob
+
+mk
+
+1.0
+0.5
+0.0
+
+r
+
+er
+mk
+um
+etpp
+ncb
+hmm bquant
+omn
+xala
+li
+Fig. 8. Frequency of revocation sweeps for Cornucopia: sweeps over baseline
+ref mean cycle counts. Above the chart is the count of revocation sweeps
+performed for each benchmark’s inline configuration. bzip2 and sjeng do
+not sweep.
+asta
+
+mk
+gob
+
+Normalized Peak RSS
+
+r
+
+asta
+
+r
+
+k
+k
+n
+p
+2
+g
+m
+er
+bzip gobm hmm uantu mnetp sjen lancbm eomea
+o
+g
+xa
+libq
+Fig. 9. Mean peak memory footprint (RSS) relative to baseline mean (shown
+above each benchmark, in MiB), on SPEC ref workloads. Error bars show
+observed extremal values. The policy target of 33% is shown, dashed. bzip2
+and sjeng do not sweep.
+Million Cycles
+
+Normalized DRAM Traffic
+
+astar
+bzip2
+gobmk
+hmmer
+libquantum
+omnetpp
+sjeng
+xalancbmk
+geomean
+Fig. 6. A comparison of the run-time overheads of Cornucopia, using wrapped snmalloc without memory zeroing and with and without concurrent offloading,
+against other techniques in the literature [12, 29, 25, 41, 54]. Cornucopia results are from the SPEC CPU2006 ref set. Error bars are the standard error
+normalized by the baseline mean and, here, are always less than half a percent.
+457 619
+56
+12
+132 279 179 623
+2.00 Quarantine
+1.4
+Quarantine
+Inline
+Inline
+1.3
+1.75
+Offload
+Offload
+1.2
+1.50
+1.1
+1.25
+1.0
+1.00
+
+asta
+
+Inline
+Concurrent
+World-stopped
+
+1000
+100
+10
+1
+
+astar
+
+m
+er
+etpp lancbmk
+hmm libquantu
+omn
+xa
+Fig. 10. Mean (and std. dev.) time per revocation pass. When offloading, the
+concurrent pass is slightly longer than the non-offload sweep, but the second,
+world-stopped pass is dramatically shorter.
+k
+
+gobm
+
+the target memory overhead is 33%. The single-threaded (1) Zeroing on transition from quarantined to free adds up to
+performance generally tracks this target with a geometric 1.0% cycle overhead (on omnetpp, relative to the non-revoking
+mean 36%, and offloaded revocation has a slightly higher baseline) but adds a substantial 21.6% DRAM access overhead
+memory overhead due to memory continuing to be quarantined (xalancbmk). (2) Zeroing on allocation, which takes place
+during revocation. hmmer and omnetpp have an unusually on the allocating (i.e., benchmark) thread, is more expensive,
+high memory overhead, which we tentatively attribute to cycle-wise, with an observed maximum of 3.3% (omnetpp)
+fragmentation due to interaction between quarantine and slab- but a substantially lower maximum DRAM access overhead
+based allocation: insufficient page reuse between slabs leaves of 1.1% (xalancbmk). We expect future optimizations, such
+unused pages in multiple slabs. Further, the generic quarantine as being able to release quarantined pages (§VIII-A), to lower
+metadata management used by our wrapper is inefficient for these overheads.
+modern allocators such as snmalloc, where data layout choices
+in the allocator itself would allow us to more efficiently store D. Security
+secure metadata.
+We used the Juliet Test Suite [6, 44] of C/C++ programs to
+Fig. 10 shows the time taken by an average revocation sweep evaluate Cornucopia’s effectiveness in mitigating temporalfor each benchmark. We observe that (1) two-phase revocation safety attacks using the wrapper implementation, testing against
+is working as intended, reducing pause times to 28% (geometric the classes that are relevant to temporal safety: CWE 415,
+mean) of the non-offloaded sweep time, and (2) the pause time Double Free; and CWE 416, Use After Free.
+is 19% (geometric mean) of the total time taken across both
+Each pair of good (bug-free) and bad (bug-known) executainitial and final phases.
+bles was run on the CHERI-MIPS FPGA using CheriBSD’s
+Last, while we leave detailed analysis to future work, we version of jemalloc that supports spatial safety, and was also
+can nevertheless informally quantify the costs of memory run using the Cornucopia wrapper that adds temporal safety. To
+zeroing. On our worst-case benchmarks of Fig. 4, but now test security in the limit, the Cornucopia wrapper was configin their ref configurations, we observe a few points of note. ured with a quarantine size of zero. This caused revocation to
+
+Quarantine size (% of the heap)
+
+be performed on every call to free() so that temporal-safety
+85 117 11.1% 36.8% 56.4% 92.3% 94.9% 100.0% 100.0%
+violations immediately manifest as CHERI exceptions. For all
+75 198 10.6% 12.1% 16.7% 21.7% 70.7% 80.3% 91.4%
+818 test cases in CWE 415, and all 393 in CWE 416, the good
+50 552 13.4% 13.6% 23.6% 23.0% 26.8% 33.3% 47.5%
+configuration executed successfully, while the bad configuration
+25 1751 16.3% 18.7% 20.7% 25.1% 24.4% 26.0% 33.5%
+executed successfully with the unwrapped version of jemalloc
+15 3273 13.5% 15.5% 18.4% 20.0% 24.9% 22.8% 27.5%
+(indicating that a temporal safety violation was allowed to occur)
+10 5295 14.9% 15.5% 23.0% 22.2% 23.9% 25.8% 33.0%
+and terminated abnormally with the wrapped version (indicating
+5 10487 10.4% 13.1% 16.4% 18.4% 20.5% 22.0% 27.1%
+that the temporal-safety violation was mitigated). For use-after2 24469 4.5% 2.6% 9.4% 13.6% 15.6% 17.1% 18.8%
+free tests, the bad configurations caused CHERI exceptions by
+no unmaps 256
+64
+32
+16
+8
+4
+1
+attempting to use a revoked capability. For double-free tests,
+(0.0% baseline)
+Minimum unmap size (pages)
+the bad configurations attempted to free a revoked capability,
+and we configured the wrapper to exit abnormally in this case. Fig. 11. Percentage decrease in number of revocation sweeps due to coalescing
+and unmapping quarantined memory when replaying a trace of Chromium
+For comparison, the test executables were also run on an x86 allocations. Lower minimum unmap size (X-axis) means higher run-time
+host with and without AddressSanitizer [39]. The results were overhead due to more frequent munmap() system calls. Higher quarantine
+y
+the same: for all test cases, the good executables executed percentage-size (Y-axis) means approx. a factor of 100−y higher memory
+overhead. The left-most column shows the absolute number of revocation
+successfully in both configurations, while the bad executables sweeps that is the baseline for each row. The percentage reductions directly
+executed successfully without AddressSanitizer but resulted translate to reductions in the total run-time overhead of sweeping – higher is
+in an error with AddressSanitizer. To evaluate our hardiness better.
+against malformed inputs to free(), we evaluated a wrapped free()-s as recorded from a Chromium workload simulating
+version of snmalloc against tests for CWE 761, Free of Pointer multi-tabbed browsing. In the simulation, up to 64 webpages
+Not at Start of Buffer, and confirmed that it correctly detected were assigned per tab and every tab loaded some of them in a
+malformed inputs, matching the behavior of AddressSanitizer. round, one webpage immediately after the other, tab after tab.
+The number of tabs was randomly adjusted up or down between
+VIII. Additional Experiments
+While the Cornucopia wrapper represents the most straightfor- 1 – 32 once a mean number of webpages were loaded across
+ward approach to implementing Cornucopia in a user-space all tabs. 800 webpages were loaded in total, over HTTP and
+allocator, deep modification of the allocator can enable further from a local filesystem. The set of webpages was a selection
+performance improvements and safer engineering principles. of WebKit’s Layout Tests and simple documentation webpages,
+We have explored several paths while integrating Cornucopia that are not JavaScript intensive (as the V8 JS engine has its
+own heap). Chromium was configured to use our allocator for
+into snmalloc and dlmalloc:
+the subsystems that support it and to run in a single process.
+• extending dlmalloc to coalesce quarantined regions to
+With
+the protections afforded by CheriABI and Cornucopia,
+enable early reuse of physical pages (§VIII-A),
+it
+may
+be possible for Chromium to maintain the required
+• using an integrated dlmalloc as the system allocator for
+protection
+and fault isolation in this configuration.
+CheriBSD and booting to multi-user mode (§VIII-B),
+We find that a quarantine threshold policy of 25% allows a
+• enforcing controlled access to the shadow bitmap to safely
+33.5%
+reduction in the number of sweeps by coalescing and
+share the revocation service between multiple allocators in
+unmapping
+at a single-page granularity. Larger quarantines
+an address space (Appendix A),
+are
+able
+to
+avoid
+sweeping altogether, as quarantined memory
+• extending Cornucopia to enable lightweight synchronization
+entirely
+coalesces
+into contiguous pages, despite over 50 GiB
+between different allocators (Appendix B), and
+being
+allocated
+across
+the trace.
+• comparing Cornucopia to the modeled overheads predicted
+Notifying the kernel about quarantined pages incurs the cost
+by CHERIvoke (Appendix C).
+of system calls to manipulate virtual-memory structures, and
+• lowering pause times by sweeping more (Appendix D).
+this cost scales with granularity. Fig. 11 shows that a singleA. Cornucopia dlmalloc: Fast Page Invalidaton
+page granularity achieves the greatest reduction in sweeps,
+We adapted CHERIvoke’s experimental dlmalloc to use but a practical design may choose a multi-page granularity or
+CHERI bounds and to perform Cornucopia revocation. The a batch system call to amortize the cost of virtual-memory
+dlmalloc allocator naturally coalesces free()-d allocations, manipulation.
+and our adaptation of dlmalloc capitalizes on this mechanism
+to coalesce allocations in quarantine and to discover when B. Cornucopia From Boot
+a free() call results in entire pages being quarantined. In We have booted CheriBSD to multi-user login and a shell
+such circumstances, our dlmalloc advises the kernel that such prompt using a Cornucopia-integrated dlmalloc as the libc
+pages are no longer needed, so that the kernel may reuse the malloc() implementation and with the “bootstrapping” allophysical memory. Our allocator can be configured not to count cators inside rtld and for thread-local storage also aware of
+these pages against the quarantine threshold in order to reduce revocation. These latter allocators force a revocation only in
+the rare event that they must request more memory from the
+sweeping frequency.
+Fig. 11 shows such reductions in the amount of sweeping kernel; otherwise, they passively reclaim memory using the
+work for a benchmark that replays traces of malloc()-s and epoch counters of Appendix B.
+
+When dlmalloc’s quarantine was set to the default policy,
+the machine booted successfully and no issues were observed.
+When the quarantine was eliminated, so that every free()
+triggered a revocation, the system was slow, but short-lived
+use-after-free bugs were observed in sh and cron. Triaging
+these bugs remains work in progress. To debug these issues,
+as well as bugs within Cornucopia itself, we use standard
+systems-level debugging tools: the CHERI-MIPS processor can
+generate instruction traces and gdb works within CheriBSD.
+IX. Related Work
+A. Nullification
+Cornucopia is not the first technique to use pointer nullification
+to eliminate use-after-free attacks. DangNull [27] and FreeSentry [53] store stacks of use locations with each allocation, to
+allow nullification on deallocation. DangSan [25] optimizes
+this approach to deal with the complexities of multithreaded
+workloads. PSweeper [29] combines these into one large unified
+list of pointers, which it continuously sweeps through on another
+thread. Cornucopia can achieve much lower memory and
+performance overheads than these techniques because pointers
+are architectural features [23] that do not need to be separately
+logged – instead, we can efficiently sweep through memory.
+B. Debugging Sanitizers
+Many sanitizers are available to assist in debugging by
+identifying the use of free()-d memory. Perhaps the most
+well-known is AddressSanitizer [39], which instruments loads
+and stores by looking them up in a shadow poison region, set
+to mark the edges of accessible regions as well as unallocated
+space. Cornucopia uses a similar shadow, but reduces overheads
+by removing the need to instrument memory accesses.
+These debugging sanitizers have also seen improvements
+from hardware support. In hardware, techniques such as
+SPARC ADI [36, 24] and Arm MTE [18] use limited wraparound versioning of regions and pointers to help identify, but
+not prevent, use-after-free (but see §X-E). Hardware-assisted
+AddressSanitizer [40] uses the top few pointer bits, ignored by
+memory accesses on AArch64, to store version numbers.
+C. Probabilistic Reuse Techniques
+Rather than eliminating use-after-free attacks, some allocators
+have reduced overheads by probabilistically delaying reuse of
+memory, to force an attacker to reallocate large amounts of data
+to successfully reallocate the victim’s space. This approach is
+taken by FreeGuard [42], DieHard [3], and DieHarder [34].
+Cling [2] uses this same strategy, along with more permissive
+short-term reuse within a call-site and allocation size, to reduce
+overheads.
+D. Combining Spatial and Temporal Safety
+In this paper, we observe that the spatial safety properties of
+CHERI give both performance benefits and stronger guarantees
+to temporal-safety mechanisms. Other work has exploited the
+same property: for example, BOGO [54] builds temporal safety
+atop the Intel MPX mechanism [22]. However, their different
+algorithmic choices in the allocator result in larger overheads
+of 1.6× for SPEC CPU2006.
+
+Watchdog [30] uses labeling in hardware to provide spatial
+and temporal safety. Software techniques for temporal and
+spatial safety combined include MemSafe [43], CETS [31],
+SoftBound [32], FailSafeC [35], and CCured [33].
+CHERIvoke [52] observed that buffering free()-d memory
+in quarantine can greatly amortize the work of invalidating
+dangling pointers to render address space suitable for reallocation. We extend this methodology to augment full allocators
+and detail the techniques necessary for implementation on a
+real CHERI system, including the complexities of multiple
+different production allocators, interaction with the kernel, and
+concurrent execution.
+E. Garbage Collection
+Garbage collectors [5], though often more expensive than
+manual deallocation [52], are a method of protecting against
+use-after-free errors by preventing the programmer from freeing
+data. It is instructive to compare the CHERIvoke algorithm used
+by Cornucopia to the mark and sweep phases of the standard
+garbage collector model. CHERIvoke performs a sweep without
+the mark phase, naturally decreasing overhead. Furthermore,
+explicit deallocation allows CHERIvoke to schedule sweeps
+to maintain a specified memory overhead without wasting
+effort when sweeps are not required. Finally, the CHERIvoke
+algorithm does not suffer memory leaks due to residual
+references, as it does not rely on the existence of references to
+determine the liveness of objects, but actively eliminates such
+references.
+Project Snowflake [37] optimizes relative to garbage collection for high-level languages by using safe manual memory
+management for a proportion of allocations and also using
+compaction and relocation to improve performance. While
+C does not allow these forms of relocation (as they violate
+commonly used techniques involving visible pointer addresses),
+the Cornucopia service and CHERI primitives could further
+accelerate systems for higher-level languages. ManagedC/TruffleC [19] execute C using the Java virtual machine to inherit
+the memory safety guarantees of Java, including boundschecked structures and garbage collection before memory reuse.
+CRCount [41] emulates a tagged pointer shadow in software
+similar to CHERI’s hardware implementation, and uses this to
+build a reference-counting technique to prevent use-after-free.
+F. Page Protection Mechanisms
+Some systems page permissions to prevent use-after-free attacks
+by allocating each address only once, and allocating only a
+single object per page. One example of such a tool is Electric
+Fence [15]. Dhurjati and Adve [14] extend this idea by allowing
+reuse of physical addresses; specifically, by unmapping the
+unique virtual address of each object and mapping multiple
+virtual addresses to the same page. Oscar [12] further extends
+the idea by removing the need for compiler support. Cornucopia
+allows the use of a similar technique for large allocations
+(§VIII-A), but avoids the high TLB pressure of such techniques
+for small objects by allowing reuse of old virtual addresses
+post-revocation.
+
+G. Hierarchical Revocation
+CHERIvoke and Cornucopia achieve only a limited form of
+A. Distinguishing Authority and Information Flows
+capability revocation, as they distinguish only between capabiliIn this paper we have reported the overhead of allocators ties of the TCB (in the kernel or bearing VMMAP) and those held
+returning “uninitialized” memory and allocators returning fully by the rest of an application. New (architectural) mechanisms
+zeroed memory. One could accelerate memory reinitialization must be developed to enable revocation to selectively undo
+by distinguishing between authority leakage and information delegations outside the TCB.
+leakage: when memory is left uninitialized on reallocation,
+XI. Conclusion
+information is leaked; if this memory also contains capabiliWe have presented Cornucopia, a system for heap temporalties, authority is also leaked. A CClearTags counterpart of
+safety built atop CHERI’s spatial safety and capability model
+CLoadTags could minimize memory traffic and cache impact
+that is faster and stronger than other known techniques. We
+of closing authority leaks.
+demonstrated that optimizations to sweeping revocation can
+bring overheads below 2% on average, suggesting that temporal
+B. Address-Space Reclamation
+safety can be enabled by default for C and C++ programs on
+The kernel cannot safely reissue virtual address space that has
+future CHERI platforms.
+previously been munmap()-ed, as it cannot be certain that the
+XII. Acknowledgements
+new capability returned from mmap() is the only reference to
+We
+thank
+our
+colleagues
+Hesham Almatary, Jonathan Anderthat memory in the address space. We have designed, but not
+son,
+Ross
+Anderson,
+David
+Brazdil, Ruslan Bukin, Gregory
+implemented, extensions to Cornucopia to safely facilitate such
+Chadwick,
+Nirav
+Dave,
+Lawrence
+Esswood, Tim Harris, Robert
+reuse.
+Kovacsics, Bob Laddaga, Ben Laurie, J. Edward Maste, Alan
+C. Further Reducing Pause Times
+Mujumdar, Prashanth Munkdur, Steven J. Murdoch, Philip
+While Cornucopia’s concurrent sweep greatly reduces applica- Paeps, Keith Rebello, Colin Rothwell, Peter Rugg, Hassen
+tion pause times, they remain quite high for some workloads Saidi, Linton Salmon, Howie Shrobe, Domagoj Stolfa, Andy
+(recall Fig. 10), and much more could be done to ensure Turner, Munraj Vadera, Stu Wagner, Hongyan Xia, and Bjoern
+interactive applications experience minimal interruption. Given Zeeb. This work was supported by the Defense Advanced
+proper architectural assistance, sweeping revocation could allow Research Projects Agency (DARPA) and the Air Force Rethe application to run but trap on any read of a page that has search Laboratory (AFRL), under contracts FA8750-10-C-0237
+yet to be swept [9]. The revoker would then sweep only that (“CTSRD”) and HR0011-18-C-0016 (“ECATS”). The views,
+page (and possibly those nearby), reducing application pause opinions, and/or findings contained in this report are those
+of the authors and should not be interpreted as representing
+durations.
+the official views or policies of the Department of Defense
+D. Deferred Page Sweeping
+or the U.S. Government. We also acknowledge the EPSRC
+Efficient support for swapping pages to disk requires the ability REMS Programme Grant (EP/K008528/1), the ABP Grant
+to defer page sweeping for out-of-memory capability-bearing (EP/P020011/1), the ERC ELVER Advanced Grant (789108),
+pages. To process historic pages, we need to replay the sweep the Gates Cambridge Trust, Arm Limited, HP Enterprise,
+of that page using the bitmap as of each sweep since that and Google, Inc. Approved for Public Release, Distribution
+page was removed from memory, which may require storing Unlimited.
+Additional data relating to this paper can be found at https:
+(compressed) copies of older bitmaps.
+//doi.org/10.17863/CAM.51028.
+E. Data Tagging Opportunities
+References
+In recent years, proposals such as ARM MTE [18] and
+[1] S. Ainsworth and T. M. Jones. “MarkUs: Drop-in UseSPARC M7’s ADI [24, 36] have emerged. These color both
+After-Free Prevention for Low-Level Languages”. In:
+memory and pointers, and upon dereference, require that
+2020 IEEE Symposium on Security and Privacy (SP).
+the pointer and target colors match. Due to small color
+IEEE Computer Society, May 2020, pp. 860–860. url:
+spaces and permissive recoloring, these offer probabilistic
+https://doi.ieeecomputersociety.org/10.1109/SP.2020.
+protection against accidental misuse. However, in composition
+00058.
+with CHERI (e.g., [47, §D.9]), such memory coloring may
+[2] Periklis Akritidis. “Cling: A Memory Allocator to
+significantly strengthen and accelerate Cornucopia.
+Mitigate Dangling Pointers”. In: USENIX Security’10.
+USENIX Association, 2010, pp. 12–12. url: https://
+F. Revocation of Other Identifiers
+www.usenix.org/legacy/events/sec10/tech/full_papers/
+In CHERI, (virtual) memory addresses are but one kind of
+Akritidis.pdf.
+identifier protected with architectural capabilities. Other spaces
+[3] Emery D. Berger and Benjamin G. Zorn. “DieHard:
+explicitly instantiated in the architecture are object types [7,
+Probabilistic Memory Safety for Unsafe Languages”. In:
+47] and compartment identifiers [48, 47]. Sweeping revocation
+PLDI ’06. ACM, 2006, pp. 158–168. doi: 10 . 1145 /
+can be extended to reclaim these as well.
+1133981.1134000.
+X. Future Work
+
+[4] Hans-J. Boehm, Alan J. Demers, and Scott Shenker.
+“Mostly Parallel Garbage Collection”. In: PLDI ’91.
+ACM, 1991, pp. 157–164. doi: 10.1145/113445.113459.
+[5] Hans-Juergen Boehm and Mark Weiser. “Garbage Collection in an Uncooperative Environment”. In: Softw.
+Pract. Exper. 18.9 (Sept. 1988), pp. 807–820. doi: 10.
+1002/spe.4380180902.
+[6] Tim Boland and Paul E. Black. “Juliet 1.1 C/C++ and
+Java Test Suite”. In: IEEE Computer 45.10 (Oct. 2012),
+pp. 88–90. doi: 10.1109/MC.2012.345.
+[7] David Chisnall, Brooks Davis, Khilan Gudka, David
+Brazdil, Alexandre Joannou, Jonathan Woodruff,
+A. Theodore Markettos, J. Edward Maste, Robert Norton,
+Stacey Son, Michael Roe, Simon W. Moore, Peter G.
+Neumann, Ben Laurie, and Robert N. M. Watson.
+“CHERI JNI: Sinking the Java Security Model into the
+C”. In: ASPLOS ’17. ACM, 2017, pp. 569–583. doi:
+10.1145/3037697.3037725.
+[8] Christopher Clark, Keir Fraser, Steven Hand, Jacob
+Gorm Hansen, Eric Jul, Christian Limpach, Ian Pratt, and
+Andrew Warfield. “Live Migration of Virtual Machines”.
+In: NSDI’05. USENIX Association, 2005, pp. 273–286.
+url: https://www.usenix.org/legacy/event/nsdi05/tech/
+full_papers/clark/clark.pdf.
+[9] Cliff Click, Gil Tene, and Michael Wolf. “The Pauseless
+GC Algorithm”. In: VEE ’05. ACM, 2005, pp. 46–56.
+doi: 10.1145/1064979.1064988.
+[10] Common Criteria for Information Technology Security
+Evaluation. » Part 2: Security functional components.
+Apr. 2017.
+[11] The MITRE Corporation. CWE-416: Use After Free.
+2018. url: https://cwe.mitre.org/data/definitions/416.
+html.
+[12] Thurston H.Y. Dang, Petros Maniatis, and David Wagner.
+“Oscar: A Practical Page-Permissions-Based Scheme for
+Thwarting Dangling Pointers”. In: 26th USENIX Security
+Symposium (USENIX Security 17). USENIX Association,
+2017, pp. 815–832. isbn: 978-1-931971-40-9. url: https:
+//www.usenix.org/conference/usenixsecurity17/technicalsessions/presentation/dang.
+[13] Brooks Davis, Robert N. M. Watson, Alexander Richardson, Peter G. Neumann, Simon W. Moore, John Baldwin,
+David Chisnall, Jessica Clarke, Nathaniel Wesley Filardo, Khilan Gudka, Alexandre Joannou, Ben Laurie,
+A. Theodore Markettos, J. Edward Maste, Alfredo Mazzinghi, Edward Tomasz Napierala, Robert M. Norton,
+Michael Roe, Peter Sewell, Stacey Son, and Jonathan
+Woodruff. “CheriABI: Enforcing Valid Pointer Provenance and Minimizing Pointer Privilege in the POSIX C
+Run-time Environment”. In: ASPLOS ’19. ACM, 2019,
+pp. 379–393. doi: 10.1145/3297858.3304042.
+[14] Dinakar Dhurjati and Vikram Adve. “Efficiently Detecting All Dangling Pointer Uses in Production Servers”.
+In: DSN ’06. IEEE, June 2006, pp. 269–280. doi: 10.
+1109/DSN.2006.31.
+
+[15] Electric Fence. 2015. url: https://elinux.org/index.php?
+title=Electric_Fence.
+[16] Jason Evans. “A Scalable Concurrent malloc(3) Implementation for FreeBSD”. In: BSDCan. Apr. 16, 2006.
+url: https://www.bsdcan.org/2006/papers/jemalloc.pdf.
+[17] Keir Fraser. Practical lock-freedom. Tech. rep. UCAMCL-TR-579. University of Cambridge Computer Laboratory, Feb. 2004. url: https://www.cl.cam.ac.uk/
+techreports/UCAM-CL-TR-579.pdf.
+[18] Matthew Gretton-Dann. Arm A-Profile Architecture
+Developments 2018: Armv8.5-A. 2018. url: https : / /
+community.arm.com/developer/ip-products/processors/b/
+processors-ip-blog/posts/arm-a-profile-architecture-2018developments-armv85a.
+[19] Matthias Grimmer, Roland Schatz, Chris Seaton, Thomas
+Würthinger, and Hanspeter Mössenböck. “Memory-safe
+Execution of C on a Java VM”. In: Proceedings of the
+10th ACM Workshop on Programming Languages and
+Analysis for Security. ACM. 2015, pp. 16–27.
+[20] Richard Grisenthwaite. A Safer Digital Future, By
+Design. url: https://www.arm.com/blogs/blueprint/
+digital-security-by-design.
+[21] John L. Henning. “SPEC CPU2006 Benchmark Descriptions”. In: SIGARCH Comput. Archit. News 34.4 (Sept.
+2006).
+[22] Intel. Introduction to Intel® Memory Protection Extensions. July 16, 2013. url: https://software.intel.com/enus / articles / introduction - to - intel - memory - protection extensions.
+[23] A. Joannou, J. Woodruff, R. Kovacsics, S. W. Moore,
+A. Bradbury, H. Xia, R. N. M. Watson, D. Chisnall, M.
+Roe, B. Davis, E. Napierala, J. Baldwin, K. Gudka, P. G.
+Neumann, A. Mazzinghi, A. Richardson, S. Son, and
+A. T. Markettos. “Efficient Tagged Memory”. In: 2017
+IEEE International Conference on Computer Design
+(ICCD). Nov. 2017, pp. 641–648. doi: 10.1109/ICCD.
+2017.112.
+[24] G. K. Konstadinidis, H. P. Li, F. Schumacher, V. Krishnaswamy, H. Cho, S. Dash, R. P. Masleid, C. Zheng, Y. D.
+Lin, P. Loewenstein, H. Park, V. Srinivasan, D. Huang,
+C. Hwang, W. Hsu, C. McAllister, J. Brooks, H. Pham,
+S. Turullols, Y. Yanggong, R. Golla, A. P. Smith, and
+A. Vahidsafa. “SPARC M7: A 20 nm 32-Core 64 MB
+L3 Cache Processor”. In: IEEE Journal of Solid-State
+Circuits 51.1 (2016).
+[25] Erik van der Kouwe, Vinod Nigade, and Cristiano
+Giuffrida. “DangSan: Scalable Use-after-free Detection”.
+In: EuroSys. 2017.
+[26] Doug Lea. A Memory Allocator. 2000. url: http://gee.
+cs.oswego.edu/dl/html/malloc.html.
+[27] Byoungyoung Lee, Chengyu Song, Yeongjin Jang, Tielei
+Wang, Taesoo Kim, Long Lu, and Wenke Lee. “Preventing Use-after-Free with Dangling Pointers Nullification”.
+In: NDSS ’15. Internet Society, 2015. doi: 10.14722/
+ndss.2015.23238.
+
+[28] Paul Liétar, Theodore Butler, Sylvan Clebsch, Sophia
+Drossopoulou, Juliana Franco, Matthew J. Parkinson,
+Alex Shamis, Christoph M. Wintersteiger, and David
+Chisnall. “Snmalloc: A Message Passing Allocator”. In:
+ISMM 2019. ACM, 2019, pp. 122–135. doi: 10.1145/
+3315573.3329980.
+[29] Daiping Liu, Mingwei Zhang, and Haining Wang. “A
+Robust and Efficient Defense Against Use-after-Free
+Exploits via Concurrent Pointer Sweeping”. In: CCS
+’18. ACM, 2018, pp. 1635–1648. doi: 10.1145/3243734.
+3243826.
+[30] Santosh Nagarakatte, Milo M. K. Martin, and Steve
+Zdancewic. “Watchdog: Hardware for Safe and Secure
+Manual Memory Management and Full Memory Safety”.
+In: ISCA ’12. IEEE Computer Society, June 2012,
+pp. 189–200. doi: 10.1109/ISCA.2012.6237017.
+[31] Santosh Nagarakatte, Jianzhou Zhao, Milo M.K. Martin, and Steve Zdancewic. “CETS: Compiler Enforced
+Temporal Safety for C”. In: ISMM ’10. ACM, 2010,
+pp. 31–40. doi: 10.1145/1806651.1806657.
+[32] Santosh Nagarakatte, Jianzhou Zhao, Milo M.K. Martin,
+and Steve Zdancewic. “SoftBound: Highly Compatible
+and Complete Spatial Memory Safety for C”. In: PLDI
+’09. ACM, 2009, pp. 245–258. doi: 10.1145/1542476.
+1542504.
+[33] George C. Necula, Jeremy Condit, Matthew Harren,
+Scott McPeak, and Westley Weimer. “CCured: Typesafe Retrofitting of Legacy Software”. In: ACM Trans.
+Program. Lang. Syst. 27.3 (May 2005).
+[34] Gene Novark and Emery D. Berger. “DieHarder: Securing the Heap”. In: CCS ’10. ACM, 2010, pp. 573–584.
+doi: 10.1145/1866307.1866371.
+[35] Yutaka Oiwa. “Implementation of the Memory-Safe Full
+ANSI-C Compiler”. In: PLDI ’09. ACM, 2009, pp. 259–
+269. doi: 10.1145/1542476.1542505.
+[36] Oracle’s SPARC T7 and SPARC M7 Server Architecture.
+Oracle. Aug. 2016.
+[37] Matthew Parkinson, Kapil Vaswani, Manuel Costa,
+Pantazis Deligiannis, Aaron Blankstein, Dylan McDermott, Jonathan Balkind, and Dimitrios Vytiniotis.
+Project Snowflake: Non-blocking safe manual memory
+management in .NET. Tech. rep. July 2017. url: https:
+/ / www . microsoft . com / en - us / research / publication /
+project-snowflake-non-blocking-safe-manual-memorymanagement-net/.
+[38] David D. Redell. Naming And Protection In Extendable
+Operating Systems. Tech. rep. MAC TR-140. Massachusetts Institute of Technology, 1974.
+[39] Konstantin Serebryany, Derek Bruening, Alexander
+Potapenko, and Dmitry Vyukov. “AddressSanitizer: A
+Fast Address Sanity Checker”. In: USENIX ATC’12.
+USENIX Association, 2012, pp. 309–318. url: https:
+//www.usenix.org/conference/atc12/technical-sessions/
+presentation/serebryany.
+[40] Kostya Serebryany, Evgenii Stepanov, Aleksey Shlyapnikov, Vlad Tsyrklevich, and Dmitry Vyukov. “Memory
+
+[41]
+
+[42]
+
+[43]
+
+[44]
+[45]
+
+[46]
+
+[47]
+
+[48]
+
+[49]
+[50]
+
+Tagging and How It Improves C/C++ Memory Safety”.
+In: (Feb. 26, 2018). url: http://arxiv.org/abs/1802.09517.
+Jangseop Shin, Donghyun Kwon, Jiwon Seo, Yeongpil
+Cho, and Yunheung Paek. “CRCount: Pointer Invalidation with Reference Counting to Mitigate Use-after-Free
+in Legacy C/C++”. In: NDSS ’19. Internet Society, 2019.
+doi: 10.14722/ndss.2019.23541.
+Sam Silvestro, Hongyu Liu, Corey Crosser, Zhiqiang Lin,
+and Tongping Liu. “FreeGuard: A Faster Secure Heap
+Allocator”. In: CCS ’17 (2017), pp. 2389–2403. doi:
+10.1145/3133956.3133957.
+Matthew S. Simpson and Rajeev K. Barua. “MemSafe:
+Ensuring the Spatial and Temporal Memory Safety of C
+at Runtime”. In: SCAM ’10. IEEE, Sept. 2010, pp. 199–
+208. doi: 10.1109/SCAM.2010.15.
+Software Assurance Reference Dataset :: Around the
+Software Assurance Reference Dataset. url: https : / /
+samate.nist.gov/SRD/around.php#juliet_documents.
+Dokyung Song, Julian Lettner, Prabhu Rajasekaran,
+Yeoul Na, Stijn Volckaert, Per Larsen, and Michael
+Franz. “SoK: Sanitizing for Security”. In: SP ’19. IEEE,
+May 20–22, 2019, pp. 1275–1295. doi: 10.1109/SP.
+2019.00010.
+Laszlo Szekeres, Mathias Payer, Tao Wei, and Dawn
+Song. “SoK: Eternal War in Memory”. In: SP ’13. IEEE
+Computer Society, 2013, pp. 48–62. doi: 10.1109/SP.
+2013.13.
+Robert N. M. Watson, Peter G. Neumann, Jonathan
+Woodruff, Michael Roe, Hesham Almatary, Jonathan
+Anderson, John Baldwin, David Chisnall, Brooks Davis,
+Nathaniel Wesley Filardo, Alexandre Joannou, Ben
+Laurie, Simon W. Moore, Steven J. Murdoch, Kyndylan
+Nienhuis, Robert Norton, Alex Richardson, Peter Sewell,
+Stacey Son, and Hongyan Xia. Capability Hardware
+Enhanced RISC Instructions: CHERI Instruction-Set
+Architecture (Version 7). Tech. rep. UCAM-CL-TR-927.
+University of Cambridge, Computer Laboratory, 2018.
+url: https://www.cl.cam.ac.uk/techreports/UCAM-CLTR-927.html.
+Robert N. M. Watson, Jonathan Woodruff, Michael Roe,
+Simon W. Moore, and Peter G. Neumann. Capability
+Hardware Enhanced RISC Instructions (CHERI): Notes
+on the Meltdown and Spectre Attacks. Tech. rep. UCAMCL-TR-916. University of Cambridge, Computer Laboratory, Feb. 2018. url: https://www.cl.cam.ac.uk/
+techreports/UCAM-CL-TR-916.pdf.
+Aaron Weiss, Daniel Patterson, Nicholas D. Matsakis,
+and Amal Ahmed. Oxide: The Essence of Rust. 2019.
+url: https://arxiv.org/abs/1903.00982.
+Jonathan Woodruff, Alexandre Joannou, Hongyan Xia,
+Anthony Fox, Robert Norton, Thomas Bauereiss, David
+Chisnall, Brooks Davis, Khilan Gudka, Nathaniel W.
+Filardo, A. Theodore Markettos, Michael Roe, Peter G.
+Neumann, Robert N. M. Watson, and Simon W. Moore.
+“CHERI Concentrate: Practical Compressed Capabili-
+
+[52]
+
+[53]
+
+[54]
+
+Appendix
+A. Shadow-Space Access Control
+
+Quarantine
+
+[51]
+
+ties”. In: IEEE Transactions on Computers (2019). doi:
+10.1109/TC.2019.2914037.
+Jonathan Woodruff, Robert N. M. Watson, David Chisnall, Simon W. Moore, Jonathan Anderson, Brooks
+Davis, Ben Laurie, Peter G. Neumann, Robert Norton,
+and Michael Roe. “The CHERI capability model: Revisiting RISC in an age of risk”. In: Proceedings of the
+41st International Symposium on Computer Architecture
+(ISCA 2014). June 2014.
+Hongyan Xia, Jonathan Woodruff, Sam Ainsworth,
+Nathaniel W. Filardo, Michael Roe, Alexander Richardson, Peter Rugg, Peter G. Neumann, Simon W.
+Moore, Robert N. M. Watson, and Timothy M. Jones.
+“CHERIvoke: Characterising Pointer Revocation Using
+CHERI Capabilities for Temporal Memory Safety”. In:
+MICRO ’52. ACM, 2019, pp. 545–557. doi: 10.1145/
+3352460.3358288.
+Yves Younan. “FreeSentry: Protecting Against Use-AfterFree Vulnerabilities Due to Dangling Pointers”. In:
+NDSS ’15. Internet Society, 2015. doi: 10.14722/ndss.
+2015.23190.
+Tong Zhang, Dongyoon Lee, and Changhee Jung.
+“BOGO: Buy Spatial Memory Safety, Get Temporal
+Memory Safety (Almost) Free”. In: ASPLOS ’19. ACM,
+2019, pp. 631–644. doi: 10.1145/3297858.3304017.
+
+Time
+
+Fig. 12. A schematic example of two independent, Cornucopia-aware allocators
+running within a single address space. Here, both divide their quarantines into
+four segments and label each full segment with the epoch at time of fill. Each
+allocator fully drains its quarantine when all its segments are filled, which
+happens five times in this scenario (indicated by the vertical bars). Four times,
+indicated by dotted rectangles, an allocator fills a quarantine segment and
+discovers that existing segments were filled prior to the last revocation (i.e., in
+an earlier epoch) and so its quarantine is just the new segment.
+
+CheriBSD, as part of CheriABI [13], also infers privilege
+of user-space code from capabilities presented to system calls,
+but defines an additional layer of privilege. As mentioned in
+§V-A, CheriBSD uses one of the capability permission bits left
+available for software interpretation, VMMAP, to confer rights
+to manage address space. The kernel returns a capability with
+this permission bit set whenever a mapping at a new address is
+created and subsequently checks that this bit is present on the
+authorizing capability whenever changes to the memory map
+are requested. CHERI-aware allocators strip this permission
+on capabilities returned to the program by malloc().
+We have replaced the generic whole-shadow access mechanism in Cornucopia with one that requires user-space to
+present a VMMAP-bearing capability and returns a capability
+only to that capability’s shadow. This allows an allocator to
+prevent any other code from accessing the shadow bitmap of
+its heap. Our extensions of snmalloc and dlmalloc were
+not unduly burdened by managing disjoint capabilities to the
+shadow bitmap. Modern allocators must maintain metadata for
+multiple slabs of disjoint address space returned from mmap(),
+and we found it natural to expand this metadata to hold these
+bitmap capabilities.
+
+The wrapper design and implementation explored throughout
+this paper assumes that malloc() is the only allocator, and it
+obtains access to the entire shadow bitmap. To support compartmentalized applications or those with multiple allocators, we
+must redesign Cornucopia’s kernel interface to enable selective
+access to the shadow space.
+To revoke pointers to a given allocation, user-space must
+set the shadow bits corresponding to that allocation’s memory B. Revocation Epochs and Segmented Quarantines
+before requesting revocation from the kernel, and clear them In addition to supporting safe sharing of address space between
+after revocation and before the memory is reused; recall Fig. 1. allocators as described in Appendix A, Cornucopia supports
+We observe that, while user-space must write to the shadow efficient work-sharing by enabling non-cooperating allocators
+bitmap, unmediated writes to this structure are able to break to share revocation sweeps. That is, all allocators in a process
+temporal-safety guarantees. For example, a spurious clear benefit from a revocation pass performed by any allocator.
+of bits in the shadow bitmap could result in capabilities to In particular, by the time a revocation is performed by one
+quarantined memory surviving the revocation sweep. Therefore, allocator, other allocators may already have expressed (parts of)
+we must carefully control access to the shadow bitmap within their quarantines in the shadow bits. The revocation performed
+an application and must not share access between distrusting will take those bits into consideration, and allocators need not
+sandboxes.
+perform additional unnecessary revocations.
+In order to support safe sharing of address space between
+Towards this end, we use a variant of epoch-based reclamadistrusting allocators, we have implemented a kernel API to tion [17] and introduce the notion of a revocation epoch: a
+mediate control of the shadow bitmap space. Our kernel API per-address-space count of the number of revocations performed.
+builds on CHERI’s spatial protection to enforce a privilege- Allocators can exploit the published epoch counters by using
+minimizing policy: access to a region of the shadow bitmap a segmented quarantine structure. If a set of quarantined
+is predicated on presenting a capability to the corresponding allocations are labeled with the epoch counter observed after
+memory. The effect is that an allocator (or any user of the setting the shadow bits, the observation of a sufficiently larger
+mmap() API, more generally) can access the shadows of its epoch counter later implies that a revocation sweep has revoked
+mappings but not those of other allocators.
+this set.
+
+Fraction Visited
+
+Normalized Execution Time
+
+This design scales to any number of allocators with com1.5
+CHERIvoke Model
+pletely independent quarantine and revocation policies. In
+Cornucopia
+1.4
+Cornucopia Offload
+practice, only the allocator subject to the highest free() load is
+1.3
+likely to discover a need to revoke, while allocators responding
+1.2
+to lighter free()-ing loads will almost always find that their
+1.1
+1.0
+oldest quarantine segments are already revoked and so can
+r
+r
+k
+k
+n
+p
+2
+g
+clear their shadow bits and reuse their memory immediately.
+asta bzip gobm hmme uantummnetp sjen ancbm eomea
+o
+g
+xal
+libq
+Our integration of Cornucopia into snmalloc uses this
+epoch mechanism. Each of its per-thread allocators maintains Fig. 13. CHERIvoke’s modeled overheads vs the Cornucopia implementation.
+All benchmarks are run in their ref configuration.
+a segmented quarantine, and threaded programs do indeed
+behave as expected with shared revocation work. Figure 12
+pages
+0.8
+cache lines
+shows a schematic interaction between two allocators with
+0.6
+varying workloads that benefit from one another’s revocations.
+0.4
+1) Epoch Counters and Memory Ordering
+Cornucopia in fact exposes two epoch counters to user-space.
+0.2
+The enqueue epoch counter is suitable for labeling quarantine
+k
+m
+er
+segments as they become full, while the dequeue epoch counter
+etpp lancbmk
+astar
+gobm
+hmm libquantu
+omn
+xa
+should be used for testing revokedness of segments.
+Fig. 14. Proportion of memory swept by the revoker, at both page and cacheBetween revocations, the enqueue counter is ahead of the line granularity. The cap-clean flag allows elision of page sweeps, and the
+dequeue value by two increments. When a revocation begins, the CLoadTags allows elision of cache line loads.
+enqueue counter is incremented, and a release fence performed, constructed a revoke-able capability. The data dependence
+before memory is swept (implicitly performing an acquire fence between the capability loaded by the revoker and the location
+as part of the kernel’s locking). When a revocation finishes, the looked up in the shadow bitmap is sufficient to ensure that
+enqueue counter is again incremented and the dequeue counter no additional interlocking with the revoker is required: if the
+is advanced by two (and followed by an implicit release fence). revoker perceives a capability to reused address space, the
+A quarantine segment is revoked if its label is less than or equal fence implies that it will perceive zeros in the shadow (unless
+to the dequeue counter: the staggered advance of the enqueue they have become set again).
+counter ensures that a segment remains in quarantine until a
+However, for allocators that do not enter and exit critical
+revocation both begins and ends after its labeling. (Counter sections as part of their routine operation, such as snmalloc,
+values are 64-bit, and so for the prototype described here, it is necessary that explicit fences be inserted. snmalloc’s
+we ignore wrap-around. In the future, we envision guarding case is especially interesting, as it has three different behaviors
+our counters with capabilities whose revocation also indicates for de-quarantining address space. (1) Large objects’ addresses
+revokedness of a segment; this will moot any concerns of are immediately published to a global queue, and so require a
+wrap-around.) The caprevoke() system call of §IV-C takes release fence between clearing shadow bits and said publication.
+an optional epoch counter argument and will quickly return if (2) Addresses belonging to other threads will be queued in this
+a segment labeled by this epoch is already revoked by the time thread’s “remote cache.” This cache will be drained when it
+the kernel has entered its critical section. An allocator passing fills above some threshold; a release fence must be performed
+the epoch of its eldest quarantine segment will ensure that before such draining, but insertions into the cache need not
+there is no TOCTTOU gap and avoids useless back-to-back fence. (3) Other addresses, belonging to the current thread,
+revocations.
+will not be considered for reuse until after the de-quarantining
+When labeling a segment of the quarantine with the enqueue operation; here, a single release fence can cover any number
+epoch counter, we must be sure that the load of the counter of de-quarantined objects. Having performed this single fence,
+happens after all cores would see the updates to the bitmap. This this thread is justified in immediately reusing any of its derequires that the allocator perform an acquire-and-release fence quarantined address space.
+after populating the bitmap and before loading the counter. This
+holds even if the allocator itself is fully serialized, because, C. Correspondence with CHERIvoke Model
+while the interaction with the revocation bitmaps happens Cornucopia uses the CHERIvoke algorithm, which was origiwithin the allocator’s critical section, it is otherwise independent nally characterized on modern out-of-order x86 processors [52].
+of other allocators’ interactions with revocation.
+Fig. 13 shows the results of the CHERIvoke modeling exWhen releasing a segment of the quarantine back to the free periment against the measured overheads of the Cornucopia
+pools, a traditional allocator using locks will likely require implementation. The results of the CHERIvoke study roughly
+no additional fencing. So long as an implicit release, such agree with the scale of overheads we have measured for
+as exiting the critical section, separates clearing the shadow Cornucopia, despite vast differences in microarchitectural
+bitmap from derivation of the non-VMMAP-bearing capability sophistication, indicating that the sweeping algorithm scales
+returned to the client, all cores will perceive the shadows of similarly to general performance. The biggest divergence is
+these allocated objects to be clear before the allocator has in xalancbmk where half of the overhead in the CHERIvoke
+
+Million Cycles
+
+Initial
+Middle
+World-stopped
+
+1000
+100
+10
+1
+
+astar
+
+c
+m
+er
+etpp
+xalan
+hmm libquantu
+omn
+Fig. 15. Mean (and std. dev.) time per revocation phase, with revocation
+broken down into three phases. Compare Fig. 10.
+k
+
+gobm
+
+experiment was from allocator layout, which varies significantly
+between dlmalloc and snmalloc, which we used for these
+Cornucopia results.
+Fig. 14 shows the rates at which Cornucopia can take
+advantage of cap-clean and CLoadTags to save work. These
+results qualitatively confirm CHERIvoke’s predictions (Fig.
+8a of [52]), but we observe broadly elevated frequency of
+capabilities, likely due to CHERI’s increased pointer size.
+The sequential performance overhead of Cornucopia is lower
+than the overhead predicted by CHERIvoke: while CHERIvoke
+described using CLoadTags instructions (§IV-E) to avoid
+accessing cache lines without capabilities, it could not evaluate
+its performance effect. Cornucopia’s implementation on CHERI
+benefits from CLoadTags for workloads such as xalancbmk
+that have irregular pointer distributions. Concurrent sweeping
+using an offload thread further improves over predicted performance by allowing continued execution during a sweep,
+achieving a geometric mean overhead of less than 1/3 of the
+modeled overhead.
+D. Adding Another Incremental Pass
+One way to attempt to reduce the large pause times observed
+in §VII-C would be to introduce one or more “middle” phases
+to revocation, between the initial sweep and the world-stopped
+sweep. These middle phases could be, like the final sweep,
+incremental, considering only sweep-dirty pages, and could,
+like the initial sweep, be run concurrently with other application
+threads. Ideally, the number of pages left sweep-dirty after such
+a middle phase is smaller than the number of sweep-dirty pages
+at its start, as the application has less time to dirty pages than
+it did during the previous phase.
+We re-run the experiments of §VII-C with a wrapper that
+makes three caprevoke() calls per revocation. While the
+results, shown in Fig. 15, suggest that our intuition is correct
+and that middle phase(s) could reduce pause times, the gain is
+perhaps less than might be desired. Moreover, this multiplephase design requires revisiting pages yet again. That is, they
+necessarily increase both cycle and, worse, memory access
+overheads.
+
+
