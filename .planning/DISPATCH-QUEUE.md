@@ -197,14 +197,14 @@ Left, each small and none blocking the design wave:
 
 | # | owed | kind |
 |---|---|---|
-| RP1 | `pack.py` resolves `ownership/O#` to a missing `ownership-arc.md`; no ownership row can be designed | tool fix, dispatched |
+| RP1 | **Done 2026-10-01, `1611f2a`: rows renamed `ownership-and-trust/O#`.** `pack.py` resolves `ownership/O#` to a missing `ownership-arc.md`; no ownership row can be designed | tool fix, dispatched |
 | RP2 | `baseline-alignment/AL9` names the graft-dating instance of check AI (presentability BA-47) | revisit |
 | RP3 | `enforcement/N30` names stack depth beside the space grade (SU-04); `N20`'s census counts 34 externs and `bover` is the 35th (DG-03, PRB-110) | revisit, AMEND |
 | RP4 | bridge rows for `E55` and `E73`, a native-protocol row for `E60` (OT-01) | revisits |
 | RP5 | §REQUIREMENTS text trails new rows in checker-core, syscall-custody, memory-discipline (a seventh, the zero contract), substrate-floor (the stack bound), independent-judgment, ownership, diagnostics requirement 5 | revisits, one per arc |
 | RP6 | `emitted-speed` condition 3 has no arc; the interprocedural constant fact for `X10` waits on it (EN-40 item 1) | `arc-open` |
-| RP7 | stale code citations measured by the pass: `N12:247` (`lower-defs` now `:249-267`), `records/author-calls.md:117` (`opt-tfns` at `:243`), `N10:351`'s `prose-lint.sh` spans, `x64/mach.chiral:655` naming a `test_native` that does not exist; `errors-as-values-arc.md:257`, `:258`, `:260` cite `bug-classes` lines one off after the R6 split (`400f97c` fixed the ten the lint saw) | doc-audit |
-| RP8 | `text-tools/A1` fires two AH findings: check AH reads a multi-element cell as one id, and `E152` has no design or SPEC (built 2026-08-22, before design-before-mint). `lowering-and-emit/LE17` fires the same pair | a lint call or a homing convention, the author's |
+| RP7 | **Mostly done 2026-10-01, `d8eaf34`, `dc3e47d`: G, R and U read 0. Left: `enforcement-arc.md:557-558` (N13, N14 rows) cite `compile-back.chiral:268-271`, now `:265-266`; `LE27.md:47-48` describe `erase-list`, which E203 removed.** stale code citations measured by the pass: `N12:247` (`lower-defs` now `:249-267`), `records/author-calls.md:117` (`opt-tfns` at `:243`), `N10:351`'s `prose-lint.sh` spans, `x64/mach.chiral:655` naming a `test_native` that does not exist; `errors-as-values-arc.md:257`, `:258`, `:260` cite `bug-classes` lines one off after the R6 split (`400f97c` fixed the ten the lint saw) | doc-audit |
+| RP8 | **Superseded 2026-10-01: `ac06ee2` taught AH multi-element cells and the pre-SPEC cutoff; nine post-cutoff rows without a SPEC are a register row.** `text-tools/A1` fires two AH findings: check AH reads a multi-element cell as one id, and `E152` has no design or SPEC (built 2026-08-22, before design-before-mint). `lowering-and-emit/LE17` fires the same pair | a lint call or a homing convention, the author's |
 
 ### Before the enforcement waves start, 2026-10-01
 

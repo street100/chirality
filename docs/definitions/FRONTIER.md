@@ -14,7 +14,7 @@ updated: 2026-10-01
 > ledger-lint check I flags it stale when a source moved. Statuses are
 > GRADIENTS (resolved in direction / shaped / open), not done/not-done.
 
-<!-- FRONTIER-SOURCES-SHA256: 07de54c2650d2ef81b2a8a28c04980b0555afb7430fed751fe9f64577b03d253 -->
+<!-- FRONTIER-SOURCES-SHA256: 6bd8533eac3cdba570bf299925639dbbd768b676bec0eb77028bb8b2bec7157a -->
 <!-- sources: 180 files -->
 
 ## Decided recently
@@ -124,11 +124,11 @@ updated: 2026-10-01
 
 ### Last commits touching the frontier sources
 
+- 2026-10-01 dc3e47d — stale citations repointed: G and R on LE25, LE27, N14, N16 and five docs
+- 2026-10-01 d8eaf34 — stale citations repointed: G, R and U on the enforcement parts, decisions, SPECs and examples
+- 2026-10-01 5094e56 — lint upkeep: CONTENTS count, links, ledger tokens, Python inventory, E184 figure, FRONTIER
 - 2026-10-01 2182b1a — goals/enforcement: the claim widened to every obligation the principles imply
 - 2026-10-01 4f2f1f7 — decisions: full enforcement, the goal claims what the principles oblige
 - 2026-09-30 9a9b047 — line citations repointed after today's compiler builds
 - 2026-09-30 d9eb46c — E204 SPEC audit: PASS, marked audited
 - 2026-09-30 eb731c6 — E204 SPEC: extern honesty at load and emit, phase 37
-- 2026-09-30 12a7637 — E171 SPEC audit: PASS, five corrections, marked audited
-- 2026-09-30 266e3ca — E171 SPEC: the membrane at the call seam, phase 36
-- 2026-09-29 9401b41 — fifteen stale handoffs archived, their live items carried into the current one
