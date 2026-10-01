@@ -410,6 +410,30 @@ program requires another, the requirement is navigable as file structure. The
 words and the map are in `.planning/FILE-KIND-STRUCTURES.md` §Amended
 2026-10-01, which is their home.
 
+## The grammar order, the author's turn, 2026-10-01
+
+The author's words, verbatim:
+
+> "we need to crystalize how we're going to handle the grammer part. There is a
+> certain structure to the language. as in like basically required fields for
+> types of programs. We need to capture current and then plan optimimal. We are
+> trying to clean up higher level and invent the coder grammar and then do
+> filetypes (because they are just variants of the coder view, which will
+> become what .prog currently is.)"
+
+Read by the session, unruled where it goes past the words:
+
+| step | what | material |
+|---|---|---|
+| 1 capture current | the structure each kind of program has today, by role: which forms it holds, which it must hold, what checks any of it | `.planning/FORM-INVENTORY.md` §2 and §3 hold the extension and entry halves; the per-role half is unmeasured |
+| 2 plan optimal | required fields per kind of program, as the declared type each file inhabits (§The required fields per kind, above) | open item 5 below; the register row on a kind as a declared type |
+| 3 clean up the higher level | the raw split schema every kind lands in | `file-types/M1` |
+| 4 invent the coder grammar | the coder view, what `.prog` becomes | `surface-syntax/SY3`, with `SY5`'s datum grammar under it |
+| 5 file types | each a variant of the coder view | `file-types/K4` to `K6`, re-read as coder-view variants |
+
+Step 5 sharpens the kind map: a file kind is a variant of the coder view, and
+the coder view translates to raw.
+
 ## Next
 
 - A `revisit` of [[arcs/surface-syntax-arc]] against FD-66 to FD-70, folding
