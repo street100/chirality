@@ -52,6 +52,9 @@ is a wish.
 
 ## Roster
 
+Eight rows, each serving a numbered requirement. `D7` and `D8` were opened
+2026-10-01 from two [[bug-classes]] obligations that name this goal.
+
 | row | what | group | kind | origin | req | state | element |
 |---|---|---|---|---|---|---|---|
 | `presentability/D1` | reconcile the spine against the open problem rows in requirement 2 | claims | decision | new | 2 | open | `unminted` |
@@ -60,6 +63,8 @@ is a wish.
 | `presentability/D4` | `PRINCIPLES.md` P1 gains an honest limit. It is the broadest claim in the file and the only one without one | claims | decision | new | 2 | open | `unminted` |
 | `presentability/D5` | P5's present tense: "a split value whose only exit is a guarded combine-process" reads as built, and `records/conformance-map.md` calls it vapor beyond the seed. Either the tense moves or the limit is written | claims | decision | new | 2 | open | `unminted` |
 | `presentability/D6` | P3's limit says the membrane's inward reach is open and [[open-edges]] records it largely answered. Two tracked documents disagree about the same claim | claims | decision | new | 2 | open | `unminted` |
+| `presentability/D7` | verb honesty, [[bug-classes]] P5.f: every row of [[bug-classes]] and [[status-ledger]] that claims a property names its rung, and no row files a detector, a mechanism that notices a drift after it happens, as prevention. `PRINCIPLES.md:159-162` states the downgrade, and no row or check holds the two tables to it | claims | law | new | 2 | open | `unminted` |
+| `presentability/D8` | tense honesty, [[bug-classes]] DP.b: every design note whose subject sits below IMPLEMENTED in [[status-ledger]] carries the status banner `docs/definitions/status-ledger.md:121-129` says the notes carry, or its tense moves. `D5` is the instance in `PRINCIPLES.md` | claims | law | new | 2 | open | `unminted` |
 
 ### Coverage
 
@@ -68,8 +73,13 @@ fresh-clone build running end to end) and `GAP-10` (every number in the spine
 current or dated). Requirement 6 is delegated to [[arcs/binary-split-arc]] row `B5`, whose `req`
 cell names `presentability/req6` so the delegation is checkable.
 
-Requirements 2, 4 and 5 are served: 2 by D1, D4, D5 and D6; 4 by D3; 5 by D2.
-Every row serves one, and every `origin` is `new`.
+Requirements 2, 4 and 5 are served: 2 by D1, D4, D5, D6, D7 and D8; 4 by D3;
+5 by D2. Every row serves one, and every `origin` is `new`.
+
+⚑ Requirement 2's observation reads the `BA-` rows that cite the five spine
+documents. `D7` and `D8` reach [[bug-classes]], [[status-ledger]] and the design
+notes, the doc tier the spine points into, so until §5 widens that observation
+each row is observed by its own census. Measured 2026-10-01.
 
 `D4`, `D5` and `D6` were opened 2026-09-06. All three stood in
 [[records/author-calls]] as separate rows about `PRINCIPLES.md` claims that are
@@ -83,6 +93,43 @@ arc with no block gets one from the author.
 
 ## Resume state
 
+### 2026-10-01: queue FE12, coverage U4, P5.f and DP.b, BA-47
+
+Verdict RESCOPE: `D7` and `D8` opened, both `open`.
+
+| item | disposition | where |
+|---|---|---|
+| FE12, `ledger-lint` AI dates rows by graft commits in a shallow clone | (c) | [[arcs/baseline-alignment-arc]] requirement 4, `AL9`'s class, which names no instance. Check P of the same tool went there as U2 |
+| U4, `prose-lint --regress` as an L3 gate | (d) | no goal condition holds prose quality, and §5 is at the cap of six |
+| P5.f, detection never filed as prevention, each row names its rung | (b) `D7` | requirement 2 |
+| DP.b, a note's tense matches its build status | (b) `D8` | requirement 2. `D5` is its `PRINCIPLES.md` instance |
+
+**FE12.** `tools/ledger-lint/ledger-lint.py:2373-2374` dates a file by `git log
+-1 --format=%cs`. The 50-commit clone of
+`.planning/archive/enforcement-2026-10-01/orientation-2faa028.md:261` put 157 of
+232 AI findings on files whose only visible commit is the graft `8ee3627`. This
+clone is full, `git rev-parse --is-shallow-repository` reads `false` over 1,251
+commits, so the effect cannot be reproduced here. No requirement of this arc holds
+`ledger-lint`'s own verdicts; requirement 4 reads checks A and G as observers.
+`enforcement/N36` and [[goals/enforcement]] condition 4 quantify over a suite
+phase's verdict, and no script under `tools/test/` runs `ledger-lint`. Its exit is
+the observation of [[goals/presentability]] condition 1, which `AL9` rosters.
+`records/author-calls.md:553`, opened from `N36`, asks whether a verdict may
+depend on git history. AI's subject is history, so a hash pin cannot apply, and
+its one shape is the named refusal on a shallow clone that
+`.planning/archive/enforcement-2026-10-01/cascade-D-apparatus.md:13` measured.
+
+**U4.** `.planning/protocol/tone.md:132-133` records `--regress` unwired, and
+[[verification-coverage]] V1 measured it at exit 1 with 140 files worse.
+Condition 1 reads claim truth and gate honesty; `prose-lint` sorts tics. The
+gate also needs U3's commit trigger, which has no home. The question for the
+author: does a goal hold prose quality as a done-condition, and if it is this
+one, which requirement does it replace or merge with?
+
+**Next.** `element-design` on `D7`. Its subject is two tables and its census is
+mechanical. `D8` follows, with `D5` as its spine instance.
+
+### Before 2026-10-01
 
 ⚑ **2026-09-06: `D4`, `D5` and `D6` opened**, carrying the three `PRINCIPLES.md` claims that stood as author calls: P1's missing honest limit, P5's present tense over something the conformance map calls vapor, and P3's limit contradicting `open-edges`.
 **Where a session picks up.** Requirement 2, and specifically the `PRINCIPLES.md`
