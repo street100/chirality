@@ -226,9 +226,10 @@ reserved-block line and §What would unblock the build still count three rows.
 §REQUIREMENTS owes `O4` to `O11` a requirement. [[records/ownership-and-trust]]
 OT-01 carries the run. **Next**: `element-design` on `O12`, the one row a
 requirement already reaches. `pack.py` refuses it today under both names:
-`ownership-and-trust/O12` resolves to `docs/arcs/ownership-arc.md`, which does not exist,
+`ownership/O12` resolves to `docs/arcs/ownership-arc.md`, which does not exist,
 and `ownership-and-trust/O12` matches no row, since every row here carries the
-`ownership/` prefix.
+`ownership/` prefix. ⚑ *Closed 2026-10-01 at `1611f2a`: the rows are spelled
+`ownership-and-trust/O#`.*
 
 **Where a session picks up.** The owed roster rows, and nothing that builds.
 Resuming the build is an author decision and it belongs in `docs/decisions/`
