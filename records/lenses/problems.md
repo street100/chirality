@@ -1528,3 +1528,17 @@
 - checked:  2026-10-01
 - owner:    none. Suggested [[arcs/surface-syntax-arc]]: refuse rather than repair, per FD-66 and FD-70.
 - from:     none
+
+### PRB-109 the reader's nesting guard `MAX-DEPTH` is read by nothing, and a deeply nested file kills the compiler by memory exhaustion
+
+- state:    OPEN
+- author:   unreviewed
+- note:     none
+- level:    element
+- about:    lib/surface/sexp.chiral MAX-DEPTH
+- claim:    `lib/surface/sexp.chiral:44` defines `(def MAX-DEPTH I64 200)` as the E102 nesting ceiling. No line under `lib/` reads it: `read-form*` at `:217` carries `depth` into its error text and never compares it. A file nested past the ceiling is read, and past some depth between 3,000 and 5,000 the compiler process exhausts memory and the kernel kills it, with no refusal naming the file or the depth.
+- measured: **2026-10-01.** `(def compile-main (-> I64 I64) (lam (x) (+ 1 (+ 1 ... 0))))` nested n deep, over `prelude/prelude` and `ports/ports`, under `bin/chirality run`: n = 250, 1,000, 2,000, 3,000 compile and run. n = 5,000 and n = 100,000 end `chirality compile: failed (exit 137)`; `dmesg` records `Out of memory: Killed process (chirality-bin)` at about 3.6 GB anon RSS. Which pass holds the memory is unmeasured.
+- evidence: re-runnable: the program above at n = 250 and n = 5,000. `grep -n MAX-DEPTH -r lib` returns `:44` alone.
+- checked:  2026-10-01
+- owner:    none. Suggested [[arcs/surface-syntax-arc]] through SR6: the class *a reader exhausted by nesting or size* at `docs/definitions/bug-classes.md:435` names this site.
+- from:     none
