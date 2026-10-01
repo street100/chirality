@@ -15,14 +15,19 @@ through with the author in session.
 
 | a chirality machine needs | the tree holds |
 |---|---|
-| an instruction set that carries types | the typed assembly IR, `lib/lowering/tal/ir.chiral` |
+| an instruction set that carries types | the typed assembly, `lib/lowering/tal/ssa.chiral`. ⚑ Corrected 2026-10-01 by the `goal-open` run: this read `ir.chiral`, which is the type-erased IR the emitter consumes, *"tal is typed, so no runtime tagging exists"* (`ir.chiral:8`, `ssa.chiral:9-13`) |
 | a checker that proves a program well-typed | `lib/lowering/tal/check.chiral` |
 | a golden model that defines each instruction's meaning | `lib/lowering/tal/eval.chiral`, *"the reference tal interpreter -- the Category-A oracle that defines what checked programs MEAN"*. Its register file and store are explicit and threaded, and fuel makes it total |
 | a soundness link between checker and model | the cross-check at `eval.chiral:10-11`, *"no ck-ok program ever evaluates to r-err"* |
 
-`eval.chiral` is already written as a state machine: an explicit register
-file, an explicit store, one step at a time, and fuel that counts down. That is
-the form a hardware description takes.
+⚑ Corrected 2026-10-01 by the `goal-open` run. This said `eval.chiral` is a
+state machine that runs one step at a time. It is a big-step evaluator: a call
+re-enters `tal-eval` recursively (`eval.chiral:111-144`), the register file is
+per call, and fuel drops per call. The direct translation needs a step function,
+which does not exist, and `docs/goals/chirality-machine.md` carries it as a
+seventh missing piece. `eval-prim` also answers 0 for `=i`, `<i` and `<=i`
+(`eval.chiral:86-95`), so the model is wrong on comparisons today, and
+`docs/definitions/status-ledger.md:202` files the floor as SEEDED.
 
 ## The rules, in silicon
 
@@ -64,7 +69,7 @@ does not decide it.
 | missing | why the silicon needs it |
 |---|---|
 | a binary instruction encoding | hardware decodes bits. The typed assembly IR is a data structure today |
-| crossings in the model | `eval.chiral:12` omits them: *"Sysface (sys/bptr) omitted (pure floor)"*. A machine needs I/O |
+| crossings in the model | `eval.chiral:11` omits them: *"Sysface (sys/bptr) omitted (pure floor)"*. A machine needs I/O |
 | tags written into the semantics | linearity, capabilities and grades are checked statically today. For the hardware they become state each instruction reads and writes |
 | interrupts and alarms | a hardware event enters the effect row as an alarm crossing (`.planning/RUNG-2-MAP.md` Cluster 1) |
 | privilege and boot | what runs first, and how the register root is established |
@@ -83,6 +88,8 @@ does not decide it.
 
 ## Open
 
+- **Which object is the golden model.** `lib/lowering/tal/spec.chiral:9-11` records E71's provisional ruling that *"The golden object is a spec"*, with every executor *"first-among-producers"*. This relay seated `eval.chiral`. Registered in `records/author-calls.md`.
+- **Whether the silicon re-enforces every rule or only the residue.** The rules table makes the silicon tag one of three independent enforcements, and the history section says the silicon enforces only what cannot be proven ahead of time. The two readings disagree, and the goal carries it as a limit.
 - Whether the hardware description is written by hand or emitted by a chirality backend.
 - The tag format and its cost in memory.
 - How this joins the register root (A18) and the RISC-V route, where a stock RISC-V board is the interim and the chirality machine is the destination.

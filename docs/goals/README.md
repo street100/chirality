@@ -3,7 +3,7 @@ node: goals
 layer: navigation
 related: [index, arcs/README, records/README, status-ledger, open-edges]
 status: current
-updated: 2026-09-17
+updated: 2026-10-01
 ---
 
 # Goals
@@ -61,6 +61,7 @@ arc's `goal` field as `UNWRITTEN`, and it is an author call.
 | [[goals/coding-agent]] | stated 2026-09-08, half built: two arcs opened, three conditions unopened | [[arcs/coding-turn-arc]], [[arcs/tool-authority-arc]] |
 | [[goals/ownership-and-trust]] | deferred out of scope 2026-08-31 | [[arcs/ownership-and-trust-arc]], deferred with the track |
 | [[goals/password-manager]] | stated 2026-09-23, unbuilt: one arc opened, four conditions unopened | [[arcs/custody-executes-arc]] |
+| [[goals/chirality-machine]] | stated 2026-10-01, unbuilt: no arc names it, two conditions sit on other goals' arcs, two with one half on the ownership track's arc, eight unopened | [[arcs/enforcement-arc]] and [[arcs/independent-judgment-arc]] for conditions 1 and 2, [[arcs/ownership-and-trust-arc]] for halves of 8 and 12 |
 
 `independent-judgment` carries an arc as of 2026-09-01 and still has no element.
 `README.md` lists it under Honest limits, and
@@ -152,6 +153,31 @@ opposite shape to one holder with a derived key. Its arcs column reads
 first of that goal's five conditions to take one. The other four are the
 scheduling hole rather than the standing-gate shape: no rule maintains any of
 them, and the goal's own Arcs section says so.
+
+[[goals/chirality-machine]] was stated by the author 2026-10-01 and is also a
+derivation. The author's words are MC1 and MC2 in
+`.planning/CHIRALITY-MACHINE-DISCUSSION.md:11-12`, and the goal's first section
+cites the tracked text first: `PRINCIPLES.md:200-204` names zeroing on drop as a
+promise the machine can break, with the typed-assembly floor as the intended
+answer, and `docs/definitions/trust-boundary.md:108-111` moves the physical
+guarantees onto silicon. Five standing goals sit close and none claims it.
+[[goals/self-hosting]] claims a compiler that rebuilds itself to a fixpoint,
+held by a standing gate, and names no machine for the output to run on.
+[[goals/enforcement]] claims every obligation the principles imply at ENFORCED
+on the ledger. Its condition 3, the typed-assembly floor on the shipping path,
+is this goal's condition 1, held on [[arcs/enforcement-arc]], and that goal
+leaves the ownership track's obligations with [[goals/ownership-and-trust]]
+(`docs/goals/enforcement.md:58-60`). [[goals/independent-judgment]] claims
+distinct judgment cores that agree, and the two share row `J9`, the tal floor's
+cross-check. [[goals/native-stack]] claims wire, screen, document and store in
+chirality on a host processor. [[goals/ownership-and-trust]] comes closest. Its
+condition 8 claims the B mark enforced by CHERI silicon and its condition 7 the
+register root, and [[glossary]] calls the CHERI floor optional and additive
+(`docs/definitions/glossary.md:94-95`). This goal claims a machine of the tree's
+own whose instruction set is the typed assembly and which carries every rule,
+the B mark among them. The two overlap in this goal's conditions 8 and 12, and
+the overlap sits on a build-deferred track. No arc names this goal yet, so
+`ledger-lint` check V reads it as a goal with no arc until the first one opens.
 
 [[goals/ownership-and-trust]] carries an arc as of 2026-09-02 and every row in
 it is deferred. The arc holds three minted elements, `E53`, `E71` and `E72`,
