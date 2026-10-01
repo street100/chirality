@@ -165,7 +165,7 @@ when this table and an arc file disagree.
 | [[arcs/enforcement-arc]] | [[goals/enforcement]] | 45 rows, ⚑ *2026-10-01: `N39` to `N45` opened by `c150aa6`; this cell read 5 rows from 2026-09-02.* Groups attribution, floor, tooling, safety, effect | `E184-E189` |
 | [[arcs/file-types-arc]] | [[goals/readable-surface]] | 10 rows, 0 built. ⚑ *2026-10-01: `K4` to `K6` and `M1` to `M3` opened against the kind map by `c529153`; this cell read 0 of 4.* | `E190-E195` |
 | [[arcs/text-tools-arc]] | [[goals/self-tooling]] | 7 rows. ⚑ *2026-10-01: `A1`, the built string stdlib owing its Phase 9 port, and `A2`, `prose-lint`'s switch to the native checks, opened by `a87d4e2`; this cell read 1 of 4 primitives minted.* | none |
-| [[arcs/zero-python-arc]] | [[goals/self-tooling]] | 0 of 14 `.py` files removed | none |
+| [[arcs/zero-python-arc]] | [[goals/self-tooling]] | 0 of 14 `.py` files removed; 10 rows. ⚑ *2026-10-01: `Z10`, the `mkdir` and `unlink` crossings three ports wait on, opened by `7f6ca5c`.* | none |
 | [[arcs/baseline-alignment-arc]] | [[goals/presentability]] | 10 roster rows, ⚑ *2026-10-01: `AL10` opened by `3ff780a`; the checklist reads 47 rows. This cell read the checklist's 44 rows on 2026-09-04: 4 FIXED, 6 ACCEPTED, 34 open.* | none |
 | [[arcs/presentability-arc]] | [[goals/presentability]] | 8 rows, none started. ⚑ *2026-10-01: `D7` (each row names its rung) and `D8` (tense matches build status) opened by `8cae4fb`; this cell read 3 rows.* | none |
 | [[arcs/binary-split-arc]] | [[goals/presentability]] | 5 rows, none started | none |
