@@ -71,8 +71,9 @@ claims it.
 
 ## Roster
 
-Nine rows, one per section of the State table above, each serving a numbered
-requirement. **The roster is the work; the lens rows are the findings.** This
+Ten rows, each serving a numbered requirement. AL1 to AL9 are one per section
+of the State table above. AL10 is the behavioural check over AL1's first named
+instance. **The roster is the work; the lens rows are the findings.** This
 arc's own first section draws that line, and a roster mirroring all 44 findings
 would collapse it.
 
@@ -83,7 +84,7 @@ left in place and `RETIRED` with a pointer. Six are `FIXED` and stay as history.
 
 | row | what | group | kind | origin | req | state | element |
 |---|---|---|---|---|---|---|---|
-| `baseline-alignment/AL1` | repair every gate that can pass by looking at nothing | gates | tool | new | 1 | open | `unminted` |
+| `baseline-alignment/AL1` | repair every gate that can pass by looking at nothing. First named instance: phases 29 and 30, `tools/test/encoding.sh:77-78` and `tools/test/recording.sh:109-110`, read `CC` and never `CHIRALITY_COMPILE`, so they judge `bin/chirality-bin` under any candidate | gates | tool | new | 1 | open | `unminted` |
 | `baseline-alignment/AL2` | the `check` subcommand separates its three failure classes | gates | tool | new | 1 | open | `unminted` |
 | `baseline-alignment/AL3` | close the residue the gate repair left: what the repaired gates still cannot see | gates | tool | new | 1 | open | `unminted` |
 | `baseline-alignment/AL4` | `.profile` gains an instance, or a limit row says why it has none | kinds | decision | new | 2 | open | `unminted` |
@@ -92,10 +93,18 @@ left in place and `RETIRED` with a pointer. Six are `FIXED` and stay as history.
 | `baseline-alignment/AL7` | four of six roots carry the identical 58-module closure | structure | law | new | 3 | open | `unminted` |
 | `baseline-alignment/AL8` | what the compiler claims to enforce and does not | enforcement | law | connect | 3 | open | `unminted` |
 | `baseline-alignment/AL9` | `ledger-lint` exits 0, or each failing check carries a row saying why it cannot | gates | tool | new | 4 | open | `unminted` |
+| `baseline-alignment/AL10` | a stub-candidate probe: with `CHIRALITY_COMPILE` naming a stub that exits 1, every phase that compiles calls the stub and goes red | gates | tool | new | 1 | open | `unminted` |
+
+⚑ AL1 named no instance and carried the class alone. Measured 2026-10-01: phases
+29 and 30 are its first, handed here by `records/unit-lane.md` UL-01 and by
+[[verification-coverage]] U1. Check P has reported both since `16afd16`, so the
+repair that clears P is the two scripts reading `CHIRALITY_COMPILE`. An export of
+`CC` from `tools/test/run-tests.sh:45-46` would make the phases judge the
+candidate and leave P red.
 
 ### Coverage
 
-Every requirement is served: 1 by AL1, AL2 and AL3; 2 by AL4; 3 by AL5, AL6, AL7
+Every requirement is served: 1 by AL1, AL2, AL3 and AL10; 2 by AL4; 3 by AL5, AL6, AL7
 and AL8; 4 by AL9. Every row serves one. Every `origin` is `new` except AL8,
 which is `connect`: its subject is built and the gap is that nothing reaches it,
 which is the section this arc shares with [[goals/enforcement]].
@@ -114,6 +123,23 @@ deleting a claim. Three of the four requirements above are reachable that way.
 Requirement 2 is not, because minting `.profile` instances is a design change.
 
 ## Resume state
+
+### 2026-10-01: U1, U2 and the stub probe, BA-46
+
+Verification-coverage U1 and U2 and unit-lane's handoff (UL-01, `ffa8402`)
+landed here. Verdict RESCOPE: AL1 widened, AL10 opened.
+
+| item | disposition | where |
+|---|---|---|
+| U1, phases 29 and 30 judge the candidate | (a′) AL1 ⚑ | its first named instance; P reports it, so the repair is the scripts reading `CHIRALITY_COMPILE` |
+| U2, check P repointed or VACUOUS | (a) closed | `16afd16` repointed P at `bin/chirality-bin` and `CHIRALITY_COMPILE`, read from `bin/chirality:55-59`; `tools/ledger-lint/ledger-lint.py:880-925` |
+| stub-candidate probe | (b) AL10, `open` | [[verification-coverage]] §3 `:132`; no arc rosters it |
+
+The coverage map's U2 at `:320` still reads as owed, and its P citation
+`:819-850` now lands in check M. Next is `element-design` on AL10, then AL1's
+instance repair against it.
+
+### Before 2026-10-01
 
 Next, in the order the measurement suggests:
 
