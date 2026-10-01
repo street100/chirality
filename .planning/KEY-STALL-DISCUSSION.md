@@ -38,6 +38,7 @@ per-instance map changes that, and the model below grew from the answer.
 | A12 | *"the idea is no sides have to actually send anything fundamentallly exploitable over wire ever"*. The wire carries only what symmetric keys established in person protect, so nothing sent can be harvested now and broken later |
 | A13 | The crypto layer supplies Shamir and the crypto to the language as primitives, usable for lower-level memory handling too, and the full guarantee is crypto off the device in hardware the person carries. The author, 2026-10-01: *"crypto will be used to supply shamir and crypto to the language as primitives we can also use for memory handling at a lower level and etc.. I do think full guarantee is off device crypto stuff but there's not a good tool to our standards for that yet. things like nitrokeys are a little below a lot of our ideals. We will always need the full foundation though because if im understanding correctly, if i could get a fully open chirality crypto custom "stall" usb with lots of features, we could totally put storage and operations for full memory crypto on that and then there's and entire new layer of guarantee there that wasnt present before?"*. The goal it serves, from the same exchange: *"even if owner of machine running chirality is attacker, someone's stuff is still just as guarded"* |
 | A14 | ⚑ Corrects the session's reading of A13. Encrypt as much as possible from an attacker host at every layer, and guard the factor through a separate pipeline before access. The author, 2026-10-01: *"a goal is still to encrypt as much as we possibly can from an attacker host. Also we need to guard the factor obviously there's no issue with a separate pipeline for access there beforehand. We just need to remember to document that actual interaction processes so we can optimize experience (but we cant sacrifice security)"*. The session had written G1 as holding nothing against X9 |
+| A15 | In chirality, with the capability and user model, viewing memory is itself a fully guarded process, and memory is encrypted far more modularly than anything does today, read from an IOMMU's perspective. The author, 2026-10-01: *"we are working in chirality. So like, with capability and user model, it would be a goal to set a pattern of doing things like fully guarding the process of viewing memory. We can also handle memory quite differently and encrypt things much more modularly than what anything currently does. Think like iommu perspective"* |
 
 ## Rejected, and why
 
@@ -110,3 +111,51 @@ more places, than the factor itself forces.
 
 The interaction processes are documented in `.planning/KEY-STALL-INTERACTION.md`,
 so the experience can be optimized without giving up security.
+
+## Memory as locks, from A15
+
+An IOMMU sits between a device and memory and lets the device reach only the
+pages mapped to it, with the permission mapped. `PRINCIPLES.md:160` already
+names it as what actually prevents a DMA write. A15 applies that position to
+every reader of memory, the program's own code included.
+
+| an IOMMU | the pattern in chirality |
+|---|---|
+| a device | a process holding a capability |
+| a mapping from the device to pages | a capability naming a region |
+| read or write permission per mapping | the capability's grade: view, write, or neither |
+| a page no mapping names is unreachable | a region no capability names is unreachable, and its bytes stay sealed |
+| the mapping table, set by the kernel | the capability table, set through typed code (`docs/decisions/decision-deployment-custody.md`, "auth = linear ports") |
+
+**The pattern, stated in the model's own terms.**
+
+| model term | in memory |
+|---|---|
+| lock | a region of memory, sealed whenever no view is open on it |
+| key | the region's key, held by the model: K8 nesting, expiry by the stall, dropping a key shreds the region |
+| stall | what holds the region keys for one person's processes |
+| opening | a view of a region, which is a crossing with an effect in the type, so code that reads memory says so and is gated on a capability |
+
+**What modular means here.** Encryption granularity follows the type, so each
+region, and down to each linear secret value, is sealed under a key of its own.
+That differs from whole-disk or whole-memory encryption, where one key covers
+everything and any reader inside the boundary sees it all. A view opens one
+region for one operation (K3), and the rest of memory stays sealed through it.
+
+| it holds against | it does not hold against |
+|---|---|
+| code in the program that holds no capability for a region, because the read does not typecheck | X9 reading the region's key out of registers or memory at the moment of a view, at G1 |
+| another process, another person's stall, a dump, swap, cold boot: they find sealed regions | a fully malicious owner at G1, who sits outside the language and its types |
+| reaching more than one region through one view | |
+
+**Where it goes deeper.** Hardware that encrypts memory per key and keeps the
+keys from the host is the same position in silicon. Intel's multi-key total
+memory encryption assigns a key per page, and AMD's SEV-SNP keeps a guest's
+memory encrypted against its own host. Both are unpinned. Those are G2 for
+memory, and G4 is the same pattern on a device the person carries.
+
+**Where it lands in the tree.** It is memory-discipline work as much as crypto:
+`docs/arcs/memory-discipline-arc.md` holds the region rows (`M2`, `M6`, `M8`)
+and the sandboxed seal (`M9`), `E40` holds the linear `Secret`, and the view
+as a crossing is `PRINCIPLES.md` §3's port. No row there holds a sealed region
+or a view capability yet.
