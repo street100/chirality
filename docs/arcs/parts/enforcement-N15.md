@@ -95,7 +95,7 @@ Seven sites originate a word type, across five files:
 position) and `:71` (an arrow type), `lib/lowering/compile-back.chiral:29`
 (`nt-word` to `tt-word`), `lib/lowering/upper/closconv-driver.chiral:129`
 (E185's dispatcher domains, `word-ptys`), and `lib/lowering/upper/lower.chiral:49`
-(`ttype` of an erased type), `:304` (a case with no expected type) and `:404-405`
+(`ttype` of an erased type), a case with no expected type at `:304`, and `:404-405`
 (the erased-binder placeholder). The empty argument list is produced at one site,
 `expr-con` (`lib/lowering/upper/lower.chiral:291`), which annotates every
 constructed value `(tt-data dn nil)` at `:299`.

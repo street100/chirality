@@ -135,7 +135,7 @@ property.
 |---|---|---|---|
 | declared-arrow bit | `ty-crosses`, `lib/typing/kernel.chiral:315` | ENFORCED | `E171`'s refusal, `crossings-of` |
 | route by name | `erase-instr-onto`, `lib/lowering/tal/erase.chiral:218` | IMPLEMENTED | every compile |
-| per-function `ti-sys` chokepoint | `ck-tiprog`, `lib/lowering/tal/sys-check.chiral:71` | ENFORCED | `emit-elf-m`, `compile-emit.chiral:353` |
+| per-function `ti-sys` chokepoint | `ck-tiprog`, `lib/lowering/tal/sys-check.chiral:71` | ENFORCED | `emit-elf-m` at `compile-emit.chiral:346`, its call at `:353` |
 | object-code wrapper scan | `xw-fns`, `lib/lowering/compile-emit.chiral:254` | ENFORCED | profiled programs only, object functions only, no transitivity |
 | extern census over `prelude.chiral` | `E198`, `docs/elements/catalog.md:650` | DESIGNED | nothing, unbuilt |
 
@@ -208,7 +208,7 @@ admits a dishonest one from any program.
 |---|----------|-------------|-------------------|
 | 1 | Is "crossing" `ti-sys` reached through `TCode`, or any syscall including the allocator's | RESOLVED | `lib/lowering/compile-emit.chiral:206-211` and `:282-288` exclude the substrate, and `E171` accepts allocating `->` defs; charging it would make every allocating def dishonest |
 | 2 | Is a `=>` declaration over a pure route refused | RESOLVED | no. `E159` makes a linear mint cross with no syscall (`prog/prapanca/backend.chiral:33-37`) |
-| 3 | Are the five erased-outer externs in scope | RESOLVED | no. `ty-crosses` reads the whole spine (`lib/typing/kernel.chiral:318`), so they declare a crossing |
+| 3 | Are the five erased-outer externs in scope | RESOLVED | no. `ty-crosses`, defined at `lib/typing/kernel.chiral:314`, reads the whole spine at `:318`, so they declare a crossing |
 | 4 | Does the front end importing a lowering table breach layering | RESOLVED | the leaf is prelude-only data (`lib/lowering/tal/crossing-wraps.chiral:1-11`) and already in the blob; no module enters the closure |
 | 5 | Does `E198` own the routine half | RESOLVED | no. It measures index seats over `native-lib` and refuses nothing (`docs/elements/catalog.md:650`) |
 

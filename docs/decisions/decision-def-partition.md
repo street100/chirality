@@ -47,8 +47,8 @@ reasons and one measured one.
 | the three channels | acts on | records through |
 |---|---|---|
 | `peel-def` (`lib/lowering/compile-front.chiral:212-224`) | the front's global set. ⚑ This cell read `before specialize-singletons renames` and is corrected below the table, on both halves: peel runs AFTER the pass and the pass does not rename | **nothing.** four `(none)` arms, three causes, no record on any |
-| `compile-fn` → `le-skip` (`lib/lowering/compile-back.chiral:270-271`) | the peeled `NDef` list, after closconv | `(mk-skrec name (sk-extern er))` |
-| `filter-erasable` and `prune-pass` (`lib/lowering/compile-back.chiral:188`, `:208`) | the emitted `TFn` list | `(sk-extern op)` and `(sk-callee cn)` |
+| `compile-fn` → `le-skip` (`lib/lowering/compile-back.chiral:265-266`) | the peeled `NDef` list, after closconv | `(mk-skrec name (sk-extern er))` |
+| `filter-erasable` (`lib/lowering/compile-back.chiral:181`) and `prune-pass` (`:201`), records made at `:188` and `:208` | the emitted `TFn` list | `(sk-extern op)` and `(sk-callee cn)` |
 
 **The three range over three different sets, in sequence.** Each consumes the
 survivors of the one before it. A composition of them classifies the last set,
@@ -124,7 +124,7 @@ a fixed order. Measured against what the live tree does:
 |---|---|
 | dependent type | **lowers.** `t-pi` maps to `nt-word` at `lib/lowering/compile-front.chiral:71`, so an arrow domain is pointer-sized rather than refused |
 | effectful (stays upper) | **no analogue in the lowering channels.** The effect gate is `eff-eligible?` at `lib/module/sig-driver.chiral:64`, a different pass on a different tier |
-| quantified binder (0/1 stay upper) | **lowers.** `ty-kept-doms` (`:160-163`) drops a `q=0` binder outright and `t-var` maps to `nt-word` at `:70`, which is [[decisions/decision-erased-word-level]]'s B1 |
+| quantified binder (0/1 stay upper) | **lowers.** `ty-kept-doms` (`lib/lowering/compile-front.chiral:160-163`) drops a `q=0` binder outright and `t-var` maps to `nt-word` at `:70`, which is [[decisions/decision-erased-word-level]]'s B1 |
 | type does not lower | **fires zero times on definitions.** `docs/arcs/parts/enforcement-N14.md` M2: `term->ntalty` answered `(none)` on 0 of 22,742 globals across 63 roots |
 
 Three of the four describe refusals the live tree converts into lowerings, and
@@ -140,8 +140,8 @@ Producers are named beside each class. Counts are `docs/arcs/parts/enforcement-N
 |---|---|---|
 | `emitted <label>` | `lower-defs`' `le-ok` arm into `opt-tfns` | 22,395 of 22,742 |
 | `specialized-into <names>` | `specialize-singletons` (`compile-front.chiral:20`) | unmeasured. ⚑ This cell read `the pass rewrites rather than drops` and is corrected below the table: the pass creates and deletes |
-| `erased-by-design` | `filter-erasable`'s silent arm, `compile-back.chiral:186` | 0 on `prog/compiler.prog`. M5: `1549 - 1547 = 2`, both cascade, nothing dropped silently |
-| `skipped: body-does-not-lower <site>` | `compile-fn` → `le-skip` → `compile-back.chiral:271` | **182**, in three sites: `lower.chiral:283` higher-order application 162, `:251` lambda stays upper 10, `:417` body is not a lambda chain 10 |
+| `erased-by-design` | the silent arm at `compile-back.chiral:186`, in `filter-erasable` | 0 on `prog/compiler.prog`. M5: `1549 - 1547 = 2`, both cascade, nothing dropped silently |
+| `skipped: body-does-not-lower <site>` | `compile-fn` → `le-skip` → `compile-back.chiral:266` | **182**, in three sites: `lower.chiral:283` higher-order application 162, `:251` lambda stays upper 10, `:417` body is not a lambda chain 10 |
 | `skipped: extern-with-no-wrapper <op>` | `filter-erasable` → `first-nonlowering-op` | **5**: `time-mono` 2, `notify` 2, `sock-connect` 1 |
 | `skipped: callee-cascade <root>` | `prune-pass` → `(sk-callee cn)` | **160**, eight callees, largest `be-chat-stream` 40 |
 | `skipped: defunctionalization-refused <why>` | `st-pois-defunc`, E187 | 0 in this tree. E187 measured 0 cause clauses in the self-compile |

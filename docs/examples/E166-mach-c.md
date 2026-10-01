@@ -442,8 +442,11 @@ views through a union.**
 
 **The prompt's framing needs one correction, and the code is the authority.**
 "Byte-identity across two backends is impossible" is true but not the comparison
-DDC runs. `ddc.py`: *"The two near-term legs are the two EXECUTORS of the one
-chirality emitter."* Leg 0 is `NativeBackend`, leg 1 is `tal.TalMachine`; **both emit
+DDC runs. The evicted Python driver, `scaffold/tools/ddc.py` in the pre-migration
+tree at `9a8ac015`, read *"The two near-term legs are the two EXECUTORS of the one
+metis emitter"*, metis being the language's pre-migration name. ⚑ 2026-10-01: this
+quoted `ddc.py` with the name rewritten to chirality; the file never entered this
+tree, and `lib/evidence/ddc.chiral` is the live core. Leg 0 is `NativeBackend`, leg 1 is `tal.TalMachine`; **both emit
 chirality's own x86-64 bytes**, which is why `bytes=?` over `(artifact Bytes)` is
 meaningful at all. `mach-c` continues that construction exactly: it builds a
 *different executable of the same compiler*, and that executable still emits
@@ -472,7 +475,7 @@ through `mach-x64`. So:
   The catalog row's *"the first leg whose Prov is genuinely disjoint from chirality's
   own"* is true on the **checked** axes (language, toolchain) and false on
   `author` — and `ddc.chiral`'s own comment already concedes it: *"author is
-  assertable only — recorded, not laundered."* The disjointness this leg buys is
+  assertable only -- recorded, not laundered."* The disjointness this leg buys is
   **toolchain** disjointness (GNU/INRIA vs us), which is the axis a Thompson
   attack lives on. That is enough. It is not "fully independent".
 - **And the invariant the spec must carry:** `mach-c` must not accept programs
@@ -735,9 +738,9 @@ for — once, as a boundary sum:
     `ddc.chiral`; nothing else in the element changes.
 
 - **Deliberately omitted:**
-  - The leg-*running* orchestration. `ddc.chiral`'s own header: *"The leg-running
-    orchestration (spawn/exec each leg on one source) is effectful lane-A
-    machinery and lives outside this file."* Same here.
+  - The leg-*running* orchestration. `ddc.chiral`'s own header calls it
+    *"effectful lane-A machinery"* and keeps it outside the file
+    (`lib/evidence/ddc.chiral:2-4`). Same here.
   - Optimization. `x64-peep` has no C analogue and needs none — the C compiler is
     the optimizer, and this leg is not judged on speed.
   - ELF emission (`compile-emit.chiral`'s 224-byte entry stub, `heapptr`/

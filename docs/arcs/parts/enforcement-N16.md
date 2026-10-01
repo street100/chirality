@@ -129,7 +129,7 @@ arrow needs the whole key, so the recursion is `arrow-key-eq` wherever
 `shape-eq` stands now. The stated channel, `apply-ptys` at
 `closconv-driver.chiral:132-133`, then has one domain per family to state and
 states it: the ground type where the key is ground, `nt-word` where it is a
-variable or an arrow. The false comment at `:337-340` and five comments that
+variable or an arrow. The false comment at `lib/lowering/upper/closconv.chiral:337-340` and five comments that
 describe the merge (`closconv-driver.chiral:117-127`,
 `compile-front.chiral:192-199` and `:206-209`, `closconv.chiral:1169-1182`)
 change with it. E185's gate asserts the behaviour this retires and is rewritten.

@@ -254,10 +254,10 @@ still orders them after `EV4`.
 
 | item | where | disposition | carried by |
 |---|---|---|---|
-| `SysR` and `elf-err` at `compile-emit.chiral:354`, `:357`; E204's `:351` on the same carrier | FE3; `bug-classes:54` | b | `EV17` |
-| `tot-holdout` as a value | FE3; `bug-classes:134` | b, c | `EV18`; the `Judg` arm is `checker-core/CK21` |
+| `SysR` and `elf-err` at `compile-emit.chiral:354`, `:357`; E204's `:351` on the same carrier | FE3; `docs/definitions/bug-classes.md:55` | b | `EV17` |
+| `tot-holdout` as a value | FE3; `docs/definitions/bug-classes.md:132-133` | b, c | `EV18`; the `Judg` arm is `checker-core/CK21` |
 | the relayed `SheetErr` at `load-batch.chiral:83` | FE3; `docs/definitions/bug-classes.md:57`, `:134` | a′ | `EV15`. Per-dependency fencing is `tool-authority/TA11`; `E161`'s homing has its register row |
-| a failure arm for `str->i64` | FE3; `bug-classes:76` | a | `EV14` |
+| a failure arm for `str->i64` | FE3; `docs/definitions/bug-classes.md:77` | a | `EV14` |
 | `tck-err`, the floor checker's text verdict | `docs/definitions/bug-classes.md:86`, `:134` | a | `EV7`. The gates are `enforcement/N8`, `N12` |
 | an error result dropped unhandled | `docs/definitions/bug-classes.md:424`, `:442` | a | `EV13` |
 | the `CK21` seam | `checker-core-arc.md:216` | b | `EV18` carries the value; `CK21` the arm |

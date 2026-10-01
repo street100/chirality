@@ -237,7 +237,7 @@ Two findings tighten the survivor's queued work.
 | 4, a flag | fail. P4's honest limit (`PRINCIPLES.md:137-139`) is the only ground for opt-in, and the conservative-checker tax is measured at 0 of 38,333 TFns |
 | 5 and 8 | fail. Scope is the author's; no proof assistant and external judgment cut (`docs/decisions/decision-self-verification.md:11`) |
 | unlisted: the checker as a second entry of the compiler binary | fail. It puts `check.chiral` in `prog/compiler.prog`'s closure, G18 reddens, and PRB-70 refuses it |
-| unlisted: the compiler binary spawns the checker through `proc-spawn` (`lib/runtime/proc.chiral:1`) and withholds its output | inside option 3's text, so no revival. It is the stronger form of §6 (b), below |
+| unlisted: the compiler binary spawns the checker through `proc-spawn` (`lib/runtime/proc.chiral:124`) and withholds its output | inside option 3's text, so no revival. It is the stronger form of §6 (b), below |
 
 **Finding 1. §6 (a)'s recompute arm does not qualify.** A checker that
 recomputes the program through a function it shares with `back-program` shares

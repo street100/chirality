@@ -161,7 +161,7 @@ measurements above opened. No silent design calls.
 | D1 | `pois` and `dsk` as two lists, against one list of pairs | **RESOLVED: two lists** | §3.1, by measurement at `closconv.chiral:851` |
 | D2 | Where the cause is rendered | **RESOLVED: a second clause beside `format-blame`** | §3.2, by M-C |
 | D3 | `why` as `Str`, or a nested sum | **RESOLVED: `Str`** | `skip-diag.chiral:11-14` already names the two discriminants and `SkReason`'s other two arms carry `Str` |
-| D4 | Where the seed enters the back half | **RESOLVED: `back-program` gains the parameter** | `back-program` (`compile-back.chiral:332`) already passes `nil nil`; the alternative reaches past the back's entry |
+| D4 | Where the seed enters the back half | **RESOLVED: `back-program` gains the parameter** | `back-program` (`compile-back.chiral:327`) already passes `nil nil`; the alternative reaches past the back's entry. ⚑ 2026-10-01: true when written. Step 5 (`4ce44ae`) gave `back-program` the parameter, and it now passes `nil dsk` at `:331`; this cell cited line 332 until today |
 | D5 | Which suite phase number the gate takes | **DEFERRED: `records/author-calls.md:30`** | The standing call; the gate declares itself out with a reason, as `apply-spine.sh`, `apply-word.sh` and `capture-fields.sh` do |
 | D6 | The three `shape-eq` comments citing `:335-356` | **RESOLVED: folded into Steps 2 and 4** | Example §6 question 3; a comment-only edit owes the rebuild, and these steps already own the rebuild |
 | D7 | Does `format-blame` render `sk-defunc` acceptably | **RESOLVED: it does not render it at all** | M-C. Question 4 is answered by measurement and its answer is D2 |
