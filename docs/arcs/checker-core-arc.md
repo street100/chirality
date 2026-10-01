@@ -15,9 +15,13 @@ updated: 2026-09-23
   table that names this arc as one of four subject arcs, opened 2026-09-18, and
   `:92-100` gives it both conditions in one sentence: each "rosters the elements
   of that subject that no other arc rosters, and states over the same code the
-  reach and assertion requirements condition 4 names". No second goal is served.
-  [[goals/readable-surface]] and [[goals/enforcement]] were each tested against
-  this roster and each is refused under *What this arc does not take*.
+  reach and assertion requirements condition 4 names". Second, from 2026-10-01:
+  [[goals/enforcement]] conditions 1, 2 and 4, through the [[bug-classes]] rows
+  whose `owner` cell names this arc. [[goals/readable-surface]] was tested
+  against this roster and is refused under *What this arc does not take*.
+  ⚑ *This line read "No second goal is served" and refused [[goals/enforcement]]
+  as well, until [[decisions/decision-full-enforcement]] widened that goal's
+  claim to every obligation the principles imply, 2026-10-01.*
 - reserved element block: **none**. Every homeable row carries an element minted
   long before this file, and the arc-local ids per [[decisions/decision-work-ids]]
   spell the letters `CK`, for checker core, which is also this subject's category
@@ -181,9 +185,11 @@ Six, each with the observation beside it, measured 2026-09-18.
 
 ## Roster
 
-Nineteen rows. Eighteen carry an element minted long before this file and homed
-by no roster until now, and one is unminted. Ids spell `CK`. **This arc mints
-nothing and allocates no number.**
+Twenty-eight rows. Eighteen carry an element minted long before this file and
+homed by no roster until it opened, `CK22` homes `E47` from 2026-10-01, and nine
+are unminted. Ids spell `CK`. **This arc mints nothing and allocates no number.**
+⚑ *This line read "Nineteen rows" and "one is unminted" against twenty rows
+after `CK20` opened on 2026-09-30.*
 
 | row | what | group | kind | origin | req | state | element |
 |---|---|---|---|---|---|---|---|
@@ -204,36 +210,53 @@ nothing and allocates no number.**
 | `checker-core/CK15` | the linear-kind decision for data, whose two refusals are the ones nothing runs. The judgment is over the type, through `is-linear` (`lib/typing/kernel.chiral:325`) and the depth-bounded walk in `lib/surface/data.chiral`, and [[banks/capability]] shard B calls the q1 mechanism one of four where pulling any one leaks. `jg-linear-field` renders at `lib/typing/diag.chiral:455` and `jg-linear-field-decl` at `:467`, and neither is read by any gate script outside a comment: `tools/test/linear-mint.sh:8` names the second in its header and the file asserts the binder and arrow rules instead. **Wanted**: the field rule asserted, which is the fifth resting place `CK18`'s four leave out. **Blocking condition**: none measured | G4 | law | bind | 1 | built | `E8` |
 | `checker-core/CK16` | the mutual data group, half built, and the half that is built is where `CK14` fails. `load-data-group` (`lib/module/loader.chiral:601`) is install-then-judge: `grp-add` at `:581` installs every member, `grp-check` at `:590` re-runs the judgment with the cache built over the whole group, and the refusal relays as `data-group: ` (`lib/typing/diag.chiral:511`), asserted at `tools/test/diag.sh`. Called from `lib/module/load-batch.chiral:112` and `lib/surface/parse.chiral:1446`, both inside the closure. **The SCC scan half is absent**: a case-insensitive grep for `scc`, `tarjan` and `strongly` over `lib/` and `prog/` returns one hit, a comment at `lib/typing/row-infer.chiral:12`. **And `grp-check` re-runs a per-declaration walk**, so a member's negativity through a sibling is never derived, which is `CK14`'s probe. `docs/elements/catalog.md:109` reads "No file in the tree is named for the group pass itself" and calls the element unverifiable; the pass is named, in `loader.chiral`. **Wanted**: the cross-member closure, the cell re-measured, and a mutual negative occurrence refused under an assertion. **Blocking condition**: none measured. This element carries no example and no SPEC, which `ledger-lint` check AH raises against this row | G4 | law | connect | 1, 3, 5 | built | `E79` |
 | `checker-core/CK17` | field dependence, absent at every layer, and five SPECs wait on it. `docs/elements/catalog.md:178` records that the limit this element cited was a line of the evicted `data.py` and that no telescope support was ported into `lib/surface/data.chiral`. The five deferrals are `E05-qtt-semiring-SPEC.md` decision 3 (the typed length `(UVec n)`), `E06-data-ctors-coverage-SPEC.md` decision 2 (telescoped parameters), `E21-arena-SPEC.md` decision 2 (a refined cursor whose predicate names a sibling field), `E22-regions-SPEC.md` decision 1 and `E41-region-types-SPEC.md` decision 3 (nested-region field dependence). Verified 2026-09-18 that no arc rosters it: `grep` for `E48` over `docs/arcs/` returns nothing. `records/lenses/unspoken.md` UNS-13 admits it as unhomed. **Wanted when the row is taken up**: left-to-right field dependence in `data` constructors, which is what the five deferrals consume. **Blocking condition**: **author call B**, carried verbatim under FLAGs. No goal states this element | G4 | primitive | new | 4 | open | `E48` |
-| `checker-core/CK18` | the linearity floor, the one element of the eighteen at ENFORCED. Two refusals live at `lib/typing/diag.chiral:455` and `:467` and Phase 6 asserts four places a linear value comes to rest, each with an admit control beside it: the extern arrow (`tools/test/linear-mint.sh:144`, `:149`), the let binder (`:174` onward), the pi binder (`:216` onward) and the case merge (`:264` onward), dispatched at `tools/test/run-tests.sh:147`. The element's own record carries the correction that makes it trustworthy: the arrow was measured and rejected as the discriminator and the binder quantity is it. **Wanted**: nothing measured as owed for the four asserted legs. **The fifth resting place is `CK15`'s**, the data field, whose message appears in this script's header comment and in no assertion. **The sixth is `CK20`'s**, a captured value on a returned closure, which this rule never sees because an arrow type is never linear. **Blocking condition**: none. This element carries no example and no SPEC, which check AH raises against this row | G5 | law | bind | 1 | built | `E159` |
-| `checker-core/CK19` | the coverage instrument, so requirement 1's number cannot rot. Nothing in the tree re-derives which arms of the judgment sum reach an assertion, so `4 of 36` holds only until a gate script moves a string. `enforcement/N14` is the shape this copies: a committed, re-runnable instrument and a statement with the number behind it, `kind` `tool` because the deliverable is the instrument. **This is not `enforcement/N21`**: that row quantifies over the classes of `docs/definitions/bug-classes.md` and is satisfied by a gate tier whose contact with a class is accidental, while this row quantifies over the 36 constructors at `lib/typing/diag.chiral:99-111` and the message table at `:429-468` that renders them. **Wanted**: the census, committed, over both directions: an arm no assertion reads, and an assertion reading a message no arm renders. **Blocking condition**: none measured | G6 | tool | new | 1 | open | `unminted` |
+| `checker-core/CK18` | the linearity floor, the one element of the eighteen at ENFORCED. Two refusals live at `lib/typing/diag.chiral:455` and `:467` and Phase 6 asserts four places a linear value comes to rest, each with an admit control beside it: the extern arrow (`tools/test/linear-mint.sh:144`, `:149`), the let binder (`:174` onward), the pi binder (`:216` onward) and the case merge (`:264` onward), dispatched at `tools/test/run-tests.sh:147`. The element's own record carries the correction that makes it trustworthy: the arrow was measured and rejected as the discriminator and the binder quantity is it. **The extern rule misses a linear value carried inside a data result.** `load-extern-linear` (`lib/module/loader.chiral:484-491`) asks `ty-result-linear` of the spine's result head: `(extern mint (-> I64 Cap))` is refused, and `(data Box () (box (1 c Cap)))` beside `(extern mint (-> I64 Box))` checks OK, both run 2026-10-01. The kernel still tracks the boxed result at q1 (`docs/arcs/parts/memory-discipline-M8.md:77-81`, probe 6), so the mint escapes the crossing the rule exists to force. **Wanted**: nothing for the four asserted legs; the result rule reading through a data result's fields, with the boxed mint refused under an assertion beside the bare one. ⚑ *This cell read "nothing measured as owed" until the hole was measured from `memory-discipline/M8` on 2026-09-30 and re-run 2026-10-01.* The let binder's inference-mode site, `lib/typing/kernel.chiral:920`, is reached by no fixture and is `CK25`'s. **The fifth resting place is `CK15`'s**, the data field, whose message appears in this script's header comment and in no assertion. **The sixth is `CK20`'s**, a captured value on a returned closure, which this rule never sees because an arrow type is never linear. **Blocking condition**: none. This element carries no example and no SPEC, which check AH raises against this row | G5 | law | bind | 1, 3 | built | `E159` |
+| `checker-core/CK19` | the coverage instrument, so requirement 1's number cannot rot. Nothing in the tree re-derives which arms of the judgment sum reach an assertion, so a figure like `4 of 36` holds only until a gate script moves a string, and the denominator itself moved: `Judg` carries **38** constructors at `lib/typing/diag.chiral:99-113` since `E171` and `E204` added `jg-pure-crossing` and `jg-extern-pure-crossing` on 2026-09-30, rendered by `dg-judg-msg` at `:431-472`. ⚑ *This row read 36 at `:99-111` and `:429-468`; re-counted 2026-10-01.* `enforcement/N14` is the shape this copies: a committed, re-runnable instrument and a statement with the number behind it, `kind` `tool` because the deliverable is the instrument. **This is not `enforcement/N21`**: that row quantifies over the classes of `docs/definitions/bug-classes.md` and is satisfied by a gate tier whose contact with a class is accidental, while this row quantifies over the 38 constructors and the message table that renders them. **Wanted**: the census, committed, over both directions: an arm no assertion reads, and an assertion reading a message no arm renders. **Blocking condition**: none measured | G6 | tool | new | 1 | open | `unminted` |
 | `checker-core/CK20` | the captured quantity of a closure, which is lost where the closure crosses a return. `records/lenses/problems.md` PRB-101, re-run 2026-09-30 in `records/checker-core.md` CK-05: `mk` of type `(=> (1 b Backend) (=> I64 Unit))` returns `(lam (x) (backend-close b))`, `twice` calls its argument twice, and `(twice (mk (backend-open "http://h:1")))` checks OK. A def of type `(=> I64 (=> I64 Unit))` that binds the handle in a `1` let and returns the same closure passes the kernel too. The two controls are refused: the closure passed to `twice` inside the body that holds `b`, and the caller holding the handle at `1` before passing it to `mk`. **The site that loses the grade** is `check-body`'s `t-lam` arm, `lib/typing/kernel.chiral:945-951`. It returns the body's usage of the captured variables once, through `strip-binder` (`:633-637`), at the closure's construction, and the arrow type it checks against records none of it. `is-linear` (`:325-330`) answers false for every `v-pi`, so `linear-binder-bad` (`:360-361`) never refuses an arrow bound at ω. Inside one body the charge is scaled again when the closure is passed, `(uscale q au)` in `infer-app2` at `:893`, because the captured variable sits in the caller's context. Across a return it sits in the callee's context and nothing the caller holds carries it. `docs/examples/E39-effect-row.md:157-159` states that capture accounting forces such a closure to be consumed once, and the probe contradicts it for a returned closure. **Wanted**: the captured quantity carried on the arrow, so a closure over a `1` value is itself linear, and the probe refused under an assertion beside `CK18`'s four. **Blocking condition**: none measured. every linear porttype handle waits on it. ⚑ Corrected 2026-09-30: `memory-discipline/M8` now carries an unrestricted region handle under `M9`'s seal, so neither waits on this row | G5 | law | new | 1, 3 | designed | `unminted` |
+| `checker-core/CK21` | a termination arm in `Judg`, so the classifier's refusal is a judgment the vocabulary can say. `docs/definitions/bug-classes.md:64` gives the class `next` J with *"J unrostered, suggested `checker-core`"*, and `:124` reads *"No constructor exists for termination"*. The verdict today is text: `tot-holdout (name Str) (reason Str)` in `TotalR` (`lib/typing/totality-check.chiral:131`). **Wanted**: the arm in the register at `lib/typing/diag.chiral:99-113`, rendered in `dg-judg-msg`, built where `tot-gate` refuses, and read by an assertion under `CK12`'s phase. **The seam with [[arcs/errors-as-values-arc]]**: queue row FE3 sends `tot-holdout` there among four text verdicts beside `EV7`. That row owns the verdict carried as a value; this row owns the arm the value names. The design run states the split | G3 | law | bind | 1 | open | `unminted` |
+| `checker-core/CK22` | the enforce-by-default flip: with no profile clause, a definition the classifier cannot prove is refused unless it is marked partial. Obligation P4.a, `docs/definitions/bug-classes.md:313`, from `PRINCIPLES.md:144-147`. `docs/definitions/bug-classes.md:64` reads *"the flip is E47, held by no arc (UNS-12)"*; `records/lenses/unspoken.md` UNS-12 admits `E47`, sized types, as unhomed. Today `tot-gate` demands totality only under `(total)` (`lib/typing/totality-check.chiral:153-156`), so `CK12`'s classifier runs on no root. **Wanted**: the default demand, a `partial` mark in the surface, and every root the suite compiles proven or marked. **Design question**: whether the flip waits on sized types, or ships with the mark over what the structural and numeric-measure classifier cannot prove and leaves `E47` as the promotion that shrinks the marked set. **Blocking condition**: **author call B**, `records/homing-triage.md:252-255`, which asks whether a goal is owed before `E47` is scheduled and holds no row in `records/author-calls.md`. Drawn on `CK17`'s precedent, blocked on the call and carried as no answer to it | G3 | law | new | 3 | open | `E47` |
+| `checker-core/CK23` | the six loader declaration judgments, built and asserted nowhere: `jg-def-ty-nontype` (`lib/module/loader.chiral:402`), `jg-declare-ty-nontype` (`:425`), `jg-no-prior-declare` (`:435`), `jg-extern-nontype` (`:483`), `jg-dparam-nontype` (`:527`) and `jg-field-nontype` (`:544`). Each is counted only in aggregate under requirement 1, and no row names them; queue row FE4 lists them. Def, declare and extern refusals reach the gate as text: `step-err (dg-msg m)` at `lib/surface/parse.chiral:580` and `:673`, re-wrapped as `r-relayed` at `lib/module/load-batch.chiral:81` (`docs/definitions/bug-classes.md:135-139`), so an assertion over any of the six compares the rendered message. **Wanted**: a source fixture per arm under a dispatched phase. **Blocking condition**: none measured. The arms sit in `E2`'s loader (`lib/module/loader.chiral:1`); this row asserts them and homes no element | G3 | law | bind | 1, 6 | open | `unminted` |
+| `checker-core/CK24` | `r-unbound`, built at four kernel sites and reached by no source. `lib/typing/diag.chiral:135` declares it; `lib/typing/kernel.chiral:852`, `:857`, `:1052` and `:1083` build it for a def, a prim and a data name the signature lacks. The elaborator refuses an unknown name first, `p-err` with `unknown name` at `lib/surface/surface.chiral:132`, and that refusal is the one `tools/test/check-cli.sh:78` asserts. So the scope group of `docs/definitions/bug-classes.md:120` counts an arm no program produces. Queue row FE4 lists it. **Wanted**: a source that reaches one of the four sites, asserted, or the arm retired with the elaborator's refusal stated as the one that answers. **Blocking condition**: none measured | G3 | law | bind | 1 | open | `unminted` |
+| `checker-core/CK25` | three refusal sites no dispatched fixture reaches, each beside a site of the same arm that one does. **`lib/typing/kernel.chiral:920`**, `infer-let2`'s `r-linear` for a let binder in inference mode, whose checking-mode twin at `:1001` is the one `tools/test/linear-mint.sh:173-186` reaches. **`lib/module/loader.chiral:566`**, `load-data`'s `r-redeclared` for a data name already installed, beside the group site at `:587` that `tools/test/diag.sh:148` reaches. **The module-shape fence**, `sh-cat-crosses` (`lib/module/loader.chiral:281-288`), a `(cat A)` module binding a crossing, relayed as `r-relayed (rl-shape)` at `lib/module/load-batch.chiral:83`: no `tools/test/*.sh` names its message, measured 2026-10-01. Requirement 1 counts arms, and an arm built at two sites reads asserted when one is reached. Queue row FE4 lists all three. **Wanted**: a fixture per site under a dispatched phase. **Blocking condition**: none measured. The fence is `E161`'s, whose homing queue row FE10 registers, and its typed verdict is FE3's on [[arcs/errors-as-values-arc]]; this row asserts the refusal the loader already builds | G3 | law | bind | 1, 6 | open | `unminted` |
+| `checker-core/CK26` | a rule mutant per judgment arm, run: each refusal site disabled in a mutant compiler, and the arm's fixture reddening against it. `docs/definitions/bug-classes.md:111-119`'s `mutant of the rule` column reads `none` for case coverage, refinements, strict positivity and scope; of the 38 `Judg` arms the two effect arms carry one. `:73` reads *"nothing mutates `kernel.chiral:1332`"*. Queue row FE4 records that no `CK` row asks for one. **This is not `enforcement/N11` or `N45`**: those quantify over gate rows that exist, and most arms here have no gate row yet. **Wanted**: the mutant per arm, named in the arm's gate. **Blocking condition**: each arm's fixture comes first, from `CK8`, `CK10`, `CK13`, `CK15`, `CK21`, `CK23`, `CK24` and `CK25` | G6 | tool | new | 1 | open | `unminted` |
+| `checker-core/CK27` | a refinement operator outside four spellings silently means not-equal. `docs/definitions/bug-classes.md:437`, obligation DP.c, and `records/lenses/problems.md` PRB-106. The parser accepts any symbol in an atom's operator slot (`lib/surface/parse.chiral:385-410`) and `op->symop` (`lib/module/loader.chiral:21-25`) ends in `(s-ne)` as its fallthrough, so `(refine I64 (= 0))` holds every value but zero. Re-run 2026-10-01: `(def f (-> (refine I64 (= 0)) I64) (lam (x) x))` checks `(f 5)` and refuses `(f 0)` as `cannot prove refinement`. **Wanted**: the operator slot a closed set, refused outside it, under an assertion. **Design question**: whether `=` and `!=` join the set as written spellings. **Blocking condition**: none measured | G3 | law | new | 3 | open | `unminted` |
+| `checker-core/CK28` | a full `def` after a `declare` of another type loads, and the program crashes. `docs/definitions/bug-classes.md:438` and `records/lenses/problems.md` PRB-107. `handle-def4` (`lib/surface/parse.chiral:568-583`) loads the four-item form through `load-def` with the type it was given; the two-item completion `handle-finish` (`:589-598`) is the path that reads the declared type. Re-run 2026-10-01: `(declare f (-> I64 I64))`, a `g` calling `(f 7)`, then `(def f (-> Str Str) ...)` passes `bin/chirality check` and exits 139 under `bin/chirality run`. `jg-no-prior-declare` (`lib/module/loader.chiral:435`) refuses the reverse case. **Wanted**: a four-item `def` over a declared name checked equal to the declared type, or refused, with a judgment arm and an assertion. **Blocking condition**: none measured | G2 | law | connect | 3 | open | `unminted` |
 
 ### Coverage
 
-Run 2026-09-18 against the table above.
+Run 2026-09-18 against the table above, and re-run 2026-10-01 when `CK21` to
+`CK28` opened.
 
 - **Every requirement is served.** 1 by `CK1`, `CK2`, `CK3`, `CK4`, `CK7`, `CK8`,
-  `CK9`, `CK10`, `CK12`, `CK13`, `CK14`, `CK15`, `CK16`, `CK18`, `CK19` and `CK20`; 2 by
-  `CK5`; 3 by `CK10`, `CK14`, `CK16` and `CK20`; 4 by `CK5`, `CK10` and `CK17`; 5 by
-  `CK2`, `CK3`, `CK4`, `CK6` and `CK16`; 6 by `CK1`, `CK2`, `CK7`, `CK8`, `CK9`,
-  `CK11` and `CK12`. No requirement is unscheduled.
-- **Every row serves a requirement.** All twenty name at least one. No row is
-  out of scope.
+  `CK9`, `CK10`, `CK12`, `CK13`, `CK14`, `CK15`, `CK16`, `CK18`, `CK19`, `CK20`,
+  `CK21`, `CK23`, `CK24`, `CK25` and `CK26`; 2 by `CK5`; 3 by `CK10`, `CK14`,
+  `CK16`, `CK18`, `CK20`, `CK22`, `CK27` and `CK28`; 4 by `CK5`, `CK10` and
+  `CK17`; 5 by `CK2`, `CK3`, `CK4`, `CK6` and `CK16`; 6 by `CK1`, `CK2`, `CK7`,
+  `CK8`, `CK9`, `CK11`, `CK12`, `CK23` and `CK25`. No requirement is unscheduled.
+- **Every row serves a requirement.** All twenty-eight name at least one. No row
+  is out of scope. `CK22` serves requirement 3 on `PRINCIPLES.md:144-147`, which
+  states the compile refuses an unproven definition with no profile clause,
+  while the rule refuses one only under `(total)`.
 - **Fifteen rows are `built`, two are `building`, and the requirements they serve
   are unmet, which is this arc's premise.** The state column is the pipeline's authority for a row,
   the elements are built, and what the rows carry is the residue: a rule that
   refuses the wrong set, a record that drifted, a gate that never ran. Goal
   condition 4 is exactly the requirement that a built rule run on a path
-  something asserts.
+  something asserts. Ten rows are `open` and `CK20` is `designed`.
 - **Every `origin` is defensible from the measurement.**
   - `CK5`, `CK14` and `CK16` are `connect` because both halves exist and the join
     between them does not: a five-arm term sum beside a sixteen-arm one that
     refuses to load together, and a per-declaration positivity walk beside a
-    group pass that re-runs it per declaration.
+    group pass that re-runs it per declaration. `CK28` is `connect` for the same
+    reason: the declared type and the four-item `def` path both exist and
+    nothing compares them.
   - `CK1`, `CK2`, `CK3`, `CK4`, `CK6`, `CK7`, `CK8`, `CK9`, `CK10`, `CK11`,
     `CK12`, `CK13`, `CK15` and `CK18` are `bind` because the code is built and
     what is absent is a surface onto it: a record that matches, or an assertion
-    that runs it. Each names the span measured.
+    that runs it. Each names the span measured. `CK21`, `CK23`, `CK24` and
+    `CK25` are `bind` on the same ground: the verdict, the arms, the four
+    `r-unbound` sites and the three refusal sites are built, and what is absent
+    is the arm in the vocabulary, the source that reaches it, or the fixture.
   - `CK17` is `new` because a grep returns nothing: no field dependence anywhere
     in `lib/surface/data.chiral` against five SPECs that defer to it.
   - `CK19` is `new` because no instrument in the tree re-derives any judgment-arm
@@ -242,6 +265,9 @@ Run 2026-09-18 against the table above.
     `v-pi` value (`lib/typing/kernel.chiral:26`) carries its binder's quantity and
     none for what the body closed
     over, and `is-linear` has no arm for it.
+  - `CK22` is `new` because `tot-gate` has no default demand, `CK26` because 36
+    of 38 arms have no rule mutant, and `CK27` because no refusal exists for an
+    operator outside the four.
 
 ## What this arc does not take
 
@@ -488,6 +514,49 @@ and `CK-04`. What each bears on:
   [[arcs/errors-as-values-arc]] rather than to this arc.
 
 ## Resume state
+
+⚑ **2026-10-01: RESCOPE. The full-enforcement cascade folds in: `CK21` to `CK28`
+open, `CK18` and `CK19` widen, and [[goals/enforcement]] joins the goal line.**
+Trigger: the [[bug-classes]] rows whose `owner` cell names this arc (`:43`,
+`:45`, `:64`, `:66`, `:73`, `:74`, `:75`, `:414`, `:437`, `:438`) and the
+paragraph at `:221`, under [[decisions/decision-full-enforcement]]; queue row FE4
+(`.planning/DISPATCH-QUEUE.md:116`); PRB-106 and PRB-107; and items 12 and 54 of
+[[arcs/enforcement-arc]]'s resume entry of the same date. Each item is settled
+one way: (a) a row here holds it, (b) a new row here, (c) another arc or stage
+owns it, (d) an author call.
+
+| # | item | source | way | where |
+|---|---|---|---|---|
+| 1 | a termination `Judg` arm | FE4; `bug-classes:64`, `:124` | b | `CK21`; the text verdict as a value is FE3's, `errors-as-values` |
+| 2 | the enforce-by-default flip, `E47`, UNS-12 | FE4; `bug-classes:64`, `:313` | b, d | `CK22`, blocked on call B, `records/homing-triage.md:252-255`, no register row |
+| 3 | `CK18`'s data-result linearity hole | FE4; `memory-discipline-M8.md:340` | a | `CK18`, widened to requirement 3, re-run 2026-10-01 |
+| 4 | `CK19`'s denominator, 38 | FE4 | a | `CK19`, corrected in place |
+| 5 | the six loader declaration judgments | FE4 | b | `CK23` |
+| 6 | `r-unbound` | FE4 | b | `CK24` |
+| 7 | the `rl-shape` fence | FE4 | b, c | `CK25` asserts it; `E161`'s homing is FE10's, its typed verdict FE3's |
+| 8 | `kernel.chiral:920` | FE4 | b | `CK25` |
+| 9 | `loader.chiral:566` | FE4 | b | `CK25` |
+| 10 | a rule mutant per arm | FE4 | b | `CK26`; `enforcement/N11` and `N45` cover gate rows that exist |
+| 11 | use-after-free, closure capture | `bug-classes:43` | a | `CK20` |
+| 12 | aliasing | `bug-classes:45` | a, c | `CK20`, `CK15`; `adopt-fd` is `tool-authority/TA6` (FE6); `memory-discipline/M6`, `M8`, `M9` |
+| 13 | non-termination | `bug-classes:64` | a, b | `CK12` for the classifier; `CK21`, `CK22` |
+| 14 | handle and fd leaks | `bug-classes:66` | a, c | `CK20`; raw descriptors `tool-authority/TA1`, `TA4` |
+| 15 | non-exhaustive branches | `bug-classes:73` | a, b | `CK13`; its M cell `CK26`, beside `enforcement/N11` |
+| 16 | unsound recursive data | `bug-classes:74` | a | `CK14`, `CK16` |
+| 17 | out-of-range values | `bug-classes:75` | a, b, c | `CK10`; its M cell `CK26`; the operand `enforcement/N22` |
+| 18 | the checker's tax unmeasured | `bug-classes:414` | a, c | `CK10` for its share; the measurement per checker is `enforcement`, requirement 3 suggested |
+| 19 | a refinement operator that changes meaning, PRB-106 | `bug-classes:437` | b | `CK27`, re-run 2026-10-01 |
+| 20 | an accepted program that crashes, PRB-107 | `bug-classes:438` | b | `CK28`, re-run 2026-10-01, exit 139 |
+| 21 | the closure-assertion instrument | `bug-classes:221` | c | `lowering-and-emit`, queue row FE2 |
+| 22 | U5, totality by default | `enforcement-arc` item 12 | b, d | `CK22`; call B owed a register row, which FE10 does not list |
+| 23 | `CK20` question 3 | `enforcement-arc` item 54 | c | queue row R3, a `revisit` of `docs/arcs/parts/checker-core-CK20.md` |
+
+**Owed outside this run's write surface.** *What this arc does not take*, first
+bullet, still refuses `E47` and reads [[goals/enforcement]] as reaching no
+termination subject; `CK22` and the goal line supersede both. The figure 36 in
+*Why this arc exists*, requirement 1 and the G6 inventory reads 38 at HEAD.
+[[records/checker-core]] CK-06 carries the run. **Next**: `element-design` on
+`CK28`, an accepted program that crashes, which nothing blocks; then `CK27`.
 
 Opened 2026-09-18 against [[goals/self-hosting]] condition 5, on the author's
 approval of the four subject arcs when that goal was amended at `2d8dbac` and the
