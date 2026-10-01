@@ -9,6 +9,7 @@ pre-outlined first. Worked through with the author in session.
 | # | ruling |
 |---|---|
 | M1 | *"we need to preoutline how ownership and etc takes effect. I was thinking about changing semiring to have a extendible set of things to interpret, an interpreter, and capability and ownership models to plug directly into it. The goal is that theres an optimal semiring level understanding so you can just have a capability and user model to use normally or modify and use modified that just translates to things inherently before what a program itself even needs to worry about (besides error handling configurations and etc.)"* |
+| M2 | Both: new factors and new interpretations. The base `0, 1, w` stays, the grade values go beyond `w`, and they are values the semiring is built to interpret extensibly, so capability and ownership become richer models of what can happen. The author, 2026-10-01: *"both, i think theres documentation but we want to have the base 0,1,w but we also want to have more than just w, and specifically they are values the semiring becomes built to interpret in an extendible way, so we can also build capability and ownership into more advanced models about what can happen that carry direct to in more valuable ways, able to be extended. we need to think about the range of things and sort out the most effective picture"* |
 
 ## What the tree holds today
 
@@ -53,8 +54,50 @@ and checked, and arbitrary configuration has no seat.
 | sharing a view without write | attenuation, an operation the capability model's algebra defines |
 | the compartment boundary | where the ownership grade is assigned, which answers the boundary question by construction |
 
+## The range of grade values, draft
+
+Every family below is known from the graded-type literature and is unpinned here.
+
+| family | values | what it says about a value | `0, 1, w` inside it |
+|---|---|---|---|
+| exact count | the naturals | used exactly `n` times | `0` and `1` |
+| interval | `[lo, hi]` over the naturals with infinity | used at least `lo` and at most `hi` times | `0 = [0,0]`, `1 = [1,1]`, `w = [0,∞]`. Affine is `[0,1]`, relevant is `[1,∞]`, at most `n` is `[0,n]` |
+| indexed bound | an interval whose ends are terms | used as many times as a value says, such as a list's length | the constant intervals |
+| fractional share | a fraction in `(0, 1]` | `1` writes, a fraction views, fractions sum back to `1` to write again | `1` |
+| principal | a set of principals from the user model | whose it is, who may use it | everyone |
+| secrecy | a lattice, the reserved information-flow seat | how secret, where it may flow | the bottom |
+| scope | a nesting of scopes | the region of the program where the grade holds | the whole program |
+| event-indexed | counts per event: per open, per epoch | `1` per open is K3's one operation. No clock appears, which keeps K7's rule that only the stall reads time | |
+| cost | time and space, built | what using it spends | |
+
+## The most effective picture, draft
+
+**A value's grade is a product of independent axes, and each axis is an
+extensible algebra.**
+
+| axis | starts as | answers |
+|---|---|---|
+| multiplicity | intervals, with `0, 1, w` as three of their points | how many times |
+| share | fractions | read or write, and how a view splits off |
+| principal | the user model's principals | whose |
+| secrecy | the lattice | where it may flow |
+| scope | scopes, and events within a scope | where and while what |
+| cost | time and space | what it spends |
+
+**The capability model is rules over these axes for a crossing.** A crossing is
+allowed when its capability is held with multiplicity left, enough share, the
+right principal, a permitted flow, and inside its scope. **The ownership model**
+is the principal axis together with its transfer rules: a linear move hands
+ownership over, and a share split hands a view over.
+
+**The extension rule that keeps old code meaning the same.** Each refinement of
+an axis comes with a map from the coarser algebra into the finer one that
+preserves the operations. `0, 1, w` into intervals is the first such map. A
+program typed under the base keeps its type under every refinement, so an
+extension is conservative, and the interpreter checks the map at staging the
+way it checks the laws.
+
 ## Open
 
-- Whether the extension point is new factors, new interpretations of the fixed factors, or both.
 - What the ownership algebra's carrier is: principals, or something finer.
 - The revisit of `decision-graded-kernel.md` once this settles.
