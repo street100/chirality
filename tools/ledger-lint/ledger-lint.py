@@ -2287,15 +2287,82 @@ def arc_req_section(t: str) -> str:
     return rest[:n.start()] if n else rest
 
 
+_PRE_SPEC = ROOT / "tools" / "ledger-lint" / "pre-spec-stage.md"
+
+
+def _pre_spec_built() -> tuple[set[str], list[str]]:
+    """The elements built before the SPEC stage, and the findings against the list.
+
+    No rule reaches them: their ledger rows carry no build date, and the
+    conformance map that dates them was edited after its snapshot. So the file
+    names them, each beside its evidence, and this re-checks every entry. An
+    entry dated on or after the cutoff, a citation that does not resolve, or no
+    cited line naming the element exempts nothing and is reported."""
+    if not _PRE_SPEC.is_file():
+        return set(), []
+    t = _PRE_SPEC.read_text()
+    rel = _PRE_SPEC.relative_to(ROOT)
+    cm = re.search(r"^cutoff:\s*(\d{4}-\d{2}-\d{2})\s*$", t, re.M)
+    if not cm:
+        raise Errored(f"{rel} states no `cutoff: YYYY-MM-DD` line, so no entry "
+                      f"can be dated against the SPEC stage")
+    cutoff = cm.group(1)
+    cite = re.compile(r"`([A-Za-z0-9_./-]+\.md):(\d+)`")
+    errs: list[str] = []
+
+    def lines_of(path: str, n: int):
+        f = ROOT / path
+        if not f.is_file():
+            return None
+        ls = f.read_text().splitlines()
+        return ls[n - 1] if 1 <= n <= len(ls) else None
+
+    ev = re.search(r"^cutoff evidence:(.*)$", t, re.M)
+    hits = [lines_of(p, int(n)) for p, n in cite.findall(ev.group(1) if ev else "")]
+    if not any(h is not None and cutoff in h for h in hits):
+        errs.append(f"[AH] {rel} dates the SPEC stage {cutoff} and no cited "
+                    f"line under `cutoff evidence:` carries that date")
+    ok: set[str] = set()
+    for el, built, evid in re.findall(
+            r"^\|\s*(E\d+)\s*\|\s*(\d{4}-\d{2}-\d{2})\s*\|(.*)\|\s*$", t, re.M):
+        cited = [(p, int(n), lines_of(p, int(n))) for p, n in cite.findall(evid)]
+        bad = [f"{p}:{n}" for p, n, line in cited if line is None]
+        if built >= cutoff:
+            errs.append(f"[AH] {rel} exempts {el} built {built}, which is not "
+                        f"before the SPEC stage's {cutoff}")
+        elif not cited or bad:
+            errs.append(f"[AH] {rel} exempts {el} on evidence that does not "
+                        f"resolve: {', '.join(bad) or 'no file:line citation'}")
+        elif not any(re.search(rf"\b{el}\b", line) for _, _, line in cited):
+            errs.append(f"[AH] {rel} exempts {el} and no line it cites names {el}")
+        else:
+            ok.add(el)
+    return ok, errs
+
+
 def check_ah() -> list[str]:
     """A roster row's state against the artifact that state claims exists.
 
     decision-design-before-mint puts one artifact behind each stage. A row that
-    says `designed` with no design is a state nothing backs."""
-    errs = []
+    says `designed` with no design is a state nothing backs. Each element in
+    the row's cell is judged on its own: text-tools/A1 homes three."""
     parts = ROOT / "docs" / "arcs" / "parts"
     specs = ROOT / "docs" / "elements" / "specs"
+    examples = ROOT / "docs" / "examples"
+    # Work built before the SPEC stage owes neither a SPEC nor a design. The
+    # SPEC stage came into force 2026-07-24, and nothing before it wrote one.
+    # tools/ledger-lint/pre-spec-stage.md carries the cutoff, its citations,
+    # and each element with the evidence that dates it.
+    pre_spec, errs = _pre_spec_built()
     checked = 0
+
+    def tagged(lane: str, num: str) -> str:
+        # The pipeline's files spell a single-digit element zero-padded,
+        # docs/examples/E01-sexp-reader.md and E01-sexp-reader-SPEC.md, while a
+        # roster cell spells it bare, `E1`, the identity docs/elements/ledger.md
+        # fixes. Globbing the cell's literal text called nine SPECs missing.
+        return f"{lane}{int(num):02d}"
+
     for f in _arc_files():
         arc = f.stem[:-4] if f.stem.endswith("-arc") else f.stem
         for rid, rest in _ARC_ROW.findall(f.read_text()):
@@ -2305,27 +2372,6 @@ def check_ah() -> list[str]:
             checked += 1
             state, elem = cells[-2], cells[-1].strip("`")
             local = rid.split("/")[-1]
-            # Work built BEFORE decision-design-before-mint (2026-09-05) went
-            # through worked-example, and docs/arcs/parts/ did not exist. Its
-            # artifact is the retired corpus entry, so demanding a design for it
-            # is demanding a document the pipeline of the day never wrote.
-            # Four lanes mint into this pipeline, not one: E, U, S and N, per
-            # pack.py's source adapters. An exemption that only knew E called
-            # native-protocol/N1 undesigned while docs/examples/N01-*.md sat on
-            # disk.
-            # Four lanes mint into this pipeline, not one: E, U, S and N, per
-            # pack.py's source adapters. And a row can carry old-pipeline work
-            # while still reading `unminted`, because the retired corpus is
-            # keyed by the artifact tag rather than by a catalog row: the arc
-            # native-protocol/N1 has docs/examples/N01-crypto-kernels.md and no
-            # element. Both the element cell and the local id are checked.
-            old_pipeline = False
-            for tag in (elem, local):
-                em = re.fullmatch(r"([EUSN])(\d+)", tag)
-                if em and list((ROOT / "docs" / "examples").glob(
-                        f"{em.group(1)}{int(em.group(2)):02d}-*.md")):
-                    old_pipeline = True
-                    break
             # A row carrying no element was never in the element pipeline.
             # working-discipline: everything that is not the compiler has no
             # ceremony. transport/T1 to T4 are gate phases, built and green,
@@ -2336,16 +2382,40 @@ def check_ah() -> list[str]:
             # building it requires choosing between shapes the codebase does
             # not already settle, and a forced shape is its own blueprint.
             # E105, file write, is a syscall crossing built that way.
-            if elem != "unminted" \
-               and state in ("designed", "minted", "specced", "building", "built") \
-               and not (parts / f"{arc}-{local}.md").is_file() \
-               and not old_pipeline:
-                errs.append(f"[AH] {f.name} row {rid} is `{state}` and "
-                            f"docs/arcs/parts/{arc}-{local}.md does not exist")
-            if state in ("specced", "building", "built") and elem.startswith("E") \
-               and not list(specs.glob(f"{elem}-*-SPEC.md")):
-                errs.append(f"[AH] {f.name} row {rid} is `{state}` and no "
-                            f"{elem}-*-SPEC.md exists")
+            if elem == "unminted":
+                continue
+            # The cell lists every element the row homes, separated by commas,
+            # in the lane-id grammar check AG reads. Four lanes mint into this
+            # pipeline, not one: E, U, S and N, per pack.py's source adapters.
+            ids = [(lane, num) for lane, num, _sfx
+                   in re.findall(r"\b([EUSN])(\d+)([a-z]?)", elem)]
+            many = len(ids) > 1
+            # Work built BEFORE decision-design-before-mint (2026-09-05) went
+            # through worked-example, and docs/arcs/parts/ did not exist. Its
+            # artifact is the retired corpus entry, so demanding a design for it
+            # is demanding a document the pipeline of the day never wrote.
+            # An exemption that only knew E called native-protocol/N1
+            # undesigned while docs/examples/N01-*.md sat on disk. And the
+            # retired corpus is keyed by the artifact tag rather than by a
+            # catalog row, so the local id is checked beside each element.
+            lm = re.fullmatch(r"([EUSN])(\d+)", local)
+            local_old = bool(lm and list(examples.glob(
+                f"{tagged(*lm.groups())}-*.md")))
+            designed = (parts / f"{arc}-{local}.md").is_file()
+            for lane, num in ids:
+                el = f"{lane}{int(num)}"
+                pre = el in pre_spec
+                who = f" ({el})" if many else ""
+                if state in ("designed", "minted", "specced", "building", "built") \
+                   and not designed and not local_old and not pre \
+                   and not list(examples.glob(f"{tagged(lane, num)}-*.md")):
+                    errs.append(f"[AH] {f.name} row {rid} is `{state}`{who} and "
+                                f"docs/arcs/parts/{arc}-{local}.md does not exist")
+                if state in ("specced", "building", "built") and lane == "E" \
+                   and not pre \
+                   and not list(specs.glob(f"{tagged(lane, num)}-*-SPEC.md")):
+                    errs.append(f"[AH] {f.name} row {rid} is `{state}` and no "
+                                f"{tagged(lane, num)}-*-SPEC.md exists for {el}")
     if not checked:
         raise Vacuous("no arc carries a roster with the state column yet")
     return errs
