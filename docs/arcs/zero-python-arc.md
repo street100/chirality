@@ -71,10 +71,11 @@ the later waves need; `port` rows are the tool replacements themselves.
 | `zero-python/Z3` | argv. The capability exists via `/proc/self/cmdline` | enabler | port | new | 1 | open | `E150` |
 | `zero-python/Z4` | typed process spawn | enabler | port | new | 1 | built | `E33` |
 | `zero-python/Z5` | file write: a syscall crossing whose shape the kernel ABI forces, so it was built under the build rule with no blueprint | enabler | port | new | 1 | direct | `E105` |
-| `zero-python/Z6` | wave 0: the three tools buildable today, `scriba-run-smoke`, `paren-audit` and `scriba-edit-smoke`, 336 LOC | wave-0 | tool | new | 1 | open | `unminted` |
+| `zero-python/Z6` | wave 0: the three tools buildable today, `scriba-run-smoke`, `paren-audit` and `scriba-edit-smoke`, 336 LOC. ⚑ *`scriba-edit-smoke` is behind `Z10` and `Z2`: it makes, lists and clears its home directory with `os.makedirs`, `os.listdir` and `os.unlink` (`tools/scriba-edit-smoke/scriba-edit-smoke.py:27-29`). This row read all three as buildable today until 2026-10-01* | wave-0 | tool | new | 1 | open | `unminted` |
 | `zero-python/Z7` | wave 1: `syscall-map`, 244 LOC, behind `E150` | wave-1 | tool | new | 1 | open | `unminted` |
-| `zero-python/Z8` | wave 2: `doc`, `capture`, `frontier`, `pack` and `ledger-lint`, 3,868 LOC re-measured 2026-09-04, behind `E148`, `E150` and `E173`. `doc` first, smallest, and the audit programme runs on it | wave-2 | tool | new | 1 | open | `unminted` |
+| `zero-python/Z8` | wave 2: `doc`, `capture`, `frontier`, `pack` and `ledger-lint`, 3,868 LOC re-measured 2026-09-04, behind `E148`, `E150` and `E173`. `doc` first, smallest, and the audit programme runs on it. ⚑ *`pack` and `capture` are also behind `Z10`, for `os.makedirs` at `tools/pack/pack.py:875`, `:1218` and `tools/capture/capture.py:454`, `:594`. This row named three elements until 2026-10-01* | wave-2 | tool | new | 1 | open | `unminted` |
 | `zero-python/Z9` | delete `tools/` rather than empty it | wave-2 | decision | new | 2 | open | `unminted` |
+| `zero-python/Z10` | `mkdir` and `unlink` crossings, so a native program can make and clear a scratch tree. Measured 2026-10-01: no `extern` for `mkdir`, `unlink`, `mkdirat` or `unlinkat` under `lib/`, and no lowering issues syscall 83, 87, 258 or 263. Demand inside this arc is `Z6`'s `scriba-edit-smoke` and `Z8`'s `pack` and `capture`; outside it, `enforcement/N39` and `N40` need a scratch tree (`docs/arcs/parts/enforcement-N10.md:352`). The seam is `lib/ports/file.port` beside `open-create`, routed by `lib/lowering/tal/crossing-wraps.chiral` to an `nb-sys-*` body in `lib/lowering/tal/sys.chiral`, as `open-create` is at `:35` and `:663-671`. Under `tool-authority/TA15` the crossing lands in a `.port` file from its first commit. Each takes a path, so `TA12`'s naming set grows by two. `Z5` is the precedent: the kernel ABI forces the shape, `mkdirat` and `unlinkat` at `AT_FDCWD`. **Design question**: whether `rmdir` is `unlinkat` with `AT_REMOVEDIR` behind the same crossing or a third extern. Clearing a tree whose names the program did not write also needs `Z2` | enabler | port | new | 1 | open | `unminted` |
 
 ### Coverage
 
@@ -82,7 +83,7 @@ the later waves need; `port` rows are the tool replacements themselves.
 replacement running on the tree's own test floor is a property each ported tool
 carries rather than a deliverable of its own.
 
-Requirements 1, 2 and 3 are served: 1 by Z2 to Z8, 2 by Z9, 3 by Z1. Every row
+Requirements 1, 2 and 3 are served: 1 by Z2 to Z8 and Z10, 2 by Z9, 3 by Z1. Every row
 serves one, and every `origin` is `new`.
 
 ## Element list
@@ -119,6 +120,16 @@ re-measured 2026-09-04. Order within the wave is `doc` first, smallest and the
 audit programme runs on it.
 
 ## Resume state
+
+**2026-10-01, revisit against the enforcement arc's 2026-10-01 disposition,
+item 26** (`c150aa6`, `docs/arcs/parts/enforcement-N10.md:352`). RESCOPE,
+[[records/zero-python]] ZP-01.
+
+- item 26, `mkdir` and `unlink` crossings: **(b)**, `Z10` opens `open`. The
+  arc's own ports need them before the harness does: `Z6` and `Z8` widen ⚑ to
+  name `Z10`. The demand table above lists no directory-making need; it is
+  copied from `.planning/ZERO-PYTHON-SCOPE.md` and is left as it stands.
+- the next stage is `element-design` on `Z10`.
 
 **Wave 0 is NOT done.** `prog/paren-audit.prog` exists and
 `tools/paren-audit/paren-audit.py` is still on disk at 154 LOC; their
