@@ -1556,3 +1556,17 @@
 - checked:  2026-10-01
 - owner:    `diagnostics/L8` (`6afb288`), which takes the trap at `nb-bover` with four other routines. The census gap is `enforcement/N20`'s.
 - from:     none
+
+### PRB-111 `e151_string_stdlib` fails its own case 9 since the rename, and no phase runs it
+
+- state:    OPEN
+- author:   unreviewed
+- note:     none
+- level:    element
+- about:    E151 tools/test/samples/e151_string_stdlib.prog
+- claim:    Case 9 at `tools/test/samples/e151_string_stdlib.prog:73` expects `(str-lower "MeTiS-42!")` to equal `"chirality-42!"`. The project rename rewrote the lowercase expected value and left the input, so the case asserts a lowercasing that cannot hold; case 10 at `:75` kept `"METIS-42!"`.
+- measured: **2026-10-01.** `bin/chirality run tools/test/samples/e151_string_stdlib.prog` exits 9, the index of the first failing case. Phase 9, which owns the E151, E152 and E156 fixtures, is unported, so no suite run executes the file. Found by the text-tools revisit `a87d4e2` and reproduced by hand. The expected value arrived in this form with `58f4f7c`, migrate slice 8.
+- evidence: re-runnable: the command above. `tools/test/samples/e151_string_stdlib.prog:70-76`.
+- checked:  2026-10-01
+- owner:    `text-tools/A1` (`a87d4e2`), whose phase port repairs case 9.
+- from:     none

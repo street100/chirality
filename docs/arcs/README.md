@@ -164,7 +164,7 @@ when this table and an arc file disagree.
 | [[arcs/diagnostics-arc]] | [[goals/readable-surface]] | 18 rows, 6 built. ⚑ *2026-10-01: `L6` to `L8` (the guard audit and the traps at `bget` and five routines) and `V5` opened by `6afb288`; this cell read 5 built, 4 open.* | `E184-E189` shared with enforcement |
 | [[arcs/enforcement-arc]] | [[goals/enforcement]] | 45 rows, ⚑ *2026-10-01: `N39` to `N45` opened by `c150aa6`; this cell read 5 rows from 2026-09-02.* Groups attribution, floor, tooling, safety, effect | `E184-E189` |
 | [[arcs/file-types-arc]] | [[goals/readable-surface]] | 10 rows, 0 built. ⚑ *2026-10-01: `K4` to `K6` and `M1` to `M3` opened against the kind map by `c529153`; this cell read 0 of 4.* | `E190-E195` |
-| [[arcs/text-tools-arc]] | [[goals/self-tooling]] | 1 of 4 primitives minted | none |
+| [[arcs/text-tools-arc]] | [[goals/self-tooling]] | 7 rows. ⚑ *2026-10-01: `A1`, the built string stdlib owing its Phase 9 port, and `A2`, `prose-lint`'s switch to the native checks, opened by `a87d4e2`; this cell read 1 of 4 primitives minted.* | none |
 | [[arcs/zero-python-arc]] | [[goals/self-tooling]] | 0 of 14 `.py` files removed | none |
 | [[arcs/baseline-alignment-arc]] | [[goals/presentability]] | 44 rows on 2026-09-04: 4 FIXED, 6 ACCEPTED, 34 open | none |
 | [[arcs/presentability-arc]] | [[goals/presentability]] | 3 rows, none started | none |
