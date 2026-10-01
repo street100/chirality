@@ -46,7 +46,7 @@ often one IR-to-IR function runs, and no shard's content.
 | `prune-pass` and `prune-fix`, the callee-missing cascade over `(List TFn)`, keeping an in-order subsequence | `lib/lowering/compile-back.chiral:205-213`, `:215-221` | IMPLEMENTED | `lower-defs` at `:258` |
 | `erase-list`, the second erase: `erase-fn` again on each survivor, returning `br-ok` with `lits` unchanged and `nil` skips | `lib/lowering/compile-back.chiral:127-135`; `BR` at `:126` | IMPLEMENTED | `lower-defs` at `:259` |
 | `lower-defs`' `nil` arm: `filter-erasable` over `(rev-tfn-onto acc nil)`, then `prune-fix`, then `erase-list` | `lib/lowering/compile-back.chiral:257-261` | IMPLEMENTED | `compile-back`'s driver at `:331` |
-| `LE28`'s reversed accumulator, one `rev-tfn-onto` in the `nil` arm, so the list `filter-erasable` receives is in def order | `lib/lowering/compile-back.chiral:135`, `:252`, `:267` | IMPLEMENTED | as above |
+| `LE28`'s reversed accumulator, one `rev-tfn-onto` in the `nil` arm, so the list `filter-erasable` receives is in def order | `rev-tfn-onto` at `lib/lowering/compile-back.chiral:135`; the `nil` arm at `:252`, the push at `:267` | IMPLEMENTED | as above |
 
 `erase-fn` reads its two arguments and nothing else (`erase.chiral:276-280`), so
 a second call on the same `datas` and `TFn` returns what the first returned.

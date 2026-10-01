@@ -92,7 +92,7 @@ producer (`:341-343`) and its consumer destructure (`compile-all.chiral:22`).
 `xw-code`, `cw-wrappers` and `cw-extern-of` **survive** — H8 still uses them
 (`compile-emit.chiral:263`, `:301`).
 
-2026-09-04, citation repair: step 7 ran. `kind-offender`, `kind-offender-go`, `kv-named`, `kv-first-crossing`, `KvErr` and `kv-msg` are gone from `compile-emit.chiral`, so every retirement coordinate above is a record with no live successor and its line number is left in prose. The three survivors are live: `cw-wrappers` at `compile-emit.chiral:212`, `cw-extern-of` at `:216`, `xw-code` at `:240`.
+2026-09-04, citation repair: step 7 ran. `kind-offender`, `kind-offender-go`, `kv-named`, `kv-first-crossing`, `KvErr` and `kv-msg` are gone from `compile-emit.chiral`, so every retirement coordinate above is a record with no live successor and its line number is left in prose. The three survivors are live: `cw-wrappers` at `compile-emit.chiral:212`, `cw-extern-of` at `:216`, `xw-code` at `:239`.
 
 **True delta.** Five things, and only one is new analysis:
 

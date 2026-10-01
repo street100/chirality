@@ -426,8 +426,8 @@ Count: 6.
 A `1`-quantity binder is a static single-owner proof. Perceus and Lean both
 reach the same reuse through a runtime refcount test; here the fact is in the
 kernel judgment. Every row wants two changes: quantities are dropped by
-`peel-pi` at `lib/lowering/compile-front.chiral:85`, which keeps `dom` and
-discards `q`, and there is no field-update form.
+`peel-pi` at `lib/lowering/compile-front.chiral:82`, whose `t-pi` arm at
+`:85` keeps `dom` and discards `q`, and there is no field-update form.
 
 | # | cat | candidate | what it does | source | status here | touches | doubtful |
 |---|---|---|---|---|---|---|---|

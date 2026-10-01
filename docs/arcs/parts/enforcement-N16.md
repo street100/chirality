@@ -123,7 +123,8 @@ and `_reject_` entries, 96 roots:
 
 ## 3. The delta
 
-The criterion itself is missing. The domain key, `shapes-eq` at `:382-383`,
+The criterion itself is missing. The domain key, `shapes-eq`, declared at
+`lib/lowering/upper/closconv.chiral:342` and called on the domains at `:384`,
 needs the per-position rule `cod-key-eq` already carries on the codomain. A nested
 arrow needs the whole key, so the recursion is `arrow-key-eq` wherever
 `shape-eq` stands now. The stated channel, `apply-ptys` at

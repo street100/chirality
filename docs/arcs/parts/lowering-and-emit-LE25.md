@@ -58,9 +58,9 @@ The scan sites, each a head-first walk comparing keys with `str-eq`:
 | `in?` | `lib/surface/surface.chiral:88-89` | `SEnv`'s atoms, datas, globals, prims, each `List Str` (`:75-85`) | `lib/surface/parse.chiral:452-465`, one cons per form | `surface.chiral:122`, `:126`, `:128`, `:130` |
 | `assoc` | `surface.chiral:90-93` | `SEnv`'s ctors, `List (Pair Str Str)` (`:82`) | `parse.chiral:458-459` | `surface.chiral:124` |
 | `assoc-core` | `lib/lowering/upper/closconv.chiral:470-477` | `SigV`'s tys and defs, `List (Pair Str Core)` (`:464`) | `lib/lowering/upper/closconv-driver.chiral:92` | `sv-type` and `sv-def` (`closconv.chiral:479-482`), called at `:493`, `:509`, `:540`, `:585`, `:588` and `closconv-driver.chiral:260` |
-| `sv-ctor-fields` | `closconv.chiral:815`, `:949-954` | `SigV`'s ctors, `List (Pair Str (List Core))` (`:464`) | `closconv-driver.chiral:86-92` | `arm-ctx` (`closconv.chiral:962`), handed `sv-ctors` at `:942` and `:1433` |
+| `sv-ctor-fields` | `closconv.chiral:815`, `:949-954` | `SigV`'s ctors, `List (Pair Str (List Core))` (`:464`) | `closconv-driver.chiral:86-92` | `arm-ctx`, declared at `closconv.chiral:816`, calls it at `:962`; callers hand `arm-ctx` `sv-ctors` (`:483`) at `:942` and `:1433` |
 | `emap-get` | `lib/lowering/compile-front.chiral:92-93` | `List (Pair Str (List I64))` | `build-emap` and `emap-app` (`:171-184`), joined at `:349` | `:121-122` |
-| `sig-assoc` | `lib/lowering/upper/lower.chiral:163-164` | `CEnv`'s prims and fns, `List (Pair Str TalSig)` (`lib/lowering/tal/ssa.chiral:50`), and `St`'s fns seeded from `ce-fns` (`lower.chiral:124`, `:413`) | `compile-back.chiral:258` | `lower.chiral:245`, `:277`, `:280` |
+| `sig-assoc` | `lib/lowering/upper/lower.chiral:163-164` | `CEnv`'s prims and fns, `List (Pair Str TalSig)` (`lib/lowering/tal/ssa.chiral:50`), and `St`'s fns (`lower.chiral:124`), seeded from `ce-fns` (`lower.chiral:193`) at `:413` | `compile-back.chiral:258` | `lower.chiral:245`, `:277`, `:280` |
 | `lits-mem` | `lib/lowering/compile-back.chiral:90-91` | prune's `avail`, `List Str` of prim and function names | `prune-fix` (`:213`), rebuilt each iteration | `cb-all-in` (`:169`) and `first-missing` (`:197`) |
 
 What the tree already holds for the replacement:
@@ -112,7 +112,7 @@ adoption, with four facts §2 adds to the row as written:
    readers follow. The same cost rules out building the maps at
    `compile-back.chiral:258`, which runs once per def inside `lower-defs`' loop:
    `back-program` builds them once (`:329-331`) and `lower-defs` carries them,
-   keeping the prims list beside them for `prim-names` (`:253`). The row's
+   keeping the prims list beside them for `prim-names`, declared at `:172`, called at `:253`. The row's
    *"no type that crosses a pass boundary changes"* holds for the IRs and fails
    for this one record.
 3. **`lits-mem` no longer touches literals.** Literal dedup is already a tree
