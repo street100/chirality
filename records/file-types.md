@@ -90,3 +90,17 @@ the checker's side and carries the call-site census.
 - evidence: docs/arcs/file-types-arc.md:119-121, :172, §Constraints this arc works under; prog/prapanca/core/types.chiral:14, :28, :36, :52, :57, :66, :82; prog/prapanca/contract/manifest.chiral:135, :182; docs/elements/catalog.md:466; .planning/MANIFEST-DESIGN-MAP.md:140-142; tools/test/doc.sh:509-545
 - checked:  2026-09-23
 - element:  `file-types/E1`, which carries `E146` and is the one row [[arcs/file-types-arc]] §Resume state names as startable. **This row schedules nothing and adds no row.** It bears on the design stage for `E1`: `FT-06` measures the mechanism absent, so an `E1` design that writes five walks and an `E1` design that derives them are different elements, and which one the row means has never been decided.
+
+## The kind map
+
+One row taken 2026-10-01, the revisit of [[arcs/file-types-arc]] against the
+author's kind map and the items [[arcs/surface-syntax-arc]] handed here.
+
+### FT-08 the kind map asks six things of this arc that no row held, and the roster grows from four rows to ten
+
+- state:    FIXED
+- claim:    [[arcs/file-types-arc]] as of `d6be4c6` held four rows, `K1`, `K2`, `K3` and `E1`, and six requirements. Its §Roster amendment of 2026-09-23 reads *"No row opened and no row closed"*, with every consequence of the three rulings landing inside a row that exists, and its §Resume state named `file-types/E1` as the one row an agent can start.
+- measured: the arc's side moved. The author's kind map at `.planning/FILE-KIND-STRUCTURES.md:407-472` and [[arcs/surface-syntax-arc]]'s 2026-10-01 handoff (`13c83be`) ask six things no row held: the split schema for raw `.chiral` (`:450-455`), raw's content check, `.port`'s content check as the port-maker view (`:431`), `.prog`'s content check (handoff item 26), a requirement between programs navigable as file structure (`:435-439`), and `MAP.md` §Extensions amended to the map (`:443-446`). They open as `M1` to `M3` and `K4` to `K6`, and requirements 7 to 10 are added. The content-check baseline is `.planning/FORM-INVENTORY.md:713-714`, 0 of 5 extensions checked. On disk 2026-10-01: nine `lib/ports/*.port`, two `.manifest` under `lib/` and `prog/`, zero `.profile`. `K1` re-reads as the manifest realm's ceiling, `K2` stands while the map lists a wire-format view among its unruled candidates (`:467`), and `K3` and `E1` are unreached. ⚑ **The map reads narrower than the join-point ruling** at `records/author-calls.md:61`: it has every other kind parsed to raw (`:413-414`), where that ruling lets a kind join at upper directly. The question holds no register row. The three open calls stand at `records/author-calls.md:57`, `:58` and `:59`.
+- evidence: .planning/FILE-KIND-STRUCTURES.md:407-472; docs/arcs/surface-syntax-arc.md §Resume state, 2026-10-01 entry; .planning/FORM-INVENTORY.md:713-718; records/author-calls.md:57, :58, :59, :61, :543, :554; docs/arcs/file-types-arc.md:78-79, :166-187, :189-221, :253-259, :261-301
+- checked:  2026-10-01
+- element:  `file-types/M1`, the row to start. Nothing minted; the six new rows read `unminted`.

@@ -75,7 +75,8 @@ the derivation rule. What discharges it varies by position.
 
 ## REQUIREMENTS
 
-Done when all six hold.
+Done when all ten hold. ⚑ *2026-10-01: six became ten. Requirements 7 to 10
+come from the author's kind map, `.planning/FILE-KIND-STRUCTURES.md:407-458`.*
 
 1. **The pure-data kind exists as a checked kind.** A module whose every `def`
    body is a literal value: constructor applications and literals, no `lam` and
@@ -87,6 +88,11 @@ Done when all six hold.
    suffix `<name>.m.<facet>` and `:57` leaves the facet for this kind
    `unreviewed`. `.m.conf` is the obvious reading and is still a guess, so the
    requirement names the kind by its property until `:57` is ruled.
+   ⚑ *2026-10-01: the kind map keeps `.manifest` as the name of the whole
+   manifest realm, with the `<name>.m.<facet>` kinds as its members
+   (`.planning/FILE-KIND-STRUCTURES.md:415-416`, `:432`). So this property,
+   every `def` body a literal, reads as the realm's ceiling that each member
+   inherits. Which facet a pure-data file takes is still `:57`.*
 2. **The wire-format kind exists as a checked kind**, and `MAP.md` gains it.
    E183. Observed by `MAP.md`'s extension table carrying a row the resolver
    agrees with. ⚑ **Its name is stale on the same terms as requirement 1**, and
@@ -116,6 +122,13 @@ Done when all six hold.
      exists below the term language, so anything converging above upper produces
      the same bytes by construction. This requirement never asked for one and
      now cannot acquire one.
+   - ⚑ *2026-10-01: the kind map makes raw `.chiral` the target every other
+     kind is parsed to (`.planning/FILE-KIND-STRUCTURES.md:411-414`,
+     `:429-432`), and writes the return direction for `.prog` alone. Read
+     beside the join-point ruling, raw is the carrier a round trip closes on.
+     That ruling lets a kind skip the s-expression reader and join at upper
+     directly, and the map reads narrower. Whether a kind may still join at
+     upper without producing raw is unruled and holds no register row.*
 5. **The five emitters return `Doc`**, gated at widths 1, 40 and 10^6. E146.
    Observed by the gate row at those three widths. Unreached by the three
    rulings of 2026-09-23.
@@ -150,11 +163,41 @@ Done when all six hold.
      (`docs/decisions/decision-design-before-mint.md:166`) and it has not run.
      Where the below-floor element lands is [[records/author-calls]] the mint-shape call. This
      run answers neither.
+7. **Raw `.chiral` follows one split schema.** One artifact states where a
+   module ends (`docs/definitions/splitting-law.md`), the four typed connectors
+   two modules rejoin through (`docs/definitions/joining-law.md`), and path as
+   key and directory as role (`MAP.md`), so a `.chiral` file has one schema to
+   follow and the next kinds have one split to be drawn from. Observed by that
+   artifact existing and each of the three sources citing it. ⚑ *Added
+   2026-10-01, `.planning/FILE-KIND-STRUCTURES.md:450-455`, which names it the
+   first piece of work the map asks for.*
+8. **Every kind in the map has its content checked against its kind.** Today 0
+   of 5 extensions are, and a `lam` passes under each
+   (`.planning/FORM-INVENTORY.md:713-714`). Observed by one fixture per kind
+   holding a form its kind forbids, each refused. Requirement 1 is the manifest
+   realm's case. ⚑ *Added 2026-10-01, `.planning/FILE-KIND-STRUCTURES.md:456-458`.*
+9. **A requirement one program states on another is navigable as file
+   structure.** An import already is, because the module key is the
+   root-relative path (`MAP.md` §The module key). Observed by a census of every
+   form that states such a requirement, each resolving to a place in the tree.
+   ⚑ *Added 2026-10-01, `.planning/FILE-KIND-STRUCTURES.md:418-419`, `:435-439`.*
+10. **`MAP.md` §Extensions states the kind map**, with where an entry lives
+    settled once `.prog` is the coder view. Observed by the table and the map
+    agreeing row for row. The amendment is its own run on the tree's contract.
+    ⚑ *Added 2026-10-01, `.planning/FILE-KIND-STRUCTURES.md:443-449`.*
 
 ## Roster
 
-Four rows, one per element. Groups: `kind` is a declared file kind, `codec` is
-what is derived from a declared form, and `emit` is the value-to-source path.
+Ten rows: four carry an element and six are `unminted`. Groups: `kind` is a
+declared file kind, `codec` is what is derived from a declared form, `emit` is
+the value-to-source path, and `map` is work the kind map asks across kinds.
+Rows spell `K` for `kind`, `E` for `emit` and `M` for `map`.
+
+⚑ **Amended 2026-10-01. Six rows opened and none closed.** The author's kind map
+(`.planning/FILE-KIND-STRUCTURES.md:407-472`) and the items
+[[arcs/surface-syntax-arc]] §Resume state handed here open `M1` to `M3` and
+`K4` to `K6`. `K1` and `K2` were re-read against the map and carry one line
+each. `K3` and `E1` are unreached.
 
 ⚑ **Amended 2026-09-23. No row opened and no row closed.** Three of the four
 carry a blocking condition they did not carry before, and the `req` column on
@@ -166,10 +209,16 @@ to the author.
 
 | row | what | group | kind | origin | req | state | element |
 |---|---|---|---|---|---|---|---|
-| `file-types/K1` | the pure-data kind: a declared form, a derived codec, a round-trip gate on its own carrier. ⚑ **Blocked on two calls**, [[records/author-calls]] the suffix-mapping call for the facet its name takes and [[records/author-calls]] the module-key call for whether the module key absorbs the suffix. The second is the first thing a SPEC here touches, because the probe at `lib/module/resolve.chiral:218-245` differs under all three arms | kind | primitive | new | 1, 3, 4 | open | `E163` |
-| `file-types/K2` | the wire-format kind: the same law carried in bytes. Minted 2026-08-31 by [[arcs/diagnostics-arc]], which holds its prose. ⚑ **Blocked on [[records/author-calls]] the suffix-mapping call**, which records that this kind has no evident member of the illustrated facet set at all | kind | primitive | new | 2, 3, 4 | open | `E183` |
+| `file-types/K1` | the pure-data kind: a declared form, a derived codec, a round-trip gate on its own carrier. ⚑ **Blocked on two calls**, [[records/author-calls]] the suffix-mapping call for the facet its name takes and [[records/author-calls]] the module-key call for whether the module key absorbs the suffix. The second is the first thing a SPEC here touches, because the probe at `lib/module/resolve.chiral:218-245` differs under all three arms. ⚑ *2026-10-01: under the kind map this row is the manifest realm's ceiling, every `def` body a literal, which each `.m.<facet>` member inherits, and it is requirement 8's case for `.manifest`. The facet a pure-data file takes stays the suffix-mapping call* | kind | primitive | new | 1, 3, 4, 8 | open | `E163` |
+| `file-types/K2` | the wire-format kind: the same law carried in bytes. Minted 2026-08-31 by [[arcs/diagnostics-arc]], which holds its prose. ⚑ **Blocked on [[records/author-calls]] the suffix-mapping call**, which records that this kind has no evident member of the illustrated facet set at all. ⚑ *2026-10-01: the kind map lists a protocol or wire-format view among its unruled candidates, outside the manifest realm (`.planning/FILE-KIND-STRUCTURES.md:467`). The row stands as minted. Whether the wire format is a realm facet or a kind of its own is the suffix-mapping call, sharpened* | kind | primitive | new | 2, 3, 4 | open | `E183` |
 | `file-types/K3` | `<name>.m.gram`, and since 2026-09-23 two positions rather than one. E190 covers the above-floor position, whose deliverable is the argument. ⚑ **Blocked on [[records/author-calls]] the mint-shape call**: whether the below-floor element mints onto this row beside `E190` or onto a new roster row. Worked up at `docs/arcs/parts/file-types-K3.md`, `status: blocked` on that same call | kind | primitive · decision | new | 4, 6 | designed | `E190` |
+| `file-types/K4` | raw `.chiral`'s content check: the loader holds a `.chiral` file to `M1`'s schema and refuses one that breaks it, with a refusal fixture. It sits above the datum grammar `surface-syntax/SY5` states and checks what a file holds once read. **Blocking condition**: `M1`, whose schema is what the check reads | kind | primitive | new | 7, 8 | open | `unminted` |
+| `file-types/K5` | `.port` as the pure port-maker view: `MAP.md`'s structural test, declarations only, zero lambdas and at least one extern or porttype, checked by the loader over the nine `lib/ports/*.port` sheets with a refusal fixture, and its translation to raw stated. Each sheet is raw s-expressions today, so that translation is the identity until the view gains a notation of its own (`.planning/FILE-KIND-STRUCTURES.md:415`, `:431`). **Blocking condition**: none measured. Whether the nine sheets are renamed is the module-key call and does not reach the check | kind | primitive | new | 8 | open | `unminted` |
+| `file-types/K6` | `.prog`'s content check: what a coder-view file must hold, checked. Today the entry is a name with no type and `(def compile-main Str "x")` compiles (`.planning/FORM-INVENTORY.md:714-715`). The coder grammar is `surface-syntax/SY3` and the datum grammar `SY5`; this row is the check of content, which that arc's handoff names as this arc's. **Blocking condition**: two forks, neither with a register row. Where an entry lives, carried on `M3`, and the required fields per kind of program (`.planning/SYNTAX-REWORK.md:354-380`) | kind | primitive | new | 8 | open | `unminted` |
 | `file-types/E1` | value to source: the five emitters return `Doc`. Imports `surface/pretty`, which E181 landed | emit | law | new | 5 | open | `E146` |
+| `file-types/M1` | the split schema for raw `.chiral`: one artifact stating where a module ends (`docs/definitions/splitting-law.md`), the four typed connectors two modules rejoin through (`docs/definitions/joining-law.md`), and path as key and directory as role (`MAP.md`), collected so a `.chiral` file has one schema to follow and the next kinds have one split to be drawn from (`.planning/FILE-KIND-STRUCTURES.md:450-455`). Both laws read `status: draft` and are this row's inputs; the row leaves them as they are. **Blocking condition**: none measured. The `E161` homing call bears on where a module's own declaration of its place lives and does not gate the collection | map | decision | bind | 7 | open | `unminted` |
+| `file-types/M2` | requirements navigable as file structure: a census of every form by which one program states a requirement on another, and each resolved to a place in the tree (`.planning/FILE-KIND-STRUCTURES.md:435-439`). Imports already resolve by root-relative key. The census starts from the forms measured stating requirements by other means: a profile's module set, written inline in six `.chiral` and `.prog` files with zero `.profile` files on disk (`records/author-calls.md:57`), and target requirements and `module`'s `alt`, stored and read by nothing (`.planning/FORM-INVENTORY.md:715-718`). **Blocking condition**: none measured | map | law | bind | 9 | open | `unminted` |
+| `file-types/M3` | `MAP.md` §Extensions amended to the kind map: `.chiral` raw, `.prog` the coder view, `.port` the port-maker view, `.manifest` the realm with the `.m.<facet>` kinds as its members, `.profile` placed, and the owed-amendment note at `MAP.md:14-21` retired. It is the tree's contract, so the edit is its own run. **Blocking condition**: two forks. Where an entry lives once `.prog` is the coder view, a raw `.chiral` defining one or any kind declaring one as a field (`.planning/FILE-KIND-STRUCTURES.md:443-446`), holds no register row. `.profile`'s place reads as a manifest-realm member on the session's reading only (`:447-449`), and the suffix-mapping call carries it | map | decision | bind | 10 | open | `unminted` |
 
 ### Coverage
 
@@ -201,7 +250,55 @@ so requirement 4 reaches K3 through its below-floor half alone. The above-floor
 half is gated by `surface-syntax/SY4` (`docs/arcs/surface-syntax-arc.md:157`),
 which this arc does not own and does not schedule.
 
+⚑ **Run again 2026-10-01 over requirements 7 to 10 and the six new rows.** 7 by
+`M1` and `K4`, 8 by `K1`, `K4`, `K5` and `K6`, 9 by `M2`, 10 by `M3`, and every
+new row names one. Origins: `M1`, `M2` and `M3` read `bind`, because the two
+laws, the module key and the `MAP.md` table exist and need a surface; `K4`,
+`K5` and `K6` read `new`, because no kind's content is checked today. **Requirement
+8 reaches four of the five extensions here.** `.profile` holds no row until its
+place is ruled, on the suffix-mapping call.
+
 ## Resume state
+
+⚑ **2026-10-01: RESCOPE. The author's kind map and surface-syntax's handoff fold
+in: `M1` to `M3` and `K4` to `K6` open, requirements 7 to 10 added, `K1` and `K2`
+re-read.** Trigger: `.planning/FILE-KIND-STRUCTURES.md:407-472`, the author's
+words at `:411-419`; [[arcs/surface-syntax-arc]] §Resume state, the 2026-10-01
+entry (`13c83be`), items 26 and 28 and its handoff paragraph.
+`records/file-types.md` `FT-08` holds the row. Each item is settled one way: (a)
+a row here holds it, (b) a new row here, (c) another arc owns it, (d) an author
+call.
+
+| # | item | source | way | where |
+|---|---|---|---|---|
+| 1 | `.chiral` is raw, with a schema for splitting files | `:411-414`, `:429` | b | `M1` the schema, `K4` the check |
+| 2 | whether raw is a kind of its own | `author-calls.md:543`; handoff item 28 | b, d | `K4`. The map names raw as `.chiral`, which reads as answering `:543`'s open clause. Closing it is the author's |
+| 3 | `.prog` is the coder view | `:414`, `:430` | c | `surface-syntax/SY3` |
+| 4 | `MAP.md` §Extensions, `.prog`'s line, where an entry lives | `:443-446` | b, d | `M3`. The entry fork holds no register row |
+| 5 | `.prog`'s content check | `:456-458`; handoff item 26 | b, c, d | `K6`; the grammars are `SY3` and `SY5`; required fields per kind holds no register row |
+| 6 | `.port` is the pure port-maker view | `:415`, `:431` | b | `K5` |
+| 7 | `.port`'s content check | `:456-458` | b | `K5` |
+| 8 | `.manifest` is the whole realm | `:415-416`, `:432` | a, d | `K1`, re-read as the realm's ceiling; each member's facet is `author-calls.md:57` |
+| 9 | `.manifest`'s content check | `:456-458` | a | `K1` |
+| 10 | `.m.gram` read as a realm member | `:432` | a | `K3`, unchanged |
+| 11 | `.profile`'s place | `:447-449` | d | `author-calls.md:57`; `M3` waits on it; no check row until placed |
+| 12 | the split schema collected from three sources | `:450-455` | b | `M1` |
+| 13 | a content check owed per kind, 0 of 5 | `:456-458`; `FORM-INVENTORY.md:713-714` | b | requirement 8; `K1`, `K4`, `K5`, `K6` |
+| 14 | a requirement between programs navigable as file structure | `:418-419`, `:435-439` | b | `M2` |
+| 15 | every other kind parsed to raw, beside the join-point ruling | `:413-414`; `author-calls.md:61` | d | requirement 4's ⚑ line; no register row |
+| 16 | the wire-format kind under the map | `:467` | a, d | `K2` stands; `author-calls.md:57` sharpened |
+| 17 | more kinds drawn from the raw split | `:416-418`, `:433`, `:460-471` | d | five candidates, unruled; no rows and no register row |
+
+**`M1` is the row to start.** The map names it the first piece of work, `K4`
+reads its schema, and the next kinds are drawn from it. No author call blocks
+it. **`E1` stays startable**, and `FT-07` still says its design picks between
+two elements. `K5` is the third with no blocking condition. `K4` waits on
+`M1`; `K6` and `M3` wait on forks with no register row.
+
+**Owed outside this file's write surface.** `MAP.md` §Extensions is `M3`'s run.
+The register rows owed: where an entry lives, the required fields per kind of
+program, whether a kind may join at upper without producing raw, and the five
+candidate kinds. The arc registry row in [[arcs/README]] reads 0 of 4.
 
 **Where a session picks up, 2026-09-23: nowhere on the kind rows, and
 `file-types/E1` is the one row an agent can start.**
