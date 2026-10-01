@@ -175,7 +175,7 @@ when this table and an arc file disagree.
 | [[arcs/transport-arc]] | [[goals/local-ai]] | 4 rows, all four done 2026-09-02 and gated by Phase 20 | none |
 | [[arcs/scriba-arc]] | [[goals/local-ai]] | 6 rows, `S18` built and five open | the `S` namespace |
 | [[arcs/tuning-arc]] | [[goals/local-ai]] | opened blocked, no row written | none |
-| [[arcs/ownership-and-trust-arc]] | [[goals/ownership-and-trust]] | 3 rows, all deferred by author call | none |
+| [[arcs/ownership-and-trust-arc]] | [[goals/ownership-and-trust]] | 12 rows, all deferred by author call. ⚑ *2026-10-01: `O4` to `O12` opened by `e728d62`, homing eight `OT` elements and GAP-08; `pack.py` cannot resolve the `ownership/` row prefix.* | none |
 | [[arcs/native-protocol-arc]] | [[goals/native-stack]] | 9 rows: N1 slices 1 and 2 built, N7 example audited | the `N` namespace |
 | [[arcs/native-window-arc]] | [[goals/native-stack]] | 4 rows, none started | none |
 | [[arcs/native-document-arc]] | [[goals/native-stack]] | 4 rows, none started | none |
@@ -202,10 +202,10 @@ when this table and an arc file disagree.
 | [[arcs/custody-executes-arc]] | [[goals/password-manager]] | 7 rows, none started. Opened 2026-09-23 on condition 5, the first of that goal's five conditions to take an arc. Takes what stands between the custody type and a running program: the carrier `Secret` has at the front peel, the body each of its three externs reaches, the zeroize under `secret-wipe`, a root with an entry, and the phase that judges it. [[arcs/lowering-and-emit-arc]] owns Phase 12 and the leak fixture that serves the goal's condition 1, [[arcs/sys-face-arc]] owns the twelve `.port` declarations missing a routing row, and [[arcs/bridge-arc]] reads the same `E40` as evidence. Rows spell `CU`. The author call over whether `E40`'s remaining custody build comes forward is open and sorts the rows three ways, and condition 5's own observation may name the wrong table, which `CU1`'s ruling decides | none |
 | [[arcs/concurrency-arc]] | [[goals/enforcement]] | 11 rows, none started. Opened 2026-10-01 on condition 1 from queue row FE9, homing the four `bug-classes` concurrency classes no roster held: data races, deadlock, time-of-check to time-of-use, memory ordering. In-process races and ordering hold by construction and `CC1` to `CC3` pin it; the shared pool, pipes, sockets and path naming are laws | none |
 
-Nine of the thirty-nine hold a reserved `E` band, [[arcs/scriba-arc]] holds the
+Nine of the forty hold a reserved `E` band, [[arcs/scriba-arc]] holds the
 `S` namespace and [[arcs/native-protocol-arc]] holds the `N` namespace.
 [[arcs/unit-lane-arc]] holds a band and still spells its own rows with the
-same `N` letter, arc-local. The other twenty-eight cannot mint an element today,
+same `N` letter, arc-local. The other twenty-nine cannot mint an element today,
 and
 `docs/decisions/decision-work-ids.md` settles the arc-local row id that lets
 them name their work anyway. Every one of the twenty-seven spells its scheme in its own

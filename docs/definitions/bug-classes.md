@@ -97,14 +97,14 @@ mechanism state rather than failure classes, so they sit here instead of as rows
 
 ## Concurrency
 
-No row in the tree owns any of these. Live ports are move-only (`open-edges.md:368-371`), which rules races out only while no thread crossing exists.
+No row in the tree owns any of these. ⚑ *2026-10-01: [[arcs/concurrency-arc]] (`9ad8b5c`) owns all four.* Live ports are move-only (`open-edges.md:368-371`), which rules races out only while no thread crossing exists.
 
 | class | how it gets said | J | R | C | P | N | G | M | rung | next | owner |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| data races | move-only ports. No thread crossing exists in `target-linux.manifest`, and `fork` is locked to fork plus exec (`proc.chiral:4`) | no | no | n-a | n-a | no | no | no | none | J | unrostered. Nearest `memory-discipline/M9` |
-| deadlock | expressible today with spawn and pipes | no | no | n-a | n-a | no | no | no | none | J | unrostered. Nearest `tool-authority/TA7`, `TA8` |
-| time-of-check to time-of-use | path naming at `file.port:14` | no | no | n-a | n-a | no | no | no | none | J | unrostered. Nearest `tool-authority/TA9` |
-| memory ordering | no shared-memory threads exist | no | no | n-a | n-a | no | no | no | none | J | unrostered. Nearest `memory-discipline/M9` |
+| data races | move-only ports. No thread crossing exists in `target-linux.manifest`, and `fork` is locked to fork plus exec (`proc.chiral:4`) | no | no | n-a | n-a | no | no | no | none | J | `concurrency/CC1` to `CC3` pin it by construction in one process; `CC4`, `CC5` across processes (`9ad8b5c`) |
+| deadlock | expressible today with spawn and pipes | no | no | n-a | n-a | no | no | no | none | J | `concurrency/CC6` to `CC8` (`9ad8b5c`); seams `tool-authority/TA7`, `TA8`, `TA16` |
+| time-of-check to time-of-use | path naming at `file.port:14` | no | no | n-a | n-a | no | no | no | none | J | `concurrency/CC9`, `CC10` (`9ad8b5c`); seams `tool-authority/TA9`, `TA13` |
+| memory ordering | no shared-memory threads exist | no | no | n-a | n-a | no | no | no | none | J | `concurrency/CC1` to `CC3` in one process, `CC4` across a shared mapping (`9ad8b5c`); seam `memory-discipline/M9` |
 
 ## What the checker can actually refuse today
 

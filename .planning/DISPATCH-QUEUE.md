@@ -117,8 +117,8 @@ then the design runs on the rows that open. Serial, one agent at a time.
 | FE5 | **Done 2026-10-01: memory-discipline `2f4f1bb`, MD-04, `M10` the zero-contract pin; substrate-floor `f131fc6`, SU-04, `SU17` a guarded stack and `SU18` its gate, one register row on the unlimited-stack policy.** `revisit` [[arcs/memory-discipline-arc]] (uninitialized read: a pin on the zero contract `M2` and `M3` must keep) and [[arcs/substrate-floor-arc]] (stack exhaustion) | condition 1 | nothing |
 | FE6 | **Done 2026-10-01: tool-authority `056b993`, TA-01, `TA13` to `TA16` (TA14 the mint refusal, a probe shows two `Fd`s from one descriptor); syscall-custody `ca2e010`, SC-01, `SC6` the port check at check time.** `revisit` [[arcs/tool-authority-arc]] (no capability minted from a raw value beyond `TA6`; crossings declared outside `lib/ports/` beyond `TA12`'s five) and [[arcs/syscall-custody-arc]] (the port-check at check time, requirement 3) | condition 1 | nothing |
 | FE7 | **Done 2026-10-01, `fc6375e`, IJ-01: RESCOPE, `J6` to `J11` (referee, core order, ledger row, tal cross-check U7, alignment register U9, adequacy U10). Next: design `J9`.** `revisit` [[arcs/independent-judgment-arc]]: the referee that names the disagreeing legs, the strict order of cores for soundness, and a row for requirement 4 (GAP-06) | [[goals/independent-judgment]] | nothing |
-| FE8 | `revisit` [[arcs/ownership-and-trust-arc]], planning only per [[decisions/decision-scope]]: rows for `E44`, `E45`, `E52`, `E54`, `E56`, `E57`, `E59`, `E60`, `E62`, `E73`, `E74`. The arc's own text says nineteen OT elements are owed a row | [[goals/ownership-and-trust]] | nothing |
-| FE9 | `arc-open` concurrency under [[goals/enforcement]] condition 1: data races, deadlock, time-of-check to time-of-use, memory ordering. No arc fits, and nothing in the tree points at them | condition 1 | nothing |
+| FE8 | **Done 2026-10-01, `e728d62`, OT-01: `O4` to `O12`, eight `OT` elements and GAP-08's row; six on triage question G, now a register row; E55, E73 to bridge and E60 to native-protocol, unrostered there.** `revisit` [[arcs/ownership-and-trust-arc]], planning only per [[decisions/decision-scope]]: rows for `E44`, `E45`, `E52`, `E54`, `E56`, `E57`, `E59`, `E60`, `E62`, `E73`, `E74`. The arc's own text says nineteen OT elements are owed a row | [[goals/ownership-and-trust]] | nothing |
+| FE9 | **Done 2026-10-01, `9ad8b5c`: [[arcs/concurrency-arc]], 11 rows `CC1` to `CC11`, six requirements, four research questions named (R1 to R4). Next: design `CC1`.** `arc-open` concurrency under [[goals/enforcement]] condition 1: data races, deadlock, time-of-check to time-of-use, memory ordering. No arc fits, and nothing in the tree points at them | condition 1 | nothing |
 | FE10 | **Done 2026-10-01, `dd2e9ce` and `6379e11`: sixteen register rows, homing-triage call B and the two syntax-rework shapes among them.** register rows in `records/author-calls.md`, which need no ruling: the eight NEEDS-AUTHOR with no row (`N10` Q5 to Q7, `N11` Q5 to Q7, `N12` Q8, `N13` Q3), `E201`'s R2, whether a gate may depend on git history (`N36`), and `E161`'s homing (`records/homing-triage.md:216`) | condition 4 | nothing |
 | FE11 | lens upkeep: UNS-05 (`E38`, homed at `N30`) and UNS-06 (`E39`, homed at `N25`) are stale; `E52` has no lens row | presentability | nothing |
 | FE12 | **All three done 2026-10-01.** Unit-lane `ffa8402` HOLDS, U1 handed to `baseline-alignment/AL1` (`3ff780a`, BA-46, with `AL10` the stub-candidate probe; U2 found closed at `16afd16`). Presentability `8cae4fb`, BA-47, `D7` and `D8`; the graft-dating item goes to `baseline-alignment/AL9`, owed a widening, and U4 has a register row. **Text-tools done 2026-10-01, `a87d4e2`, TT-03: `A1` (E151, E152, E156; Phase 9 owed; PRB-111) and `A2` (the `prose-lint` switch). Unit-lane and presentability remain.** `revisit` [[arcs/unit-lane-arc]] (Phases 29 and 30 grade the shipped binary under `CHIRALITY_COMPILE`), [[arcs/text-tools-arc]] (a row for Phase 9, `E156`), [[arcs/presentability-arc]] (`ledger-lint` AI dates rows by graft commits in a shallow clone) | condition 4 | nothing |
@@ -177,6 +177,33 @@ session's scratch directory, and the rows are merged into
 | SR6 | **Done 2026-10-01, `13c83be`, SS-01: RESCOPE, `SY5` to `SY12`, the eleven rules and eight classes disposed; `SY1` stays `open` pending its decision note. Next: design `SY2`, then `SY5`.** `revisit` [[arcs/surface-syntax-arc]] against FD-66 to FD-70 and the `SY1` ruling of 2026-10-01 (`records/author-calls.md`, the stage-4 fork row): the eleven reader rules in `.planning/SYNTAX-REWORK.md` §The reader the five findings support become roster rows, PRB-102 to PRB-104 their evidence, and the arc's goal line gains [[goals/enforcement]] condition 1 for the syntax classes | [[goals/readable-surface]] condition 4 | nothing |
 | SR8 | **Revisit done 2026-10-01, `c529153`, FT-08: RESCOPE, `K4` to `K6` and `M1` to `M3`. The split schema is `M1` and the `MAP.md` amendment is `M3`, each its own run now. Next: design `M1`.** the kind map the author outlined 2026-10-01 (`.planning/FILE-KIND-STRUCTURES.md` §Amended 2026-10-01): collect the raw split schema from `splitting-law`, `joining-law` and `MAP.md` into one; amend `MAP.md` §Extensions (`.prog` becomes the coder view, so where an entry lives reopens); `revisit` [[arcs/file-types-arc]] against the map | [[goals/readable-surface]] condition 4 | nothing |
 | SR7 | the form inventory, `.planning/FORM-INVENTORY.md`, extracted from `lib/surface/` and the loader for the author's review; dispatched 2026-10-01. It is the draft `surface-syntax/SY2`'s design adopts | [[goals/readable-surface]] condition 4 | nothing |
+
+### The roster pass of 2026-10-01, and what it left
+
+The author asked on 2026-10-01 to round out roster coverage before the waves.
+Eighteen revisits and one `arc-open` ran serially, each folding the cascade's,
+the design parts' and the sibling revisits' unrostered items into one arc. Every
+item got a line in its arc's resume entry: covered, a new row, another arc's, or
+an author call. Rows opened: enforcement `N39`-`N45`, checker-core `CK21`-`CK28`,
+surface-syntax `SY5`-`SY12`, file-types `K4`-`K6` and `M1`-`M3`,
+lowering-and-emit `LE31`-`LE33`, errors-as-values `EV17`-`EV18`, diagnostics
+`L6`-`L8` and `V5`, tool-authority `TA13`-`TA16`, syscall-custody `SC6`,
+memory-discipline `M10`, substrate-floor `SU17`-`SU18`, independent-judgment
+`J6`-`J11`, text-tools `A1`-`A2`, presentability `D7`-`D8`, baseline-alignment
+`AL10`, zero-python `Z10`, ownership `O4`-`O12`, and [[arcs/concurrency-arc]]
+`CC1`-`CC11`. Defects filed: PRB-109 to PRB-111.
+
+Left, each small and none blocking the design wave:
+
+| # | owed | kind |
+|---|---|---|
+| RP1 | `pack.py` resolves `ownership/O#` to a missing `ownership-arc.md`; no ownership row can be designed | tool fix, dispatched |
+| RP2 | `baseline-alignment/AL9` names the graft-dating instance of check AI (presentability BA-47) | revisit |
+| RP3 | `enforcement/N30` names stack depth beside the space grade (SU-04); `N20`'s census counts 34 externs and `bover` is the 35th (DG-03, PRB-110) | revisit, AMEND |
+| RP4 | bridge rows for `E55` and `E73`, a native-protocol row for `E60` (OT-01) | revisits |
+| RP5 | §REQUIREMENTS text trails new rows in checker-core, syscall-custody, memory-discipline (a seventh, the zero contract), substrate-floor (the stack bound), independent-judgment, ownership, diagnostics requirement 5 | revisits, one per arc |
+| RP6 | `emitted-speed` condition 3 has no arc; the interprocedural constant fact for `X10` waits on it (EN-40 item 1) | `arc-open` |
+| RP7 | stale code citations measured by the pass: `N12:247` (`lower-defs` now `:249-267`), `records/author-calls.md:117` (`opt-tfns` at `:243`), `N10:351`'s `prose-lint.sh` spans, `x64/mach.chiral:655` naming a `test_native` that does not exist | doc-audit |
 
 ### Before the enforcement waves start, 2026-10-01
 
