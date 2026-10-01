@@ -18,6 +18,7 @@ s-expressions stay as raw, and a coder surface is added that translates to raw
 and back. `.planning/SYNTAX-REWORK.md` holds the discussion.
 `.planning/FILE-KIND-STRUCTURES.md` §The template gives the four columns used
 here, and its §`data` is the precedent table.
+§7 measures by kind of program, the structure each role's files hold, at HEAD `ee06802`.
 
 ## How it was measured
 
@@ -646,6 +647,223 @@ are positional.
   porttype of one name; a type with no constructors. A type named like its own
   constructor, `(data c () (c))`, makes `c` in a type slot resolve to the
   constructor: `definition type is not a type`. The name slots: PRB-102.
+
+## 7. Kinds of program, measured 2026-10-01
+
+Measured at HEAD `ee06802`. Sections 4 to 6 measure each form's slots, and
+sections 2 and 3 the extensions and the entry. This section measures by kind:
+the role a file plays, and the structure its files hold in fact. It answers the
+first half of the author's order at `.planning/SYNTAX-REWORK.md` §The grammar
+order, "capture current".
+
+- **Corpus.** Re-derived at HEAD: 407 files, the 316 `git ls-files lib prog`
+  returns with `.chiral`, `.prog`, `.port` or `.manifest`, and the 91
+  `tools/**/*.prog`. The same set as the opening count.
+- **Method.** The Python mirror of `lib/surface/sexp.chiral` from §How it was
+  measured, rebuilt in the session scratchpad, read all 407 files with 0 read
+  errors and 5,237 toplevel `def` forms, the figure §How it was measured gives.
+  Text inside comments and strings drops out. A header is the comment lines
+  above the first form. An element tag is a match of `E` and two or three
+  digits in the header. A file's line is its first form's open paren unless the
+  cell names another.
+- **Kinds.** Each kind is a directory the tree gives a role to, and the cell
+  cites where. Where the tree states no role, the kind is named by its
+  directory and the cell says so. Two splits come from measured shape inside
+  one directory: `prog/` root programs split into the compiler, the six
+  `e1NN-*.prog` sweeps and the seven others; `prog/prapanca/` and `prog/scriba/`
+  split their `.chiral` modules from their `.prog` files.
+
+### The kinds and where the tree states them
+
+| kind | files | ext | role as stated |
+|---|---|---|---|
+| prelude | `lib/prelude/` 9 | `.chiral` | "the base shelf over the extern floor" (`MAP.md:113`) |
+| port registry | `lib/ports/*.port` 9 | `.port` | "port registry, mints capability types" (`MAP.md:11`); "where a crossing is DECLARED" (`MAP.md:123`) |
+| port façade | `lib/ports/ports.chiral` 1 | `.chiral` | "the façade that imports the nine registries" (`MAP.md:90-91`) |
+| language implementation | `lib/typing`, `lib/surface`, `lib/module` 24 | `.chiral` | the "language-implementation only" tier (`MAP.md:107`), one line each at `MAP.md:114-116` |
+| lowering | `lib/lowering/**` 31 | `.chiral` | one directory per stage or target (`MAP.md:117-122`) |
+| manifest | `lib/lowering/tal/target-linux.manifest`, `prog/climb.manifest` | `.manifest` | "pure data" whose every `def` body is a literal (`MAP.md:13`, `:43-48`) |
+| protocol data layer | `lib/protocol/` 11 | `.chiral` | "port-protocol data layers" (`MAP.md:127`) |
+| evidence | `lib/evidence/` 4 | `.chiral` | "cross-checked truth" (`MAP.md:129`) |
+| runtime | `lib/runtime/` 3 | `.chiral` | "running things" (`MAP.md:126`) |
+| capability, memory, text | `lib/capability/` 3, `lib/memory/` 6, `lib/text/` 1 | `.chiral` | `MAP.md:124`, `:125`, `:128` |
+| crypto | `lib/crypto/` 2 | `.chiral` | **none.** The tree at `MAP.md:110-130` lists no `crypto/` |
+| the compiler | `prog/compiler.prog` | `.prog` | its header, `prog/compiler.prog:1`; the binary it mints, `MAP.md:99-100` |
+| tool program | 7 `prog/*.prog` | `.prog` | "what chirality ships" (`MAP.md:130`); `tools/README.md` names `prose-lint.prog` and `paren-audit.prog` as tool replacements |
+| element sweep | `prog/e1NN-*.prog` 6 | `.prog` | per element only, as `docs/elements/ledger.md:334` for E196 |
+| demo | `prog/demo/` 24 | 23 `.chiral`, 1 `.prog` | `README.md:121-149` |
+| sample | `prog/samples/` 72 | 59 `.prog`, 13 `.chiral` | "small programs the suite sweeps" (`README.md:145`); the six test-runner samples at `tools/test/MIGRATION-NOTES.md:195-209` |
+| gate fixture | `tools/test/samples/` 59, `_wip/` 32 | `.prog` | a `.prog` one gate consumes, kept out of the shipped tree (`tools/test/MIGRATION-NOTES.md:98-104`). `_wip/`: **none**; `tools/test/doc.sh:515-522` says only that no gate compiles it |
+| orchestration interface | `prog/prapanca/` root, `core/`, `pipeline/`, `contract/` 22 | `.chiral` | `docs/decisions/decision-part-layout.md:32`; `decision-orchestration-boundary.md:21-27` |
+| conversational assistant | `prog/prapanca/chatter/`, `profile/` 15 | `.chiral` | samvada, today at these paths (`decision-part-layout.md:35`, `:46`) |
+| TUI module | `prog/scriba/` 26 | `.chiral` | "the TUI" (`decision-part-layout.md:36`) |
+| in-subtree program | `.prog` under `prog/prapanca/` and `prog/scriba/` 24 | `.prog` | **none in the tree.** 23 call themselves a gate on line 1; `prog/scriba/scriba-main.prog` is the TUI entry |
+| scriba sample | `prog/scriba/samples/` 9 | `.prog` | **none** |
+| coding agent | `prog/shilpa/` 2 | `.chiral` | `decision-part-layout.md:34` |
+| unit-lane module | `prog/unit/` 2 | `.chiral` | `docs/examples/E197-record-request.md:374-377` |
+
+### Forms per file
+
+Toplevel heads per file as min/median/max, and `lam` anywhere in the file. `0`
+means none in any file. `end-module` occurs nowhere (§4). `target` and `profile`
+occur only in demo, always together, 0/0/1 each.
+
+| kind | n | `def` | `declare` | `data` | `extern` | `porttype` | `import` | `module` | `lam` |
+|---|---|---|---|---|---|---|---|---|---|
+| prelude | 9 | 1/9/22 | 0/0/9 | 0/0/8 | 0/0/35 | 0 | 0/2/3 | 1/1/1 | 1/9/20 |
+| port registry | 9 | 0 | 0 | 0/2/8 | 2/5/12 | 0/1/3 | 1/1/2 | 0 | 0 |
+| port façade | 1 | 0 | 0 | 1 | 0 | 0 | 10 | 1 | 0 |
+| language implementation | 24 | 0/14.5/175 | 0/6.5/133 | 0/3.5/22 | 0/0/2 | 0 | 1/2/7 | 0/0/1 | 0/14.5/173 |
+| lowering | 31 | 0/24/161 | 0/1/91 | 0/2/15 | 0 | 0 | 1/2/7 | 0 | 0/15/130 |
+| manifest | 2 | 1/2/3 | 0 | 0/1.5/3 | 0 | 0 | 1/1/1 | 0/0.5/1 | 0 |
+| protocol | 11 | 4/23/62 | 0/7/36 | 0/5/14 | 0/0/1 | 0 | 1/3/5 | 0 | 4/18/53 |
+| evidence | 4 | 2/10.5/44 | 0/0.5/7 | 0/3.5/29 | 0/0/1 | 0 | 1/2/6 | 0 | 2/8.5/44 |
+| runtime | 3 | 7/8/10 | 3/4/7 | 3/5/5 | 0/1/2 | 0 | 1/3/4 | 0 | 7/7/10 |
+| capability | 3 | 1/3/5 | 0/0/4 | 1/1/3 | 0/0/3 | 0/0/1 | 2/2/3 | 0 | 1/3/5 |
+| memory | 6 | 1/4/7 | 0/0/2 | 0/0.5/4 | 0 | 0 | 2/2/3 | 0 | 2/3/6 |
+| text | 1 | 41 | 36 | 7 | 0 | 0 | 4 | 1 | 36 |
+| crypto | 2 | 20/21.5/23 | 0 | 2/2/2 | 0 | 0 | 1/1.5/2 | 1/1/1 | 14/17.5/21 |
+| the compiler | 1 | 1 | 0 | 0 | 0 | 0 | 1 | 0 | 1 |
+| tool program | 7 | 3/19/90 | 0/0/15 | 0/2/5 | 0/1/1 | 0 | 1/5/7 | 0 | 2/8/87 |
+| element sweep | 6 | 5/10.5/31 | 0/4.5/21 | 0/0/1 | 0 | 0 | 2/4/4 | 0 | 5/10.5/31 |
+| demo | 24 | 0/1.5/22 | 0/0/1 | 0/0/6 | 0 | 0 | 0/1/7 | 0 | 0/1/7 |
+| sample | 72 | 0/2/20 | 0/0/11 | 0/0/1 | 0/0/3 | 0/0/1 | 0/3/10 | 0 | 0/1/13 |
+| gate fixture | 91 | 1/4/62 | 0/1/27 | 0/0/2 | 0/0/3 | 0/0/1 | 1/1/9 | 0 | 1/3/42 |
+| orchestration interface | 22 | 0/9/110 | 0/1/40 | 0/0/17 | 0/0/4 | 0/0/1 | 1/4.5/10 | 0 | 0/7.5/96 |
+| conversational assistant | 15 | 5/10/57 | 0/0/13 | 0/0/3 | 0 | 0 | 3/3/12 | 0 | 0/3/56 |
+| TUI module | 26 | 1/13/140 | 0/0.5/19 | 0/1/7 | 0/0/2 | 0 | 1/4/24 | 0 | 1/12.5/140 |
+| in-subtree program | 24 | 1/9.5/50 | 0/1/7 | 0 | 0 | 0 | 3/5/10 | 0 | 1/7/33 |
+| scriba sample | 9 | 1/6/19 | 0/6/19 | 0/0/1 | 0 | 0 | 0/2/4 | 0 | 1/6/19 |
+| coding agent | 2 | 7/26/45 | 0/4.5/9 | 1/4/7 | 0/1/2 | 0 | 2/3/4 | 0 | 7/24.5/42 |
+| unit-lane module | 2 | 4/8/12 | 3/5/7 | 2/2.5/3 | 0 | 0 | 1/1.5/2 | 0 | 4/8/12 |
+
+### What each kind holds
+
+"Every" means every file of the kind. "Most" names the exceptions at
+`file:line`. Header counts are comment lines above the first form,
+min/median/max.
+
+**Library kinds.**
+
+| kind | every file holds | most hold, exceptions | header | imports | checked by | exemplar |
+|---|---|---|---|---|---|---|
+| prelude | `(module prelude/<stem> (cat A) (alt upper))`, the one kind where every file carries a coordinate; a `def` and a `lam` | an opening `import` of `prelude/prelude`, 8 of 9: `lib/prelude/prelude.chiral:15` opens with its coordinate and holds all 35 of the kind's externs, each a pure `->` | line 1 a comment 9/9; 2/5/48 lines; tag 5/9 | `prelude/prelude` 8/9 | the loader refuses an effectful extern under `(cat A)` (`lib/module/loader.chiral:295-300`) and checks the coordinate name against the extent key (§4 `module`). Nothing requires the coordinate, which is optional (`lib/surface/parse.chiral:1166`) | `lib/prelude/list.chiral:12` |
+| port registry | 0 `def`, 0 `declare`, 0 `lam`; 2 to 12 externs, each arrow `=>` directly (46) or under an erased `(0 n ...)` binder (5, first at `lib/ports/pool.port:27`); an opening `import` of `prelude/prelude` | `porttype` 5/9, `data` 5/9 | line 1 is `; ports/<stem>`, a dash and a purpose, 9/9; 6/10/13 lines; tag 4/9 | `prelude/prelude` 9/9; `ports/fd` 2 | the provider probes `.port` as importable (`bin/chirality-resolve.sh:65`). The content is checked by nothing (`MAP.md:94`, §2) | `lib/ports/stdio.port:8` |
+| port façade | 10 imports, the nine registries and `prelude/prelude`; `(module ports/ports (cat C) (alt upper))` at `:55` | one `(data Port () (port))` at `:63`, in the file `MAP.md:90` says declares nothing | 29 lines, no tag | the nine registries | provider and loader, as any module | `lib/ports/ports.chiral:55` |
+| language implementation | an opening `import`; a line-1 comment; 0 `porttype` | `def` and `lam` 22/24: `lib/surface/syntax.chiral:8` and `lib/typing/erased-nf.chiral:24` hold `data` alone. Tag 21/24: `lib/module/loader.chiral:11`, `lib/surface/parse.chiral:42`, `lib/typing/erased-nf.chiral:24`. 0 extern 23/24: `lib/module/resolve.chiral:49`. No coordinate 23/24: `lib/surface/pretty.chiral:43` | 6/16/60 lines | `prelude/prelude` 15/24; no module in all 24 | nothing per kind; no code reads the tier at `MAP.md:107` | `lib/surface/sexp.chiral:9` |
+| lowering | an opening `import`; 0 extern, 0 `porttype`, 0 coordinate | a header 30/31: `lib/lowering/x64/emit.chiral:1`. `def` 28/31: `lib/lowering/lowspec.chiral:25`, `tal/ir.chiral:12` and `tal/ssa.chiral:14` hold `data` alone. `prelude/prelude` 23/31 | 0/13/35 lines; tag 13/31 | `prelude/prelude` 23/31 | nothing per kind | `lib/lowering/compile-all.chiral:13` |
+| manifest | 0 `lam`, 0 `declare`, 0 extern; every `def` body built of constructor applications and literals alone (4 defs, 110 list heads, 0 naming a non-constructor); one `import`; a header with a tag | a coordinate in 1: `target-linux.manifest:18`, `(cat B) (alt tal)` | 8 and 27 lines | one each, different | the provider probes it. `MAP.md:43-48` says the loader checks the literal rule, and the loader holds no such check (§2) | `lib/lowering/tal/target-linux.manifest:20` |
+| protocol data layer | `def` and `lam`; an opening `import` of `prelude/prelude` | `data` 10/11: `lib/protocol/utf8.chiral:1`. 0 extern 10/11: `lib/protocol/term.chiral:137`. A header 7/11: `grid.chiral:1`, `render.chiral:1`, `utf8.chiral:1`, `vt-parser.chiral:1` | 0/10/100 lines; tag 5/11 | `prelude/prelude` 11/11; `ports/ports` 5 | nothing per kind | `lib/protocol/json.chiral:13` |
+| evidence | `def`, `lam`, a header; an opening `import` of `prelude/prelude` | `data` 3/4: `lib/evidence/harness.chiral:5`. 0 extern 3/4: `lib/evidence/test-floor.chiral:192` | 3/20.5/22 lines; tag 3/4 | `prelude/prelude` 4/4 | nothing per kind | `lib/evidence/test-floor.chiral:23` |
+| runtime | `def`, `declare`, `data`, `lam`, a header | extern 2/3, `lib/runtime/proc.chiral:110` the first. `prelude/prelude` 2/3: `lib/runtime/supervisor.chiral:25` | 4/10/23 lines; tag 2/3 | `prelude/prelude` 2/3 | nothing per kind | `lib/runtime/poll.chiral:6` |
+| capability | `def`, `data`, `lam`; imports of `prelude/prelude` and `ports/ports`; a header with a tag | 0 extern and 0 `porttype` 2/3: `lib/capability/secret.chiral:36` | 13/18/23 lines | `prelude/prelude`, `ports/ports` 3/3 | nothing per kind | `lib/capability/lincoll.chiral:20` |
+| memory | `def`, `lam`, 0 extern, a header | `prelude/prelude` 4/6: `lib/memory/alloc-fixed.chiral:9`, `alloc-growing.chiral:11` | 5/9/17 lines; tag 3/6 | `prelude/prelude` 4/6 | nothing per kind | `lib/memory/arena.chiral:6` |
+| text | one file, with a coordinate | n/a | 8 lines, tag | four `prelude/` keys | loader, through the coordinate | `lib/text/matcher.chiral:18` |
+| crypto | `(cat A) (alt upper)` coordinates; 0 `declare`, 0 extern; `prelude/prelude`; a header without a tag | n/a | 9 and 14 lines | `prelude/prelude` 2/2 | loader, through the coordinate | `lib/crypto/chacha.chiral:15` |
+
+**Program kinds.** Every `.prog` in the corpus, 198 of 198, defines exactly one
+`compile-main`, as its last form, at column 0. The cells below give the type and
+what else the kind holds.
+
+| kind | every file holds | most hold, exceptions | header | imports | checked by | exemplar |
+|---|---|---|---|---|---|---|
+| the compiler | one `import` of `lowering/compile-all` and one `def`, `compile-main` at `(=> I64 I64)` | n/a | 12 lines, no tag | `lowering/compile-all` | every gate that builds a compiler; the entry name (§3) | `prog/compiler.prog:15` |
+| tool program | `compile-main` at `(=> I64 I64)`; `def`, `lam`; line 1 a name, a dash and a purpose | `data` 5/7: `prog/prose-lint.prog`, `prog/wield.prog`. Tag 5/7: `prog/optimizer-census.prog`, `prog/wield.prog`. Extern 4/7, `prog/paren-audit.prog:36` the first | 10/28/49 lines | `prelude/prelude` 4/7, `lowering/compile-all` 4/7 | Phase 7 compiles all seven. Run by a gate: `prose-lint.prog` (`matcher.sh`), `optimizer-census.prog` (`opt-census.sh`), `shape-census.prog` (`shape-census.sh`), `test-runner.prog` (Phase 2, `run-tests.sh:92-95`). `wield`, `paren-audit` and `resolve` by Phase 7 alone | `prog/shape-census.prog:668` |
+| element sweep | `compile-main` at `(=> I64 I64)`; 0 extern; imports of `prelude/prelude` and `ports/stdio`; line 1 names the file itself; a header tag equal to the filename's element | `declare` 5/6: `prog/e197-recording-sweep.prog`. 0 `data` 5/6: `prog/e196-encoding-sweep.prog:31` | 18/32/48 lines; tag 6/6 | `prelude/prelude`, `ports/stdio` 6/6 | one gate each: `apply-word.sh`, `capture-fields.sh`, `apply-spine.sh`, `mul-widen.sh`, `encoding.sh`, `recording.sh` | `prog/e196-encoding-sweep.prog:121` |
+| demo | 0 extern | Four shapes. `_ref`, `_ref2`, `_tal`, `_type` are one or two lines with no import and no header (`prog/demo/_ref.chiral:1`). Seven define `main`, `prog/demo/tomodachi.chiral` among them. Five `profile-*.chiral` hold one import, one `target`, one `profile` and 0 `def` (`prog/demo/profile-duo.chiral:6`). One `.prog`, `prog/demo/_recurse-ceiling.prog:15`, at `(-> I64)` | line 1 a comment 18/24; 0/3.5/11 lines; tag 1/24 | `prelude/prelude` 12, `ports/ports` 10, `demo/mood` 7 | nothing under `tools/test/` reads `prog/demo/` (`README.md:147`), save `membrane.sh:128-129` importing `demo/_eff` into a probe and Phase 7 listing `_recurse-ceiling.prog` as known-failing (`run-tests.sh:173`). The `main` demos define no `compile-main`, so Phase 7 never finds them | `prog/demo/profile-duo.chiral:6` |
+| sample | the 59 `.prog`: `compile-main` and a header. The 13 `.chiral`: no `compile-main` | `compile-main` at `(=> I64 I64)` 55/59: `prog/samples/e108_shift.prog:11` and `e109_bput_u16_le.prog:21` at `(-> I64 I64)`, `e204_reject_pure_exit.prog:5` and `e204_reject_pure_print.prog:6` at `(=> Unit I64)`. Seven `.chiral` define `main`, six of them one or two lines with no import and no header (`prog/samples/exit42.chiral:1`); six `.chiral` are `_reject_` files | line 1 a comment 66/72; 0/13.5/40 lines; tag 43/72, and each of the 37 `eNNN`-named files carries its filename's element | `prelude/prelude` 61/72, `ports/ports` 47/72, `prapanca/backend` 19 | Phase 7 compiles the 59 `.prog` save the 8 `_reject_` it skips by name (`run-tests.sh:179`) and `e42_supervisor_accept`. `prog/test-runner.prog:40-45` runs the six one-line `main` samples. 13 more are named by a gate: `transport.sh` 5 (`:165-184`), `membrane.sh` 4 (`:147-150`), `extern-honesty.sh` 3, `span-over.sh` 1 | `prog/samples/e130_http_get.prog:15` |
+| gate fixture | `compile-main`; an opening `import`; a line-1 comment | Top level, 59: tag 57/59 (`manas_parse_findings.prog:1`, `s16_compose.prog:1` hold none), and each of the 57 `eNNN`-named files carries its filename's element, `e151_string_stdlib.prog:1` as `E151a`. `compile-main` at `(=> I64 I64)` 36, `(-> I64 I64)` 23. `_wip/`, 32: `(-> Unit I64)` 31, `(=> Unit I64)` 1 (`_wip/p1a-37-effectful-field.prog`); 1 to 3 header lines, no tag | top level 9/23/94 lines; `_wip/` 1/1/3 | top level opens with `prelude/prelude` 32, `evidence/test-floor` 18 (the E168 and E170 files); `_wip/` with `prelude/prelude` 32/32 | 12 of 91 are named by path by a gate script: `e157_diag`, `e158_doc`, `e158_render`, `e173_matcher`, `e174_row`, `e175_face`, `e181_pretty`, `e182_arity`, `e185_apply_word`, `e186_capture_fields`, `e188_apply_spine`, `e188_slot_break`. Phase 7 walks `lib prog` (`run-tests.sh:175`), so the other 79 are compiled by nothing in the suite. The 11 top-level `_reject_` headers say "MUST NOT COMPILE" and none is asserted. `doc.sh:515-530` excludes `_wip/` | `tools/test/samples/e185_apply_word.prog:31` |
+| orchestration interface | an opening `import` of `prelude/prelude`; a header | `def` and `lam` 21/22: `prog/prapanca/core/types.chiral:8` holds 17 `data` and 0 `def`. 0 extern 21/22: `prog/prapanca/backend.chiral:37`. `prapanca/core/types` 15/22 | 6/14/44 lines; tag 13/22 | `prelude/prelude` 22/22 | only as an import of a Phase 7 root | `prog/prapanca/pipeline/plan.chiral:21` |
+| conversational assistant | `def`, 0 extern, an opening `import` of `prelude/prelude`, a header | `prapanca/core/flow` 13/15: `prog/prapanca/profile/doc-refine.chiral:10`, `profile/profiles.chiral:9` | 7/25/47 lines; tag 4/15 | `prelude/prelude` 15/15 | only as an import of a Phase 7 root | `prog/prapanca/chatter/router.chiral:17` |
+| TUI module | `def`, `lam`, an opening `import` of `prelude/prelude`, a header | 0 extern 25/26: `prog/scriba/puffer.chiral:19` | 2/12/39 lines; tag 3/26 | `prelude/prelude` 26/26, `protocol/render` 11 | only as an import of a Phase 7 root | `prog/scriba/puffer.chiral:4` |
+| in-subtree program | `compile-main` at `(=> I64 I64)`; 0 `data`, 0 extern; an opening `import` of `prelude/prelude`; line 1 a name, a dash and a purpose; no tag | 23 of 24 named `*-test.prog`, `prog/scriba/scriba-main.prog` the exception | 2/14/22 lines; tag 0/24 | `prelude/prelude` 24/24, `ports/ports` 15 | Phase 7 compiles all 24. One is named by a gate, `membrane.sh:151`, which compiles it. None is run by a gate | `prog/prapanca/chatter/router-test.prog:64` |
+| scriba sample | `compile-main`; `def`, `lam`, 0 extern; a `tN_` filename; a line-1 comment | `compile-main` at `(-> Unit I64)` 4, `(=> I64 I64)` 3, `(=> Unit I64)` 2. Opening `import` 8/9: `prog/scriba/samples/t5_utf8.prog:5` opens with a `declare` | 1/3/22 lines; tag 6/9 | `prelude/prelude` 8/9 | Phase 7, with `t5_utf8` known-failing (`run-tests.sh:173`); `row.sh:351` checks `t6_apc_roundtrip` | `prog/scriba/samples/t4_minimal.prog:7` |
+| coding agent | `def`, `data`, `lam`, `prelude/prelude`, a header with a tag | extern in 1: `prog/shilpa/turn.chiral:46` | 15 and 19 lines | `prelude/prelude` 2/2 | only as an import of a Phase 7 root | `prog/shilpa/turn.chiral:17` |
+| unit-lane module | `def`, `declare`, `data`, `lam`, 0 extern, `prelude/prelude`, a header with a tag | n/a | 30 and 33 lines | `prelude/prelude` 2/2 | `encoding.sh` and `recording.sh`, through the two sweeps | `prog/unit/encoding.chiral:32` |
+
+### Cross-kind findings
+
+1. **One entry shape spans nine kinds, and its position is habit.** Every
+   `.prog`, 198 of 198, holds exactly one `compile-main`, as its last form, at
+   column 0, and 0 files of the other three extensions define one. The `.prog`
+   files are the compiler, the tool programs, the sweeps, one demo, the
+   samples, the gate fixtures, the in-subtree programs, the scriba samples and
+   the TUI entry. Their only discriminator is the directory. Nothing checks
+   that the entry is last. Column 0 is load-bearing: Phase 7 finds a root with
+   `grep -rl '^(def compile-main'` (`tools/test/run-tests.sh:175`), and
+   `chirality check` appends an entry when the text `(def compile-main` is
+   absent (`bin/chirality:171-172`). Five entry types occur (§3); the gate
+   fixtures alone use four.
+2. **Programs and kinds outside the extension that names them.** 14 `.chiral`
+   files define `main` as an entry: 7 demos, which reach the driver only through
+   `--entry main` (`bin/chirality:93-95`), and 7 samples, six of them read by
+   `prog/test-runner.prog:40-45`. Five
+   `prog/demo/profile-*.chiral` files hold 0 `lam`, 0 extern and name a module
+   set by import, the structural test `MAP.md:12` gives `.profile`, which has 0
+   files. Six modules hold `data` alone and match no stated kind:
+   `lib/lowering/lowspec.chiral`, `lib/lowering/tal/ir.chiral`,
+   `lib/lowering/tal/ssa.chiral`, `lib/surface/syntax.chiral`,
+   `lib/typing/erased-nf.chiral`, `prog/prapanca/core/types.chiral`.
+3. **The fixture and sample split does not follow its stated rule.**
+   `tools/test/MIGRATION-NOTES.md:98-104` places a gate's `.prog` in
+   `tools/test/samples/` because no shipped program reads it, and keeps
+   `prog/samples/` for files a shipped program reads by path. At HEAD the one
+   shipped reader, `prog/test-runner.prog`, reads 6 of the 72 files in
+   `prog/samples/`. Both directories hold `eNNN`-named, headered programs with a
+   `compile-main`, and in both most files are named by nothing: 12 of 91
+   fixtures and 19 of 72 samples are named by a gate or the runner.
+4. **Fields stated twice.**
+   - *The file's own name.* 120 of 198 `.prog` files name a file on line 1. 39
+     name themselves. 61 name the same stem with `.chiral`. 20 name another
+     stem: 19 of the 21 `prog/samples/prapanca-*.prog` name `manas-*.chiral`, and
+     `prog/resolve.prog:1` names `resolve-driver.chiral`. Of the 209 other
+     files, 19 name themselves. Nothing reads the line.
+   - *The module key.* Each of the 15 coordinates names its file's path, which
+     the provider holds and checks (§4 `module`). Each port registry repeats its
+     key on line 1, `; ports/<stem>`, 9 of 9, and nothing compares it.
+   - *The element tag.* `e185_apply_word.prog` states E185 in its filename, in
+     its header (`:1`), in its gate's header (`tools/test/apply-word.sh:2`) and
+     in the gate's fixture path (`:98`). The filename and the header agree in
+     all 57 `eNNN` fixtures, all 37 `eNNN` samples and all 6 sweeps. Nothing
+     compares them.
+   - *The expected exit code.* `prog/samples/e130_http_get.prog` states 42 in
+     its header (`:7`) and its body (`:20`), and `tools/test/transport.sh:184`
+     states it a third time. `prog/test-runner.prog:40-45` restates the exit of
+     each of six samples on purpose, as a want written by hand before anything
+     ran (`:48-50`).
+   - *The expected refusal.* 25 `_reject_` files, 14 in `prog/samples/` and 11
+     in `tools/test/samples/`, state it in the filename and again in the header,
+     25 of 25. Phase 7 reads the filename to skip the 8 that are its roots
+     (`run-tests.sh:179`). 3 are named by a gate that asserts the refusal
+     (`extern-honesty.sh:103`, `:111`, `membrane.sh:147`). 22 are asserted by
+     nothing.
+5. **Required structure held by habit.** Measured on every file of the kind,
+   with no check behind it: the port registry's 0 `lam` and at least two
+   externs (9 of 9); the manifest's literal `def` bodies (4 of 4); the
+   prelude's coordinate (9 of 9, optional to the parser); the entry's last
+   position (198 of 198); a line-1 comment (390 of 407). The placement rule
+   fails where it is stated: 38 effectful externs sit in 21 files outside
+   `lib/ports/`, 7 of those files under `lib/`, and `MAP.md:72-73` places a file
+   declaring a crossing in `ports/` with "Nothing checks this" at `MAP.md:94`.
+   The one structure a check reads per kind is a token in a name or a path:
+   `_reject_` in a filename (`run-tests.sh:179`), `lib prog` as the root scope
+   (`:175`) and `_wip/` as an exclusion (`doc.sh:530`).
+6. **Groups with no stated role.** `lib/crypto/`, `prog/scriba/samples/`, the 24
+   `.prog` files under `prog/prapanca/` and `prog/scriba/`,
+   `tools/test/samples/_wip/`, and the six data-only modules. The six `prog/`
+   sweeps have a role per element row and none as a group.
+
+### Cross-check
+
+Five "every file" claims were re-counted with grep over the same files.
+
+| claim | mirror | grep |
+|---|---|---|
+| every `.prog` defines `compile-main`; no other extension does | 198 of 198; 0 of 209 | `grep -l '^(def compile-main'` 198 of 198 `.prog`, `grep -L` 0; `grep -l '(def compile-main'` over the 209 others 0 |
+| `compile-main` is the last form | 198 of 198 | the last column-0 `(` line is `(def compile-main` in 198 of 198 |
+| port registries hold 0 `lam` and 0 `def` | 0 and 0 | `grep -c '(lam'` 0, `grep -cE '^\(def[ )]'` 0, `^(extern` lines 51 against the mirror's 51 |
+| every prelude file holds `(module prelude/<stem> (cat A) (alt upper))` | 9 of 9 | `grep -l '^(module prelude/'` 9, and 9 lines end `(cat A) (alt upper))` |
+| every gate fixture opens with an `import` | 91 of 91 | the first non-comment, non-blank line starts `(import` in 91 of 91 |
 
 ## What the extraction shows
 
