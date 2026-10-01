@@ -8,6 +8,17 @@ updated: 2026-10-01
 
 # Decision: the grade product holds six factors, authority and availability among them
 
+⚑ **Reopened in part, 2026-10-01, the same evening.** After the G3 ruling
+(13:21 EDT) the author gave M1 to M3 in `.planning/SEMIRING-MODELS-DISCUSSION.md`
+(17:29 to 17:37 EDT and after): the grade set becomes an extensible set of
+algebras with an interpreter and capability and user models plugged into it
+(M1), the values range past `0, 1, w` and each axis is an extensible algebra
+(M2), and every security grade carries a run-time witness (M3). M1 reopens the
+fixed factor width on purpose. What this note settles about authority and
+availability stands as the ruling of record until that discussion settles; the
+frozen width, the count of six and the closed carriers below are the parts it
+reopens. This note was written after M1 and did not read it.
+
 ## The fork
 
 `docs/decisions/decision-graded-kernel.md:39-49` froze the grade product at four
