@@ -8,7 +8,7 @@ updated: 2026-09-23
 
 # Arc: diagnostics and formatting
 
-- goals: [[goals/readable-surface]] (what it is built *for*), [[goals/self-tooling]] (what it is built *out of*)
+- goals: [[goals/readable-surface]] (what it is built *for*), [[goals/self-tooling]] (what it is built *out of*), [[goals/enforcement]] condition 1 for the bounds class's routine half, which `records/author-calls.md:95` seats here beside [[arcs/enforcement-arc]]
 - reserved element block: `E184-E189`, shared with [[arcs/enforcement-arc]] (`docs/decisions/decision-lane-split.md`, Lane A)
 - record: [[records/diagnostics-arc-record]]
 - build-state authority: [[status-ledger]]
@@ -68,6 +68,27 @@ Done when all five hold. Each is observable.
    so this requirement stands unmet.
 
 ## Resume state
+
+**2026-10-01, the bounds rulings.** `records/author-calls.md:97` ruled a trap at
+`nb-bslice` (Shape E), so `L5` unblocks once queue R4 closes its part's Q9.
+`:96` reads the class as two properties. *No access leaves its buffer* is
+ENFORCED once every access path traps and a gate with a run mutant shows it.
+*No reachable call traps* is cell J. Four rows open, `L5` widens, and
+[[records/diagnostics-arc-record]] DG-03 carries the run.
+
+| item | trigger | disposition | row |
+|---|---|---|---|
+| the guard audit the trap pulls in | `:97`, queue R5 | b | `L6`, over 87 class-C2 `str-sub` sites and the 115 `bslice` calls nobody classified |
+| *no access leaves its buffer*, the traps | `:96` | a′, b | `L5` at `nb-bslice`, `L7` at `bget`'s inline read, `L8` at five routines |
+| *no access leaves its buffer*, the gate | `:96` | c | `enforcement/N20` (`E198`) and `enforcement/N21` |
+| *no reachable call traps*, cell J | `:96` | c | `enforcement/N18` to `N22` |
+| `bget` traps | queue R7, as corrected by `c150aa6` | b | `L7`, its own row: another site and another mechanism |
+| PRB-104's def-level names, places and missing arms | `records/lenses/problems.md:1462`, `13c83be`, `a5e2e55` | b | `V5`. The flattening is `errors-as-values/EV15`, the reader's refusals `surface-syntax/SY11` |
+
+The next row to design is `L6`. Under a trap a bad guard is a process exit, and
+the compiler's own `str-sub` calls sit inside `prog/compiler.prog`'s closure, so
+the audit sits on `E176`'s build path. It waits on R4. The paragraph below that
+reads *it cannot start* predates `:97`.
 
 Suite **328 assertions, 0 failed** across twelve gate scripts, measured
 2026-09-02 under the binary E182 promoted. `run-tests.sh` has not been run
@@ -250,11 +271,15 @@ checks over all of it.
 | `diagnostics/V2` | the arity judgments carry their arity | values | primitive | new | 5 | built | `E182` |
 | `diagnostics/V3` | the two provably unreachable `Judg` arms get a disposition. `jg-tcon-arity` and `jg-ctor-arity` are refused by guards upstream, and one is spelled by a sha256-pinned fixture, so a deletion answers for the pin | values | decision | new | 5 | open | `unminted` |
 | `diagnostics/V4` | the `Reason` exhaustiveness claim becomes checkable. `dgt-all` is a hardcoded nine-value chain no `case` covers, and both asserting files are sha256-pinned, so a tenth arm degrades the claim with nothing going red | values | law | new | 5 | open | `unminted` |
+| `diagnostics/V5` | def-level refusals name the definition, the place and what was expected. PRB-104 (`records/lenses/problems.md:1462`) measured eight shipping refusals that carry no line: `type mismatch` with neither type though `r-mismatch` holds both (`lib/typing/diag.chiral:127`), `non-exhaustive case` naming neither the function nor the missing arm (`jg-nonexhaustive` is nullary, `:105`), and one `field binder usage mismatch` for a leak and a double use (`:368`) though `r-usage` carries both quantities. The evidence reaches the writer only once `errors-as-values/EV15` stops the flattening, and a place in the writer's file is `surface-syntax/SY10`'s offset. The reader's own refusals are `surface-syntax/SY11`. **Trigger**: PRB-104's owner cell, `13c83be`, `a5e2e55` | values | primitive | new | 1 | open | `unminted` |
 | `diagnostics/L1` | `Doc`: structured formatting, printf's template split from its flatten | layout | primitive | new | 2 | built | `E158` |
 | `diagnostics/L2` | `Rendering` gains horizontal composition, `r-row` and the width function it needs | layout | law | new | 2 | built | `E174` |
 | `diagnostics/L3` | a display-width table: what a column is, for text nobody in the tree has rendered yet | layout | primitive | new | 2 | open | `E177` |
 | `diagnostics/L4` | `r-table` gets real per-column widths. One value, two layouts is the defect | layout | law | new | 2 | open | `E178` |
-| `diagnostics/L5` | `str-sub` does not clamp: an out-of-range end index segfaults while a prelude comment claims otherwise | layout | law | new | 2 | designed | `E176` |
+| `diagnostics/L5` | an out-of-range request at `nb-bslice` traps, covering `str-sub` and `bslice` at one site (`records/author-calls.md:97`, Shape E). Today `str-sub` segfaults out of range while a prelude comment claims it clamps. ⚑ *Until 2026-10-01 this cell named the defect alone, its fix an open fork, and its `req` cell read 2. Requirement 5 is the one naming `E176`* | layout | law | new | 5 | designed | `E176` |
+| `diagnostics/L6` | the guard audit the trap pulls in: every call through `nb-bslice` whose range rests on a local guard is shown in range or repaired before `E176`'s trap ships. `docs/arcs/parts/diagnostics-L5.md:137` measured 87 class-C2 `str-sub` sites, and the 115 `bslice` calls (`:125`) were never classified, so the population is the 87 plus whatever of the 115 is guard-dependent. Under Shape E a bad guard is a process exit, and inside `prog/compiler.prog`'s closure that exit is the compiler's. **Trigger**: `records/author-calls.md:97`, queue R5 | layout | law | new | 5 | open | `unminted` |
+| `diagnostics/L7` | `bget` traps out of range at its inline read. `erase-prim` lowers `bget` to `n-bget` at `lib/lowering/tal/erase.chiral:163-165`, so the `nb-bget` row at `:135` never fires and `E176`'s trap at `nb-bslice` does not reach it. `(bget (str->bytes "abc") 99)` returns 0 at exit 0 and a far negative index is SIGSEGV (`enforcement/N20`, `E198`). Its own row because the site, the mechanism and the call sites all differ from `L5`'s: an inline machine read in `erase.chiral` against a `native-lib` routine in `bytes.chiral`. The design owes the classification of `bget`'s call sites, which the trap turns into exits as `L6` does for `nb-bslice`. **Trigger**: `records/author-calls.md:96`, queue R7 as corrected by `c150aa6` | layout | law | new | 5 | open | `unminted` |
+| `diagnostics/L8` | the remaining caller-indexed prelude routines trap out of range: `nb-bfind-from` on a negative start (`lib/lowering/tal/bytes.chiral:360` guards the forward direction alone), `nb-unpack32`, `nb-unpack16`, `nb-brepeat` on a negative extent, and `nb-bover` on a `Pix` shorter than four bytes, whose routine takes no `blen` of it (`:777-787`). The first four are `enforcement/N20`'s census, which assigns no repair (`docs/arcs/parts/enforcement-N20.md:317`). `bover` (`E200`, `30b288b`) postdates that census. `records/author-calls.md:96` holds ENFORCED until every access path traps. ⚑ *The owner is derived from `:95`'s division, which seats the routine here and the judgment and gate in [[arcs/enforcement-arc]].* **Trigger**: `records/author-calls.md:96` | layout | law | new | 5 | open | `unminted` |
 | `diagnostics/T1` | the term printer is repointed at the real `Term`, returns a `Doc`, and moves to `surface/pretty` | printer | primitive | new | 3 | built | `E181` |
 | `diagnostics/F1` | nested `r-face` restores the outer face: the ANSI renderer keeps a face stack | faces | law | new | 2 | built | `E175` |
 | `diagnostics/F2` | the face registry becomes the only source of a face, and an unknown name is an error | faces | law | new | 1 | open | `E179` |
@@ -263,12 +288,17 @@ checks over all of it.
 
 ### Coverage
 
-Every requirement is served: 1 by V1 and F2; 2 by L1 to L5, F1 and F3; 3 by T1;
-4 by W1; 5 by V2, V3 and V4. Every row serves one. Every `origin` is `new`:
-this arc builds a vocabulary the tree did not have.
+Every requirement is served: 1 by V1, V5 and F2; 2 by L1 to L4, F1 and F3; 3 by
+T1; 4 by W1; 5 by V2 to V4 and L5 to L8. Every row serves one. Every `origin` is
+`new`: this arc builds a vocabulary the tree did not have. ⚑ *Until 2026-10-01
+this read 2 by L1 to L5.* Requirement 5's text names `E176` and none of `L6` to
+`L8`, which serve it as the same defect at other sites. Its wording is owed to a
+run that may write §REQUIREMENTS.
 
-⚑ The `E#` column carries the element each row minted as. Six are built, six are
-minted and open, and two are `unminted` arc-local rows. The per-element sections
-below hold the detail and the measurements.
+⚑ The `E#` column carries the element each row minted as. Eighteen rows: six are
+built, six are minted and open, and six are `unminted` arc-local rows. *Until
+2026-10-01 the roster held fourteen rows and two unminted; `V5` and `L6` to `L8`
+opened then.* The per-element sections below hold the detail and the
+measurements.
 
 
