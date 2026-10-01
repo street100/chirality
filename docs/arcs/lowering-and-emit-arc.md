@@ -394,7 +394,7 @@ were drawn.
   architecture**; if the author seats it under that goal, the row retires and the
   element moves with its id.
 - **The golden-semantics restructure.** `E71` is `OT` by the 2026-09-15 ruling
-  and rostered as `ownership/O2`. It shares `lib/lowering/tal/spec.chiral` and
+  and rostered as `ownership-and-trust/O2`. It shares `lib/lowering/tal/spec.chiral` and
   `lib/evidence/interp.chiral` with `LE19`, and
   `docs/arcs/ownership-and-trust-arc.md:71-74` records that arc's requirement 3
   as served by no row, enumerated as `GAP-08`, over the reference semantics in

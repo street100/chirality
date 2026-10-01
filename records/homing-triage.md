@@ -272,7 +272,7 @@ The algebra above it has no goal.
 **G. Straddles inside the `OT` track.** E44 splits three ways and does not sit in
 one arc whole: totality is `docs/arcs/enforcement-arc.md:42`, non-interference and
 tier weight are `docs/arcs/ownership-and-trust-arc.md:30`. E52 splits between the
-trusted-core boundary at `docs/arcs/module-split-arc.md:68` and `ownership/O3` at
+trusted-core boundary at `docs/arcs/module-split-arc.md:68` and `ownership-and-trust/O3` at
 `docs/arcs/ownership-and-trust-arc.md:43`. E59 taint tracking, E61 Adhikara and
 E62 the bootstrap floor each have a second candidate outside the track:
 [[arcs/native-protocol-arc]] for the first two, [[arcs/independent-judgment-arc]]

@@ -64,7 +64,7 @@ Measured 2026-09-29 at `ef3b1ba`, working tree as the author left it. Every
 | the division guard: divisor 0 traps (`ud2`), divisor -1 computes the answer without `idiv` | `mach.chiral:173`, `x-guarded` `:281`, `x-div-guarded` `:299`, `x-mod-guarded` `:305` | IMPLEMENTED | both forms |
 | immediate form: power-of-two divisors strength-reduced to `sar` and a mask, -1 to negate, 0 to the trap; comparisons split on `imm32?` | `mach.chiral:911` (`x-div-imm`), `:931` (`x-mod-imm`), `bini-body` `:967`, comparisons `:1005-1013` | IMPLEMENTED | `bini:<op>` |
 | a fused compare-and-branch path for a comparison feeding a case | `mach.chiral:1175`; `emit-core.chiral:383` | IMPLEMENTED | a comparison in scrutinee position |
-| the pinned-golden route: a spec entry for `div` with seven vectors, including `INT_MIN / -1` and `/0` | `lib/lowering/tal/spec.chiral:86-109` | SEEDED, zero importers in `lib/`, `prog/`, `tools/` | nothing. E71 is `ownership/O2`, ledger `design` with its SPEC audit BLOCKED (`docs/elements/ledger.md:137`) |
+| the pinned-golden route: a spec entry for `div` with seven vectors, including `INT_MIN / -1` and `/0` | `lib/lowering/tal/spec.chiral:86-109` | SEEDED, zero importers in `lib/`, `prog/`, `tools/` | nothing. E71 is `ownership-and-trust/O2`, ledger `design` with its SPEC audit BLOCKED (`docs/elements/ledger.md:137`) |
 | the harness precedent: a probe that asserts nothing and prints hex, a bash driver that derives from the row's own operands, one compiler generation per backend mutant, and a byte scan that proves both emitted forms were taken | `tools/test/mul-widen.sh` (435 L), probe `prog/e189-widening-multiply.prog` (98 L), `run-tests.sh:368` phase 32 | ENFORCED | the suite |
 | the runtime-opaque identity the precedent uses to keep an operand from being folded | `prog/e189-widening-multiply.prog:38-42`, `(bor (band n 0) x)` | ENFORCED | depends on `fold-prim` modelling no `band` or `bor` |
 | a call kills the constant environment, so an operand passed through a call is invisible to the fold | `docs/benchmarks/OPT-CANDIDATES-2026-09.md:80-81` | measured by that inventory | the reason the identity above works |
@@ -164,7 +164,7 @@ Two axes differ in the tree.
 **Shape P, the pinned spec vectors.** `spec.chiral`'s `spec-div` extended to
 eight entries and read by the gate.
 - **Costs:** an edit to E71's module under this row, while E71 is
-  `ownership/O2`'s, its SPEC audit BLOCKED (`docs/elements/ledger.md:137`), and
+  `ownership-and-trust/O2`'s, its SPEC audit BLOCKED (`docs/elements/ledger.md:137`), and
   its track `OT`.
 - **Forbids:** this row landing before an ownership ruling. A pinned golden cut
   by running the code is the lowest rank in shard 7.
