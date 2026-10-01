@@ -163,7 +163,7 @@ goals, arcs, rosters and lenses; `tools/lens/lens.py` writes it and
 
 ## Settled and open
 
-- Forks settled in `docs/decisions/` (35 notes): additive testable profiles
+- Forks settled in `docs/decisions/` (36 notes): additive testable profiles
   over a frozen port set; two brokers agreeing via Adhikara; own typed backend
   with no compile to C; B in the type not the packaging; the graded/cost-kernel
   direction; the inspiration policy; the checker as a small trusted core plus
@@ -178,7 +178,8 @@ goals, arcs, rosters and lenses; `tools/lens/lens.py` writes it and
   which moves minting to the end of the pipeline and gives a settled artifact a
   revisit stage; and four lenses over what this repo knows about itself,
   problems, gaps, limits and unspoken territory, each row carrying an author
-  marker. One of the 27 is a proposal and says so in its own
+  marker; and the grade product as six factors, authority and availability
+  joining the four. One of the 27 is a proposal and says so in its own
   first line: [decision-formulation-distinctness](docs/decisions/decision-formulation-distinctness.md)
   drafts what makes two judges distinct enough that their agreement is evidence,
   and it is `status: draft` awaiting the author.

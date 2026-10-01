@@ -1,9 +1,9 @@
 ---
 node: decision-graded-kernel
 layer: decision
-related: [modules-core, memory-model, open-edges, modules-staging, error-and-alarm, time-and-clocks, decision-b-in-type, permission-model, totality, decision-effect-facets]
+related: [modules-core, memory-model, open-edges, modules-staging, error-and-alarm, time-and-clocks, decision-b-in-type, permission-model, totality, decision-effect-facets, decision-grade-factors]
 status: settled
-updated: 2026-07-21
+updated: 2026-10-01
 ---
 
 # Decision: the graded kernel (cost, totality, staging)
@@ -46,7 +46,7 @@ ways, and each goes to its correct home:
    structure. The cost grade domain starts as the naturals with infinity
    (constant bounds), with size indexed grades as the promotion path, sharing
    the linear arithmetic entailment refinement already needs. Information flow
-   starts as a trivial lattice (a reserved seat, enforcement is stage 7 to 8).
+   starts as a trivial lattice (a reserved seat, enforcement is stage 7 to 8). ⚑ *2026-10-01: the product holds six factors, authority and availability added; see the amendment at the end.*
 
 2. A property, not a grade: totality. Total by default, partiality is the
    marked climb (the policy the base already states); the mark is a tracked
@@ -72,7 +72,7 @@ ways, and each goes to its correct home:
    specialize is cross stage partial evaluation, pregen is running the static
    level ahead of time. The scaffold path is two level first (formalizing what
    the lowering connector and the native backend already do implicitly) then
-   the multi stage generalization.
+   the multi stage generalization. ⚑ *2026-10-01: binding time for two-level code moves into the product as the availability factor, and this modality stays for multi-stage code as `E57`; see the amendment at the end.*
 
 ## Why this resolves it
 
@@ -83,7 +83,7 @@ of them); edge 16's mechanism is the partiality-and-alarm modality that the
 totality mark already needs. The category error the decision avoids is forcing
 termination or staging into the coeffect semiring: termination is not a
 resource that scales, and staging is a question of availability, not amount.
-Keeping each in its home is what lets the trusted structure be fixed once.
+Keeping each in its home is what lets the trusted structure be fixed once. ⚑ *2026-10-01: the staging half of this reason no longer keeps two-level binding time out of the product; see the amendment at the end.*
 
 The three together are the stated goal's payoff triangle: the semiring says
 what can be known statically, totality says it is safe to run early, and the
@@ -110,3 +110,27 @@ and its counter effects are crossings too (the scaffold's `halt`/`exit`
 externs were already this). Partiality stands alone as the marked modality.
 The grade structure of point 1 and the staging modality of point 3 are
 unchanged.
+
+## Amendment (2026-10-01): six factors, binding time as availability
+
+Ruled by the author, `records/author-calls.md:544`. The record and its reasons
+are [[decision-grade-factors]].
+
+- **Point 1 is widened.** The product gains two factors: authority, a set
+  lattice of capabilities in superset order, and availability, binding time per
+  binder. The width is usage x time x space x info-flow x authority x
+  availability, frozen at six. Each factor's carrier and operations are in the
+  new note's factor table. The freeze keeps its purpose: `E38` is unbuilt
+  (`enforcement/N30`), so the widening changes no trusted structure. The text
+  of point 1 stands for the four factors it names.
+- **Point 3 is narrowed.** Binding time for two-level code moves out of the
+  staging layer and into the product as the availability factor. The staging
+  modality stays for multi-stage code as `E57`, which carries quote, splice and
+  a code type that a factor cannot give. The multi-stage reasoning at `:69-75`
+  stands for `E57`. The reason at `:84-85`, that staging concerns when a value
+  is available and carries no amount, holds of the reserved information-flow
+  factor too, since a lattice level is no amount either (FD-64 §8), so it no
+  longer keeps two-level binding time out of the product.
+- **The lift.** `records/author-calls.md:118` ruled that a quantity-0 value is
+  never lifted. The availability factor leaves that ruling whole: a binder
+  graded `(0, S)` is a compile-time value with no route into emitted code.

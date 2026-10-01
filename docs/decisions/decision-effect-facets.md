@@ -1,9 +1,9 @@
 ---
 node: decision-effect-facets
 layer: decision
-related: [decision-graded-kernel, error-and-alarm, modules-core, category-typed, splitting-law, joining-law, permission-model, decision-profiles, modules-lowering, totality, open-edges]
+related: [decision-graded-kernel, error-and-alarm, modules-core, category-typed, splitting-law, joining-law, permission-model, decision-profiles, modules-lowering, totality, open-edges, decision-grade-factors]
 status: settled
-updated: 2026-07-21
+updated: 2026-10-01
 ---
 
 # Decision: effects are two facets — possession and exercise — joined by construction
@@ -36,7 +36,7 @@ The effect system is **two typed facets**, not one construct:
   crossings in the call graph (a call-graph fact, *not* derived from
   port-holding); declared bounds appear at module and profile boundaries;
   `->` is the empty row. tal's per-function `sysface` mark is the row's
-  one-entry floor prototype.
+  one-entry floor prototype. ⚑ *2026-10-01: the row is checked as the authority factor of the grade product; see the amendment at the end.*
 
 They are **joined by construction, not by a new judgment**: every crossing
 takes its capability as a parameter, so "crossings ⊆ capabilities in scope" is
@@ -83,7 +83,7 @@ The mechanism details:
   decision made) and a **row-variable seat** reserved for higher-order code.
   This grows the data the judgment ranges over, not the judgment logic — but
   it is a **trusted-core edit** (`kernel-spec`/`kernel-core`) and is to be
-  reviewed as one, never bundled invisibly into module work.
+  reviewed as one, never bundled invisibly into module work. ⚑ *2026-10-01: the grade seats are six, authority and availability added; see the amendment at the end.*
 
 ## Why this resolves it
 
@@ -164,7 +164,7 @@ surfaced by `banks/effect-and-alarm` Shard 5): in this shape, recoverable means
 the handler holds a resumption it can consume and fatal means the cancel/halt
 discharge — how the *type* names which is E39's design obligation, not settled
 here. The grade-side
-factors ([[decision-graded-kernel]] point 1, unchanged).
+factors ([[decision-graded-kernel]] point 1, unchanged). ⚑ *Widened 2026-10-01 to six factors; see the amendment at the end.*
 
 ## Hypothesis verified (2026-07-22)
 
@@ -196,3 +196,27 @@ discharged ([[error-and-alarm]]'s fourth commitment remains E39-owned).
 the row names the crossing; the crossing's handler extern signature carries
 the `KontMsg` sum, and `data`/`case` enforce fatal-vs-recoverable
 structurally. No new carrier field.*
+
+## Amendment (2026-10-01): the row is checked as the authority factor
+
+Ruled by the author, `records/author-calls.md:544`. The record and its reasons
+are [[decision-grade-factors]].
+
+- **Exercise.** The effect row at an arrow is checked as the authority factor
+  of the grade product, a set lattice of capabilities in superset order. The
+  row's join for sequencing is the factor's `+`, set union. Its subsumption at
+  application is the factor's order, `⊇`. `->`, the empty row of `:38`, is the
+  factor's `0`. A bare `=>`, ruled the top row (`records/author-calls.md:539`),
+  is its `1`, every capability.
+- **Possession.** Unchanged: linear port values (`:32-33`), and they bound the
+  row. The containment of `:41-43` reads as the factor's check: the port values
+  in scope supply the capabilities the row requires. No surveyed source lets an
+  authority grade absorb linear possession (FD-65 §5), so has and does keep
+  their two referents and P2's reading at `:98-102` holds.
+- **The root.** The profile handing `main` its capabilities (`:44-46`) is the
+  only source of an authority grade. A plain value is never wrapped into one.
+- **The carrier.** The tuple at `:80` names four grade factors. The grade seats
+  hold six: usage, time, space, information flow, authority and availability.
+  Whether the row seat carries the authority factor or sits beside a sixth
+  grade component is `enforcement/N25`'s and `enforcement/N30`'s design, and
+  the row's entry representation stays `E39`'s (`:159-161`).
