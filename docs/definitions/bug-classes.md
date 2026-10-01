@@ -43,7 +43,8 @@ missing and `owner` builds it. [[goals/enforcement]] quantifies over this list
 | use-after-free, double-free | quantities on binders, 0 erased, 1 used once, ω free | yes, `r-usage` and `r-linear` (`diag.chiral:129`, `:131`) | part. Binders refuse at `kernel.chiral:645`, `:657` and `:1197`. A minted `Fd` captured by a returned closure is closed twice and checks (PRB-101) | yes | yes, `check-cli.sh:60-66` | yes, `check-cli.sh:69`. Four `e124`, `e126` and `e170` rejects refuse and no phase runs them | yes, phases 3 and 6 | yes, `qfits-q1-accepts-all` (`check-cli.sh:149`), `strip-binder-off` and `close-binder-off` (`linear-mint.sh:489`, `:498`) | ENFORCED for binders | R, the closure capture | `checker-core/CK20` |
 | null deref | sums, with no null in the language | n-a | by construction for sums. An extern re-typed over a prim breaks it: `(extern str-len (-> I64 I64))` then `(str-len 0)` exits 139 | n-a | n-a | no | no | no | by construction, broken through FFI | R, extern signature agreement | E75, held by no arc (UNS-26). Suggested `enforcement`, beside `N27` |
 | aliasing, shared mutation | linear binders, plus the `(memory linear)` / `(memory region)` profile clause | yes, `r-usage`, `r-linear`, `jg-linear-field` (`diag.chiral:107`), `jg-linear-field-decl` (`:113`) | part. Binders, `kernel.chiral:1041`, `loader.chiral:542`. `Bytes` is immutable and mutation goes through linear `Pool`. `adopt-fd` mints two `Fd`s for one descriptor (`fd.port:32`) | part. `mem-linear`, `mem-region` and `arena` have no importer | yes | part. The two `e106` field rejects refuse and no phase runs them | part. Phase 6; phase 4 gates only the clause's parse | part. None for the field rule | ENFORCED for binders, IMPLEMENTED for fields | R, `adopt-fd` and closure capture | `checker-core/CK20`, `CK15` (E8); `memory-discipline/M6`, `M8`, `M9` |
-| buffer overread and overwrite | bounds on indexing | part. `jg-refine-unproved` (`diag.chiral:107`) can say it | no. `str-sub`, `bget` and `bslice` read past their buffers, declared bare at `prelude.chiral:83`, `:97-98` | n-a | no | no. `(bget (str->bytes "abc") 99)` exits 0 | no | no | none | R | `enforcement/N22`, then `N18`, `N19`, `N20` (E198); `diagnostics/L5` (E176) |
+| an access leaves its buffer, the overread and overwrite half | a trap on every access path: an out-of-range access stops the program and never returns a wrong value (`records/author-calls.md:96`, `:97`) | n-a. Held at run time; saying it at compile time is the next row | no. `str-sub`, `bget` and `bslice` read past their buffers, declared bare at `prelude.chiral:83`, `:97-98`; `bget` reads at its inline `n-bget` (`tal/erase.chiral:163-165`); `bover` reads an unchecked `Pix` (PRB-110) | no | no | no. `(bget (str->bytes "abc") 99)` exits 0 | no | no | none | R | `diagnostics/L5` (E176) at `nb-bslice`, `L7` at `bget`, `L8` at five routines, `L6` the guard audit; the gate `enforcement/N20` (E198) and `N21` |
+| a reachable call traps, the bounds half the checker owes | bounds on indexing: a refinement the checker proves before the call | part. `jg-refine-unproved` (`diag.chiral:107`) can say it | no. The three externs carry no bound in their types (`prelude.chiral:83`, `:97-98`) | n-a | no | no | no | no | none | R | `enforcement/N22`, then `N18`, `N19`, `N20` (E198) |
 | uninitialized read | every surface binder is bound, and a fresh cell is zero by the contract at `x64/mach.chiral:649` | no | none. The contract's pin was cut with the Python oracle | n-a | n-a | no | no | no | none | J, or a pin on the zero contract | unrostered. Suggested `memory-discipline`, whose `M2` and `M3` must keep the contract |
 | stack exhaustion | | no | no. `bin/chirality:149` runs every program under `ulimit -s unlimited` | n-a | n-a | no. `_recurse-ceiling.prog` is KNOWN_FAIL (`run-tests.sh:173`) on an unrelated error | no | no | none | J | unrostered. Suggested `substrate-floor` |
 
@@ -273,7 +274,7 @@ enforcement owns the obligation, the last column names it.
 | P1.i | a tool that judges chirality source is chirality, and something reaches it | `PRINCIPLES.md:30-32` | [[goals/enforcement]] condition 5 |
 | P1.j | a module over an untyped referent declares it in its signature, and a pure-looking signature over one is refused | `docs/decisions/decision-b-in-type.md:26-33` | a B referent behind an A signature |
 | P1.k | the emitted image carries no segment both writable and executable | `PRINCIPLES.md:37-38` | a writable-executable image |
-| P1.l | every caller-indexed byte or string access is checked or refused, and no read sees uninitialized memory | `docs/definitions/trust-boundary.md:104-106` | buffer overread and overwrite; uninitialized read |
+| P1.l | every caller-indexed byte or string access is checked or refused, and no read sees uninitialized memory | `docs/definitions/trust-boundary.md:104-106` | an access leaves its buffer; a reachable call traps; uninitialized read |
 
 ### P2: everything is a process, and the type is the whole cost
 
@@ -480,6 +481,10 @@ a separate state from unbuilt, and `## The systemic finding` measures it.
 probe (`## Classes found 2026-10-01`). Three of them hold by construction and owe
 a negative fixture to be gated, and the other eight sit at `none` or `part`.
 The tables below count the original 28.*
+⚑ *2026-10-01, R6: **66 classes**. [[records/author-calls]] `:96` (c) split
+buffer overread and overwrite into two properties, *an access leaves its
+buffer*, enforced by a trap on every access path, and *a reachable call traps*,
+cell J. The tables below count the pair once, as the one class of the 28.*
 
 The 28, by rung:
 
