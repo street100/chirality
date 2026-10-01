@@ -41,6 +41,7 @@ per-instance map changes that, and the model below grew from the answer.
 | A15 | In chirality, with the capability and user model, viewing memory is itself a fully guarded process, and memory is encrypted far more modularly than anything does today, read from an IOMMU's perspective. The author, 2026-10-01: *"we are working in chirality. So like, with capability and user model, it would be a goal to set a pattern of doing things like fully guarding the process of viewing memory. We can also handle memory quite differently and encrypt things much more modularly than what anything currently does. Think like iommu perspective"* |
 | A16 | Memory's unit is a compartment, and its state is sealed. The author, 2026-10-01: *"compartments with sealed for state is golden"*. Chosen over lock, which stays the key-stall model's word for sealed data, so the two never collide |
 | A17 | Memory is unreadable without going through every crypto step, DMA included. Keys and the work over them stay in CPU registers where the platform allows it, shredding is immediate everywhere else, alteration is caught by the tags, Shamir and the types and is responded to, and memory's structure is hidden beyond its contents. The author, 2026-10-01: *"We want memory unreadible without going through all the crypto steps (if memory encryption is done on device are we able to use cpu debug registers and guard access for a chirality system with the rest of system? otherwise general discipline of immediate shred and letting it remain that there is a point at some time where the first key required is visible. Also, is there not a process for derivation and use without actual thing being in memory if we can use debug registers? i think DMA cant access them) and we need everything in the system to conveniently structurally enforce and handle. So like, something directly altered to something it shouldnt? shamir and types captures and can respond. The gap would be good crypto and effective shamir and doing further things than just encrypting to obfuscate memory structure to the disallowed throughout"* |
+| A18 | An all-chirality device is the target, and until chirality is its own OS, the register work is a small piece in a readily available language behind a typed bridge, with the full spec ready for self-hosting. The author, 2026-10-01: *"we need an all-chirality device right? how's a sige7 work for a first device to target for nothing except chirality? there is a wide gap still. For now, if we can make something in another readily available language like C that is literally just debug register stuff, we should roadmap doing that with a typed bridge and when its needed pre-full selfhost os, and making sure that the full real spec is ready to be developed when it's time comes for full selfhost"* |
 
 ## Rejected, and why
 
@@ -205,3 +206,47 @@ layout, the sizes and which compartment is touched when.
 names, and a type the run-time witness contradicts (the semiring discussion's
 M3) are each one event with one handling: refuse, raise the alarm as a
 crossing, quarantine what failed, and rebuild it from shares where shares exist.
+
+## The register root, from A18
+
+The tree already seats this: `.planning/RUNG-2-MAP.md:19` names *"the register
+root (TRESOR-style, derive-not-store)"* as a rung-2 guarantee, and `E42` holds
+critical sections and register-root custody, at PAPER. A18 brings a bridged
+form of it forward to rung 1.
+
+**One spec, two implementations.** This follows the global rule that
+modularity is conformance. It keeps the C piece from being a stand-in for
+something deferred, because the spec is written once and complete, and each
+implementation is a full implementation of it.
+
+| piece | what it is | when |
+|---|---|---|
+| RR-spec | the register root's obligations: the first key and the permutation state in registers only, an atomic section with interrupts off around every use, immediate overwrite, the operations it offers (load from factor answers, seal, view, derive, shred) and what each guarantees. Written from A17 and `E42` | first, and complete before either implementation |
+| RR-C | a Linux kernel module in C on x86-64, implementing RR-spec: `DR0` to `DR3` for the key, vector registers for the state, a section with preemption and interrupts disabled | rung 1, before chirality runs as its own OS |
+| the bridge | each RR operation as its own typed crossing, in the per-request-family form `E99` settled for `ioctl`, with the module as a named category B hole | with RR-C |
+| RR-native | chirality's own kernel implementing RR-spec on metal, after which RR-C retires | rung 2 |
+| the conformance gate | one differential gate run against both implementations: every RR operation's output equal to the permutation module's (`crypto-primitives/K2`, `K15`) on the same inputs | with each implementation |
+
+**What RR-C cannot do under Linux.** Linux uses the debug registers itself for
+hardware breakpoints, ptrace and perf. TRESOR patched the kernel to keep them
+from being read, and a module alone may not. Any code at ring 0, X9 included,
+can still read them. RR-C converts cold boot, DMA, swap and dumps, and leaves
+ring 0. Both are unpinned.
+
+**⚑ A tension to settle.** `.planning/RUNG-2-MAP.md` puts *"master secret
+established in registers at boot"* on the boot path, and A8 rules out a root.
+Read against A8, the register root holds the first key of one unlock at a time
+and holds no master secret.
+
+## A first device: the Sige7, assessed
+
+The Sige7 is ArmSoM's board on the Rockchip RK3588. Every claim below is from
+memory and unpinned.
+
+| question | assessment |
+|---|---|
+| does chirality run on it | not yet. The only backend is x86-64 (`lib/lowering/x64/`). An aarch64 `Mach` instance is the wide gap, and the `Mach` seam is where it plugs in |
+| the register root | ARM has no `DR0` to `DR3`. Its candidates are the debug breakpoint and watchpoint value registers, or a secure world through TrustZone at a higher exception level. RR-spec is written so either can implement it |
+| openness | RK3588 boot needs a closed DRAM-training blob, and parts of the trusted firmware are vendor-supplied. That sits below the fully open ideal G4 sets |
+| IOMMU | the RK3588 carries IOMMUs for its devices, which the prevention half of A17's DMA table needs |
+| fit as a first target | good on memory, IOMMU and availability. Short on openness. A RISC-V board is the openness-leaning alternative, and it has its own backend gap |

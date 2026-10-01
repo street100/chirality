@@ -213,6 +213,15 @@ The stage numbers below are the design spine, **not the build order**:
 
 ## Backflow notes
 
+- **The register root, brought forward (2026-10-01, author direction A18 in
+  `.planning/KEY-STALL-DISCUSSION.md`).** Stage 8's register custody gains a
+  rung-1 form: RR-spec is written complete first, RR-C implements it as a Linux
+  kernel module in C behind per-request typed crossings, and RR-native on
+  chirality's own kernel implements the same spec at rung 2, after which RR-C
+  retires. One differential gate holds both to the permutation module. The
+  first all-chirality device is the target beyond it, with the Sige7 assessed
+  and an aarch64 backend named as the gap.
+
 - The scaffold demo (target-tomodachi, 2026-07-05) already produced backflow:
   effect sequencing under linearity needed `do` sugar (linear let plus unit
   destructure); strict application makes a pure `if` a trap for effects;
