@@ -36,6 +36,7 @@ per-instance map changes that, and the model below grew from the answer.
 | A10 | *"we also control the locks too btw. and how they work"* |
 | A11 | *"lets design each individual piece to its own file starting with lock, so we can do key, so we can do stall"* |
 | A12 | *"the idea is no sides have to actually send anything fundamentallly exploitable over wire ever"*. The wire carries only what symmetric keys established in person protect, so nothing sent can be harvested now and broken later |
+| A13 | The crypto layer supplies Shamir and the crypto to the language as primitives, usable for lower-level memory handling too, and the full guarantee is crypto off the device in hardware the person carries. The author, 2026-10-01: *"crypto will be used to supply shamir and crypto to the language as primitives we can also use for memory handling at a lower level and etc.. I do think full guarantee is off device crypto stuff but there's not a good tool to our standards for that yet. things like nitrokeys are a little below a lot of our ideals. We will always need the full foundation though because if im understanding correctly, if i could get a fully open chirality crypto custom "stall" usb with lots of features, we could totally put storage and operations for full memory crypto on that and then there's and entire new layer of guarantee there that wasnt present before?"*. The goal it serves, from the same exchange: *"even if owner of machine running chirality is attacker, someone's stuff is still just as guarded"* |
 
 ## Rejected, and why
 
@@ -72,3 +73,23 @@ tests itself against each row and may add a row, which it states.
 | X6 | a restorer | rolls a device, a stall or a lock back to an earlier state |
 | X7 | a coercer | one person, made to act |
 | X8 | a stranger | a party with no key and no pairing, verifying something shown to them |
+| X9 | the machine owner | the operating system, memory, storage, clock and the device's own secure element, while another person uses the machine. Added 2026-10-01 from the author's goal in A13 |
+
+## The layers of guarantee, from A13
+
+The same model runs at every layer. A person-carried device is one more device
+with one more stall on it, and the person owns it, so X9 holds nothing there.
+
+| layer | where the person's secrets and operations sit | holds against | does not hold against |
+|---|---|---|---|
+| G1 the host, software | the stall on the shared machine, rung 1 | X1, X8, and X2 without the person's factors | X9 at every point, and anyone reading memory during an open |
+| G2 the host's secure element | rung 2 on the shared machine | X2, X6 for the element's counter | X9, because the element belongs to the machine's owner. It protects the owner's own stall and no one else's |
+| G3 a token the person carries | the anchor answers inside the token, which keeps per-bundle freshness | X9 forging or replaying the person's factor | X9 reading what is opened in host memory |
+| G4 a chirality stall device the person carries | storage, the factors, and every seal and open run inside the device. The host sees handles, ciphertext and the results the person releases | X9 at rest, in use, and at replay, for everything that stays on the device | X9 reading whatever plaintext the person releases to the host, and the device's own supply chain and firmware |
+
+**What G4 needs to be the full guarantee.**
+- Open hardware, and firmware built by the tree's own reproducible build, so the device's trust traces to the bootstrap and to no vendor.
+- Its own input and display, so a person confirms and reads on the device and nothing passes through the host.
+- A monotonic counter, so X6 rolling back the device is refused.
+
+The author's assessment is that no current device meets this. Nitrokey sits a little below these ideals. G1 to G3 are the foundation G4 runs on, and every layer runs the same lock, key and stall.

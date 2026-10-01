@@ -12,6 +12,7 @@ holds the rulings and the rejections this file is checked against.
 | L3 | Access granted is successful decryption. The author: *"access granted is positionally identical to successful decryption"*. A lock is sealed data, and the correct thing is the key that opens it |
 | L4 | The lock is read from what it asks of a key. The author: *"approach from what this asks of key perspective"* |
 | L5 | Revocation and rotation reach a lock only where the lock and a stall meet, so a lock can be brought to a stall to be resealed under the new key. The author, 2026-09-30: *"a stall can move securely and lock can talk to a stall"*, and *"How can revocation apply to a lock if a lock can't be brought to a stall to be adjusted for the new key?"*. A lock that never meets a stall stays sealed under its old key |
+| L6 | A lock's binding and commitment live in its entry in the bundle, and the seal itself commits to its key and binding. The author, 2026-10-01, answering audit question 2 with *"ok"* to option b. A lock carries an opaque handle, the nonce, the ciphertext and the tag, and rotation draws a fresh handle. Against X9 this gives up the lock describing itself and nothing that protects anyone. The access pattern of handles leaks under every option. ⚑ That a duplex AEAD over our permutation commits to its key and binding is unpinned |
 
 ## Consequences of L3
 
