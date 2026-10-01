@@ -40,6 +40,7 @@ per-instance map changes that, and the model below grew from the answer.
 | A14 | ⚑ Corrects the session's reading of A13. Encrypt as much as possible from an attacker host at every layer, and guard the factor through a separate pipeline before access. The author, 2026-10-01: *"a goal is still to encrypt as much as we possibly can from an attacker host. Also we need to guard the factor obviously there's no issue with a separate pipeline for access there beforehand. We just need to remember to document that actual interaction processes so we can optimize experience (but we cant sacrifice security)"*. The session had written G1 as holding nothing against X9 |
 | A15 | In chirality, with the capability and user model, viewing memory is itself a fully guarded process, and memory is encrypted far more modularly than anything does today, read from an IOMMU's perspective. The author, 2026-10-01: *"we are working in chirality. So like, with capability and user model, it would be a goal to set a pattern of doing things like fully guarding the process of viewing memory. We can also handle memory quite differently and encrypt things much more modularly than what anything currently does. Think like iommu perspective"* |
 | A16 | Memory's unit is a compartment, and its state is sealed. The author, 2026-10-01: *"compartments with sealed for state is golden"*. Chosen over lock, which stays the key-stall model's word for sealed data, so the two never collide |
+| A17 | Memory is unreadable without going through every crypto step, DMA included. Keys and the work over them stay in CPU registers where the platform allows it, shredding is immediate everywhere else, alteration is caught by the tags, Shamir and the types and is responded to, and memory's structure is hidden beyond its contents. The author, 2026-10-01: *"We want memory unreadible without going through all the crypto steps (if memory encryption is done on device are we able to use cpu debug registers and guard access for a chirality system with the rest of system? otherwise general discipline of immediate shred and letting it remain that there is a point at some time where the first key required is visible. Also, is there not a process for derivation and use without actual thing being in memory if we can use debug registers? i think DMA cant access them) and we need everything in the system to conveniently structurally enforce and handle. So like, something directly altered to something it shouldnt? shamir and types captures and can respond. The gap would be good crypto and effective shamir and doing further things than just encrypting to obfuscate memory structure to the disallowed throughout"* |
 
 ## Rejected, and why
 
@@ -160,3 +161,47 @@ memory, and G4 is the same pattern on a device the person carries.
 and the sandboxed seal (`M9`), `E40` holds the linear `Secret`, and the view
 as a crossing is `PRINCIPLES.md` §3's port. No row there holds a sealed compartment
 or a view capability yet.
+
+## Registers, DMA and memory structure, from A17
+
+Every outside claim in this section is unpinned and owes a research run.
+
+**Keys that never touch memory.** TRESOR is the precedent: it holds a key in
+the x86 debug registers and runs the cipher entirely in registers, with
+interrupts off, and DMA cannot read a register. The same fits this model:
+
+| piece | where it sits |
+|---|---|
+| the first key of an unlock, the one the factor answers recombine into | debug registers `DR0` to `DR3`, 256 bits on x86-64 |
+| the permutation's state during a seal or a view | vector registers. Keccak-f[800] is 100 bytes and Keccak-f[1600] is 200, both inside sixteen 256-bit registers |
+| the derivation of every compartment key below it | in registers, one at a time, used and overwritten before the next |
+| an atomic section around each of these | interrupts off, so no context switch spills a register to memory |
+
+| what it holds against | what it needs | what it leaves |
+|---|---|---|
+| DMA, cold boot, swap, a dump, another process | ring 0: a kernel module at rung 1 on Linux, or chirality's own kernel on metal | X9 at ring 0 reads the debug registers. Hardware breakpoints are lost while they hold a key. Below this level, the discipline is immediate shredding, with the first key visible in memory for its one moment |
+
+**DMA, by direction.**
+
+| DMA | prevented by | detected by | answered by |
+|---|---|---|---|
+| a device reads memory | the IOMMU mapping no compartment to any device | | nothing to answer: it reads sealed compartments, and the keys sit in registers |
+| a device writes memory | the IOMMU denying the write | the compartment's tag failing at its next view | refusal of the view, an alarm crossing, the compartment quarantined, and Shamir's robust decoding where the compartment is held in shares |
+
+`PRINCIPLES.md` §5's verb honesty applies: the IOMMU prevents, and the tags and
+the shares detect.
+
+**Hiding the structure as well as the contents.** Encryption alone leaves the
+layout, the sizes and which compartment is touched when.
+
+| leak | the move |
+|---|---|
+| a rewritten compartment can be told apart from one left alone | every reseal draws a fresh nonce, so each write changes every byte |
+| sizes | compartments padded to size classes |
+| layout | compartments placed at random and reshuffled on reseal |
+| which compartment is touched when | oblivious access in the ORAM family, at a cost per access that grows with the logarithm of the compartment count |
+
+**Response to alteration.** A tag that fails, a share that robust decoding
+names, and a type the run-time witness contradicts (the semiring discussion's
+M3) are each one event with one handling: refuse, raise the alarm as a
+crossing, quarantine what failed, and rebuild it from shares where shares exist.
