@@ -10,6 +10,7 @@ pre-outlined first. Worked through with the author in session.
 |---|---|
 | M1 | *"we need to preoutline how ownership and etc takes effect. I was thinking about changing semiring to have a extendible set of things to interpret, an interpreter, and capability and ownership models to plug directly into it. The goal is that theres an optimal semiring level understanding so you can just have a capability and user model to use normally or modify and use modified that just translates to things inherently before what a program itself even needs to worry about (besides error handling configurations and etc.)"* |
 | M2 | Both: new factors and new interpretations. The base `0, 1, w` stays, the grade values go beyond `w`, and they are values the semiring is built to interpret extensibly, so capability and ownership become richer models of what can happen. The author, 2026-10-01: *"both, i think theres documentation but we want to have the base 0,1,w but we also want to have more than just w, and specifically they are values the semiring becomes built to interpret in an extendible way, so we can also build capability and ownership into more advanced models about what can happen that carry direct to in more valuable ways, able to be extended. we need to think about the range of things and sort out the most effective picture"* |
+| M3 | Types alone can be cheated, so the crypto supplies verification primitives directly to the types, and breaking the rules is made as hard as possible. The author, 2026-10-01: *"Typing can be cheated by attackers if we dont also give primitives for crypto verification directly to types right? i want to make breaking the rules soooooo fucking hard"* |
 
 ## What the tree holds today
 
@@ -96,6 +97,42 @@ preserves the operations. `0, 1, w` into intervals is the first such map. A
 program typed under the base keeps its type under every refinement, so an
 extension is conservative, and the interpreter checks the map at staging the
 way it checks the laws.
+
+## Grades with witnesses, from M3
+
+**Where typing alone is cheated.** A type is a claim the compiler proved about
+code it compiled, and it is erased before the program runs. Four paths go
+around it:
+
+| path | what goes around the type |
+|---|---|
+| bytes from outside | data read from disk, from another process or another stall was never typechecked |
+| a patched binary | X9 edits the compiled program and the checks it compiled in are gone |
+| erased indices | a 0-quantity index such as `K36`'s key and context index exists only at compile time |
+| a hostile compiler | the type checker itself was tampered with, which the trusting-trust edge names |
+
+**The rule.** Every grade that carries security is enforced twice, once by the
+type at compile time and once by a cryptographic witness at run time, and the
+two must agree. It is `PRINCIPLES.md` §5's split truth with agreement required,
+and `docs/definitions/certificate-discipline.md`'s producer trusted for nothing
+with a small checker re-checking.
+
+| axis | its run-time witness |
+|---|---|
+| multiplicity | a counter sealed in the stall, or a one-use nonce the stall marks spent. `1` per open is a nonce consumed at the open |
+| share | a capability token: a tag over the compartment, the share, the principal, the scope and the epoch, under a key the holder never sees. Splitting a share adds a caveat to the token, and a caveat can only narrow it. Chained-tag tokens such as macaroons are the unpinned precedent |
+| principal | the token names its principal, and the tag covers that name |
+| secrecy | a value's level is bound into its seal's associated data, so a value moved to a lower level fails to open |
+| scope and events | the scope and the epoch are in the tag, so a token outside its scope fails to verify |
+| erased indices | each index that carries security is bound into the seal's associated data at run time, so the erased type index and the binding check one fact twice |
+| the binary | a stall releases nothing to a binary whose measured identity differs from the reproducible build's. This bites at G4 and at G2 for the owner's own stall |
+
+**Where the witness has its strength.** A check run inside a process the
+attacker already controls can be patched out with the rest of it. The witness
+bites when its verifier sits where the attacker cannot reach: the person's
+token, a G4 device, another stall, or a later honest run. So the verifying key
+lives with an anchor, and breaking a rule takes breaking the type, breaking the
+cryptography, and reaching the anchor, all three.
 
 ## Open
 
