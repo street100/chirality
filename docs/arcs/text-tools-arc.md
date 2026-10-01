@@ -1,14 +1,18 @@
 ---
 node: arc-text-tools
 layer: navigation
-related: [arcs/README, goals/self-tooling, banks/text, arcs/zero-python-arc, arcs/binary-split-arc, records/text-tools, records/baseline-alignment, index]
+related: [arcs/README, goals/self-tooling, goals/enforcement, goals/self-hosting, banks/text, arcs/zero-python-arc, arcs/binary-split-arc, records/text-tools, records/baseline-alignment, index]
 status: current
-updated: 2026-09-29
+updated: 2026-10-01
 ---
 
 # Arc: the text primitives
 
-- goal: [[goals/self-tooling]]
+- goal: [[goals/self-tooling]].
+  [[goals/enforcement]], condition 4, "A passing gate means the property holds",
+  through `A1`, and condition 5, "Chirality's own tooling is chirality's",
+  through `A2`. [[goals/self-hosting]] condition 5, "Every built element of the
+  compiler holds a roster row in an arc", through `A1`'s three elements.
 - reserved element block: **`E260-E263`**, [[decisions/decision-lane-split]], reserved 2026-09-10. Its rows are `P1` to `P4`, the arc-local id
   scheme [[decisions/decision-work-ids]] settles and this arc invented first.
 - serves: [[arcs/zero-python-arc]] (the nine tools it replaces),
@@ -291,8 +295,16 @@ settle it, and does not need to.
 
 ## Roster
 
-Four primitives, and one row that carries `P1`'s cost. Their full prose is in the
-sections above; this is the countable form.
+Four primitives, one row that carries `P1`'s cost, and two adoption rows. The
+primitives' full prose is in the sections above, `A1`'s under §Coverage and
+`A2`'s under §Adoption; this is the countable form. Seven rows.
+
+⚑ **The adoption rows spell `A`, 2026-10-01.** [[decisions/decision-work-ids]]
+gives each arc one letter naming the kind of work, and `P` names a primitive.
+The two rows below are adoption work, and a sixth or seventh `P` row is read
+by `ledger-lint` check B as a stale principle number in any doc dated after the
+condensation (`tools/ledger-lint/ledger-lint.py:216-232`), which `TT-02`
+recorded. `A1` upward collides with nothing.
 
 | row | what | group | kind | origin | req | state | element |
 |---|---|---|---|---|---|---|---|
@@ -301,6 +313,8 @@ sections above; this is the countable form.
 | `text-tools/P3` | edit script over two sequences | primitive | law | new | 3 | open | `unminted` |
 | `text-tools/P4` | the stable address | primitive | primitive | new | 3 | open | `unminted` |
 | `text-tools/P5` | the derivative automaton over a pattern list behind a literal prefilter, each span with its pattern's index, built lazily in a fixed-capacity cache at run time, `FD-56` §1 to §6 | primitive | primitive | new | 5 | open | `unminted` |
+| `text-tools/A1` | Phase 9 ported into slot 9 of `tools/test/run-tests.sh`, the gate the sort and string owners landed under: `E156`'s SPEC rows G1 to G6, 14 assertions, over `tools/test/samples/e156_dedup_adj.prog`, the `row-infer` adoption probe, the retirement grep, and the `e151_string_stdlib` and `e152_list_sort` samples, with `e151`'s case 9 repaired | adoption | tool | bind | 3 | built | `E151`, `E152`, `E156` |
+| `text-tools/A2` | `prose-lint`'s switch: `tools/prose-lint/prose-lint.sh` calls `prog/prose-lint.prog` for every mode and its awk `_pass` (`:101-145`) is deleted, once the native tool counts all ten checks and prints a per-hit row and a per-file line count, with G9 taken over the switch's scope and recorded as the differential | adoption | tool | connect | 4, 5 | open | `unminted` |
 
 ### Coverage
 
@@ -312,6 +326,34 @@ the arc states them once instead of four times.
 
 Requirement 3 is served by P1 to P4. Every row serves one, and every `origin` is
 `new`.
+
+⚑ **Requirement 4 has one row and requirement 3 a fifth, 2026-10-01.** The
+paragraph above read every requirement-4 obligation as unrostered and every
+`origin` as `new`. `A2` serves requirement 4 for `prose-lint` alone, and P2, P3
+and P4 still owe their own differentials with no row, so `GAP-13` narrows and
+stays open. `A1` serves requirement 3 with origin `bind`, and `A2` is `connect`.
+
+⚑ **`A1`: the coverage table's `sort` and `uniq` cells read built on a gate that
+does not run.** Both cite their elements, `E152` and `E156`, and `E156`'s ledger
+row records the gate as *"Phase 9, 14 assertions, 0 failed at the time it
+landed"*. `tools/test/run-tests.sh:431` prints Phase 9 NOT PORTED every run: the
+fixtures landed with slice 8 at `58f4f7c` and the script did not. No
+`tools/test/*.sh` names any of the three samples. The SPEC's six rows are
+`docs/elements/specs/E156-sort-adopt-SPEC.md:234-239`: G1 to G3 live in
+`e156_dedup_adj.prog`, G4 is a probe compiling `lib/typing/row-infer.chiral`
+against the `infer-row` golden, G5 a grep that `ins-sorted` and `sort-dedup`
+have no definition left, and G6 runs `e151_string_stdlib` and `e152_list_sort`,
+which no phase executed before `E156` either. Run by hand 2026-10-01 under
+`ulimit -s unlimited` through `bin/chirality run`: `e152_list_sort` and
+`e156_dedup_adj` exit 0, and **`e151_string_stdlib` exits 9**. Case 9 at
+`tools/test/samples/e151_string_stdlib.prog:73` expects `(str-lower "MeTiS-42!")`
+to equal `"chirality-42!"`: the project rename rewrote the lowercase `metis` in
+the expected value, case 10's `"METIS-42!"` kept its spelling, and no phase was
+there to see it. `A1` carries `E151`, `E152` and
+`E156` because Phase 9 is the one gate the three landed under, and
+`records/homing-triage.md:208-209` and `:213` triage all three here as
+`clear`. The suite holds the number 9 owed to this phase, `tools/test/run-tests.sh:9`
+and `:306`.
 
 Requirement 5 is a property every primitive carries, like 1 and 2, and P2, P3
 and P4 carry it in their own rows. `P1` is built, so the cost its published form
@@ -396,6 +438,40 @@ refuses under is 40, at `:518`. Nothing about G9 generalises to P2, P3 or P4:
 each will owe its own differential against the tool it displaces, and no row
 holds that obligation today.
 
+⚑ **`prose-lint.sh` was never reduced, and its switch is `text-tools/A2`.** The
+paragraph above read the shell tool as *"reduced and not retired"*, following
+`tools/README.md:23`, which reads it as the front end only. Measured 2026-10-01:
+no line of `tools/prose-lint/prose-lint.sh` names `prog/prose-lint.prog` or any
+binary, all ten checks are its own awk table at `:107-116`, and the native tool
+runs only inside `tools/test/matcher.sh`, built at `:499` and fed by
+`native_totals` at `:458-462` for G5 and G9. So `prog/prose-lint.prog` is the
+third port in this section that nothing adopts, with the one difference that
+its differential has been taken. [[arcs/parts/enforcement-N10]] `:351` sends
+the switch here, citing `prose-lint.sh:86-113` and `:153-176` at its
+2026-09-29 design. Those spans were two awk passes, `_scan` and the per-line
+`cmd_lines`, the second carrying a narrower check set (`BA-40`). `96f40ee`
+merged them the same day into one `_pass` at `:101-145`, which `_scan` and
+`_hits` call at `:99-100`, and `:153-176` now holds `_worklist` and
+`cmd_worklist`. One awk function is left to delete. What the native tool lacks
+before it can stand in for it, read from `prog/prose-lint.prog`:
+
+- **two checks.** `self-reference` and `first-person` print NOT-CHECKED at
+  `:254-255`; deleting `_pass` with eight would drop two checks the shell runs
+  today, and keeping awk for two leaves two live gates.
+- **per-hit rows and a line count.** `_pass` with `detail=1` prints
+  `HIT file line check text` for every match and a per-file line total that
+  `_worklist` ranks by (`:152-157`). The native tool prints one
+  `path check count` row per nonzero pair, `row` at `:164-168` called at
+  `:215-222`.
+- **the recorded differential.** G9 compares totals through `--summary`. Taken
+  once over the switch's scope, its result is the record requirement 4 asks
+  for, and after the switch it has no second leg.
+
+The clock goes with it: 15.2x awk over G9's corpus on 2026-09-29, about 4.0 s
+against 0.263 s per run. Requirement 5 records it, the bar is the existing call
+on [[goals/emitted-speed]] condition 4, and `P5` is the row that lowers it.
+`A2` waits on neither.
+
 ## REQUIREMENTS
 
 1. **Every primitive is total.** A primitive whose cost is not bounded in its
@@ -457,6 +533,38 @@ measured **15.2x** on 2026-09-29 over the grown corpus. REQUIREMENT 4 is met on
 output by G9; requirement 5 records this clock. Corrected 2026-09-29.
 
 ## Resume state
+
+⚑ **2026-10-01: RESCOPE. Two adoption rows open, `A1` for Phase 9 and `A2` for
+`prose-lint`'s switch, and [[goals/enforcement]] conditions 4 and 5 and
+[[goals/self-hosting]] condition 5 join the goal line.** Trigger: queue row FE12
+(`.planning/DISPATCH-QUEUE.md:124`), *"a row for Phase 9, `E156`"*, and item 25
+of the enforcement arc's disposition (`docs/arcs/enforcement-arc.md:677`,
+`c150aa6`), which sent [[arcs/parts/enforcement-N10]] `:351` here and found no
+row. Each item is settled one way: (a) a row here holds it, (a′) it widens one,
+(b) a new row here, (c) another arc owns it, (d) an author call.
+
+| # | item | source | way | where |
+|---|---|---|---|---|
+| 1 | a row for Phase 9 | FE12; `tools/test/run-tests.sh:431` | b | `A1`, `built` on `E151`, `E152`, `E156`, its phase owed |
+| 2 | `e151_string_stdlib` exits 9 at case 9 | measured this run | b | `A1`; the fixture is the one its phase runs |
+| 3 | `E156`, `E151` and `E152` held no roster row | `records/homing-triage.md:208-209`, `:213` | b | `A1`'s element cell |
+| 4 | `prose-lint`'s switch to the native checks | `N10:351`, item 25 | b | `A2`, `open` |
+| 5 | `prose-lint.sh` reads as reduced and runs no native code | `tools/README.md:23`; `prose-lint.sh:107-116` | b | `A2`; §Adoption corrected |
+| 6 | the switch's clock, 15.2x | `.planning/LANGUAGE-PROFILE-2026-09.md:24` | d | the existing budget call; `P5` lowers it |
+
+**Owed outside this run's write surface.** `records/homing-triage.md:213` cites
+this file at `:207` and `:39`, now `P5`'s heading and §The bet, and the `uniq`
+cell sits at `:55`. `docs/elements/catalog.md:473` and `ledger.md:304` cite
+`run-tests.sh:208` for the Phase 9 notice, now `:431`.
+`tools/test/MIGRATION-NOTES.md:142-144` reads the three fixtures as
+unmigrated. `tools/README.md:23` reads the shell tool as the front end only.
+`prog/prose-lint.prog:56-58` cites `prose-lint.sh:95-102` and `:103-104` for the
+checks, now `:107-114` and `:115-116`, and N10's two spans moved with `96f40ee`.
+`docs/arcs/enforcement-arc.md:677` reads "no row there", and
+[[goals/enforcement]] conditions 4 and 5 and `GAP-13` name neither row.
+[[records/text-tools]] `TT-03` carries the run. **Next**: `A2`'s design.
+`A1` carries built elements and owes their phase, the shape
+`lowering-and-emit/LE17` and `LE22` hold, so it takes no design.
 
 Order is forced by dependency, not preference.
 
