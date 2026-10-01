@@ -20,7 +20,7 @@ updated: 2026-10-01
   substrate lacks is a finding), `E190-E195` is [[arcs/file-types-arc]]'s,
   `E196-E239` the unit lane's, `E240-E259` is shared by three arcs and
   `E260-E263` is [[arcs/text-tools-arc]]'s. Rows here carry arc-local ids
-  `EV1`-`EV12` per [[decisions/decision-work-ids]]. `EV` is free tree-wide.
+  `EV1`-`EV18` per [[decisions/decision-work-ids]]. `EV` is free tree-wide.
 - build-state authority: [[status-ledger]]
 - checklist: [[records/errors-as-values]], opened 2026-10-01 by the revisit
   that set the three principles below. It read *"none yet"* until then.
@@ -205,23 +205,27 @@ to `unminted`: this arc holds no band.
 | `errors-as-values/EV9` | `lib/lowering/tal/erase.chiral:26-31`: six carriers all carrying `(reason Str)`, 38 construction sites, 12 rebuild sites. The **first row inside** the closure, so it is the first to owe the three-generation fixpoint build | adoption | primitive | connect | 1, 2, 4 | open | `unminted` |
 | `errors-as-values/EV10` | `lib/surface/parse.chiral`: `MfR` at `:750` adopts `EV1` with **zero** classification work, being already the target shape, and `StepR`'s `step-err` (15 arms / 79 sites) classifies beside it. 69 rebuild sites, the highest count in the tree. Inside the closure | adoption | primitive | bind | 1, 2, 3 | open | `unminted` |
 | `errors-as-values/EV11` | `lib/surface/surface.chiral:23-25` `PR`/`p-err`: 38 arms over 279 sites, 32 rebuild sites. The largest boundary in the tree and the row that settles whether `EV1`'s error slot needs a constraint. Inside the closure, and **last** | adoption | primitive | bind | 1, 2, 3 | open | `unminted` |
-| `errors-as-values/EV12` | the census becomes a check: a two-arm ok/err sum whose error arm is exactly one `Str` field fails it. Reads 30 today. Registers as a suite phase or as a `ledger-lint` check, and that placement is part of the row | gate | tool | new | 5 | specced | `E201` |
+| `errors-as-values/EV12` | the census becomes a check: a two-arm ok/err sum whose error arm is exactly one `Str` field fails it. Reads 30 today. Registers as a suite phase or as a `ledger-lint` check, and that placement is part of the row. ⚑ *Until 2026-10-01 this cell did not say that the gate's mutants reach a run only when it registers.* `tools/test/shape-census.sh:3` holds its eight mutants out of the suite until the register row *Whether a census gate pins the invariant it gates, or every reading whole* in [[records/author-calls]] is ruled; [[arcs/enforcement-arc]]'s 2026-10-01 disposition item 33 (`N11:313`) sends that run here | gate | tool | new | 5 | specced | `E201` |
 | `errors-as-values/EV13` | a result cannot be dropped: `EV1`'s error arm carries quantity 1, so a result bound and never consumed is refused by `r-usage`; `bind` threads it, and a written discard is the one way to drop an error on purpose | carrier | law | new | 6 | open | `unminted` |
 | `errors-as-values/EV14` | no failure in band: a census of every crossing and primitive whose failure is a value of its success type (`-errno` in an `I64` at `lib/ports/file.port:14`, junk parsed to 0 at `lib/prelude/prelude.chiral:150`), each converted to a declared sum. The census's first reading is owed by this row's design | classification | law | new | 2 | open | `unminted` |
-| `errors-as-values/EV15` | typed refusals reach the writer: def, declare and extern refusals keep their `Reason` past `lib/surface/parse.chiral:580` and `:673` instead of becoming text there and coming back as `r-relayed` at `lib/module/load-batch.chiral:81` ([[bug-classes]], *A typed refusal is flattened on the shipping path*) | classification | law | connect | 3 | open | `unminted` |
+| `errors-as-values/EV15` | typed refusals reach the writer: def, declare and extern refusals keep their `Reason` past `lib/surface/parse.chiral:580` and `:673` instead of becoming text there and coming back as `r-relayed` at `lib/module/load-batch.chiral:81` ([[bug-classes]], *A typed refusal is flattened on the shipping path*). ⚑ *Until 2026-10-01 this cell named def, declare and extern refusals only.* The module-shape fence flattens the same way: `SheetErr` (`lib/module/loader.chiral:280`) is already a declared sum, and `load-batch.chiral:83` renders it through `sh-msg` into `r-relayed (rl-shape)` text. Its value reaches the writer under this row too | classification | law | connect | 3 | open | `unminted` |
 | `errors-as-values/EV16` | an alarm cannot escape a boundary: the effect row at a profile's `main` is discharged by handlers, and an undischarged row is refused. The consumer of [[arcs/enforcement-arc]] row `N25`'s row, with E26's handlers | adoption | law | pair | 6 | open | `unminted` |
+| `errors-as-values/EV17` | emit's gated refusals become a value: `ElfR`'s `(elf-err (msg Str))` (`lib/lowering/compile-emit.chiral:162`) takes a declared error sum whose arms carry their evidence. The three gates that refuse in text: E204's pure-library check at `:351`, E76's chokepoint at `:354`, which flattens `SysR`'s `(sbad (msg Str))` (`lib/lowering/tal/sys-check.chiral:19`), and E76's profile check at `:357`, which builds its crossing and wrap into a sentence. `elf-err` reads 8 arms over 10 sites in the 2026-09-23 census. Beside `EV7`, inside the closure | adoption | primitive | bind | 2, 3 | open | `unminted` |
+| `errors-as-values/EV18` | the termination verdict reaches the writer as a value: `TotalR`'s `(tot-holdout (name Str) (reason Str))` (`lib/typing/totality-check.chiral:131`) carries a declared reason in place of the classifier's `Str` (`lib/typing/totality.chiral:50`), and `compile-front.chiral:372` relays it as a value where it builds `tot-holdout-msg` text today. The `Judg` arm the value names is `checker-core/CK21`'s; this row carries the verdict to it. Inside the closure | adoption | primitive | pair | 2, 3 | open | `unminted` |
 
 ### Coverage
 
-Run 2026-09-23, and it passes on all three limbs.
+Run 2026-09-23, re-run 2026-10-01 with `EV17` and `EV18`, and it passes on all
+three limbs.
 
 **Every requirement is named by at least one row.** 1 by `EV1`, `EV2`, `EV5`,
 `EV7`, `EV8`, `EV9`, `EV10`, `EV11`. 2 by `EV1`, `EV5`, `EV6`, `EV7`, `EV8`,
-`EV9`, `EV10`, `EV11`, `EV14`. 3 by `EV3`, `EV4`, `EV6`, `EV7`, `EV8`, `EV10`,
-`EV11`, `EV15`. 4 by `EV5`, `EV6`, `EV7`, `EV8`, `EV9`. 5 by `EV3` and `EV12`.
-6 by `EV13` and `EV16`, added 2026-10-01 with the requirement.
+`EV9`, `EV10`, `EV11`, `EV14`, `EV17`, `EV18`. 3 by `EV3`, `EV4`, `EV6`, `EV7`,
+`EV8`, `EV10`, `EV11`, `EV15`, `EV17`, `EV18`. 4 by `EV5`, `EV6`, `EV7`, `EV8`,
+`EV9`. 5 by `EV3` and `EV12`. 6 by `EV13` and `EV16`, added 2026-10-01 with the
+requirement.
 
-**Every row names at least one requirement.** All twelve do.
+**Every row names at least one requirement.** All eighteen do.
 
 **Every `origin` is defensible from §3.** `EV1` is `bind` because §3 measures the
 polymorphic carrier existing three times already, at `surface.chiral:23`,
@@ -233,9 +237,35 @@ carriers that differ only in the ok arm, so the work joins two built things. The
 five remaining adoption rows are `bind` because §3 measures the arm set as
 **already present in the source** at each of them, as the literal and
 `str-cat`-prefix construction sites the census recovers, needing a declared
-surface rather than invention. No row is marked `new` over work §3 shows built.
+surface rather than invention. `EV17` is `bind` on the same ground: `elf-err`'s
+arm set is in its own literals at `compile-emit.chiral:351-379`. `EV18` is `pair`
+because `checker-core/CK21` builds the arm its value names. No row is marked
+`new` over work §3 shows built.
 
 ## Resume state
+
+⚑ **2026-10-01: RESCOPE. Four refusals that answer in text get rows, and
+`EV12` and `EV15` widen.** Trigger: queue row FE3, the [[bug-classes]] rows
+naming this arc, the `CK21` seam (`114ca90`) and [[arcs/enforcement-arc]]'s
+disposition item 33 (`c150aa6`). `EV17` and `EV18` open. [[records/errors-as-values]]
+ER-02 carries the run. `EV17` and `EV18` sit in the compiler, so both readings
+of `EV3`'s call (`records/author-calls.md:52`) reach them; the first back-edge
+still orders them after `EV4`.
+
+| item | where | disposition | carried by |
+|---|---|---|---|
+| `SysR` and `elf-err` at `compile-emit.chiral:354`, `:357`; E204's `:351` on the same carrier | FE3; `bug-classes:54` | b | `EV17` |
+| `tot-holdout` as a value | FE3; `bug-classes:134` | b, c | `EV18`; the `Judg` arm is `checker-core/CK21` |
+| the relayed `SheetErr` at `load-batch.chiral:83` | FE3; `bug-classes:56`, `:134` | a′ | `EV15`. Per-dependency fencing is `tool-authority/TA11`; `E161`'s homing has its register row |
+| a failure arm for `str->i64` | FE3; `bug-classes:76` | a | `EV14` |
+| `tck-err`, the floor checker's text verdict | `bug-classes:85`, `:134` | a | `EV7`. The gates are `enforcement/N8`, `N12` |
+| an error result dropped unhandled | `bug-classes:421`, `:439` | a | `EV13` |
+| the `CK21` seam | `checker-core-arc.md:216` | b | `EV18` carries the value; `CK21` the arm |
+| `shape-census.sh`'s mutants reach a run | `enforcement-arc.md:685` | a′, d | `EV12`, held on the census-pin register row; its threshold on `EV3` |
+| the flattening in PRB-104 | `records/lenses/problems.md:1462` | a, c | `EV15`. Def-level names, places and missing arms: [[arcs/diagnostics-arc]], as PRB-104 suggests |
+
+**Next is unchanged.** `EV3` is the author's. `EV1` and `EV12` are specced. The
+next design run is `EV4`, then `EV5`. `EV18` designs beside `CK21`.
 
 ⚑ **2026-10-01: RESCOPE. The arc takes three principles and a sixth
 requirement.** Trigger: the author's direction in session the same day, recorded
