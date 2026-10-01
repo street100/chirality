@@ -37,6 +37,7 @@ per-instance map changes that, and the model below grew from the answer.
 | A11 | *"lets design each individual piece to its own file starting with lock, so we can do key, so we can do stall"* |
 | A12 | *"the idea is no sides have to actually send anything fundamentallly exploitable over wire ever"*. The wire carries only what symmetric keys established in person protect, so nothing sent can be harvested now and broken later |
 | A13 | The crypto layer supplies Shamir and the crypto to the language as primitives, usable for lower-level memory handling too, and the full guarantee is crypto off the device in hardware the person carries. The author, 2026-10-01: *"crypto will be used to supply shamir and crypto to the language as primitives we can also use for memory handling at a lower level and etc.. I do think full guarantee is off device crypto stuff but there's not a good tool to our standards for that yet. things like nitrokeys are a little below a lot of our ideals. We will always need the full foundation though because if im understanding correctly, if i could get a fully open chirality crypto custom "stall" usb with lots of features, we could totally put storage and operations for full memory crypto on that and then there's and entire new layer of guarantee there that wasnt present before?"*. The goal it serves, from the same exchange: *"even if owner of machine running chirality is attacker, someone's stuff is still just as guarded"* |
+| A14 | ⚑ Corrects the session's reading of A13. Encrypt as much as possible from an attacker host at every layer, and guard the factor through a separate pipeline before access. The author, 2026-10-01: *"a goal is still to encrypt as much as we possibly can from an attacker host. Also we need to guard the factor obviously there's no issue with a separate pipeline for access there beforehand. We just need to remember to document that actual interaction processes so we can optimize experience (but we cant sacrifice security)"*. The session had written G1 as holding nothing against X9 |
 
 ## Rejected, and why
 
@@ -82,8 +83,8 @@ with one more stall on it, and the person owns it, so X9 holds nothing there.
 
 | layer | where the person's secrets and operations sit | holds against | does not hold against |
 |---|---|---|---|
-| G1 the host, software | the stall on the shared machine, rung 1 | X1, X8, and X2 without the person's factors | X9 at every point, and anyone reading memory during an open |
-| G2 the host's secure element | rung 2 on the shared machine | X2, X6 for the element's counter | X9, because the element belongs to the machine's owner. It protects the owner's own stall and no one else's |
+| G1 the host, software | the stall on the shared machine, rung 1. Per A14, everything in host memory stays sealed under the language's own crypto primitives except the one operation's plaintext, in the smallest buffer, for the shortest window, on pages never swapped | X1, X8, X2 without the person's factors, and from X9: a memory dump taken before or after an open, swap, crash dumps, cold boot, other processes, and other people's stalls on the machine | X9 instrumenting the stall live at the moment of an open, which sees that one operation's plaintext and keys |
+| G2 the host's secure element | rung 2 on the shared machine | X2, X6 for the element's counter, and everything G1 holds | X9 using the element as a factor, because it belongs to the machine's owner. It counts toward K for the owner's own stall only |
 | G3 a token the person carries | the anchor answers inside the token, which keeps per-bundle freshness | X9 forging or replaying the person's factor | X9 reading what is opened in host memory |
 | G4 a chirality stall device the person carries | storage, the factors, and every seal and open run inside the device. The host sees handles, ciphertext and the results the person releases | X9 at rest, in use, and at replay, for everything that stays on the device | X9 reading whatever plaintext the person releases to the host, and the device's own supply chain and firmware |
 
@@ -93,3 +94,19 @@ with one more stall on it, and the person owns it, so X9 holds nothing there.
 - A monotonic counter, so X6 rolling back the device is refused.
 
 The author's assessment is that no current device meets this. Nitrokey sits a little below these ideals. G1 to G3 are the foundation G4 runs on, and every layer runs the same lock, key and stall.
+
+## The factor pipeline, from A14
+
+A factor reaches the stall through a pipeline of its own, set up before access
+and separate from everything the stall serves. The pipeline's job is that the
+host never holds a factor's input or answer in plaintext any longer, or in any
+more places, than the factor itself forces.
+
+| factor | where its input is entered | what the host can see |
+|---|---|---|
+| token | on the token: its touch, its PIN pad if it has one | the challenge, and the answer sealed for the stall |
+| a G4 stall device | on the device, with its own input and display | the challenge and sealed results |
+| memory password, second password | on the host's keyboard, which is the weakest point at G1 | keystrokes to a live X9. The pipeline holds them sealed from the moment they are read and derives at once |
+
+The interaction processes are documented in `.planning/KEY-STALL-INTERACTION.md`,
+so the experience can be optimized without giving up security.
