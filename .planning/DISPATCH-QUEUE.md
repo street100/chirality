@@ -144,7 +144,7 @@ agent at a time.
 | # | run | serves | waits on |
 |---|---|---|---|
 | R1 | **Done 2026-10-01, `67a92a9`.** edit [[arcs/enforcement-arc]]: `N21`'s requirement cell 6 becomes 1, since `:99` makes the class census condition 1's | [[goals/enforcement]] condition 1 | nothing |
-| R2 | `revisit` `docs/arcs/parts/enforcement-N25.md`: its NEEDS-AUTHOR 1 and 2 are answered by `:539` (a bare `=>` is the top row) and `:538` (a leading `(row ...)` item) | condition 1 | nothing |
+| R2 | **Done 2026-10-01, `962e0c1`, EN-41: both questions ruled as recommended; `N25` reads `draft`, ready for its design audit once the G3 note lands.** `revisit` `docs/arcs/parts/enforcement-N25.md`: its NEEDS-AUTHOR 1 and 2 are answered by `:539` (a bare `=>` is the top row) and `:538` (a leading `(row ...)` item) | condition 1 | nothing |
 | R3 | `revisit` `docs/arcs/parts/checker-core-CK20.md`: its NEEDS-AUTHOR 4 is answered by `:538` (`->1` and `=>1`) | condition 1 | nothing |
 | R4 | `revisit` `docs/arcs/parts/diagnostics-L5.md`: its Q9 is answered by `:97`, a trap at `nb-bslice`, so `L5` unblocks and `E176` builds Shape E | condition 1 | nothing |
 | R5 | **Done 2026-10-01, `6afb288`, DG-03: `diagnostics/L6`, the 87 `str-sub` sites plus 115 unclassified `bslice` calls.** a roster row in [[arcs/diagnostics-arc]] beside `L5` for the audit of the 87 class-C2 guard sites `:97` pulls in | condition 1 | R4 |
