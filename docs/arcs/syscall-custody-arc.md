@@ -8,8 +8,13 @@ updated: 2026-09-14
 
 # Arc: syscall-custody
 
-- goals: [[goals/enforcement]], condition 1: "A capability sits at ENFORCED, or
-  its ledger row says why it does not."
+- goals: [[goals/enforcement]], condition 1: "Every class in [[bug-classes]] and
+  every capability in [[status-ledger]] sits at ENFORCED, or its row says why it
+  does not," through the [[bug-classes]] rows whose `owner` cell names this arc
+  (`:55`, `:397`) and the one that suggests it (`:396`). `SC6` serves `:396`.
+  ⚑ *This line quoted the condition as "A capability sits at ENFORCED, or its
+  ledger row says why it does not." The goal widened it 2026-10-01 under
+  [[decisions/decision-full-enforcement]].*
 - reserved element block: **none**. All five rows carry an element minted long
   before this file, and their arc-local ids per [[decisions/decision-work-ids]]
   spell the letters `SC`, for syscall custody: `syscall-custody/SC1` upward. A
@@ -17,7 +22,8 @@ updated: 2026-09-14
   returns nothing, verified 2026-09-14. The two-letter form follows
   `baseline-alignment`'s `BA` and `tool-authority`'s `TA`.
 - build-state authority: [[status-ledger]]
-- checklist: none. No `records/syscall-custody.md` exists.
+- checklist: [[records/syscall-custody]], prefix `SC`, opened 2026-10-01 by
+  `SC-01`.
 - sibling: [[arcs/enforcement-arc]], same goal, same condition, a different
   surface. That arc owns what the compiler states about its own work, the
   typed-assembly floor, the gate tier and memory safety. This arc owns the
@@ -161,25 +167,29 @@ Six, each with the observation beside it, measured 2026-09-14.
 
 ## Roster
 
-Five rows, one per element, every one minted before this file and homed by no
-roster until now. Ids spell `SC`. **This arc mints nothing and allocates no
-number.**
+Six rows. `SC1` to `SC5` hold one element each, every one minted before this
+file and homed by no roster until 2026-09-14. `SC6`, opened 2026-10-01, is
+`unminted`. Ids spell `SC`. **This arc allocates no number.**
 
 | row | what | group | kind | origin | req | state | element |
 |---|---|---|---|---|---|---|---|
-| `syscall-custody/SC1` | the permitted set becomes an artifact the claim can rest on: rows distinguishable inside the file rather than by a comment `sexp.chiral` drops at the lexer, and a state claim whose cited artifacts resolve. The mechanism is built and runs on every compile (`lib/lowering/compile-emit.chiral:296`), and the residue is the artifact and the record. **Wanted when the row is taken up**: the seven `16` rows at `lib/lowering/tal/target-linux.manifest:30-35` and `:60` carrying the ioctl request as a field, and the six dead-name spans retired. **Blocking condition**: none measured. Nothing external gates this row | G1 | law | bind | 1, 2 | built | `E76` |
+| `syscall-custody/SC1` | the permitted set becomes an artifact the claim can rest on: rows distinguishable inside the file rather than by a comment `sexp.chiral` drops at the lexer, and a state claim whose cited artifacts resolve. The mechanism is built and runs on every compile (`lib/lowering/compile-emit.chiral:353`, inside `emit-elf-m`), and the residue is the artifact and the record. [[bug-classes]] `:55` reads this row's class ENFORCED with J and M short; J is `errors-as-values/EV17` and M is `enforcement/N11`, and neither widens this row. ⚑ *This row cited `compile-emit.chiral:296`, a comment line since 2026-09-30; the call is at `:353`, measured 2026-10-01.* **Wanted when the row is taken up**: the seven `16` rows at `lib/lowering/tal/target-linux.manifest:30-35` and `:60` carrying the ioctl request as a field, and the six dead-name spans retired. **Blocking condition**: none measured. Nothing external gates this row | G1 | law | bind | 1, 2 | built | `E76` |
 | `syscall-custody/SC2` | the `ti-sys` immediate carried in a refinement, so a profile says which syscalls one component reaches as a subtyping fact. The two halves are built and unjoined: the refinement decision procedure at `lib/typing/refine.chiral:13-18` is inside the compiler blob, and the `subtype` relation at `lib/typing/kernel.chiral:807` is IMPLEMENTED and unapplied to grant narrowing (`docs/banks/capability.md:193-201`). The grain below H8, which stops at the program. **Blocking condition**: `SC5`, because a finer grain over a declaration nobody writes buys nothing. ⚑ **The track call this row also waited on cleared 2026-09-15**: `E78` reads `SH` at `docs/elements/catalog.md:299` and `docs/elements/ledger.md:107` | G2 | law | connect | 3 | open | `E78` |
 | `syscall-custody/SC3` | a seccomp-bpf default-deny filter derived from the permitted set and installed at process start, so the kernel refuses what a native-codegen bug might issue through a non-chirality path. Nothing exists: one comment at `tools/test/linear-mint.sh:28` is the whole tree. Vanishes at rung 2. **Blocking condition**: `SC2`, which decides what "the permitted set" names. ⚑ **The track call this row also waited on cleared 2026-09-15**: `E77` reads `SH` at `docs/elements/catalog.md:298` and `docs/elements/ledger.md:197`, and the ruling settled the adversary question with it | G3 | primitive | new | 4 | open | `E77` |
 | `syscall-custody/SC4` | who may widen the permitted set, recorded where the set is read. E76's landing made `lib/lowering/tal/target-linux.manifest` load-bearing, so controlling it controls what can be built, and nothing records authorship or authority. The ledger's own four candidates are signed rows, a separate grant artifact, auth-to-widen as a profile the compiler checks, and attestation-at-staging per `decision-deployment-custody`. Must not reinvent the four grant operations at `docs/banks/capability.md:193-246`. **Blocking condition**: `SC1`, because every candidate keys on an artifact identity and FD-27 measured that identity as unstable | G4 | decision | new | 5 | open | `E162` |
 | `syscall-custody/SC5` | the governed path made the cheap one: a default profile, inference from the crossings a program already reaches, a dev relaxation, or generated scaffolding. `manifest-offender` (`lib/lowering/compile-emit.chiral:260`) already computes the set a program calls, which is the input an inference would need. Six declarations exist, all under `prog/demo/`, and no shipping path reaches one. **Blocking condition**: none measured. `decision-profiles` default-flipping is the shape and the choice among the four is the row | G5 | decision | connect | 6 | open | `E164` |
+| `syscall-custody/SC6` | a program naming a crossing outside its profile's port set refused by the checker as a judgment, before lowering. [[bug-classes]] `:396`, obligation P3.a, "The port-check is the type-check" (`PRINCIPLES.md:84-85`). Today H8 refuses it in emit: `manifest-offender` over the object program's reified fns (`lib/lowering/compile-emit.chiral:356`), as `elf-err` text. Measured 2026-10-01: `bin/chirality check` on a `(profile Muted (ports put) ...)` program that calls `print` exits 1 with "E76 profile REFUSED emit", because `check` compiles and discards (`bin/chirality:173`). The kernel admits the program and the refusal arrives from the emit pass, so a check-only entry such as `lowering-and-emit/LE33`'s would not see it. The pieces are built: the checked `Sig` carries the profiles (`lib/typing/kernel.chiral:245`, read at `lib/lowering/compile-front.chiral:353`) and the loader derives each module's bound crossings (`crossings-of`, `lib/module/loader.chiral:219`). **Wanted**: the refusal at check time over the crossings a program reaches, the fold of each `Sheet`'s `crossings` across imports (sense (b) at `lib/typing/kernel.chiral:166`), its reason a value in a closed sum the way `cat-fenced` returns a `SheetErr`. H8 stays as the object-program floor beneath it, since closure conversion and linking move what the emitted code calls. **Design question**: whether sense (b) at check time and sense (c) at emit can disagree on one program, and which of the two a profile's port set names. **Seam**: `tool-authority/TA12` may place its declaration check as a load-time refusal beside `cat-fenced` (`lib/module/loader.chiral:295`), the site this row's check would share; `tool-authority/TA15` decides whether the prelude's externs are crossings, which decides what this row's port set counts. This row takes neither rule. J for H8's text stays `errors-as-values/EV17`'s. **Blocking condition**: none measured | G2 | law | connect | 3 | open | `unminted` |
 
 ### Coverage
 
-Run 2026-09-14 against the table above.
+Run 2026-09-14 against the table above, and re-run 2026-10-01 when `SC6`
+opened.
 
-- **Every requirement is served.** 1 and 2 by `SC1`, 3 by `SC2`, 4 by `SC3`, 5
-  by `SC4`, 6 by `SC5`. No requirement is unscheduled.
-- **Every row serves a requirement.** All five name at least one. No row is out
+- **Every requirement is served.** 1 and 2 by `SC1`, 3 by `SC2` and `SC6`, 4 by
+  `SC3`, 5 by `SC4`, 6 by `SC5`. No requirement is unscheduled. Requirement 3
+  observes the per-component grain only, and `SC6` serves its program grain at
+  check time; the requirement's text is owed that half.
+- **Every row serves a requirement.** All six name at least one. No row is out
   of scope.
 - **`SC1` is `built` and the two requirements it serves are unmet, which is the
   arc's premise rather than a contradiction.** `docs/elements/ledger.md:196`
@@ -204,6 +214,10 @@ Run 2026-09-14 against the table above.
     performed at `lib/lowering/compile-emit.chiral:259` and the profile form is
     already in the grammar at `lib/surface/parse.chiral:851`. What is missing is
     the join that makes the declaration free.
+  - `SC6` is `connect` because the profiles ride the checked `Sig`
+    (`lib/typing/kernel.chiral:245`) and the loader already derives each
+    module's bound crossings (`lib/module/loader.chiral:219`). What is missing is
+    the comparison between them at check time.
 
 ## What this arc does not take
 
@@ -239,6 +253,40 @@ Run 2026-09-14 against the table above.
   row buys and this run edits neither file.
 
 ## Resume state
+
+⚑ **2026-10-01: RESCOPE. The full-enforcement cascade folds in: `SC6` opens for
+the port-check at check time, `SC1`'s call-site citation moves to `:353`, and
+the goal line quotes [[goals/enforcement]] condition 1 as the goal now reads
+it.** Trigger: queue row FE6, its syscall-custody half
+(`.planning/DISPATCH-QUEUE.md:118`); the [[bug-classes]] rows naming this arc
+(`:55`, `:396`, `:397`); the handoff in [[arcs/tool-authority-arc]]'s
+2026-10-01 resume entry (`056b993`). Each item is settled one way: (a) a row
+here holds it, (a′) it widens one, (b) a new row here, (c) another arc or stage
+owns it, (d) an author call.
+
+| # | item | source | way | where |
+|---|---|---|---|---|
+| 1 | the port-check at check time, requirement 3 | FE6 | b | `SC6` |
+| 2 | a crossing outside the port set passes the check | `bug-classes:396` | b | `SC6`. `bin/chirality check` exits 1 on the case, since it compiles and discards; the kernel admits it and H8 refuses in emit |
+| 3 | a syscall the program never declared, cells R to G | `bug-classes:55` | a | `SC1`, ENFORCED; its call site corrected to `compile-emit.chiral:353` |
+| 4 | the same class, cell J | `bug-classes:55` | c | `errors-as-values/EV17`, the `elf-err` sum |
+| 5 | the same class, cell M | `bug-classes:55` | c | `enforcement/N11` |
+| 6 | a syscall issued by a non-chirality path | `bug-classes:397` | a | `SC3` the filter, `SC4` the widener |
+| 7 | `TA12` may refuse at load beside `cat-fenced` | `056b993` | c | `tool-authority/TA12`; the shared site named in `SC6` |
+| 8 | which externs count as crossings | `056b993`, `TA15` | c | `tool-authority/TA15`; what `SC6`'s port set counts follows it |
+
+**Owed outside this run's write surface.** Requirement 3 reads the
+per-component grain only and is owed `SC6`'s program grain at check time. The
+header's element-block line reads "All five rows carry an element", and `SC6`
+carries none. §What the tree already holds cites `compile-emit.chiral:296` and
+`:299` for the calls now at `:353` and `:356`. [[bug-classes]] `:396` reads
+`unrostered` and `SC6` holds it; its "passes the check" holds at the kernel and
+reads wrong against the CLI's `check`. [[arcs/tool-authority-arc]]'s item 9
+cites `:395` for the row now at `:396`. The frontmatter's `related:` names
+neither [[bug-classes]] nor [[decisions/decision-full-enforcement]].
+[[records/syscall-custody]] SC-01 carries the run. **Next**: `element-design` on
+`SC6`, which nothing blocks and which holds the one `unrostered` class this arc
+was suggested for.
 
 Opened 2026-09-14 against [[goals/enforcement]] condition 1, on the author's
 approval of the `syscall-custody` proposal in [[records/homing-triage]]. Five
