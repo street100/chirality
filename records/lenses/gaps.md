@@ -74,16 +74,16 @@ One row per entry. The schema, the states and the two axes are in `README.md`.
 
 ### GAP-06 independent-judgment-arc requirement 4 has no roster row
 
-- state:    open
+- state:    scheduled
 - author:   unreviewed
 - note:     none
 - level:    arc
 - about:    independent-judgment/req4
 - claim:    docs/arcs/independent-judgment-arc.md REQUIREMENTS 4: "`status-ledger` stops saying every rung is enforcement against error."
-- measured: converting the arc to the 8-column roster on 2026-09-05 showed requirement 4 served by none of J1 to J5. It is a correction to docs/definitions/status-ledger.md rather than an element, so whether it takes a row is an author call.
+- measured: converting the arc to the 8-column roster on 2026-09-05 showed requirement 4 served by none of J1 to J5. It is a correction to docs/definitions/status-ledger.md rather than an element, so whether it takes a row is an author call. ⚑ 2026-10-01: `independent-judgment/J8` (`fc6375e`) serves requirement 4: the ledger tells enforcement against error from enforcement against an adversary.
 - evidence: docs/arcs/independent-judgment-arc.md
-- checked:  2026-09-05
-- owner:    none
+- checked:  2026-10-01
+- owner:    `independent-judgment/J8`
 - from:     none
 
 ### GAP-07 module-split-arc requirement 3 has no roster row
