@@ -126,6 +126,18 @@ spike crosses inward at L5.
 
 ## Resume state
 
+**2026-10-01, revisit against queue FE12 and coverage-map U1: HOLDS,
+[[records/unit-lane]] UL-01.** Phases 29 and 30, the gates E196 and E197
+landed, read `CC` at `tools/test/encoding.sh:77-78` and
+`tools/test/recording.sh:109-110`. Every other phase reads `CHIRALITY_COMPILE`,
+and `tools/test/run-tests.sh:45-46` exports nothing, so under a candidate both
+phases grade `bin/chirality-bin`. What the two phases assert about `Encoding`
+and `RecordRequest` holds, and so do the pass counts below, each taken on the
+binary the tree carried then. **U1 is (c): [[arcs/baseline-alignment-arc]]
+`AL1`, requirement 1.** Which binary a phase runs is the harness's honesty
+class, and none of this arc's five requirements reaches it, so the roster
+stays at 43 rows.
+
 **E197 is built** (2026-09-05), so `unit-lane/N10` and `unit-lane/N43` are
 closed. Three new files, none under `lib/`: `prog/unit/recording.chiral`,
 `prog/e197-recording-sweep.prog` and `tools/test/recording.sh`, which reads
