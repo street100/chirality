@@ -1442,7 +1442,7 @@
 - measured: **2026-10-01, four one-line probes through `bin/chirality run`, all over `(import "prelude/prelude")`.** A comment holding U+202E and U+2066 compiles and runs (exit 3). A string literal holding U+202E compiles and runs (exit 7). A def named with a Cyrillic U+0430 in place of a Latin a, `(def vаl (-> I64 I64) (lam (x) x))`, compiles, runs and is called under that name (exit 4), so two definitions can read identically and be distinct. A zero-width space glued to `+` is refused as `unknown name +` followed by the invisible character, so the refusal names a symbol the reader sees as defined.
 - evidence: re-runnable: the four programs above, each one def `compile-main` of type `(=> I64 I64)`. `lib/surface/sexp.chiral` holds no check on non-ASCII bytes outside strings (`grep -n 'utf\|ascii' lib/surface/sexp.chiral` returns nothing).
 - checked:  2026-10-01
-- owner:    none. Suggested [[arcs/surface-syntax-arc]], whose G2 is the reader.
+- owner:    `surface-syntax/SY8`, blocked on the typed-text call (`13c83be`).
 - from:     none
 
 ### PRB-103 a reader error names a position in the resolved blob instead of the file the writer wrote
@@ -1456,7 +1456,7 @@
 - measured: **2026-10-01: a three-line file missing one close paren reports `load: parse: unclosed ( at 591:48 depth=1`, and with one paren too many `unexpected ) at 591:49 depth=0`.** The file has three lines. Line 591 is a line of the blob the resolver builds from the file and its imports, so the writer is pointed at text they never opened.
 - evidence: re-runnable: `(import "prelude/prelude")`, `(import "ports/ports")`, `(def compile-main (=> I64 I64) (lam (n) (+ n 1))` through `bin/chirality run`.
 - checked:  2026-10-01
-- owner:    none. Suggested [[arcs/diagnostics-arc]].
+- owner:    `surface-syntax/SY10`, the exact offset in the writer's file on every node (`13c83be`).
 - from:     none
 
 ### PRB-104 the shipping refusals name neither the definition, the place, nor what was expected
@@ -1470,7 +1470,7 @@
 - measured: **2026-10-01, probes through `bin/chirality run`.** `(+ n "five")` prints `load: type mismatch`, with neither type. A two-argument function called with one argument prints the same `type mismatch`. A case over a three-constructor sum missing `blue` prints `non-exhaustive case`, naming neither the function nor `blue`. `(pos -3)` against `(refine I64 (> 0))` prints `cannot prove refinement`. A linear socket left unconsumed and a linear socket closed twice both print `field binder usage mismatch`, so a leak and a double use read the same. `put` without `(import "ports/ports")` prints `unknown name put` with no hint of where it lives. None of the eight carries a line. The one actionable refusal is E171's `effectful application at a pure seat (use => not ->)`.
 - evidence: re-runnable: one-line programs of the shapes above. The flattening that removes the structure is at `lib/surface/parse.chiral:580` and `:673` ([[bug-classes]], *A typed refusal is flattened on the shipping path*).
 - checked:  2026-10-01
-- owner:    `errors-as-values/EV15` for the flattening. The missing names, positions and missing arms have no row; suggested [[arcs/diagnostics-arc]].
+- owner:    `surface-syntax/SY11` for the reader's refusals (`13c83be`); `errors-as-values/EV15` for the flattening. The def-level names, places and missing arms have no row; suggested [[arcs/diagnostics-arc]].
 - from:     none
 
 ### PRB-105 `do` binds every `<-` linearly and requires every plain step to return Unit, and its refusals name constructs the writer never wrote
@@ -1498,7 +1498,7 @@
 - measured: **2026-10-01.** `(def f (-> (refine I64 (= 0)) I64) (lam (x) x))` checks with the call `(f 5)` and refuses `(f 0)` as `cannot prove refinement`, the reverse of what the type reads as. `op->symop` at `lib/module/loader.chiral:21-25` ends in `(s-ne)` as its fallthrough arm. Found by the form inventory's probes and re-run by hand.
 - evidence: re-runnable: the program above over `prelude/prelude`. `lib/module/loader.chiral:21-25`, `lib/surface/parse.chiral:385-410`.
 - checked:  2026-10-01
-- owner:    none. Suggested [[arcs/checker-core-arc]], with the operator slot as a closed set the parser refuses outside of, per `.planning/FORM-INVENTORY.md`.
+- owner:    `checker-core/CK27` (`114ca90`).
 - from:     none
 
 ### PRB-107 a `declare` and a later full `def` with a different type both load, and the program crashes where a call was checked against the declared type
@@ -1512,7 +1512,7 @@
 - measured: **2026-10-01.** The program `(declare f (-> I64 I64))`, `(def g (=> I64 I64) (lam (n) (f 7)))`, `(def f (-> Str Str) (lam (x) (str-cat x "!")))`, `(def compile-main (=> I64 I64) (lam (n) (g 0)))` over `prelude/prelude` and `ports/ports` passes `bin/chirality check` and exits 139 under `bin/chirality run`. `handle-def4` at `lib/surface/parse.chiral:568-583` loads the four-item form through `load-def` with the type it was given; the two-item completion `handle-finish` at `:589-598` is the path that reads the declared type.
 - evidence: re-runnable: the program above. `lib/surface/parse.chiral:568-598`.
 - checked:  2026-10-01
-- owner:    none. Suggested [[arcs/checker-core-arc]]: an accepted program that crashes is the class the checker exists to refuse.
+- owner:    `checker-core/CK28` (`114ca90`).
 - from:     none
 
 ### PRB-108 an integer literal past the `I64` range wraps silently, under a comment saying the range was validated
@@ -1526,7 +1526,7 @@
 - measured: **2026-10-01.** A program printing `(i64->str 99999999999999999999999)` prints `200376420520689663`. Nothing refuses the literal.
 - evidence: re-runnable: the program above over `prelude/prelude` and `ports/ports`. `lib/surface/sexp.chiral:117-133`.
 - checked:  2026-10-01
-- owner:    none. Suggested [[arcs/surface-syntax-arc]]: refuse rather than repair, per FD-66 and FD-70.
+- owner:    `surface-syntax/SY6` (`13c83be`).
 - from:     none
 
 ### PRB-109 the reader's nesting guard `MAX-DEPTH` is read by nothing, and a deeply nested file kills the compiler by memory exhaustion
@@ -1540,5 +1540,5 @@
 - measured: **2026-10-01.** `(def compile-main (-> I64 I64) (lam (x) (+ 1 (+ 1 ... 0))))` nested n deep, over `prelude/prelude` and `ports/ports`, under `bin/chirality run`: n = 250, 1,000, 2,000, 3,000 compile and run. n = 5,000 and n = 100,000 end `chirality compile: failed (exit 137)`; `dmesg` records `Out of memory: Killed process (chirality-bin)` at about 3.6 GB anon RSS. Which pass holds the memory is unmeasured.
 - evidence: re-runnable: the program above at n = 250 and n = 5,000. `grep -n MAX-DEPTH -r lib` returns `:44` alone.
 - checked:  2026-10-01
-- owner:    none. Suggested [[arcs/surface-syntax-arc]] through SR6: the class *a reader exhausted by nesting or size* at `docs/definitions/bug-classes.md:435` names this site.
+- owner:    `checker-core/CK3` (`E102`) for the depth check; `surface-syntax/SY7` for the other bounds (`13c83be`).
 - from:     none
