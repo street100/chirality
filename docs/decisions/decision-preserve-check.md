@@ -1,7 +1,7 @@
 ---
 node: decision-preserve-check
 layer: decision
-related: [decision-self-verification-hierarchy, decision-erased-word-level, arc-enforcement, records-findings, certificate-discipline, index]
+related: [decision-self-verification, decision-erased-word-level, arcs/enforcement-arc, records/findings, certificate-discipline, index]
 status: settled
 updated: 2026-09-09
 ---
@@ -78,7 +78,7 @@ it does not prove outright.
 warns that N copies buy integrity only if the writers are independent rather than
 the copies. `lib/evidence/interp.chiral` evaluates `Core`; `lib/lowering/tal/eval.chiral`
 evaluates the tal IR. Two languages, two implementations. That is the criterion
-[[decision-self-verification-hierarchy]] §0 sets when it rules out a second
+[[decision-self-verification]] §0 sets when it rules out a second
 emitter over one rule set as a second formulation.
 
 ## What this settles, and what it does not

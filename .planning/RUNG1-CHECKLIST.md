@@ -242,7 +242,11 @@ programs and deletes the directory.
 | `tools/paren-audit/paren-audit.py` | 154 |
 | `docs/examples/refs/*.py` | 502 |
 | `.planning/capture-fixtures/*.py` | 12 |
-| **total** | **6,048** |
+| `.planning/build-display-review.py` | 263 |
+| `.planning/gen-intheworks-v2.py` | 253 |
+| **total** | **6,564** |
+
+⚑ *2026-10-01: the two `.planning/` scripts added by check O. Both are session authoring harness: one renders the display review sheet (`a86ec9b`), the other generates the in-the-works definitions and canvas (`2faa028`). Nothing chirality is built from, verified by or runs on reads either.*
 
 **GONE — not carried by the migration, by decision**
 

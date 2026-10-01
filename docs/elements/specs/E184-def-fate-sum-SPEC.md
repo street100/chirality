@@ -205,7 +205,7 @@ different spelling, and that is what the author's row is being asked about.
 ### The build baseline, measured 2026-09-11 at `95e52e3`
 
 `chirality_blob_file "lib:prog" prog/compiler.prog` assembles **841,089 bytes** in
-1.3 s. `bin/chirality-bin` is **1,220,984 bytes** and compiling that blob produces
+1.3 s. `bin/chirality-bin` was **1,220,984 bytes** on 2026-09-11 and compiling that blob produces
 `P1` at 1,220,984 bytes; `P1` compiling the same blob produces `P2`; `cmp P1 P2`
 is identical and `cmp P1 bin/chirality-bin` is identical. **The Step-0
 precondition passes on an unmodified tree**, so a mismatch after any step below is

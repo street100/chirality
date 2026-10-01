@@ -2,7 +2,7 @@
 node: frontier
 layer: generated
 tier: orientation
-updated: 2026-09-06
+updated: 2026-10-01
 ---
 
 # Design frontier — where things stand
@@ -14,13 +14,22 @@ updated: 2026-09-06
 > ledger-lint check I flags it stale when a source moved. Statuses are
 > GRADIENTS (resolved in direction / shaped / open), not done/not-done.
 
-<!-- FRONTIER-SOURCES-SHA256: 8bf53c5945a15f33ef704223ea173f43784653540317bb3a207fd723ff11451e -->
-<!-- sources: 165 files -->
+<!-- FRONTIER-SOURCES-SHA256: 07de54c2650d2ef81b2a8a28c04980b0555afb7430fed751fe9f64577b03d253 -->
+<!-- sources: 180 files -->
 
 ## Decided recently
 
 ### Settled decision notes (docs/decision-*.md, newest first)
 
+- 2026-10-01 · decision-full-enforcement [DECIDED] — Decision: enforcement claims what the principles oblige
+- 2026-09-29 · decision-floor-check-per-compile [draft] — Decision: the floor checker runs on every compile, as its own process outside the compiler closure
+- 2026-09-17 · decision-scope [DECIDED] — Decision: the current track is self-hosting only
+- 2026-09-10 · decision-primitive-with-consumer [DECIDED] — Decision: a gap is scheduled as a primitive and its consumer, together
+- 2026-09-10 · decision-def-partition [settled] — Decision: what a definition's fate is, and who owns the partition
+- 2026-09-09 · decision-tool-capability [DECIDED] — Decision: a tool is represented through the name-to-descriptor boundary
+- 2026-09-09 · decision-preserve-check [settled] — Decision: a preserve-check is two rungs, and the line between them is what a type claim carries
+- 2026-09-09 · decision-part-layout [DECIDED] — Decision: five parts under `prog/`, named and placed
+- 2026-09-09 · decision-orchestration-boundary [DECIDED] — Decision: `prog/prapanca/` holds the orchestration interface, and a consumer is its own prog
 - 2026-09-06 · decision-lane-split [DECIDED] — Decision: two lanes, and what enforces the seam
 - 2026-09-05 · decision-four-lenses [settled] — Decision: four lenses, each enumerated, each carrying an author marker
 - 2026-09-05 · decision-design-before-mint [settled] — Decision: minting is the graduation, and design happens before it
@@ -32,7 +41,6 @@ updated: 2026-09-06
 - 2026-09-03 · decision-b-in-type [settled] — Decision: B lives in the type, not the packaging
 - 2026-09-01 · decision-work-ids [settled] — Decision: an arc names its work before the work has a number
 - 2026-09-01 · decision-self-verification-hierarchy [draft] — Decision: self-verification is a hierarchy, and the residue is named
-- 2026-09-01 · decision-scope [DECIDED] — Decision: the current track is self-hosting only
 - 2026-09-01 · decision-backend [settled] — Decision: own typed backend, no compile to C
 - 2026-09-01 · decision-ai-tier [settled] — Decision: the agent tier is tracked, and it is distinct from the human tier
 - 2026-08-31 · decision-license [decided] — Decision: AGPL-3.0-or-later, with a runtime exception
@@ -116,11 +124,11 @@ updated: 2026-09-06
 
 ### Last commits touching the frontier sources
 
-- 2026-09-06 3e19dba — the last five author calls close: overlap, a stale row, and two directives
-- 2026-09-06 f533365 — bands may overlap and are advisory: ruled 2026-09-06
-- 2026-09-05 e7770c0 — the four lenses, seeded from the tree, with a gate and a generated overview
-- 2026-09-05 8c202f8 — decision: four lenses, each enumerated, each carrying an author marker
-- 2026-09-05 011dfa1 — decision: minting is the graduation, and design happens before it
-- 2026-09-05 2004fc6 — pack.py wrote the INDEX SPEC link one directory too shallow
-- 2026-09-05 a2130c5 — E197 is built: RecordRequest, its pricing law, and a gate with six mutants
-- 2026-09-05 69874b1 — E197 SPEC audit: the four probes, the twenty golden lines and all six mutants reproduce
+- 2026-10-01 2182b1a — goals/enforcement: the claim widened to every obligation the principles imply
+- 2026-10-01 4f2f1f7 — decisions: full enforcement, the goal claims what the principles oblige
+- 2026-09-30 9a9b047 — line citations repointed after today's compiler builds
+- 2026-09-30 d9eb46c — E204 SPEC audit: PASS, marked audited
+- 2026-09-30 eb731c6 — E204 SPEC: extern honesty at load and emit, phase 37
+- 2026-09-30 12a7637 — E171 SPEC audit: PASS, five corrections, marked audited
+- 2026-09-30 266e3ca — E171 SPEC: the membrane at the call seam, phase 36
+- 2026-09-29 9401b41 — fifteen stale handoffs archived, their live items carried into the current one

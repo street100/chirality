@@ -1,7 +1,7 @@
 ---
 node: decision-def-partition
 layer: decision
-related: [decision-preserve-check, decision-erased-word-level, decision-design-before-mint, arc-enforcement, records-findings, banks/erasure, status-ledger, index]
+related: [decision-preserve-check, decision-erased-word-level, decision-design-before-mint, arcs/enforcement-arc, records/findings, banks/erasure, status-ledger, index]
 status: settled
 updated: 2026-09-10
 ---
