@@ -5,8 +5,8 @@ title: the captured quantity of a closure
 kind: law
 origin: new
 req: 3, 1
-status: blocked
-updated: 2026-09-30
+status: draft
+updated: 2026-10-01
 ---
 
 # checker-core/CK20: the captured quantity of a closure
@@ -207,10 +207,19 @@ of the arrow and each refuses its own case without the other.
 | 1 | Is the mark keyed to the captured value's kind, or to any `1` binder it captures? | RESOLVED: the kind | `lib/typing/kernel.chiral:321`: "linearity is a property of the type"; E159's rule reads `is-linear` (`:360-361`). A `1` binder over `I64` stays an audit and makes no closure linear |
 | 2 | Exactly once, or at most once? | RESOLVED: exactly once | `strip-binder` audits by `qfits` against `q1` (`lib/typing/kernel.chiral:633-637`); a dropped closure drops the handle it holds |
 | 3 | Subsumption from unmarked to marked, or equality? | RESOLVED: equality, eta as the coercion | the seat and the binder quantity are compared by equality (`lib/surface/syntax.chiral:11`, `lib/typing/kernel.chiral:714-715`) |
-| 4 | The surface spelling of a marked arrow | **NEEDS-AUTHOR** | below |
+| 4 | The surface spelling of a marked arrow | ⚑ **RULED 2026-10-01: (a), `->1` and `=>1`** | `records/author-calls.md:538`, `ruled` with `enforcement/N25`'s row. The author's words: *"(a) ->1 and =>1"*. Below |
 | 5 | The mint rule of E159 for a def returning a linear closure | RESOLVED: unchanged | a closure is built from values already in the linear context; nothing crosses. `ty-result` walks past every arrow (`lib/typing/kernel.chiral:338`) and stays as it is |
 
-### NEEDS-AUTHOR 4: how a linear arrow is written
+### Ruled 4: how a linear arrow is written
+
+⚑ **RULED 2026-10-01 by the author, option (a), as recommended:** *"(a) ->1
+and =>1"* (`records/author-calls.md:538`). A marked arrow takes the head `->1`
+or `=>1`: the quantity on the arrow head as `(1 b T)` writes it on a binder,
+and the seat stays on the head where it is. The same row rules
+`enforcement/N25`'s row as *"(a) Leading (row ...) item"*, so a linear
+effectful arrow with a row reads `(=>1 (row put) (1 h Fd) I64)`: the quantity
+on the head, the row first among the items. This section was NEEDS-AUTHOR 4 and
+kept the frontmatter at `blocked`; the question as put to the author follows.
 
 **In plain words.** Rules 3's derivation covers every curried spine, which is
 every site the tree has (P2 and P3, 0 of 274). A written mark is needed only
@@ -229,7 +238,7 @@ so the numeral-prefix form collides with it and the options below leave it out.
 arrow the way it is written on a binder; (b) the lollipop heads `-o` and `=o`;
 (c) a wrapper `(once T)` legal only around an arrow.
 
-**Recommendation:** (a). It spells the field it sets, reuses the numeral the
+**Recommendation, taken:** (a). It spells the field it sets, reuses the numeral the
 binder already uses, and leaves the seat on the head where it is.
 
 ## 6. The mint packet
@@ -260,4 +269,4 @@ binder already uses, and leaves the seat on the head where it is.
 | a pinned source for the containment rule | §5's soundness names Walker, Alms and System F°, and no pin in the tree carries any of them | a `research` run, an `FD` row |
 | E39's one-shot continuation typed with a marked arrow | `docs/examples/E39-effect-row.md:157-159` passes a capture of `s2` to `handle-div`; under this row that parameter must be a linear arrow or the lam is refused | `E39`'s design, homed on the enforcement arc |
 | the capability bank's shard B.3 sentence | "A held port cannot be *copied* into two authorities" (`docs/banks/capability.md:150`) is false through a returned closure until this row builds | a `doc-audit` of [[banks/capability]] |
-| the author-call row for NEEDS-AUTHOR 4 | the rule that a NEEDS-AUTHOR earns a row | [[records/author-calls]], opened by the orchestrator |
+| the author-call row for NEEDS-AUTHOR 4 | the rule that a NEEDS-AUTHOR earns a row | ⚑ held: registered and ruled 2026-10-01 at `records/author-calls.md:538` |
