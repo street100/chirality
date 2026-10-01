@@ -58,30 +58,30 @@
 
 ### UNS-05 E38 is unbuilt and no arc names it
 
-- state:    open
-- author:   unreviewed
-- note:     none
+- state:    ruled
+- author:   ruled 2026-09-10
+- note:     "like they arent listed in any arcs? yes we need to home them if that is the case" (2026-09-10)
 - level:    element
 - about:    E38
 - claim:    docs/goals/README.md states "An element belongs to at least one arc." E38 is minted and carries ledger state `design`.
-- measured: no file in docs/arcs/ names E38. Title: Graded cost / coeffect semiring (the load-bearing decision)
-- evidence: docs/elements/catalog.md:165, docs/elements/ledger.md:113
-- checked:  2026-09-05
-- owner:    none
+- measured: no file in docs/arcs/ names E38. Title: Graded cost / coeffect semiring (the load-bearing decision) ⚑ RULED 2026-10-01 under the author's homing call of 2026-09-10: E38 now holds a named roster row, `enforcement/N30` (EN-39), so the claim above is satisfied.
+- evidence: docs/elements/catalog.md:165, docs/elements/ledger.md:113, docs/arcs/enforcement-arc.md:574
+- checked:  2026-10-01
+- owner:    `enforcement/N30`
 - from:     none
 
 ### UNS-06 E39 is unbuilt and no arc names it
 
-- state:    open
-- author:   unreviewed
-- note:     none
+- state:    ruled
+- author:   ruled 2026-09-10
+- note:     "like they arent listed in any arcs? yes we need to home them if that is the case" (2026-09-10)
 - level:    element
 - about:    E39
 - claim:    docs/goals/README.md states "An element belongs to at least one arc." E39 is minted and carries ledger state `design`.
-- measured: no file in docs/arcs/ names E39. Title: Effect algebra / typed rows (alarms, counter-effects)
-- evidence: docs/elements/catalog.md:166, docs/elements/ledger.md:114
-- checked:  2026-09-05
-- owner:    none
+- measured: no file in docs/arcs/ names E39. Title: Effect algebra / typed rows (alarms, counter-effects) ⚑ RULED 2026-10-01 under the author's homing call of 2026-09-10: E39 now holds a named roster row, `enforcement/N25` (EN-37), so the claim above is satisfied.
+- evidence: docs/elements/catalog.md:166, docs/elements/ledger.md:114, docs/arcs/enforcement-arc.md:569
+- checked:  2026-10-01
+- owner:    `enforcement/N25`
 - from:     none
 
 ### UNS-07 E41 is unbuilt and no arc names it
@@ -156,16 +156,16 @@
 
 ### UNS-12 E47 is unbuilt and no arc names it
 
-- state:    open
-- author:   unreviewed
-- note:     none
+- state:    ruled
+- author:   ruled 2026-09-10
+- note:     "like they arent listed in any arcs? yes we need to home them if that is the case" (2026-09-10)
 - level:    element
 - about:    E47
 - claim:    docs/goals/README.md states "An element belongs to at least one arc." E47 is minted and carries ledger state `design`.
-- measured: no file in docs/arcs/ names E47. Title: Sized types (termination promotion)
-- evidence: docs/elements/catalog.md:174, docs/elements/ledger.md:103
-- checked:  2026-09-05
-- owner:    none
+- measured: no file in docs/arcs/ names E47. Title: Sized types (termination promotion) ⚑ RULED 2026-10-01 under the author's homing call of 2026-09-10: E47 now holds a named roster row, `checker-core/CK22` (`114ca90`), so the claim above is satisfied.
+- evidence: docs/elements/catalog.md:174, docs/elements/ledger.md:103, docs/arcs/checker-core-arc.md:217
+- checked:  2026-10-01
+- owner:    `checker-core/CK22`
 - from:     none
 
 ### UNS-13 E48 is unbuilt and no arc names it
@@ -726,4 +726,18 @@
 - evidence: `docs/definitions/verification-coverage.md`, `docs/definitions/testing-floors.md`, `docs/goals/enforcement.md`
 - checked:  2026-10-01
 - owner:    none
+- from:     none
+
+### UNS-53 E52 is named by three arcs and held by no roster row
+
+- state:    open
+- author:   unreviewed
+- note:     none
+- level:    element
+- about:    E52
+- claim:    docs/goals/README.md states "An element belongs to at least one arc." E52 is minted, carries ledger state `design`, and was sorted `OT` by the author on 2026-09-15.
+- measured: 2026-10-01. `checker-core-arc.md:350`, `:353`, `:394`, `orchestration-engine-arc.md:270` and `ownership-and-trust-arc.md` name E52 in prose; no roster table carries it. Queue FE8 owes the row in [[arcs/ownership-and-trust-arc]], planning only under [[decisions/decision-scope]]. Title: Kernel-core certificate split.
+- evidence: docs/elements/catalog.md:194, docs/elements/ledger.md:241, :589
+- checked:  2026-10-01
+- owner:    none. Suggested [[arcs/ownership-and-trust-arc]] through queue FE8.
 - from:     none
