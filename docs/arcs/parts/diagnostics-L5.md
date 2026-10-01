@@ -6,7 +6,7 @@ kind: law
 origin: pair
 req: 5
 status: blocked
-updated: 2026-09-19
+updated: 2026-10-01
 ---
 
 # diagnostics/L5: `str-sub` does not clamp: an out-of-range end index segfaults while a prelude comment claims otherwise
@@ -93,7 +93,7 @@ in three different states.
 
 | case | probe | result today | state |
 |---|---|---|---|
-| `end < start` | `(str-len (str-sub "abcdef" 5 2))` | **0**, the empty slice, exit 0 | **FIXED 2026-08-31.** `nb-bslice-t` clamps it, `lib/lowering/tal/bytes.chiral:150-155`. The SIGSEGV `PRB-47` records for `(str-sub "abc" 2 1)` does not reproduce. **Not re-designed here.** |
+| `end < start` | `(str-len (str-sub "abcdef" 5 2))` | **0**, the empty slice, exit 0 | **FIXED 2026-08-31.** `nb-bslice-t` clamps it, `lib/lowering/tal/bytes.chiral:150-155`. The SIGSEGV `PRB-47` records for `(str-sub "abc" 2 1)` does not reproduce. ⚑ **Re-designed under the ruling, §5 Ruled 9.** The empty slice is a clamp by the file's own word (*"the length is clamped at zero by a branch"*, `lib/lowering/tal/bytes.chiral:129`), so under Shape E its arm traps. This cell read *"Not re-designed here."* |
 | `end > len`, small overrun | `(str-len (str-sub "abc" 0 99))` | **99**, exit 0. A `Str` of length 99 over a 3-byte buffer: 96 bytes of adjacent memory returned as string content, no error and no truncation | **UNTOUCHED. This is the live defect.** |
 | `end > len`, large overrun | `(str-len (str-sub "abc" 0 999995))` | **SIGSEGV, exit 139** | **UNTOUCHED.** Same defect. Whether it reads garbage or dies is a question about page mapping, not about the code |
 | `start < 0` | `(str-len (str-sub "abcdef" (- 0 2) 3))` | **5**, exit 0. It reads from two bytes **before** the buffer | **UNTOUCHED, and not previously recorded.** No lens row, catalog row or ledger row names this case. It is reachable from live code: `str-find` returns `-1` when the needle is absent (`lib/prelude/string.chiral:27`), and a start computed from an unchecked `str-find` is negative |
@@ -194,7 +194,9 @@ it is settled by a measurement rather than by preference.
 1. **A range discipline for `end > len` and for `start < 0`.** The `end < start`
    case has one and the other two do not. The primitive has a clamp for exactly
    one of its three out-of-range cases, and the two without one are the two that
-   read memory the string does not own.
+   read memory the string does not own. ⚑ Under the ruling of §5 Ruled 9 the
+   discipline is a trap for all three, and the `end < start` clamp is replaced
+   with the other two.
 2. **`start < 0` is not scheduled anywhere.** No lens row, catalog row or ledger
    row names it. It was measured for the first time in §2 above. It is the same
    defect in the same routine and it must not be repaired half-way again.
@@ -218,9 +220,14 @@ name nothing names, two false comments, no gate.
 
 ## 4. The shapes
 
-The tree does **not** settle this. `docs/decisions/decision-lane-split.md:339`
-says so in as many words: *"nothing settles it."* Six forms, and the primitive
-half and the consumer half are listed separately because they compose freely.
+⚑ **The author settled the primitive half on 2026-10-01: Shape E**
+(`records/author-calls.md:97`, *"E: trap"*). The six forms stay below as the
+options the ruling chose among, and §5 Ruled 9 states the design that follows.
+This paragraph read *"The tree does **not** settle this."*
+
+`docs/decisions/decision-lane-split.md:339` says the tree does not settle it, in
+as many words: *"nothing settles it."* Six forms, and the primitive half and the
+consumer half are listed separately because they compose freely.
 
 ⚑ **Shape E was added 2026-09-10, and the four that preceded it were an
 incomplete set.** `.planning/BOUNDS-AUTHOR-CALLS.md` §3.4 item 1 (`d9902a2`)
@@ -243,6 +250,9 @@ this tree's own terms, and the reason is in the arm.**
 ### The primitive half
 
 #### Shape A: clamp in `nb-bslice-t`, at the one lowering site
+
+⚑ **Ruled out 2026-10-01**, `records/author-calls.md:97`. Kept as the option
+the ruling declined.
 
 - **Form:** extend the guard already at `lib/lowering/tal/bytes.chiral:147-160`.
   It presently branches on `j < i` and returns the empty slice. Add the two
@@ -307,6 +317,9 @@ this tree's own terms, and the reason is in the arm.**
   *is* that a safety property was asserted in prose rather than enforced.
 
 #### Shape E: a checked trap in `nb-bslice-t`, at the same lowering site
+
+⚑ **Taken 2026-10-01**, `records/author-calls.md:97`, *"E: trap"*. §5 Ruled 9
+states the design.
 
 - **Form:** Shape A's branch structure with the opposite arm bodies. Where A
   returns a clamped slice, E calls a routine that never returns: `nb-arena-fail`
@@ -405,6 +418,9 @@ this tree's own terms, and the reason is in the arm.**
 
 
 #### Shape F: clamp in `nb-bslice-t` and return the clamped extent with it
+
+⚑ **Ruled out 2026-10-01 with Shape A.** F is a clamp, and
+`records/author-calls.md:96` records the clamp ruled out at `nb-bslice`.
 
 ⚑ **Added 2026-09-19 by a revisit against `records/findings.md` `FD-40`. The
 five that preceded it were an incomplete set on a second axis.** `FD-40`
@@ -531,9 +547,10 @@ was clamped away.
 #### Shape α: delete the reason, keep the function
 
 Repoint `str-starts-with` (`lib/prelude/string.chiral:15-17`) and
-`complete-prefix` (`prog/scriba/completion.chiral:8-10`) onto whichever
-primitive shape lands, and replace both comments with the property that is
-actually true afterward.
+`complete-prefix` (`prog/scriba/completion.chiral:8-10`) onto the trapping
+primitive, and replace both comments with the property that is actually true
+afterward. ⚑ This read *"onto whichever primitive shape lands"* until the
+2026-10-01 ruling.
 
 - **Costs:** two functions, two comments.
 - **Forbids:** nothing, and that is the objection: under Shape A both functions
@@ -555,14 +572,17 @@ re-deriving it.
 
 ## 5. The call
 
-- **Primitive half: the site is settled and the shape is not.** ⚑ **Re-tested
-  2026-09-10 against Shape E and the choice did not survive as written.** The
-  four reasons below are what this design offered for Shape A. Each of them is
-  a reason against B, C or D, and **not one of them separates A from E**: E
-  repairs the same routine, reaches the same 250 sites under both surface
-  names, is constructible today (§4, measured), rewrites no call site, and is
-  no convention. The site under `lib/lowering/` stands. Which of the two total
-  repairs lands there is **NEEDS-AUTHOR**, carried below.
+- **Chosen, primitive half: Shape E**, a trap in `nb-bslice-t`, ruled by the
+  author 2026-10-01 (`records/author-calls.md:97`, *"E: trap"*). The design is
+  stated in Ruled 9 below. ⚑ This bullet read *"Primitive half: the site is
+  settled and the shape is not"*, and ended *"Which of the two total repairs
+  lands there is **NEEDS-AUTHOR**"*. ⚑ **Re-tested 2026-09-10 against Shape E
+  and the choice did not survive as written.** The four reasons below are what
+  this design offered for Shape A. Each of them is a reason against B, C or D,
+  and **not one of them separates A from E**: E repairs the same routine,
+  reaches the same 250 sites under both surface names, is constructible today
+  (§4, measured), rewrites no call site, and is no convention. The site under
+  `lib/lowering/` stands.
 
 - **Was chosen, primitive half: Shape A**, clamp in `nb-bslice-t`.
 
@@ -579,11 +599,13 @@ re-deriving it.
   buildable**, and the thing it needs is named as a roster row below rather
   than deferred to a number that does not exist.
 
-  **The repair is all three cases, not one.** `j` to `len`, `i` to `0`, then
-  `i` to `j`. The `start < 0` case is measured in §2 and is unscheduled
-  anywhere else; repairing two of three would repeat exactly the half-repair
-  this row was opened to finish. This holds under A and under E alike: the
-  branch set is the same and only the arm bodies differ.
+  **The trap covers all three cases, not one.** `i < 0`, `j > len` and
+  `j < i` each end the process. The `start < 0` case is measured in §2 and is
+  unscheduled anywhere else; repairing two of three would repeat exactly the
+  half-repair this row was opened to finish. ⚑ This paragraph read *"`j` to
+  `len`, `i` to `0`, then `i` to `j`"*, the clamp's three arms, and added that
+  the branch set is the same under A and E with only the arm bodies differing.
+  The branch set stands and the bodies are E's.
 
 - **⚑ A versus E, re-tested, and the one measurement that separates them.**
   The four reasons above discriminate B, C and D and are silent on E, so the
@@ -642,32 +664,32 @@ re-deriving it.
   advisory form survives that ruling and pays Shape C's full price for Shape A's
   property. **The author's fork stays A against E.** What changed is that it is
   now a fork whose third possibility was measured and closed rather than never
-  raised.
+  raised. ⚑ The author took E on 2026-10-01, Ruled 9.
 
-  **Not ruled here.** Whether a clamp discharges the bug class or hides it is
-  `records/author-calls.md:86`, `unreviewed`, and the clamp-versus-trap fork is
-  `.planning/BOUNDS-AUTHOR-CALLS.md` §3.4 item 1. This design answers neither,
-  and the 2026-09-19 revisit answered neither. It closes the gap that item
-  named: the fork now has both of its arms written in the same form, so the
-  question the author is asked is a real two-way choice. `status: blocked`
-  already, and this widens what is blocked from a sequencing question to the
-  primitive half itself.
+  **Ruled by the author, 2026-10-01.** Whether a clamp discharges the bug
+  class or hides it is `records/author-calls.md:96`, ruled *"(c) Two
+  properties"*, and the clamp-versus-trap fork is `:97`, ruled *"E: trap"*.
+  The fork above was put to the author as written and the author took E.
+  ⚑ This paragraph read *"**Not ruled here.**"*, cited the class call at
+  `:86` as `unreviewed`, and said the fork widened `status: blocked` from a
+  sequencing question to the primitive half. `:86` is now another row; the
+  class call is `:96`. The primitive half no longer blocks; question 7 alone
+  holds `status: blocked`.
 
 - **Chosen, consumer half: Shape β**, and it is not optional. **This survives
   the widened set and it survives it harder.**
 
-  Under Shape A alone, `str-starts-with` and `complete-prefix` keep returning
-  the right answer for a reason they did not choose, and no test in the tree
-  distinguishes the clamped primitive from the unclamped one at those sites. β
-  makes each consumer correct on its own terms, which is what makes the pair
+  Under the trap the argument is about correctness: `str-starts-with` passes
+  `(str-len prefix)` against `s`, so a too-long prefix is a process exit where
+  the tree expects `false`, and `complete-prefix` is the same call at
+  `prog/scriba/completion.chiral:10`. These are the two class-C3 sites of §2.
+  β makes each consumer correct on its own terms, which is what makes the pair
   one unit rather than a primitive with a comment edit attached. `α` is
-  subsumed: both comments are rewritten either way. Under Shape E the argument
-  stops being about witnessing and becomes about correctness: `str-starts-with`
-  passes `(str-len prefix)` against `s`, so under a trap a too-long prefix is a
-  process exit where the tree expects `false`, and `complete-prefix` is the same
-  call at `prog/scriba/completion.chiral:10`. β is required by A and **forced**
-  by E, so the consumer half is settled either way and the primitive half is
-  what the author holds.
+  subsumed: both comments are rewritten either way. ⚑ This paragraph argued β
+  under both arms: under Shape A the consumers kept the right answer for a
+  reason they did not choose, so β was *"required by A and **forced** by E"*,
+  and the primitive half was *"what the author holds"*. Under the ruling only
+  the forcing reason applies.
 
 - **`origin` is `pair`**, per [[decisions/decision-primitive-with-consumer]]:
   *"A `pair` row names both halves in its `what` cell: the primitive, and the
@@ -692,19 +714,89 @@ re-deriving it.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 1 | Which of the five shapes repairs the primitive | **PARTLY RESOLVED, and ⚑ re-opened between two of them 2026-09-10** | **The site is settled.** One routine, two surface names: `lib/lowering/tal/erase.chiral:115`. Only a repair at `nb-bslice` reaches both, which refuses B, C and D and settles the ownership line left open at `docs/decisions/decision-lane-split.md:336-341`: the repair site is under `lib/lowering/`, so diagnostics does reach enforcement's tree for this element. **The shape at that site is not settled.** Shape A and Shape E occupy the same site with the same reach and the same build price, and no reason in this design separates them. See row 9 |
-| 9 | **Clamp (A) or trap (E) at `nb-bslice`** | **NEEDS-AUTHOR** | Opened by `.planning/BOUNDS-AUTHOR-CALLS.md` §3.4 item 1 (`d9902a2`), which measured that this design's §4 held four shapes and omitted the fifth. Both are total repairs at one site; the principles satisfy both (P1, P3, P4, per that section); the one measured asymmetry is §2's 87 unaudited C2 guards, which A absorbs and E converts into process exits. The class question behind it is `records/author-calls.md:86` and stays `unreviewed`. **This design rules neither.** ⚑ **Re-tested 2026-09-19 against `records/findings.md` `FD-40` and the fork stays two-armed.** The finding measures the field as splitting on reporting against silent rather than clamp against halt, so §4 gained Shape F, the reporting clamp. F is written and refused on this tree's terms: `docs/elements/specs/E113-pool-read-SPEC.md:29-35` excludes a bounds violation from the boundary-sums and errors-as-values idioms, and `nb-pool-read-t` already traps on this row's two cases in the same file. The citation on this line read `:364` until 2026-09-19; `:364` is the blank line under a heading at `:363` that closed on 2026-09-02, and the clamp row is at `:86` |
-| 2 | Does the clamp cover `start < 0` as well as `end > len` | **RESOLVED** | Measured in §2: `(str-sub "abcdef" (- 0 2) 3)` returns 5 and reads before the buffer. Same routine, same defect, and [[working-discipline]]'s build rule makes a second pass over this file expensive enough that splitting it is the wrong economy |
+| 1 | Which of the five shapes repairs the primitive | ⚑ **RESOLVED 2026-10-01: Shape E**, by row 9's ruling. It read *PARTLY RESOLVED, and re-opened between two of them 2026-09-10* | **The site is settled.** One routine, two surface names: `lib/lowering/tal/erase.chiral:115`. Only a repair at `nb-bslice` reaches both, which refuses B, C and D and settles the ownership line left open at `docs/decisions/decision-lane-split.md:336-341`: the repair site is under `lib/lowering/`, so diagnostics does reach enforcement's tree for this element. **The shape at that site is E, ruled by the author.** Shape A and Shape E occupy the same site with the same reach and the same build price, and no reason in this design separated them, so the shape went to the author. See row 9 |
+| 9 | **Clamp (A) or trap (E) at `nb-bslice`** | ⚑ **RULED 2026-10-01: E, trap.** It read **NEEDS-AUTHOR** | `records/author-calls.md:97`, `ruled`. The author's words: *"E: trap"*. Ruled 9 below. Opened by `.planning/BOUNDS-AUTHOR-CALLS.md` §3.4 item 1 (`d9902a2`), which measured that this design's §4 held four shapes and omitted the fifth. Both are total repairs at one site; the principles satisfy both (P1, P3, P4, per that section); the one measured asymmetry is §2's 87 unaudited C2 guards, which A absorbs and E converts into process exits. The class question behind it is `records/author-calls.md:96`, ruled 2026-10-01 *"(c) Two properties"*; this cell cited it at `:86` as `unreviewed`. This design ruled neither and the author ruled both. ⚑ **Re-tested 2026-09-19 against `records/findings.md` `FD-40` and the fork stays two-armed.** The finding measures the field as splitting on reporting against silent rather than clamp against halt, so §4 gained Shape F, the reporting clamp. F is written and refused on this tree's terms: `docs/elements/specs/E113-pool-read-SPEC.md:29-35` excludes a bounds violation from the boundary-sums and errors-as-values idioms, and `nb-pool-read-t` already traps on this row's two cases in the same file. The citation on this line read `:364` until 2026-09-19; `:364` is the blank line under a heading at `:363` that closed on 2026-09-02, and the clamp row is at `:86` |
+| 2 | Does the trap cover `start < 0` as well as `end > len` | **RESOLVED** | ⚑ The question read *"Does the clamp cover"* until the 2026-10-01 ruling. Measured in §2: `(str-sub "abcdef" (- 0 2) 3)` returns 5 and reads before the buffer. Same routine, same defect, and [[working-discipline]]'s build rule makes a second pass over this file expensive enough that splitting it is the wrong economy |
 | 3 | Does the repair cover `bslice` | **RESOLVED** | It cannot avoid it. `lib/lowering/tal/erase.chiral:115` maps both names to `nb-bslice`. The catalog and ledger rows must stop saying `str-sub` alone |
 | 4 | Is the refined signature the right end state | **DEFERRED** to roster row `text-tools/L6`, **which does not yet exist and is not opened by this run** | §2 measured the refined form constructible only over an erased index, and `Str` is `t-primty` with no index (`lib/surface/syntax.chiral:29`). A length-indexed `Str` is a language element belonging to [[arcs/text-tools-arc]] and its bank shard A, not to this arc. Per [[working-discipline]]'s deferral rule this names a row and no `E#`. **The row is owed and this design does not open it**, because a design run may write only its own artifact; opening it is reported as work owed |
-| 5 | What gate proves the repair | **RESOLVED** | A new phase of `tools/test/run-tests.sh` over the three range cases in both surface names, plus a mutant that reverts each clamp arm. `lib/lowering/tal/bytes.chiral:134-144` forces the mutant set to be **run at gen3**, not at gen1 |
+| 5 | What gate proves the repair | **RESOLVED** | A new phase of `tools/test/run-tests.sh` over the three range cases in both surface names, each asserting the trap's exit status and stderr line and no stdout, plus the in-range edges (`j` equal to `len`, `i` equal to `0`, `i` equal to `j`) returning the right slice, plus a mutant that reverts each trap arm. ⚑ This cell read *"plus a mutant that reverts each clamp arm"*, and the assertions were over returned lengths. The class gate is `enforcement/N20` and `N21`, per Ruled 9. `lib/lowering/tal/bytes.chiral:134-144` forces the mutant set to be **run at gen3**, not at gen1 |
 | 6 | Are the two false comments deleted or corrected | **RESOLVED** | Corrected to state the property the code then has, at both `lib/prelude/string.chiral:14` and `prog/scriba/completion.chiral:5-7`. Under Shape β each function no longer depends on the clamp, so each comment states its own guard rather than a property of a callee |
 | 7 | **Sequencing: does `E176` go before the other Lane A candidate** | **NEEDS-AUTHOR** | Carried verbatim in the box below. This design answers it nowhere |
 | 8 | Do the three stale `131` counts get corrected, and by whom | **DEFERRED** to the mint/SPEC stage for `E176` | The arc file, `docs/elements/catalog.md:490` and `docs/elements/ledger.md:312` all read `131`; measured 135 `str-sub` + 115 `bslice`. A design run may not write those files |
 
+### Ruled 9: a trap at `nb-bslice`
+
+⚑ **RULED 2026-10-01 by the author, Shape E:** *"E: trap"*
+(`records/author-calls.md:97`). An out-of-range request at `nb-bslice` stops
+the program with an error and never returns a wrong value, covering `str-sub`
+and `bslice` at one site. The class call beside it, `:96`, ruled *"(c) Two
+properties"*: *no access leaves its buffer* is ENFORCED once every access path
+traps and a gate with a run mutant shows it, and *no reachable call traps* is
+cell J, owned by `enforcement/N18` to `N22`. This section was question 9,
+NEEDS-AUTHOR, and kept the frontmatter at `blocked` with question 7; the
+measurement and the options stay in §4 and in the A-versus-E paragraphs above.
+
+**The ruling moves the design from A to E.** The part chose Shape A on
+2026-09-10 and held the fork open from the same day's re-test (`DG-01`).
+§6's size table was A's. What moved:
+
+- **The routine's body.** `nb-bslice-t` (`lib/lowering/tal/bytes.chiral:147-160`)
+  tests `j < i` and returns an empty slice (`:150-154`); its other arm copies
+  `j - i` bytes (`:155-159`). Under E it tests `i < 0`, `j > len` with `len`
+  taken by `ti-blen` of the subject, and `j < i`, and each failing test calls a
+  routine that never returns. The copy arm is unchanged. The `j < i` arm
+  changes from the empty slice to a trap, because that slice is a clamp by the
+  file's own word (`:129`) and `:96` records the clamp ruled out at
+  `nb-bslice`. ⚑ **That reading is this design's derivation from `:96`, `:97`
+  and §2, which counts `end < start` among the three range cases; the author's
+  words name the trap and leave the inverted case unnamed.** The comment at
+  `:128-132`, which says `j > len` still faults and that `str-starts-with`
+  depends on it, is rewritten to state the three traps. `:134-144`'s arm-tag
+  trap binds every new `ti-tcase`.
+- **The fail.** The ruling says *"with an error"*. §4 Shape E measured what the
+  routine can say: which primitive and which bound. Which of 250 sites called
+  it, it cannot say. So the trap writes one stderr line naming `nb-bslice` and the
+  failed bound, then ends the process under a status of its own. `wrap-halt-t`
+  writes a message and exits `1` (`lib/lowering/tal/sys-linkage.chiral:72-78`,
+  status at `:76`), and `1` is already `nb-arena-commit`'s ceiling code
+  (`lib/lowering/tal/sys.chiral:128`), so reusing it unchanged gives two
+  failures one status. The SPEC picks the routine and the status and states
+  the `ti-sys 231` registry row it relies on.
+- **The gate rows.** Question 5 as amended: assertions over exit status and
+  stderr for the three range cases in both surface names, the in-range edges
+  returning the right slice, and a mutant per trap arm, run at gen3. That
+  phase is `E176`'s conformance gate. The class gate that makes *no access
+  leaves its buffer* ENFORCED is `enforcement/N20` (`E198`) and `N21`, per
+  `:95`'s division and `docs/arcs/diagnostics-arc.md:83`.
+- **The consumer half.** β is forced. Both class-C3 sites trap under E
+  without it (§5, consumer bullet).
+- **What the trap pulls in.** Under A a wrong guard returned a truncated value;
+  under E it is a process exit, and inside `prog/compiler.prog`'s closure the
+  exit is the compiler's. `diagnostics/L6` holds that audit: the 87 class-C2
+  `str-sub` sites of §2 and the 115 `bslice` calls nobody classified, shown in
+  range or repaired before `E176`'s trap ships. Under the reading above, a call
+  that reaches `j < i` today and receives `""` is in that population too.
+  `diagnostics/L7` (`bget`'s inline read) and `diagnostics/L8` (five more
+  routines) are the other access paths `:96` needs trapped. All three are
+  their own rows and none is `E176`'s scope.
+
+**What `E176`'s SPEC would now need.** No SPEC exists: `docs/elements/specs/`
+holds no `E176` file, so the ruling invalidates no SPEC and reopens no stage.
+The SPEC stage, after the design audit, owes: the three trap arms and the
+rewritten comment at `lib/lowering/tal/bytes.chiral:128-160`; the fail routine,
+its message and its status; the gate of question 5; β at both consumer sites;
+`L6` as a predecessor of the trap commit; and the catalog row's
+*"clamp in the extern's lowering, or give it a refined signature"*
+(`docs/elements/catalog.md:490`) corrected to the ruled shape, with question
+8's counts.
+
 ### NEEDS-AUTHOR, carried verbatim
 
-From `docs/arcs/diagnostics-arc.md:88-96`:
+Question 7 is the one open question, and it alone holds `status: blocked`.
+
+From `docs/arcs/diagnostics-arc.md:109-117`. ⚑ This read `:88-96` until
+2026-10-01, and the arc's copy now carries an inline ⚑ on the `131` count that
+the quote below predates:
 
 > ⚑ **Sequencing, raised by the author and undecided.** `E176` is sharper than
 > E182 on consequence: `str-sub` is unclamped, segfaults, has 131 call sites, and
@@ -716,7 +808,7 @@ From `docs/arcs/diagnostics-arc.md:88-96`:
 > work unless a re-promotion lands first, so the SPEC states which of the two it
 > reports.
 
-And from `records/author-calls.md:397-403`:
+And from `records/author-calls.md:417-423`, ⚑ which read `:397-403` until 2026-10-01:
 
 > ⚑ **A sequencing note the flag did not ask and the author raised.** `E176` is on
 > this arc, unbuilt, and is sharper than E182 on consequence: `str-sub` is
@@ -753,9 +845,10 @@ names the orphan, with the mint declared a no-op. This is that run.
 - **Elements:** **one, and it already exists.** The primitive half and the
   consumer half are one element because they are unbuildable apart: Shape β's
   guard is only correct once the primitive is total, and a total primitive is
-  unwitnessed without a consumer that stops depending on the old behaviour
-  (under Shape A) or unshippable without one (under Shape E, which would trap
-  at both consumer sites).
+  unshippable without a consumer that stops depending on the old behaviour,
+  because the trap fires at both consumer sites. ⚑ This read
+  *"unwitnessed … (under Shape A) or unshippable … (under Shape E)"* until the
+  2026-10-01 ruling.
   The precedent for one element over a pair is
   `docs/arcs/parts/part-split-PS1.md` §6, cited by
   [[decisions/decision-primitive-with-consumer]].
@@ -780,22 +873,18 @@ names the orphan, with the mint declared a no-op. This is that run.
 - **Roster:** `diagnostics/L5` moves `open` → `designed`, which
   `tools/pack/pack.py` wrote into `docs/arcs/diagnostics-arc.md:257` as a side
   effect of the bundle command. **That edit is the tool's, not this run's.**
-- **Size:** four files, and the estimate's basis is given per file. ⚑ **The
-  table below is Shape A's.** Shape E touches the same four files at the same
-  scale: its `nb-bslice-t` arms call a fail routine instead of allocating an
-  empty slice, which is fewer TAL instructions per arm, and it adds one
-  registry consideration (`nb-arena-fail` reused under a distinct status, or a
-  new `ti-sys 231` row beside `lib/lowering/tal/target-linux.manifest:57`). The
-  gate row changes shape: assertions over returned lengths become assertions
-  over exit statuses. Nothing in the size estimate turns on the fork, so the
-  packet is not re-derived for E.
+- **Size:** four files, and the estimate's basis is given per file. The table
+  is Shape E's. ⚑ It was Shape A's until the 2026-10-01 ruling, with a note
+  that E touched the same four files at the same scale. Two rows moved: the
+  `bytes.chiral` row gains the stderr message, and the gate asserts exit
+  statuses where it asserted returned lengths.
 
   | file | change | lines | basis |
   |---|---|---|---|
-  | `lib/lowering/tal/bytes.chiral` | two further clamps in `nb-bslice-t`, `:147-160` | **+25 to +40** | the existing single clamp is 4 lines of `ti-tcase` plus its arms at `:150-155`; two more comparisons with the same shape, plus register renumbering, plus the comment at `:128-132` rewritten to state what is now covered |
+  | `lib/lowering/tal/bytes.chiral` | three trap arms in `nb-bslice-t`, `:147-160`, one of them replacing the empty-slice arm, plus the fail routine | **+40 to +70** | the existing single test is 4 lines of `ti-tcase` plus its arms at `:150-155`; two more comparisons with the same shape, plus register renumbering, plus the comment at `:128-132` rewritten; the message is built one `ti-bput` per character (§4 Shape E, Costs), about one line per character of a line naming `nb-bslice` and the bound |
   | `lib/prelude/string.chiral` | `str-starts-with` (`:15`) gains its own guard, and the false comment above it is rewritten | **+4 to +6** | one `cond` over `(<=i (str-len prefix) (str-len s))` around a 3-line body |
   | `prog/scriba/completion.chiral` | `complete-prefix` calls `str-starts-with`, or gains the same guard; `:5-7` rewritten | **+3 to +6** | a 3-line body and a 3-line comment |
-  | `tools/test/<new>.sh` + a `.prog` fixture | the gate: three range cases × two surface names, plus a mutant per clamp arm | **+120 to +200** | `tools/test/doc.sh` is 26 assertions; `tools/test/render-doc.sh` is 19 assertions with 11 mutants. This gate is nearer the smaller of those in assertion count and carries 3 mutants |
+  | `tools/test/<new>.sh` + a `.prog` fixture | the gate: three range cases × two surface names asserting exit status and stderr, the in-range edges, plus a mutant per trap arm | **+120 to +200** | `tools/test/doc.sh` is 26 assertions; `tools/test/render-doc.sh` is 19 assertions with 11 mutants. This gate is nearer the smaller of those in assertion count and carries 3 mutants |
 
   **The cost is not in the lines.** It is in the generation sequence: the change
   is emission inside the closure, so `C1`…`C3` minimum with a non-empty check
