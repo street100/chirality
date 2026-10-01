@@ -74,7 +74,7 @@ set -u
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$HERE/../.." && pwd)"
-CC="${CC:-}"
+CC="${CHIRALITY_COMPILE:-}"
 [ -n "$CC" ] || CC="$REPO/bin/chirality-bin"
 [ -x "$CC" ] || { echo "no compiler found (bin/chirality-bin)"; exit 2; }
 # shellcheck disable=SC1091
