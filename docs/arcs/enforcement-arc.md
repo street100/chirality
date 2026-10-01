@@ -517,7 +517,7 @@ stop short of it as written, so no element owns it.
 
 ## Roster
 
-Thirty-eight rows. ⚑ *This read twenty-six and missed `N27`, opened 2026-09-30 from the `N26` audit; `N28` to `N38` came from [[decisions/decision-full-enforcement]] on 2026-10-01 ([[records/enforcement-arc]] EN-39).* Five are the minted `E184-E188` band, four are older catalog
+Forty-five rows. ⚑ *This read twenty-six and missed `N27`, opened 2026-09-30 from the `N26` audit; `N28` to `N38` came from [[decisions/decision-full-enforcement]] on 2026-10-01 ([[records/enforcement-arc]] EN-39), and `N39` to `N45` from the design parts' residue the same day (EN-40).* Five are the minted `E184-E188` band, four are older catalog
 rows this arc owns, three came from the 2026-09-06 native-tests ruling, five
 came from the TAL conformance findings on 2026-09-08, four came from the
 `diagnostics/L5` design on 2026-09-10, `N22` came from `PRB-82` on
@@ -576,16 +576,23 @@ arc, and `E171`, the refusal at the call, came with it
 | `enforcement/N32` | compile-time evaluation reads totality: `fold`, `specialize` and pregeneration evaluate a subterm early only when the classifier proves it total (`docs/decisions/decision-graded-kernel.md:61-64`). Both halves are built and nothing in `lib/lowering/upper/optimize.chiral` reads the verdict | floor | law | connect | 7 | open | `unminted` |
 | `enforcement/N33` | the mediator's budget: the compiler's and the checker's own time and memory carry a stated bound, and a compile over it is refused (`PRINCIPLES.md:66-69`; [[bug-classes]], the mediator runs over budget) | attribution | law | new | 1 | open | `unminted` |
 | `enforcement/N34` | the false-reject tax: each conservative checker's rejections of safe code are measured, and the sacrifice it takes is stated as a costed choice (`PRINCIPLES.md:137-142`). Measured today for `ck-prog` alone, through `N12` | floor | tool | new | 3 | open | `unminted` |
-| `enforcement/N35` | the reference interpreter's comparison arms: `eval-prim` computes `=i`, `<i` and `<=i` as `fold-cmp` does. Today it answers 0 for all three (`lib/lowering/tal/eval.chiral:86-95`). The first precondition `N23` names, and `N13`'s target needs it | floor | primitive | new | 3 | open | `unminted` |
+| `enforcement/N35` | the reference interpreter's comparison arms: `eval-prim` computes `=i`, `<i` and `<=i` as `fold-cmp` does. Today it answers 0 for all three (`lib/lowering/tal/eval.chiral:86-95`). The first precondition `N23` names, and `N13`'s target needs it ⚑ **Widened 2026-10-01 to the evaluator's whole residue from `N23`** (`docs/arcs/parts/enforcement-N23.md:290-291`, [[records/enforcement-arc]] EN-40). `eval-prim` also defines the ops on `dead`'s failing path and answers `r-err` for an op it lacks, where `:88` and `:95` answer `(v-i64 0)`; and `tal-eval` carries the literal table, so a `(i-const d (tt-str) ix)` evaluates to its string where `:131` reads every `i-const` as `v-i64`. One function and one table in one module make one row. `docs/definitions/bug-classes.md:95` reads the repair as unrostered | floor | primitive | new | 3 | open | `unminted` |
 | `enforcement/N36` | a phase's verdict holds at any checkout depth: the R6 base binaries of Phases 25, 27 and 28 resolve by pinned hash, or the phase fails with a named reason. Measured 2026-09-30 in a 50-commit clone: all three read `nobase`, fail, and skip 15 mutants | tooling | tool | new | 6 | open | `unminted` |
 | `enforcement/N37` | the registration witness reads its reasons: a declared-out script cites an open register row, the unported band is guarded, and a dispatched script's banner cannot call itself unregistered. Measured 2026-10-01: `tal-check.sh` is out on EN-25, which EN-26 fixed, and `mutant.sh` cites GA-01, which is retired | tooling | tool | new | 6 | open | `unminted` |
 | `enforcement/N38` | the ledger checked against the dispatch table: a [[status-ledger]] row filed ENFORCED names a phase `tools/test/run-tests.sh` dispatches, and every element a dispatched phase names has a row. Until 2026-10-01 five built elements had none | tooling | tool | new | 1 | open | `unminted` |
+| `enforcement/N39` | the gate ports: each script the suite dispatches, and each declared-out script that judges, becomes a native judge on `N10`'s floor under `N10`'s port protocol, keeps its phase number, and reads `direct` once ported. Measured 2026-09-29: 29 scripts under `tools/test/`, 12,183 lines, 22 dispatch lines. From `docs/arcs/parts/enforcement-N10.md:349`, whose §5 question 4 reads *"one element now, two rows owed"* (`:274`). A port keeps per-row coverage only once `E168`'s `Gate` carries a `MutRun` per row; `lib/evidence/test-floor.chiral:641` holds one per gate, and that change is `E168`'s, rostered at `lowering-and-emit/LE22`. Waits on `N10`'s element and on `N10` question 5, a native judge before `independent-judgment/J1` is ruled | tooling | tool | new | 5 | open | `unminted` |
+| `enforcement/N40` | the build half native: blob resolution, the `$CC` invocation and the mutant compilers run without a shell, so a ported gate builds its own candidate. From `docs/arcs/parts/enforcement-N10.md:350`: `mutant.sh:144` pipes a blob into the compiler, `run-filter` drops the input it takes (`lib/runtime/proc.chiral:133-148`), and `lib/ports/file.port:15` is the only creating extern, with no `mkdir` under `lib/ports/`. Its enablers sit on other arcs: the `mkdir` and `unlink` crossings beside `zero-python/Z5`, and `run-filter` feeding its input beside `tool-authority/TA8` | tooling | tool | new | 5 | open | `unminted` |
+| `enforcement/N41` | each TFn's own signature checked equal to its source signature: `prog-fns` (`lib/lowering/tal/check.chiral:293-298`) builds the program's signature table from each `TFn`'s own `params` and `ret`, and nothing compares that against the signature `def-sigs` derives from the source definition of the same name (`lib/lowering/compile-back.chiral:77-80`). Unmeasured. From `docs/arcs/parts/enforcement-N12.md:248` | floor | law | new | 2 | open | `unminted` |
+| `enforcement/N42` | fold's static case dispatch checked once at the rule level: a `tt-case` on a known constructor selects the matching nullary branch or the default (`lib/lowering/upper/optimize.chiral:124-136`, named fold's third rule at `:57`), and a mutant that picks the wrong branch reddens. Requirement 7 quantifies over every rewrite, and `N24` names `fold-prim` and `fold-cmp` alone. From `docs/arcs/parts/enforcement-N24.md:261` | floor | tool | new | 7 | open | `unminted` |
+| `enforcement/N43` | the value checks inside every compile: `N23`'s per-rewrite check and `N13`'s T1 agreement also run on each compile, over inputs drawn from each function's type. [[records/author-calls]] ruled both placements on 2026-09-29, the gate now and the check inside every compile scheduled (`records/author-calls.md:117`); `N23` and `N13` carry the gate half, and `docs/definitions/verification-coverage.md` §8 places this half at L1. Four preconditions: the evaluators reach the compile or a checker process, against PRB-70's ruling that keeps the checker outside the closure (`records/lenses/problems.md:982`; that note's §9 question 7); a compile budget, `N33`; type-drawn inputs counted as evidence, `N13` question 3; and `lib/evidence/interp.chiral:68` made total, owed at `lowering-and-emit/LE19`. From `.planning/DISPATCH-QUEUE.md:98` | floor | tool | connect | 2, 7 | open | `unminted` |
+| `enforcement/N44` | `mutant.sh`'s matrix runs where the suite reaches it: under a phase, at promotion, or on `N11`'s witness route. PRB-55 (`records/lenses/problems.md:770`, `owner: none`) measured `tools/test/mutant.sh` as the run-the-mutant rule made mechanical and run by hand, named by no dispatch line. `docs/definitions/verification-coverage.md` §8 puts a mutant too costly for every change at L2 beside this matrix. From `docs/arcs/parts/enforcement-N11.md:310` | tooling | tool | connect | 6 | open | `unminted` |
+| `enforcement/N45` | a run falsifier for each counted gate row no mutant reddens: `profile-target.sh`'s eleven (PRB-56, `records/lenses/problems.md:784`) and `linear-mint.sh`'s 22, where GA-07 reads `FIXED` over ten of 32 (`records/gate-audit.md:174`). `N11`'s witness prints these rows `OWED`, and this row brings that count to zero. Whether cost may exempt a row is `N11` question 6, owed a register row by queue row FE10. From `docs/arcs/parts/enforcement-N11.md:311-312` | tooling | tool | new | 6 | open | `unminted` |
 
 ### Coverage
 
-**Every requirement is served.** 1 by N1, N4, N18, N20, N22, N25, N26, N27, N28, N29, N30, N31, N33 and N38; 2 by N6, N8, N9, N12,
-N13, N14, N17 and N19; 3 by N2, N3, N5, N13, N15, N16, N17, N19, N34 and N35; 4 by
-N7; **5 by N10 and 6 by N11**, N21, N36 and N37, the first two opened 2026-09-06 on the
+**Every requirement is served.** 1 by N1, N4, N18, N20, N21, N22, N25, N26, N27, N28, N29, N30, N31, N33 and N38; 2 by N6, N8, N9, N12,
+N13, N14, N17, N19, N41 and N43; 3 by N2, N3, N5, N13, N15, N16, N17, N19, N34 and N35; 4 by
+N7; **5 by N10** with N39 and N40, **and 6 by N11**, N36, N37, N44 and N45, the first two opened 2026-09-06 on the
 author's ruling that tests and harnesses are
 native. `GAP-02` and `GAP-03` enumerated those two holes while the arc's band was
 spent and are closed by these rows. Every row serves one. `N7`, `N8` and `N13`
@@ -599,7 +606,12 @@ updated. `docs/arcs/parts/diagnostics-L5.md` §5 reported the same stale line on
 the same day. Neither run edits that file; it is reported and owed.
 
 ⚑ **7 by N23 and N24**, opened 2026-09-29 from [[records/findings]] FD-55
-([[records/enforcement-arc]] EN-36).
+([[records/enforcement-arc]] EN-36), and by N42 and N43.
+
+⚑ **2026-10-01: `N21` counts under requirement 1.** Its cell moved 6 to 1 at
+`67a92a9` on the ruling at `records/author-calls.md:99`, and this list still
+read it under 6. `N39` to `N45` came from the design parts' residue
+([[records/enforcement-arc]] EN-40).
 
 **N13 through N17 came in on 2026-09-08 from the TAL conformance findings**,
 FD-15 through FD-20 and `docs/decisions/decision-preserve-check.md`. They split
@@ -614,6 +626,94 @@ wrong program (N13). `GAP-22` names N13 as its owner, and PRB-74, PRB-75 and
 PRB-76 name N15, N17 and N16.
 
 ## Resume state
+
+⚑ **2026-10-01: RESCOPE. The design residue folds in: `N39` to `N45` open and `N35` widens.**
+Trigger: the "Needed and unrostered" tables of the eleven parts that carry one
+(`N10`, `N11`, `N12`, `N13`, `N15`, `N16`, `N23`, `N24`, `N25`, `N26`, `N27`),
+the standing list at `.planning/DISPATCH-QUEUE.md:98` (E4), and queue row R7
+(`:152`). Each item below is settled one way: (a) a row here holds it, (b) a new
+row here, (c) another arc or another stage owns it, (d) an author call. Seven
+rows open: the gate ports and the build half from `N10` (requirement 5), each
+TFn's signature against its source (2), fold's static case dispatch (7), the
+value checks inside every compile that `records/author-calls.md:117` scheduled
+(2 and 7), and `mutant.sh`'s matrix and the uncovered rows' falsifiers from `N11`
+(6). `N35` widens to `N23`'s whole evaluator residue. **R7 is diagnostics'.**
+`bget`'s read is the inlined `n-bget` that `erase-prim` emits
+(`lib/lowering/tal/erase.chiral:160-166`); `nb-bget` at `:135` is a table row
+nothing calls (`docs/arcs/parts/enforcement-N20.md:62-75`), so R7 and
+`records/author-calls.md:96` name a dead routine. The trap lands at that inline
+read, beside `E176`'s trap at `nb-bslice` under `diagnostics/L5`. `N20`'s census
+(`E198`) measures and refuses nothing (`docs/arcs/parts/enforcement-N27.md:213`),
+so it takes no repair; its gate is where every access path is shown to trap.
+**Next**: `element-design` on `N42`, the one new row nothing blocks, beside
+`N24`. [[records/enforcement-arc]] EN-40 carries the run.
+
+| # | item | from | verdict | where |
+|---|---|---|---|---|
+| 1 | interprocedural constant fact for `X10` | E4, `OPT-CANDIDATES-2026-09.md:80-81` | c | [[goals/emitted-speed]] condition 3, which holds no arc file (`docs/goals/emitted-speed.md:79-90`); an `arc-open` |
+| 2 | lift form for a quantity-0 value | E4 | d | ruled (a) never, `records/author-calls.md:118`; precomputation reaches `rounds` through `N32` |
+| 3 | region profiler | E4, `records/findings.md:1527` | d | `records/author-calls.md:119`, which arc owns the region class, `unreviewed`; region rows at `memory-discipline/M2`, `M6`, `substrate-floor/SU15`, `SU16` |
+| 4 | `eval-prim` covers fold's ops and `dead`'s path, `r-err` for an unknown op | `N23:290` | a | `N35`, widened |
+| 5 | `tal-eval` carries the literal table | `N23:291` | a | `N35`, widened |
+| 6 | a condition on the compiler's own time and memory | `N23:292` | a | `N33` |
+| 7 | fold's static case dispatch checked at the rule level | `N24:261` | b | `N42` |
+| 8 | U1, phases 29 and 30 judge the candidate | E4 | c | `baseline-alignment`, `AL1`'s class; queue FE12 sends the same subject to `unit-lane` |
+| 9 | U2, check P repointed or VACUOUS | E4 | c | `baseline-alignment` requirement 4, BA-03 |
+| 10 | U3, promotion and commit triggers | E4 | d | none exists; `docs/definitions/verification-coverage.md` §9 question 6 |
+| 11 | U4, `prose-lint --regress` as an L3 gate | E4 | c | `presentability`, condition 1 |
+| 12 | U5, totality by default | E4 | c | `checker-core`, `E47` on queue row FE4; `records/homing-triage.md:252-255` call B, no register row |
+| 13 | U6, the membrane on every compile | E4 | a | `N26`, built at `E171` |
+| 14 | U7, no `ck-ok` program evaluates to `r-err` | E4 | c | `independent-judgment`, beside `J3` |
+| 15 | U8, `ddc-fold` over verdicts, `Prov` with formulation | E4 | c | `independent-judgment`, after `J1` |
+| 16 | U9, the alignment register | E4 | c | `independent-judgment`; the goal text is the author's |
+| 17 | U10, adequacy per ordered pair | E4 | c | `independent-judgment`, may fold into `J3` |
+| 18 | the in-compile half of `N23` and `N13` | E4, `records/author-calls.md:117` | b | `N43` |
+| 19 | precondition: PRB-70's reach over the evaluators | E4 | a | `N43`'s precondition; coverage §9 question 7 holds no register row |
+| 20 | precondition: a compile budget | E4 | a | `N33` |
+| 21 | precondition: type-drawn inputs as evidence | E4 | d | `N13` question 3, register row owed by FE10 |
+| 22 | `interp.chiral:68` made total | E4 | c | `lowering-and-emit/LE19` |
+| 23 | the gate ports, one per script | `N10:349` | b | `N39` |
+| 24 | the build half native | `N10:350` | b | `N40` |
+| 25 | `prose-lint`'s switch to the native checks | `N10:351` | c | `text-tools` requirement 4, §Adoption; no row there |
+| 26 | `mkdir` and `unlink` crossings | `N10:352` | c | `zero-python`, beside `Z5` |
+| 27 | `run-filter` feeds its input | `N10:353` | c | `tool-authority`, beside `TA8` |
+| 28 | `N10` questions 5 to 7 | `N10:275-277` | d | no rows; queue FE10 |
+| 29 | the suite tally reads five phases | `N11:309` | a | `N11`, its element's first commit |
+| 30 | `mutant.sh`'s matrix under a phase | `N11:310`, PRB-55 | b | `N44` |
+| 31 | `profile-target.sh`'s eleven rows | `N11:311`, PRB-56 | b | `N45` |
+| 32 | `linear-mint.sh`'s 22 rows | `N11:312`, GA-07 | b | `N45` |
+| 33 | `shape-census.sh`'s mutants reach a run | `N11:313` | c | `errors-as-values/EV12` (`E201`), held on `E201`'s R2, register row owed by FE10 |
+| 34 | `opt-census.sh`'s mutants reach a run | `N11:313` | a | `N12`, per `N12:241-243` |
+| 35 | `tal-check.sh`'s mutants reach a run | `N11:313` | a | `N37`, whose measured case is that script's stale reason |
+| 36 | `E168`'s `Gate` carries a `MutRun` per row | `N11:314` | c | `lowering-and-emit/LE22`, `E168`'s row; `N39` names it as a precondition |
+| 37 | `N11` questions 5 to 7 | `N11:254-256` | d | no rows; queue FE10 |
+| 38 | one function returning the pre-erase program | `N12:247` | c | `lowering-and-emit`, inside the closure |
+| 39 | each TFn's signature against its source | `N12:248` | b | `N41` |
+| 40 | `interp.chiral` gains the extern face | `N13:309` | c | `lowering-and-emit/LE19` |
+| 41 | `interp.chiral` answers a closed result with fuel | `N13:310` | c | `lowering-and-emit/LE19` |
+| 42 | the checked `Sig` beside the lowered program | `N13:311` | c | `lowering-and-emit`, inside the closure |
+| 43 | register rows for `N15` Q1 and Q2 | `N15:299` | d | `records/author-calls.md:540`, `:541`, `unreviewed` |
+| 44 | `decision-erased-word-level.md` and `ssa.chiral:16-20` | `N15:300` | c | a `revisit` of the decision once Q1 is ruled; the comment in `N15`'s build |
+| 45 | [[banks/erasure]] shard F and §5 | `N15:301` | c | a `doc-audit` of the bank |
+| 46 | a pin for the gradual-typing consistency relation | `N15:302` | c | a `research` run |
+| 47 | `opt-census.sh` pins | `N15:303` | a | `N12`, owner of that gate |
+| 48 | register row for `N16` Q1 | `N16:205` | d | `records/author-calls.md:542`, `unreviewed` |
+| 49 | a `doc-audit` of [[banks/erasure]] | `N16:206` | c | the run in item 45 |
+| 50 | whether requirement 7 covers translations | `N16:207` | d | none exists |
+| 51 | register rows for `N25`'s two calls | `N25:329` | d | `records/author-calls.md:538`, `:539`, both `ruled` |
+| 52 | a pin for Pi subtyping with effect subsumption | `N25:330` | c | a `research` run |
+| 53 | `memory-discipline/M9` reads `E39` homed by nobody | `N25:331` | c | a `revisit` of `memory-discipline/M9` |
+| 54 | `CK20` question 3 rests on the seat's equality | `N25:332` | c | a `revisit` of `checker-core/CK20` |
+| 55 | FD-62's reading of Koka's duplicates | `N25:333` | c | a `revisit` of FD-62 |
+| 56 | every extern declared `->` issues no syscall | `N26:264` | a | `N27`, built at `E204` |
+| 57 | `M9`'s seal: kernel rule or trusted extern | `N26:265` | c | `memory-discipline/M9`'s design |
+| 58 | `prog/scriba/flook.chiral` cannot load | `N26:266` | c | a `revisit` of the scriba subtree |
+| 59 | `lib/typing/effects.chiral:1-6` | `N26:267` | a | `N25`'s SPEC, or a `doc-audit` of the file |
+| 60 | `E171`'s ledger citation and byte count | `N26:268` | c | clerical; already corrected, `docs/elements/ledger.md:121` carries neither |
+| 61 | [[banks/port]] shard 3 | `N27:246` | c | a `doc-audit` of the bank |
+| 62 | the substrate exclusion in comments only | `N27:247` | a | `N27`: `E204`'s catalog row states it (`docs/elements/catalog.md:653`) |
+| 63 | `E198`'s catalog row counts 34 externs | `N27:248` | a | `N20`, `E198`'s SPEC stage |
+| 64 | `bget` traps | R7, `records/author-calls.md:96` | c | `diagnostics`, beside `L5` |
 
 ⚑ **2026-10-01: RESCOPE. The goal's claim widened, and `N28` to `N38` open.**
 Trigger: a decision, [[decisions/decision-full-enforcement]], amending
