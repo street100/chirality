@@ -5,8 +5,8 @@ title: the effect row on the Pi, its row variables, and the algebra over them
 kind: primitive
 origin: new
 req: 1
-status: blocked
-updated: 2026-09-30
+status: draft
+updated: 2026-10-01
 ---
 
 # enforcement/N25: the effect row on the Pi
@@ -205,9 +205,10 @@ files under `prog/demo/`. Pattern sites over the live Pi: 40 `(t-pi ` and
   today. Row binders are quantity 0 and `ty-kept-doms` drops them
   (`lib/lowering/compile-front.chiral:162`). The gate is `C1 == C2` and a
   byte-identical blob against the pre-change compiler.
-- **What stops checking.** Under the recommendation of NEEDS-AUTHOR 1, none:
-  `->` maps to the empty row and a bare `=>` to top, so `conv` answers as
-  `seat=` does on all 4,281 arrows. What newly checks: a `->` value where a `=>`
+- **What stops checking.** None: `->` maps to the empty row and a bare `=>`
+  to top, so `conv` answers as `seat=` does on all 4,281 arrows. ⚑ This read
+  "under the recommendation of NEEDS-AUTHOR 1" until the author ruled it
+  2026-10-01 (`records/author-calls.md:539`). What newly checks: a `->` value where a `=>`
   is wanted, profile requirements met by a purer provider, and refinement
   subtyping under an arrow, which falls to `conv` today
   (`lib/typing/kernel.chiral:809-811`). The E42 sample stays refused.
@@ -225,12 +226,14 @@ files under `prog/demo/`. Pattern sites over the live Pi: 40 `(t-pi ` and
   frozen seat count (`decision-effect-facets.md:79-81`) lands on its fields
   and `t-pi` keeps four fields. Whether `m` lands as a `Seat` field, which
   spares `CK20` its 40 pattern sites, or on `t-pi` as `CK20` designed, is
-  `CK20`'s SPEC's call.
+  `CK20`'s SPEC's call. ⚑ The surface is ruled for both, 2026-10-01
+  (`records/author-calls.md:538`): the multiplicity on the arrow head and the
+  row as the first item, `(=>1 (row put) (1 h Fd) I64)`.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 1 | What a bare `=>` means | **NEEDS-AUTHOR** | below |
-| 2 | How a row and a row binder are written | **NEEDS-AUTHOR** | below |
+| 1 | What a bare `=>` means | ⚑ **RULED 2026-10-01: (a), the top row** | `records/author-calls.md:539`, `ruled`. The author's words: *"(a) Top row: any effect"*. Below |
+| 2 | How a row and a row binder are written | ⚑ **RULED 2026-10-01: (a), a leading `(row ...)` item** | `records/author-calls.md:538`, `ruled` with `CK20`'s arrow. The author's words: *"(a) Leading (row ...) item"*. Below |
 | 3 | Entries: names only, or labels with arguments | RESOLVED: labels with arguments | `M9` names `s` (`docs/arcs/memory-discipline-arc.md:102`); FD-62 item 5(a) |
 | 4 | One tail variable or a set | RESOLVED: a set | no unifier in the kernel; `TOFTETALPIN97:703-705` |
 | 5 | Duplicate labels | RESOLVED: none, rows are sets | FD-62 item 2; `KOKAROWS14:169-171` |
@@ -241,7 +244,14 @@ files under `prog/demo/`. Pattern sites over the live Pi: 40 `(t-pi ` and
 | 10 | Declared bounds at module and profile boundaries | DEFERRED(`E51`) | `E39-effect-row-SPEC.md:107`; a profile requirement is a type, and a written row is legal in it from this row |
 | 11 | The tal shadow of the row | DEFERRED(`enforcement/N9`) | `E70` |
 
-### NEEDS-AUTHOR 1: what a bare `=>` means
+### Ruled 1: what a bare `=>` means
+
+⚑ **RULED 2026-10-01 by the author, option (a), as recommended:** *"(a) Top
+row: any effect"* (`records/author-calls.md:539`). A bare `=>` is the top row.
+The Pi carries the declared bound, and a def's inferred row is a fact `N26` and
+`N9` check against it. `M9`'s block and `E26`'s handled body write their rows.
+This section was NEEDS-AUTHOR 1 and kept the frontmatter at `blocked`; the
+question as put to the author follows.
 
 **In plain words.** Today `=>` says "may cross" and nothing more. Once rows
 exist, a `=>` with no row written must mean something. Either it means "any
@@ -264,12 +274,21 @@ inferred rows are a per-def fact that `N26` and `N9` check against the bound.
 (b) stamping: the Pi carries the inferred row; the 17 sites take written rows
 or variables.
 
-**Recommendation:** (a). It is complete on its own: the kernel checks what is
+**Recommendation, taken:** (a). It is complete on its own: the kernel checks what is
 written, and inference stays an untrusted producer checked against it, which is
 `decision-effect-facets.md`'s P5 reading (`:152-154`). Nothing in it is replaced
 later.
 
-### NEEDS-AUTHOR 2: how a row and a row binder are written
+### Ruled 2: how a row and a row binder are written
+
+⚑ **RULED 2026-10-01 by the author, option (a), as recommended:** *"(a)
+Leading (row ...) item"* (`records/author-calls.md:538`). A row is written
+`(=> (row put (st s) e) (1 h (Buf s)) I64)`, `row` is reserved only as an
+arrow's first item, and the kind is written `Row`. The same row settles
+`CK20`'s arrow, *"(a) ->1 and =>1"*, so a linear effectful arrow reads
+`(=>1 (row put) (1 h Fd) I64)`: the quantity on the head, the row first among
+the items. This section was NEEDS-AUTHOR 2; the question as put to the author
+follows.
 
 **In plain words.** An effectful arrow needs a place to write "this crosses
 `put`, touches region `s`, and whatever `e` stands for". A row variable needs a
@@ -280,14 +299,15 @@ kind to be bound at.
 parses as an anonymous binder's type, so a leading row item collides with a type
 constructor of the same head. No `data` named `Row` exists under `lib/` or
 `prog/`; `row` is a def at `prog/prose-lint.prog:164`. `CK20`'s NEEDS-AUTHOR 4
-is open on the same arrow head (`docs/arcs/parts/checker-core-CK20.md:213-233`).
+was open on the same arrow head (`docs/arcs/parts/checker-core-CK20.md:213-233`)
+and is ruled in the same register row.
 
 **Options.** (a) a leading row item under a reserved head, `(=> (row put (st s)
 e) (1 h (Buf s)) I64)`, reserved only in that position; (b) a wrapper around the
 arrow, `(with-row (put (st s) e) (=> …))`; (c) a new arrow head carrying the
 row. The kind is written `Row` under all three.
 
-**Recommendation:** (a). The row sits where the bit sits today, on the arrow
+**Recommendation, taken:** (a). The row sits where the bit sits today, on the arrow
 it types, and the reservation is positional, so `prose-lint`'s `row` is
 untouched. Settle it with `CK20`'s spelling, since both write on the same head.
 
@@ -326,7 +346,7 @@ untouched. Settle it with `CK20`'s spelling, since both write on the same head.
 
 | what | why this row needs it | where it would go |
 |---|---|---|
-| two [[records/author-calls]] rows, NEEDS-AUTHOR 1 and 2 | the run was barred from writing that file | a clerical write by the dispatching session |
+| two [[records/author-calls]] rows, NEEDS-AUTHOR 1 and 2 | the run was barred from writing that file | ⚑ held: registered and ruled 2026-10-01 at `records/author-calls.md:539` and `:538` |
 | a pinned source for Pi subtyping with effect subsumption under QTT grades | the `subtype` arm is a trusted-core edit; FD-62 item 5(e) finds no pin covering a graded kernel | a `research` run, an `FD` row |
 | `memory-discipline/M9`'s row still reads `E39` as "homed by nobody" | `docs/arcs/memory-discipline-arc.md:102` predates `1b9961e` | a `revisit` of that row |
 | `CK20`'s question 3 rests on the seat's equality | `docs/arcs/parts/checker-core-CK20.md:209` cites `conv-struct`'s seat check, which this row moves to subsumption in `subtype` | a `revisit` of `checker-core/CK20` |
