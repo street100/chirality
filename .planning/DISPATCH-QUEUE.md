@@ -327,3 +327,14 @@ resume when `K4` is built.
 | 2b | `E201` SPEC audit: PASS, nine corrections, the three EV3 flags carried as non-blocking | `edd9a6c` |
 | 2 | `E201` SPEC: fifteen register rows, phase 34, six gate rows and eight mutants, the allowed count held as one ratchet-down value | `92a51b2` |
 | 1 | check AM: `xlat unpinned` 2m37s to 2.5s, byte-identical to the old output, a pipefail race that let an unpinned quote pass removed, and a run that cannot finish now fails. Full `ledger-lint` 4m10s to 1m14s. H and M stay Vacuous on author calls | `fa4461a`, `PRB-99` |
+
+## The key-stall session's queue (appended 2026-10-02)
+
+Appended at the end so no line another file cites moves. One agent at a time.
+
+| # | run | serves | waits on |
+|---|---|---|---|
+| GS1 | `research` on the families [[records/enforcement-arc]] EN-42 lists: interval usage semirings and a lax map from `{0, 1, ω}`, indexed bounds, fractional shares as a partial algebra, principals, scopes, per-event counts, and a static grade checked again at run time | the superseding grade decision | nothing |
+| GS2 | the decision that supersedes `docs/decisions/decision-grade-factors.md` and `decision-graded-kernel` point 1's freeze, ruled 2026-10-02 (`records/author-calls.md` row "How `docs/decisions/decision-grade-factors.md` stands") | `enforcement/N30` | GS1 |
+| KC-W1 | the key-custody arc's first wave: research rows `KC1` to `KC9`, then `KC11`'s consistency pass and `KC26`'s locality gate | key custody | nothing |
+| CM-W1 | the chirality machine arc's first wave: designs for `CM2` and `CM7`, research for `CM5`, `CM16` and `CM18` | the chirality machine | nothing |

@@ -22,7 +22,7 @@ reopens. This note was written after M1 and did not read it.
 ⚑ **2026-10-01, revisited against M1 to M3: REOPEN, [[records/enforcement-arc]]
 EN-42.** Parts 1 to 6 stand as the content of the built-in algebras. The frozen
 width, the closed usage carrier, the third layer's scope and `enforcement/N30`'s
-design against six factors wait on the author's ruling that row records.
+design against six factors wait on the author's ruling that row records. ⚑ **Ruled 2026-10-02 by the author: option (a), supersede.** A new decision settling the signature, the law checker, the lax refinement map and the witness rule replaces this note and `decision-graded-kernel` point 1's freeze, carrying parts 1 to 6 as the built-in algebras.
 
 ## The fork
 
