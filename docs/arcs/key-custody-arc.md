@@ -36,10 +36,10 @@ updated: 2026-10-01
   `docs/arcs/*.md`, `docs/goals/*.md` and `records/*.md` returns nothing,
   measured 2026-10-01 at `8abab5c`.
 - build-state authority: [[status-ledger]]
-- checklist: none yet. No `records/key-custody` file exists. Until one does,
-  the findings this arc's first `revisit` folds in are the sixty in
-  `.planning/KEY-STALL-AUDIT.md`: 14 `breaks`, 21 `stale` and 25 `gap`, counted
-  2026-10-01 by severity cell (`.planning/KEY-STALL-AUDIT.md:9-88`).
+- checklist: [[records/key-custody]], prefix `KS`. The findings this arc's
+  first `revisit` folds in are its sixty rows, `KS-01` to `KS-60`, which carry
+  the F1 to F60 of `.planning/KEY-STALL-AUDIT.md` in order: 14 `breaks`, 21
+  `stale` and 25 `gap`, counted 2026-10-01 by severity cell.
 
 **The boundary.** Five conditions lean on rows that sit on other goals' arcs,
 and this arc rosters none of them. It cites them and waits on them.
