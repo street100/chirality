@@ -137,7 +137,7 @@ rests on a draft names the draft and the audit finding beside it. **Tracked
 text reads the register root as one master secret** (`docs/definitions/secure-datum-model.md:66-68`)
 where A8 rules out a root (`.planning/KEY-STALL-DISCUSSION.md:34`,
 `.planning/KEY-STALL-DISCUSSION.md:52`), and
-`records/author-calls.md:79` leaves the reading unruled. **The split's rung is
+`records/author-calls.md:599` leaves the reading unruled. **The split's rung is
 unnamed**: plain Shamir with one commitment over the recombined key sits
 between T2 and T3 (`.planning/KEY-STALL-AUDIT.md:85-86`), and the tree's only
 Shamir makes the T3 half residue (`docs/decisions/decision-quorum-store.md:44-45`).
@@ -194,7 +194,7 @@ beside it, measured 2026-10-01.
    its 25 `gap` rows closed or standing as a decision row, and each piece's
    design audit recording a verdict on A8, A9, A6, A12 and A14
    (`docs/goals/key-custody.md:108-137`). Today the counts stand and
-   `records/author-calls.md:79` reads `unreviewed`.
+   `records/author-calls.md:599` reads `unreviewed`.
 
 2. **A key is whole only inside one work, and access is a successful open under
    a seal that commits to its key and binding.** Traced to `PRINCIPLES.md:184-188`,
@@ -270,7 +270,7 @@ beside it, measured 2026-10-01.
    complete before either implementation; and a gate comparing every RR
    operation's output against `crypto-primitives/K2` on the same inputs. Today
    register-root custody is DESIGNED (`docs/definitions/status-ledger.md:221`)
-   and `records/author-calls.md:80` reads `unreviewed`.
+   and `records/author-calls.md:600` reads `unreviewed`.
 
 ## Roster
 
@@ -288,7 +288,7 @@ fifteen open audit questions are decision rows, each in the group it governs.
 | `key-custody/KC7` | a `research` run: FIDO2's `hmac-secret` as a token's answer to a challenge (`.planning/KEY-STALL-CONTENTS.md:82`). Condition 4 | research | decision | new | 3 | open | `unminted` |
 | `key-custody/KC8` | a `research` run: the Sige7 and the RK3588, its boot blob, its IOMMUs and its fit as a first device (`.planning/KEY-STALL-DISCUSSION.md:246-257`). Condition 12 | research | decision | new | 6 | open | `unminted` |
 | `key-custody/KC9` | a `research` run: published schemes for refreshing or re-issuing shares so a share held on another device survives a reseal it missed, which the relay names none of (`docs/goals/key-custody.md:363-367`; audit F19, F20). Condition 6 | research | decision | new | 4 | open | `unminted` |
-| `key-custody/KC10` | the no-root reading, carried from `records/author-calls.md:79`: whether `derive-not-store` means one master secret at the base (`docs/definitions/secure-datum-model.md:66-68`) or no root with each key drawn fresh (A8, `.planning/KEY-STALL-DISCUSSION.md:34`, `.planning/KEY-STALL-DISCUSSION.md:52`). One ruling closes this row and decides `ownership-and-trust/O14`. Shape test 1, condition 1. **Waits on** the author | model | decision | connect | 1 | open | `unminted` |
+| `key-custody/KC10` | the no-root reading, carried from `records/author-calls.md:599`: whether `derive-not-store` means one master secret at the base (`docs/definitions/secure-datum-model.md:66-68`) or no root with each key drawn fresh (A8, `.planning/KEY-STALL-DISCUSSION.md:34`, `.planning/KEY-STALL-DISCUSSION.md:52`). One ruling closes this row and decides `ownership-and-trust/O14`. Shape test 1, condition 1. **Waits on** the author | model | decision | connect | 1 | open | `unminted` |
 | `key-custody/KC11` | the consistency pass: a `revisit` of the seven relay files against A1 to A18, L1 to L6, K1 to K8 and T1 to T5 that clears the 14 `breaks`, marks the 21 `stale` rows superseded and leaves each of the 25 `gap` rows closed or standing as a decision row here (`.planning/KEY-STALL-AUDIT.md:9-88`). Condition 1 | model | law | bind | 1 | open | `unminted` |
 | `key-custody/KC12` | the adversary list ruled: X1 to X9 moved from session draft to author ruling, with each row's controls fixed and every row a piece design adds recorded (`.planning/KEY-STALL-DISCUSSION.md:66-81`). Every row's refusal is checked against it. Condition 1. **Waits on** the author | model | decision | new | 1 | open | `unminted` |
 | `key-custody/KC13` | audit question 16: whether A1, A2 and A4's shorter public mark and the stranger X8 stay in this model's scope or park with `crypto-primitives/K22` and R24 (`.planning/KEY-STALL-AUDIT.md:109`; F40, F46). The goal's honest limit that the coercer and the stranger have no defence (`docs/goals/key-custody.md:305-309`). **Waits on** the author | model | decision | new | 1 | open | `unminted` |
@@ -339,7 +339,7 @@ fifteen open audit questions are decision rows, each in the group it governs.
 | `key-custody/KC58` | the response to alteration: a failed tag, a share robust decoding names, or a type a run-time witness contradicts, each refused, raised as an alarm crossing, quarantined, and rebuilt from shares where shares exist, with a run mutant that flips one byte (`.planning/KEY-STALL-DISCUSSION.md:205-208`). Condition 9. **Waits on** `KC2`, and on `E26` for the alarm as a typed effect (`docs/banks/effect-and-alarm.md:161-172`) | compartment | law | new | 5 | open | `unminted` |
 | `key-custody/KC59` | structure hiding: a fresh nonce at every reseal so each write changes every byte, padding to size classes, placement shuffled at reseal, and oblivious access priced (`.planning/KEY-STALL-DISCUSSION.md:195-203`). Condition 9. **Waits on** `KC5` | compartment | law | new | 5 | open | `unminted` |
 | `key-custody/KC60` | DMA by direction: the IOMMU mapping no compartment to any device, and a device write caught by the compartment's tag at its next view (`.planning/KEY-STALL-DISCUSSION.md:185-193`; `PRINCIPLES.md:159-162`). Condition 9. **Waits on** `KC4` | compartment | law | new | 5 | open | `unminted` |
-| `key-custody/KC61` | whether the register root comes forward to rung 1 as RR-C or stays rung 2, carried from `records/author-calls.md:80`, against `docs/definitions/trust-boundary.md:127-129`. Condition 10. **Waits on** the author | register | decision | connect | 6 | open | `unminted` |
+| `key-custody/KC61` | whether the register root comes forward to rung 1 as RR-C or stays rung 2, carried from `records/author-calls.md:600`, against `docs/definitions/trust-boundary.md:127-129`. Condition 10. **Waits on** the author | register | decision | connect | 6 | open | `unminted` |
 | `key-custody/KC62` | RR-spec: the register root's obligations, the first key of one unlock and the permutation state in registers only, an atomic section with interrupts off around every use, immediate overwrite, and the operations load from factor answers, seal, view, derive and shred with what each guarantees, written complete before either implementation and so either a debug-register or a secure-world implementation can meet it (`.planning/KEY-STALL-DISCUSSION.md:229`, `.planning/KEY-STALL-DISCUSSION.md:241-244`, `.planning/KEY-STALL-DISCUSSION.md:254`). Collides with `ownership-and-trust/O14`. Condition 10. **Waits on** `KC10`, `KC3` | register | law | new | 6 | open | `unminted` |
 | `key-custody/KC63` | RR-C: a Linux kernel module in C on x86-64 implementing RR-spec, `DR0` to `DR3` for the key, vector registers for the state, a section with preemption and interrupts disabled (`.planning/KEY-STALL-DISCUSSION.md:230`). Condition 10. **Waits on** `KC61`, `KC62`, `KC3`, `records/author-calls.md:53` | register | port | new | 6 | open | `unminted` |
 | `key-custody/KC64` | the bridge: each RR operation its own typed crossing in the per-request-family form `E99` settled (`docs/elements/ledger.md:203`), with the module a named category B hole (`.planning/KEY-STALL-DISCUSSION.md:231`). Condition 10. **Waits on** `KC63` | register | port | new | 6 | open | `unminted` |
@@ -461,7 +461,7 @@ and nothing is minted.
 | rows | next stage | blocked by |
 |---|---|---|
 | `KC1` to `KC9` | `research`, one run each, each writing one `FD` row | none |
-| `KC10`, `KC61` | `reconcile` over `records/author-calls.md:79` and `:80`, then the author's batch if each stands | the author |
+| `KC10`, `KC61` | `reconcile` over `records/author-calls.md:599` and `:600`, then the author's batch if each stands | the author |
 | `KC11` | `revisit` of the relay against the settled rows, folding in the audit's 60 findings | the decision rows it leaves standing |
 | `KC12`, `KC13`, `KC22`, `KC25`, `KC32` to `KC39`, `KC45` to `KC48`, `KC53`, `KC54` | an author-calls row each, then `reconcile`, then the author's batch | the author |
 | `KC14`, `KC15` | `element-design` | `KC1`; `crypto-primitives/K19`, `K30`, `K36` for the build |

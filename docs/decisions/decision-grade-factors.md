@@ -19,6 +19,11 @@ availability stands as the ruling of record until that discussion settles; the
 frozen width, the count of six and the closed carriers below are the parts it
 reopens. This note was written after M1 and did not read it.
 
+⚑ **2026-10-01, revisited against M1 to M3: REOPEN, [[records/enforcement-arc]]
+EN-42.** Parts 1 to 6 stand as the content of the built-in algebras. The frozen
+width, the closed usage carrier, the third layer's scope and `enforcement/N30`'s
+design against six factors wait on the author's ruling that row records.
+
 ## The fork
 
 `docs/decisions/decision-graded-kernel.md:39-49` froze the grade product at four

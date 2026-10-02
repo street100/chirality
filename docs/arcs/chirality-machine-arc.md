@@ -115,7 +115,7 @@ form the shipping compile runs drops exactly the annotations a tagged machine
 would check (`docs/banks/erasure.md:86`). **The crossing and the halt already
 have observables** in the spec (`spec.chiral:30-31`), so the model has a
 vocabulary to grow into. **Which object is golden is unruled**
-(`records/author-calls.md:81`).
+(`records/author-calls.md:602`).
 
 ## What is missing, and its structure
 
@@ -138,7 +138,7 @@ in. The edges after the table are what stop it reading as a build sequence.
 
 | edge | direction | what crosses |
 |---|---|---|
-| `CM1` to G8 | against | the differential gate compares a core against the golden object, and `records/author-calls.md:81` leaves that object unnamed. Under spec-as-golden the core answers to `eval.chiral` and `eval.chiral` answers to the spec's vectors (`docs/goals/chirality-machine.md:171-173`), so the gate has two legs. `CM21` cannot state its comparison until `CM1` is ruled |
+| `CM1` to G8 | against | the differential gate compares a core against the golden object, and `records/author-calls.md:602` leaves that object unnamed. Under spec-as-golden the core answers to `eval.chiral` and `eval.chiral` answers to the spec's vectors (`docs/goals/chirality-machine.md:171-173`), so the gate has two legs. `CM21` cannot state its comparison until `CM1` is ruled |
 | G4 to G2 | against | the encoding is numbered before the tags and is constrained by them. A tag on each register and word (`.planning/CHIRALITY-MACHINE-DISCUSSION.md:36`) and a drop instruction both change the instruction format and the word width. An encoding fixed before G4 encodes the untagged machine. G3's crossing form and G5's alarm and privileged instructions press on G2 the same way |
 | `enforcement/N35` to G1, G7, G8 | against, outside the arc | every gate that holds an implementation to `eval.chiral` inherits its answer of 0 for the three comparisons (`eval.chiral:86-95`). `CM3`, `CM19` and `CM21` each agree with a defect until `N35` lands |
 | G5 and G6 to G1 | against | the step function's state and result type are fixed in G1 and widened later. An alarm adds a fourth outcome (`eval.chiral:30`), privilege adds a field, and two cores over one store make the store a shared object where `eval.chiral:29` threads it. G1's state is designed knowing G5 and G6 will widen it |
@@ -154,7 +154,7 @@ beside it, measured 2026-10-01.
    it.** Traced to `PRINCIPLES.md:253-255`, the checker proven against an
    external spec as a small trusted core, and to
    `docs/definitions/certificate-discipline.md:11-13`, one small trusted checker
-   and untrusted producers. Observed as `records/author-calls.md:81` reading
+   and untrusted producers. Observed as `records/author-calls.md:602` reading
    `ruled` or `dissolved`, and a step function over an explicit program
    counter, call stack, register file, store and step count agreeing with
    `tal-eval` on value and store over a named corpus, with a run mutant step it
@@ -220,7 +220,7 @@ beside it, measured 2026-10-01.
 
 | row | what | group | kind | origin | req | state | element |
 |---|---|---|---|---|---|---|---|
-| `chirality-machine/CM1` | the golden object ruled: the spec (`docs/definitions/tal-spec.md`, `lib/lowering/tal/spec.chiral`) or `lib/lowering/tal/eval.chiral`, carried from `records/author-calls.md:81`. One ruling also closes `ownership-and-trust/O2` (`docs/arcs/ownership-and-trust-arc.md:55`), which holds the same fork. **Waits on** the author | G1 | decision | connect | 1 | open | `unminted` |
+| `chirality-machine/CM1` | the golden object ruled: the spec (`docs/definitions/tal-spec.md`, `lib/lowering/tal/spec.chiral`) or `lib/lowering/tal/eval.chiral`, carried from `records/author-calls.md:602`. One ruling also closes `ownership-and-trust/O2` (`docs/arcs/ownership-and-trust-arc.md:55`), which holds the same fork. **Waits on** the author | G1 | decision | connect | 1 | open | `unminted` |
 | `chirality-machine/CM2` | the step machine: a new module `lib/lowering/tal/step.chiral` over `ssa.chiral`, defining a machine state of program counter (function, block path, instruction index), a call stack of frames (destination register, the caller's register file, the return point), the register file, the store and a step count, and `tal-step` taking one state to the next state or to a value, an error or fuel out. One `Instr` or terminator per step, fuel decreasing per step | G1 | primitive | new | 1 | open | `unminted` |
 | `chirality-machine/CM3` | the step agreement gate: `tal-step` iterated to an outcome and `tal-eval` agreeing on value and store over the 16 TFns of `tools/test/tal-check.sh` plus a recursion corpus deep enough to exercise the call stack, built on `E168`'s `Gate`, with a run mutant step convicted. **Waits on** `enforcement/N35` for the comparison ops | G1 | tool | new | 1 | open | `unminted` |
 | `chirality-machine/CM4` | the spec covering the instruction set: one `SpecEntry` per `Instr` constructor and per terminator of `ssa.chiral:26-38`, `MState` widened to `CM2`'s state, and `conform-vecs` (`spec.chiral:71`) run with `tal-step` as the executor. **Waits on** `CM1` reading spec-as-golden | G1 | law | bind | 1 | open | `unminted` |
@@ -270,7 +270,7 @@ Named with evidence. This run writes into no other arc's file.
    already covers the op `eval-prim` lacks. The need here is order: `CM3`,
    `CM19` and `CM21` cannot be green against a model answering 0 for `=i`.
 2. **`ownership-and-trust/O2`** (`docs/arcs/ownership-and-trust-arc.md:55`).
-   It holds the same golden-semantics fork as `records/author-calls.md:81`. One
+   It holds the same golden-semantics fork as `records/author-calls.md:602`. One
    ruling has to close both rows, or the two arcs answer it differently.
 3. **A `records/author-calls.md` row for `CM9`.** The re-check-every-rule fork
    is carried as a limit in `docs/goals/chirality-machine.md:358-363` and held by
@@ -300,7 +300,7 @@ and nothing is minted.
 
 | row | next stage | blocked by |
 |---|---|---|
-| `CM1` | `reconcile` over `records/author-calls.md:81`, then the author's batch if it `STANDS` | the author |
+| `CM1` | `reconcile` over `records/author-calls.md:602`, then the author's batch if it `STANDS` | the author |
 | `CM2` | `element-design` | none. `lib/evidence/interp.chiral:1-5` is the in-tree step idiom to read first |
 | `CM3` | `element-design` after `CM2` | `enforcement/N35` for a green run |
 | `CM4` | waits | `CM1` |
