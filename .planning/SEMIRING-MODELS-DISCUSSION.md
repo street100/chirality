@@ -138,3 +138,11 @@ cryptography, and reaching the anchor, all three.
 
 - What the ownership algebra's carrier is: principals, or something finer.
 - The revisit of `decision-graded-kernel.md` once this settles.
+
+## Joined into the grade thread (2026-10-01)
+
+This file was opened without reading `docs/decisions/decision-grade-factors.md`,
+settled the same day from `.planning/GRADE-ARCHITECTURE.md`. Its rulings are
+carried there under "A second thread, joined here", and the revisit is
+[[records/enforcement-arc]] EN-42, verdict REOPEN. The thread continues in
+`.planning/GRADE-ARCHITECTURE.md`.

@@ -289,3 +289,29 @@ precedent, since Granule adds a semiring by changing its implementation.
 ## Rejected
 
 None yet.
+
+## A second thread, joined here (2026-10-01)
+
+A second session opened `.planning/SEMIRING-MODELS-DISCUSSION.md` the same day
+without reading this relay or `docs/decisions/decision-grade-factors.md`. Its
+rulings M1 to M3 are the author's and are carried here so one thread holds the
+question:
+
+| # | the author's ruling |
+|---|---|
+| M1 | an extensible set of things the semiring interprets, an interpreter, and capability and user models plugged in, so a program inherits them |
+| M2 | both new factors and new interpretations: the base `0, 1, ω` stays, and grade values go beyond `ω` |
+| M3 | typing alone can be cheated, so every security grade is enforced by the type and by a run-time witness that must agree |
+
+The revisit of the decision against them is [[records/enforcement-arc]] EN-42,
+verdict REOPEN. It measured three things this thread needs:
+- the relay's map from `{0, 1, ω}` into intervals keeps `·`, `0` and `1` and
+  breaks `+`, so the conservative refinement is a lax, monotone map;
+- a fractional share has no `0`, so it is a partial algebra that fails the
+  semiring signature;
+- the second thread's axes leave out availability, which part 6 ruled.
+
+The author's question it raises, with options to supersede the decision, amend
+it, or hold the width at six for `E38`, is in EN-42.
+`.planning/SEMIRING-MODELS-DISCUSSION.md` stays as the record of how M1 to M3
+were reached, and this file is the thread from here.
