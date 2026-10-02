@@ -2,7 +2,7 @@
 node: decision-grade-factors
 layer: decision
 related: [decisions/decision-graded-kernel, decisions/decision-effect-facets, decisions/decision-brokers, records/findings, records/author-calls, arcs/enforcement-arc, permission-model, modules-broker]
-status: settled
+status: open
 updated: 2026-10-01
 ---
 
