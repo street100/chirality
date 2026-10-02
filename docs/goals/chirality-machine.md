@@ -127,7 +127,7 @@ goal: **the typed assembly layer is the machine's architecture.** The silicon is
 derived from a fully enforced typed assembly layer. The layer fixes what each
 instruction does. Pipeline, caches, the memory interface and the storage of tags
 decide how fast, and they are a second design
-(`.planning/CHIRALITY-MACHINE-DISCUSSION.md:51-55`). The relay seats
+(`.planning/CHIRALITY-MACHINE-DISCUSSION.md:56-60`). The relay seats
 `lib/lowering/tal/eval.chiral` as the golden model every implementation is held
 to (`:20`, `:59-60`). Three consequences, each checkable:
 
@@ -246,7 +246,7 @@ have one half on a build-deferred arc. The rest hold no arc file.
 10. **The direct translation simulates against the golden model.** A hardware
     description rendered from condition 3's step machine, by hand or by a
     chirality backend, which the relay leaves open
-    (`.planning/CHIRALITY-MACHINE-DISCUSSION.md:86`). Observed by a
+    (`.planning/CHIRALITY-MACHINE-DISCUSSION.md:93`). Observed by a
     cycle-by-cycle simulation agreeing with the golden model over a named
     corpus, and by a mutant in the description that the simulation convicts. It
     needs no hardware (`:77-80`). **Unopened, and it holds no arc file.**
@@ -303,7 +303,7 @@ Dated 2026-10-01.
   reference machine is reached by nothing and its comparisons answer 0
   (`docs/definitions/status-ledger.md:204`).
 - **The shipping compile runs the erased IR.** The x86-64 emitter consumes
-  `TInstr` (`lib/lowering/tal/ir.chiral:1`, defined at `:19`), and the typed
+  `TInstr` (defined at `lib/lowering/tal/ir.chiral:19`), and the typed
   IR joins it by erasure (`lib/lowering/tal/ssa.chiral:9-13`). The typed form that carries the
   rules a machine would enforce reaches no shipping path.
 - **Software zeroing is partial.** `nb-pool-zero` zero-fills a pool before
@@ -327,7 +327,7 @@ Dated 2026-10-01.
 - **The typed assembly layer lacks six pieces before either translation**: a
   binary encoding, crossings in the model, tags in the semantics, interrupts and
   alarms, privilege and boot, and a memory model
-  (`.planning/CHIRALITY-MACHINE-DISCUSSION.md:62-71`). This run measured a
+  (`.planning/CHIRALITY-MACHINE-DISCUSSION.md:69-76`). This run measured a
   seventh, the step machine, which the relay's description of `eval.chiral`
   assumes and the file lacks (`lib/lowering/tal/eval.chiral:111-144`).
 - **The golden model is wrong today on comparisons.** `eval-prim` answers 0 for
@@ -336,16 +336,18 @@ Dated 2026-10-01.
 - **`E63` is SPEC-tier and docs-only** (`.planning/RUNG-2-MAP.md:66`,
   `docs/elements/catalog.md:205`). Its row is blocked by *"no CHERI hardware in
   the CPU-only sandbox, which outlives the track deferral"*
-  (`docs/arcs/ownership-and-trust-arc.md:64`). CHERI's own design is unpinned:
-  `records/findings.md` holds no row naming it, searched 2026-10-01.
+  (`docs/arcs/ownership-and-trust-arc.md:64`). CHERI's own design is pinned since
+  `5b7ba94` in [[records/findings]] FD-71, which places CHERI among nine
+  capability models as *"a tagged fat pointer: address, bounds, permissions,
+  object type"* (`records/findings.md:2678`).
 - **No FPGA step is scheduled.** The author is deferring hardware
-  (`.planning/CHIRALITY-MACHINE-DISCUSSION.md:81`), and every step through
+  (`.planning/CHIRALITY-MACHINE-DISCUSSION.md:86`), and every step through
   simulation needs none (`:77-80`). Condition 12 waits on that.
 - **History limits how the claim may be read.** The relay records that machines
   interpreting a high-level language directly, the Lisp machines and the Java
   bytecode processors, lost to RISC cores running compiled code, and that the
   designs that lasted put simple instructions beside tags
-  (`.planning/CHIRALITY-MACHINE-DISCUSSION.md:41-43`). The relay pins no source
+  (`.planning/CHIRALITY-MACHINE-DISCUSSION.md:46-48`). The relay pins no source
   for it and `records/findings.md` holds no row for it. So the claim reads as a
   machine at the typed assembly level with tags beside its instructions. It
   carries no evidence that such a machine performs well. Its speed is
@@ -353,7 +355,7 @@ Dated 2026-10-01.
   (`:59`).
 - **The golden-model seat is contested.** E71's provisional spec-as-golden
   ruling (`lib/lowering/tal/spec.chiral:9-11`) and the relay's executor-as-golden
-  reading (`.planning/CHIRALITY-MACHINE-DISCUSSION.md:20`) disagree on what sits
+  reading (`.planning/CHIRALITY-MACHINE-DISCUSSION.md:20`, the golden-model row) disagree on what sits
   at the top. The shape condition above states both.
 - **The relay holds two readings of what the silicon checks.** `:37` makes the
   silicon tag one of *"three independent enforcements of one rule"*, beside the
