@@ -232,7 +232,7 @@ unopened here, on the precedent `docs/goals/password-manager.md:71-76` sets.
     module `crypto-primitives/K2` on the same inputs, on the pattern
     `crypto-primitives/K15` states (`docs/arcs/crypto-primitives-arc.md:203`,
     `:216`). Read against A8, it holds the first key of one unlock at a time and
-    no master secret (`.planning/KEY-STALL-DISCUSSION.md:236-239`).
+    no master secret (`.planning/KEY-STALL-DISCUSSION.md:241-244`).
     **Unopened, and it holds no arc file.**
 11. **A factor reaches the stall through its own pipeline, and every
     interaction process is written.** A14 (`.planning/KEY-STALL-DISCUSSION.md:40`),
@@ -319,10 +319,10 @@ governs every condition here that builds.
   security properties are compile-time discipline"*.
 - **The register root at rung 1 contradicts a tracked definition and sits on a
   deferred track.** A18 brings RR-C, a Linux kernel module, forward to rung 1
-  (`.planning/KEY-STALL-DISCUSSION.md:225`), where
+  (`.planning/KEY-STALL-DISCUSSION.md:230`), where
   `docs/definitions/trust-boundary.md:127-129` states rung 1 has no register
   custody. RR-C *"converts cold boot, DMA, swap and dumps, and leaves ring 0"*,
-  both unpinned (`.planning/KEY-STALL-DISCUSSION.md:233-234`). The register root
+  both unpinned (`.planning/KEY-STALL-DISCUSSION.md:235-239`). The register root
   is on the track `docs/decisions/decision-scope.md:32-34` defers, so its build
   waits on the author call at `records/author-calls.md:53` or on the track.
 - **`derive-not-store` and A8 pull apart.** The custody decision rules
@@ -353,7 +353,7 @@ governs every condition here that builds.
     (`docs/arcs/ownership-and-trust-arc.md:67`), and that goal's condition 7,
     *"The master secret lives only in registers"*
     (`docs/goals/ownership-and-trust.md:60`). A8 and
-    `.planning/KEY-STALL-DISCUSSION.md:236-239` hold the first key of one
+    `.planning/KEY-STALL-DISCUSSION.md:241-244` hold the first key of one
     unlock and no master secret. The audit did not read this row.
 - **The split does not name its rung.** It reassembles at every open and shreds
   after, which is the weaker path `PRINCIPLES.md:179-180` warns of, and a plain
@@ -388,7 +388,7 @@ governs every condition here that builds.
   - FIDO2's `hmac-secret` as a token's answer to a challenge
     (`.planning/KEY-STALL-CONTENTS.md:82`);
   - the Sige7 and the RK3588's boot blob, IOMMUs and fit as a first device
-    (`.planning/KEY-STALL-DISCUSSION.md:243-252`).
+    (`.planning/KEY-STALL-DISCUSSION.md:246-257`).
 - **The adversary list is a draft.** `.planning/KEY-STALL-DISCUSSION.md:66-69`
   marks X1 to X9 drafted by the session and open to the author's correction, so
   the defence each condition is checked against can still move.
