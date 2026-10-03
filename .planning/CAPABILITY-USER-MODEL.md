@@ -403,7 +403,7 @@ No line count is claimed. The direction's *"pretty small"* is plausible for 1,
 
 ## 8. Questions for the author
 
-**Q1. Is a person an algebra, or a holder?**
+**Q1. Is a person an algebra, or a holder?** ⚑ **Ruled 2026-10-03, neither: a user is its own typed access verifier, checked beside possession, allowed a capability through a typed dedication made in a ceremony (`records/author-calls.md:613`).**
 The user model can be a grade axis of its own, with sets of principals as values
 the checker computes with. Or a person can be a holder: a principal is an index
 on the capabilities it carries, and its position is the set it holds. The first
