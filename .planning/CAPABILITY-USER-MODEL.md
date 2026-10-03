@@ -418,7 +418,7 @@ same index twice.
 *Ids: A4, A5; `.planning/SEMIRING-MODELS-DISCUSSION.md:52`, `:67`, `:139`;
 `key-custody/KC81`, `KC25`; `records/author-calls.md:598`.*
 
-**Q2. Does the semiring accept partial algebras?**
+**Q2. Does the semiring accept partial algebras?** ⚑ **Ruled 2026-10-03: (a), semirings only, with partial structures handled outside by their own mechanisms (`records/author-calls.md:614`).**
 Two needed structures have no zero: fractional shares, and disjoint origins of
 authority. A semiring-only signature keeps the trusted checker small and the
 product law simple. Accepting partial algebras admits separation-logic shares
