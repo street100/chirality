@@ -31,6 +31,18 @@ below the expected one. A value moves from `tt-word` to a more specific type onl
 at an `i-cast` instruction the lowering writes into the artifact, which costs
 nothing at run time.
 
+⚑ **Check run 2026-10-03, §9.** "Reflexive and transitive" holds on the word
+axis alone. With the empty-argument-list wildcard of `targs=?`
+(`lib/lowering/tal/check.chiral:90-95`) unchanged, C fails transitivity on 23 of
+1,000 measured triples, every one through an empty list: `(List i64)` sits below
+`(List)`, `(List)` below `(List str)`, and `(List i64)` against `(List str)` is
+refused. The same wildcard carries `(List word)` to `(List i64)` with no cast,
+a downward move inside an argument. Both clauses of the answer, the preorder and
+"only at an `i-cast`", therefore wait on the argument-list row, and §5's ⚑ adds
+the case recovery. C as measured compares argument lists covariantly, so
+`(List i64)` sits below `(List word)`; the note owes that statement, and §9 gives
+the condition it rests on.
+
 ## 1. The options
 
 | # | option | shape |
@@ -110,6 +122,18 @@ on safe code and the opt-out annotation stops being a signal"*. Under B a reader
 of the artifact cannot tell a cast that carries a claim from one that carries
 none.
 
+⚑ **Check run 2026-10-03: that last sentence is false.** An `i-cast` names its
+target type (`docs/arcs/parts/enforcement-N15.md:203-204`), so an upward cast is
+the one whose target is `tt-word` and a reader tells the two apart. The limit's
+second clause therefore overstates B's damage. The elimination stands on two
+other grounds. P4's predicate (`PRINCIPLES.md:125-128`) asks the well-behaved
+shape to be the low-ceremony one, and under B the move that cannot fail costs the
+same written instruction as the move that can. The limit's first clause
+(`:137-139`) describes B's equality exactly, a conservative check that cannot see
+the upward move's safety, where C's relation sees it. The limit leaves the
+sacrifice open for when *"that bet fails"* (`:140-142`); here a check that sees
+the safety exists, so B would take the tax by choice.
+
 ## 4. The survivor against the principles
 
 **P1** (`PRINCIPLES.md:25-28`): what happens outside the framework is
@@ -127,6 +151,15 @@ moves no port and adds no crossing.
 
 **P4** (`:125-128`, honest limit `:134-142`): §3 above. The cliff the limit
 names is runtime cost, and C adds none.
+
+⚑ **Check run 2026-10-03: that reads half the limit.** Its second half
+(`PRINCIPLES.md:137-140`) reaches C too. Every downward move in a correctly
+lowered program is safe code a conservative check cannot see, and at `7b5372c`
+C refuses 662 of 1,562 TFns until the lowering writes the casts (§9). No
+surviving option avoids that tax: E and a type variable in `TalTy` remove the
+type-variable share alone, and both are out (§3, §9). The cast stays a signal at
+that count, because each one is a claim the checker cannot verify and the site
+`enforcement/N13`'s T1 rung reads.
 
 **P5** (`:154-157`, `:159-162`): an unchecked downward cast is the unprovable
 remainder. [[decisions/decision-preserve-check]] seats static well-typedness at
@@ -154,6 +187,18 @@ depends on.
   `ck-scrut-dn`'s recovery and the argument-list wildcard (`ddfbc27`). The
   `tt-word` arms of `tal-ty=?` predate it, so the word axis this note settles
   reopens no ruling.
+  ⚑ **Check run 2026-10-03: that last sentence is wrong.** The ruling grounds
+  both repairs on `lib/lowering/tal/ssa.chiral:17-20`, which defines `tt-word`
+  as compatible with any one-word type *"checked by `tal-ty=?`"*
+  (`records/author-calls.md:150-153`), and C replaces that premise. Under C each
+  repair is a downward move with no written cast. The wildcard is §0's ⚑. The
+  recovery reads a `tt-word` scrutinee as data
+  (`lib/lowering/tal/check.chiral:138-139`, `:261`), and removing it refuses 310
+  TFns under the live relation against 31, so at least 279 TFns case on a word
+  scrutinee (§9). C leaves both repairs in place. It makes *"a value leaves the
+  word only at an `i-cast`"* depend on the author's disposition of both, and
+  each disposition reaches the 2026-09-03 ruling. B, D and E meet the same two
+  sites, so no eliminated option revives on them.
 - **The row's own text.** Its title is a disjunction, and §1 asks for a
   transitive relation and a written site wherever an erased word meets a more
   specific position (`docs/arcs/parts/enforcement-N15.md:19-22`). C meets both
@@ -178,6 +223,24 @@ depends on.
 lines are quoted from the same pin. `.planning/RESEARCH-EN15-prior-art.md:412-413`
 tabulates the JVM and MLton rows as directional.
 
+⚑ **Check run 2026-10-03: three rows read too far.** Every quoted line reads as
+quoted.
+
+- *JVM.* The verifier grounds the upward half alone. `oneWord` appears in the
+  pin only in the hierarchy (JVMS4:12678), the type list (JVMS4:12810), the
+  subtyping rules (JVMS4:12841-12849) and `sizeOf` (JVMS4:13338), so no rule
+  takes a `oneWord` back to `int`. The downward cast's precedent is System FC's
+  cast and GHC's `UnivCo`, §4 P5.
+- *Blame calculus.* The theorem is stated for casts checked at run time, and
+  what transfers is where blame lands. Here the upward move cannot fail for a
+  plainer reason: every one-word value inhabits `tt-word`
+  (`lib/lowering/tal/ssa.chiral:17-20`).
+- *INTENSIONAL.* §3 E cites INTENSIONAL:170, which holds the conclusion's other
+  half, *"run-time type analysis to still be necessary for practical lan-"*. The
+  optimization wording is INTENSIONAL:169 *"cialization as an important
+  optimization, but consider some"*. Run-time type analysis is D's family, out
+  by P2.
+
 ## 7. Measured
 
 2026-10-03 at `47ac3a8`, a probe importing `lowering/tal/check`, built by the
@@ -201,13 +264,62 @@ Each item is work the survivor queues. None is a reason to build less.
 - **The argument-list axis**, `N15` Q2, its own register row. Removing or
   directing the wildcard narrows what the 2026-09-03 ruling accepts, so that
   call reaches the author's ruling and this note does not decide it.
+  ⚑ Check run 2026-10-03: that row now carries both halves of the ruling, the
+  wildcard and the recovery below, since each is a downward move with no cast
+  under C (§5 ⚑, §9).
 - **`ck-scrut-dn`'s recovery** (`lib/lowering/tal/check.chiral:138-139`, `:261`).
   A case on a `tt-word` scrutinee reads the data name from its first arm, which
   is a downward move with no written cast. The 2026-09-03 ruling made it, the
   design does not name it, and `N15`'s revisit owes its disposition.
+  ⚑ Check run 2026-10-03: removing or casting it narrows the ruling, so the
+  disposition is the author's, on the argument-list row.
 - **The run-time truth of a cast** is `enforcement/N13`'s T1 rung.
 - **Wording.** `docs/decisions/decision-erased-word-level.md:29-35`, `:64-68`
   and `lib/lowering/tal/ssa.chiral:16-20` describe `tal-ty=?` as the
   compatibility check; under C the downward half lives in the cast rule.
 - **`N25`'s effect row.** A new `TalTy` component enters the same preorder,
   stated over the whole of `TalTy`.
+
+## 9. Check run 2026-10-03
+
+The adversarial check `.planning/protocol/reconcile.md` §What keeps a
+dissolution honest requires. No eliminated option revived, so the verdict stays
+`DISSOLVED`. Five findings correct the note, each marked ⚑ where it lands.
+
+**Measured** 2026-10-03 at `7b5372c` with the committed `bin/chirality-bin`, in
+a scratch copy of `lib/` whose `tal-ty=?` reads C: `tt-word` a top, `got` below
+`expected`, argument lists recursing through the same relation, and `targs=?`
+unchanged. One probe printed the relation over ten types, `i64`, `str`, `word`,
+`(List)`, `(List i64)`, `(List str)`, `(List word)`, `(List (List))`,
+`(List (List i64))` and `(List (List str))`, and every triple was tested for
+transitivity. `prog/optimizer-census.prog` ran over the tracked compiler blob
+the way `tools/test/opt-census.sh` runs it.
+
+| relation in the scratch copy | triples failing transitivity, of 1,000 | census ok / refused, of 1,562 TFns |
+|---|---|---|
+| live | 80 | 1,531 / 31 |
+| C, wildcard unchanged | 23, every one through an empty argument list | 900 / 662 |
+| live, `ck-scrut-dn`'s `tt-word` arm removed | | 1,252 / 310 |
+| C, that arm removed | | 876 / 686 |
+
+Both relations are reflexive over the ten. The first two census rows reproduce
+the design's at HEAD (`docs/arcs/parts/enforcement-N15.md:127`, `:131`).
+
+| attack | result |
+|---|---|
+| an unlisted option: the word split by width or signedness | out. Every `TalTy` is one word (`lib/lowering/tal/ssa.chiral:17-22`), with no two-word type and no unsigned type, so the split has one class. The JVM's `twoWord` (JVMS4:12842) maps to nothing |
+| the word split by representation class, scalar under pointer | collapses into C. A word from an erased type variable (`lib/lowering/compile-front.chiral:70`) may be instantiated at `I64` or at a pointer, so the top stays and the split is C with a refinement below it |
+| a phantom index on `tt-word` | out. Read by the checker, a word indexed by `I64` is `tt-i64` under another name, which is B. Unread, it decides nothing |
+| G, a type variable in `TalTy` with equality and instantiation, TALx86's `∀α:T4` (`.planning/RESEARCH-EN15-prior-art.md:414`) | out by a standing constraint. E185 resolved the erased position's spelling as the coarse word against this candidate (`docs/elements/specs/E185-type-preserving-upper-SPEC.md:100`, candidates at `docs/decisions/decision-erased-word-level.md:87-90`), and like E it leaves the arrow word of `lib/lowering/compile-front.chiral:71`. Reopening E185 is a `revisit` with its own trigger |
+| B against P4's honest limit | holds on a corrected reading, ⚑ §3. The limit's first clause describes B; its second overstates B's damage; the predicate at `PRINCIPLES.md:125-128` carries the elimination |
+| C's downward casts stay loud at 662 refused TFns | holds, ⚑ §4. C lands in the limit's second half for its downward casts, and each cast stays a claim the checker cannot verify |
+| C plus the unchanged wildcard is a preorder | fails, ⚑ §0. `(List i64)`, `(List)`, `(List str)` is a chain to a wrong answer, and `(List word)`, `(List)`, `(List i64)` is a downward move with no cast |
+| `ck-scrut-dn` against C and the 2026-09-03 ruling | a conflict, carried, ⚑ §5 and §8. C's "only at an `i-cast`" holds once the author disposes both halves of the ruling. The relation's choice is independent of that disposition, since B, D and E meet the same sites |
+| the pins | every quoted line reads as quoted. Three claims beside them read too far, ⚑ §6 |
+
+**Variance.** C as the probe and the census measure it is covariant in argument
+lists. Covariance is sound while nothing writes a data field after construction,
+and `Instr` holds no such form: its eight constructors write a field only at
+`i-con` and a byte only at `i-bput` on `tt-bytes`
+(`lib/lowering/tal/ssa.chiral:26-34`). `N15`'s revisit states the variance with
+the relation.
