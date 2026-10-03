@@ -375,3 +375,17 @@ Keyed snapshots and epoch keys are prepared ahead inside the vault.
 ARM figures beyond the one Cortex-M3 number; short-message costs, where setup
 calls dominate; measured overhead of sealed memory in a published system; this
 tree's own backend (`X5`).
+
+## The aim this map is sized against (the author, 2026-10-03)
+
+*"My goal is that we go for small. One of my hopes for chirality is that we build a full chirality os with things like scriba as a terminal and the canvas viewer concept that will replace what a browser is, ridiculously smaller in size in all categories except idealogical and shrednet as how we replace communication with something smaller. Eventually we will revamp how data is stored to make compression more of a natural thing that happens with a focus on no loss, and cascade that to further minimize how much physical data churn there ends up being for the language. I want a device with 256mb of storage to be an entire system with room that feels like 512gb does for current systems with unbelievably large apps and storage means and systems in general. So far we operate on kb so im pretty sure this is more than possible"*.
+
+What it asks of this map, the session's reading:
+- Small counts constructions as well as bytes: one permutation and as few modes as carry every site.
+- The system, programs, documents and structured data shrink by orders of magnitude. Media that is already compressed does not shrink without loss, so a device holds names for it and fetches on demand (`.planning/REACH-MODEL.md` §3).
+- Storage is the sealed tree read as a rule: packed typed values, structural sharing by keyed name within a compartment, copy-on-write so an edit re-seals only what changed.
+- What pulls against it in the plan: cover at a standing rate (`.planning/REACH-MODEL.md:447-452`), anonymity headers on small payloads (`:630-638`), and per-object sealing overhead where an object carries its own wrapped key.
+
+Proposed on that reading: one keyed mode, the 12-round duplex, for sealing,
+tags, keystream and key wraps; 24 rounds for the unkeyed commitment and for
+key derivation; no Farfalle unless a measured serial path needs it.
