@@ -1,0 +1,1558 @@
+A Unifying Type-Theory for Higher-Order (Amortized) Cost
+Analysis
+
+VINEET RAJANI∗ , Max Planck Institute for Security and Privacy, Germany
+MARCO GABOARDI, Boston University, USA
+DEEPAK GARG, Max Planck Institute for Software Systems, Germany
+JAN HOFFMANN, Carnegie Mellon University, USA
+This paper presents 𝜆-amor, a new type-theoretic framework for amortized cost analysis of higher-order
+functional programs and shows that existing type systems for cost analysis can be embedded in it. 𝜆-amor
+introduces a new modal type for representing potentials ś costs that have been accounted for, but not yet
+incurred, which are central to amortized analysis. Additionally, 𝜆-amor relies on standard type-theoretic
+concepts like affineness, refinement types and an indexed cost monad. 𝜆-amor is proved sound using a rather
+                                                                                                                               27
+simple logical relation. We embed two existing type systems for cost analysis in 𝜆-amor showing that, despite
+its simplicity, 𝜆-amor can simulate cost analysis for different evaluation strategies (call-by-name and call-
+by-value), in different styles (effect-based and coeffect-based), and with or without amortization. One of the
+embeddings also implies that 𝜆-amor is relatively complete for all terminating PCF programs.
+CCS Concepts: · Theory of computation → Type theory; Linear logic; Operational semantics.
+
+Additional Key Words and Phrases: amortized cost analysis, type theory, relative completeness
+ACM Reference Format:
+Vineet Rajani, Marco Gaboardi, Deepak Garg, and Jan Hoffmann. 2021. A Unifying Type-Theory for Higher-
+Order (Amortized) Cost Analysis. Proc. ACM Program. Lang. 5, POPL, Article 27 (January 2021), 28 pages.
+https://doi.org/10.1145/3434308
+
+1 INTRODUCTION
+Cost analysis is the static verification of an upper bound on the evaluation cost of a program,
+measured in some abstract unit such as the number of reduction steps, the number of function calls
+or the number of case analyses during the execution of a program.1 Cost analysis is a well-studied
+topic. Of interest to us in this paper are type systems for cost analysis, many of which exist [Avanzini
+and Dal Lago 2017; Çiçek et al. 2017; Crary and Weirich 2000; Dal Lago and Gaboardi 2011; Dal Lago
+and Petit 2012; Danner et al. 2015; Girard et al. 1992; Handley et al. 2020; Hoffman 2011; Hoffmann
+et al. 2011, 2017; Hoffmann and Hofmann 2010; Hofmann and Jost 2003; Jost et al. 2010, 2009, 2017;
+Kavvos et al. 2020; Knoth et al. 2019].
+∗ Vineet Rajani is now a post-doctoral researcher at the Max Planck Institute for Security and Privacy but this work was
+
+mostly done while he was a graduate student at the Max Planck Institute for Software Systems and Saarland University.
+1 Cost analysis can also be used to establish lower bounds but, here, as in most prior work, the focus is on upper bounds.
+
+
+Authors’ addresses: Vineet Rajani, Max Planck Institute for Security and Privacy, Germany, vineet.rajani@csp.mpg.de; Marco
+Gaboardi, Boston University, USA, gaboardi@bu.edu; Deepak Garg, Max Planck Institute for Software Systems, Saarland
+Informatics Campus, Germany, dg@mpi-sws.org; Jan Hoffmann, Carnegie Mellon University, USA, jhoffmann@cmu.edu.
+
+Permission to make digital or hard copies of part or all of this work for personal or classroom use is granted without fee
+provided that copies are not made or distributed for profit or commercial advantage and that copies bear this notice and
+the full citation on the first page. Copyrights for third-party components of this work must be honored. For all other uses,
+This work
+contact  theisowner/author(s).
+               licensed under a Creative Commons Attribution 4.0 International License.
+© 2021 Copyright held by the owner/author(s).
+2475-1421/2021/1-ART27
+https://doi.org/10.1145/3434308
+
+
+                                  Proc. ACM Program. Lang., Vol. 5, No. POPL, Article 27. Publication date: January 2021.
+27:2                                                   Vineet Rajani, Marco Gaboardi, Deepak Garg, and Jan Hoffmann
+
+
+   Despite the common theme of cost analysis, these type systems vary along a number of axes.
+First, they cover different evaluation strategies like call-by-value and call-by-name, which result in
+very different cost models. Second, they vary in how the type system tracks costs. Most commonly
+and perhaps most intuitively, cost is tracked as an effect in the type system [Avanzini and Dal Lago
+2017; Çiçek et al. 2017; Crary and Weirich 2000; Danner et al. 2015; Handley et al. 2020; Hoffman
+2011; Hoffmann et al. 2011, 2017; Hoffmann and Hofmann 2010; Hofmann and Jost 2003; Jost et al.
+2010, 2009, 2017; Kavvos et al. 2020; Knoth et al. 2019]. To a first approximation, a cost effect can be
+thought of as an additional output of the program ś a quantitative value representing the cost of
+computing the usual output. Interestingly, other work [Dal Lago and Gaboardi 2011; Dal Lago and
+Petit 2012; Girard et al. 1992] treats cost as a coeffect. To the best of our knowledge, coeffect-based
+tracking of cost was introduced in Bounded Linear Logic (BLL) [Girard et al. 1992]. The key idea of
+coeffect-based cost analysis is to represent cost as a requirement on the context (a coeffect) instead
+of an additional output (an effect). BLL computes cost by tracking the number of times each variable
+is used (a coeffect) in an affine type system and is limited to polynomial costs. Subsequent work
+generalizes the idea of coeffect-based cost analysis to not just non-polynomial costs but also to
+other quantitative measures besides cost [Brunel et al. 2014; Dal Lago and Gaboardi 2011; Dal Lago
+and Petit 2012; Gaboardi et al. 2016; McDermott and Mycroft 2018; Petricek et al. 2014, 2013].
+   Third, prior work varies in whether it supports only standard (worst-case) cost analysis or
+also amortized cost analysis. Amortized cost analysis is useful for stateful data structures where
+certain operation invocations pay a huge cost to change the internal state in a way that reduces
+the cost of subsequent invocations [Tarjan 1985]. In these cases, it is not very useful to compute
+the worst-case cost of an individual operation; instead, one wants to compute an upper bound on
+the cost of a sequence of 𝑛 operations for large 𝑛. This is called amortized cost analysis. Standard
+textbook examples that rely on amortized cost analysis are a FIFO queue implemented using a pair
+of functional (LIFO) lists, Fibonacci heaps and the union-find data structure with path compression.
+   Research question. Given this diversity in type systems for cost analysis, a natural question
+is whether one can build a unifying framework that can embed type systems covering different
+evaluation strategies, effect- and coeffect-based cost tracking, and amortized cost analysis. Note
+that this is unlikely to be a trivial exercise particularly because the effect- and coeffect-based styles
+of cost tracking are quite different.
+   In this paper, we answer this question in the affirmative. We build a new type theory, called
+𝜆-amor, that is somewhat minimal but can embed type systems covering call-by-value and call-by-
+name evaluation, effect- and coeffect-based cost tracking, and amortized costs. Hence, 𝜆-amor is a
+unifying framework in the sense described above.
+   Overview of 𝜆-amor. To motivate 𝜆-amor’s design, we start by describing the typical structure
+of amortized cost analysis through the so-called method of potentials [Tarjan 1985]. Consider a
+data structure with internal state and suppose that the cost of an operation on the data structure
+depends on this state, so it varies. We say that the amortized cost of an operation is 𝑐 if the cost
+of 𝑛 consecutive operations is upper-bounded by 𝑛 · 𝑐. To prove this, we find a function 𝜙 that
+maps the state 𝑠 of the data structure to a non-negative number, called a potential, and show (using
+a type-theory like 𝜆-amor) that an invocation of the operation that changes the data structure
+from state 𝑠𝑖 to 𝑠𝑖+1 has a cost upper-bounded by 𝜙 (𝑠𝑖 ) − 𝜙 (𝑠𝑖+1 ) + 𝑐. It immediately follows that
+a sequence of 𝑛 operations starting in state 𝑠 0 with 𝜙 (𝑠 0 ) = 0 has a total cost upper-bounded by
+(𝜙 (𝑠 0 ) −𝜙 (𝑠 1 ) +𝑐) + ... + (𝜙 (𝑠𝑛−1 ) −𝜙 (𝑠𝑛 ) +𝑐). This is a telescopic series that equals 𝜙 (𝑠 0 ) −𝜙 (𝑠𝑛 ) +𝑛 ·𝑐,
+which in turn is upper-bounded by 𝑛 · 𝑐 since 𝜙 (𝑠 0 ) = 0 and 𝜙 (𝑠𝑛 ) is non-negative. Hence, the cost
+of the 𝑛 operations is no more than 𝑐, as required. The value 𝜙 (𝑠) is called the potential associated
+with the state 𝑠. This potential is needed for verification only, i.e., it is ghost state and it does not
+
+Proc. ACM Program. Lang., Vol. 5, No. POPL, Article 27. Publication date: January 2021.
+A Unifying Type-Theory for Higher-Order (Amortized) Cost Analysis                                                 27:3
+
+
+exist at run time. The type theory is used to prove only that the cost of an individual operation is
+upper-bounded by 𝜙 (𝑠𝑖 ) − 𝜙 (𝑠𝑖+1 ) + 𝑐 (the rest is trivial).
+   Based on this intuition, we describe the requirements for a type theory to support amortized
+cost analysis, and how 𝜆-amor satisfies these requirements.
+  R1) The type theory must include some construct to associate the ghost potential to the type of a
+       data structure. To this end, 𝜆-amor introduces a new type constructor written [𝑝] 𝜏, which
+       ascribes a value of type 𝜏 with associated potential 𝑝. Here, 𝑝 is a non-negative number.
+  R2) Since the potential 𝑝 is related to the state 𝑠 (𝑝 equals 𝜙 (𝑠)), the type 𝜏 of the data structure
+       must reflect its state to sufficient precision, to allow relating 𝑝 and 𝜏 meaningfully. 𝜆-amor
+       uses standard refinement types [Xi 2007] for this. For instance, 𝐿𝑛 𝜏 is the type of lists of
+       length 𝑛, and [2𝑛] (𝐿𝑛 𝜏) is the type of lists of length 𝑛 with associated potential 2𝑛. Note
+       how the refinement 𝑛 relates an aspect of the state, the length of the list, to the potential
+       associated with the list.
+  R3) The type theory must be able to represent execution costs since we need to establish upper
+       bounds on them. As mentioned above, we can choose to represent costs as an effect or as a
+       coeffect. Upfront, 𝜆-amor represents cost as an effect: It includes an indexed monad M 𝜅 𝜏 to
+       represent a computation of type 𝜏 and cost 𝜅. However, we show that coeffect-based cost
+       analysis can be simulated in 𝜆-amor using a combination of effects and potentials. To the best
+       of our knowledge, this simulation of coeffect-based analysis in effect-based analysis using
+       potentials is a completely new result.
+  R4) The type theory must prevent the duplication of any type that has a potential associated with
+       it, otherwise the type theory would not be sound. For example, if a typing derivation duplicates
+       the potential 𝜙 (𝑠𝑖 ) even once, then the operation’s real cost may be up to 2 · 𝜙 (𝑠𝑖 ) −𝜙 (𝑠𝑖+1 ) +𝑐,
+       and the amortized analysis described earlier breaks completely. Hence, all potential-carrying
+       types must be treated affinely in the type theory. Accordingly, 𝜆-amor is an affine type theory
+       with the usual operators of affine logic like ⊗, & and ⊕. Duplicable resources are explicitly
+       represented using the standard exponential ! of affine logic. To improve expressiveness, we
+       allow the exponential ! to be indexed, following the dependent sub-exponential of Bounded
+       Linear Logic [Girard et al. 1992].
+   Overall, 𝜆-amor can be seen as a computational 𝜆-calculus (in the sense of Moggi [Moggi 1991])
+equipped with a type system that has the four features mentioned above ś the construct [𝑝] 𝜏
+to associate potential to a type, type refinements, the indexed cost monad M 𝜅 𝜏, and affineness
+with an indexed sub-exponential !.2 We give the pure (non-monadic) part of 𝜆-amor a call-by-name
+semantics with eager evaluation for all pairs and sums. However, as shown by Moggi [1991],
+simulating call-by-value semantics in a monadic setting is not difficult, a fact we exploit for our
+embedding of call-by-value cost analysis in 𝜆-amor later.
+   𝜆-amor is conceptually very simple. We prove it sound using an elementary logical relation that
+extends Pym’s semantics of BI [Pym et al. 2004]. The key novelty in building this relation is the
+treatment of potentials, and their interaction with the cost monad (available potential can offset
+the cost in the monad).
+
+  𝜆-amor as a unifying framework. We show that 𝜆-amor is unifying in the sense described earlier
+by embedding two state-of-the-art frameworks for (amortized) cost analysis faithfully in 𝜆-amor.
+Our first embedding is that of a core calculus for Resource-aware ML or RAML [Hoffman 2011;
+Hoffmann and Hofmann 2010], an implemented, effect-based framework for amortized cost analysis
+
+2 The name ł𝜆-amorž refers to both the calculus and its type system. The intended use can be disambiguated from the
+
+context.
+
+
+                               Proc. ACM Program. Lang., Vol. 5, No. POPL, Article 27. Publication date: January 2021.
+27:4                                                     Vineet Rajani, Marco Gaboardi, Deepak Garg, and Jan Hoffmann
+
+
+of ML programs. RAML is call-by-value, so this embedding shows how (amortized) call-by-value
+cost analysis can be simulated in 𝜆-amor.
+   Our second embedding is that of 𝑑ℓPCF [Dal Lago and Gaboardi 2011], a coeffect-based type
+system for non-amortized cost analysis of call-by-name PCF programs. Unlike the first embedding
+(of RAML), which is relatively easy, this embedding is surprising and difficult, as it simulates
+𝑑ℓPCF’s coeffects using 𝜆-amor’s potentials and effects.
+   Together, the two embeddings cover call-by-value and call-by-name evaluation, effect- and
+coeffect-based cost tracking, and amortized cost analysis, thus fulfilling our goal of łunifyingž.
+   The embedding of 𝑑ℓPCF also shows that 𝜆-amor is very expressive. Dal Lago and Gaboardi
+[2011] showed that 𝑑ℓPCF is relatively complete for PCF programs, meaning that every PCF program
+can be typed with precise cost in it.3 Hence, our embedding of 𝑑ℓPCF in 𝜆-amor shows that 𝜆-amor
+is also relatively complete for PCF programs.
+   Added expressiveness relative to prior work on amortized analysis. Besides being a unifying frame-
+work for cost analysis as just described, 𝜆-amor also improves the expressiveness of prior type
+systems for amortized cost analysis with the method of potentials. The main line of work here is
+RAML and its variants [Hoffmann et al. 2011, 2017; Hoffmann and Hofmann 2010; Hofmann and
+Jost 2003; Jost et al. 2010]. However, this line of work fulfills requirements R1 and R4 only partially
+ś potential can be associated only with first-order types and functions are non-affine. As a result,
+RAML has difficulty in handling the interaction between higher-order values and potential. To
+understand the issue, consider a curried function of two arguments, of which the first argument
+carries potential that offsets the cost of executing the function. Suppose that this function is applied
+partially. The resulting closure must not be duplicable because it captures the potential from the
+first argument. However, since RAML (and its many extensions) do not treat functions affinely,
+they cannot type check such programs. For instance, RAML extensions like [Hoffmann et al. 2017]
+completely exclude the handling of curried functions while others like [Jost et al. 2010] can type
+check only those curried functions where potential is limited to the last argument. In contrast,
+𝜆-amor, being fully affine, can handle such examples trivially.
+   Additionally, RAML and its variants do not support polymorphism over costs in full generality,
+which limits their expressiveness. For example, RAML cannot represent the cost of a standard list
+fold function precisely when the cost of the binary operator passed as an argument to fold varies
+depending on its arguments. In contrast, 𝜆-amor has full cost polymorphism and can type such a
+fold function, as we show in Section 3.3.
+   Organization. To simplify the presentation, we describe 𝜆-amor in two stages. First, we describe
+𝜆-amor without indexing on exponentials (Section 2). This suffices for most examples (Section 3)
+and the embedding of RAML (Section 4), but not the embedding of 𝑑ℓPCF. Then, we introduce the
+full 𝜆-amor by adding indexed exponentials (Section 5) and show how to embed 𝑑ℓPCF (Section 6).
+We compare to related work in Section 7. The full technical development with proofs of all theorems
+and further examples can be found in a technical appendix available from author’s homepages.
+   Limitations and scope. Our focus in this paper is on the foundations of a unifying type theory
+for (amortized) cost analysis. An implementation of the type theory is beyond the scope of this
+paper, even though in restricted settings like polynomial-time analysis, one could use ideas from
+prior work like RAML to implement the type theory efficiently (we are working on such an
+implementation). Further, we focus only on the cost of non-reusable resources like time. The cost
+of reusable resources like heap space is not within the scope of this paper. Finally, we do not
+consider call-by-need evaluation (lazy evaluation with sharing), as in the work of Danielsson
+3 The adjective łrelativež means relative to having a refinement domain that is sufficiently expressive.
+
+
+
+Proc. ACM Program. Lang., Vol. 5, No. POPL, Article 27. Publication date: January 2021.
+A Unifying Type-Theory for Higher-Order (Amortized) Cost Analysis                                                                27:5
+
+
+      Types         𝜏                ::=   1 | b | 𝜏1 ⊸ 𝜏2 | 𝜏1 ⊗ 𝜏2 | 𝜏1 & 𝜏2 | 𝜏1 ⊕ 𝜏2 | !𝜏 | [𝑝] 𝜏 | M 𝜅 𝜏 | 𝐿𝑛 𝜏
+                                           𝛼 | ∀𝛼 : K.𝜏 | ∀𝑖 : S.𝜏 | 𝜆𝑡 𝑖 : S.𝜏 | 𝜏 𝐼 | ∃𝑖 : S.𝜏 | 𝐶 ⇒ 𝜏 | 𝐶&𝜏
+      Expressions   𝑒                ::=   𝑣 | 𝑥 | 𝑒 1 𝑒 2 | ⟨⟨𝑒 1, 𝑒 2 ⟩⟩ | let⟨⟨𝑥, 𝑦⟩⟩ = 𝑒 1 in 𝑒 2 | fix 𝑥 .𝑒 |
+                                           ⟨𝑒, 𝑒⟩ | fst(𝑒) | snd(𝑒) | inl(𝑒) | inr(𝑒) | case 𝑒, 𝑥 .𝑒, 𝑦.𝑒 |
+                                           let ! 𝑥 = 𝑒 1 in 𝑒 2 | 𝑒 :: 𝑒 | (match 𝑒 with |nil ↦→ 𝑒 1 |ℎ :: 𝑡 ↦→ 𝑒 2 ) | 𝑒 [] |
+                                           xlet 𝑥 = 𝑒 1 in 𝑒 2 | clet 𝑥 = 𝑒 1 in 𝑒 2
+      Values        𝑣                ::=   () | 𝑐 | 𝜆𝑥 .𝑒 | ⟨⟨𝑣 1, 𝑣 2 ⟩⟩ | ⟨𝑣, 𝑣⟩ | inl(𝑒) | inr(𝑒) | ! 𝑒 | nil |
+                                           Λ.𝑒 | ret 𝑒 | bind 𝑥 = 𝑒 1 in 𝑒 2 | ↑𝜅 | release 𝑥 = 𝑒 1 in 𝑒 2 | store 𝑒
+                                                                              Í
+      Indices       𝐼, 𝐽, 𝜅, 𝑝, 𝑛    ::=   𝑖 | 𝑁 | 𝑅 + | 𝐼 + 𝐼 | 𝐼 − 𝐼 | 𝑎<𝐽 𝐼 | 𝜆𝑠 𝑖 : S.𝐼 | 𝐼 𝐼
+      Constraints   𝐶                ::=   𝐼 =𝐼 |𝐼 < 𝐼 |𝐶 ∧𝐶
+      Sorts         S                ::=   N | R+ | S → S
+      Kinds         K                ::=   𝑇𝑦𝑝𝑒 | S → K
+                                                 Fig. 1. 𝜆-amor− ’s syntax
+[2008]; Jost et al. [2017]; Okasaki [1996]. Call-by-need is very hard to simulate without imperative
+state (which we do not include in 𝜆-amor) and, additionally, amortized analysis for call-by-need
+does not require affineness. Consequently, unifying work on cost analysis for call-by-need with
+that for call-by-value or call-by-name will require a significant amount of further work. We also
+do not consider call-by-push-value (CBPV) evaluation, although we believe that CBPV is actually
+within reach ś we would need to give 𝜆-amor a CBPV semantics instead of its current monadic
+semantics.
+   Other related work. We wish to note that, besides type systems for cost analysis, there is also
+work on program logics for (amortized) cost analysis [Carbonneaux et al. 2015; Charguéraud and
+Pottier 2019; Mével et al. 2019]. Some of this work, e.g., [Mével et al. 2019] could be made more
+expressive than our type theory (by adding an expressive language of costs), but this line of work
+does not attempt to unify existing frameworks for cost analysis, which is our primary objective
+here. We could have chosen Mével et al. [2019] as the base of our work and used that in place of
+𝜆-amor as the target of our embeddings, but we chose to design 𝜆-amor because we believe that our
+design is considerably less complex. 𝜆-amor focuses only on cost analysis. In contrast, Mével et al.
+[2019] add cost analysis to a framework for full functional verification, which is really orthogonal
+to our goal here.
+
+2 𝜆-amor− (NO SUB-EXPONENTIALS)
+To simplify the presentation, we first describe 𝜆-amor− , the subset of 𝜆-amor that only considers
+the standard exponential ! from affine logic, without any indexing (that 𝜆-amor supports).
+
+2.1     Syntax and Semantics
+The syntax of 𝜆-amor− is shown in Fig. 1. We describe the various syntactic categories below.
+  Indices, sorts, kinds and constraints. 𝜆-amor− is a refinement type system. (Static) indices, à la
+DML [Xi 2007], are used to track information like list lengths, computation costs and potentials.
+These indices can be natural or positive real numbers,Íwith support for addition and subtraction.
+There is also a function to obtain a bounded sum ( 𝑎<𝐽 𝐼 ) over indices. It basically describes
+summation of 𝐼 with 𝑎 ranging from 0 to 𝐽 − 1 inclusive, i.e., 𝐼 [0/𝑎] + . . . + 𝐼 [𝐽 − 1/𝑎]. Besides this,
+we also have index-level functions and index-level function application. List lengths are represented
+using natural numbers (sort N). Potentials and costs are both represented using non-negative real
+numbers (sort R+ ). 𝜆-amor− also features kinds, denoted by K. 𝑇𝑦𝑝𝑒 is the kind of standard affine
+types and S → K represents a kind family indexed by the sort S. Finally, constraints (denoted by 𝐶)
+are predicates (=, <, ∧) over indices.
+
+                                    Proc. ACM Program. Lang., Vol. 5, No. POPL, Article 27. Publication date: January 2021.
+27:6                                                       Vineet Rajani, Marco Gaboardi, Deepak Garg, and Jan Hoffmann
+
+
+                                                Forcing reduction, 𝑒 ⇓𝜅 𝑣
+
+                  𝑒 ⇓𝑣                          𝑒1 ⇓ 𝑣 1           𝑣 1 ⇓𝜅1 𝑣 1′        𝑒 2 [𝑣 1′ /𝑥] ⇓ 𝑣 2        𝑣 2 ⇓𝜅2 𝑣 2′
+                             E-return                                                          𝜅 1 +𝜅 2                          E-bind
+                ret 𝑒 ⇓ 𝑣0                                           bind 𝑥 = 𝑒 1 in 𝑒 2 ⇓                𝑣 2′
+
+                                𝑒1 ⇓ 𝑣 1      𝑒 2 [𝑣 1 /𝑥] ⇓ 𝑣 2         𝑣 2 ⇓𝜅 𝑣 2′                                𝑒 ⇓𝑣
+                E-tick                                                                 E-release                                 E-store
+       𝜅   𝜅
+       ↑ ⇓ ()                           release 𝑥 = 𝑒 1 in 𝑒 2 ⇓ 𝑣 2′𝜅
+                                                                                                                 store 𝑒 ⇓0 𝑣
+                                            Fig. 2. Selected evaluation rules
+
+
+   Types. 𝜆-amor− is an affine type system. The most important type is the modal type [𝑝] 𝜏, which
+ascribes values of type 𝜏 that have potential 𝑝 associated with them (as a ghost). We have the
+multiplicative unit type (denoted 1) and an abstract base type (denoted b) to represent types like
+integers or booleans. Then, there are standard affine types ś affine function spaces (⊸), sums
+(⊕), pairs (both the multiplicative ⊗ and the additive &) and the exponential (!), which ascribes
+expressions that can be duplicated. We include only one representative data type ś the length-
+refined list type 𝐿𝑛 𝜏, where the length 𝑛 is drawn from the language of indices (described earlier).
+Other data types can be added if needed.
+   𝜆-amor− also has universal quantification over types and indices denoted by ∀𝛼 : K.𝜏 and ∀𝑖 : S.𝜏,
+respectively, and existential quantification over indices, denoted ∃𝑖 : S.𝜏. Quantification over indices
+comes in quite handy for representing variable cost of function arguments (as we exemplify in our
+encoding of Church numerals in Section 3.2). The constraint type 𝐶 ⇒ 𝜏 means that if constraint
+𝐶 holds then the underlying term has the type 𝜏. The dual type 𝐶&𝜏 means that the constraint
+𝐶 holds and the type of the underlying term is 𝜏. For instance, the type of non-empty lists can
+be written as ∃𝑛. (𝑛 > 0)&(𝐿𝑛 𝜏). We also have sort-indexed type families, which are type-level
+functions from sorts to kinds.
+   Finally, 𝜆-amor− has the monadic type M 𝜅 𝜏, which represents computations of cost at most 𝜅.
+Technically, M 𝜅 𝜏 is a graded or indexed monad [Gaboardi et al. 2016]. A non-zero cost can be
+incurred only by an expression of the monadic type. Following standard convention we call such
+expressions impure, while expressions of all other types are called pure.
+   Expressions and values. There are term-level constructors for all types (in the kind 𝑇𝑦𝑝𝑒) except
+for the modal type ([𝑝] 𝜏). The inhabitants of type [𝑝] 𝜏 are exactly those of type 𝜏 since the
+potential is ghost state without a runtime manifestation.
+   We describe the expression and value forms for some of the types. The term-level constructors
+for the constraint type (𝐶 ⇒ 𝜏), type and index-level quantification (∀𝛼 : K.𝜏, ∀𝑖 : S.𝜏) are all
+denoted Λ.𝑒. (Note that indices, types and constraints do not occur in terms.) We also have a fixpoint
+operator (fix) which is used to encode recursion.
+   The monadic type M 𝜅 𝜏 has several term constructors, including the standard monadic unit
+(ret 𝑒) and bind (bind 𝑥 = 𝑒 1 in 𝑒 2 ). The construct store 𝑒 stores potential with a term and is the
+introduction form of the type [𝑝] 𝜏. Dually, release 𝑥 = 𝑒 1 in 𝑒 2 releases potential stored with 𝑒 1
+and makes it available to offset the cost of 𝑒 2 . Note that store 𝑒 and release 𝑥 = 𝑒 1 in 𝑒 2 are useful
+only for the type system: they indicate ghost operations, i.e., where potentials should be stored
+and released, respectively. Operationally, they are uninteresting: store 𝑒 evaluates exactly like ret 𝑒,
+while release 𝑥 = 𝑒 1 in 𝑒 2 evaluates exactly like bind 𝑥 = 𝑒 1 in 𝑒 2 . Finally, we have a construct for
+incurring non-zero cost ś the łtickž construct denoted ↑𝜅 . This construct indicates that cost 𝜅 is
+incurred where it is placed. Programmers place the construct at appropriate points in a program to
+model costs incurred during execution, as in prior work [Danielsson 2008].
+
+
+Proc. ACM Program. Lang., Vol. 5, No. POPL, Article 27. Publication date: January 2021.
+A Unifying Type-Theory for Higher-Order (Amortized) Cost Analysis                                                                  27:7
+
+
+                                             Typing judgment: Ψ; Θ; Δ; Ω; Γ ⊢ 𝑒 : 𝜏
+
+                                Ψ; Θ; Δ; Ω; Γ1 ⊢ 𝑒 1 : 𝜏1        Ψ; Θ; Δ; Ω; Γ2 ⊢ 𝑒 2 : 𝜏1
+                                                                                             T-tensorI
+                                      Ψ; Θ; Δ; Ω; Γ1 + Γ2 ⊢ ⟨⟨𝑒 1, 𝑒 2 ⟩⟩ : (𝜏1 ⊗ 𝜏2 )
+
+                  Ψ; Θ; Δ; Ω; Γ1 ⊢ 𝑒 : (𝜏1 ⊗ 𝜏2 )             Ψ; Θ; Δ; Ω; Γ2, 𝑥 : 𝜏1, 𝑦 : 𝜏2 ⊢ 𝑒 ′ : 𝜏
+                                                                                                         T-tensorE
+                                   Ψ; Θ; Δ; Ω; Γ1 + Γ2 ⊢ let⟨⟨𝑥, 𝑦⟩⟩ = 𝑒 in 𝑒 ′ : 𝜏
+
+        Ψ; Θ; Δ; Ω; . ⊢ 𝑒 : 𝜏                        Ψ; Θ; Δ; Ω; Γ1 ⊢ 𝑒 : !𝜏        Ψ; Θ; Δ; Ω, 𝑥 : 𝜏; Γ2 ⊢ 𝑒 ′ : 𝜏 ′
+                                  T-ExpI                                                                                T-ExpE
+       Ψ; Θ; Δ; Ω; . ⊢ !𝑒 : !𝜏                                Ψ; Θ; Δ; Ω; Γ1 + Γ2 ⊢ let ! 𝑥 = 𝑒 in 𝑒 ′ : 𝜏 ′
+
+                                                  Ψ; Θ; Δ; Ω, 𝑥 : 𝜏; . ⊢ 𝑒 : 𝜏
+                                                                                 T-fix
+                                                   Ψ; Θ; Δ; Ω; . ⊢ fix𝑥 .𝑒 : 𝜏
+
+        Ψ; Θ; Δ; Ω; Γ ⊢ 𝑒 : 𝜏          Ψ; Θ; Δ ⊢ Γ ′ ⊑ Γ          Ψ; Θ; Δ ⊢ Ω ′ ⊑ Ω          Ψ; Θ; Δ ⊢ 𝜏 <: 𝜏 ′
+                                                                                                                  T-weaken
+                                                Ψ; Θ; Δ; Ω ′ ; Γ ′ ⊢ 𝑒 : 𝜏 ′
+
+                                                                       Ψ; Θ; Δ; Ω; Γ1 ⊢ 𝑒 1 : M 𝜅 1 𝜏1
+                                                                    Ψ; Θ; Δ; Ω; Γ2, 𝑥 : 𝜏1 ⊢ 𝑒 2 : M 𝜅 2 𝜏2
+         Ψ; Θ; Δ; Ω; Γ ⊢ 𝑒 : 𝜏                                         Θ ⊢ 𝜅 1 : R+       Θ ⊢ 𝜅 2 : R+
+                                        T-ret                                                                             T-bind
+     Ψ; Θ; Δ; Ω; Γ ⊢ ret 𝑒 : M 0 𝜏                       Ψ; Θ; Δ; Ω; Γ1 + Γ2 ⊢ bind 𝑥 = 𝑒 1 in 𝑒 2 : M (𝜅 1 + 𝜅 2 ) 𝜏2
+
+                     Θ ⊢ 𝜅 : R+                                      Ψ; Θ; Δ; Ω; Γ ⊢ 𝑒 : 𝜏        Θ ⊢ 𝑝 : R+
+                                  𝜅             T-tick                                                         T-store
+             Ψ; Θ; Δ; Ω; Γ ⊢ ↑ : M 𝜅 1                               Ψ; Θ; Δ; Ω; Γ ⊢ store 𝑒 : M 𝑝 ([𝑝] 𝜏)
+
+                Ψ; Θ; Δ; Ω; Γ1 ⊢ 𝑒 1 : [𝑝 1 ] 𝜏1    Ψ; Θ; Δ; Ω; Γ2, 𝑥 : 𝜏1 ⊢ 𝑒 2 : M (𝑝 1 + 𝑝 2 ) 𝜏2
+                                         Θ ⊢ 𝑝 1 : R+      Θ ⊢ 𝑝 2 : R+
+                                                                                                           T-release
+                                Ψ; Θ; Δ; Ω; Γ1 + Γ2 ⊢ release 𝑥 = 𝑒 1 in 𝑒 2 : M 𝑝 2 𝜏2
+                                           Fig. 3. Selected typing rules for 𝜆-amor−
+     Operational semantics. 𝜆-amor− is a call-by-name calculus with eager evaluation.4 We use two
+evaluation judgments ś pure and forcing. The pure evaluation judgment (𝑒 ⇓ 𝑣) relates an expression
+𝑒 to the value 𝑣 it evaluates to. All monadic expressions are treated as values in the pure evaluation.
+The rules for pure evaluation are standard so we defer them to the technical appendix. The forcing
+evaluation judgment 𝑒 ⇓𝜅 𝑣 is a relation between terms of type M 𝜅 𝜏 and values of type 𝜏. 𝜅 is the
+cost incurred in executing (forcing) 𝑒. The rules of this judgment are shown in Fig. 2. E-return states
+that if 𝑒 reduces to 𝑣 in the pure reduction, then ret 𝑒 forces to 𝑣 with 0 cost. E-store is exactly like
+E-return, emphasizing the ghost nature of potential annotations in types. E-bind is the standard
+monadic composition of 𝑒 1 with 𝑒 2 . The effect (cost) of bind is the sum of the costs of forcing 𝑒 1 and
+𝑒 2 . E-release is similar. ↑𝜅 is the only cost-consuming construct in the language. E-tick says that ↑𝜅
+forces to () and it incurs cost 𝜅.
+
+2.2 Type System
+The typing judgment of 𝜆-amor− is written Ψ; Θ; Δ; Ω; Γ ⊢ 𝑒 : 𝜏. Here, Ψ is a context mapping
+type-level variables to their kinds, Θ is a context mapping index-level variables to their sorts, Δ is
+a context of constraints on the index variables, and Ω and Γ are the non-affine and affine typing
+4 Perhaps somewhat surprisingly, even additive (&) pairs are evaluated eagerly. However, since all effects are confined to a
+
+monad, this choice does not matter. ! is lazy as in a standard affine 𝜆-calculus.
+
+
+                                      Proc. ACM Program. Lang., Vol. 5, No. POPL, Article 27. Publication date: January 2021.
+27:8                                                          Vineet Rajani, Marco Gaboardi, Deepak Garg, and Jan Hoffmann
+
+
+Ψ; Θ; Δ ⊢ 𝜏 <: 𝜏 ′          Ψ; Θ; Δ ⊢ 𝑝 ′ ≤ 𝑝                            Ψ; Θ; Δ ⊢ 𝜏 <: 𝜏 ′      Ψ; Θ; Δ ⊢ 𝜅 ≤ 𝜅 ′
+                                  ′     ′         sub-potential                                                      sub-monad
+          Ψ; Θ; Δ ⊢ [𝑝] 𝜏 <: [𝑝 ] 𝜏                                             Ψ; Θ; Δ ⊢ M 𝜅 𝜏 <: M 𝜅 ′ 𝜏 ′
+
+                  Θ ⊢ 𝑝 : R+          Θ ⊢ 𝑝 ′ : R+
+                                                                  sub-potArrow                                    sub-potZero
+  Ψ; Θ; Δ ⊢ [𝑝] (𝜏1 ⊸ 𝜏2 ) <: ([𝑝 ′ ] 𝜏1 ⊸ [𝑝 ′ + 𝑝] 𝜏2 )                                 Ψ; Θ; Δ ⊢ 𝜏 <: [0] 𝜏
+
+            Ψ; Θ, 𝑖 : S; Δ ⊢ 𝜏 <: 𝜏 ′                                               Θ⊢𝐼 :S
+                                            ′ sub-familyAbs                                                   sub-familyApp1
+       Ψ; Θ; Δ ⊢ 𝜆𝑡 𝑖 : S.𝜏 <: 𝜆𝑡 𝑖 : S.𝜏                              Ψ; Θ; Δ ⊢ (𝜆𝑡 𝑖 : S.𝜏) 𝐼 <: 𝜏 [𝐼 /𝑖]
+
+                                                     Θ⊢𝐼 :S
+                                                                               sub-familyApp2
+                                        Ψ; Θ; Δ ⊢ 𝜏 [𝐼 /𝑖] <: (𝜆𝑡 𝑖 : S.𝜏) 𝐼
+                                                 Fig. 4. Selected subtyping rules
+
+
+
+contexts respectively, both mapping term-level variables to their types. We use the notation Γ1 + Γ2
+to describe the disjoint union of the affine contexts Γ1 and Γ2 . Selected typing rules are listed in
+Fig. 3, and the full set of rules can be found in the technical appendix.
+    Rules for the affine type constructs of 𝜆-amor are standard. T-tensorI is the type rule for intro-
+ducing the tensor pair ⟨⟨𝑒 1, 𝑒 2 ⟩⟩ ś if 𝑒 1 and 𝑒 2 are typed 𝜏1 and 𝜏2 under affine contexts Γ1 and Γ2 ,
+respectively, then ⟨⟨𝑒 1, 𝑒 2 ⟩⟩ is typed (𝜏1 ⊗ 𝜏2 ) under the context (Γ1 + Γ2 ). Dually, T-tensorE is the
+type rule for eliminating the tensor pair ś if expression 𝑒 has type (𝜏1 ⊗ 𝜏2 ) in the context Γ1 and a
+continuation 𝑒 ′ is of type 𝜏 ′ in the context Γ2 plus both elements of the tensor pair (named 𝑥 and
+𝑦 here), then the expression let⟨⟨𝑥, 𝑦⟩⟩ = 𝑒 in 𝑒 ′ is of type 𝜏 ′ under the context (Γ1 + Γ2 ). T-expI
+ascribes !𝑒 the type !𝜏 if 𝑒 can be ascribed the type 𝜏 under an empty affine context. The subtyping
+relation (<:) used in the rule T-weaken is described below, but we skip describing the standard
+details of the auxiliary relation ⊑, which is described in the technical appendix. T-expE is the rule
+for the elimination form of !𝜏. The important thing here is that the continuation 𝑒 ′ has unbounded
+access to 𝑒 via the non-affine variable 𝑥.
+    Rules for monadic types are interesting. T-ret types the return of the monad. In the operational
+semantics, ret 𝑒 takes a well-typed expression and returns it with 0 cost. Hence, its type M 0 𝜏 also
+includes 0 cost. T-bind types the monadic bind, which basically sequences two computations. The
+cost in the type of the bind is the sum of the costs of the two computations, again mirroring the
+operational semantics. T-tick type checks ↑𝜅 at type M 𝜅 1 ś a monad of unit type with cost 𝜅.
+    T-store types store 𝑒, which is used to associate potential with the expression 𝑒. If 𝑒 has type 𝜏,
+the rule gives store 𝑒 the type M 𝜅 ([𝜅] 𝜏). Intuitively, if 𝜅 units of potential are attached to 𝑒, then
+the cost of doing so is 𝜅 units. Finally, T-release is dual to T-store: It uses the potential 𝑝 1 stored
+with the first expression 𝑒 1 to reduce the cost of the continuation by the same amount.
+    Subtyping. Selected subtyping rules are shown in Fig. 4. As mentioned earlier, 𝜆-amor− also
+has type-level functions and applications. Accordingly, we have subtyping rules to convert the
+type-level application form ((𝜆𝑡 𝑖 : S.𝜏) 𝐼 ) to the substitution form (𝜏 [𝐼 /𝑖]) and vice versa. Rule
+sub-potArrow distributes potential on a function type over the argument and the return value.
+sub-potZero allows silently casting an expression of type 𝜏 to type [0] 𝜏. This reinforces the ghost
+nature of potential. The subtyping of the modal type [𝑝] 𝜏 is contra-variant in the potential because
+it is sound to throw away potential. The subtyping for the monadic type is covariant in both the
+type and the cost (because the cost in the monadic type is an upper bound). There are additional,
+standard typing rules for sorts and kinds, which we defer to the technical appendix.
+
+
+Proc. ACM Program. Lang., Vol. 5, No. POPL, Article 27. Publication date: January 2021.
+A Unifying Type-Theory for Higher-Order (Amortized) Cost Analysis                                                              27:9
+
+
+      J1K          ≜   {(𝑝,𝑇 , ())}
+      JbK          ≜   {(𝑝,𝑇 , 𝑣) | 𝑣 ∈ JbK}
+      J𝐿 0𝜏K       ≜   {(𝑝,𝑇 , nil)}
+      J𝐿𝑠+1𝜏K      ≜   {(𝑝,𝑇 , 𝑣 :: 𝑙)|∃𝑝 1, 𝑝 2 .𝑝 1 + 𝑝 2 ≤ 𝑝 ∧ (𝑝 1,𝑇 , 𝑣) ∈ J𝜏K ∧ (𝑝 2,𝑇 , 𝑙) ∈ J𝐿𝑠 𝜏K}
+      J𝜏1 ⊗ 𝜏2 K   ≜   {(𝑝,𝑇 , ⟨⟨𝑣 1, 𝑣 2 ⟩⟩) | ∃𝑝 1, 𝑝 2 .𝑝 1 + 𝑝 2 ≤ 𝑝 ∧ (𝑝 1,𝑇 , 𝑣 1 ) ∈ J𝜏1 K ∧ (𝑝 2,𝑇 , 𝑣 2 ) ∈ J𝜏2 K}
+      J𝜏1 & 𝜏2 K   ≜   {(𝑝,𝑇 , ⟨𝑣 1, 𝑣 2 ⟩) | (𝑝,𝑇 , 𝑣 1 ) ∈ J𝜏1 K ∧ (𝑝,𝑇 , 𝑣 2 ) ∈ J𝜏2 K}
+      J𝜏1 ⊕ 𝜏2 K   ≜   {(𝑝,𝑇 , inl(𝑣)) | (𝑝,𝑇 , 𝑣) ∈ J𝜏1 K} ∪ {(𝑝,𝑇 , inr(𝑣)) | (𝑝,𝑇 , 𝑣) ∈ J𝜏2 K}
+      J!𝜏K         ≜   {(𝑝,𝑇 , !𝑒) | (0,𝑇 , 𝑒) ∈ J𝜏K E }
+      J𝜏1 ⊸ 𝜏2 K   ≜   {(𝑝,𝑇 , 𝜆𝑥 .𝑒) | ∀𝑝 ′, 𝑒 ′,𝑇 ′ <𝑇 .(𝑝 ′,𝑇 ′, 𝑒 ′ ) ∈ J𝜏1 K E =⇒ (𝑝 + 𝑝 ′,𝑇 ′, 𝑒 [𝑒 ′ /𝑥]) ∈ J𝜏2 K E }
+      J[𝑛] 𝜏K      ≜   {(𝑝,𝑇 , 𝑣) | ∃𝑝 ′ .𝑝 ′ + 𝑛 ≤ 𝑝 ∧ (𝑝 ′,𝑇 , 𝑣) ∈ J𝜏K}}
+                                                               ′
+      JM 𝜅 𝜏K      ≜   {(𝑝,𝑇 , 𝑣) | ∀𝜅 ′, 𝑣 ′,𝑇 ′ <𝑇 .𝑣 ⇓𝑇𝜅 ′ 𝑣 ′ =⇒ ∃𝑝 ′ .𝜅 ′ + 𝑝 ′ ≤ 𝑝 + 𝜅 ∧ (𝑝 ′,𝑇 −𝑇 ′, 𝑣 ′ ) ∈ J𝜏K}
+      J∀𝛼 .𝜏K      ≜   {(𝑝,𝑇 , Λ.𝑒) | ∀𝜏 ,𝑇 <𝑇 .(𝑝,𝑇 , 𝑒) ∈ J𝜏 [𝜏 ′ /𝛼]K E }
+                                             ′   ′             ′
+      J∀𝑖.𝜏K       ≜   {(𝑝,𝑇 , Λ.𝑒) | ∀𝐼,𝑇 ′ <𝑇 .(𝑝,𝑇 ′, 𝑒) ∈ J𝜏 [𝐼 /𝑖]K E }
+      J𝐶 ⇒ 𝜏K      ≜   {(𝑝,𝑇 , Λ.𝑒) | . |= 𝐶 =⇒ (𝑝,𝑇 , 𝑒) ∈ J𝜏K E }
+      J𝐶&𝜏K        ≜   {(𝑝,𝑇 , 𝑣) | . |= 𝐶 ∧ (𝑝,𝑇 , 𝑣) ∈ J𝜏K}
+      J∃𝑠.𝜏K       ≜   {(𝑝,𝑇 , 𝑣) | ∃𝑠 ′ .(𝑝,𝑇 , 𝑣) ∈ J𝜏 [𝑠 ′ /𝑠]K}
+      J𝜆𝑡 𝑖.𝜏K     ≜   𝑓 where ∀𝐼 . 𝑓 𝐼 = J𝜏 [𝐼 /𝑖]K
+      J𝜏 𝐼 K       ≜   J𝜏K 𝐼
+
+      J𝜏K E        ≜   {(𝑝,𝑇 , 𝑒) | ∀ 𝑇 ′ <𝑇 , 𝑣.𝑒 ⇓𝑇 ′ 𝑣 =⇒ (𝑝,𝑇 − 𝑇 ′, 𝑣) ∈ J𝜏K}
+
+      JΓK E        ≜   {(𝑝,𝑇 , 𝛾) | ∃𝑓 : V𝑎𝑟𝑠 → P𝑜𝑡𝑠.
+                                                                        Í
+                       (∀𝑥 ∈ dom(Γ). (𝑓 (𝑥),𝑇 , 𝛾 (𝑥)) ∈ JΓ(𝑥)K E ) ∧ ( 𝑥 ∈dom(Γ) 𝑓 (𝑥) ≤ 𝑝)}
+      JΩK E        ≜   {(0,𝑇 , 𝛿) | (∀𝑥 ∈ dom(Ω).(0,𝑇 , 𝛿 (𝑥)) ∈ J𝜏K E )}
+                                           Fig. 5. Model of 𝜆-amor− types
+  Theorem 1 is the soundness of 𝜆-amor− : If 𝑒 is a closed term which has a statically approximated
+cost of 𝜅 units (as specified in the monadic type M 𝜅 𝜏) and forcing 𝑒 actually consumes 𝜅 ′ units of
+cost, then 𝜅 ′ ≤ 𝜅. We prove this theorem using a logical relation in Section 2.3.
+                                                                                    ′
+Theorem 1 (Soundness). ∀𝑒, 𝑣, 𝜅, 𝜅 ′, 𝜏 ∈ 𝑇𝑦𝑝𝑒. ⊢ 𝑒 : M 𝜅 𝜏 ∧ 𝑒 ⇓𝜅 𝑣 =⇒ 𝜅 ′ ≤ 𝜅
+
+2.3    Model of Types and Soundness
+To prove the soundness of 𝜆-amor− , we develop a logical-relation model of its types. The model is
+an extension of Pym’s semantics of BI [Pym et al. 2004] with potentials, the cost monad, and type
+refinements. We also step-index the model [Ahmed 2004] to break a circularity in its definition,
+arising from impredicative quantification over types, as in the work of Neis et al. [2011]. Because
+we use step-indices, we also have augmented operational semantics that count the number of rules
+(denoted 𝑇 ) used during evaluation. The revised judgments are written 𝑒 ⇓𝑇 𝑣 (pure) and 𝑒 ⇓𝑇𝜅 𝑣
+(forcing). The expected details are in the technical appendix. Note that there is no connection
+between 𝑇 and 𝜅 in the forcing judgment ś the former is purely an artifact of our metatheoretic
+proofs, while the latter is induced by ↑ constructs in the program. Our use of step-indices, also
+written 𝑇 , is standard and readers not familiar with them may simply ignore them. The model
+(Fig. 5) is defined using four relations: a value relation, an expression relation and substitution
+relations for the affine and non-affine contexts. The first two are mutually recursive, well-founded
+in the lexicographic order ⟨step index (𝑇 ), type (𝜏), value < expression⟩.
+   Value relation. The value relation (denoted by J.K) gives an interpretation to 𝜆-amor− types (of
+kind 𝑇𝑦𝑝𝑒) as sets of triples of the form (𝑝,𝑇 , 𝑣). Importantly, the potential 𝑝 is an upper-bound on
+the ambient potential required to construct the value 𝑣. It must include potential associated with
+the (types of) subexpressions of 𝑣.
+
+                                Proc. ACM Program. Lang., Vol. 5, No. POPL, Article 27. Publication date: January 2021.
+27:10                                                  Vineet Rajani, Marco Gaboardi, Deepak Garg, and Jan Hoffmann
+
+
+   We describe interesting cases of this relation. The interpretation for the list type is defined by
+a further induction on list size. For a list of size 0 the value relation contains a nil value with
+any potential (since nil captures no potential). For a list of size 𝑠 + 1, the value relation is defined
+inductively on 𝑠, similar to the tensor pair, which we describe next. For a tensor (⊗) pair, both
+components can be used. Therefore, the potential required to construct a tensor pair is at least the
+sum of the potentials needed to construct the two components. On the other hand, for a with (&)
+pair, either but not both of the components can be used by the context. So the potential needed for
+a & pair should be sufficient for each component separately. The type !𝜏 contains !𝑒 when 𝑒 is in 𝜏.
+The important aspect here is that the potential associated with 𝑒 must be 0, otherwise we would
+have immediate unsoundness due to replication of potential, as described in Section 1.
+   Next, we explain the interpretation of the arrow type 𝜏1 ⊸ 𝜏2 : 𝜆𝑥 .𝑒 is in this type with potential
+𝑝 if for any substitution 𝑒 ′ (of type 𝜏1 ) that comes with potential 𝑝 ′, the total potential 𝑝 + 𝑝 ′ is
+sufficient for the body 𝑒 [𝑒 ′/𝑥] (of type 𝜏2 ).
+   The step indices 𝑇 play an important role only in the interpretation of the polymorphic type ∀𝛼 .𝜏.
+Since the type-level parameter 𝛼 may be substituted by any type, potentially one even larger than 𝜏,
+the relation would not be well-founded by induction on types alone. Here, we rely on step-indices,
+noting that substituting 𝛼 with a type consumes at least one step in our operational semantics,
+so the relation for 𝜏 (with the substitution) needs to be defined only at a smaller step index. This
+follows prior work [Neis et al. 2011].
+   Next, we come to the new, interesting types for potential and the cost monad. The potential
+type [𝑛] 𝜏 contains 𝑣 with required potential 𝑝 if 𝑝 is sufficient to account for 𝑛 and the potential
+required for 𝑣. (Note that the same value 𝑣 is in the interpretation of both 𝜏 and [𝑛] 𝜏.) The graded
+monadic type M 𝜅 𝜏 contains the (impure) value 𝑣 with required potential 𝑝 if 𝑝 and 𝜅 together
+suffice to cover the cost 𝜅 ′ of actually forcing 𝑣 and the potential 𝑝 ′ required for the resulting value,
+i.e., if 𝑝 + 𝜅 ≥ 𝜅 ′ + 𝑝 ′. The ambient potential 𝑝 and the cost 𝜅 on the monad appear together in a
+sum, which explains why the typing rule T-release can offset cost on the monad using potential.
+   The interpretation of a type family 𝜆𝑡 𝑖.𝜏 is a type-level function, as expected. The interpretation
+of type-level application is an application of such a function. The remaining cases of the value
+relation of Fig. 5 should be self-explanatory.
+   Expression relation. The expression relation, denoted J.K E , maps a type to a set of triples of the
+form (𝑝,𝑇 , 𝑒). Its definition is fairly simple and standard: we simply check if the value 𝑣 obtained
+by pure evaluation of 𝑒 is in the value relation of the same type. The potential does not change
+during pure evaluation, but we adjust the step index correctly.
+   Substitution relations. Finally, we describe the substitution relations for the affine context (Γ) and
+the non-affine context (Ω). Each relation maps the context to a set of valid substitutions for the
+context, paired with a step index and a potential. The two key points about the interpretation of Γ
+are: 1) The substitution 𝛾 should map each variable to a value of the correct type (semantically), and
+2) The potential 𝑝 for the context should be more than the sum of the potentials required for the
+substitutions of each of the variables. The interpretation of the non-affine context Ω is simpler. It
+only demands that the substituted value is in the interpretation of the correct type with 0 potential.
+   Soundness. As is standard for logical-relations models, the main meta-theoretic property is the
+łfundamental theoremž (Theorem 2). The theorem basically says that if 𝑒 is well-typed in some
+contexts at type 𝜏, then the application of any substitutions in the semantic interpretation of the
+contexts map 𝑒 into the semantic interpretation of 𝜏. The important, interesting aspect of the
+theorem in 𝜆-amor− is that the potential needed for 𝑒 (after substitution) equals the potential
+coming from the context, 𝑝𝑙 . This the crux of the soundness of (amortized) cost analysis in 𝜆-amor− .
+
+Theorem 2 (Fundamental theorem for 𝜆-amor− ). ∀Θ, Ω, Γ, 𝑒, 𝜏,𝑇 , 𝑝𝑙 , 𝛾, 𝛿, 𝜎, 𝜄.
+
+Proc. ACM Program. Lang., Vol. 5, No. POPL, Article 27. Publication date: January 2021.
+A Unifying Type-Theory for Higher-Order (Amortized) Cost Analysis                                               27:11
+
+
+  Ψ; Θ; Δ; Ω; Γ ⊢ 𝑒 : 𝜏 ∧ (𝑝𝑙 ,𝑇 , 𝛾) ∈ JΓ 𝜎𝜄K E ∧ (0,𝑇 , 𝛿) ∈ JΩ 𝜎𝜄K E ∧ . |= Δ 𝜄 =⇒
+  (𝑝𝑙 ,𝑇 , 𝑒 𝛾𝛿) ∈ J𝜏 𝜎𝜄K E .
+   Here, 𝜄, 𝜎, 𝛿 and 𝛾 denote substitutions for the index context Θ, the type context Ψ, the non-affine
+context Ω and the affine context Γ, respectively. This theorem is proved by induction on the given
+typing judgment with a subinduction on the step-index for the case of fix. The technical appendix
+has the entire proof.
+   Theorem 1 is a direct corollary of this fundamental theorem. We can derive several additional
+corollaries about execution cost directly from this fundamental theorem. For instance, for open
+terms which only partially use the input potential and save the rest with the result, we can derive
+Corollary 3. Here, 𝑒 is a thunk that expects as input a unit argument, but with some associated
+potential 𝑞. When applied, 𝑒 returns a computation (of 0 cost) that forces to a value with a residual
+potential 𝑞 ′. The corollary says that if the context Γ provides a potential 𝑝𝑙 , then forcing 𝑒 (with
+the substitution 𝛾) incurs a cost 𝐽 and produces a value 𝑣 that requires potential 𝑝 𝑣 such that
+𝐽 ≤ (𝑞 + 𝑝𝑙 ) − (𝑞 ′ + 𝑝 𝑣 ). This expression may look complex, but it is simply a difference of the
+incoming potentials of 𝑒 (𝑞 and 𝑝𝑙 ) and the outgoing potentials of 𝑒 (𝑞 ′ and 𝑝 𝑣 ). In Section 4, we
+show an interesting use of this corollary for deriving an alternate proof of soundness of univariate
+RAML via its embedding in 𝜆-amor− .
+Corollary 3. ∀Γ, 𝑒, 𝑞, 𝑞 ′, 𝜏, 𝑝𝑙 , 𝛾, 𝐽, 𝑣𝑡 , 𝑣.
+  .; .; .; .; Γ ⊢ 𝑒 : [𝑞] 1 ⊸ M 0 ([𝑞 ′] 𝜏) ∧ (𝑝𝑙 , _, 𝛾) ∈ JΓK E ∧ 𝑒 () 𝛾 ⇓ 𝑣𝑡 ⇓ 𝐽 𝑣 =⇒
+  ∃𝑝 𝑣 . (𝑝 𝑣 , _, 𝑣) ∈ J𝜏K ∧ 𝐽 ≤ (𝑞 + 𝑝𝑙 ) − (𝑞 ′ + 𝑝 𝑣 ).
+
+3 EXAMPLES
+Next, we show three nontrivial examples of cost analysis in 𝜆-amor− . Complete type derivations
+for the examples can be found in the technical appendix. The technical appendix also has additional
+examples that we omit here: Okasaki’s implicit queue in the call-by-name setting, and the standard
+list map and append functions.
+
+3.1   Functional Queue
+Eager functional FIFO queues are often implemented using two LIFO stacks represented as standard
+functional lists, say 𝑙 1 and 𝑙 2 . Enqueue is implemented as a push (cons) on 𝑙 1 . Dequeue is implemented
+as a pop (head) from 𝑙 2 if it is non-empty. However, if 𝑙 2 is empty, then the contents of 𝑙 1 are
+transferred, one at a time, to 𝑙 2 and the new 𝑙 2 is popped. The transfer from 𝑙 1 to 𝑙 2 reverses 𝑙 1 ,
+thus changing the stack’s LIFO semantics to a queue’s FIFO semantics. We describe the amortized
+analysis of this eager queue in 𝜆-amor− . Our cost model is that every list cons operation incurs a
+unit cost and no other operation incurs any cost.
+   Note that the worst-case cost of dequeue is linear in the size of 𝑙 1 . However, the amortized cost
+of dequeue is actually constant. This is proved by counting the cost of transferring an element
+from 𝑙 1 to 𝑙 2 ahead of time ś when that element is enqueued in 𝑙 1 . This works because an enqueued
+element can be transferred from 𝑙 1 to 𝑙 2 at most once. Concretely, the enqueue operation has a
+cost (it requires a potential) of 3 units, of which 1 is used by the enqueue operation itself and the
+remaining 2 are stored as potential with the element in the list 𝑙 1 , to be used later in the dequeue
+operation if required. This is reflected in the type of enqueue below. The program code for enqueue
+is straightforward, so we skip it here.
+   𝑒𝑛𝑞 : ∀𝑚, 𝑛. [3] 1 ⊸ 𝜏 ⊸ 𝐿𝑛 ([2] 𝜏) ⊸ 𝐿𝑚 𝜏 ⊸ M 0 (𝐿𝑛+1 ([2] 𝜏) ⊗ 𝐿𝑚 𝜏)
+   Observe how each element of the first list 𝑙 1 in both the input and the output has a potential
+2 associated with it. The dequeue operation (denoted by 𝑑𝑞 below) is a bit more involved. The
+
+                               Proc. ACM Program. Lang., Vol. 5, No. POPL, Article 27. Publication date: January 2021.
+27:12                                                  Vineet Rajani, Marco Gaboardi, Deepak Garg, and Jan Hoffmann
+
+
+constraints in the type of dequeue reflect that: a) dequeue can only be performed on a non-empty
+queue, i.e., if 𝑚 + 𝑛 > 0 and b) the sum of the lengths of the resulting list is only 1 less than the
+length of the input lists, i.e., ∃𝑚 ′, 𝑛 ′ .((𝑚 ′ + 𝑛 ′ + 1) = (𝑚 + 𝑛)). The full type and the term for the
+dequeue operation are described in Listing 1. Dequeue uses a function 𝑚𝑜𝑣𝑒, which moves elements
+from the first list to the second. We skip the description of 𝑚𝑜𝑣𝑒. Type-checked terms for 𝑒𝑛𝑞, 𝑑𝑞
+and 𝑚𝑜𝑣𝑒 are in the technical appendix.
+                                                                                                    ′          ′
+  𝑑𝑞 : ∀𝑚, 𝑛.(𝑚 + 𝑛 > 0) ⇒ 𝐿𝑚 ([2] 𝜏) ⊸ 𝐿𝑛 𝜏 ⊸ M 0 (∃𝑚 ′, 𝑛 ′ .((𝑚 ′ + 𝑛 ′ + 1) = (𝑚 + 𝑛))&(𝐿𝑚 [2] 𝜏 ⊗ 𝐿𝑛 𝜏))
+  𝑑𝑞 ≜ Λ.Λ.Λ.𝜆 𝑙 1 𝑙 2 . match 𝑙 2 with
+     |nil ↦→ bind 𝑙𝑟 = 𝑚𝑜𝑣𝑒 [] [] 𝑙 1 nil in
+         match 𝑙𝑟 with
+           |nil ↦→ fix𝑥 .𝑥
+           |ℎ𝑟 :: 𝑙𝑟′ ↦→ ret Λ.⟨⟨nil, 𝑙𝑟′ ⟩⟩
+     |ℎ 2 :: 𝑙 2′ ↦→ ret Λ.⟨⟨𝑙 1, 𝑙 2′ ⟩⟩
+                     Listing 1. Dequeue operation for eager functional queue in 𝜆-amor−
+
+
+3.2     Church Encoding
+Unlike our previous example where we had a fixed cost for both enqueue and dequeue, now we
+describe a function whose cost actually varies each time it is applied. To illustrate this point, we
+encode Church numerals in 𝜆-amor− . Church numerals are a classic example of higher-order terms
+where an argument function is applied multiple times to encode various natural numbers. This
+means that if we want to assign a variable cost (say 𝐶 𝑖 for the 𝑖th instance) to the argument
+function, we really need to make the type polymorphic in 𝑖. This gives rise to a type which uses
+second-rank index polymorphism.
+   To recap, Church numerals encode natural numbers as function applications. For example, a
+Church zero is defined as 𝜆𝑓 .𝜆𝑥 .𝑥 (with zero applications), a Church one as 𝜆𝑓 .𝜆𝑥 .𝑓 𝑥 (with one
+application), a Church two as 𝜆𝑓 .𝜆𝑥 .𝑓 (𝑓 𝑥) (with two applications) and so on. To type a Church
+numeral, we must specify a type for 𝑓 . We assume that we have an N-indexed family of types 𝛼,
+and that 𝑓 maps 𝛼 𝑖 to 𝛼 (𝑖 + 1) for every 𝑖. Then, the 𝑛th Church numeral, given such a function 𝑓 ,
+maps 𝛼 0 to 𝛼 𝑛.
+   Next, we consider costs. Just for illustration, suppose that we count a unit cost for every function
+application. We want to encode the precise costs of operations like addition, multiplication and
+exponentiation in types. Classically, these operations are defined compositionally. For example,
+addition of 𝑚 and 𝑛 is defined by applying 𝑚 to the successor function and 𝑛. This iterates the
+successor function 𝑚 times over 𝑛. To type this, the type of 𝑓 in the Church nats must be general
+enough. For this, we use a cost family 𝐶 from N to R+ . The cost of applying 𝑓 depends on the
+index
+  Í of the argument. Then, given such a 𝑓 , the 𝑛th Church numeral maps 𝛼 0 to 𝛼 𝑛 with cost
+(( 𝑖<𝑛 𝐶 𝑖) + 𝑛), where each 𝐶 𝑖 is the cost of using 𝑓 the 𝑖th time, and the last 𝑛 is the cost of the
+𝑛 applications in the definition of the 𝑛th Church numeral. Our type for Church numerals, called
+Nat below, captures exactly this intuition.
+   Nat = 𝜆𝑡 𝑛.∀𝛼 : N → 𝑇𝑦𝑝𝑒.∀𝐶 : N → R+ .
+           !(∀𝑗 .((𝛼 𝑗 ⊗ [𝐶 𝑗] 1) ⊸ M 0 (𝛼 ( 𝑗 + 1)))) ⊸
+                          Í
+           M 0 ((𝛼 0 ⊗ [( 𝑖<𝑛 𝐶 𝑖) + 𝑛] 1) ⊸ M 0 (𝛼 𝑛))
+  Below, we describe a term for the Church one, denoted 1, that has type Nat 1. For notational
+simplification, we define 𝑒 1 ↑1 𝑒 2 ≜ (bind − = ↑1 in ret(𝑒 1 𝑒 2 )), which applies 𝑒 1 to 𝑒 2 and
+additionally incurs a cost of 1 unit.
+   1 : Nat 1
+
+Proc. ACM Program. Lang., Vol. 5, No. POPL, Article 27. Publication date: January 2021.
+A Unifying Type-Theory for Higher-Order (Amortized) Cost Analysis                                                  27:13
+
+
+  1 ≜ Λ.Λ.𝜆𝑓 . ret (𝜆𝑥 . let !𝑓𝑢 = 𝑓 in let ⟨⟨𝑦1, 𝑦2 ⟩⟩ = 𝑥 in release − = 𝑦2 in bind 𝑎 = store() in 𝑓𝑢 [] ↑1 ⟨⟨𝑦1, 𝑎⟩⟩)
+   The term 1 takes the input pair 𝑥 of type 𝛼 0 ⊗ [((𝐶 0) + 1)] 1 and binds its two components to
+𝑦1 and 𝑦2 . It then releases the potential ((𝐶 0) + 1) in 𝑦2 , stores 𝐶 0 of the released potential in 𝑎,
+and applies the input function 𝑓𝑢 to ⟨⟨𝑦1, 𝑎⟩⟩, incurring a cost of 1 unit. This incurred cost models
+the cost of the application (which we want to count). It is offset by the remaining 1 potential that
+was released from 𝑦2 .
+   Next, we show the encoding for Church addition. Church addition is defined using a successor
+function (𝑠𝑢𝑐𝑐), which is also defined and type-checked in 𝜆-amor− , but whose details we elide
+here. It is just enough to know that the cost of 𝑠𝑢𝑐𝑐 under our cost model is two units.
+                           𝑠𝑢𝑐𝑐 : ∀𝑛. [2] 1 ⊸ M 0 (Nat[𝑛] ⊸ M 0 (Nat[𝑛 + 1]))
+  An encoding of Church addition (𝑎𝑑𝑑) in 𝜆-amor− is shown below. The type of 𝑎𝑑𝑑 takes the
+required potential (4∗𝑛 1 +2 here) along with two Church naturals (Nat 𝑛 1 and Nat 𝑛 2 ) as arguments
+and computes their sum. The potential of (4 ∗ 𝑛 1 + 2) units corresponds to the precise cost of
+performing the Church addition in our cost model. The whole type is parameterized on 𝑛 1 and 𝑛 2 .
+Ignoring the decorations for monadic operations, 𝑎𝑑𝑑 simply applies 𝑁 1 to 𝑠𝑢𝑐𝑐 and 𝑁 2 , as expected.
+
+
+  𝑎𝑑𝑑 : ∀𝑛 1, 𝑛 2 . [(4 ∗ 𝑛 1 + 2)] 1 ⊸ M 0 (Nat 𝑛 1 ⊸ M 0 (Nat 𝑛 2 ⊸ M 0 (Nat (𝑛 1 + 𝑛 2 ))))
+  𝑎𝑑𝑑 ≜ Λ.Λ.𝜆𝑝. ret(𝜆𝑁 1 . ret(𝜆𝑁 2 . release − = 𝑝 in bind 𝑎 = 𝐸 1 in 𝐸 2 ))
+  𝐸 1 ≜ 𝑁 1 [] [] ↑1 !(Λ.𝜆𝑡 . let ⟨⟨𝑦1, 𝑦2 ⟩⟩ = 𝑡 in release − = 𝑦2 in
+                                       bind 𝑏 1 = (bind 𝑏 2 = store() in (𝑠𝑢𝑐𝑐 [] 𝑏 2 )) in 𝑏 1 ↑1 𝑦1 )
+                                     1
+  𝐸 2 ≜ bind 𝑏 = store() in 𝑎 ↑ ⟨⟨𝑁 2, 𝑏⟩⟩
+                             Listing 2. Encoding of the Church addition in 𝜆-amor−
+
+  We have similarly encoded Church multiplication and exponentiation in 𝜆-amor− . We are un-
+aware of such a general encoding of Church numerals in a monadic cost framework without the
+use of potentials.
+
+3.3   List Fold
+As our final example, we describe the cost analysis of a program that uses higher-order functions
+with variable cost and recursion, a combination that prior work like RAML/AARA [Hoffman 2011;
+Hoffmann et al. 2017] cannot handle. Our example is a slightly modified right-fold function for lists.
+   Conceptually, the right fold function aggregates (folds) a list by applying an aggregation function
+(given as an argument) to the elements of a list (starting from the rightmost element) along with
+a starting value (also given as an argument). We are interested in an encoding where the cost of
+applying the aggregation function varies in each recursion step. To model this kind of variable cost
+we make use of a cost family 𝐶 : N → R+ . The intent is that every time the aggregation function is
+applied, its cost could be different. In particular, the cost of the 𝑖th application is 𝐶 (𝑛 − 𝑖) units,
+where 𝑛 is the length of the list.
+      𝑓 𝑜𝑙𝑑𝑟 : ∀𝛼, 𝛽, 𝑛, 𝐶 : N → R+ .
+                                                                      Í
+      !(∀𝑖. [𝐶 𝑖] 1 ⊸ Nat(𝑖) ⊸ 𝛼 ⊸ 𝛽 ⊸ M 0 𝛽) ⊸ !Nat(𝑛) ⊸ 𝛽 ⊸ 𝐿𝑛 𝛼 ⊸ [ 𝑖<𝑛 𝐶 𝑖] 1 ⊸ M 0 𝛽
+
+      𝑓 𝑜𝑙𝑑𝑟 ≜ fix𝑓 ′ .Λ.Λ.Λ.Λ.𝜆𝑓 𝑐 𝑠 𝑙𝑠 𝑝.
+      let !𝑓𝑢 = 𝑓 in
+        let !𝑐𝑢 = 𝑐 in
+          match 𝑙𝑠 with
+
+                                 Proc. ACM Program. Lang., Vol. 5, No. POPL, Article 27. Publication date: January 2021.
+27:14                                                    Vineet Rajani, Marco Gaboardi, Deepak Garg, and Jan Hoffmann
+
+
+           |nil ↦→ ret 𝑠
+           |ℎ :: 𝑡 ↦→ release _ = 𝑝 in
+                     bind 𝑝 ′ = store() in
+                       bind 𝑝 ′′ = store() in
+                         bind 𝑡𝑟 = 𝑓 ′ [] [] [] [] !𝑓𝑢 !(𝑐𝑢 − 1) 𝑠 𝑡 𝑝 ′′ in
+                           (𝑓𝑢 [] 𝑝 ′ (𝑐𝑢 − 1) ℎ 𝑡𝑟 )
+                                                Listing 3. foldr function
+
+   The type and the term for 𝑓 𝑜𝑙𝑑𝑟 are described in Listing 3. The type of 𝑓 𝑜𝑙𝑑𝑟 is parametric in
+𝛼, 𝛽, 𝑛 and 𝐶, where 𝛼 is the type of the elements of the list, 𝛽 is the type of the result, 𝑛 is the
+length of the input list and 𝐶, as mentioned earlier, is the cost family used to model the varying
+cost of the aggregation function. To obtain a variable cost for each application of the aggregating
+function, we make use of second-rank index polymorphism like we did for Church numerals. This
+means that we parameterize the aggregating function with an index which can be instantiated
+appropriately to obtain the desired cost. We specify the cost of each application as a potential of
+(𝐶 𝑖) units in a negative position of the aggregating function. To obtain a function whose cost truly
+depends on 𝑖, we add a parameter of type Nat(𝑖) (which denotes a singleton type over naturals)
+to the aggregating function (the first argument of 𝑓 𝑜𝑙𝑑𝑟 ).5 The overall type of the aggregating
+function has an exponential
+                          Í because we use it multiple times, once in every recursive call. Finally,
+the total cost (obviously 𝑖<𝑛 𝐶 𝑖 units) must be provided as an input potential to 𝑓 𝑜𝑙𝑑𝑟 .
+
+4 EMBEDDING UNIVARIATE RAML
+In this section we describe an embedding of Resource Aware ML (RAML) [Hoffman 2011; Hoffmann
+and Hofmann 2010] into 𝜆-amor− . RAML is an effect-based type system for amortized analysis
+of OCaml programs using the method of potentials [Cormen et al. 2009; Tarjan 1985]. The main
+motivation for this embedding is to show that: 1) 𝜆-amor− can also perform effect-based cost analysis
+like RAML and thus can be used to analyze all examples that have been tried on RAML, 2) 𝜆-amor− ,
+despite being call-by-name in the pure part, can embed RAML which is a call-by-value framework.
+   We describe an embedding of Univariate RAML [Hoffman 2011; Hoffmann and Hofmann 2010]
+(which subsumes Linear RAML [Hofmann and Jost 2003]) into 𝜆-amor− . We leave embedding
+multivariate RAML [Hoffmann et al. 2011] to future work but anticipate no fundamental difficulties
+in doing so.
+
+4.1 A Brief Primer on Univariate RAML
+We give a brief primer on Univariate RAML [Hoffman 2011; Hoffmann and Hofmann 2010] here.
+The key feature of Univariate RAML is its ability to encode univariate polynomials in the size of the
+input as potential functions.
+                               Such functions are expressed as non-negative linear combinations of
+binomial coefficients 𝑛𝑘 , where 𝑛 is the size of the input data structure and 𝑘 is some natural number.
+Vector annotations on the list type 𝐿𝑞®𝜏, for instance, are used as a representation of such univariate
+polynomials.
+          Í The 𝑛underlying
+                                 potential on a list of size 𝑛 and type 𝐿𝑞®𝜏 can then be described as
+𝜙 (𝑞,
+   ® 𝑛) ≜ 1≤𝑖 ≤𝑘 𝑖 𝑞𝑖 where 𝑞® = {𝑞 1 . . . 𝑞𝑘 }. The authors of RAML show using the properties of
+binomial coefficients, that such a representation is amenable to an inductive characterization of
+polynomials which plays a crucial role in setting up the typing rules of their system. If 𝑞® = {𝑞 1 . . . 𝑞𝑘 }
+is the potential vector associated with a list then ⊳(𝑞)  ® = {𝑞 1 + 𝑞 2, 𝑞 2 + 𝑞 3, . . . 𝑞𝑘−1 + 𝑞𝑘 , 𝑞𝑘 } is the
+potential vector associated with the tail of that list. Trees follow a treatment similar to lists. Base
+types (unit, bools, ints) have zero potential and the potential of a pair is just the sum of the potentials
+5 One could choose to represent Nat(𝑖) as 𝐿𝑖 1 in 𝜆-amor. We use singleton types just for clarity here.
+
+
+
+Proc. ACM Program. Lang., Vol. 5, No. POPL, Article 27. Publication date: January 2021.
+A Unifying Type-Theory for Higher-Order (Amortized) Cost Analysis                                                         27:15
+
+
+of the components. A snippet of the definition of the potential function Φ(𝑎 : 𝐴) (from Hoffman
+[2011]) is described below.
+ Φ(𝑎 : 𝐴) = 0 where 𝐴 ∈ {𝑢𝑛𝑖𝑡, 𝑖𝑛𝑡, 𝑏𝑜𝑜𝑙 }                       Φ([] : 𝐿𝑞®𝐴) = 0
+ Φ((𝑎 1, 𝑎 2 ) : (𝐴1, 𝐴2 )) = Φ(𝑎 1 : 𝐴1 ) + Φ(𝑎 2 : 𝐴2 )        Φ((𝑎 :: ℓ) : 𝐿𝑞®𝐴) = 𝑞 1 + Φ(𝑎 : 𝐴) + Φ(ℓ : 𝐿 ⊳𝑞®𝐴)
+                                                                 where 𝑞® = {𝑞 1 . . . 𝑞𝑘 }
+                                                                                                                   𝑞
+   A type system is built around this basic idea with a typing judgment of the form Σ; Γ ⊢𝑞′ 𝑒𝑟 : 𝜏
+where Γ is a typing context mapping free variables to their types, Σ is a context for function
+signatures mapping a function name to a type (this is separate from the typing context because
+RAML only has first-order functions that are declared at the top-level), 𝑞 and 𝑞 ′ denote the statically
+approximated available and remaining potential before and after the execution of 𝑒𝑟 , respectively,
+and 𝜏 is the zero-order type of 𝑒𝑟 . Vector annotations are specified on list and tree types (as
+mentioned above).
+                                                                                                                         𝑞/𝑞′
+   Types of first-order functions follow an intuition similar to the typing judgment above. 𝜏1 → 𝜏2
+denotes the type of a first-order RAML function which takes an argument of type 𝜏1 and returns a
+value of type 𝜏2 . 𝑞 units of potential are needed before this function can be applied and 𝑞 ′ units
+of potential are left after this function has been applied. Intuitively, the cost of the function is
+upper-bounded by (𝑞+potential of the input) - (𝑞 ′+potential of the result). Fig. 6 describe typing
+rules for function application and list cons. The app rule type-checks the function application
+                                                      𝑎𝑝𝑝               𝑎𝑝𝑝
+with an input and remaining potential of (𝑞 + 𝐾1 ) and (𝑞 ′ − 𝐾2 ) 6 units, respectively. RAML
+                                         𝑎𝑝𝑝      𝑎𝑝𝑝                               𝑎𝑝𝑝
+divides the cost of application into 𝐾1 and 𝐾2 units. Of the available 𝑞 + 𝐾1 units, 𝑞 units are
+                                          𝑎𝑝𝑝
+required by the function itself and 𝐾1 units are consumed before the application is performed.
+                                     𝑎𝑝𝑝                                                               𝑎𝑝𝑝
+Likewise, of the remaining 𝑞 ′ − 𝐾2 units, 𝑞 ′ units are made available from the function and 𝐾2
+units are consumed after the application is performed. The cons rule requires an input potential of
+𝑞 + 𝑝 1 + 𝐾 𝑐𝑜𝑛𝑠 units of which 𝑝 1 units are added to the potential of the resulting list and 𝐾 𝑐𝑜𝑛𝑠 units
+are consumed as the cost of performing this operation.
+   Soundness of the type system is defined by Theorem 4. Soundness is defined for top-level RAML
+programs (formalized later in Definition 6), which basically consist of first-order function definitions
+(denoted by 𝐹 ) and the "main" expression 𝑒, where execution starts. Stack (denoted by 𝑉 ) and heap
+(denoted by 𝐻 ) are used to provide bindings for free variables and locations in 𝑒.
+Theorem 4 (Univariate RAML’s soundness). ∀𝐻, 𝐻 ′, 𝑉 , Γ, Σ, 𝑒, 𝜏, 𝑠 v, 𝑝, 𝑝 ′, 𝑞, 𝑞 ′, 𝑡.
+  𝑃 = 𝐹, 𝑒 is a RAML top-level program and
+                     𝑞                 𝑝
+  𝐻 |= 𝑉 : Γ ∧ Σ, Γ ⊢𝑞′ 𝑒 : 𝜏 ∧ 𝑉 , 𝐻 ⊢𝑝 ′ 𝑒 ⇓𝑡 𝑠 v, 𝐻 ′ =⇒ 𝑝 − 𝑝 ′ ≤ (Φ𝐻,𝑉 (Γ) + 𝑞) − (𝑞 ′ + Φ𝐻 (𝑠 v : 𝜏))
+
+4.2    Type-directed Translation of Univariate RAML into 𝜆-amor−
+As mentioned above, types in Univariate RAML include unit, booleans, integers, lists, trees, pairs
+and first-order functions. Without loss of generality we introduce two simplifications: a) we abstract
+RAML’s bool and int types into an arbitrary base type denoted by b and b) we just choose to work
+with the list type only ignoring trees. These simplifications only make the development more
+concise as we do not have to deal with the redundancy of treating similar types again and again.
+   The translation from Univariate RAML to 𝜆-amor− is type-directed. We describe the type trans-
+lation function (denoted by L.M) from RAML types to 𝜆-amor− types in Fig. 7.
+   Since RAML allows for full replication of unit and base types, we translate RAML’s base type, b,
+into !b of 𝜆-amor− . But translation of the unit type does not need a !, as 1 and !1 are isomorphic in
+𝜆-amor− . Unlike the unit and base type of RAML, the list type does have some potential associated
+                         ® Therefore, we translate RAML’s list type into a pair type composed of
+with it, represented by 𝑞.
+6 Every time a subtraction like (𝐼 − 𝐽 ) appears, RAML implicitly assumes that there is a side condition (𝐼 − 𝐽 ) ≥ 0.
+
+
+
+                                  Proc. ACM Program. Lang., Vol. 5, No. POPL, Article 27. Publication date: January 2021.
+27:16                                                     Vineet Rajani, Marco Gaboardi, Deepak Garg, and Jan Hoffmann
+
+                    𝑞/𝑞′
+               𝜏1 → 𝜏2 ∈ Σ(𝑓 )                                           𝑝® = (𝑝 1, . . . , 𝑝𝑘 )
+                                            app                                                                          cons
+                           𝑎𝑝𝑝
+                                                                         ®      𝑞+𝑝 1 +𝐾 𝑐𝑜𝑛𝑠
+                      𝑞+𝐾1
+          Σ; 𝑥 : 𝜏1 ⊢ ′   𝑎𝑝𝑝    𝑓 𝑥 : 𝜏2         Σ; 𝑥ℎ : 𝜏, 𝑥𝑡 : 𝐿   (⊳ 𝑝)
+                                                                              𝜏 ⊢𝑞              𝑐𝑜𝑛𝑠 (𝑥ℎ , 𝑥𝑡 ) : 𝐿𝑝®𝜏
+                      𝑞 −𝐾2
+                       Fig. 6. Selected type rules of Univariate RAML from Hoffman [2011]
+
+          L𝑢𝑛𝑖𝑡M     =     1                              L(𝜏1, 𝜏2 )M = (L𝜏1 M ⊗ L𝜏2 M)
+          LbM        =     !b                                𝑞/𝑞′
+          L𝐿𝑞® 𝜏M    =             ® 𝑠)] 1 ⊗ 𝐿𝑠 L𝜏M)
+                           ∃𝑠.([𝜙 (𝑞,                     L𝜏1 → 𝜏2 M = [𝑞] 1 ⊸ L𝜏1 M ⊸ M 0 ([𝑞 ′ ] L𝜏2 M)
+                                      Fig. 7. Type translation of Univariate RAML
+
+a modal unit type carrying the required potential and a 𝜆-amor− list type. Since the list type in
+𝜆-amor− is refined with size, we add an existential on the pair to quantify the size of the list. The
+potential captured by the unit type must equal the potential associated with the RAML list (this
+is represented by the function 𝜙 (𝑞,  ® 𝑠)). The function 𝜙 (𝑞,
+                                                             ® 𝑠) corresponds to the one that RAML
+uses to compute the total potential associated with a list of 𝑠 elements, which we described above.
+Note the difference in how potentials are managed in RAML vs how they are managed in the
+translation. In RAML, the potential for an element gets added to the potential of the tail with
+every cons operation and, dually only the potential of the head element is consumed in the match
+operation. The translation, however, does not assign potential on a per-element basis. Instead, the
+total potential of the entire list is captured using the 𝜙 function and the translations of the cons
+and the match expressions work by adding or removing potential from this total. We believe a
+translation which works with per element potential is also feasible but we would need an additional
+index to identify the elements of the list in the list data type.
+   We translate a RAML pair type into a tensor (⊗) pair. This is in line with how pairs are treated
+                                                                                                                                𝑞/𝑞′
+in RAML (both elements of the pair are available on elimination). Finally, a function type 𝜏1 → 𝜏2
+in RAML is translated into the function type [𝑞] 1 ⊸ L𝜏1 M ⊸ M 0 ([𝑞 ′] L𝜏2 M). As in RAML, the
+translated function type also requires a potential of 𝑞 units for application and a potential of 𝑞 ′
+units remains after the application. The monadic type is required because we cannot release/store
+potential without going into the monad. The translation of typing contexts is defined pointwise
+using the type translation function.
+   We use this type translation function to produce a translation for Univariate RAML expressions
+                                                                                    𝑞
+by induction on RAML’s typing judgment. The translation judgment is Σ; Γ ⊢𝑞′ 𝑒𝑟 : 𝜏 { 𝑒𝑎 . It
+                                                                                  −
+basically means that a well-typed RAML expression 𝑒𝑟 is translated into a 𝜆-amor expression 𝑒𝑎 . The
+translated expression is of the type [𝑞] 1 ⊸ M 0 ([𝑞 ′]L𝜏M). We only describe the app rule here (Fig. 8).
+                                                                  𝑎𝑝𝑝                     𝑎𝑝𝑝
+Since we know that the desired term must have the type [𝑞 + 𝐾1 ] 1 ⊸ M 0 ([𝑞 ′ − 𝐾2 ]L𝜏M), the
+translated term is a function which takes an argument, 𝑢, of the desired modal type and releases
+                                                                                          𝑎𝑝𝑝
+the potential to make it available for consumption. The continuation then consumes 𝐾1 potential
+that leaves 𝑞 potential remaining for bind 𝑃 = store() in 𝐸 1 . We then store 𝑞 units of potential with
+the unit and use it to perform a function application. We get a result of type M 0 ([𝑞 ′] L𝜏2 M). We
+                                                   𝑎𝑝𝑝
+release these 𝑞 ′ units of potential and consume 𝐾2 units from it. This leaves us with a remaining
+                    𝑎𝑝𝑝
+potential of 𝑞 ′ − 𝐾2 units. We store this remaining potential with 𝑓2 and wrap it up in a monad to
+get the desired type. Translations of other RAML terms (which we do not describe here) follow a
+similar approach. The entire translation is intuitive and relies extensively on the ghost operations
+store and release at appropriate places.
+   We show that the translation is type-preserving by proving that the obtained 𝜆-amor− terms are
+well-typed (Theorem 5). The proof of this theorem works by induction on RAML’s type derivation.
+
+
+
+Proc. ACM Program. Lang., Vol. 5, No. POPL, Article 27. Publication date: January 2021.
+A Unifying Type-Theory for Higher-Order (Amortized) Cost Analysis                                                                27:17
+
+
+                                                                    𝑞/𝑞′
+                                                                𝜏1 → 𝜏2 ∈ Σ(𝑓 )
+                         𝑎𝑝𝑝                                                            𝑎𝑝𝑝
+                                                                                                                           app
+                      𝑞+𝐾1
+       Σ; 𝑥 : 𝜏1 ⊢ ′      𝑎𝑝𝑝    𝑓 𝑥 : 𝜏2 { 𝜆𝑢.release − = 𝑢 in bind − = ↑𝐾1                  in bind 𝑃 = store() in 𝐸 1
+                      𝑞 −𝐾2
+                                                                                      𝑎𝑝𝑝
+             𝐸 1 = bind 𝑓1 = (𝑓 𝑃 𝑥) in release 𝑓2 = 𝑓1 in bind − = ↑𝐾2 in bind 𝑓3 = store 𝑓2 in ret 𝑓3
+                   Fig. 8. Expression translation for the app case: Univariate RAML to 𝜆-amor−
+                                                                                                     𝑞
+Theorem 5 (Type preservation: Univariate RAML to 𝜆-amor− ). If Σ; Γ ⊢𝑞′ 𝑒 : 𝜏 in Univariate RAML
+                                      𝑞
+then there exists 𝑒 ′ such that Σ; Γ ⊢𝑞′ 𝑒 : 𝜏 { 𝑒 ′ and there is a derivation of .; .; .; LΣM, LΓM ⊢ 𝑒 ′ :
+[𝑞] 1 ⊸ M 0 ([𝑞 ′]L𝜏M) in 𝜆-amor− .
+   As mentioned earlier, RAML only has first-order functions which are defined at the top-level. So,
+we need to lift this translation to the top-level. Definition 6 defines the top-level RAML program
+along with the translation.
+Definition 6 (Top level RAML program translation). Assume a top-level RAML program
+  𝑃 ≜ 𝐹, 𝑒𝑚𝑎𝑖𝑛 where 𝐹 ≜ 𝑓 1(𝑥) = 𝑒 𝑓 1, . . . , 𝑓 𝑛(𝑥) = 𝑒 𝑓 𝑛 s.t.
+                𝑞                                      𝑞                            𝑞
+  Σ, 𝑥 : 𝜏 𝑓 1 ⊢𝑞′1 𝑒 𝑓 1 : 𝜏 𝑓′ 1 . . . Σ, 𝑥 : 𝜏 𝑓 𝑛 ⊢𝑞𝑛′ 𝑒 𝑓 𝑛 : 𝜏 𝑓′ 𝑛 and Σ, Γ ⊢𝑞′ 𝑒𝑚𝑎𝑖𝑛 : 𝜏
+                  1                                             𝑛
+                               𝑞 1 /𝑞′1                                 𝑞𝑛 /𝑞𝑛′
+  where Σ = 𝑓 1 : 𝜏 𝑓 1 →                 𝜏 𝑓′ 1, . . . , 𝑓 𝑛 : 𝜏 𝑓 𝑛    → 𝜏 𝑓′ 𝑛 .
+  Then, the translation of 𝑃, denoted by 𝑃, is defined as (𝐹, 𝑒𝑡 ) where
+  𝐹 = fix𝑓1 .𝜆𝑢.𝜆𝑥 .𝑒𝑡 1, . . . , fix𝑓𝑛 .𝜆𝑢.𝜆𝑥 .𝑒𝑡𝑛 s.t.
+                𝑞                                             𝑞
+  Σ, 𝑥 : 𝜏 𝑓 1 ⊢𝑞′1 𝑒 𝑓 1 : 𝜏 𝑓′ 1 { 𝑒𝑡 1 . . . Σ, 𝑥 : 𝜏 𝑓 𝑛 ⊢𝑞𝑛′ 𝑒 𝑓 𝑛 : 𝜏 𝑓′ 𝑛 { 𝑒𝑡𝑛 and
+                  1                                                         𝑛
+         𝑞
+   Σ, Γ ⊢𝑞′ 𝑒𝑚𝑎𝑖𝑛 : 𝜏 { 𝑒𝑡 .
+
+4.3 Semantic Properties of the Translation
+Besides type-preservation, we additionally: 1) prove that our translation preserves semantics
+and cost of the source RAML term and 2) re-derive RAML’s soundness result using 𝜆-amor− ’s
+fundamental theorem (Theorem 2) and properties of the translation. This is a sanity check to ensure
+that our type translation preserves cost meaningfully (otherwise, we would not be able to recover
+RAML’s soundness theorem in this way).
+   Semantics and cost preservation is formally stated in Theorem 7, which can be read as follows: if
+𝑒𝑠 is a closed source (RAML) term which translates to a target (𝜆-amor− ) term 𝑒𝑡 and if the source
+expression evaluates to a value (and a heap 𝐻 , because RAML uses imperative boxed data structures),
+then the target term after applying to a unit (because the translation is always a function) can
+be evaluated to a value 𝑡 v 𝑓 via pure (⇓) and forcing (⇓ 𝐽 ) relations such that the source and the
+target values are the same and the cost of evaluation in the target is at least as much as the cost of
+evaluation in the source.
+Theorem 7 (Semantics and cost preservation). ∀𝐻, 𝑒, 𝑠 v, 𝑝, 𝑝 ′, 𝑞, 𝑞 ′.
+        𝑞                          𝑝
+  .; . ⊢𝑞′ 𝑒𝑠 : b { 𝑒𝑡 ∧ ., . ⊢𝑝 ′ 𝑒 ⇓ 𝑠 v, 𝐻 =⇒
+  ∃𝑡 v 𝑓 , 𝐽 .𝑒𝑡 () ⇓ _ ⇓ 𝐽 𝑡 v 𝑓 ∧ 𝑠 v = 𝑡 v 𝑓 ∧ 𝑝 − 𝑝 ′ ≤ 𝐽
+  The proof of Theorem 7 is via a cross-language relation between RAML and 𝜆-amor− terms.
+The relation (described in the technical appendix) is complex because it has to relate RAML’s
+imperative data structures (like list which is represented as a chain of pointers in the heap) with
+𝜆-amor− ’s purely functional datastructures. The fundamental theorem of this relation allows us to
+establish that the source expression and its translation are related, which implies semantics and
+cost preservation as required by Theorem 7.
+
+                                          Proc. ACM Program. Lang., Vol. 5, No. POPL, Article 27. Publication date: January 2021.
+27:18                                                      Vineet Rajani, Marco Gaboardi, Deepak Garg, and Jan Hoffmann
+
+
+                               Indices                     𝐼, 𝐽, 𝐾      ::=   ... | ⃝  △ 𝑎𝐽 ,𝐾 𝐼 | . . .
+                               Types                       𝜏            ::=   . . . | !𝑎<𝐼 𝜏 | . . .
+                               Non-affine context          Ω            ::=   . | Ω, 𝑥 :𝑎<𝐼 𝜏
+                               for term variables
+
+                                                          Ω1 = .
+                     Ω2
+                    
+                    
+        Ω1 + Ω2 ≜     (Ω1′ + Ω2 /𝑥), 𝑥 :𝑐<𝐼 +𝐽 𝜏           Ω1 = Ω1′ , 𝑥 :𝑎<𝐼 𝜏 [𝑎/𝑐] ∧ (𝑥 :𝑏<𝐽 𝜏 [𝐼 + 𝑏/𝑐]) ∈ Ω2
+                    
+                     (Ω ′ + Ω2 ), 𝑥 :𝑎<𝐼 𝜏
+                        1                                 Ω1 = Ω1′ , 𝑥 :𝑎<𝐼 𝜏 ∧ (𝑥 :− −) ∉ Ω2
+                         
+             Í               .                                       Ω=.
+               𝑎<𝐼 Ω ≜
+                               Í                                                         Í
+                             ( 𝑎<𝐼 Ω), 𝑥 :𝑐<Í        𝐽 𝜎             Ω = Ω ′, 𝑥 :𝑏<𝐽 𝜎 [( 𝑑 <𝑎 𝐽 [𝑑/𝑎] + 𝑏)/𝑐]
+                                               𝑎<𝐼
+                  Fig. 9. Changes to the type system syntax to obtain 𝜆-amor from 𝜆-amor−
+  Finally, we re-derive RAML’s soundness (Theorem 4) in 𝜆-amor− using 𝜆-amor− ’s fundamental
+theorem and the properties of the translation. To prove this theorem, we obtain a translated term
+corresponding to the term 𝑒 (of Theorem 4) via our translation. Then, using Theorem 7, we show
+that the cost of forcing the unit application of the translated term is lower-bounded by 𝑝 − 𝑝 ′.
+After that, we use Corollary 3 to obtain the upper-bound on 𝑝 − 𝑝 ′ as required in the statement of
+Theorem 4.
+
+5 𝜆-amor (WITH SUB-EXPONENTIALS)
+𝜆-amor− is quite expressive, but it can only represent one or an unbounded number of copies of a
+term. This was evident in the encoding of Church numerals (Section 3.2) and 𝑓 𝑜𝑙𝑑𝑟 (Section 3.3). In
+the Church numeral 𝑛, the argument function can only be used 𝑛 times, yet the type requires an
+unbounded number of copies of the function, since we cannot express ł𝑛 copiesž using just !. A
+similar situation reappeared in 𝑓 𝑜𝑙𝑑𝑟 where the aggregating function can only be used 𝑛 times (once
+in every recursion step), but the type requires an unbounded number of copies of this function.
+   To overcome this limitation and improve expressiveness, we refine the exponential type !𝜏
+of 𝜆-amor− to a dependent sub-exponential !𝑖<𝑛 𝜏, which is morally equivalent to the iterated
+tensor 𝜏 [0/𝑖] ⊗ 𝜏 [1/𝑖] . . . ⊗ 𝜏 [(𝑛 − 1)/𝑖]. Thus, !𝑖<𝑛 𝜏 not only specifies a finite bound 𝑛 on the
+number of copies of the underlying term, but also provides the ability to give each of them a
+different type (by varying the substitution for 𝑖). To the best of our knowledge, this dependent
+sub-exponential was first introduced in Bounded Linear Logic [Girard et al. 1992]. Subsequent work
+on 𝑑ℓPCF [Dal Lago and Gaboardi 2011] and its variant [Dal Lago and Petit 2012] showed how the
+dependent sub-exponential can be used as part of a coeffect-based cost analysis for PCF programs.
+   In the rest of this section, we extend 𝜆-amor− with the dependent sub-exponential to obtain
+the full system 𝜆-amor. This allows the representation of bounded replication as explained above.
+However, unlike the work on 𝑑ℓPCF, we do not adopt the coeffect-style of cost analysis in 𝜆-amor.
+Costs are still represented via the cost monad of 𝜆-amor− . We later show in Section 6 how 𝑑ℓPCF’s
+coeffect-based cost analysis can be simulated in 𝜆-amor.
+
+5.1 Changes to the Types and Type System
+   Syntax. We take the same language that was described in Section 2 but replace the exponential
+type with an indexed sub-exponential type. There are no changes to the term syntax or the semantics
+of the language. However, we extend the index term language with additional counting constructs
+that are described below. The changes to the types and indices are summarized in Fig. 9.
+                                                             △ 𝑎𝐼,𝐽 𝐾 in the index language. This operator,
+   In particular, we include the forest cardinality operator ⃝
+inspired from 𝑑ℓPCF, counts the number of nodes in a forest of trees. Specifically, suppose we have
+
+Proc. ACM Program. Lang., Vol. 5, No. POPL, Article 27. Publication date: January 2021.
+A Unifying Type-Theory for Higher-Order (Amortized) Cost Analysis                                               27:19
+
+
+a forest of trees whose nodes are numbered in a pre-order depth-first traversal starting from the
+roots of the trees (where the trees have been totally ordered in some way). Assume that the number
+                                                           △ 𝑎𝐼,𝐽 𝐾 is the total number of nodes in the
+of children of node 𝑎 is 𝐾 (𝑎) (𝐾 has 𝑎 free in it). Then, ⃝
+trees rooted at the node 𝐼 and its next 𝐽 − 1 siblings. The formal definition of the forest cardinality
+operator is shown in Fig. 10. The forest cardinality operator is used to represent the cardinality of
+arbitrary recursion trees (note that 𝜆-amor inherits the general fixpoint operator from 𝜆-amor− ).
+                             △ 𝑎𝐼,0 𝐾
+                             ⃝             =   0
+                                                                △ 𝑎𝐼 ,𝐽 𝐾,𝐾 [𝐼 +⃝
+                                                           𝐼 +1+⃝               △ 𝑎𝐼 ,𝐽 𝐾/𝑎]
+                             △ 𝑎𝐼,𝐽 +1 𝐾
+                             ⃝             =   △ 𝑎𝐼,𝐽 𝐾 + (⃝
+                                               ⃝           △𝑎                                  𝐾)
+             Fig. 10. Formal definition of forest cardinality from [Dal Lago and Gaboardi 2011]
+
+   Typing judgment. The typing judgment of 𝜆-amor is the same as that of 𝜆-amor− : Ψ; Θ; Δ; Ω; Γ ⊢
+𝑒 : 𝜏. However, the definition of Ω is now different. The non-affine context Ω now carries elements
+of the form 𝑥 :𝑎<𝐼 𝜏 (Fig. 9). An element of this form means that 𝐼 copies of 𝑥 are available with
+types 𝜏 [0/𝑖] . . . 𝜏 [(𝐼 − 1)/𝑖], mirroring the dependent sub-exponential. The non-affine context also
+differs in the definition of the operator +, which was formerly just a disjoint union. Now, the
+contexts being added may have common variables and we have to add their multiplicities. The
+revised + operation on non-affine Í      contexts is defined in Fig. 9. The figure also defines an iterated
+sum operation on contexts, 𝑎<𝐼 Ω.
+
+   Typing rules. We only describe the type rules for the sub-exponential, the fixpoint and the use of
+non-affine assumptions as these are the only rules of 𝜆-amor− that change. See Fig. 11. T-subExpI
+is the rule for the introduction form of the sub-exponential. It says that if an expression 𝑒 has type
+𝜏 in the non-affine context Ω and the constraint 𝑎 < 𝐼 for a fresh parameter 𝑎, and 𝑒 does not
+use any any affine resources (indicated by an empty Γ) then !𝑒 has type !𝑎<𝐼 𝜏 in the non-affine
+         Í
+context 𝑎<𝐼 Ω. Observe how the multiplicity 𝐼 of resources in the introduced type !𝑎<𝐼 𝜏 matches
+                                                 Í
+the multiplicity 𝐼 in the concluding context 𝑎<𝐼 Ω. The dual rule T-subExpE is straightforward:
+Eliminating !𝑎<𝐼 𝜏 yields the assumption 𝑥 :𝑎<𝐼 𝜏 in the non-affine context for the continuation. The
+rule T-var2 specifies when such a hypothesis from the non-affine context can be used. The key
+requirement is that 𝐼 ≥ 1, i.e., the multiplicity of the hypothesis being used should be at least 1.
+   The fixpoint expression (fix𝑥 .𝑒) encodes recursion by allowing 𝑒 to refer to fix𝑥 .𝑒 via 𝑥. T-fix is
+the typing rule for this fixpoint construct. It is a refinement of the corresponding rule in Fig. 3. The
+refinements serve two purposes: 1) they make the total number of recursive calls of the fixpoint
+explicit (this number is denoted 𝐿) and 2) they introduce a parameter 𝑏 that ranges over the different
+recursive calls, enumerated in a pre-order traversal of the recursion tree. The root of the tree (the
+top-level call) corresponds to 𝑏 = 0. The type 𝜏 is parameterized by 𝑏. The term 𝐼 (𝑏) (the term 𝐼
+has 𝑏 free in it) is the number of children of the 𝑏th node in the recursion tree. The rule can be
+understood as follows. The first premise of the rule types an arbitrary recursive call corresponding
+to the node 𝑏 of the recursion tree. To type the fixpoint body 𝑒 for this call, the first premise allows
+𝐼 (𝑏) copies of the parameter 𝑥 with appropriate types. These copies correspond to the results of
+the recursive calls below node 𝑏 (note that (𝑏 + 1 + ⃝   △ 𝑏+1,𝑎
+                                                           𝑏
+                                                                 𝐼 ) is the index of the 𝑎th child of node 𝑏
+in the recursion tree). The second premise merely says that 𝐿 must really be an upper bound on
+the cardinality of a tree in which the 𝑏th node has 𝐼 (𝑏) children. The conclusion of the rule says
+that the entire fixpoint can be typed with 𝐿 copies of Ω, and the final type is 𝜏 [0/𝑏].
+
+  Subtyping. We also introduce a new subtyping rule, sub-bSum, which moves potential outside a
+sub-exponential to inside. The rule, shown below, is sound because it does not change the total
+potential. Potentials are anyway ghost, so moving them from one place to another is allowed in
+
+                               Proc. ACM Program. Lang., Vol. 5, No. POPL, Article 27. Publication date: January 2021.
+27:20                                                        Vineet Rajani, Marco Gaboardi, Deepak Garg, and Jan Hoffmann
+
+
+                                          Ψ; Θ, 𝑎; Δ, 𝑎 < 𝐼 ; Ω; . ⊢ 𝑒 : 𝜏
+                                                   Í                       T-subExpI
+                                          Ψ; Θ; Δ; 𝑎<𝐼 Ω; . ⊢!𝑒 :!𝑎<𝐼 𝜏
+
+                     Ψ; Θ; Δ; Ω1 ; Γ1 ⊢ 𝑒 : (!𝑎<𝐼 𝜏)       Ψ; Θ; Δ; Ω2, 𝑥 :𝑎<𝐼 𝜏; Γ2 ⊢ 𝑒 ′ : 𝜏 ′
+                                                                                                    T-subExpE
+                               Ψ; Θ; Δ; Ω1 + Ω2 ; Γ1 + Γ2 ⊢ let ! 𝑥 = 𝑒 in 𝑒 ′ : 𝜏 ′
+
+                                                       Θ, Δ |= 𝐼 ≥ 1
+                                                                                    T-var2
+                                        Ψ; Θ; Δ; Ω, 𝑥 :𝑎<𝐼 𝜏; Γ ⊢ 𝑥 : 𝜏 [0/𝑎]
+
+                                                          △ 𝑏+1,𝑎
+                 Ψ; Θ, 𝑏; Δ, 𝑏 < 𝐿; Ω, 𝑥 :𝑎<𝐼 𝜏 [(𝑏 + 1 + ⃝ 𝑏
+                                                                  𝐼 )/𝑏]; . ⊢ 𝑒 : 𝜏               △ 𝑏0,1 𝐼
+                                                                                                𝐿≥⃝
+                                               Í                                                              T-fix
+                                     Ψ; Θ; Δ; 𝑏<𝐿 Ω; . ⊢ fix 𝑥 .𝑒 : 𝜏 [0/𝑏]
+                                            Fig. 11. Changes to the type rules
+our semantic model. Formally, the soundness of this as well as other subtyping rules is captured by
+Lemma 8. 𝜎 and 𝜄 represent the substitutions for the type and index variables respectively.
+
+
+                                             Í                               sub-bSum
+                                 Ψ; Θ; Δ ⊢ ([ 𝑎<𝐼 𝐾] !𝑎<𝐼 𝜏) <: (!𝑎<𝐼 [𝐾] 𝜏)
+
+Lemma 8 (Value subtyping lemma). ∀Ψ, Θ, Δ, 𝜏 ∈ 𝑇𝑦𝑝𝑒, 𝜏 ′, 𝜎, 𝜄.
+  Ψ; Θ; Δ ⊢ 𝜏 <: 𝜏 ′ ∧ . |= Δ𝜄 =⇒ J𝜏 𝜎𝜄K ⊆ J𝜏 ′ 𝜎𝜄K
+   It is noteworthy that sub-bSum is the only subtyping rule in 𝜆-amor that specifies how two
+modalities interact. In particular, we do not have a rule to make the sub-exponential and the monad
+interact (i.e., we do not have what is often called a łdistributive lawž [Gaboardi et al. 2016]). We
+have not encountered the need for such an interaction. However, studying such an interaction
+could be an interesting direction for future work.
+
+5.2     Model of Types and Soundness
+We only describe the value relation for the sub-exponential here as the remaining cases of the
+value relation are exactly the same as before. (𝑝,𝑇 , !𝑒) is in the value interpretation at type !𝑎<𝐼 𝜏
+iff the potential 𝑝 suffices for all 𝐼 copies of 𝑒 at the instantiated types 𝜏 [𝑖/𝑎] for 0 ≤ 𝑖 < 𝐼 . The
+other change to the model is in the interpretation of Ω. This time we have (𝑝, 𝛿) instead of (0, 𝛿) in
+the interpretation of Ω such that 𝑝 is sufficient for all copies of all variables in the context. Both
+changes to the model are described below.
+          J!𝑎<𝐼 𝜏K     ≜    {(𝑝, !𝑒) | ∃𝑝 0, . . . , 𝑝 𝐼 −1 .𝑝 0 + . . . + 𝑝 𝐼 −1 ≤ 𝑝 ∧ ∀0 ≤ 𝑖 < 𝐼 .(𝑝𝑖 , 𝑒) ∈ J𝜏 [𝑖/𝑎]K E }
+          JΩK E        =    {(𝑝, 𝛿) | ∃𝑓 : V𝑎𝑟𝑠 → I𝑛𝑑𝑖𝑐𝑒𝑠 → P𝑜𝑡𝑠.
+                            (∀(𝑥 :𝑎<𝐼 𝜏) ∈ Ω. ∀0 ≤ 𝑖 < 𝐼 . (𝑓 𝑥 𝑖, 𝛿 (𝑥)) ∈ J𝜏 [𝑖/𝑎]K E ) ∧
+                             Í            Í
+                            ( 𝑥:𝑎<𝐼 𝜏 ∈Ω 0≤𝑖<𝐼 𝑓 𝑥 𝑖) ≤ 𝑝}
+  We formalize the soundness of 𝜆-amor’s type system as the following fundamental theorem.
+Compared to the fundamental theorem of 𝜆-amor− (Theorem 2), this fundamental theorem has an
+additional potential 𝑝𝑚 that comes from the interpretation of Ω (this potential was 0 in 𝜆-amor− ).
+Theorem 9 (Fundamental theorem). ∀Ψ, Θ, Δ, Ω, Γ, 𝑒, 𝜏 ∈ 𝑇𝑦𝑝𝑒, 𝑝𝑙 , 𝑝𝑚 , 𝛾, 𝛿, 𝜎, 𝜄.
+  Ψ; Θ; Δ; Ω; Γ ⊢ 𝑒 : 𝜏 ∧ (𝑝𝑙 , 𝛾) ∈ JΓ 𝜎𝜄K E ∧ (𝑝𝑚 , 𝛿) ∈ JΩ 𝜎𝜄K E ∧ . |= Δ 𝜄 =⇒
+  (𝑝𝑙 + 𝑝𝑚 , 𝑒 𝛾𝛿) ∈ J𝜏 𝜎𝜄K E
+  The proof of the theorem proceeds in a manner similar to that of Theorem 2, i.e., by induction
+on the typing derivation. Now, in the fix case, we additionally induct on the recursion tree. This
+
+Proc. ACM Program. Lang., Vol. 5, No. POPL, Article 27. Publication date: January 2021.
+A Unifying Type-Theory for Higher-Order (Amortized) Cost Analysis                                                          27:21
+
+
+               𝑑ℓPCF terms         𝑡      ::=    𝑛 | 𝑠 (𝑡) | 𝑝 (𝑡) | 𝑖 𝑓 𝑧 𝑡 𝑡ℎ𝑒𝑛 𝑢 𝑒𝑙𝑠𝑒 𝑣 | 𝜆𝑥 .𝑡 | 𝑡𝑢 | fix 𝑥 .𝑡
+               𝑑ℓPCF types         𝜎, 𝜏   ::=    𝑁 𝑎𝑡 [𝐼, 𝐽 ] | 𝐴 ⊸ 𝜎
+                                   𝐴      ::=    [𝑎 < 𝐼 ]𝜎
+              Fig. 12. 𝑑ℓPCF’s syntax of terms and types from [Dal Lago and Gaboardi 2011]
+  Θ; Δ |= 𝐽 ≥ 0        Θ; Δ |= 𝐼 ≥ 1        Θ; Δ ⊢ 𝜎 [0/𝑎] <: 𝜏                     Θ; Δ; Γ, 𝑥 : [𝑎 < 𝐼 ]𝜏1 ⊢ 𝐽 𝑒 : 𝜏2
+                                                                    var                                                    lam
+                  Θ; Δ; Γ, 𝑥 : [𝑎 < 𝐼 ]𝜎 ⊢ 𝐽 𝑥 : 𝜏                               Θ; Δ; Γ ⊢ 𝐽 𝜆𝑥 .𝑒 : ([𝑎 < 𝐼 ].𝜏1 ) ⊸ 𝜏2
+
+                        Θ; Δ; Γ ⊢ 𝐽 𝑒 1 : ([𝑎 < 𝐼 ]𝜏1 ) ⊸ 𝜏2    Θ, 𝑎; Δ, 𝑎 < 𝐼 ; Δ ⊢𝐾 𝑒 2 : 𝜏1
+                                               Í                         Í
+                                    Γ ′ ⊒ Γ ⊕ 𝑎<𝐼 Δ          𝐻 ≥ 𝐼 + 𝐽 + 𝑎<𝐼 𝐾
+                                                                                                      app
+                                                Θ; Δ; Γ ′ ⊢𝐻 𝑒 1 𝑒 2 : 𝜏2
+                  Fig. 13. Selected typing rules of 𝑑ℓPCF from [Dal Lago and Gaboardi 2011]
+also requires generalizing the induction hypothesis to account for the potential of the children of a
+node in the recursion tree. The technical appendix has the entire proof.
+
+6 EMBEDDING 𝑑ℓPCF
+In this section we describe an embedding of 𝑑ℓPCF [Dal Lago and Gaboardi 2011] into 𝜆-amor.
+𝑑ℓPCF is a coeffect-based cost-analysis type system (contrast this with RAML which is an effect-based
+type system) which has been shown to be relatively complete for the cost analysis of PCF programs.
+The objective of this embedding is twofold: It shows that (a) 𝜆-amor can simulate coeffect-based
+cost analysis like 𝑑ℓPCF’s and (b) 𝜆-amor is also relatively complete for PCF.
+
+6.1   A Brief Primer on 𝑑ℓPCF
+𝑑ℓPCF [Dal Lago and Gaboardi 2011] is a call-by-name PCF with an affine, refinement type system
+for cost analysis.
+   Syntax. Terms and types of 𝑑ℓPCF are described in Fig. 12. 𝑑ℓPCF uses standard PCF terms but
+refines the standard types of PCF for cost analysis. The type of natural numbers is refined with
+two indices, yielding 𝑁 𝑎𝑡 [𝐼, 𝐽 ], the type of natural numbers in the range [𝐼, 𝐽 ] both inclusive. The
+function type has the form [𝑎 < 𝐼 ]𝜏1 ⊸𝜏2 or, more precisely, ([𝑎 < 𝐼 ]𝜏1 )⊸𝜏2 . Here, [𝑎 < 𝐼 ]𝜏1 is
+just 𝑑ℓPCF’s notation for the dependent sub-exponential !𝑎<𝐼 𝜏 that we introduced in Section 5.
+Hence, [𝑎 < 𝐼 ]𝜏1 ≈ 𝜏1 [0/𝑎] ⊗ . . . ⊗ 𝜏1 [(𝐼 − 1)/𝑎] and the function type [𝑎 < 𝐼 ]𝜏1 ⊸𝜏2 is morally
+equivalent to (𝜏1 [0/𝑎] ⊗ . . . ⊗ 𝜏1 [(𝐼 − 1)/𝑎])⊸𝜏2 . This way, the function type explicitly states the
+number of times 𝐼 the argument can be used by the function. This is important for cost analysis in
+the type system (explained below). Note that, in 𝑑ℓPCF, the sub-exponential can only appear to the
+left of an arrow, and in hypothesis.
+  Type system. The typing judgment of 𝑑ℓPCF is Θ; Δ; Γ ⊢𝐶 𝑒𝑑 : 𝜏. Here, Θ is a context of index
+variables (as in 𝜆-amor), Δ is a set of assumed constraints on index variables (as in 𝜆-amor), Γ is a
+context of term variables, and 𝐶 is an upper bound on the cost of evaluation of 𝑒𝑑 . The important
+parts here are Γ and 𝐶. Γ is actually analogous to the non-affine context Ω of 𝜆-amor: It contains
+variables with multiplicities and dependencies. An entry in Ω has the form 𝑥 : [𝑎 < 𝐼 ]𝜏, which is
+exactly the same as an entry 𝑥 :𝑎<𝐼 𝜏 in 𝜆-amor and means that 𝐼 copies of 𝑥 are available with
+types 𝜏 [0/𝑎], . . . , 𝜏 [(𝐼 − 1)/𝑎]. The cost 𝐶 comes from the language of index terms. Note that in
+𝑑ℓPCF, costs exist only on typing derivations; they are never internalized into types.
+  We show the important typing rules of 𝑑ℓPCF in Fig. 13. While reading these rules, the reader
+should keep 𝑑ℓPCF’s cost model in mind: A unit cost is counted for every use of a variable, which
+corresponds to a unit cost for every variable lookup during execution on a Krivine stack machine
+
+                                  Proc. ACM Program. Lang., Vol. 5, No. POPL, Article 27. Publication date: January 2021.
+27:22                                                           Vineet Rajani, Marco Gaboardi, Deepak Garg, and Jan Hoffmann
+
+
+for PCF [Krivine 2007]. Rule (var) allows the use of a hypothesis from Γ. The variable’s multiplicity
+𝐼 must be at least 1. Perhaps surprisingly, the cost of this rule 𝐽 can be 0, even though this rule
+corresponds to the use of a variable. The reason is that the cost for all the uses of a variable is
+counted together when the variable is bound (i.e., during function application), as we explain later.
+    The rule for function abstraction (lam) is perhaps the most interesting and the defining rule of
+𝑑ℓPCF’s cost tracking. Here, the cost 𝐽 of 𝜆𝑥 .𝑒 is taken to be the same as the cost of the body 𝑒.
+This may sound overly conservative: 𝜆𝑥 .𝑒 is a value and it evaluates with zero cost, so why count
+the cost of the body 𝑒 in its cost? The reason is that there is no other place to put the cost of the
+body. If this were an effect system (which it is not), the body’s cost would be internalized into
+the function’s type, and be counted when the function is applied. However, since this is a coeffect
+system, we don’t have this luxury, so the cost of the body is pre-counted when the abstraction is
+created. This is sound because the type system is affine: We cannot apply the abstraction more
+than once, so the amount we pre-count here is certainly an upper-bound on the cost that could
+arise from this function’s use in the future. It is this unusual way of counting costs that makes
+𝑑ℓPCF substantially different from effect-based systems, and also why potentials are needed for
+embedding into 𝜆-amor (this is explained in Section 6.2).
+    The (app) rule for function application is also interesting. Here, 𝑒 1 is a term of type ([𝑎 <
+𝐼 ]𝜏1 ) ⊸ 𝜏2 , so the argument 𝑒 2 must be typed parametrically in 𝑎 for all 𝑎 < 𝐼 . The total cost 𝐻
+                                                                                 Í
+includes the cost 𝐽 of evaluating 𝑒 1 , the cost evaluating 𝑒 2 𝐼 -times (written 𝑎<𝐼 𝐾), and, importantly,
+an additional cost 𝐼 for the up-to 𝐼 uses of the bound variable in the body of the function after
+application. This is where the cost for variable use is actually counted. Note how information about
+the multiplicity 𝐼 of a variable ś the coeffect ś contributes directly to the cost analysis. This justifies
+why 𝑑ℓPCF can be classified as a coeffect-based cost tracking system.
+
+   Operational semantics. 𝑑ℓPCF uses a Krivine machine for PCF, called 𝐾𝑃𝐶𝐹 [Krivine 2007]. States
+of 𝐾𝑃𝐶𝐹 are triples of the form (𝑡, 𝜌, 𝜃 ) where 𝑡 is a 𝑑ℓPCF term, 𝜌 is an environment with variable
+bindings (it maps variables to terms) and 𝜃 is stack of closures. A closure (denoted by C) is simply a
+pair consisting of a term and an environment. The left side of Fig. 14 lists some evaluation rules of
+𝐾𝑃𝐶𝐹 from [Dal Lago and Gaboardi 2011]. For instance, the application triple (𝑒 1 𝑒 2, 𝜌, 𝜃 ) reduces
+in one step to 𝑒 1 ; the argument 𝑒 2 , along with the current environment, is pushed to the top of the
+stack for later evaluation. This is exactly how one expects call-by-name evaluation to work.
+                                                                           |𝑥 |       = 1
+             (𝑒 1 𝑒 2, 𝜌, 𝜃 )                        →   (𝑒 1, 𝜌, (𝑒 2, 𝜌).𝜃 )
+                                                                           |𝑐 |       = 1
+             (𝜆𝑥 .𝑒, 𝜌, C.𝜃 )                        →   (𝑒 1, C.𝜌, 𝜃 )
+                                                                           |𝜆𝑥 .𝑒 |   = |𝑒 | + 1
+             (𝑥, (𝑡 0, 𝜌 0 ) . . . (𝑡𝑛 , 𝜌𝑛 ), 𝜃 )   →   (𝑡𝑥 , 𝜌𝑥 , 𝜃 )
+                                                                           |𝑒 1 𝑒 2 | = |𝑒 1 | + |𝑒 2 | + 1
+             (fix𝑥 .𝑒, 𝜌, 𝜃 )                        →   (𝑒, (𝑥, (fix𝑥 .𝑒, C).𝜌, 𝜃 )
+                                                                           |fix𝑥 .𝑒 | = |𝑒 | + 1
+        Fig. 14. 𝐾𝑃𝐶𝐹 reduction rules (left) and size function (right) from [Dal Lago and Gaboardi 2011]
+
+
+   Soundness. 𝑑ℓPCF’s cost analysis is sound for reductions on the Krivine machine, up to constant
+factors. This is formalized in Theorem 10, which says that if the 𝑑ℓPCF type system provides
+a cost bound 𝐼 on term 𝑡 (of type 𝑁 𝑎𝑡) and 𝑡 reduces for 𝑛 steps on the Krivine machine, then
+𝑛 ≤ |𝑡 | ∗ (𝐼 + 1), where |𝑡 | is the size of the term 𝑡, defined on the right side of Fig. 14. The factor |𝑡 |
+arises because 𝑑ℓPCF counts only variable uses, while the Krivine machine has other reductions as
+well. However, one variable lookup is forced every |𝑡 | reductions. (In the statement of the theorem,
+⇓𝑛 is just shorthand for 𝑛-step Krivine reduction starting from the initial state (𝑡, 𝜖, 𝜖).)
+
+Theorem 10 (𝑑ℓPCF’s soundness from [Dal Lago and Gaboardi 2011]). ∀𝑡, 𝐼, 𝐽, 𝐾.
+  ⊢𝐼 𝑡 : 𝑁 𝑎𝑡 [𝐽, 𝐾] ∧ 𝑡 ⇓𝑛 𝑚 =⇒ 𝑛 ≤ |𝑡 | ∗ (𝐼 + 1)
+
+Proc. ACM Program. Lang., Vol. 5, No. POPL, Article 27. Publication date: January 2021.
+A Unifying Type-Theory for Higher-Order (Amortized) Cost Analysis                                               27:23
+
+
+6.2   Type-directed Translation of 𝑑ℓPCF into 𝜆-amor
+We now describe our embedding of 𝑑ℓPCF in 𝜆-amor. The translation of types, denoted L•M, is
+shown in the left side of Fig. 15. We abstract the type of naturals and treat them as a general
+abstract base type b. In the translation, the annotation [𝑎 < 𝐼 ] simply changes to !𝑎<𝐼 as the two
+have the same meaning. Further, following Moggi’s embedding of call-by-name in the computa-
+tional 𝜆-calculus [Moggi 1991], the basic skeleton of the translation of a function type 𝐴⊸𝐵 is
+( M 0 L𝐴M)⊸( M 0 L𝐵M). The actual translation of the function type, shown in Fig. 15, additionally
+requires as argument a potential of 𝐼 units (type [𝐼 ] 1), where 𝐼 is the multiplicity of the argu-
+ment. This pays for the cost of using the argument up to 𝐼 times in the body of the function
+and corresponds to the additional 𝐼 cost added to the total in the application rule (app) of 𝑑ℓPCF
+(Section 6.1).
+   L𝑏M                 =   𝑏                                      L.M                    =    .
+   L[𝑎 < 𝐼 ]𝜏1 ⊸𝜏2 M   =   !𝑎<𝐼 M 0L𝜏1 M ⊸ [𝐼 ] 1 ⊸ M 0 L𝜏2 M     LΓ, 𝑥 : [𝑎 < 𝐼 ]𝜏M     =    LΓM, 𝑥 :𝑎<𝐼 M 0 L𝜏M
+                                Fig. 15. Type and context translation for 𝑑ℓPCF
+  The translation of 𝑑ℓPCF contexts, shown on the right side of Fig. 15, maps a 𝑑ℓPCF context to a
+non-affine context (Ω) in 𝜆-amor. Again, a variable of type 𝜏 is mapped to variable of type M 0L𝜏M
+with the same multiplicity.
+  Term translation. To explain the translation of terms, we need an auxiliary function on 𝑑ℓPCF
+contexts, which we write count (Γ). This function simply adds the multiplicities of all variables in Γ.
+                 count (.) = 0                         count (Γ, 𝑥 : [𝑎 < 𝐼 ]𝜏) = count (Γ) + 𝐼
+The translation of 𝑑ℓPCF terms is type-derivation directed. The translation judgment is of the
+form Θ; Δ; Γ ⊢𝐼 𝑒𝑑 : 𝜏 { 𝑒𝑎 where Θ; Δ; Γ ⊢𝐼 𝑒𝑑 : 𝜏 is a valid 𝑑ℓPCF typing judgment and 𝑒𝑎
+denotes the 𝜆-amor translation of the 𝑑ℓPCF expression 𝑒𝑑 . Importantly, the expected type of 𝑒𝑎 is
+[𝐼 + count (Γ)] 1 ⊸ M 0 L𝜏M. This type means that 𝑒𝑎 yields something of type M 0 L𝜏M (the expected
+type) after it has been provided (applied to) enough potential. Here, łenoughž is 𝐼 + count (Γ) ś
+𝐼 pays for the cost of evaluation of 𝑒𝑎 , as manifest in the given 𝑑ℓPCF typing judgment, while
+count (Γ) pays for the cost of using each variable from the context its multiplicity number of times.
+   With this basic structure of the translation in mind, we present the important term trans-
+lation rules in Fig. 16. The translation of a variable 𝑥 of type 𝜏, rule (var), is a term of type
+[𝐽 + count (Γ) + 𝐼 ] 1 ⊸ M 0 L𝜏M. This term releases the potential 𝐽 + count (Γ) + 𝐼 it receives as
+argument, then incurs a unit cost (↑1 ), and then returns the variable 𝑥. The unit cost is needed
+to faithfully represent 𝑑ℓPCF’s cost model, which counts a unit cost for every use of a variable.
+Note that the net remaining cost is 0 because 𝐼 ≥ 1 (premise of the rule), so the released potential
+𝐽 + count (Γ) + 𝐼 is at least as much as the incurred unit cost.
+   The rule for translating functions, rule (lam), handles 𝑑ℓPCF’s unusual way of counting costs
+of functions. Here, the 𝑑ℓPCF context in the premise is Γ, 𝑥 : [𝑎 < 𝐼 ]𝜏1 , so the type of 𝑒𝑡 is
+[𝐽 + count (Γ) + 𝐼 ] 1 ⊸ M 0 L𝜏2 M in a context that includes 𝑥 : !𝑎<𝐼 M 0L𝜏 1 M. We wish to construct a
+term of type [𝐽 + count (Γ)] 1 ⊸ M 0 !𝑎<𝐼 M 0L𝜏1 M ⊸ [𝐼 ] 1 ⊸ M 0 L𝜏2 M . Observe how the types of
+𝑒𝑡 and the term we want are very similar: They both have the same total potential 𝐽 + count (Γ) + 𝐼
+in negative positions. As a result, the required term can be constructed quite easily. The exact
+term is shown in the conclusion of rule (lam). The rule for function application, rule (app), can be
+understood similarly.
+Theorem 11 (Type preservation: 𝑑ℓPCF to 𝜆-amor). If Θ; Δ; Γ ⊢𝐼 𝑒 : 𝜏 in 𝑑ℓPCF then there exists 𝑒 ′
+such that Θ; Δ; Γ ⊢𝐼 𝑒 : 𝜏 { 𝑒 ′ and there is a derivation of •; Θ; Δ; LΓM; • ⊢ 𝑒 ′ : [𝐼 + count (Γ)] 1 ⊸
+M 0 L𝜏M in 𝜆-amor.
+
+                               Proc. ACM Program. Lang., Vol. 5, No. POPL, Article 27. Publication date: January 2021.
+27:24                                                  Vineet Rajani, Marco Gaboardi, Deepak Garg, and Jan Hoffmann
+
+
+                            Θ; Δ |= 𝐽 ≥ 0       Θ; Δ |= 𝐼 ≥ 1      Θ; Δ ⊢ 𝜎 [0/𝑎] <: 𝜏
+                                                                                                 var
+                    Θ; Δ; Γ, 𝑥 : [𝑎 < 𝐼 ]𝜎 ⊢ 𝐽 𝑥 : 𝜏 { 𝜆𝑝.release − = 𝑝 in bind − = ↑1 in 𝑥
+
+                                      Θ; Δ; Γ, 𝑥 : [𝑎 < 𝐼 ]𝜏1 ⊢ 𝐽 𝑒 : 𝜏2 { 𝑒𝑡
+                                                                                                              lam
+                                         Θ; Δ; Γ ⊢ 𝐽 𝜆𝑥 .𝑒 : ([𝑎 < 𝐼 ].𝜏1 ) ⊸ 𝜏2 {
+         𝜆𝑝 1 . ret 𝜆𝑦.𝜆𝑝 2 . let ! 𝑥 = 𝑦 in release − = 𝑝 1 in release − = 𝑝 2 in bind 𝑎 = store() in 𝑒𝑡 𝑎
+
+               Θ; Δ; Γ ⊢ 𝐽 𝑒 1 : ([𝑎 < 𝐼 ]𝜏1 ) ⊸ 𝜏2 { 𝑒𝑡 1    Θ, 𝑎; Δ, 𝑎 < 𝐼 ; Δ ⊢𝐾 𝑒 2 : 𝜏1 { 𝑒𝑡 2
+                                               Í                       Í
+                                    Γ ′ ⊒ Γ ⊕ 𝑎<𝐼 Δ        𝐻 ≥ 𝐽 + 𝐼 + 𝑎<𝐼 𝐾
+                                                                                                       app
+                                         Θ; Δ; Γ ′ ⊢𝐻 𝑒 1 𝑒 2 : 𝜏2 { 𝜆𝑝.𝐸 0
+                              𝐸 0 ≜ release − = 𝑝 in 𝐸 1 , 𝐸 1 ≜ bind 𝑎 = store() in 𝐸 2
+                              𝐸 2 ≜ bind 𝑏 = 𝑒𝑡 1 𝑎 in 𝐸 3 , 𝐸 3 ≜ bind 𝑐 = store!() in 𝐸 4
+                               𝐸 4 ≜ bind 𝑑 = store() in 𝐸 5 , 𝐸 5 ≜ 𝑏 (𝑐𝑜𝑒𝑟𝑐𝑒 !𝑒𝑡 2 𝑐) 𝑑
+
+                                  𝑐𝑜𝑒𝑟𝑐𝑒 : !𝑎<𝐼 (𝜏1 ⊸ 𝜏2 ) ⊸ !𝑎<𝐼 𝜏1 ⊸ !𝑎<𝐼 𝜏2
+                                  𝑐𝑜𝑒𝑟𝑐𝑒 𝐹 𝑋 ≜ let ! 𝑓 = 𝐹 in let ! 𝑥 = 𝑋 in !(𝑓 𝑥)
+
+                                Fig. 16. Expression translation: 𝑑ℓPCF to 𝜆-amor
+   Remark about the importance of potentials. The astute reader has probably noticed that, in this
+translation, we represent costs using potentials in negative positions, not monad indices (the monad
+index is 0 everywhere in the translation!). Could we have used the monad index instead, and not
+needed potentials at all? The answer is no: Trying to embed 𝑑ℓPCF using the monad alone breaks
+the well-typedness of the translation of functions in the (lam) rule of Fig. 16. In the following, we
+explain this further.
+   Suppose we were to do away with potentials. Then, in the term translation, a 𝑑ℓPCF term 𝑒𝑑 typed
+as Θ; Δ; Γ ⊢𝐼 𝑒𝑑 : 𝜏 would no longer translate to a term of type [𝐼 + count (Γ)] 1 ⊸ M 0 L𝜏M, but
+would instead translate to a term of the łequivalentž monadic type M (𝐼 + count (Γ)) L𝜏M. Further, the
+𝑑ℓPCF function type [𝑎 < 𝐼 ]𝜏1 ⊸𝜏2 would no longer translate to !𝑎<𝐼 M 0L𝜏1 M ⊸ [𝐼 ] 1 ⊸ M 0 L𝜏2 M,
+but would instead translate to !𝑎<𝐼 M 0L𝜏1 M ⊸ M 𝐼 L𝜏2 M. Further, in the (lam) case, from the premise
+we would have a term 𝑒𝑡 of type M (𝐽 + count (Γ) + 𝐼 ) L𝜏2 M in a context that includes 𝑥 : !𝑎<𝐼 M 0L𝜏1 M.
+We would want to construct a term of type M (𝐽 + count (Γ)) !𝑎<𝐼 M 0L𝜏1 M ⊸ M 𝐼 L𝜏2 M . However,
+such a term does not exist in 𝜆-amor or any calculus with indexed/graded monads that we know of.
+To understand this, let’s abstract 𝐽 + count (Γ) to 𝐾, !𝑎<𝐼 M 0L𝜏1 M to 𝜎, and L𝜏2 M to 𝜏. Then, we are
+asking that the type (𝜎 ⊸ M (𝐾 + 𝐼 ) 𝜏) ⊸ M 𝐾 (𝜎 ⊸ M 𝐼 𝜏) be inhabited. It should be easy to see
+that this goes well beyond standard properties of graded monads. Adding a primitive term of this
+type would be sound but dissatisfying.
+   To summarize, it seems that potentials are somewhat fundamental to embedding a coeffect-based
+cost analysis (as in 𝑑ℓPCF) in a monadic or effect-based system like 𝜆-amor. Whether and how this
+generalizes to quantitative properties beyond cost remains an open question.
+
+   Semantic properties. We proved above that our translation is type preserving. In addition, we
+prove that it preserves reduction costs up to constant factors. This requires us to relate reduction
+of a 𝑑ℓPCF term 𝑒 in the Krivine machine to the reduction of its translation in 𝜆-amor. This is
+technically tedious and, due to lack of space here, we cover it in full detail only in our technical
+appendix. Briefly, we define a type-preserving łdecompilationž of Krivine states to 𝑑ℓPCF terms. By
+composing this with the translation of 𝑑ℓPCF terms to 𝜆-amor, we get a translation from Krivine
+states to 𝜆-amor. We then show the following result about this translation (formalized as Lemma
+52 in the appendix): A Krivine reduction of 𝑘 steps can be simulated by its 𝜆-amor translation in
+
+Proc. ACM Program. Lang., Vol. 5, No. POPL, Article 27. Publication date: January 2021.
+A Unifying Type-Theory for Higher-Order (Amortized) Cost Analysis                                               27:25
+
+
+𝑖 steps where 𝑘 ≤ (𝑖 + 1)|𝑡 | and |𝑡 | is the size of the initial Krivine state. This result immediately
+allows us to re-derive 𝑑ℓPCF’s soundness theorem from that of 𝜆-amor.
+
+   Completeness. Finally, we note that Dal Lago and Gaboardi [2011] proved that 𝑑ℓPCF is relatively
+complete for PCF programs: Every simply typed, closed PCF program of type 𝑁 𝑎𝑡 that reduces in 𝑘
+steps to a value can be typed with cost 𝑘 in 𝑑ℓPCF. Since our translation from 𝑑ℓPCF to 𝜆-amor
+trivially preserves cost annotations for closed terms, this means that 𝜆-amor can also type (the
+translation of) a PCF term that reduces in 𝑘 steps with cost 𝑘. Hence, 𝜆-amor is also relatively
+complete for PCF.
+
+7 RELATED WORK
+The literature on cost analysis is very vast; we summarize and compare to only a representative
+subset of the literature, covering several prominent styles of cost analysis.
+   Type and effect systems. Several type and effect system have been proposed for amortized analysis
+using the method of potentials. Early approaches [Hofmann and Jost 2003; Jost et al. 2009] support
+only potentials that are linear in the size of one input. Univariate RAML [Hoffmann and Hofmann
+2010] generalizes this to polynomials. Multivariate RAML [Hoffmann et al. 2011] further generalizes
+this to polynomials over multiple inputs. All these approaches assume that closures (including
+partially applied functions) are duplicable (non-affine). Hence, capturing potential in closures is
+unsound and closures with captured potential are disallowed in the type system. In contrast, 𝜆-amor
+can handle closures that capture potential since the type system is affine. In Section 4, we showed
+how to embed Univariate RAML in 𝜆-amor; we believe this can be extended to Multivariate RAML.
+   Later work tries to address some of the limitations of RAML. For instance, [Jost et al. 2010]
+extends RAML with limited support for closures and higher-order functions. In particular, [Jost
+et al. 2010] can handle curried functions when the potential is associated with the last argument.
+More recently, the type system of Knoth et al. [2019] works by capturing the number of times a
+partially applied function can be used, thereby supporting closures which have enough potential
+for the allowed number of copies. These approaches are somewhat ad hoc in nature and do not fix
+the root cause in the type theory, which is the lack of affineness. In contrast, 𝜆-amor, being fully
+affine, does not have such limitations.
+   Some prior work such as the unary fragment of Çiçek et al. [2017] uses effect-based type systems
+for non-amortized cost analysis. Handley et al. [2020] show how to perform (non-amortized) cost
+analysis using refinement types of Liquid Haskell. A significant line of work tracing lineage back to
+at least Crary and Weirich [2000] uses sized types and cost represented in a writer monad for cost
+analysis. More recently, Danner et al. [2015] show how to extend this idea to extract sound cost
+recurrences from programs. These recurrences can be solved to establish cost bounds. However,
+none of this work supports potentials or amortized analysis. Conceptually, it is simpler than the
+previously-mentioned work on amortized cost analysis (it corresponds to RAML functions where
+the input and output potentials are both 0). We believe that all systems mentioned in this paragraph
+so far can be embedded in 𝜆-amor. Kavvos et al. [2020] extend the work of Danner et al. [2015] to
+the call-by-push-value (CBPV) setting. While we have not considered CBPV here, we believe that
+changing 𝜆-amor’s semantics from monadic to CBPV is feasible and not particularly difficult.
+   Cost analysis using program logics. As an alternative to type systems, a growing line of work
+uses variants of Hoare logic for amortized cost analysis [Carbonneaux et al. 2015; Charguéraud
+and Pottier 2019; Mével et al. 2019]. Potentials before and after a code segment are represented as
+ghost state in the pre- and post-condition of the segment, respectively. This is not very different
+from our encoding of input and output potential using [𝑝] 𝜏 in the embedding of RAML (Section 4).
+However, unlike 𝜆-amor, prior work on program logics for cost analysis shows neither embeddings
+
+                               Proc. ACM Program. Lang., Vol. 5, No. POPL, Article 27. Publication date: January 2021.
+27:26                                                  Vineet Rajani, Marco Gaboardi, Deepak Garg, and Jan Hoffmann
+
+
+of existing frameworks, nor any (relative) completeness result. Haslbeck and Nipkow [2018] present
+completeness results for some Hoare logics but only for a simple imperative language. The real
+challenge for completeness is handling of higher-order functions with arbitrary recursion, which
+𝜆-amor covers. [Mével et al. 2019] introduce a new conceptÐtime receiptsÐwhich are useful for
+lower-bound analysis, something that we are extending 𝜆-amor to.
+    Cost analysis of lazy programs. Danielsson [2008]; Jost et al. [2017]; Madhavan et al. [2017]
+develop methods for cost analysis of lazy programs (call-by-need evaluation). Affineness is not
+required for amortized cost analysis of lazy programs, as an expression is evaluated only once even
+if it is used several times. As mentioned in Section 1, the semantics of call-by-need is fundamentally
+incompatible with the semantics of 𝜆-amor, so we did not consider call-by-need in this paper.
+However, at the level of types, Danielsson [2008] and our work are similar. For example, Danielsson
+[2008] uses an indexed monad to track costs as we do. Interestingly, he does not have a separate
+type-theoretic construct to associate potential. Instead, he introduces a primitive coercion łpayž
+of type M (𝜅 1 + 𝜅 2 ) 𝜏 ⊸ M 𝜅 1 ( M 𝜅 2 𝜏), which, in a way, represents paying 𝜅 1 part of the cost
+𝜅 1 + 𝜅 2 using potential from the outside. An interesting question is whether, assuming a coercion
+of this type, we could embed 𝑑ℓPCF without potentials. It seems that the answer is no. As noted
+at the end of Section 6.2, the axiom we really need in order to embed 𝑑ℓPCF without potentials is
+(𝜎 ⊸ M (𝜅 1 + 𝜅 2 ) 𝜏) ⊸ M 𝜅 1 (𝜎 ⊸ M 𝜅 2 𝜏), and this is stronger than łpayž.
+    Coeffect-based cost analysis. 𝑑ℓPCF [Dal Lago and Gaboardi 2011] and 𝑑ℓPCFv [Dal Lago and
+Petit 2012] are type systems for non-amortized cost analysis of PCF programs in the call-by-name
+and call-by-value settings, respectively. This is done by trackingÐas a coeffectÐthe number of uses
+of each variable in an affine type system with a dependent sub-exponential borrowed from Bounded
+Linear Logic (BLL) [Girard et al. 1992]. 𝜆-amor also borrows the same dependent sub-exponential,
+but does not use coeffects for tracking cost. Neither 𝑑ℓPCF nor 𝑑ℓPCFv can internalize the cost of a
+program into its type; instead, the cost is a function of the typing derivation. 𝜆-amor can embed
+𝑑ℓPCF and internalize its costs into types (Section 6). Hence, 𝜆-amor advances beyond 𝑑ℓPCF. We
+expect that 𝜆-amor can also embed 𝑑ℓPCFv , but have not tried this yet.
+    Atkey [2018] presents QTT, a quantitative dependent type theory with coeffects. QTT and
+𝜆-amor are very different in their goals. QTT focuses on the interaction between dependent types
+and coeffects whereas 𝜆-amor is based on effects and potentials (but coeffects can be simulated).
+QTT considers only non-dependent coeffects, as in 𝑥 :𝑛 𝜏 (𝑛 copies of the same 𝜏) while 𝜆-amor
+includes coeffects with parameterized dependencies, as in 𝑥 :𝑎<𝑛 𝜏 (𝑛 different instances of 𝜏).
+
+8 CONCLUSION
+We developed 𝜆-amor with the broader goal of unifying existing type systems for cost analysis.
+𝜆-amor introduces a new modal type constructor to represent potential at the level of types and
+uses affine types with a dependent sub-exponential. Through two embeddings, we have shown
+that 𝜆-amor can simulate cost analysis for different evaluation strategies (call-by-name and call-by-
+value), in different styles (effect-based and coeffect-based), and with or without amortization.
+
+   Acknowledgments. We thank our anonymous reviewers and our shepherd David Van Horn for
+their feedback. Vineet Rajani conducted most of this research while he was a graduate student
+at the Max Planck Institute for Software Systems and Saarland University. Marco Gaboardi was
+supported by the National Science Foundation under awards 1718220 and 1845803. Jan Hoffmann
+was supported by DARPA under AA Contract FA8750-18-C-0092 and by the National Science
+Foundation under SaTC Award 1801369, CAREER Award 1845514, and SHF Awards 1812876 and
+2007784. Any opinions, findings, and conclusions contained in this document are those of the
+authors and do not necessarily reflect the views of the sponsoring organizations.
+
+Proc. ACM Program. Lang., Vol. 5, No. POPL, Article 27. Publication date: January 2021.
+A Unifying Type-Theory for Higher-Order (Amortized) Cost Analysis                                                     27:27
+
+
+REFERENCES
+Amal Jamil Ahmed. 2004. Semantics of types for mutable state. Ph.D. Dissertation. Princeton university.
+Robert Atkey. 2018. Syntax and Semantics of Quantitative Type Theory. In Annual ACM/IEEE Symposium on Logic in
+   Computer Science.
+Martin Avanzini and Ugo Dal Lago. 2017. Automating Sized-type Inference for Complexity Analysis. Proc. ACM Program.
+   Lang. 1, ICFP (2017).
+Aloïs Brunel, Marco Gaboardi, Damiano Mazza, and Steve Zdancewic. 2014. A Core Quantitative Coeffect Calculus. In
+   Proceedings of the European Symposium on Programming Languages and Systems.
+Quentin Carbonneaux, Jan Hoffmann, and Zhong Shao. 2015. Compositional certified resource bounds. In Proceedings of the
+   ACM SIGPLAN Conference on Programming Language Design and Implementation.
+Arthur Charguéraud and François Pottier. 2019. Verifying the Correctness and Amortized Complexity of a Union-Find
+   Implementation in Separation Logic with Time Credits. J. Autom. Reasoning 62, 3 (2019).
+Ezgi Çiçek, Gilles Barthe, Marco Gaboardi, Deepak Garg, and Jan Hoffmann. 2017. Relational cost analysis. In Proceedings of
+   the ACM SIGPLAN-SIGACT Symposium on Principles of Programming Languages.
+Thomas H. Cormen, Charles E. Leiserson, Ronald L. Rivest, and Clifford Stein. 2009. Introduction to Algorithms, 3rd Edition.
+   MIT Press.
+Karl Crary and Stephanie Weirich. 2000. Resource Bound Certification. In Proceedings of the ACM SIGPLAN-SIGACT
+   Symposium on Principles of Programming Languages.
+Ugo Dal Lago and Marco Gaboardi. 2011. Linear Dependent Types and Relative Completeness. Logical Methods in Computer
+   Science 8, 4 (2011).
+Ugo Dal Lago and Barbara Petit. 2012. Linear Dependent Types in a Call-by-value Scenario. Science of Computer Programming
+   84 (2012).
+Nils Anders Danielsson. 2008. Lightweight Semiformal Time Complexity Analysis for Purely Functional Data Structures. In
+   Proceedings of the ACM SIGPLAN-SIGACT Symposium on Principles of Programming Languages.
+Norman Danner, Daniel R. Licata, and Ramyaa. 2015. Denotational cost semantics for functional languages with inductive
+   types. In Proceedings of the ACM SIGPLAN International Conference on Functional Programming. 140ś151.
+Marco Gaboardi, Shin-ya Katsumata, Dominic Orchard, Flavien Breuvart, and Tarmo Uustalu. 2016. Combining Effects and
+   Coeffects via Grading. In Proceedings of the ACM SIGPLAN International Conference on Functional Programming.
+Jean-Yves Girard, Andre Scedrov, and Philip J. Scott. 1992. Bounded linear logic: a modular approach to polynomial-time
+   computability. Theoretical Computer Science 97, 1 (1992).
+Martin A. T. Handley, Niki Vazou, and Graham Hutton. 2020. Liquidate your assets: reasoning about resource usage in
+   liquid Haskell. Proc. ACM Program. Lang. 4, POPL (2020).
+Maximilian P. L. Haslbeck and Tobias Nipkow. 2018. Hoare Logics for Time Bounds - A Study in Meta Theory. In Tools and
+   Algorithms for the Construction and Analysis of Systems, Vol. 10805.
+Jan Hoffman. 2011. Types with Potential: Polynomial Resource Bounds via Automatic Amortized Analysis. Ph.D. Dissertation.
+   Ludwig-Maximilians-Universität München.
+Jan Hoffmann, Klaus Aehlig, and Martin Hofmann. 2011. Multivariate Amortized Resource Analysis. In Proceedings of the
+   ACM SIGPLAN-SIGACT Symposium on Principles of Programming Languages.
+Jan Hoffmann, Ankush Das, and Shu-Chun Weng. 2017. Towards Automatic Resource Bound Analysis for OCaml. In
+   Proceedings of the ACM SIGPLAN Symposium on Principles of Programming Languages.
+Jan Hoffmann and Martin Hofmann. 2010. Amortized Resource Analysis with Polynomial Potential: A Static Inference of
+   Polynomial Bounds for Functional Programs. In Proceedings of the European Conference on Programming Languages and
+   Systems.
+Martin Hofmann and Steffen Jost. 2003. Static Prediction of Heap Space Usage for First-order Functional Programs. In
+   Proceedings of the ACM SIGPLAN-SIGACT Symposium on Principles of Programming Languages.
+Steffen Jost, Kevin Hammond, Hans-Wolfgang Loidl, and Martin Hofmann. 2010. Static Determination of Quantitative
+   Resource Usage for Higher-order Programs. In Proceedings of the ACM SIGPLAN-SIGACT Symposium on Principles of
+   Programming Languages.
+Steffen Jost, Hans-Wolfgang Loidl, Kevin Hammond, Norman Scaife, and Martin Hofmann. 2009. "Carbon Credits" for
+   Resource-Bounded Computations Using Amortised Analysis. In Proceedings of Formal Methods.
+Steffen Jost, Pedro Vasconcelos, Mário Florido, and Kevin Hammond. 2017. Type-Based Cost Analysis for Lazy Functional
+   Languages. J. Autom. Reason. 59, 1 (2017).
+G. A. Kavvos, Edward Morehouse, Daniel R. Licata, and Norman Danner. 2020. Recurrence extraction for functional
+   programs through call-by-push-value. Proc. ACM Program. Lang. 4, POPL (2020).
+Tristan Knoth, Di Wang, Nadia Polikarpova, and Jan Hoffmann. 2019. Resource-guided program synthesis. In Proceedings of
+   the ACM SIGPLAN Conference on Programming Language Design and Implementation.
+Jean-Louis Krivine. 2007. A Call-by-name Lambda-calculus Machine. Higher Order Symbolic Computation 20, 3 (2007).
+
+
+                                 Proc. ACM Program. Lang., Vol. 5, No. POPL, Article 27. Publication date: January 2021.
+27:28                                                    Vineet Rajani, Marco Gaboardi, Deepak Garg, and Jan Hoffmann
+
+
+Ravichandhran Madhavan, Sumith Kulal, and Viktor Kuncak. 2017. Contract-based Resource Verification for Higher-order
+   Functions with Memoization. In Proceedings of the ACM SIGPLAN Symposium on Principles of Programming Languages.
+Dylan McDermott and Alan Mycroft. 2018. Call-by-need effects via coeffects. Open Comput. Sci. 8, 1 (2018).
+Glen Mével, Jacques-Henri Jourdan, and François Pottier. 2019. Time credits and time receipts in Iris. In European Symposium
+   on Programming.
+Eugenio Moggi. 1991. Notions of Computation and Monads. Information and Computation 93, 1 (1991).
+Georg Neis, Derek Dreyer, and Andreas Rossberg. 2011. Non-parametric parametricity. J. Funct. Program. 21, 4-5 (2011).
+Chris Okasaki. 1996. Purely Functional Data Structures. Ph.D. Dissertation. Carnegie Mellon University.
+Tomas Petricek, Dominic Orchard, and Alan Mycroft. 2014. Coeffects: A Calculus of Context-dependent Computation. In
+   Proceedings of the ACM SIGPLAN International Conference on Functional Programming.
+Tomas Petricek, Dominic A. Orchard, and Alan Mycroft. 2013. Coeffects: Unified Static Analysis of Context-Dependence. In
+   Automata, Languages, and Programming - International Colloquium.
+David J. Pym, Peter W. O’Hearn, and Hongseok Yang. 2004. Possible worlds and resources: the semantics of BI. Theoretical
+   Computer Science 315, 1 (2004).
+Robert E. Tarjan. 1985. Amortized computational complexity. SIAM J. Algebraic Discrete Methods 6, 2 (1985).
+Hongwei Xi. 2007. Dependent ML An approach to practical programming with dependent types. J. Funct. Program. 17, 2
+   (2007).
+
+
+
+
+Proc. ACM Program. Lang., Vol. 5, No. POPL, Article 27. Publication date: January 2021.
+

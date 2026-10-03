@@ -1,0 +1,2940 @@
+                                           Dependently-Typed AARA: A Non-Affine
+                                         Approach for Resource Analysis of Higher-Order
+                                                           Programs
+
+                                               Han Xu1 [0000-0002-2548-6866] and Di Wang2 [0000-0002-2418-7987] ⋆
+                                                            1
+                                                              Princeton University, Princeton NJ 08544, USA
+arXiv:2601.12943v2 [cs.PL] 22 Jan 2026
+
+
+
+
+                                                   2
+                                                       Key Lab of HCST (PKU), MOE; SCS, Peking University, China
+
+
+                                                 Abstract. Static resource analysis determines the resource consump-
+                                                 tion (e.g., time complexity) of a program without executing it. Among
+                                                 the numerous existing approaches for resource analysis, affine type sys-
+                                                 tems have been one dominant approach. However, these affine type sys-
+                                                 tems fall short of deriving precise resource behavior of higher-order pro-
+                                                 grams, particularly in cases that involve partial applications.
+                                                 This article presents λna amor , a non-affine AARA-style dependent type sys-
+                                                 tem for resource reasoning about higher-order functional programs. The
+                                                 key observation is that the main issue in previous approaches comes from
+                                                 (i) the close coupling of types and resources, and (ii) the conflict between
+                                                 affine and higher-order typing mechanisms. To derive precise resource
+                                                 behavior of higher-order functions, λna       amor decouples resources from types
+                                                 and follows a non-affine typing mechanism. The non-affine type system
+                                                 of λna
+                                                      amor achieves this by using dependent types, which allow expressing
+                                                 type-level potential functions separate from ordinary types. This article
+                                                 formalizes λnaamor ’s syntax and semantics, and proves its soundness, which
+                                                 guarantees the correctness of resource bounds. Several challenging classic
+                                                 and higher-order examples are presented to demonstrate the expressive-
+                                                 ness and compositionality of λna    amor ’s reasoning capability. This article also
+                                                 includes an algorithmic variant of λna       amor ’s type system and a discussion
+                                                 of the automation of type checking and inference for λna        amor .
+
+
+                                                 Keywords: Type System · Static analysis · Resource Analysis.
+
+
+                                         1     Introduction
+                                         Resource Analysis Resource consumption (e.g., time, space, and complexity)
+                                         of programs has always been at the heart of computer science, with programming
+                                         language research being no exception. In this article, we focus on the static verifi-
+                                         cation of upper bounds on the resource consumption of a higher-order functional
+                                         program. For example, below shows the type and implementation of a curried
+                                         append function for integer lists, where we wrap recursive calls in a special
+                                         construct tick 1 to indicate that we specify a resource model that counts the
+                                         number of recursive calls.
+                                         ⋆
+                                             Corresponding Author
+2       Han Xu and Di Wang
+
+    append :: List(int) → List(int) → List(int)
+    append = λx. λy. case x of nil ⇒ y | cons(x0,x1) ⇒ cons(x0, tick
+    1 (append x1 y))
+A resource analysis of the append function should yield that the number of
+recursive calls is upper-bounded by the length of the first argument. There have
+been tons of techniques for verifying or automatically inferring such an upper
+bound; in particular, there have been many type systems for resource analysis
+[23,37,36,20,18,17,31,32,8,9,38,11,15,35,57,51,13,33,34,14,10,67,2,19,22,48].
+    Among those type systems, automatic amortized resource analysis (AARA)
+has been a fundamental approach for deriving symbolic resource bounds, i.e.,
+bounds that are given by a function of the program’s input. AARA was ini-
+tially studied by Hofmann and Jost [23], and later extended to various resource-
+analysis situations with a recent survey provided by Hoffmann and Jost [21]. The
+high-level idea of AARA is to augment the type system with resource annota-
+tions, which specify potential functions carried on data structures. For example,
+a value of type int 1 carries one unit of potential, which can be used to pay for
+one unit of resource consumption (i.e., tick 1). A more interesting example is
+the annotated list type List(int 1 ), the value of which carries one unit of poten-
+tial per list element, thus the whole potential equals exactly the list length. An
+AARA type system would derive an uncurried type annotation for append:
+    append :: List(int 1 ) × List(int 0 ) → List(int 0 )
+The type suggests that append consumes up to one unit of resource per element
+in the first list.
+
+Closure and Resource With the uncurried annotated type shown above, can
+we say that the time complexity (in terms of the number of recursive calls) of a
+curried append is O(n), if n is the length of the first argument? Unfortunately,
+the fact that append is curried makes things complicated, because it is obvious
+that partially applying append to one list, e.g., append ℓ1 , would consume no
+resource. Moreover, the partial application would create a closure that captures
+ℓ1 . When applied to another list ℓ2 , the closure’s time complexity is linear—not
+in the length of the closure’s argument ℓ2 —but in the length of the captured
+ℓ1 . In other words, precise resource analysis of higher-order functions requires
+that the type system track fine-grained information about closures, especially
+those that can capture data structures with potentials. We call such closures
+potential-capturing closures.
+     In this article, we focus on supporting AARA-style resource analysis with
+potential-carrying closures. To demonstrate the technical challenges, we need to
+first zoom in on how AARA works. Most AARA-style type systems rely on linear
+or affine typing [66], whose (informal) intension is to disallow multiple usages
+of the same program variable. This makes sense because the data structure
+referred to by a program variable may carry potentials, while duplicated uses of
+a variable cause duplications of its potentials. As a consequence, every function
+type in an affine type system would be annotated explicitly with a multiplicity,
+i.e., A →m B, where m is an upper bound on the times the function could be
+                                                      Dependently-Typed AARA                 3
+
+applied. For example, the curried append function is actually assigned with the
+following more verbose type annotation:
+    append :: List(int 1 ) →∞ List(int 0 ) →1 List(int 0 )
+The first arrow is annotated with the multiplicity ∞, which indicates that the
+append function can be applied an arbitrary number of times. One can justify
+this by observing that function append can generate arbitrarily many closures,
+as long as enough potentials are provided with its first argument ℓ1 . The second
+arrow is annotated with the multiplicity 1, which indicates that the closure
+obtained by append ℓ1 can be applied at most once if ℓ1 is of type List(int 1 ).
+One can justify this by observing that the closure captures ℓ1 , whose potential
+equals the length of ℓ1 (denoted by |ℓ1 |), but applying the closure to ℓ2 would
+consume |ℓ1 | units of resource and use up all the captured potential, thus the
+closure should not be applied more than once.
+    However, the verbose type annotation for append does not characterize its
+precise resource behavior, e.g., partially applying append to one list ℓ1 does not
+consume any resources, but the type already requires |ℓ1 | units. In addition,
+the type system determines the number of uses by its type annotation instead
+of by its context. Thus, a re-analysis of typing is triggered every time we put
+append into a different program context, which is rather non-compositional. As
+an example, the verbose type annotation shown above is not suitable for checking
+    let app_par = append ℓ1 in (app_par ℓ2 , app_par ℓ3 )
+because the program would use append ℓ1 twice. We need a different annotation
+like
+    append :: List(int 2 ) →∞ List(int 0 ) →2 List(int 0 )
+to type-check the program.
+    This append problem is also pointed out by Scherer and Hoffmann [59] but
+it remains incompletely solved. In their work, they studied type-based analysis
+of closures and proposed open closure types, i.e., function types annotated with
+type contexts to track data-flow properties of captured variables. The append is
+then possible to track potentials with an annotated type like
+    append :: [](x : List(int 0 )) →∞ [x : List(int 1 )](y : List(int 0 )) →1 List(int 0 )
+where [Γ ](x : A) →m B uses a resource-annotated type context Γ to describe
+the behavior of the closure application. However, even if we adapted open closure
+types to AARA, the resulting type system would still be affine and face the issue
+of having to determine multiplicities upon function definitions.
+
+Challenge: Go beyond Affine Typing Our key observation is the following:
+
+           Existing AARA-style type systems require affine typing be-
+           cause they tightly couple datatypes with potentials.
+
+For example, the type List(int 1 ) shown above is a resource-annotated type that
+couples an ordinary list type List(int) with a potential function that equals the
+4       Han Xu and Di Wang
+
+length of the list. More advanced examples include polynomial-potential anno-
+tations [20], e.g., List (q0 ,q1 ,q2 ) (int) couples List(int) with the potential function
+λℓ. q0 |ℓ|       |ℓ|          |ℓ|
+                               
+        0 + q1 1 + q2 2 . Resource-annotated types play an important role
+in the automation part of AARA: a type system can design a specific numeri-
+cal space of resource potentials (e.g., non-negative integers or rational numbers)
+and then reduce the type inference to solving a system of constraints by the
+annotations (e.g., linear programming).
+    In this article, we tackle the challenge of going beyond affine typing by com-
+pletely decoupling potentials from datatypes. Intuitively, because all datatypes
+become potential-free, they do not need to be affine; thus, we fall back to a stan-
+dard type-system design. On the other hand, we need a mechanism to explicitly
+represent potential functions at the type level. Taking inspiration from open
+closure types, we introduce a dependent-arrow-like notation [f1 ]x T1 → [f2 ]y T2 ,
+where x and y bind the argument and result respectively, T1 and T2 are ordinary
+types, and f1 , f2 are potential functions that can reference free variables in the
+type context of the function definition. For example, the append function has
+the following type in our type system:
+    append :: (x : List(int) → (y : List(int) → List(int))[length(x)→0] )[0→0]
+Note that we hide unnecessary binders for brevity. The type above should be
+interpreted as follows: the append function takes an argument x and it does not
+require any potential to create a closure which captures x. The obtained closure
+then takes an argument y and it requires length(x) units of potential to return a
+list without potential. This type annotation has two benefits: (i) it characterizes
+the precise resource behavior of append, including the behavior of its partial
+application, and (ii) it does not need to determine any multiplicity and it is not
+an affine type at all. As a tradeoff, our type system has to support type-level
+computations such as length(x) that can use program variables. Thus, our type
+system is a dependently-typed variant of AARA.
+
+Challenge: Support Lightweight Dependent Typing There have been sev-
+eral dependent-type-based approaches for resource analysis or verification. Wang
+et al. [67] developed a refinement type system for complexity analysis, focusing
+on constraint-based analysis instead of supporting potential-based analysis like
+AARA. Knoth et al.[36,37] developed liquid-style type systems that integrate
+refinement typing with AARA, while Rajani et al. [57] proposed a dependently-
+typed calculus for amortized resource analysis; however, those systems still re-
+quire linear or affine typing for tracking potentials. Niu et al. [51] proposed a
+cost-aware logical framework that can be instantiated to build different resource
+analyses, including amortized analysis, but it emphasizes its logical framework
+instead of giving a concrete resource-annotated dependent type system.
+    In this article, we focus on designing a lightweight AARA-style dependent
+type system without affine typing. Our type system is lightweight in the sense
+that its dependent part describes only potential functions, e.g., numeric primi-
+tive recursions over inductive datatypes. One major challenge in designing the
+type system is to ensure compositional typing, especially for dependent function
+                                                      Dependently-Typed AARA            5
+
+applications. For example, partially applying append to an expression e of type
+List(int) with length(e) units of potential would yield the following typing:
+      append e :: ∃x : List(int). [length(x)](y : List(int) → List(int))[length(x)→0]
+where the existential indicates that append e constructs a closure that captures
+a list x with length(x) units of potential. However, managing existentials would
+quickly complicate the typing, especially when there are higher-order functions
+with different levels of existential quantifiers. But fortunately, global existential
+quantifiers can satisfy our need for potential analysis.
+    We here propose a lightweight solution that keeps a global potential context
+Ω for those existentials along with the usual type context Γ . In some sense it is
+similar to the idea of prenex polymorphism, which places all universal quanti-
+fiers at the outermost position. In our setting, we consider placing all existential
+quantifiers, which account for potentials captured in a closure, at theoutermost
+position. Our type judgements then take the form Ω | Γ | f1 ⊢ e : f2 x T , where
+Ω is our global potential context, Γ is the usual type context, f1 and f2 are po-
+tential functions, and x is the local binder on T which can be omitted for brevity.
+For example, below are possible type judgements for append and append e:
+    · | · | 0 ⊢ append : (x : List(int) → (y : List(int) → List(int))[length(x)→0] )[0→0]
+x : List(int) | · | 0 ⊢ append e : [length(x)](y : List(int) → List(int))[length(x)→0]
+In this way, our type system sidesteps the issue of possible “pollution” of exis-
+tentials while still being effective enough for AARA-style reasoning.
+
+Contributions This article makes the following three contributions:
+ – We propose a lightweight dependently-typed AARA for reasoning about the
+   resource consumption of higher-order functional programs. Our type system
+   is the first AARA-style type system that does not require linear/affine typing
+   and can describe the precise behavior of curried functions.
+ – We formalize our dependent type system and prove its soundness with re-
+   spect to a cost-aware operational semantics.
+ – We demonstrate the effectiveness of our type system on a suite of challenging
+   examples. We also include a discussion towards automating our type system.
+
+
+2      Overview
+We call our new calculus λna
+                           amor , where “amor” and “na” are short for “amortized”
+and “non-affine” respectively. In this section, we sketch the general idea of how
+λna
+  amor works and use a few motivating examples to demonstrate its difference
+from prior type systems for AARA-style resource analysis and verification.
+
+2.1     Prior Work: Automatic Amortized Resource Analysis
+Automatic Amortized Resource Analysis (AARA) is a technique first introduced
+by Hofmann and Jost [23] as a type system for deriving linear worst-case bounds
+6        Han Xu and Di Wang
+
+on the heap-space consumption of first-order functional programs with eager
+evaluation strategy. As surveyed by Hoffmann and Jost [21], dozens of works
+extended AARA to support different resource metrics, evaluation strategies, re-
+source bounds, and language features, making AARA a state-of-the-art method-
+ology for resource analysis and verification. At the core of AARA is the potential
+method for amortized complexity analysis, which was proposed by Tarjan [63]
+to manually derive an upper bound on the resource consumption of a sequence
+of operations. To apply the potential method to analyze general programs, one
+needs to specify potential functions that map program states to non-negative
+numbers, such that the potential at every possible program state is sufficient to
+pay for the cost of the next state transition as well as the potential of the next
+state. AARA introduces type annotations to encode such potential functions;
+thus, an AARA-style type system must statically verify the type annotations in
+a program to ensure the correct application of the potential method.
+                                                            p
+    Typical AARA typing judgements take the form Γ q e : A with p, q ≥ 0,
+which reads as: under type context Γ and with p units of potential, the expression
+e has the type A with a return of q units of potential. As we discussed in §1,
+the type A and those types in Γ are resource-annotated, e.g., List(int 1 ) which
+means a list that carries one unit of potential per list element. It has been
+shown that the close coupling of potential functions and data structures renders
+AARA effective and automatable [23,31,36]. Because types carry resources, it is
+natural for AARA type systems to adopt linear or affine typing. Below are some
+                                                      p/q
+canonical typing rules for AARA, where A −−→ B denotes a resource-annotated
+function type with p/q as the pre-/post-potentials of the function:
+
+                   (AARA:Nil)                (AARA:Cons)
+ (AARA:Var)            p≥0                                          p≥0
+        0             0                                             p
+    x:A 0 x:A       · 0 nil : List(Ap )      xh : A, xt : List(Ap ) 0 cons(xh , xt ) : List(Ap )
+
+(AARA:Let)                                   (AARA:Abs)
+                                                      p
+   p
+Γ1 r e1 : A1
+                               r
+                   Γ2 , x : A1 q   e2 : A2   Γ, x : A q e : B Γ does not carry any potentials
+            p                                                   0            p/q
+     Γ1 , Γ2 q let x = e1 in e2 : A2                         Γ 0 λx. e : A −−→ B
+
+Rules (AARA:Nil) and (AARA:Cons) describe how to store potentials in a
+list; for example, to build cons(xh , xt ) of type List(int p ) carrying p units of
+potential per list element, one needs p units of potential (for xh ) and a xt that
+has type List(int p ). Rule (AARA:Let) indicates that the type system is linear:
+one needs two different contexts Γ1 and Γ2 to check e1 and e2 , thus forbidding
+e1 and e2 to use the same variable.3 Rule (AARA:Abs) is one of the most
+non-trivial rules: the side condition (marked in blue) is essential because AARA
+typically treats functions as copyable objects, i.e., a function can be applied an
+arbitrary number of times. If the side condition were discarded, the function
+body e would then be able to consume potentials stored in Γ to pay for the
+3
+    This is not a severe limitation, because AARA can use sharing to split a variable
+    into two, with the understanding that the carried potentials are also split.
+                                                    Dependently-Typed AARA           7
+
+costs inside e; thus, multiple applications of the function would consume the
+same piece of potentials multiple times, resulting in unsoundness. Therefore, the
+rules above can not verify the resource bound of the curried append function
+shown in §1, because it would require a typing judgement like x : List(int 1 ) ⊢
+                        0/0
+λy. eappend : List(int 0 ) −−→ List(int 0 ), where the context does carry potentials.
+    Several efforts have been made to relax the limitation of
+(AARA:Abs) [18,36,57]. Hoffmann et al. [18] adapt a stack-based typing
+principle, which essentially uncurries function applications if needed. Below
+shows two typing rules of Hoffmann et al. [18]’s system for function definitions,
+where a stack Σ is used in the typing judgement Σ; Γ ⊢ e : T to record all the
+argument types:
+          (AARA:Stack:AbsPop)                     (AARA:Stack:AbsPush)
+            Σ; Γ ⊢ λx. e : T                        Σ; Γ, x : T1 ⊢ λx. e : T
+          ·; Γ ⊢ λx. e : Σ → T                    T1 :: Σ; Γ ⊢ λx. e : Σ → T
+
+By      the     interaction     of     the    (AARA:Stack:AbsPop)                and
+(AARA:Stack:AbsPush), one becomes able to uncurry a higher-order
+type like T1 → · · · → Tn → T into a bracket function type [T1 , · · · , Tn ] → T .
+Under this approach, the limitation of (AARA:Abs) is clearly handled by in-
+troducing all the n variables at the same time, thus curried functions like append
+can have a sound type annotation like [List(int 1 ), List(int 0 )] → List(int 0 ),
+instead of the unsound annotation List(int 1 ) → List(int 0 ) → List(int 0 ). How-
+ever, this approach sets us aside from one of the most powerful tools—partial
+application—that higher-order functions can offer.
+    On the other hand, Knoth et al. [36] and Rajani et al. [57] adopt an affine type
+system with multiplicities, which bound the number a function can be applied.
+Take Knoth et al. [36]’s system as an example, function types in their works has
+                                 p/q
+the form similar to m · (A −−→ B), where m is a non-negative integer for the
+multiplicity. Note that we switch to a slightly different notation for multiplicities,
+                                                                  p/q
+compared with the example shown in §1. Intuitively, ∞·(A −−→ B) has the same
+                                                                               p/q
+meaning of the function type justified by (AARA:Abs), whereas 1 · (A −−→ B)
+is similar to the function type in a usual linear type system, in the sense that
+such function can only be applied once. The typing rule for function definitions
+could become the one shown below, where m · Γ constructs a context with the
+same bindings as Γ , but with m times of the potentials in Γ :
+                            (AARA:Abs:Multi)
+                                         p
+                                Γ, x : A q e : B
+                                       0            p/q
+                              m · Γ 0 λx. e : m · (A −−→ B)
+
+With the rule above, it is possible to verify the curried append function has the
+                      0/0                   0/0
+type ∞ · (List(int 1 ) −−→ 1 · (List(int 0 ) −−→ List(int 0 ))), which we showed in §1.
+   However, as we discussed in §1, the linear or affine nature of AARA type sys-
+tems makes it quite rigid to handle higher-order functions. (Recall the app_par
+8        Han Xu and Di Wang
+
+example in §1 which partially applies append to obtain a closure and later uses
+the closure twice.) In §2.2, we show how our λna
+                                              amor tackles the problem.
+
+
+2.2    This Work: Non-Affine Dependently-Typed AARA
+The first observation on AARA-style type systems is that the affine typing is
+necessary for dealing with potential-carrying types. Most prior systems neglect
+the desire to separate potentials from types, despite that they actually feature
+                                                                                  p
+such a separation in some parts. For example, in the typing judgement Γ q
+e : T , you get p and q as input/output constant potentials, which stand aside
+from context Γ and type T . However, such a separation is not enough because
+potentials associated with data structures like List(int 1 ) can not be expressed
+by a constant. To decouple potentials completely from types, in λnaamor , we extend
+                                    p
+typing judgements of the form Γ q e : T to the form
+                                               
+                             Ω | Γ | f1 ⊢ e : f2 x T ,
+
+which replaces constant p, q with potential functions f1 , f2 and reads as: under
+potential context Ω (which we will explain later in this section), type context Γ
+with f1 units of input potential, the expression e has the type T , whose result
+is bound by a local binder x and carries an output potential of f2 units. Thus
+in our design, f1 and f2 will carry all the potentials used and remaining, while
+the potential context Ω and type context Γ carry no potentials.
+    Then, a typical typing judgement in our system
+
+              · | y : List(int) | length(y) ⊢ id y : [length(x)]x List(int)
+
+may be read as: with a variable y of a list type in the context and length(y)
+units of potential, the expression id y can return a result of a list type with
+length(x) units of potential, where x binds the result of the expression. The type-
+level potential function length(·) serves as the resource annotation List(int 1 ) in
+usual AARA systems. Since the type-level length(·) function can be applied to
+program variables, our λna amor system is naturally dependently typed. Thus, one
+would define the type-level length(·) function as an ordinary function:
+      length = λx. case x of nil ⇒ 0 | cons(x0,x1) ⇒ 1 + length x1
+It should be noted that type-level functions should guarantee termination, in
+order to render the type system sound. There have been many techniques in
+the community of dependent typing, such as measures [55], well-founded recur-
+sion [62], and primitive recursion on inductive datatypes [37]. In our design of
+λna
+  amor , we do not stick to any specific design of type-level functions; instead, we
+focus on the idea that what capability our type system can offer if we can carry
+out arithmetic reasoning on type-level potential functions. Thereby in the rest of
+the section, we assume we can perform arithmetic reasoning in the type system.
+    Because of the dependent nature of λna   amor , arrow types become (x : A → y :
+B)[f1 →f2 ] with binders x and y, which bind the argument and result and can be
+referred to in potential functions f1 and f2 . It is now possible to describe the
+                                                        Dependently-Typed AARA         9
+
+curried append’s behavior in λna
+                               amor as follows, where matd() stands for the case
+analysis for inductive datatypes adopted from Knoth et al. [37]’s work:
+            def
+   Tappend = (x : List(int) → ((y : List(int) → List(int))[length(x)→0] ))[0→0]
+           def
+   append = f ix append : Tappend . λx. λy. matd(x, {nil(x0 ). y, cons(x0 , x1 ).
+                            tick 1 (cons(x0 , (append x1 y)))})
+Notably, such a type precisely characterizes the cost behavior of the curried
+append: applying append with only one argument x would not consume any
+resources, and further applying the obtained closure with a second argument
+y would consume length(x) units of resource, where x is the captured first ar-
+gument. The key to this precise characterization is that we let the outermost
+binder in lambda abstraction capture all the potentials in the context:
+                  (TAbs)
+                                             
+                  Ω | Γ, x : T1 | f1 ⊢ e : f2 y T2       z∈/ dom(Ω) ∪ dom(Γ )
+                                                 
+                      Ω | Γ | 0 ⊢ λx : T1 . e : 0 z (x : T1 → y : T2 )[f1 →f2 ]
+While this rule may look similar to previously shown rules (AARA:Abs) or
+(AARA:Abs:Multi), the exception is our (TAbs) does not require potential-
+free context restrictions or explicit multiplicities. This is only viable in our λna
+                                                                                  amor
+because all the contexts Ω and Γ are guaranteed to carry 0 potentials, and all the
+required potentials can be expressed and captured in the f1 part. This feature
+enables us to do compositional reasoning about closures and partial applications,
+but yet a bit more elaboration on lambda applications is needed next.
+    The second observation on AARA-style type systems is that the multiplicity
+is a remedy for the imprecise characterization of function behaviors. Take the
+linear type ∞ · (List(int 1 ) → 1 · (List(int 0 ) → List(int 0 ))) for append as an
+example. The first argument requires length(·) units of potential in advance
+while the consumption actually happens after the second application. Thus a
+restriction of multiplicity 1 is imposed on the second arrow because the first
+argument only ask for potentials that is enough for 1 time of second application.
+In practice, one may not always be able to decide the number of usages in
+advance, thus multiplicity results in non-compositionality: you have to change
+the type annotation (especially the multiplicity) by the actual context involved.
+    In our approach, we remove multiplicities to achieve compositionality, but
+this removal does not come for free, especially in the case of lambda-applications.
+Before proceeding to the concrete typing rule, let’s take an example to illustrate
+the challenge. Suppose we want to subject an expression e1 of type List(int)
+with 4 × length(ℓ1 ) units of potential—where ℓ1 binds the evaluation result of
+e1 —to the function append. We notice that in the first arrow of Tappend , the
+type requires 0 units of potential. Thus, we need to keep the 4 × length(ℓ1 ) units
+of potential for later use because there is no multiplicity for us to restrict the
+number of usage of the second arrow. In other words, append e1 results in a
+potential-capturing closure:
+                                                                 
+ · | · | 0 ⊢ append : 0 Tappend    · | · | p1 ⊢ e1 : 4 × length(ℓ1 ) ℓ List(int)
+                                                                      1
+                                                                                (TApp?)
+· | · | p1 ⊢ append e1 : 4 × length(ℓ1 ) (y : List(int) → List(int))[length(x)→0]
+10       Han Xu and Di Wang
+
+However, the typing judgement shown above is problematic: the variables ℓ1 and
+x used in the result type are not bound. Intuitively, the application should be
+safe to proceed. One possible workaround—adapted by Knoth et al. [36,37]—is
+to require programs to be in A-Normal-Form (ANF); that is, the application
+arguments must be a variable or a value. For example, if e1 is a variable z that
+can be located in the context, we can substitute both ℓ1 and x with z to make the
+type valid. Another approach is to introduce existential types [55,4]; for example,
+even if e1 is not
+                a variable or a value, one can assign append e1 with the type
+∃z : List(int). 4 × length(z) (y : List(int) → List(int))[length(z)→0] , which uses
+an existential binder z for the evaluation result of e1 .
+    In this work, we aim to target a more flexible language, thus we do not
+want to restrict our language to allow only ANF programs. On the other hand,
+introducing existential binders would complicate the type system, which in itself
+is worth a separate study (as shown by Borkowski et al. [4]). As mentioned in
+§1, in our λna
+            amor system, we propose a lightweight approach: we introduce a global
+potential context Ω to keep track of those existentially-bound potential-carrying
+variables. Below shows a derivation for the partial application append e1 in λna
+                                                                               amor :
+
+                                                                   
+ · | · | 0 ⊢ append : 0 Tappend      · | · | p1 ⊢ e1 : 4 × length(ℓ1 ) ℓ List(int)
+                                                                       1
+                                                                                     (TApp)
+                        x : List(int) | · | p1 ⊢ append e1 :
+                [4 × length(x)](y : List(int) → List(int))[length(x)→0]
+
+As you can see, a substitution of ℓ1 with x is triggered and the global potential
+context is extended with a binding of x. The typing judgement reads as follows:
+after the application of append on e1 carrying 4 × length(ℓ1 ) units of potential
+with ℓ1 bound to e1 ’s result, ℓ1 is then instantiated to the variable x while x
+is introduced as an existential variable to the global potential context. We can
+further apply the result of append e1 to another expression e2 of type List(int)
+with no potentials; the typing derivation is shown below:
+
+     x : List(int) | · | p1 ⊢ append e1 :
+            [4 × length(x)](y
+                            : List(int) → List(int))[length(x)→0]
+     · | · | p2 ⊢ e2 : 0 List(int)
+                                                                    (TApp)
+      x : List(int), y : List(int) | · | p1 + p2 ⊢ append e1 e2 :
+           [3 × length(x)]List(int)
+                                                                         (TErase)
+     x : List(int) | · | p1 + p2 ⊢ append e1 e2 : 3 × length(x) List(int)
+
+Similar to the previous use of the (TApp) rule, the application of append e1
+to e2 introduces another existential binding y : List(int). The difference is that
+now the application needs length(x) units of potential to proceed. Because the
+closure returned by append e1 carries 4 × length(x) units of potential, it is sound
+to make the application and leave 3 × length(x) units of potential to the next. In
+the derivation, we also demonstrate the use of the (TErase) rule, which removes
+unnecessary existentially-bound variables from the global potential context. In
+this example, y is no longer needed so we can safely remove it.
+                                                       Dependently-Typed AARA             11
+
+   We can now show λna
+                    amor ’s typing rule for lambda applications:
+
+     (TApp)
+                                       
+                    Ω |Γ |f1 ⊢ e1 : f2 z ((x : T1 → y : T2 )[f3 →f4 ] )
+     Ω | Γ | f5 ⊢ e2 : f6 w T1       Ω, x : T1 | Γ ⊢ f3 [w 7→ x] ≤ (f2 + f6 )[w 7→ x]
+                                                                         
+           Ω, x : T1 | Γ | f1 + f5 ⊢ e1 e2 : (f2 + f6 − f3 )[w 7→ x] + f4 y T2
+
+The first two premises include the typing judgements for e1 and e2 , respectively.
+Then for the application, we need to instantiate all the potential associated with
+local binder w for e2 , to the local binder x for the argument type in e1 . The third
+premise checks whether the potentials carried by e1 and e2 are sufficient for the
+application or not. Finally, we store the unused potentials in (f2 + f6 − f3 )[w 7→
+x] + f4 , and add an existential binder x to the global potential context. In this
+way,
+     we can derive
+                      x : List(int), y : List(int) | · | p1 + p2 ⊢ append e1 e2 :
+ 3 × length(x) List(int) as shown earlier in this section.
+    With the lambda-abstraction rule and application rule provided, we can fi-
+nally derive a typing judgement for the curried recursive function append. Let
+                    def
+                Γ0 = append : Tappend , x : List(int), y : List(int) ,
+                    def
+                Γ1 = Γ0 , x0 : int, x1 : List(int) .
+We have the following derivation for the sub-expression that corresponds to the
+cons case. The notable thing here is how the potential is carried along with the
+sequential applications of x1 and y:
+                                         
+                 · | Γ1 | 0 ⊢ append : 0 Tappend       
+                 · | Γ1 | length(x1 ) ⊢ x1 : length(x1 ) x List(int)
+                                                            1
+                                                                             (TApp)
+              x : List(int)
+                           | Γ1 |length(x1 ) ⊢ append x1
+                   : length(x) (y : List(int) → List(int))[length(x)→0]
+                                                                                  (TApp)
+        x : List(int), y : List(int)|Γ1 |length(x1 ) ⊢ append x1 y : [0]List(int)
+                                                                                 (TErase)
+                       · | Γ1 | length(x1 ) ⊢ append x1 y : 0 List(int)
+                                                                                  (TCons)
+               · | Γ1 | length(x1 ) ⊢ cons(x0 , (append x1 y)) : 0 List(int)
+                                                                                   (TTickp)
+        · | Γ1 | length(x1 ) + 1 ⊢ tick 1 cons(x0 , (append x1 y)) : 0 List(int)
+
+We then proceed to the case analysis as well as the fixed-point definition:
+                                                                
+                     ···         · | Γ0 , x0 : unit | 0 ⊢ y : 0 List(int)
+                     · | Γ0 | length(x) ⊢ x : length(x) x List(int)
+                                                                          (TDes)
+                      · | Γ0 | length(x) ⊢ matd(· · · ) : 0 List(int)
+                                                                              (TAbs)
+                   · | append : Tappend , x : List(int) | 0 ⊢ λy. · · · :
+                           [0]((y : List(int) → List(int))[length(x)→0] )
+                                                                             (TAbs)
+                     · | append : Tappend | 0 ⊢ λx. λy. · · · : 0 Tappend
+                                                                               (TFix)
+                · | · | 0 ⊢ f ix append : Tappend . λx. λy. · · · : 0 Tappend
+
+Let us conclude using the higher-order example app_par introduced in §1. We
+can reimplement app_par as follows using lambda abstraction and application:
+                             (λz. (z ℓ2 , z ℓ3 )) (append ℓ1 )
+12        Han Xu and Di Wang
+
+To show the capability of λna
+                           amor handling higher-order functions, we let ℓ1 carrying
+2 × length(ℓ1 ) units of potential, while ℓ2 and ℓ3 carry no potentials. Let Tz
+be (y : List(int) → List(int))[length(x)→0] , i.e., the type that the argument z is
+supposed to have. The typing derivation for the λz. · · · part in λna
+                                                                    amor is presented
+below:
+                                              
+          x : List(int) | z : Tz | 0 ⊢ z : 0 (y : List(int) → List(int))[length(x)→0]
+                                                                                       (TApp)
+                    x : List(int) | z : Tz | length(x) ⊢ z ℓ2 : 0 List(int)
+                                                                                          (TPair)
+        x : List(int) | z : Tz | 2 × length(x) ⊢ (z ℓ2 , z ℓ3 ) : 0 List(int) × List(int)
+                                                                                                (TAbs)
+    x : List(int)|·|0 ⊢ λz. (z ℓ2 , z ℓ3 ) : [0](z : Tz → List(int) × List(int))[2×length(x)→0]
+
+Next, we derive a typing judgement for the partial application append ℓ1 :
+                                                        
+                           · | · | p ⊢ ℓ1 : 2 × length(l) l List(int)
+                                                                                      (TApp)
+                              x : List(int) | · | p ⊢ append ℓ1 :
+                      [2 × length(x)](y : List(int) → List(int))[length(x)→0]
+
+Finally, we can compositionally reason about the resource consumption of the
+app_par example:
+                                              ···    ···
+                                                                                           (TApp)
+         x : List(int)|·|p ⊢ (λz. (z ℓ2 , z ℓ3 )) (append ℓ1 ) : [0]List(int) × List(int)
+                                                                                        (TErase)
+              | · | p ⊢ (λz. (z ℓ2 , z ℓ3 )) (append ℓ1 ) : 0 List(int) × List(int)
+
+That is, p is an upper bound on the resource consumption if p units of potential
+are sufficient to build the list ℓ1 with 2 × length(ℓ1 ) units of potential.
+
+3      Technical Details
+In this section, we will give an overall description of the syntax and semantics
+of λna
+    amor , along with sketches of the type soundness proof under cost semantics.
+While examples and automation of λna   amor will be later introduced at §4 and §5.
+
+
+3.1     Syntax
+
+ Types                         T ::= int | T1 × T2 | (x : T1 → y : T2 )[f1 →f2 ]
+                                                         −−−−−−−→
+                                    | ∀x : T1 . T2 | ind(C, (T, m))
+ Expression                    e ::= x | i | opi (−
+                                                  →e ) | Λx : T. e | λx : T. e | e1 e2 | (e1 , e2 )
+                                    | π1 e | π2 e | f ix x : T. e | tick i e | let x = e1 in e2
+                                                                              −−−−−−−−−−−−−−→
+                                     | Ci (e0 , (e1 , ..., emi )) | matd(e0 , C(x0 , (x1 , ..., xm ).e)
+ Pre-Values                   pv ::= x | i | op (−i
+                                                    → | Λx : T. e | λx : T. e | (pv , pv )
+                                                    pv)                                  1    2
+
+                                     | Ci (pv0 , (pv1 , ..., pvmi ))
+ Values                        v ::= i | Λx : T. e | λx : T. e | (v1 , v2 ) | Ci (v0 , (v1 , ..., vmi ))
+ Type Context                  Γ ::= · | Γ, x : T
+ Potential Context            Ω ::= · | Ω, x : T
+                                                           Dependently-Typed AARA                  13
+
+Types The types and terms in our calculus are a combination of AARA [23] and
+Liquid Resource Type [37]. We choose int to serve as basic types to do arithmetic
+reasoning, while other resource types such as R work just as well in our system.
+T1 × T2 and ∀x : T1 . T2 are standard product types and dependent types. Our
+arrow type (x : T1 → y : T2 )[f1 →f2 ] is a generalization from AARA arrow type
+   p/q
+A −→ B. f1 and f2 are the generalized potential resource input/output from p
+and q, while x and y specify potential variables bound on the input and output
+potential function f1 and f2 . Here f1 , f2 , T1 and T2 can depend on x while only
+                                  −−−−−−−→
+f2 and T2 can depend on y. ind(C, (T, m)) is a simplified inductive data type
+adapted from prior work [37,18]. C stands for the name of the constructor, T is
+the type of content, and m is the number of copies of the inductive type itself.
+Such as List(int) is represented as List(int) = ind({nil(U nit, 0), cons(int, 1)}),
+and Tree(int) is represented as Tree(int) = ind({leaf (int, 0), node(U nit, 2)}).
+
+
+
+                                                                            (POp-Linear)
+         (PConst)            (PInt)                                           op is linear
+         Ω∩Γ =∅              Ω∩Γ =∅            x : int ∈ Ω ∪ Γ               ∀i, Ω | Γ ⊢ fi
+         Ω|Γ ⊢ c                         Ω|Γ ⊢ x                                        −
+                                                                                        →
+                                                                            Ω | Γ ⊢ op( fi )
+
+(POp-Non-Linear)
+                op is non linear                        (PPair)
+                 ∀i, Ωi | Γi ⊢ fi                          ∀i ∈ [1, 2], xi ∈
+                                                                           / dom(Ω) ∪ dom(Γ )
+∀i, j, i ̸= j → dom(Ωi ) ∩ dom(Γj ) = dom(Ωi )              x : T1 × T2 ∈ Ω ∪ Γ,         ∀i ∈ [1, 2],
+      ∩dom(Ωj ) = dom(Γi ) ∩ dom(Γj ) = ∅                 Ω\x, xi : Ti | Γ \x ⊢ fi [x 7→ (x1 , x2 )]
+              [      [            −
+                                  →                                            X
+                Ωi |   Γi ⊢ op( fi )                                  Ω|Γ ⊢         fi
+             i        i                                                             i
+
+
+     (PCons)
+                                                                    −−−−−−−→
+        ∀i, ∀j ∈ [1, mi ], xij ∈
+                               / dom(Ω) ∪ dom(Γ )          x : ind(C, (T, m)) ∈ Ω ∪ Γ
+      ∀i, ∀j ∈ [1, mi ], Ω\x, xij : Tij , f : int | Γ \x ⊢ fij [x 7→ Ci (x0 , (x1 , ..., xmi ))]
+                                               −−−−−−−−−−−−−−−−       X−−−−→
+                   Ω | Γ ⊢ f ix f. matd(x, C(x0 , (x1 , ..., xmi ).       fij )
+                                                                       j∈mi
+
+
+
+
+                                 Fig. 1: Potential Functions
+
+
+
+
+Expressions Our expressions are based on the standard lambda calculus (in-
+cluding type abstraction, fixpoints, and product types), extended with cost se-
+mantics and recursive data structures. We annotate lambda abstractions λx : T. e
+with the argument type T to enable an algorithmic typing version, as discussed
+in §5. However, these annotations can be omitted in practice, as all typing, eval-
+uation, and soundness results hold regardless of their presence. Indeed, we omit
+14      Han Xu and Di Wang
+
+them in the presentation of examples for readability. The cost construct tick i e
+expresses the consumption or release of i units of resource before evaluating
+the expression e—consuming resources when i is positive and releasing them
+when i is negative. A typical example of resource release is memory dealloca-
+tion: once a program releases ownership of a block of memory, that portion of
+the resource becomes available for reuse, which corresponds to tick − 1 . For re-
+cursive datatypes, the term Ci (e0 , (e1 , ..., emi )) denotes the i-th constructor, and
+          −−−−−−−−−−−−−−→
+matd(e0 , C(x0 , (x1 , ..., xm ).e) represents a case analysis over the constructors of
+datatype C applied to expression e. We also introduce the arithmetic operation
+opi (→
+     −
+     e ) to support the definition and computation of potential functions.
+
+Values and Pre-Values Values are the normal forms that cannot be further
+reduced. Our values are standard, but we also include pre-values in our calculus.
+Pre-values are values with variables and arithmetic operations. We need these
+pre-values because we want to subject some potential functions using the po-
+tential abstraction ΛX : T. e. Dependent type systems with fix-points will not
+be decidable, so here we subject the restricted forms as pre-values into potential
+polymorphism ΛX : T. e, as shown in the typing rule (TPapp) rule in Fig. 2.
+
+Type Context and Potential Context As shown in the §1 and §2, there are
+two kinds of contexts, type context Γ and potential context Ω. Type context
+Γ captures bound variables in the λ abstraction and fix-points, while potential
+context Ω captures existential global variables to bind potential functions. All
+the variables used in expressions or potentials function should appear in either
+type context or potential context, and common variables in type context and
+potential context should share the same type.
+
+Potential functions Potential functions f are introduced to decouple poten-
+tials from types, especially from recursive data types. In our context, potential
+functions are just the primitive recursions that map pre-values to int. There is a
+set of rules associated with potential functions. Ω | Γ ⊢ f is the well-formedness
+judgements, requiring all the variables in f appears in the context Ω or Γ . Be-
+sides, we have the inequality judgement Ω | Γ ⊢ f1 ≤ f2 is the inequality judg-
+ing, requires f1 ≤ f2 under all instantiation of free variables by values v, to be
+solved by Linear Arithmetic Solver (with only linear operations), or other SMT
+solvers (with non-linear operations). The primitive recursion under our context
+                                                                       −−−−−−−→
+only proceeds through product types T1 × T2 and inductive types ind(C, (T, m)),
+but have constant values on other types, similar to the measures used in some
+liquid type systems [37,55].
+
+
+3.2   Typing Rules
+
+Next we can introduce
+                       the type system of λna  amor . The typing judgement
+Ω | Γ | f1 ⊢ e : f2 x T reads as follows, under the potential context Ω, typ-
+ing context Γ and with an input potential function f1 , we can have expression
+                                                        Dependently-Typed AARA             15
+
+e as type T , with an output potential function f2 . Besides, the output poten-
+tial function f2 has a local binder x on the type T , suggesting f2 and T can
+depend on x. We sometimes omit the local binder x if x does not appear in
+f2 and T , but here all the local binders are explicitly provided in the typing
+rules. Local binders can be variables that already appears in the context, as rule
+(TVar) shows, but for the other cases, we use a fresh variable to bind the result.
+The most important thing to notice in λna amor ’s typing is the interaction between
+input/output potential functions, type structures and local binders.
+
+
+
+   (TTickp)                                    (TTickn)
+                                                                   
+    Ω | Γ | f1 ⊢ e : f2 x T      p≥0           Ω | Γ | f1 − p ⊢ e : f2 x T      p<0
+                                                                          
+    Ω | Γ | f1 + p ⊢ tick p e : f2 x T             Ω | Γ | f1 ⊢ tick p e : f2 x T
+
+                                                           (TFix)
+                              (TDrop)                           z∈/ dom(Ω) ∪ dom(Γ )
+                                                               x∈ / typefv(e) ∪ fv(T
+                                                
+(TInt)
+                              Ω | Γ | f1 ⊢ e : f2 x T                                )
+                              Ω, x : T | Γ ⊢ f3 ≤ f2         Ω | Γ, x : T | 0 ⊢ e : 0 y T
+ x∈/ dom(Ω) ∪ dom(Γ )                                                                 
+                          Ω | Γ | f1 ⊢ e : f3 x T      Ω | Γ | 0 ⊢ f ix x : T. e : 0 z T
+Ω | Γ | 0 ⊢ i : 0 x int
+
+                                                (TProj1)
+  (TRename)                                             y∈ / dom(Ω) ∪ dom(Γ
+                                                                              )
+          x, y ∈
+               / dom(Ω) ∪ dom(Γ
+                               )                   Ω | Γ | f1 ⊢ e : f2 x T1 × T2
+           Ω | Γ | f1 ⊢ e : f2 x T              Ω, x : T1 × T2 | Γ ⊢ f3 [y 7→ π1 x] ≤ f2
+                                                                          
+  Ω | Γ | f1 ⊢ e : f2 [x 7→ y] y T [x 7→ y]            Ω | Γ | f1 ⊢ π1 e : f3 y T1
+
+
+               (TRelax)                                 (TVar)
+                                      
+                    Ω | Γ | f1 ⊢ e : f2 x T                   x:T ∈Γ
+                         Ω | Γ ⊢ f3 ≥ 0                                  
+                                                      Ω | Γ | 0 ⊢ x : 0 xT
+               Ω | Γ | f1 + f3 ⊢ e : f2 + f3 x T
+
+
+                 Fig. 2: Typing Rules (Selected, full in Appendix)
+    Most of rules like rule (TInt), rule (TPair), or rule (TPabs) are rather
+common since they do not involve potential changes. In Fig. 2, Rule (TTickp)
+and rule (TTickn) demonstrate the different behavior of consuming and releas-
+ing p units of resource into the context. Rule (TVar) allows you to use variables
+non-affinely but set a local binder that has the same name of the variable while
+potentials can be assigned later with the rule (TRelax) or rule (TDrop). Rule
+(TRelax) shows an increase on both the input and output resource by an equal
+amount is possible. Rule (TDrop) suggests the output resource can always be
+dropped without any side effects. Rule (TFix) shows a standard rule for fix-
+points, except we prohibit appearance of x instead the types and potentials of e
+to avoid self pointing. Finally rule (TErase) helps erase unnecessary variables
+16        Han Xu and Di Wang
+
+in potential contexts, while (TRename) helps rename local binder that does
+not appear in context.
+
+
+
+                 (TAbs)
+                                           
+                 Ω | Γ, x : T1 | f1 ⊢ e : f2 y T2      z∈/ dom(Ω) ∪ dom(Γ )
+                                              
+                   Ω | Γ | 0 ⊢ λx : T1 . e : 0 z ((x : T1 → y : T2 )[f1 →f2 ] )
+
+       (TApp)
+                                          
+                       Ω |Γ |f1 ⊢ e1 : f2 z ((x : T1 → y : T2 )[f3 →f4 ] )
+        Ω | Γ | f5 ⊢ e2 : f6 w T1       Ω, x : T1 | Γ ⊢ f3 [w 7→ x] ≤ (f2 + f6 )[w 7→ x]
+                                                                            
+              Ω, x : T1 | Γ | f1 + f5 ⊢ e1 e2 : (f2 + f6 − f3 )[w 7→ x] + f4 y T2
+
+           (TLet)
+                                                       
+                                    Ω |Γ |f1 ⊢ e1 : f2 z T1
+            Ω | Γ, x : T1 | f3 ⊢ e2 : f4 y T2       Ω | Γ, x : T1 ⊢ f3 ≤ f2 [z 7→ x]
+                                                                                
+            Ω, x : T1 | Γ | f1 + f5 ⊢ let x = e1 in e2 : f2 [z 7→ x] − f3 + f4 y T2
+
+ (TCons)
+                                    y∈/ dom(Ω) ∪ dom(Γ )
+                                                                                −−−−−−−→
+     Ω | Γ | f1 ⊢ e0 : f2 x Ti      ∀j ∈ [1, mi ], Ω | Γ | f3j ⊢ ej : f4j x ind(C, (T, m))
+                            0                                                   j
+                                                                                          mi
+                            −−−−−−−→                                                      X
+ Ω, x0 : Ti , ..., xmi : ind(C, (T, m)) | Γ ⊢ f5 [y 7→ Ci (x0 , (x1 , ..., xmi ))] ≤ f2 +    f 4j
+                                                                                            j=1
+                             mi
+                             X                                              −−−−−−−→
+              Ω | Γ | f1 +         f3j ⊢ Ci (e0 , (e1 , ..., emi )) : f5 y ind(C, (T, m))
+                             j=1
+
+
+(TDes)
+                                 −−−−−−−→
+     Ω | Γ | f1 ⊢ e0 : f2 x ind(C, (T, m))           ∀i, ∀j ∈ [1, mi ], xj ∈  / fv(f3 ) ∪ fv(T1 )
+                                   −−−−−−−→                                                   
+∀i, Ω | Γ, x0 : Ti , ..., xmi : ind(C, (T, m)) | f2 [x 7→ Ci (x0 , (x1 , ..., xmi ))] ⊢ ei : f3 y T1
+                                            −−−−−−−−−−−−−−→  
+                     Ω | Γ | f1 ⊢ matd(e0 , C(x0 , (x1 , ..., xm ).e) : f3 y T1
+
+
+                   Fig. 3: Typing Rules (Selected, full in Appendix)
+
+
+    Followed by the second set of typing rules in Fig. 3, the most notable one
+is rule (TAbs) and rule (TApp). For rule (TAbs), we pack all the potential
+function f1 at this layer into the abstraction (x : T1 → y : T2 )[f1 →f2 ] . This design
+is only possible under the separation of types and potentials, and helps us gain
+compositionality in reasoning about higher-order functions. For Rule (TApp),
+there is an instantiation from w to x because e2 will be the actual x in the
+context. When doing an application, we check whether the potential f2 carried
+by the function itself and the potential f6 carried by the parameter suffices or
+not, and then put the residual potential into the result. The rule (TLet) is
+                                                Dependently-Typed AARA         17
+
+analogous to a combination of (TAbs) and rule (TApp). The rule (TCons)
+and rule (TDes) work just as rules (TPair), (TProj1) and (TProj2). The
+immediate consequence of such typing rules is that the AARA type system is
+embedable in our system, where we delayed the proof in Appendix.
+                                                 p
+Theorem 1 (AARA embedding). For Γ q e : A, with P ure(·) maps a
+AARA type context to a potential free λna    amor type context, Φ(·) maps a AARA
+type context to the potential it carries, h(·) a non-trivial mapping from a AARA
+                                                                         ′
+term to a λna
+            amor term, we have that there exists a potential function Φx (A) such
+                                      ′
+that P ure(Γ ) | · ⊢ q + Φx (A) ≤ Φx (A) and
+                P ure(Γ ) | · | Φ(Γ ) + p ⊢ h(e) : Φ′x (A) x T ype(A).
+                                                         
+
+
+3.3   Operational Semantics
+The evaluation rule e1 | p ,→ e2 | q follows the line of resource-aware small-
+step semantics [36,37,14,67] without changing anything in substance, with full
+version in Appendix. The evaluation contexts contain constant potentials p and
+q, instead of using the potential function f1 and f2 . The only restriction for
+potential p and q in the context is they have to be non-negative. Among all the
+terms, the only operation consumes potential here is the tick p e, while other
+operations just pass the potential to the next. With the potential p and q in
+the evaluation context, and input potential function f1 in the typing judgement,
+now we can set up our soundness lemma.
+
+3.4   Soundness
+Next, we are going to prove the type soundness of the calculus. The proof for
+progress is standard since the only evaluation rule that consume potential is the
+tick i e, while other cases either do a substantial reduction like rule (EProj1)
+or rule (EProj2), or do a substructural reduction like rule (EPair1) and rule
+(EPair2). For substantial reductions other than tick i e, they do not con-
+sume potential thus can always proceed. For substructural reductions, every-
+thing needed is a weakening lemma. Here we leave the full proof in Appendix.
+
+Lemma 1 (Progress Weakening). If e | p ,→ e′ | q, and p ≤ p′ , then there
+exists q’ such that e | p′ ,→ e′ | q ′
+                                          
+Theorem 2 (Progress). If Ω | · | f ⊢ e : g x T and Ω | · ⊢ f ≤ p, then e is
+a value or exists e’ q, e | p ,→ e′ | q.
+    The preservation proof is technically more involved than the relatively
+straightforward progress theorem. The difficulty arises from the fact that vari-
+ables in the potential context Ω are erased as evaluation proceeds. As illustrated
+in the example in §2, suppose v1 and v2 are both values, and the function append
+captures a variable x. Then we may derive a typing judgment of the form:
+                                                               
+       x : List(int) | · | p1 + p2 ⊢ append v1 v2 : 3 × length(x) List(int)
+18        Han Xu and Di Wang
+
+    However, after evaluation, the result v1 ++ v2 no longer refers to x. We would
+instead expect the result typing to be:
+                                                                 
+                     · | · | p1 + p2 ⊢ v1 ++ v2 : 3 × length(v1 ) List(int)
+    To establish preservation between such pre- and post-evaluation typings, we
+must relate the two potential contexts. The insight is that evaluation continues
+to substitute program variables with values in function applications. In this
+example, the variable x captured by append is eventually instantiated with the
+value v1 . In our system, such substitution applies not only to term variables but
+also to existential variables inside potential functions. Preservation is established
+via continuous instantiation of potential variables. Concretely, substituting x
+with v1 in the potential expression ensures a valid post-evaluation typing.
+    To formalize this idea, we introduce the substitution notation Ω[x 7→ v],
+which denotes replacing all occurrences of x with v in Ω and removing the
+binding x : T . This substitution mechanism allows us to formally state and
+prove the preservation theorem, which can be found in Appendix. Please note
+that this preservation lemma also applies to the cases where no substitution
+happens, where we can use a fresh variable y so that Ω[y 7→ v] = Ω, g[y 7→ v] = g,
+T [y 7→ v] = T and (q − f )[y 7→ v] = q − f .
+                                                                         
+Lemma 2 (Value Substitution). If Ω | Γ1 , x : T0 , Γ2 | f1 ⊢ e : f2 y T1 , and
+                    
+Ω | Γ1 | 0 ⊢ v : 0 T0 , then Ω[x 7→ v] | Γ1 , Γ2 [x 7→ v] | f1 [x 7→ v] ⊢ e[x 7→ v] :
+             
+ (f2 [x 7→ v]) y T1 [x 7→ v].
+
+Theorem 3 (Preservation). If Ω | · | f ⊢ e : g x T and e | q ,→ e′ | q ′ , then
+                                                      
+
+there exists f ′ y v, such that Ω[y 7→ v] | · | f ′ ⊢ e : g[y 7→ v] x T [y 7→ v], and
+                                                                    
+
+we have that Ω[y 7→ v] | · ⊢ (q − f )[y 7→ v] ≤ q ′ − f ′ .
+
+4      Case Studies
+In this section, we make remarks on the generality of our approach, and show
+the inference process for several useful examples. We have shown the complete
+inference process for append and app_par in §2, and next are traverse, curry,
+sort and map_append. Due to the limit of space, we put curry, sort in the
+Appendix and show the inference process of traverse and map_append here.
+
+4.1     List Traverse
+We can first take a simple example: the traversal of List(int). The memory
+consumption of traverse accumulates as it proceeds through the list, and it
+will release the memory once the traversal is finished.
+    traverse    ::       (x : List(int) → y : List(int))[length(x)→length(y)]
+               def
+    traverse   =         f ix traverse : x. matd(x, {nil(x0 ).nil(x0 ),
+                         cons(x0 , x1 ).tick 1 (lazy_tick (−1) cons(x0 , traverse x1 ))})
+                                                           Dependently-Typed AARA                 19
+
+We apply an eager semantics for our tick p e, that is: consuming p units of
+resource before evaluating the expression e. However, for list traversal where
+we want to release the memory resource after the evaluation, we encode the
+semantics using the following semantics:
+
+                              lazy_tick p e = (λx. (tick p x)) e
+
+In such a case, the inference process for lazy_tick − 1 e with the judgement
+Ω | Γ | f1 ⊢ e : f2 y List(int) where y is a local variable will be as follows:
+                                                          
+                          Ω | Γ, x : List(int) | 1 ⊢ x : 1 x List(int)
+                                                                                    (TTickn)
+                    Ω | Γ, x : List(int) | 0 ⊢ tick − 1 x : 1 x List(int)
+                                                                                   (TAbs)
+               Ω | Γ | 0 ⊢ λx. · · · : 0 (x : List(int) → x : List(int))[0→1]
+                                                                                  (TApp)
+             Ω, x : List(int) | Γ | f1 ⊢ λx. · · · e : f2 [y 7→ x] + 1 x List(int)
+                                                                                 (TErase)
+                    Ω | Γ | f1 ⊢ λx. · · · e : f2 [y 7→ x] + 1 x List(int)
+                                                                          (TRename)
+                        Ω | Γ | f1 ⊢ λx. · · · e : f2 + 1 y List(int)
+
+Next we want to type the traverse, let
+                      def
+                Ttvs = (x : List(int) → y : List(int))[length(x)→length(y)]
+                      def
+                  Γ0 = traverse : Ttvs , x : List(int)
+                      def
+                  Γ1 = Γ0 , x0 : int, x1 : List(int)
+
+Then the inference process shows as follows:
+                                                                                      
+      · | Γ1 | 0 ⊢ traverse : 0 Ttvs · | Γ1 | length(x1 ) ⊢ x1 : length(x1 ) x List(int)
+                                                                                            1
+                                                                                                  (TApp)
+               x : List(int) | Γ | length(x1 ) ⊢ traverse x1 : length(y) y List(int)
+                                                                                              (TCons)
+                     · | Γ0 | length(x1 ) ⊢ cons(· · · ) : length(y) − 1 y List(int)
+                                                                                             (LazyTick)
+               · | Γ0 | length(x1 ) ⊢ lazy_tick (−1) · · · : length(y) y List(int)
+                                                                                            (TTick)
+                   · | Γ0 | length(x1 ) + 1 ⊢ tick 1 · · · : length(y) y List(int)
+                                                                                         (TDes)
+                       · | Γ0 | length(x) ⊢ matd(· · · ) : length(y) y List(int)
+                                                                                      (TFix)
+                                · | · | 0 ⊢ f ix traverse : Ttvs . · · · : 0 Ttvs
+
+One may notice a transition of output potential from length(y) to length(y) − 1
+at rule (TCons), and a change of input potential from length(x1 ) to length(x) at
+rule (TDes). These transition are natural according to the increase or decrease
+of length() by the constructors and destructors.
+
+4.2     Map Append
+Our last example is a higher-order usage of append. We want to use map to apply
+the partial application of append to another list of list ℓ2
+      map_append = map (append ℓ1 ) ℓ2
+20     Han Xu and Di Wang
+
+Where map is implemented as follows:
+
+                      f ix map : Tmap . λz. λw. matd(w, {nil(w0 ). nil(w0 ),
+                                      cons(w0 , w1 ).(cons(z w0 , map z w1 ))})
+
+Let the following be:
+
+            def
+      Tmap = (z : ((y : List(int) → List(int))[length(x)→0] ) →)[0→0]
+             ((w : List(List(int)) → List(List(int)))[length(x)×length(w)→0] )
+            def
+         Γ0 = map : Tmap , z : (y : List(int) → List(int))[length(x)→0] ,
+                  w : List(List(int))
+            def
+         Γ1 = Γ0 , w0 : List(int), w1 : List(List(int))
+            def
+         Γ2 = l1 : List(int), l2 : List(List(int))
+            def
+     f (x, y) = length(x) × length(y)
+
+Then the inference process for map shows as follows:
+                                                           
+           x : List(int) | Γ1 | f (x, w1 ) ⊢ w1 : f (x, w1 ) w List(List(int))
+                                                           1                          (TApp)
+            x : List(int) | Γ1 | f (x, w1 ) ⊢ map z w1 : 0 List(List(int))
+                                                                                 (TCons)
+        x : List(int) | Γ1 | length(x)                          
+        ×(length(w1 ) + 1) ⊢ (cons(z w0 , map z w1 )) : 0 List(List(int))
+                                                                              (TDes)
+          x : List(int) | Γ0 | f (x, w) ⊢ matd(w, · · · ) : 0 List(List(int))
+                                                                            (TAbs)
+               x : List(int) | map : Tmap | 0 ⊢ λx. λy. · · · : 0 Tmap
+                                                                       (TFix)
+               x : List(int) | · | 0 ⊢ f ix map : Tmap · · ·. : 0 Tmap
+
+Then we can type the map_append:
+                                                            
+                    · | Γ2 | f (l1 , l2 ) ⊢ l1 : f (l1 , l2 ) l List(List(int))
+                                                           1
+                                                                                     (TApp)
+                  x : List(int) | Γ2 | f (l1 , l2 ) ⊢ append l1 :
+                       [f (x, l2 )](y : List(int) → List(int))[length(x)→0]
+                                                                                     (TApp)
+                        | Γ2 | f (l1 , l2 ) ⊢ map (append l1 )
+           x : List(int)
+           : f (x, l2 ) (w : List(List(int)) → List(List(int)))[f (x,w)→0]
+                                                                                    (TApp)
+                  x : List(int)
+                                | Γ2 | f (l1 , l2 ) ⊢ map (append l1 ) l2
+                  : 0 List(List(int))
+                                                                                  (TErase)
+             · | l1 : List(int), l2 : List(List(int)) | length(l
+                                                              1)
+             ×length(l2 ) ⊢ map (append l1 ) l2 : 0 List(List(int))
+
+Moveover, this program is not typable in AARA, with a proof delayed in Ap-
+pendix.
+
+Theorem 4. The example Map Append is not typable in AARA type system.
+                                                        Dependently-Typed AARA               21
+
+5      Discussion: Automated Type Checking and Inference
+Our work focuses on formalizing a dependently-typed calculus with non-affine
+AARA for resource analysis; thus, developing an algorithm for automatic
+resource-bound inference is out of the scope of this article. Nevertheless, in this
+section, we discuss possible pathways towards automation.
+
+
+
+(AProj1)                                                    (AFix)
+             y, z ∈/ dom(Ω)∪ dom(Γ   )                          z∈ / dom(Ω) ∪ dom(Γ   )
+                                                              Ω | Γ, x : T | 0 ⊢a e : f y T
+                               
+           Ω | Γ | f1 ⊢a e : f2 x T1 × T2
+                                                                                        
+Ω | Γ | f1 ⊢a π1 e : minz:T2 (f2 [x 7→ (y, z)]) y T1        Ω | Γ | 0 ⊢a f ix x : T. e : 0 z T
+
+                                             (ATickn)
+                                                                     
+                                                  Ω | Γ | f1 ⊢a e : f2 x T
+             (AInt)                                          p<0
+                             
+             Ω | Γ | 0 ⊢a i : 0 x int        Ω | Γ | max(f
+                                                         1 + p, 0) ⊢a     
+                                             tick p e : f2 − min(f1 + p, 0) x T
+
+       (AAppp)
+                                            
+                      Ω | Γ | f1 ⊢a e1 : f2 z ((x : T1 → y : T2 )[f3 →f4 ] )
+       Ω | Γ | f5 ⊢a e2 : f6 w T1         Ω, x : T1 | Γ ⊢ f3 [w 7→ x] ≤ (f2 + f6 )[w 7→ x]
+                                                                              
+             Ω, x : T1 | Γ | f1 + f5 ⊢a e1 e2 : (f2 + f6 − f3 )[w 7→ x] + f4 y T2
+
+      (AAppn)
+                                                                                 
+      Ω | Γ | f1 ⊢a e1 : f2 z ((x : T1 → y : T2 )[f3 →f4 ] )   Ω | Γ | f5 ⊢a e2 : f6 w T1
+       Ω, x : T1 | Γ ⊢ f3 [w 7→ x] > (f2 + f6 )[w 7→ x]      if w ∈/ dom(Ω) ∪ dom(Γ ),
+            then f = minx:T1 ((f3 − f2 − f6 )[w 7→ x])        else f = f3 − f2 − f6
+                                                                                  
+        Ω, x : T1 | Γ | f + f1 + f5 ⊢a e1 e2 : (f + f2 + f6 − f3 )[w 7→ x] + f4 y T2
+
+
+                       Fig. 4: Selected Algorithmic Typing Rules
+
+
+
+
+5.1     An Algorithmic System for Type Checking
+As stated in §2 and §3, we assume we can perform arithmetic reasoning in the
+system, but still the type system is declarative and thus non-deterministic. That
+is to say, more than one rule can be applied even if we fix the context Ω, Γ
+and expression e. The non-determinism of typing rules is caused by the rule
+(TRelax), rule (TDrop), rule (TRename) and rule (TErase). While it is
+hard to set up a complete algorithmic version of the type system due to the let
+construct and underlying decision theory of potential functions, we can still set
+up a sound and determinstic algorithm using the parametrized min() and max()
+functions, which take an expression together with its parameter variables as input
+22      Han Xu and Di Wang
+
+and return the minimum or maximum integer over all possible assignments to
+those variables (e.g., minx:Int (x2 ) = 0).                    
+    We here set up an algorithmic version Ω | Γ | f1 ⊢a e : f2 x T , based on the
+observation that usages of rule (TRelax) and rule (TDrop) can be combined
+with usages of all the other rules. Thus, we let f1 be the minimum input potential
+function and f2 be the maximum output potential function under the minimum
+input in the algorithmic typing rules. If a rule like (AAppn) finds the potential
+provided by premise under the minimum input is not enough, it then use the
+rule (TRelax) to borrow the potentials, with the help of min() and max()
+operators. Determinism is then achieved by eliminating the rule (TRelax) and
+rule (TDrop), while arithmetic solver needs to deal with constraints with min(·)
+and max(·). As for the other two structural rules, the rule (TErase) can always
+be applied at the end of the inference while rule (TRename) is only needed for
+matching the local binder in the rule (TAbs). Thus by applying the strategy of
+not using (TErase) and    (TRename) unless necessary, we get a deterministic
+                                                                            
+result Ω | Γ | f1 ⊢a e : f2 x T . Then compare the needed Ω | Γ | f3 ⊢ e : f4 x T
+and check Ω | Γ ⊢ f3 ≥ f1 and Ω, x : T | Γ ⊢ f2 + f3 ≥ f1 + f4 we can get the
+result whether a typing is feasible or not. We have set up the following theorems
+for the soundness of algorithm, see full proof in Appendix.
+                                             
+Theorem 5 (Soundness). If Ω | Γ | f1 ⊢a e : f2 x T , then Ω | Γ | f1 ⊢ e :
+ 
+ f2 x T .
+                                                          
+Theorem 6 (Determinisism). If Ω | Γ | f1 ⊢a e : f2 x T , Ω | Γ | f3 ⊢a e :
+ 
+ f4 x T , then Ω | Γ ⊢ f1 = f3 , and Ω, x : T | Γ ⊢ f2 = f4 .
+
+
+5.2   Towards Resource-Bound Synthesis for Type Inference
+
+Although the type system presented in §5.1 is algorithmic, it still requires all
+functions, including both lambda abstractions and fixpoints, be annotated with
+their types. Type inference for dependently-typed systems is usually undecid-
+able; in our system λnaamor , even modulo constraint solving for arithmetics, we
+conjecture that type inference is undecidable, because it essentially needs to syn-
+thesize possibly-recursive potential functions that satisfy (first-order) arithmetic
+constraints. Thus, we discuss possible incomplete approaches for type inference.
+
+Scenario I: all usable potential functions are provided. We first consider a simpli-
+fied setting, where the user already provides essential potential functions defined
+over inductive datatypes, such as the length(·) function for lists or the depth(·)
+function for trees. The type-inference problem can then be reduced to infer arith-
+metic expressions over those potential functions as potential annotations used
+in the type system. For example, suppose we want to infer a type for append:
+
+                def
+        Tappend = [f1 ]x List(int) → [f2 ]( [f3 ]y List(int) → [f4 ]z List(int) )
+                                                     Dependently-Typed AARA                23
+
+Using the algorithmic type system, we may collect some constraints:
+
+             ∀x : f1,x ≥ f2,x ,   ∀x, y : (x = nil ) =⇒ f3,x,y ≥ f4,x,y,y ,
+  ∀x, y, z, h, t : (x = cons(h, t)) =⇒ f3,x,y ≥ 1 + f1,t ∧ f3,x,y − 1 − f1,t + f2,t
+           ≥ f3,t,y ∧ f3,x,y − 1 − f1,t + f2,t − f3,t,y + f4,t,y,z ≥ f4,x,y,cons(h,z)) .
+
+These constraints also indicate what set of variables f1 , f2 , f3 , f4 can use, i.e.,
+f1 , f2 can use x, f3 can use x, y, and f4 can use x, y, z. It is straightforward to
+verify that f1 = f2 = f4 = 0 and f3 = length(x) form a valid solution, which
+yields the type of append discussed in §2. You can also verify that f1 = f2 = 0,
+f3 = 2 × length(x) + length(y), and f4 = length(z) give another valid solution.
+     There have been template-based approaches for synthesizing unknown ex-
+pressions like f1 , f2 , f3 , f4 . For example, Avanzini et al. [3] studied modular cost
+analysis for imperative probabilistic programs, but their implementation fea-
+tures a constraint solver named GUBS for GUBS Upper Bound Solver, which
+tries to synthesize unknown arithmetic expressions (more precisely, polynomials
+with max operators) subject to a set of (in)equalities over arithmetic expres-
+sions. Such an approach is template-based in the sense that the solver pre-selects
+possible forms for the unknown expressions (polynomials in the GUBS case).
+
+Scenario II: no potential functions are provided. We now consider the harder
+case: the type inference must also synthesize all the needed potential functions
+defined over inductive datatypes. Because our system λna  amor permits primitive re-
+cursion in the definition of potential functions, we can reduce the type-inference
+problem to synthesis of recursive functions, subject to (first-order) arithmetic
+constraints. Synthesis of recursive functional programs has been a popular re-
+search topic; for example, there are techniques that synthesize recursive programs
+from input-output examples [27,53,69,39], from logical specifications [55,45], or
+from reference implementations [29,30]. None of those approaches would be ap-
+plicable to our setting: (i) the constraints for bound synthesis are logical, and
+(ii) the constraints do not directly specify recursive functions, but unknown
+arithmetic expressions over unknown recursive functions. However, existing tech-
+niques that synthesize recursive programs from logical specifications require that
+the constraints be declared directly on the unknown recursive function.
+    Nevertheless, recent work by Hong and Aiken [27] gives us some inspiration
+towards developing a type-inference algorithm for λna   amor . Hong and Aiken [27]
+propose to use paramorphisms—which generalize the usual fold combinator—
+to reduce synthesis of recursive programs to synthesis of non-recursive programs
+with primitive recursion achieved by paramorphisms. For example, the length(·)
+function on lists can be implemented with fold without recursion:
+    length = λx. fold x 0 (+1)
+
+Therefore, the type Tappend shown above for the curried append function can be
+defined as follows:
+           def
+   Tappend = [0]x List(int) → [0]( [fold x 0 (+1)]y List(int) → [0]z List(int) )
+24      Han Xu and Di Wang
+
+6    Related Work
+Automatic Amortized Resource Analysis AARA has been extended
+to support various language features, such as higher-order functions [31],
+inductive datatypes [18,32], regular recursive types [14], mutable refer-
+ences [43,42], lazy evaluation [60,65], parallel computation [22], imperative pro-
+gramming [6,5,1] and object-oriented programming [24]. Researchers have pro-
+posed automated resource-bound inference algorithms for lower bounds [48], lin-
+ear bounds [23], univariate/multivariate polynomial bounds [26,17,20,19], loga-
+rithmic bounds [25,41], and exponential bounds [33]. There is a line of studies on
+integrating amortized resource analysis into theorem provers [7,49,56,44]. These
+techniques rely on the principle of affine/linear typing and resource-annotated
+types to enable automatic bound inference, whereas our work builds a non-affine
+variant of AARA and focuses on verification of expressive resource bounds.
+    Some researchers proposed cost-aware logical frameworks [51,13,50], which
+can be instantiated to carry out amortized analysis, without requiring affine/-
+linear typing. Those studies focus on devising a general framework for various
+methodologies of resource analysis, but it is unclear how they can make better
+use of existing AARA-style type systems. As an analogy, they propose logical
+frameworks like LF [16], and both AARA and our work are concrete logics, such
+as first-order or higher-order logic. In this sense, our work is orthogonal and
+focuses primarily on AARA itself, building a dependently typed AARA.
+
+Dependent Type Systems for Resource Analysis Knoth et al. [36,37]
+combined liquid types [58] with AARA and proposed liquid resource types
+(LRT), which support user-defined non-linear potential functions on inductive
+datatypes, while still keeping the capability of automated type checking. LRT
+relies on the principle of affine typing for the resource-analysis part; in particu-
+lar, LRT requires tightly-coupled resource-annotated inductive types. There have
+been dependent type systems utilizing linear typing to perform resource-bound
+verification, though not directly connected to AARA. Lago and Gaboardi [38]
+presented dℓPCF, which uses linear dependent types—where the dependency is
+achieved by an index language layer—to reason about the resource consumption
+of PCF expressions. Orchard et al. [52] extended dℓPCF with graded modal typ-
+ing and proposed Granule, which has many applications (e.g., reasoning about
+privacy), despite ones of amortized resource analysis. Rajani et al. [57] proposed
+λ-amor as a unifying type theory for amortized resource analysis: their system
+has a similar design to dℓPCF using dependent affine typing, but introduces an
+indexed cost monad to enable amortization. Compared to our work, aforemen-
+tioned approaches still require linear or affine typing.
+    There have also been some non-affine dependent type systems for resource
+analysis, though not directly supporting amortized analysis. Wang et al. [67]
+developed TiML, which extends Dependent ML [68] with type-level indices that
+describe data-structure sizes and time complexities, thus enabling complexity
+analysis. Sized types [28,64,2] form another line of work that also uses depen-
+dent types to keep track of sizes of data structures. Danielsson [10] described a
+                                                  Dependently-Typed AARA           25
+
+lightweight approach to implement a dependent cost monad in the Agda theorem
+prover and reduce resource-bound verification to reasoning about the monad in
+Agda. Handley et al. [15] devised a different way from Re2 [36] and LRT [37] to
+extend liquid types to perform resource analysis. These techniques diverge from
+AARA and it is unclear how they would support amortized analysis naturally.
+
+
+
+Closure Types and Contextual Types As we discussed in §1, our work takes
+motivation from Scherer and Hoffmann [59]’s work, which mentioned the desire
+to precisely characterize the resource behavior of curried higher-order functions.
+Scherer and Hoffmann proposed open closure types that can carry a set of tagged
+captured variables to track data-flow. Such an idea is not new, e.g., Leroy [40]
+used closure types to track type variables that cannot be further generalized
+during type checking. In those type systems, arrow types are annotated with
+contexts; such a notion resembles the contextual arrow types from contextual
+type theory [47,54,61]. The difference is that, the context attached to a closure
+type essentially keeps track of the bindings in the typing context of the closure,
+whereas a contextual arrow type—e.g., of the form [Ψ ](A → B)—uses the context
+Ψ to record meta-variables that can be used to build inhabitants. Our potential-
+carrying arrow types [f1 ]x T1 → [f2 ]y T2 are more similar to the closure types, in
+the sense that the potential functions f1 , f2 should also be well-typed under the
+typing context of the closure.
+    Recall that our typing rule for lambda applications essentially introduces
+existential binders. This looks similar to a standard approach to understand
+the capturing behavior of closures, e.g., Minamide et al. [46] presented typed
+closure conversion that uses existential types to represent the captured data.
+However, our setting is different because our binders bind values, whereas typed
+closure conversion’s existential binders bind types; for example, Minamide et al.’s
+approach would assign append ℓ1 with a type ∃Tenv . Tenv × (Tenv → List(int) →
+List(int)), i.e., the type does not reflect that the closure captures a list. In
+contrast, our mechanism of introducing existential binders is similar to existing
+techniques in refinement type systems [55,4], which propose complex mechanisms
+to handle general existential types resulted from function applications. In our
+system, we devise a lightweight approach using a global potential context to
+track those existential binders, striking a balance between expressibility and
+convenience.
+    There is another work worth mentioning by Kahn and Hoffmann [34], who
+augmented AARA-style affine typing with remainder contexts and resource tun-
+neling, in order to express that a function may return potentials that depend on
+the input and/or even the typing context. For example, the resource-annotated
+type List(int 2 ) → int ◦ List(int 1 ) describes a function that takes a list ℓ with
+2 × |ℓ| units of potential as input, returns an integer as its result, and there still
+remains |ℓ| units of potential associated with the input list ℓ. In our system, we
+can simply express such behavior by [2 × length(x)]x List(int) → [length(x)]int
+without affine typing.
+26      Han Xu and Di Wang
+
+7    Conclusion
+
+In this article, we introduced λna
+                                amor , a non-affine AARA-style dependent type sys-
+tem for resource reasoning about higher-order programs. We formalized our λna    amor
+in syntax and semantics, and provided a soundness proof based on type-level po-
+tential functions and a cost-aware semantics. Besides the theoretical aspects, we
+demonstrated the expressiveness and compositionality of λna    amor ’s reasoning pro-
+cess through several challenging examples that involve higher-order functions.
+Additionally, we developed an algorithmic variant of λna amor ’s type system, which
+transforms typing derivation into constraint solving. Future work includes ex-
+tending λnaamor with refinement types [12] or liquid types [58], as well as building
+up program-synthesis techniques for automatic resource-bound inference.
+
+
+Data-Availability Statement The Appendix is available at https://arxiv.
+org/abs/2601.12943.
+
+
+Acknowledgements. This work was sponsored by National Key R&D Program
+of China, Grant No. 2024YFE0204100.
+
+
+References
+ 1. Atkey, R.: Amortised Resource Analysis with Separation Logic. In: European
+    Symp. on Programming. pp. 85–103. ESOP’10 (2010). https://doi.org/10.1007/
+    978-3-642-11957-6_6
+ 2. Avanzini, M., Lago, U.D.: Automating Sized-type Inference for Complexity Anal-
+    ysis. Proc. ACM Program. Lang. 1(43), 43:1–43:29 (August 2017). https://doi.
+    org/10.1145/3110287
+ 3. Avanzini, M., Moser, G., Schaper, M.: A Modular Cost Analysis for Probabilistic
+    Programs. Proc. ACM Program. Lang. 4(172) (November 2020). https://doi.
+    org/10.1145/3428240
+ 4. Borkowski, M.H., Vazou, N., Jhala, R.: Mechanizing Refinement Types. Proc.
+    ACM Program. Lang. 8(70), 2099–2188 (January 2024). https://doi.org/10.
+    1145/3632912
+ 5. Carbonneaux, Q., Hoffmann, J., Reps, T., Shao, Z.: Automated Resource Analysis
+    with Coq Proof Objects. In: Computer Aided Verif. CAV’17 (2017). https://doi.
+    org/10.1007/978-3-319-63390-9_4
+ 6. Carbonneaux, Q., Hoffmann, J., Shao, Z.: Compositional Certified Resource
+    Bounds. In: Prog. Lang. Design and Impl. PLDI’15 (2015). https://doi.org/
+    10.1145/2737924.2737955
+ 7. Charguéraud, A., Pottier, F.: Machine-Checked Verification of the Correctness and
+    Amortized Complexity of an Efficient Union-Find Implementation. In: Interac-
+    tive Theorem Proving. pp. 137–153. ITP’15 (2015). https://doi.org/10.1007/
+    978-3-319-22102-1_9
+ 8. Çiçek, E., Barthe, G., Gaboardi, M., Garg, D., Hoffmann, J.: Relational Cost
+    Analysis. In: Princ. of Prog. Lang. pp. 316–329. POPL’17 (2017). https://doi.
+    org/10.1145/3009837.3009858
+                                                  Dependently-Typed AARA            27
+
+ 9. Crary, K., Weirich, S.: Resource Bound Certification. In: Princ. of Prog. Lang. pp.
+    184–198. POPL’00 (2000). https://doi.org/10.1145/325694.325716
+10. Danielsson, N.A.: Lightweight Semiformal Time Complexity Analysis for Purely
+    Functional Data Structures. In: Princ. of Prog. Lang. pp. 133–144. POPL’08 (2008).
+    https://doi.org/10.1145/1328438.1328457
+11. Danner, N., Licata, D.R., Ramyaa, R.: Denotational Cost Semantics for Functional
+    Languages with Inductive Types. In: Int. Conf. on Functional Programming. pp.
+    140–151. ICFP’15 (2015). https://doi.org/10.1145/2784731.2784749
+12. Freeman, T., Pfenning, F.: Refinement Types for ML. In: Prog. Lang. Design and
+    Impl. PLDI’91 (1991). https://doi.org/10.1145/113446.113468
+13. Grodin, H., Niu, Y., Sterling, J., Harper, R.: Decalf: A Directed, Effectful Cost-
+    Aware Logical Framework. Proc. ACM Program. Lang. 8(10), 273–301 (January
+    2024). https://doi.org/10.1145/3632852
+14. Grosen, J., Kahn, D.M., Hoffmann, J.: Automatic Amortized Resource Analysis
+    with Regular Recursive Types. In: Logic in Computer Science. pp. 1–14. LICS’23
+    (2023). https://doi.org/10.1109/LICS56636.2023.10175720
+15. Handley, M.A.T., Vazou, N., Hutton, G.: Liquidate Your Assets: Reasoning about
+    Resource Usage in Liquid Haskell. Proc. ACM Program. Lang. 4(24), 24:1–24:27
+    (December 2019). https://doi.org/10.1145/3371092
+16. Harper, R., Honsell, F., Plotkin, G.D.: A Framework for Defining Logics. J. ACM
+    40, 143–184 (January 1993). https://doi.org/10.1145/138027.138060
+17. Hoffmann, J., Aehlig, K., Hofmann, M.: Multivariate Amortized Resource Analysis.
+    In: Princ. of Prog. Lang. pp. 357–370. POPL’11 (2011). https://doi.org/10.
+    1145/1926385.1926427
+18. Hoffmann, J., Das, A., Weng, S.C.: Towards Automatic Resource Bound Analysis
+    for OCaml. In: Princ. of Prog. Lang. pp. 359–373. POPL’17 (2017). https://doi.
+    org/10.1145/3009837.3009842
+19. Hoffmann, J., Hofmann, M.: Amortized Resource Analysis with Polymor-
+    phic Recursion and Partial Big-Step Operational Semantics. In: Asian Symp.
+    on Prog. Lang. and Systems. APLAS’10 (2010). https://doi.org/10.1007/
+    978-3-642-17164-2_13
+20. Hoffmann, J., Hofmann, M.: Amortized Resource Analysis with Polynomial Poten-
+    tial. In: European Symp. on Programming. ESOP’10 (2010). https://doi.org/10.
+    1007/978-3-642-11957-6_16
+21. Hoffmann, J., Jost, S.: Two Decades of Automatic Amortized Resource Analysis.
+    Math. Struct. Comp. Sci. 32, 729–759 (June 2022). https://doi.org/10.1017/
+    S0960129521000487
+22. Hoffmann, J., Shao, Z.: Automatic Static Cost Analysis for Parallel Programs. In:
+    European Symp. on Programming. ESOP’15 (2015). https://doi.org/10.1007/
+    978-3-662-46669-8_6
+23. Hofmann, M., Jost, S.: Static prediction of heap space usage for first-order func-
+    tional programs. In: Proceedings of the 30th ACM SIGPLAN-SIGACT Symposium
+    on Principles of Programming Languages. p. 185–197. POPL ’03, Association for
+    Computing Machinery, New York, NY, USA (2003). https://doi.org/10.1145/
+    604131.604148, https://doi.org/10.1145/604131.604148
+24. Hofmann, M., Jost, S.: Type-Based Amortised Heap-Space Analysis. In: European
+    Symp. on Programming. ESOP’06 (2006). https://doi.org/10.1007/11693024_3
+25. Hofmann, M., Leutgeb, L., Obwaller, D., Moser, G., Zuleger, F.: Type-based anal-
+    ysis of logarithmic amortised complexity. Math. Struct. Comp. Sci. 32, 794–826
+    (June 2022). https://doi.org/10.1017/S0960129521000232
+28      Han Xu and Di Wang
+
+26. Hofmann, M., Moser, G.: Multivariate Amortised Resource Analysis for Term
+    Rewrite Systems. In: Int. Conf. on Typed Lambda Calculi and Applications.
+    TLCA’15 (2015). https://doi.org/10.4230/LIPIcs.TLCA.2015.241
+27. Hong, Q., Aiken, A.: Recursive Program Synthesis using Paramorphisms. Proc.
+    ACM Program. Lang. 8(151), 102–125 (June 2024). https://doi.org/10.1145/
+    3656381
+28. Hughes, J., Pareto, L., Sabry, A.: Proving the Correctness of Reactive Systems
+    Using Sized Types. In: Princ. of Prog. Lang. pp. 410–423. POPL’96 (1996). https:
+    //doi.org/10.1145/237721.240882
+29. Ji, R., Zhao, Y., Polikarpova, N., Xiong, Y., Hu, Z.: Superfusion: Eliminating
+    Intermediate Data Structures via Inductive Synthesis. Proc. ACM Program. Lang.
+    8(185), 939–964 (June 2024). https://doi.org/10.1145/3656415
+30. Ji, R., Zhao, Y., Xiong, Y., Wang, D., Zhang, L., Hu, Z.: Decomposition-Based
+    Synthesis for Applying Divide-and-Conquer-Like Algorithmic Paradigms. Trans.
+    on Prog. Lang. and Syst. 46(8), 8:1–8:59 (June 2024). https://doi.org/10.1145/
+    3648440
+31. Jost, S., Hammond, K., Loidl, H.W., Hofmann, M.: Static Determination of Quan-
+    titative Resource Usage for Higher-Order Programs. In: Princ. of Prog. Lang. pp.
+    223–236. POPL’10 (2010). https://doi.org/10.1145/1706299.1706327
+32. Jost, S., Loidl, H.W., Hammond, K., Scaife, N., Hofmann, M.: “Carbon Credits” for
+    Resource-Bounded Computations using Amortised Analysis. In: Formal Methods.
+    pp. 354–369. FM’09 (2009). https://doi.org/10.1007/978-3-642-05089-3_23
+33. Kahn, D.M., Hoffmann, J.: Exponential Automatic Amortized Resource Analy-
+    sis. In: Foundations of Software Science and Computation Structures. FoSSaCS’20
+    (2020). https://doi.org/10.1007/978-3-030-45231-5_19
+34. Kahn, D.M., Hoffmann, J.: Automatic Amortized Resource Analysis with the
+    Quantum Physicist’s Method. Proc. ACM Program. Lang. 5(76) (August 2021).
+    https://doi.org/10.1145/3473581
+35. Kavvos, G.A., Morehouse, E., Licata, D.R., Danner, N.: Recurrence Extraction
+    for Functional Programs through Call-by-Push-Value. Proc. ACM Program. Lang.
+    4(15), 15:1–15:31 (December 2019). https://doi.org/10.1145/3371083
+36. Knoth, T., Wang, D., Polikarpova, N., Hoffmann, J.: Resource-Guided Program
+    Synthesis. In: Prog. Lang. Design and Impl. PLDI’19 (2019). https://doi.org/
+    10.1145/3314221.3314602
+37. Knoth, T., Wang, D., Reynolds, A., Hoffmann, J., Polikarpova, N.: Liquid resource
+    types. Proc. ACM Program. Lang. 4(ICFP) (aug 2020). https://doi.org/10.
+    1145/3408988, https://doi.org/10.1145/3408988
+38. Lago, U.D., Gaboardi, M.: Linear Dependent Types and Relative Completeness.
+    In: Logic in Computer Science. pp. 133–142. LICS’11 (2011). https://doi.org/
+    10.1109/LICS.2011.22
+39. Lee, W., Cho, H.: Inductive Synthesis of Structurally Recursive Functional Pro-
+    grams from Non-recursive Expressions. Proc. ACM Program. Lang. 7(70), 2048–
+    2078 (January 2023). https://doi.org/10.1145/3571263
+40. Leroy, X.: Polymorphic Typing of an Algorithmic Language. Tech. rep., INRIA
+    (1992)
+41. Leutgeb, L., Moser, G., Zuleger, F.: ATLAS: Automated Amortised Complexity
+    Analysis of Self-adjusting Data Structures. In: Computer Aided Verif. pp. 99–122.
+    CAV’21 (2021). https://doi.org/10.1007/978-3-030-81688-9_5
+42. Lian, Q., Wang, D.: Automatic Linear Resource Bound Analysis for Rust via
+    Prophecy Potentials. Proc. ACM Program. Lang. 9(130), 1406–1433 (April 2025).
+    https://doi.org/10.1145/3720492
+                                                  Dependently-Typed AARA           29
+
+43. Lichtman, B., Hoffmann, J.: Arrays and References in Resource Aware ML. In:
+    Formal Struct. for Comput. and Deduction. pp. 26:1–26:20. FSCD’17 (2017).
+    https://doi.org/10.4230/LIPIcs.FSCD.2017.26
+44. Mével, G., Jourdan, J.H., Pottier, F.: Time Credits and Time Receipts in Iris. In:
+    European Symp. on Programming. pp. 3–29. ESOP’19 (2019). https://doi.org/
+    10.1007/978-3-030-17184-1_1
+45. Miltner, A., Nuñez, A.T., Brendel, A., Chaudhuri, S., Dillig, I.: Bottom-Up Syn-
+    thesis of Recursive Functional Programs using Angelic Execution. Proc. ACM
+    Program. Lang. 6(21), 21:1–21:29 (January 2022). https://doi.org/10.1145/
+    3498682
+46. Minamide, Y., Morrisett, G., Harper, R.: Typed Closure Conversion. In: Princ.
+    of Prog. Lang. pp. 271–283. POPL’96 (1996). https://doi.org/10.1145/237721.
+    237791
+47. Nanevski, A., Pfenning, F., Pientka, B.: Contextual Modal Type Theory. Trans. on
+    Comp. Logic 9(23), 23:1–23:49 (June 2008). https://doi.org/10.1145/1352582.
+    1352591
+48. Ngo, V.C., Dehesa-Azuara, M., Fredrikson, M., Hoffmann, J.: Verifying and Syn-
+    thesizing Constant-Resource Implementations with Types. In: Symp. on Sec. and
+    Privacy. pp. 710–728. SP’17 (2017). https://doi.org/10.1109/SP.2017.53
+49. Nipkow, T.: Amortized Complexity Verified. In: Interactive Theorem Proving.
+    ITP’15 (2015). https://doi.org/10.1007/978-3-319-22102-1_21
+50. Niu, Y., Harper, R.: A Metalanguage for Cost-Aware Denotational Semantics. In:
+    Logic in Computer Science. pp. 1–14. LICS’23 (2023). https://doi.org/10.1109/
+    LICS56636.2023.10175777
+51. Niu, Y., Sterling, J., Grodin, H., Harper, R.: A Cost-Aware Logical Framework.
+    Proc. ACM Program. Lang. 6(9), 9:1–9:31 (January 2022). https://doi.org/10.
+    1145/3498670
+52. Orchard, D., Liepelt, V.B., Eades III, H.: Quantitative Program Reasoning with
+    Graded Modal Types. Proc. ACM Program. Lang. 3(110), 110:1–110:30 (July
+    2019). https://doi.org/10.1145/3341714
+53. Osera, P.M., Zdancewic, S.: Type-and-Example-Directed Program Synthesis.
+    In: Prog. Lang. Design and Impl. PLDI’15 (2015). https://doi.org/10.1145/
+    2737924.2738007
+54. Pientka, B., Dunfield, J.: Programming with Proofs and Explicit Contexts. In:
+    Int. Conf. on Principles and Practice of Declarative Programming. pp. 163–173.
+    PPDP’08 (2008). https://doi.org/10.1145/1389449.1389469
+55. Polikarpova, N., Kuraj, I., Solar-Lezama, A.: Program Synthesis from Polymorphic
+    Refinement Types. In: Prog. Lang. Design and Impl. PLDI’16 (2016). https://
+    doi.org/10.1145/2908080.2908093
+56. Pottier, F., Guéneau, A., Jourdan, J.H., Mével, G.: Thunks and Debits in Sep-
+    aration Logic with Time Credits. Proc. ACM Program. Lang. 8(50), 1482–1508
+    (January 2024). https://doi.org/10.1145/3632892
+57. Rajani, V., Gaboardi, M., Garg, D., Hoffmann, J.: A unifying type-theory for
+    higher-order (amortized) cost analysis. Proc. ACM Program. Lang. 5(POPL) (jan
+    2021). https://doi.org/10.1145/3434308, https://doi.org/10.1145/3434308
+58. Rondon, P.M., Kawaguchi, M., Jhala, R.: Liquid Types. In: Prog. Lang. Design
+    and Impl. PLDI’08 (2008). https://doi.org/10.1145/1379022.1375602
+59. Scherer, G., Hoffmann, J.: Tracking Data-Flow with Open Closure Types. In: Logic
+    for Programming Artificial Intelligence and Reasoning. LPAR’13 (2013). https:
+    //doi.org/10.1007/978-3-642-45221-5_47
+30      Han Xu and Di Wang
+
+60. Simões, H., Vasconcelos, P.B., Florido, M., Jost, S., Hammond, K.: Automatic
+    Amortised Analysis of Dynamic Memory Allocation for Lazy Functional Programs.
+    In: Int. Conf. on Functional Programming. pp. 165–176. ICFP’12 (2012). https:
+    //doi.org/10.1145/2364527.2364575
+61. Stampoulis, A., Shao, Z.: Static and User-Extensible Proof Checking. In: Princ. of
+    Prog. Lang. pp. 273–284. POPL’12 (2012). https://doi.org/10.1145/2103656.
+    2103690
+62. Swamy, N., Hriţcu, C., Keller, C., Rastogi, A., Delignat-Lavaud, A., Forest, S.,
+    Bhargavan, K., Fournet, C., Strub, P.Y., Kohlweiss, M., Zinzindohoue, J.K.,
+    Zanella-Béguelin, S.: Dependent Types and Multi-Monadic Effects in F*. In:
+    Princ. of Prog. Lang. pp. 256–270. POPL’16 (2016). https://doi.org/10.1145/
+    2837614.2837655
+63. Tarjan, R.E.: Amortized Computational Complexity. SIAM J. Algebraic Discrete
+    Methods 6 (August 1985). https://doi.org/10.1137/0606031
+64. Vasconcelos, P.B.: Space Cost Analysis Using Sized Types. Ph.D. thesis, University
+    of St Andrews (2008)
+65. Vasconcelos, P.B., Jost, S., Florido, M., Hammond, K.: Type-Based Allocation
+    Analysis for Co-Recursion in Lazy Functional Languages. In: European Symp. on
+    Programming. ESOP’15 (2015). https://doi.org/10.1007/978-3-662-46669-8_
+    32
+66. Walker, D.: Substructural Type Systems. In: Advanced Topics in Types and Pro-
+    gramming Languages. MIT Press (2002)
+67. Wang, P., Wang, D., Chlipala, A.: TiML: A Functional Language for Practical
+    Complexity Analysis with Invariants. Proc. ACM Program. Lang. 1(79), 79:1–
+    79:26 (October 2017). https://doi.org/10.1145/3133903
+68. Xi, H., Pfenning, F.: Dependent Types in Practical Programming. In: Princ. of
+    Prog. Lang. POPL’99 (1999). https://doi.org/10.1145/292540.292560
+69. Yuan, Y., Radhakrishna, A., Samanta, R.: Trace-Guided Inductive Synthesis of
+    Recursive Functional Programs. Proc. ACM Program. Lang. 7(141), 860–883 (June
+    2023). https://doi.org/10.1145/3591255
+                                                      Dependently-Typed AARA              31
+
+A     Appendix
+A.1    Definitions
+Free Variables All the free variables in the type and potential functions are
+bound by the type context and potential context. And the free variable fv(f )
+and fv(T ) are defined as followed:
+
+ – fv(f ) is all the variables in the f .
+
+ – fv(int) = ∅.
+
+ – fv(T1 × T2 ) = fv(T1 ) ∪ fv(T2 ).
+
+ – fv((x : T1 → y : T2 )[f1 →f2 ] ) = (fv(f1 ) ∪ fv(T1 ) ∪ fv(f2 )\y ∪ fv(T2 ))\x.
+         −−−−−−−→      S
+ – fv(ind(C, (T, m))) = fv(Ti ).
+
+
+Substitution Next we are going to define the substitution. The substitution hap-
+pens when a application e1 e2 reduces, the variable in the λ, fixpoint or Λ then
+disappear, so we need to erase them in the Type System correspondingly. The
+substitution actually substitution the variables in potential context into an ex-
+isting value. If a variable x is substituted by a value v, then the substitution
+T [x 7→ v] defined inductively as followed:
+ – int[x 7→ v] = int.
+
+ – (T1 × T2 )[x 7→ v] = T1 [x 7→ v] × T2 [x 7→ v].
+                                                                     Q             
+ – if z ̸= x, then (y : T1 → z : T2 )[f1 →f2 ] [x 7→ v] =                           (f2 [x 7→
+                                                          y:[(f1 [x7→v])]T1 [x7→v]
+       
+   v]) z T2 [x 7→ v] Otherwise: (y : T1 → z : T2 )[f1 →f2 ] [x 7→ v] =
+             Q         
+                       f2 z T2 [x 7→ v] (For substitution we use, it is guar-
+    y:[(f1 [x7→v])]T1 [x7→v]
+    anteed that y ̸= x)
+
+ – ∀y : T1 . T2 [x 7→ v] = ∀y : T1 [x 7→ v]. T2 [x 7→ v] (For substitution we use, it is
+   guaranteed that y ̸= x)
+      −−−−−−−→                 −−−−−−−−−−−−−→
+ – ind(C, (T, m))[x 7→ v] = ind(C, (T [x 7→ v], m)).
+
+
+   Based on the substitution T [x 7→ v], we can define the substitution on type
+contexts Γ [x 7→ v] and potential context
+ – For y ̸= x, we have (Γ, y : T )[x 7→ v] = Γ [x 7→ v], y : T [x 7→ v].
+32        Han Xu and Di Wang
+
+ – (Γ, x : T )[x 7→ v] = Γ [x 7→ v] .
+ – For y ̸= x, we have (Ω, y : T )[x 7→ v] = Ω[x 7→ v], y : T [x 7→ v] and.
+
+ – (Ω, x : T )[x 7→ v] = Ω[x 7→ v].
+
+ – For both type context and potential context, we have ·[x 7→ v] = ·.
+
+
+   As for substitution on terms, we need to be careful about the variables in
+type annotations, so the substitution would be
+ – x[x 7→ v] = v
+ – y[x 7→ v] = v for y ̸= x
+ – i[x 7→ v] = i
+ – λy : T. e[x 7→ v] = λy : T [x 7→ v]. e[x 7→ v]
+ – e1 e2 [x 7→ v] = e1 [x 7→ v] e2 [x 7→ v]
+ – (e1 , e2 )[x 7→ v] = (e1 [x 7→ v], e2 [x 7→ v])
+ – (π1 e)[x 7→ v] = π1 e[x 7→ v]
+ – (π2 e)[x 7→ v] = π2 e[x 7→ v]
+ – f ix y : T. e[x 7→ v] = f ix y : T [x 7→ v]. e[x 7→ v] (For the substitution we
+   use, it is guaranteed that y ̸= x).
+ – tick i e[x 7→ v] = tick i e[x 7→ v]
+                                 −−−−−→
+ – opi (→−e )[x 7→ v] = opi (e[x 7→ v])
+ – Ci (e0 , (e1 , ..., emi ))[x 7→ v] = Ci (e0 [x 7→ v], (e1 [x 7→ v], ..., emi [x 7→ v]))
+               −−−−−−−−−−−−−−→
+ – matd(e0 , C(x0 , (x1 , ..., xm ).e)[x                  7→                  v]           =
+               −−−−−−−−−−−−−−−−−−−−→
+   matd(e0 , C(x0 , (x1 , ..., xm ).e[x 7→ v])
+
+A.2     Curry and Uncurry Functions
+An interesting higher-order example involves typing the curry and uncurry func-
+tions. These functions convert between curried and uncurried forms of higher-
+order functions. They can be defined as follows:
+                                                                                                          
+curry     ::     ( (z : T1 × T2 → w : T3 )[f1 →f2 ] → (x : T1 → (y : T2 → w : T3 )[f1 [z7→(x,y)]→f2 ] )[0→0] )[0→0]
+           def
+curry      =      λf. λx. λy. f (x, y)
+                                                                     
+uncurry     ::    ( (x : T1 → (y : T2 → w : T3 )[f2 →f3 ] )[f1 →0] →
+                                                                          
+                    (z : T1 × T2 → w : T3 )[f1 [x7→π1 z]+f2 [x7→π2 z]→f3 ] )[0→0]
+           def
+uncurry    =      λf. λz. f (π1 z) (π2 z)
+
+    The type of curry reads as follows: If the input function consumes f1 units
+of resource and produces f2 units of potential, then the curried version initially
+consumes 0 resources when given the first argument x, but will require f1 units
+of potential upon receiving the second argument y. The return value carries f2
+units of potential.
+                                                        Dependently-Typed AARA              33
+
+   Let:
+                                 def
+                          Tfun0 = (z : T1 × T2 → w : T3 )[f1 →f2 ]
+                                 def
+                              Γ0 = f : Tfun0 , x : T1 , y : T2
+
+   The type inference proceeds as follows:
+
+                                                                                        
+                   · | Γ0 | 0 ⊢ f : 0 Tfun0         · | Γ0 | f1 [z 7→ (x, y)] ⊢ (x, y) : f1 z T3
+                                                                                                            (TApp)
+                            z : T1 × T2 | Γ0 | f1 [z 7→ (x, y)] ⊢ f (x, y) : f2 w T3
+                                                                                                           (TAbs)
+         z : T1 × T2 | f : Tfun0 , x : T1 | 0 ⊢ λy. f (x, y) : 0 (y : T2 → w : T3 )[f1 [z7→(x,y)]→f2 ]
+                                                                                                          (TAbs)
+ z : T1 × T2 | f : Tfun0 | 0 ⊢ λx. λy. f (x, y) : 0 (x : T1 → (y : T2 → w : T3 )[f1 [z7→(x,y)]→f2 ] )[0→0]
+                                                                                                         (TAbs)
+  z : T1 × T2 | · | 0 ⊢ curry : 0 (Tfun0 → (x : T1 → (y : T2 → w : T3 )[f1 [z7→(x,y)]→f2 ] )[0→0] )[0→0]
+
+    Note that the final typing judgment still contains an existential variable z in
+the potential function. This is intentional: since the potential function f2 may
+refer to the function argument z, we preserve this binding. However, if f2 does
+not actually depend on z, we may erase it using rule (TErase).
+    We now perform a similar type inference for the uncurry function. Let:
+                         def                                    
+                   Tfun1 = (x : T1 → (y : T2 → w : T3 )[f2 →f3 ] )[f1 →0]
+                        def
+                     Γ1 = f : Tfun1 , z : T1 × T2
+
+We derive its type as follows:
+
+                                                                                        
+                       · | Γ0 | 0 ⊢ f : 0 Tfun1         · | Γ0 | f1 [x 7→ π1 z] ⊢ π1 z : f1 x T1
+                                                                                                                 (TApp)
+                  x : T1 | Γ0 | f1 [x 7→ π1 z] ⊢ f (π1 z) : f1 (y : T2 → w : T3 )[f2 →f3 ]        ···
+                                                                                                                (TApp)
+               x : T1 , y : T2 | Γ0 | f1 [x 7→ π1 z] + f2 [x 7→ π2 z] ⊢ λz. f (π1 z) (π2 z) : 0 w T3
+                                                                                                               (TAbs)
+   x : T1 , y : T2 | f : Tfun1 | 0 ⊢ f (π1 z) (π2 z) : 0 (z : T1 × T2 → w : T3 )[f1 [x7→π1 z]+f2 [x7→π2 z]→f3 ]
+                                                                                                              (TAbs)
+ x : T1 , y : T2 | · | 0 ⊢ uncurry : 0 (Tfun1 → ((z : T1 × T2 → w : T3 )[f1 [x7→π1 z]+f2 [x7→π2 z]→f3 ] ))[0→0]
+
+   Just like in the curry case, the final type for uncurry contains dependencies on
+potential variables x, y, and z. However, if the final potential function f3 does
+not actually depend on any of these variables, we may safely erase them using
+the rule (TErase). This results in a cleaner and more general type.
+
+A.3         Insertion Sort
+Next, we can take a more complicated example for λna     amor . In this example, we
+will type the classic insertion sort. The result type in our implementation is:
+      def
+Tsrt = ∀i : int. (z : List(int) → l : List(int))[ 12 (length(z)2 +(3+2i)×length(z))→i×length(l)]
+One can see the power as well as the limitations of λna amor . The separation of
+type and potentials enables us to precisely describe the cost behavior of sort.
+34           Han Xu and Di Wang
+
+However, we lose track of the information of length(z) = length(l), which sug-
+gests the sorting does not change the length of a list. Such invariant tracking is
+only possible with approaches like refinement types, which will be addressed in
+our future work. In the current case, a polymorphism i is added as a remedy to
+exchange potentials of length(z) to length(l), so that one can later instantiate i
+with 0 to get the classic sorting bound as:
+                   def
+             Tsrt0 = (z : List(int) → l : List(int))[ 12 (length(z)2 +3×length(z))→0]
+
+Back to our example, we take the sorting on List(int) as the case. We want to
+first show that how to type the insert, and then go to sort. We implement
+insert and sort as follows:
+
+     f ix insert : Tins . Λi : int. λx. λy. tick 1 matd(y, {nil(x0 ).cons(x, x0 ), cons(x0 , x1 ).(matd(x < x0 ),
+                                    {f alse(x′0 ).cons(x0 , insert i x x1 ), true(x′0 ).cons(x, (cons(x0 , x1 )))})})
+        f ix sort : Tsrt . Λi : int. λz. matd(z, {nil(z0 ).y, cons(z0 , z1 ).tick 1 insert i z0 (sort (i + 1) z1 )})
+
+Where < is function of the type (int → ((int → Bool)[0→0] ))[0→0] . Here we
+encode type Bool as an inductive type containing only two constructors f alse
+and true. then we let the following be:
+       def
+Tins = ∀i : int. (x : int → ((y : List(int) → l : List(int))[(i+1)×(length(y)+1)→i×length(l)] ))[0→0]
+       def
+ Γ0 = insert : Tsrt , i : int, x : int, y : List(int)
+ Γ1 = Γ0 , x0 : int, x1 : List(int), x′0 : Bool
+       def
+
+
+
+ Γ1′ = Γ0 , x0 : int, x1 : List(int)
+       def
+
+
+
+
+Thus we get the inductive branch of f alse(x′0 ).cons(x0 , insert i x x1 ) types as
+follows:
+                                                                                      
+            · | Γ1 | 0 ⊢ insert : 0 Tins      · | Γ1 | 0 ⊢ i : 0 int    · | Γ1 | 0 ⊢ x : 0 int
+                                                                                                   (TApp)
+     · | Γ1 | 0 ⊢ insert i x : 0 (y : List(int) → l : List(int))[(i+1)×(length(y)+1)→i×length(y)]
+                                                                                                  (TApp)
+            · | Γ1 | (i + 1) × (length(x1 ) + 1) ⊢ insert i x x1 : i × length(l) l List(int)
+                                                                                                 (TCons)
+· | Γ1 | (i + 1) × (length(x1 ) + 1) ⊢ cons(x0 , insert i x x1 ) : i × (length(l) − 1) l List(int)
+
+For the other branch true(x′0 ).cons(x, (cons(x0 , x1 ))) we have:
+                                  
+              · | Γ1 | 0 ⊢ x0 : 0 int                                               
+              · | Γ1 | (i + 1) × (length(x1 ) + 1) ⊢ x1 : (i + 1) × (length(x1 ) + 1) x int
+                                                                                      1            (TCons)
+            · | Γ1 | (i + 1) × (length(x1 ) + 1) ⊢ cons(x0 , x1 ) : (i + 1) × length(l) l int
+                                                                                                  (TCons)
+· | Γ1 | (i + 1) × (length(x1 ) + 1) ⊢ cons(x, (cons(x0 , x1 ))) : (i + 1) × (length(l) − 1) l int
+                                                                                                 (TDrop)
+· | Γ1 | (i + 1) × (length(x1 ) + 1) ⊢ cons(x, (cons(x0 , x1 ))) : i × (length(l) − 1) l List(int)
+
+Combined together we can have:
+                                         ···    ···
+                                                                                                (TDes)
+· | Γ1′ | (i + 1) × (length(x1 ) + 1) ⊢ matd(x < x0 , · · · ) : i × (length(l) − 1) l List(int)
+                                                                                  
+                                                       Dependently-Typed AARA               35
+
+Then on the upper level branch nil(x0 ).cons(x, x0 ) we have:
+                                                                               
+          · | Γ0 , x0 : nil | (i + 1) × length(x0 ) ⊢ x0 : (i + 1) × length(x0 ) x List(int)
+                                                                                  0
+                                                                                                (TCons)
+· | Γ0 , x0 : nil | (i + 1) × length(x0 ) ⊢ cons(x, x0 ) : (i + 1) × (length(l) − 1) l List(int)
+                                                                                               (TDrop)
+     · | Γ0 , x0 : nil | (i + 1) × length(x0 ) ⊢ cons(x, x0 ) : i × (length(l) − 1) l List(int)
+
+Thus we have
+
+                                                 ···      ···
+                                                                                             (TDes)
+         · | Γ0 | (i + 1) × length(y) ⊢ matd(y, · · · ) : i × (length(l) − 1) l List(int)
+                                                                                            (TTickp)
+· | Γ0 | (i + 1) × length(y) + 1 ⊢ tick 1 matd(y, · · · ) : i × (length(l) − 1) l List(int)
+                                                                                           (TRelax)
+   · | Γ0 | (i + 1) × (length(y) + 1) ⊢ tick 1 matd(y, · · · ) : i × length(l) l List(int)
+                                                                                         (TAbs+TPabs)
+                       · | insert : Tins | 0 ⊢ Λx : int. λx. λy. · · · : 0 Tins
+                                                                               (TFix)
+                              · | · | 0 ⊢ f ix insert : Tins . · · · : 0 Tins
+
+Then we can go the sort. Let the following be:
+
+      def
+Tsrt = ∀i : int. (z : List(int) → l : List(int))[ 21 (length(z)2 +(3+2i)×length(z))→i×length(l)]
+      def
+   Γ2 = sort : Tsrt , i : int, z : List(int), z0 , int, z1 : List(int)
+      def 1
+f (z) = (length(z)2 + (5 + 2i) × length(z) + 2i + 2)
+          2
+      def 1
+g(z) = (length(z)2 + (3 + 2i) × length(z))
+          2
+Then the inference process will be
+                                           
+     · | Γ2 | 0 ⊢ sort (i +1) : 0 (z : List(int) → l : List(int))[f (z)−i−1→(i+1)×length(l)]
+     · | Γ2 | f (z1 ) ⊢ z1 : f (z1 ) z List(int)
+                                             1
+                                                                                                    (TApp)
+               · | Γ2 | f (z1 ) ⊢ sort (i + 1) z1 : (i + 1) × (length(l) + 1) l List(int)
+                                                                                                   (TApp)
+              · | Γ2 | f (z1 ) ⊢ insert i z0 sort (i + 1) z1 : i × length(l) l List(int)
+                                                                                                  (TTickp)
+                      · | Γ2 | f (z1 ) + 1 ⊢ tick 1 · · · : i × (length(l) l List(int)
+                                                                                                 (TDes)
+ · | sort : Tsrt , i : int, z : List(int) | g(z) ⊢ matd(z, · · · ) : i × (length(l)) l List(int)
+                                                                                                (TAbs)
+ · | sort : Tsrt , i : int | 0 ⊢ λz. · · · : 0 (z : List(int) → l : List(int))[g(z)→i×length(l)]
+                                                                                               (TPabs)
+                               · | sort : Tsrt , | 0 ⊢ Λi : · · · . int : 0 Tsrt
+                                                                               (TFix)
+                                  · | · | 0 ⊢ f ix sort : Tsrt . · · · : 0 Tsrt
+
+With an instantiation of sort by 0, we can get our sort as (z : List(int) → l :
+List(int))[ 12 (length(z)2 +3×length(z))→0] .
+
+
+A.4     Progress
+
+Lemma 3 (Progress Weakening). If e | p ,→ e′ | q, and p ≤ p′ , then there
+exists q’ such that e | p′ ,→ e′ | q ′
+36       Han Xu and Di Wang
+
+Proof. By direct induction on e | p ,→ e′ | q, the only case we need to care about
+is the tick. But it is again easy to prove by the linearity of addition.
+
+     Then we can prove the progress lemma.
+                                          
+Theorem 7 (Progress). If Ω | · | f ⊢ e : g x T and Ω | · ⊢ f ≤ p, then e is
+a value or exists e’ q, e | p ,→ e′ | q.
+                                                                 
+Proof. By induction on the inductive hypothesis Ω | · | f ⊢ e : g x T .
+
+ – Case TAbs: e is already a value.
+
+ – Case TPAbs: e is already a value.
+                                                   
+ – Case TApp: By induction on Ω | · | f ⊢ e1 e2 : g y T , suppose the induction
+   hypothesis breaks into the following:
+
+      1. H1 : Ω ′ | Γ | f1 ⊢ e1 : f2 z (x : T1 → y : T2 )[f3 →f4 ]
+                                   
+
+      2. H2 : Ω ′ | Γ | f5 ⊢ e2 : f6 w T1
+                                     
+
+      3. H3 : Ω ′ , x : T1 | Γ ⊢ f3 [w 7→ x] ≤ (f2 + f6 )[w 7→ x]
+      4. Constraint1 : Ω = Ω ′ , x : T1
+      5. Constraint2 : Γ = ·
+      6. Constraint3 : f1 + f5 = f
+      7. Constraint4 : (f2 + f6 − f3 )[w 7→ x] + f4 = g
+      8. Constraint5 : T2 = T
+
+     First by applying the inductive hypothesis on H1 , we have either e1 is a
+     value, or for all p1 such that Ω | · ⊢ f1 ≤ p1 , there exists e′1 and q1 such
+     that e1 | p1 ,→ e′1 | q1 .
+
+     If e1 is nnot a value, then since we have Ω | · ⊢ f ≤ p, thus we have
+     Ω | · ⊢ f1 ≤ p. By the reduction rule EAppl, we prove the case.
+
+     Using the same technique we can also prove the case for e1 is a value
+     and e2 is not. Finally is the case e1 and e2 are all values, because e1
+     is of type (x : T1 → y : T2 )[f3 →f4 ] , so it has to be in the form of
+     λx. e : (x : T1 → y : T2 )[f3 →f4 ] . Then by the reduction rule EApp, we prove
+     the case.
+
+ – Case TPapp: Same as TApp.
+
+ – Case TLet: Same as TApp.
+
+ – Case TVar: type context is empty, so it is not well-typed.
+                                                  Dependently-Typed AARA            37
+
+
+      TPair: Same as case TApp1, by induction on Ω | · | f ⊢ (e1 , e2 ) :
+– Case
+    g x T , and discuss the three cases where e1 is not a value, e1 is a value
+  while e2 is not, and both e1 and e2 are both values.
+
+– Case TInt: e is already a value.
+                                                
+– Case TRelax: By induction on Ω | · | f ⊢ e : g x T , suppose the induction
+  hypothesis breaks into the following:
+                             
+   1. H1 : Ω | Γ | f1 ⊢ e : f2 x T
+   2. H2 : Ω | Γ ⊢ f3 ≥ 0
+   3. Constraint1 : Ω = Ω
+   4. Constraint2 : Γ = ·
+   5. Constraint3 : f1 + f3 = f
+   6. Constraint4 : f2 + f3 = g
+
+  By the inductive hypothesis on H1 , we have either e is a value, or for all p1
+  such that Ω | · ⊢ f1 ≤ p1 , there exists e′ and q1 such that e | p1 ,→ e′ | q1 .
+
+  If e is a value, then we prove the case. If e is not a value, then since we have
+  Ω | · ⊢ f ≤ p, thus we have Ω | · ⊢ f1 ≤ p, therefore e | p1 ,→ e′ | q1 thus
+  we prove the case.
+                                                                     
+– Case TProj1 and TProj2 : By induction on Ω | · | f ⊢ π1 e : g x T or
+                        
+  Ω | · | f ⊢ π2 e : g x T , we have the induction hypothesis that either e is
+  a value or not. If e is a not value, then apply the same technique in Case
+  TApp we get the proof. If e is a value, then e has to be in the form of a
+  pair (v1 , v2 ), then by the reduction rule EProj1 and EProj2 we obtain
+  the proof.
+                                                                    
+– Case TTickn and TTickp: By induction on Ω | · | f ⊢ tick q e : g y T ,
+  we get for TTickn, it always get stepped because q < 0. For TTickp, it is
+  guaranteed that Ω | · ⊢ f ≥ q. Thus it can be safely stepped.
+
+– Case TFix: Fix-points can always be reduced without consuming potentials.
+                                                        
+– Case TCons: Ω | · | f ⊢ Ci (e0 , (e1 , ..., emi )) : g x T by induction we obtain
+  the cases where for j ∈ [0, mi ], and for all j ′ ∈ [0, j − 1], ej ′ is a value while
+  ej is not, or the case that forall j ′′ ∈ [0, mi ], ej ′′ is a value. For the former
+  cases, we can apply the same technique in Case TApp and then we get the
+  proof. For the later case, it is already a value.
+
+– Case TDes: By direct induction on the judgement, we have the induction
+  hypothesis that either e0 is a value or not. If e0 is a not value, then apply
+  the same technique in case TApp we get the proof. If e0 is a value, then
+38       Han Xu and Di Wang
+
+     it has to be in the form of Ci (v0 , (v1 , ..., vmi )), then by the reduction rule
+     ECase we obtain the proof.
+
+ – Case TOp: Same as TCons.
+
+ – Case TDrop, TErase and TRename: We directly prove the case.
+
+     Thus we prove the progress.
+
+A.5     Preservation
+Next we can prove the preservation lemma, we first need to prove some auxiliary
+lemmas.
+
+                                                                         
+Lemma 4 (Value Strengthening).                If Ω | Γ | f1   ⊢   v :    f2 x T , then
+                 
+Ω | Γ | 0 ⊢ v : 0 xT .
+                                                   
+Proof. By direct induction on Ω | Γ | f1 ⊢ v : f2 x T we obtain the proof.
+                                                               
+Lemma 5 (Potentials of Values). If Ω | Γ | f1 ⊢ v : f2 x T , then Ω | Γ ⊢
+f2 [x 7→ v] ≤ f1 .
+                                                                            
+Proof. By direct induction on the inductive hypothesis Ω | Γ | f1 ⊢ v : f2 x T ,
+we prove the Rule (TAbs), (TPAbs), and (TInt) cases because here f1 = f2 =
+0. For Rule (TErase), rule (TRelax), rule (TRename) and (TDrop), it is
+trivial. For Rule (TPair) and (TCons), since by induction we have for all the
+subcases that Ω | Γ ⊢ f2′ [x′ 7→ v ′ ] ≤ f1′ . Finally add up these inequations we
+prove the case.
+Lemma 6 (Value Relaxing).      If Ω | Γ ⊢ f and x ∈
+                                                    / Ω ∪ Γ , then we have
+Ω | Γ | f [x 7→ v] ⊢ v : f x T .
+Proof. By direct induction on v, we have the following cases:
+ – Case v is the value don’t have structures to decompose, where v is i,
+   λx. e : (x : T1 → y : T2 )[f1 →f2 ] ,or ΛX : e. T .
+                                                                          
+     We notice that for every value here, we have Ω | Γ | 0 ⊢ v : 0 x T ,
+                                                                          
+     then by TRelax we have Ω | Γ | f [x 7→ v] ⊢ v : f [x 7→ v] x T .
+     Since potential function can not cotain structures for such T type, thus
+     Ω, x : T | Γ ⊢ f [x 7→ v] = f because the actual value of x doesn’t matter
+     here. Then by the rule TDrop we prove the case.
+
+ – Case (v1 , v2 ) or Ci (v0 , (v1 , ..., vmi )). They are technically the same, we go
+   with the proof for (v1 , v2 ). Notice that for the final function f2 [x1 7→ π1 x] +
+   f4 [x2 7→ π2 x] in the type judgement Ω | Γ | f1 + f3 ⊢ (e1 , e2 ) : f2 [x1 7→
+   π1 x] + f4 [x2 7→ π2 x] x T1 × T2 , we can always separate the variable π1 X from
+   π2 X, thus by induction we prove the case.
+                                                      Dependently-Typed AARA           39
+
+Lemma
+      7 (Value Substitution on        one variable). If Ω | Γ1 , x : T0 , Γ2 | f1 ⊢
+e : f2 y T1 , and Ω | Γ1 | 0 ⊢ v : 0 T0 , then Ω[x 7→ v] | Γ1 , Γ2 [x 7→ v] | f1 [x 7→
+                             
+v] ⊢ e[x 7→ v] : (f2 [x 7→ v]) y T1 [x 7→ v].
+                                                                
+Proof. By direct induction on Ω1 | Γ1 , x : T0 , Γ2 | f1 ⊢ e : f2 y T1 , we have the
+following Cases:
+ – Case TPAbs, TAbs, and TDes: Since all newly introduced variables are
+   appended to the tail of Γ2 , Thus we can apply the induction hypothesis and
+   obtain the proof (Also note that the type annotation changed accordingly).
+
+ – Case TApp, TPair, TRename, TErase, TProj1, TProj2, TTickn,
+   TTickp, TOp, TLet, TPApp, and TCons. Since the substitution keeps
+   the equality and linear order by definition, thus we prove the case.
+
+ – Case TRelax, the only minor case we need to care is that the local binder x
+   is exactly the x we are substituting. But by lemma 6 we can prove the case.
+ – Case TInt: We directly obtain the proof.
+
+ – Case TVar: by lemma 4 we prove the case.
+
+
+Lemma      8 (Potential instantiation on    one variable). If Ω | · | f1 ⊢ e :
+  f2 x T , y : T ′ ∈ Ω and Ω | · | 0 ⊢ v : 0 x T , then Ω[y 7→ v] | · | f1 [y 7→ v] ⊢
+    
+                       
+ e[y 7→ v] : f2 [y 7→ v] x T [y 7→ v].
+                                                                                
+ Proof. First we add the y : T to the context we get Ω | y : T | f1 ⊢ e : f2 x T .
+ This is safe for that y shares the same type in both potential context and type
+ context. Then by lemma 7 we prove the case.
+
+   Then we can go to the preservation.
+Theorem 8 (Preservation). If Ω | · | f ⊢ e : g x T and e | q ,→ e′ | q ′ , then
+                                                      
+
+there exists f ′ y v, such that Ω[y 7→ v] | · | f ′ ⊢ e : g[y 7→ v] x T [y 7→ v], and
+                                                                  
+
+we have that Ω[y 7→ v] | · ⊢ (q − f )[y 7→ v] ≤ q ′ − f ′ .
+                                                  
+Proof. By direct induction on Ω | · | f ⊢ e : g x T , then we have
+ – Case TAbs, TInt, TPAbs, TFix: e is already a value, thus it can’t be
+   further reduced, so e | q ,→ e′ | q ′ causes a contradiction.
+                                                                    
+ – Case TApp: By induction on Ω | · | f ⊢ e1 e2 :                   g y T , we suppose the
+   induction hypothesis breaks
+                            into the following:
+     1. H1 : Ω ′ | · | f1 ⊢ e1 : f2 z (x : T1 → y : T )[f3 →f4 ]
+     2. H2 : Ω ′ | · | f5 ⊢ e2 : f6 w T1
+                                  
+
+     3. H3 : Ω ′ , x : T1 | Γ ⊢ f3 [w 7→ x] ≤ (f2 + f6 )[w 7→ x]
+     4. Constraint1 : Ω = Ω ′ , x : T1
+     5. Constraint2 : f1 + f5 = f
+40       Han Xu and Di Wang
+
+      6. Constraint3 : (f2 + f6 − f3 )[w 7→ x] + f4 = g
+     We first get either e1 is a value, or e1 is not a value. If e1 is not a value,
+     then the reduction of e1 e2 must take form of e1 e2 | q ,→ e′1 e2 | q ′ , which
+     means e1 | q ,→ e′1 | q ′ . Then by the induction hypothesis on H1 , we have
+     that there exists f1′ , y ′ andv such that:
+      1. Ω ′ [y ′ 7→ v] | · | f1′ ⊢ e′1 : f2 [y ′ 7→ v] z ((x : T1 → y : T )[f3 →f4 ] )[y ′ 7→ v]
+                                              
+
+      2. Ω ′ [y ′ 7→ v] | · ⊢ (q − f1 )[y ′ 7→ v] ≤ q ′ − f1′
+     Then applying 8 on H2 we get
+      1. Ω ′ [y ′ 7→ v] | · | f5 [y ′ 7→ v] ⊢ e2 [y ′ 7→ v] : f6 [y ′ 7→ v] w T1 [y ′ 7→ v]
+                                                                          
+
+     Thus we take f1′ + f5 [y ′ 7→ v] as the existential f ′ ,then we have
+      1. Ω[y ′ 7→ v] | · | f1′ + f5 [y ′ 7→ v] ⊢ e′1 e2 : f [y ′ 7→ v] y T [y ′ 7→ v]
+                                                 
+
+      2. Ω ′ [y ′ 7→ v] | · ⊢ (q − f1 )[y ′ 7→ v] − f5 [y ′ 7→ v] ≤ q ′ − f1′ − f5 [y ′ 7→ v]
+     Notice that Ω = Ω ′ , x : T1 , thus the inequality (2) still holds after we add x
+     to the Ω ′ . Thus we prove the case where e1 is not a value. Similarly, we can
+     prove the case where e1 is a value and e2 is not a value by the same proof
+     strategy.
+
+     If e1 and e2 are both values, then the reduction will be e1 e2 | q ,→ e′ | q
+     where e′ is the application result of e1 on e2 by rule EApp. We first apply
+     the lemma 4 to H1 and   H2 and get:
+      1. Ω ′ | · | 0 ⊢ e1 : 0 z (x : T1 → y : T )[f3 →f4 ]
+                          
+
+      2. Ω ′ | · | 0 ⊢ e2 : 0 w T1
+                             
+
+     Then apply the substitution lemma 7 to (1) and (2), we get the application
+     result will have:
+      1. Ω ′ [x 7→ e2 ] | · | f3 [x 7→ e2 ] ⊢ e′ : (f4 [x 7→ e2 ]) y T [x 7→ e2 ]
+                                                 
+
+     Next we find e2 is a value, thus the local binder w here will not appear
+     in type context. Therefore, f2 and f3 will contain no free occurrence of w,
+     otherwise it is not well-typed. Then we can rewrite the H3 to:
+      1. Ω ′ [x 7→ e2 ] | · ⊢ (f2 + (f6 [w 7→ x]) − f3 )[x 7→ e2 ] ≥ 0
+     We can now use TRelax to add both sides of typing on e′ by (f2 + (f6 [w 7→
+     x]) − f3 )[x 7→ e2 ].
+      1. Ω ′ [x 7→ e2 ] | · | (f2 + (f6 [w 7→ x]))[x 7→ e2 ] ⊢ e′ : g[x 7→ e2 ] y T [x 7→ e2 ]
+                                                            
+
+     We then apply the lemma 5 to H1 and H2 to get:
+      1. Ω ′ | · ⊢ f2 [z 7→ e1 ] ≤ f1
+      2. Ω ′ | · ⊢ f6 [w 7→ e2 ] ≤ f5
+     Since z binds on an arrow type, while potential functions do not proceed
+     over arrow type, thus we can rewrite the constraint as:
+      1. Ω ′ [x 7→ e2 ] | · ⊢ f2 [x 7→ e2 ] ≤ f1 [x 7→ e2 ]
+      2. Ω ′ [x 7→ e2 ] | · ⊢ f6 [w 7→ x][x 7→ e2 ] ≤ f5 [x 7→ e2 ]
+     Then by Constraint2 we have:
+      1. Ω ′ [x 7→ e2 ] | · ⊢ (f2 + (f6 [w 7→ x]))[x 7→ e2 ] ≤ f [x 7→ e2 ]
+     Therefore we can use a TRelax rule to add both sides of e′ typing by
+     (f − ((f2 + (f6 [w 7→ x])))[x 7→ e2 ]), and then followed by a TDrop rule that
+     drops the right side by (f − ((f2 + (f6 [w 7→x])))[x 7→ e2 ]) then we got:
+      1. Ω ′ [x 7→ e2 ] | · | f [x 7→ e2 ] ⊢ e′ : g[x 7→ e2 ] y T [x 7→ e2 ]
+                                                   Dependently-Typed AARA             41
+
+  Notice that Ω[x 7→ e2 ] = (Ω ′ , x : T1 )[x 7→ e2 ] = Ω ′ [x 7→ e2 ], thus we prove
+  the case since Ω[x 7→ e2 ] | · ⊢ (q − f )[x 7→ e2 ] = q − f [x 7→ e2 ] as the
+  evaluation process is e1 e2 | q ,→ e′ | q.
+
+– Case TPApp: Same as TApp but simpler, we can directly get the proof by
+  applying the theorem 7.
+
+– Case TLet: Same as TApp.
+
+– Case TVar: it is not well-typed since type context is empty.
+
+– Case TPair: By induction we can handle the case where e1 is not a value
+  or e1 is a value while e2 is not just as the case TApp. As for the case where
+  e1 and e2 are both values, then it is a value it slfe.
+
+– Case TFix: By induction
+                                it is easy to show if Ω | Γ, x : T | f1 ⊢ e[x 7→
+  f ix x : T. e] : f2 y T and x ∈   / typefv(e) ∪ fv(T ), then Ω, x : T | Γ | f1 ⊢
+                                                                            
+  e[x 7→ f ix x : T. e] : f2 y T . By premise we have Ω | Γ, x : T | 0 ⊢ e : 0 y T .
+                                                   
+  Thus Ω, x : T | Γ | 0 ⊢ e[x 7→ f ix x : T. e] : 0 y T , then by rule TErase we
+  prove the case.
+                                                
+– Case TRelax: By induction on Ω | · | f ⊢ e : g x T , suppose the induction
+  hypothesis breaks into the following:
+                             
+   1. H1 : Ω | Γ | f1 ⊢ e : f2 x T
+   2. H2 : Ω | Γ ⊢ f3
+   3. Constraint1 : Ω = Ω
+   4. Constraint2 : Γ = ·
+   5. Constraint3 : f1 + f3 = f
+   6. Constraint4 : f2 + f3 = g
+
+  If e is a value, then it can not further step. If e is not a value,
+  then by the inductive hypothesis on H1 , for e | q ,→ e′ | q ′ ,
+  we have that Ω[y 7→ v] | · | f1′ ⊢ e′ :                   f2 [y 7→ v] x T and
+  Ω[y 7→ v] |· ⊢ q −f1 [y 7→ v] ≤ q ′ −f
+                                        1
+                                          ′
+                                            . Thus we have Ω[y  7→ v] | · | f1′ +f3 [y 7→
+        ′
+  v] ⊢ e : f2 [y 7→ v] + f3 [y 7→ v] x T [y 7→ v] by TRelax and lemma 8, and
+  that Ω[y 7→ v] | · ⊢ q − f1 [y 7→ v] − f3 [y 7→ v] ≤ q ′ − f1′ − f3 [y 7→ v]. Thus
+  we prove the case.
+                                                                             
+– Case TProj1 and TProj2: By induction on Ω | · | f ⊢ π1 e : g y T
+                          
+  or Ω | · | f ⊢ π2 e : g y T , we have the induction hypothesis that either
+  e is a value or not. If e is a not value, then apply the same technique
+  in case TApp we get the proof. If e is a value, then e has to be in
+  the form of a pair (v1 , v2 ), for the case TProj1 . We may     get the rule
+  Ω | · | f1 + f3 ⊢ (e1 , e2 ) : f2 [x1 7→ π1 y] + f4 [x2 7→ π2 y] y T1 × T2 from
+42       Han Xu and Di Wang
+
+     TRelax, TDrop, TErase, TRename, TPair.
+
+     Rule TDrop, TErase, TRename has no effect on our proof since they
+     don’t change the input potenital f . For rule TRelax, we can always
+     combine it with the previous inference rule. If the rule before TRelax is
+     TRelax, then we can combine this two into one TRelax. If the rule before
+     TRelax is TPair, then we can lift the relaxation to its first projection.
+     Thus we only need to consider the case for TPair.
+
+     Suppose it is typed as followed with Ω, y : T1 × T2 | · ⊢ f5 [x1 7→ π1 y] ≤
+     f2 [x1 7→ π1 y] + f4 [x2 7→ π2 y]:
+                                                                      
+                   Ω | · | f1 ⊢ v1 : f2 x T1        Ω | · | f3 ⊢ v2 : f4 x T2
+                                             1
+                                                                           2          (TPair)
+            Ω | · | f1 + f3 ⊢ (e1 , e2 ) : f2 [x1 7→ π1 y] + f4 [x2 7→ π2 y] y T1 × T2
+                                                                                     (TProj1)
+                              Ω | · | f1 + f3 ⊢ π1 (v1 , v2 ) : f5 T1
+
+     Notice that Ω, x1 : T1 | · ⊢ (f5 [x1 7→ π1 y])[y 7→ (x1 , v2 )] ≤ (f2 [x1 7→
+     π1 y]+f4 [x2 7→ π2 y])[y 7→ (x1 , v2 )], thus Ω, x1 : T1 | · ⊢ f5 ≤ f2 +f4 [x2 7→ v2 ].
+
+     By lemma 5 we have Ω | · ⊢ f4 [x2 7→ v2 ] ≤ f3 . Thus by the TRelax
+     we have Ω | Γ | f1 + f3 ⊢ v1 : f2 + f4 [x2 7→ v2 ] x1 T1 . Then by TDrop
+     we obtain the proof for the case TProj1 . Similar we can prove the case TProj2 .
+                                                                         
+ – Case TTickn and TTickp: By induction on Ω | · | f ⊢ tick q e : g x T we
+   can easily get that Ω | · | f ′ ⊢ tick q e : g x T and Ω | · ⊢ q − f = q ′ − f ′ .
+                                                 
+
+   Take y as a fresh variable we prove the case.
+                                                                  −−−−−−−→
+ – Case TCons: Ω | · | f ⊢ Ci (e0 , (e1 , ..., emi )) : g y ind(C, (T, m)) by
+   induction we obtain the cases where for j ∈ [0, mi ], and for all j ′ ∈ [0, j − 1],
+   ej ′ is a value while ej is not, or the case that forall j ′′ ∈ [0, mi ], ej ′′ is a
+   value. For the former cases, we can apply the same technique in case TApp
+   and then we get the proof. For the later case, it cannot be further reduced.
+
+ – Case TOp: Same as TCons.
+
+ – Case TDes: By direct induction on the judgement, we have the induction
+   hypothesis that either e0 is a value or not. If e0 is a not value, then apply
+   the same technique in Case TApp we get the proof. If e0 is a value, then it
+   has to be in the form of Ci (v0 , (v1 , ..., vmi )), then by apply the substitution
+   lemma 7 in the premise for multiple times get the proof.
+
+ – Case TRename, TDrop, TErase: We directly prove the case.
+                                             
+Theorem 9 (Soundness). If Ω | Γ | f1 ⊢a e : f2 x T , then Ω | Γ | f1 ⊢ e :
+ 
+ f2 x T .
+                                                     Dependently-Typed AARA             43
+                                                 
+Proof. By direct induction of Ω | Γ | f1 ⊢a e : f2 x T , The only difference is
+in Aproj1, Aproj2, ATickn, AAppn, ACons, ADes. All of them can be
+achieved by adding the TRelax and TDrop, thus we prove the case.
+                                                          
+Theorem 10 (Determinisism). If Ω | Γ | f1 ⊢a e : f2 x T , Ω | Γ | f3 ⊢a e :
+ 
+ f4 x T , then Ω | Γ ⊢ f1 = f3 , and Ω, x : T | Γ ⊢ f2 = f4 .
+                                                                                  
+Proof. It is easy to prove for all Ω, Γ, f1 , e, f2 , T, x, if Ω | Γ | f1 ⊢a e : f2 x T and
+                                                
+y∈ / Ω ∪ Γ , then Ω, y : T1 | Γ | f1 ⊢a e : f2 x T . Notice that for fixed Ω, Γ, e, x,
+we can only get it from either TErase, TRename or another concrete rule. It is
+easy to show that TErase commutes with all other rule, and TRename has no
+effect on all of the subsequent typing judgement Ω, Γ, f1 , while f2 is equivalent
+up to variable renaming. Since Ω, Γ, f1 , e, T, x are all fixed, thus f3 = f4 .
+
+
+A.6    Full Algorithm
+
+The full rules for algorithm shows here:
+
+
+A.7    Embedding
+
+We choose the AARA variant presented in [21], which serves as a comprehen-
+sive summary of two decades of development in automatic amortized resource
+analysis.
+    The syntax is given as follows:
+
+                  e ::= x
+                        | ⟨⟩
+                        | let x = e1 in e2
+                        | ⟨e1 , e2 ⟩
+                        | letp ⟨x1 , x2 ⟩ = e1 in e2
+                        | left(e) | right(e)
+                        | case e{ left(x1 ) 7→ e1 | right(x2 ) 7→ e2 }
+                        | nil | cons(x1 , x2 )
+                        | case x{ nil 7→ e0 | cons(x1 , x2 ) 7→ e1 }
+                        | x1 (x2 )
+                        | fun f x = e
+                        | tick q
+                        | share x as x1 , x2 in e
+
+    In AARA, both construction and deconstruction operations incur explicit
+resource costs, such as cLet1 or capp . All such costs can be uniformly encoded
+using the cost construct tick c e.
+44        Han Xu and Di Wang
+
+    Notably, the report [21] does not include typing rules for the pair construc-
+tor ⟨e1 , e2 ⟩ or the destructor letp ⟨x1 , x2 ⟩ = e1 in e2 . However, pairs can be
+straightforwardly encoded in AARA using the cons constructor. Concretely,
+
+⟨e1 , e2 ⟩ ≡ let x1 = e1 in let x2 = e2 in let x3 = cons(x2 , nil) in cons(x1 , x3 ).
+
+Similarly,
+
+letp ⟨x1 , x2 ⟩ = e1 in e2 ≡ let x = e1 in case x{nil 7→ · · · (unused branch) | cons(x1 , x2 ) 7→ e2 }.
+
+Therefore, we omit further discussion of pair translation in what follows.
+   We use the following encodings of standard types:
+
+                          Unit = ind({}),
+                       List(T ) = ind({nil(Unit, 0), cons(T, 1)}),
+                       T1 + T2 = ind({left(T1 , 0), right(T2 , 0)}).
+
+      Our translation function h is defined as follows:
+
+                                           h(x) = tick cvar x
+                                          h(⟨⟩) = tick cUnit Unit
+                            h(let x = e1 in e2 ) = tick cLet3 let x = tick cLet1 h(e1 ) in tick cLet2 h(e2 )
+                                  h(left(e)) = tick cleft left(h(e))
+                                h(right(e)) = tick cright right(h(e))
+h(case x{left(x1 ) 7→ e1 | right(x2 ) 7→ e2 }) = matd x, {left(x1 ).tick cCaseLeft h(e1 ),
+                                                 right(x2 ).tick cCaseRight h(e2 )}
+                                          h(nil) = tick cnil Nil()
+                              h(cons(x1 , x2 )) = tick ccons Cons(x1 , x2 )
+     h(case x{nil 7→ e0 | cons(x1 , x2 ) 7→ e1 }) = matd x, {nil.tick cCaseNil h(e0 ), 
+                                                    cons(x1 , x2 ).tick cCaseCons h(e1 )}
+                                       h(x1 x2 ) = tick capp x1 x2
+                               h(fun f x = e) = tick cfun (fix f.λx. h(e))
+                                    h(tick q ) = tick q Unit
+                      h(share x as x1 , x2 in e) = h(e[x1 7→ x, x2 7→ x])
+
+    Most of the translation are straightforwards to show as the direction transla-
+tion, except for the share x as x1 , x2 in e. Since in our type system, the type
+no longer carries potentials, thus we don’t need to split the type.
+    Now we do some definitions that will be used in our proof.
+
+Definition 1 (Potentials and Types). We first define the potentials Φx (A)
+of a type A so that it returns the potential function of a program variable x of
+                                                    Dependently-Typed AARA        45
+
+the type A.
+
+ Φx (1)         = U nit
+      p
+ Φx (L (A))     = f ix f matd(x, {nil(x).0, cons(x1 , x2 ).(Φx1 (x1 ) + p + f x2 )}
+ Φx (Ap + B r ) = f ix f matd(x, {lef t(x).(Φx (A) + p), right(x).(Φx (B) + r)}
+ Φx (A × B) = Φx (A)[x 7→ π1 x] + Φx (B)[x 7→ π2 x]
+        p/q
+ Φx (A −−→ B) = 0
+
+   We also define types T ype(·) of a AARA types as follows:
+
+      T ype(1)        = U nit
+      T ype(Lp (A))   = List(T ype(A))
+              p     r
+      T ype(A + B ) = T ype(A) + T ype(B)
+      T ype(A × B) = T ype(A) × T ype(B)
+                p/q
+      T ype(A −−→ B) = (x : T ype(A) → y : T ype(B))[p+Φx (A)→q+Φy (B)]
+
+Thus the potential function of a context Γ in AARA system is defined as follows:
+
+                            Φ(x, A : Γ ) = Φx (A) + Φ(Γ )
+                            Φ(·)         =0
+
+We can also define the type context translation as follows:
+
+                      P ure(x, A : Γ ) = x, T ype(A) : P ure(Γ )
+                      Φ(·)             =·
+
+    Next, we prove the embedding. Before presenting the main proof, we first
+establish two useful lemmas.
+
+Definition 2 (Context Substitution). For an AARA typing context Γ , we
+define context substitution [x 7→ y](Γ ) as follows:
+
+ – If Γ = Γ1 , x : A1 , Γ2 , y : A2 , Γ3 and A3 . (A1 , A2 ), then
+
+                            [x 7→ y](Γ ) = Γ1 , Γ2 , y : A3 , Γ3 .
+
+ – If Γ = Γ1 , y : A1 , Γ2 , x : A2 , Γ3 and A3 . (A1 , A2 ), then
+
+                            [x 7→ y](Γ ) = Γ1 , y : A3 , Γ2 , Γ3 .
+
+ – If Γ = Γ1 , x : A1 , Γ2 and y ∈
+                                 / V ar(Γ ), then
+
+                              [x 7→ y](Γ ) = Γ1 , y : A1 , Γ2 .
+
+ – If x ∈
+        / V ar(Γ ), then
+                                     [x 7→ y](Γ ) = Γ.
+46      Han Xu and Di Wang
+
+ – Otherwise, [x 7→ y](Γ ) is undefined.
+    Note that for any A1 and A2 such that T ype(A1 ) = T ype(A2 ), a type A3
+satisfying A3 . (A1 , A2 ) always exists.
+   We now state a lemma that holds in the AARA system and a lemma that
+holds in λna
+          amor that will be used in the embedding proof.
+                                                       p
+Theorem 11 (AARA Substitution). If Γ q e : A, then for all variables
+x and y, if either (i) both x and y appear in Γ with x : A1 and y : A2 and
+T ype(A1 ) = T ype(A2 ), or (ii) at most one of x and y appears in Γ , then
+                                        p
+                           ([x 7→ y]Γ ) q ([x 7→ y]e) : A.
+
+Proof. The proof proceeds by direct induction on the AARA typing derivation
+and is straightforward.
+                                                   
+Theorem 12 (Weakening). If Γ | · | f1 ⊢ e : f2 x A and y is a fresh variable
+with respect to Γ , then
+                                                  
+                         Γ, y : B | · | f1 ⊢ e : f2 x A.
+
+Proof. The proof proceeds by direct induction on the typing derivation of λna
+                                                                           amor
+and is straightforward.
+     We now proceed to the main embedding proof.
+                                                   p
+Theorem 13 (AARA embedding). For Γ q e : A, there exists a potential
+function Φ′x (A) such that P ure(Γ ) | · ⊢ q + Φx (A) ≤ Φ′x (A) and
+
+               P ure(Γ ) | · | Φ(Γ ) + p ⊢ h(e) : Φ′x (A) x T ype(A).
+                                                        
+
+                                                                                  p
+Proof. We prove the theorem by induction on the AARA typing derivation Γ q
+e : A.
+
+ – Case L:Var. The AARA typing rule is:
+                                     (L:Var)
+                                     q ≥ q ′ + cV ar
+                                            q
+                                     x : A q′ x : A
+
+     By translation, we must show that there exists Φ′x (A) such that x :
+     T ype(A) | · ⊢ q + Φx (A) ≤ Φ′x (A) and
+
+            x : T ype(A) | · | Φx (A) + q ⊢ tick cV ar x : Φ′x (A) x T ype(A).
+                                                                 
+
+     Using rules TTick, TVar, and TRelax, we derive:
+                                                                      
+      x : T ype(A) | · | Φx (A) + q ⊢ tick cV ar x : Φx (A) + q − cV ar x T ype(A).
+
+     Taking Φ′x (A) = Φx (A) + q − cV ar completes this case.
+                                                  Dependently-Typed AARA           47
+
+– Case L:Unit, L:Let, L:Left, L:Right, L:MatchSum, L:Nil, L:Cons,
+  L:MatchList. These cases follow analogously to Case L:Var.
+– Case L:App.
+                      (L:App)
+                      q ≥ p + cApp         q − q ′ ≥ p − p′ + cApp
+                                p/p′               q
+                        x1 : A −−−→ B, x2 : A q′ x1 x2 : B
+
+  By translation, we must show
+
+  x1 : (x : T ype(A) → y : T ype(B))[p+Φx (A)→q+Φy (B)] , x2 : T ype(A) | · | q + Φx2 (A) ⊢
+  tick capp (x1 x2 ) : [q ′ + Φy (B)]y T ype(B).
+
+  By rule TApp, we obtain
+
+  x1 : (x : T ype(A) → y : T ype(B))[p+Φx (A)→q+Φ
+                                                  y (B)]
+                                                          , x2 : T ype(A) | · | q + Φx2 (A) ⊢
+  tick capp (x1 x2 ) : q − p − cApp + Φy (B) y T ype(B).
+
+  Since q ≥ p + cApp , this judgment is well-typed. Moreover, from q − q ′ ≥
+  p − p′ + cApp , taking Φ′y (B) = q − p − cApp + Φy (B) completes the proof of
+  this case.
+– Case L:fun.
+        (L:fun)
+                                    p/p′               p
+        Γ . (Γ, Γ )      Γ, f : A −−−→ B, x : A p′ e : B         q ≥ q ′ + cf un
+                                    q
+                                Γ q′ fun f x = e : B
+
+  Since Γ . (Γ, Γ ), we have Φ(Γ ) = 0. By translation, it suffices to show
+
+  P ure(Γ ), f : (x : T ype(A) → y : T ype(B))[p+Φx (A)→q+Φy (B)] , x : T ype(A) | · | q + Φx2 (A) ⊢
+  tick cf un (f ix f.λx.h(e)) : [q ′ + Φy (B)]y T ype(B).
+
+  By the induction hypothesis, there exists Φ′y (B) such that
+
+                             p/p′
+             P ure(Γ, f : A −−−→ B, x : A) | · ⊢ p′ + Φy (B) ≤ Φ′y (B)
+
+  and
+                      p/p′
+      P ure(Γ, f : A −−−→ B, x : A) | · | p + Φx (A) ⊢ e : Φ′y (B) y T ype(B).
+                                                                 
+
+
+  Consequently,
+
+  P ure(Γ ), f : (x : T ype(A) → y : T ype(B))
+                                               [p+Φx (A)→q+Φy (B)] , x : T ype(A) | · | cf un + Φx2 (A) ⊢
+  tick cf un (f ix f.λx.h(e)) : Φy (B) y T ype(B).
+
+  Applying rule TRelax yields the desired judgment.
+48         Han Xu and Di Wang
+
+ – Case L:Relax.
+                       (L:Relax)
+                           p
+                        Γ p′ e : A        q≥p          q − q ′ ≤ p − p′
+                                             q
+                                          Γ q′ e : A
+
+     By induction, there exists Φ′x (A) such that
+
+                          P ure(Γ ) | · ⊢ p′ + Φx (A) ≤ Φ′x (A)
+
+     and
+                  P ure(Γ ) | · | Φ(Γ ) + p ⊢ h(e) : Φ′x (A) x T ype(A).
+                                                           
+
+     Let Φ′′x (A) = Φ′x (A) + q − p. Applying rule TRelax yields
+
+                      P ure(Γ ) | · ⊢ q − p + p′ + Φx (A) ≤ Φ′′x (A)
+
+     and
+                  P ure(Γ ) | · | Φ(Γ ) + q ⊢ h(e) : Φ′′x (A) x T ype(A).
+                                                            
+
+   This completes the case.
+ – Case L:Weak. This case follows directly from Theorem 12, and then reduces
+   to Case L:Relax.
+ – Case L:share.
+                     (L:share)
+                                                                  q
+                     A . (A1 , A2 )       Γ, x1 : A1 , x2 : A2 q′ e : B
+                                                 q
+                                      Γ, x : A q′ e : B
+
+     By Theorem 11, we have
+                                      q
+                           Γ, x : A q′ [x1 7→ x, x2 7→ x]e : B.
+
+     By induction (note that Γ, x : A contains strictly fewer variables than Γ, x1 :
+     A1 , x2 : A2 ), there exists Φ′x (A) such that
+
+                          P ure(Γ ) | · ⊢ q ′ + Φx (A) ≤ Φ′x (A)
+
+     and
+                  P ure(Γ ) | · | Φ(Γ ) + q ⊢ h(e) : Φ′x (A) x T ype(A).
+                                                           
+
+     This corresponds exactly to the translation
+
+                  h(share x as x1 , x2 in e) = h(e[x1 7→ x, x2 7→ x]),
+
+     and therefore the case is proved.
+                                                  Dependently-Typed AARA           49
+
+A.8    Untypability of AARA
+
+In this section, we formally show that AARA is unable to type the map-append
+example as well as the append example introduced earlier.
+    To this end, it suffices to show that the term append e1 e2 is not typable in
+AARA, and that the intermediate closure append e1 already leads to a problem-
+atic typing. In AARA, the closure append e1 must have a type of the form
+                                        p3 /q3
+                           Listp2 (int) −−−→ Listq2 (int),
+
+and therefore the only admissible typing judgment for append e1 is
+                    p1                           p3 /q3
+                  · q1 append e1 : Listp2 (int) −−−→ Listq2 (int).
+
+    Consequently, for the application append e1 e2 , the function consumes p2 ·
+length(e2 ) units of resource and produces q2 · length(e1 + e2 ) units of resource.
+Since p1 , q1 , p2 , q2 , p3 , and q3 are all constants that do not depend on e1 , we
+may choose e1 such that
+                                                 p3 + p 1
+                                   length(e1 ) >          .
+                                                    q2
+Next, let e2 be the empty list nil. In this case, the output potential q2 ·length(e1 +
+nil) = q2 · length(e1 ) is strictly greater than the total input potential available.
+    This contradicts the soundness of AARA, which guarantees that all typable
+terms can be evaluated safely without exceeding available resources. Hence, the
+term append e1 e2 cannot be typable in AARA.
+    Therefore, append e1 e2 —and consequently higher-order examples such as
+map-append —are not typable in AARA.
+50        Han Xu and Di Wang
+
+
+         (AProj1)
+                       y, z ∈/ dom(Ω)∪ dom(Γ
+                                               )                     (AVar)
+                     Ω | Γ | f1 ⊢a e : f2 x T1 × T2                        x:T ∈Γ
+                                                                                       
+          Ω | Γ | f1 ⊢a π1 e : minz:T2 (f2 [x 7→ (y, z)]) y T1         Ω | Γ | 0 ⊢a x : 0 x T
+
+     (AProj2)
+                 y, z ∈/ dom(Ω)∪ dom(Γ   )
+                                   
+               Ω | Γ | f1 ⊢a e : f2 x T1 × T2                     (AInt)
+                                                                                
+     Ω | Γ | f1 ⊢ π2 e : miny:T1 (f2 [x 7→ (y, z)]) z T2          Ω | Γ | 0 ⊢a i : 0 x int
+
+(AErase)
+                                x : T′ ∈ Ω
+                      
+   Ω | Γ | f1 ⊢a e : f2 y T                                (ATickp)
+                                                                               
+x∈/ fv(Ω) ∪ fv(Γ ) ∪ fv(f1 ) ∪ fv(f2 ) ∪ fv(T )             Ω | Γ | f1 ⊢a e : f2 x T     p≥0
+                                                                                       
+          Ω\x | Γ | f1 ⊢a e : f2 y T                       Ω | Γ | f1 + p ⊢a tick p e : f2 x T
+
+              (ATickn)
+                                                    
+                                 Ω | Γ | f1 ⊢a e : f2 x T
+                                            p<0
+                                                                      
+               Ω | Γ | max(f1 + p, 0) ⊢a tick p e : f2 − min(f1 + p, 0) x T
+
+     (ARename)                                (AOp)
+         x, y ∈
+              / dom(Ω) ∪ dom(Γ                          y∈ / dom(Ω) ∪ dom(Γ ) 
+                             )
+         Ω | Γ | f1 ⊢a e : f2 x T             ∀j ∈ [1, mi ], Ω | Γ | f1j ⊢a ej : f2j x int
+                                                                                             j
+                                                      mi                       mi
+                                 
+     Ω | Γ | f1 ⊢a e : f2 [x 7→ y] y T
+                                                            f1j ⊢a opi (−
+                                                                        →
+                                                      X                       X         
+                                              Ω|Γ |                     e):           f2j y int
+                                                      j=1                       j=1
+
+
+     (AFix)                                     (APabs)
+          z∈ / dom(Ω) ∪ dom(Γ   )                      z∈/ dom(Ω) ∪ dom(Γ     )
+       Ω | Γ, x : T | 0 ⊢a e : f y T                 Ω | Γ, x : T1 | 0 ⊢a e : f y T2
+                                                                          
+     Ω | Γ | 0 ⊢a f ix x : T. e : 0 z T         Ω | Γ | 0 ⊢a Λx : T1 . e : 0 z ∀x : T1 . T2
+
+                    (APapp)
+                                                  
+                               Ω | Γ | f1 ⊢a e : f2 y ∀x : T1 . T2
+                                         
+                    Ω | Γ | 0 ⊢a pv : 0 z T1       w∈/ dom(Ω) ∪ dom(Γ )
+                                                   
+                             Ω | Γ | f1 ⊢a e pv : f2 w T2 [x 7→ pv]
+
+           (APair)
+                                                       
+                                  Ω | Γ | f1 ⊢a e1 : f2 x T1
+                                                          1
+                    Ω | Γ | f3 ⊢a e2 : f4 x T2       x∈ / dom(Ω) ∪ dom(Γ )
+                                            2                              
+           Ω | Γ | f1 + f3 ⊢a (e1 , e2 ) : f2 [x2 7→ π2 x] + f4 [x1 7→ π1 x] x T1 × T2
+
+           (AAbs)
+                                            
+                Ω | Γ, x : T1 | f3 ⊢a e : f4 y T2        z∈/ dom(Ω) ∪ dom(Γ )
+           Ω | Γ, x : T1 ⊢ f3 ≤ f1        Ω, y : T2 | Γ, x : T1 ⊢ f2 + f3 ≤ f4 + f1
+                                               
+                   Ω | Γ | 0 ⊢a λx : T1 . e : 0 z ((x : T1 → y : T2 )[f1 →f2 ] )
+
+
+                            Fig. 5: Algorithmic Typing Rules
+                                                            Dependently-Typed AARA                   51
+
+
+
+
+     (AAppp)
+                                          
+                    Ω | Γ | f1 ⊢a e1 : f2 z ((x : T1 → y : T2 )[f3 →f4 ] )
+     Ω | Γ | f5 ⊢a e2 : f6 w T1         Ω, x : T1 | Γ ⊢ f3 [w 7→ x] ≤ (f2 + f6 )[w 7→ x]
+                                                                            
+           Ω, x : T1 | Γ | f1 + f5 ⊢a e1 e2 : (f2 + f6 − f3 )[w 7→ x] + f4 y T2
+
+    (AAppn)
+                                                                               
+    Ω | Γ | f1 ⊢a e1 : f2 z ((x : T1 → y : T2 )[f3 →f4 ] )   Ω | Γ | f5 ⊢a e2 : f6 w T1
+     Ω, x : T1 | Γ ⊢ f3 [w 7→ x] > (f2 + f6 )[w 7→ x]      if w ∈/ dom(Ω) ∪ dom(Γ ),
+          then f = minx:T1 ((f3 − f2 − f6 )[w 7→ x])        else f = f3 − f2 − f6
+                                                                                
+      Ω, x : T1 | Γ | f + f1 + f5 ⊢a e1 e2 : (f + f2 + f6 − f3 )[w 7→ x] + f4 y T2
+
+             (ALet)
+                                                        
+                                  Ω | Γ | f1 ⊢a e1 : f2 z T1
+              Ω | Γ, x : T1 | f3 ⊢a e2 : f4 y T2        Ω | Γ, x : T1 ⊢ f3 ≤ f2
+                                                                          
+              Ω, x : T1 | Γ | f1 + f5 ⊢a let x = e1 in e2 : f2 − f3 + f4 y T2
+
+ (ACons)
+                                                                                      −−−−−−−→
+ Ω | Γ | f1 ⊢a e0 : f2 x Ti          ∀j ∈ [1, mi ], Ω | Γ | f3j ⊢a ej : f4j x ind(C, (T, m))
+                            0                                                        j
+                                                  mi
+                                                 X           −−−−−−−−−−−−−−−−−−−−−−→
+   f5 = matd(y, Ci (x0 , (x1 , ..., xmi )).(f2 +      f4j ), Cj(i̸=j) (x0 , (x1 , ..., xmj )). + ∞)
+                                                    j=1
+                           mi
+                           X                                               −−−−−−−→
+            Ω | Γ | f1 +         f3j ⊢a Ci (e0 , (e1 , ..., emi )) : f5 y ind(C, (T, m))
+                           j=1
+
+
+(ADes)
+                                                                      −−−−−−−→
+                                          Ω | Γ | f1 ⊢a e0 : f2 x ind(C, (T, m))
+                                                               −−−−−−−→                   
+                            ∀i, Ω | Γ, x0 : Ti , ..., xmi : ind(C, (T, m)) | f3i ⊢a ei : f4i y T1
+                                f = max(maxi (maxx :T ,..., x :ind−        −−−−−− → (f )), f2 )
+                                                                          (C,(T,m)) 3i
+                                                            0   i    mi
+                   if x ∈
+                        / Ω ∪ Γ, then f5 = minx:ind−       −−−−−−→ (f − f2 )
+                                                          (C,(T,m))
+                                                                                       else f5 = f − f2
+                             −−−−−−−−−−−−−−→                                                                               
+Ω | Γ | f1 + f5 ⊢a matd(e0 , C(x0 , (x1 , ..., xm ).e) : mini (minx :T ,..., x             −    → (f5 + f2 − f3i + f4i ))
+                                                                                           −−−−−−
+                                                                                                                            y
+                                                                                                                                T1
+                                                                          0   i   mi :ind(C,(T,m))
+
+
+
+
+                             Fig. 6: Algorithmic Typing Rules
+52       Han Xu and Di Wang
+
+
+
+
+     (TTickp)                                 (TTickn)
+                                                                  
+      Ω | Γ | f1 ⊢ e : f2 x T     p≥0         Ω | Γ | f1 − p ⊢ e : f2 x T      p<0
+                                                                         
+     Ω | Γ | f1 + p ⊢ tick p e : f2 x T           Ω | Γ | f1 ⊢ tick p e : f2 x T
+
+                                                  (TDrop)
+                                                                    
+                                                  Ω | Γ | f1 ⊢ e : f2 x T
+               (TInt)
+                                                  Ω, x : T | Γ ⊢ f3 ≤ f2
+                x∈/ dom(Ω) ∪ dom(Γ )                                
+                                              Ω | Γ | f1 ⊢ e : f3 x T
+               Ω | Γ | 0 ⊢ i : 0 x int
+
+      (TFix)
+           z∈/ dom(Ω) ∪ dom(Γ )
+          x∈ / typefv(e) ∪ fv(T              (TRename)
+                                )
+        Ω | Γ, x : T | 0 ⊢ e : 0 y T                 x, y ∈
+                                                          / dom(Ω) ∪ dom(Γ
+                                                                          )
+                                                    Ω | Γ | f1 ⊢ e : f2 x T
+      Ω | Γ | 0 ⊢ f ix x : T. e : 0 z T                                 
+                                             Ω | Γ | f1 ⊢ e : f2 [x 7→ y] y T [x 7→ y]
+
+
+ (TProj1)                                      (TProj2)
+         y∈ / dom(Ω) ∪ dom(Γ
+                               )                      y∈ / dom(Ω) ∪ dom(Γ
+                                                                             )
+     Ω | Γ | f1 ⊢ e : f2 x T1 × T2                 Ω | Γ | f1 ⊢ e : f2 x T1 × T2
+ Ω, x : T1 × T2 | Γ ⊢ f3 [y 7→ π1 x] ≤ f2      Ω, x : T1 × T2 | Γ ⊢ f3 [y 7→ π2 x] ≤ f2
+                                                                         
+        Ω | Γ | f1 ⊢ π1 e : f3 y T1                   Ω | Γ | f1 ⊢ π2 e : f3 y T2
+
+            (TVar)                          (TRelax)
+                                                                   
+                  x:T ∈Γ                         Ω | Γ | f1 ⊢ e : f2 x T
+                                                    Ω | Γ ⊢ f3 ≥ 0
+            Ω | Γ | 0 ⊢ x : 0 xT                                        
+                                            Ω | Γ | f1 + f3 ⊢ e : f2 + f3 x T
+
+
+                                   Fig. 7: Typing Rules
+                                         Dependently-Typed AARA              53
+
+
+
+
+(TPair)
+                                           
+                       Ω | Γ | f1 ⊢ e1 : f2 x T1
+                                              1
+         Ω | Γ | f3 ⊢ e2 : f4 x T2       x∈ / dom(Ω) ∪ dom(Γ )
+                                 2
+                                                               
+Ω | Γ | f1 + f3 ⊢ (e1 , e2 ) : f2 [x1 7→ π1 x] + f4 [x2 7→ π2 x] x T1 × T2
+
+  (TErase)
+                                      x : T′ ∈ Ω
+                           
+         Ω | Γ | f1 ⊢ e : f2 y T
+  x∈/ fv(Ω\x) ∪ fv(Γ ) ∪ fv(f1 ) ∪ (fv(f2 )\y) ∪ fv(T \y)
+                                    
+                Ω\x | Γ | f1 ⊢ e : f2 y T
+
+           (TPabs)
+                    z∈/ dom(Ω) ∪ dom(Γ    )
+                Ω | Γ, x : T1 | 0 ⊢ e : 0 y T2
+                                      
+           Ω | Γ | 0 ⊢ Λx : T1 . e : 0 z ∀x : T1 . T2
+
+    (TPapp)
+                                 
+               Ω | Γ | f1 ⊢ e : f2 y ∀x : T1 . T2
+                        
+    Ω | Γ | 0 ⊢ pv : 0 z T1       w∈/ dom(Ω) ∪ dom(Γ )
+                                  
+             Ω | Γ | f1 ⊢ e pv : f2 w T2 [x 7→ pv]
+
+          (TOp)
+                   y∈ / dom(Ω) ∪ dom(Γ) 
+          ∀j ∈ [1, mi ], Ω | Γ | f1j ⊢ ej : f2j x int
+                                                      j
+                  mi                      mi
+                        f1j ⊢ opi (−
+                                   →
+                  X                      X       
+          Ω|Γ |                    e):         f2j y int
+                  j=1                    j=1
+
+
+
+
+                    Fig. 8: Typing Rules
+54        Han Xu and Di Wang
+
+
+
+
+                 (TAbs)
+                                           
+                 Ω | Γ, x : T1 | f1 ⊢ e : f2 y T2      z∈/ dom(Ω) ∪ dom(Γ )
+                                              
+                   Ω | Γ | 0 ⊢ λx : T1 . e : 0 z ((x : T1 → y : T2 )[f1 →f2 ] )
+
+       (TApp)
+                                          
+                       Ω |Γ |f1 ⊢ e1 : f2 z ((x : T1 → y : T2 )[f3 →f4 ] )
+        Ω | Γ | f5 ⊢ e2 : f6 w T1       Ω, x : T1 | Γ ⊢ f3 [w 7→ x] ≤ (f2 + f6 )[w 7→ x]
+                                                                            
+              Ω, x : T1 | Γ | f1 + f5 ⊢ e1 e2 : (f2 + f6 − f3 )[w 7→ x] + f4 y T2
+
+           (TLet)
+                                                       
+                                    Ω |Γ |f1 ⊢ e1 : f2 z T1
+            Ω | Γ, x : T1 | f3 ⊢ e2 : f4 y T2       Ω | Γ, x : T1 ⊢ f3 ≤ f2 [z 7→ x]
+                                                                                
+            Ω, x : T1 | Γ | f1 + f5 ⊢ let x = e1 in e2 : f2 [z 7→ x] − f3 + f4 y T2
+
+ (TCons)
+                                    y∈/ dom(Ω) ∪ dom(Γ )
+                                                                                −−−−−−−→
+     Ω | Γ | f1 ⊢ e0 : f2 x Ti      ∀j ∈ [1, mi ], Ω | Γ | f3j ⊢ ej : f4j x ind(C, (T, m))
+                            0                                                   j
+                                                                                          mi
+                            −−−−−−−→                                                      X
+ Ω, x0 : Ti , ..., xmi : ind(C, (T, m)) | Γ ⊢ f5 [y 7→ Ci (x0 , (x1 , ..., xmi ))] ≤ f2 +    f 4j
+                                                                                            j=1
+                             mi
+                             X                                              −−−−−−−→
+              Ω | Γ | f1 +         f3j ⊢ Ci (e0 , (e1 , ..., emi )) : f5 y ind(C, (T, m))
+                             j=1
+
+
+(TDes)
+                                 −−−−−−−→
+     Ω | Γ | f1 ⊢ e0 : f2 x ind(C, (T, m))           ∀i, ∀j ∈ [1, mi ], xj ∈  / fv(f3 ) ∪ fv(T1 )
+                                   −−−−−−−→                                                   
+∀i, Ω | Γ, x0 : Ti , ..., xmi : ind(C, (T, m)) | f2 [x 7→ Ci (x0 , (x1 , ..., xmi ))] ⊢ ei : f3 y T1
+                                            −−−−−−−−−−−−−−→  
+                     Ω | Γ | f1 ⊢ matd(e0 , C(x0 , (x1 , ..., xm ).e) : f3 y T1
+
+
+                                        Fig. 9: Typing Rules
+                                                                    Dependently-Typed AARA                            55
+
+
+
+         (EAppl)                              (EAppr)
+           e1 | p ,→ e′1 | q                    e2 | p ,→ e′2 | q                   (EProj1)
+          e1 e2 | p ,→ e′1 e2 | q              v1 e2 | p ,→ v1 e′2 | q              π1 (v1 , v2 ) | p ,→ v1 | p
+
+                                       (EPair1)                                  (EPair2)
+ (EProj2)                                  e1 | p ,→ e′1 | q                         e2 | p ,→ e′2 | q
+ π2 (v1 , v2 ) | p ,→ v2 | p           (e1 , e2 ) | p ,→ (e′1 , e2 ) | q          (v1 , e2 ) | p ,→ (v1 , e′2 ) | q
+
+                   (ETick)                                           (EOp)
+                        q−p≥0                                         Eval(opi , −
+                                                                                 →
+                                                                                 v ) = v′
+                   tick p e | q ,→ e | q − p                         op (−
+                                                                         →
+                                                                         v ) | p ,→ v ′ | p
+                                                                         i
+
+
+     (EFix)                                                           (EPapp)
+     f ix x : T. e | p ,→ e[x 7→ f ix x : T. e] | p                    Λx : T. e v | p ,→ e[x 7→ v] | p
+
+                                  (EApp)
+                                   λx : T1 . e1 v2 | p ,→ e1 [x 7→ v2 ] | p
+
+                        (ECon0)
+                                                e0 | p ,→ e′0 | q
+                        Cj (e0 , (e1 , ..., emj )) | p ,→ Cj (e′0 , (e1 , ..., emj )) | q
+
+(ELetl)
+                   e1 | p ,→ e′1 | q                             (ELet)
+let x = e1 in e2 | p ,→ let x = e′1 in e2 | q                     let x = v1 in e2 | p ,→ e2 [x 7→ v1 ] | q
+
+  (EConl)
+                                          ei | p ,→ e′i | q         i≥1
+  Cj (v0 , (v1 , ..., vi−1 , ei , ei+1 , ..., emj )) | p ,→ Cj (v0 , (v1 , ..., vi−1 , e′i , ei+1 , ..., emj )) | q
+
+ (EOpi)
+                                                ei | p ,→ e′i | q
+ opj (v0 , (v1 , ..., vi−1 , ei , ei+1 , ..., emj )) | p ,→ opj (v0 , (v1 , ..., vi−1 , e′i , ei+1 , ..., emj )) | q
+
+          (ECasel)
+                                            e0 | p ,→ e′0 | q
+                     −−−−−−−−−−−−−−→                             −−−−−−−−−−−−−−→
+           matd(e0 , C(x0 , (x1 , ..., xm ).e) | p ,→ matd(e′0 , C(x0 , (x1 , ..., xm ).e) | q
+
+(ECase)
+                                 −−−−−−−−−−−−−−−−→
+matd(Cj (v0 , (v1 , ..., vmj )), Cj (x0 , (x1 , ..., xmj ).ej ) | p ,→ ej [x0 , ..., xmj 7→ v0 , ..., vmj ] | p
+
+
+
+                                       Fig. 10: Evalutaion Rules
+

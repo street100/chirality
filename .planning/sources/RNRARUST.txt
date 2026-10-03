@@ -1,0 +1,1926 @@
+                                         Automatic Linear Resource Bound Analysis for Rust via
+                                         Prophecy Potentials
+arXiv:2502.19810v1 [cs.PL] 27 Feb 2025
+
+
+
+
+                                         QIHAO LIAN, Peking University, China
+                                         DI WANG, Peking University, China
+                                         Rust has become a popular system programming language that strikes a balance between memory safety
+                                         and performance. Rust’s type system ensures the safety of low-level memory controls; however, a well-typed
+                                         Rust program is not guaranteed to enjoy high performance. This article studies static analysis for resource
+                                         consumption of Rust programs, aiming at understanding the performance of Rust programs. Although there
+                                         have been tons of studies on static resource analysis, exploiting Rust’s memory safety—especially the borrow
+                                         mechanisms and their properties—to aid resource-bound analysis, remains unexplored.
+                                            This article presents RaRust, a type-based linear resource-bound analysis for well-typed Rust programs.
+                                         RaRust follows the methodology of automatic amortized resource analysis (AARA) to build a resource-aware
+                                         type system. To support Rust’s borrow mechanisms, including shared and mutable borrows, RaRust intro-
+                                         duces shared and novel prophecy potentials to reason about borrows compositionally. To prove the soundness
+                                         of RaRust, this article proposes Resource-Aware Borrow Calculus (RABC) as a variant of recently proposed
+                                         Low-Level Borrow Calculus (LLBC). The experimental evaluation of a prototype implementation of RaRust
+                                         demonstrates that RaRust is capable of inferring symbolic linear resource bounds for Rust programs featur-
+                                         ing shared and mutable borrows, reborrows, heap-allocated data structures, loops, and recursion.
+
+                                         1   INTRODUCTION
+                                         Rust [Matsakis and Klock 2014] has become a popular programming language that aims to bridge
+                                         the gap between ﬁne-grained memory control and high-level memory safety, especially in the con-
+                                         text of system programming. Rust introduces a complex type system that features linear types and
+                                         borrow mechanisms, enabling system engineers to write high-performance memory-manipulating
+                                         code without needing garbage collection or compromising memory safety. The popularity of
+                                         Rust indicates that system engineers still care about resource consumption—such as time, mem-
+                                         ory, and energy usage—of their programs, in order to achieve high or predictable performance.
+                                         However, using Rust does not directly mean achieving high performance; in fact, there exists a
+                                         book [Nethercote 2020] that collects techniques to improve the performance of Rust programs,
+                                         including general and Rust-speciﬁc techniques. Additionally, predicting the performance of a Rust
+                                         program is often diﬃcult to do manually. Therefore, understanding the resource consumption—as
+                                         a general topic in software engineering—continues to be a crucial issue in Rust programming.
+                                             In this paper, we study how to automatically and statically reason about the resource consump-
+                                         tion of Rust programs via a type system. In particular, we want to understand how the reasoning
+                                         process could beneﬁt from Rust’s advanced type system. Recent years have seen many studies on
+                                         (i) static analysis for resource consumption, and (ii) static analysis of Rust programs. We highlight
+                                         some mostly-related type-based approaches below; other related work will be discussed in §9.
+                                             Automatic amortized resource analysis (AARA)—initially proposed by Hofmann and Jost
+                                         [2003]—has been a state-of-the-art framework for statically inferring symbolic resource bounds
+                                         of various kinds of programs [Hoﬀmann and Jost 2022]. The inferred bounds are symbolic in the
+                                         sense that they are interpreted as functions of a program’s input and output. Despite the fact
+                                         that most AARA approaches are focused on analyzing pure functional programs, there are mul-
+                                         tiple exceptions related to memory control: Atkey [2010] studied the integration of AARA and
+                                         Authors’ addresses: Qihao Lian, Key Laboratory of High Conﬁdence Software Technologies (Peking University), Ministry
+                                         of Education; School of Computer Science, Peking University, China, mepy@stu.pku.edu.cn; Di Wang, Key Laboratory of
+                                         High Conﬁdence Software Technologies (Peking University), Ministry of Education; School of Computer Science, Peking
+                                         University, China, wangdi95@pku.edu.cn.
+111:2                                                                            Qihao Lian and Di Wang
+
+
+separation logic, Carbonneaux et al. [2015] developed C4B, which can analyze C programs with
+arrays, and Lichtman and Hoﬀmann [2017] proposed a method to analyze arrays and references
+in ML programs. However, it is unclear whether any of those approaches can leverage Rust’s type
+system—especially the borrow mechanisms—during the analysis.
+   On the other hand, some recent studies build advanced type systems upon Rust’s type system.
+Flux [Lehmann et al. 2023] is a liquid-style reﬁnement type system for Rust, which aims to auto-
+matically verify the functional correctness of safe Rust programs. Flux allows programmers to an-
+notate types (including reference types) with decidable logical predicates and then exploits Rust’s
+borrow mechanisms to separate functional veriﬁcation from low-level memory reasoning. Reﬁne-
+dRust [Gäher et al. 2024] is another reﬁnement type system for Rust, which aims to carry out foun-
+dational reasoning and produce Coq proofs for the functional correctness of both safe and unsafe
+Rust programs in a semi-automated way. However, those approaches are focused on functional
+correctness rather than resource consumption of Rust programs.
+   In this paper, we propose RaRust, a new AARA approach that leverages Rust’s borrow mech-
+anisms and a prototype implementation that automatically infers linear resource bounds for safe
+Rust programs. Rust’s type system enforces ownership principles around references: one can bor-
+row a reference with ownership and later return it back, and the type system checks the soundness
+of such borrows via a notion of lifetimes. Meanwhile, AARA enforces principles of amortized anal-
+ysis [Tarjan 1985] around data structures: type annotations specify potential functions, such that
+a value can own some potentials to pay for resource consumption and one can transfer poten-
+tials among values, and the type system checks the soundness of the potential-based reasoning.
+Intuitively, our approach integrates the ownership principles of memory locations and potentials.
+Below we sketch three main technical challenges to obtaining such an integration and our solu-
+tions.
+   Firstly, Rust’s type system is rather complex already, and its borrow mechanisms are being up-
+dated actively, so we desire the resource analysis to be as orthogonal to Rust’s own borrow check-
+ing as possible. Rust now features shared borrows, mutable borrows, reborrows, and non-lexical
+lifetimes that allow complex uses of borrows. Modifying Rust’s type checker (especially the borrow
+checker) would be arduous and thus unacceptable. To tackle this challenge, we propose a light-
+weight design that performs resource analysis on well-borrowed and well-typed Rust programs.
+RaRust relies on Rust’s borrow checker to ensure the analyzed program to be well-borrowed
+and then exploits Rust’s borrow mechanism to associate data structures and references with po-
+tentials. We adapt the recently proposed Low-Level Borrow Calculus (LLBC) [Ho and Protzenko
+2022], which is based on Rust’s MIR, formulate a resource-aware version called Resource-Aware
+Borrow Calculus (RABC), and devise an AARA type system on RABC.
+   Secondly, Rust’s borrow mechanisms, especially mutable borrows, pose a non-trivial problem
+for AARA in tracking potentials along borrowing. For example, one can mutably borrow a value
+𝑣 from a location ℓ with 𝑝 (𝑣) units of potentials, update the original value to 𝑣 ′ , consume or store
+some potentials, and end the borrow to return 𝑣 ′ back to the location ℓ with 𝑝 ′ (𝑣 ′ ) units of po-
+tentials. Note that the pre- and post-potential functions 𝑝 and 𝑝 ′ can be diﬀerent; however, in a
+typical AARA type system, types are invariant, i.e., once a location ℓ has a resource-annotated
+type that speciﬁes a potential function, the type would not change. To tackle this challenge, we
+propose prophecy potentials, which are inspired from prophecy variables [Jung et al. 2019] and
+ReﬁnedRust’s borrow names [Gäher et al. 2024]. Intuitively, prophecy variables provide a compo-
+sitional reasoning mechanism for future states, as they stand for the value, returned to a location
+after a mutable borrow ends. When a mutable borrow of a location ℓ with the potential function
+𝑝 starts, RaRust generates a prophecy potential function 𝑞 for ℓ and tracks both 𝑝 and 𝑞 in the
+Automatic Linear Resource Bound Analysis for Rust via Prophecy Potentials                         111:3
+
+
+mutable-borrow reference type. When a mutable borrow with potential 𝑝 ′ and prophecy 𝑞 ends,
+RaRust enforces 𝑝 ′ to denote at least the same amount of potentials as 𝑞 denotes.
+   Thirdly, similarly to other static analyses of memory-manipulating programs, we desire the re-
+source analysis to deal with aliasing soundly and precisely. Rust’s borrow checker already ensures
+some good properties about aliasing, e.g., aliasing and mutation cannot happen simultaneously, so
+it seems sound to always perform precise strong updates for mutation. However, the type system
+may face a situation where a mutable reference points to multiple locations, e.g., a conditional ex-
+pression whose two branches borrow from two diﬀerence locations. In this case, the type system
+should not perform strong updates to the locations, especially when the program stores some po-
+tentials via the mutable reference: it is unsound to increment both locations with the potentials. To
+tackle this challenge, we propose a lattice of resource-annotated types (including reference types)
+based on a subtyping relation. RaRust then uses the lattice to compute the greatest lower bound
+of types for a location when diﬀerent control-ﬂow paths join at a program location.
+   To summarize, we propose RaRust, which consists of a resource-aware calculus RABC for well-
+borrowed Rust programs and an AARA type system with novel prophecy potentials. We formally
+prove the soundness of the type system with respect to RABC and implement a prototype of
+RaRust for inferring linear bounds for safe Rust programs. We collect a suite of Rust programs
+to evaluate the eﬀectiveness of the prototype, including non-trivial manipulations of mutable lists
+and trees. Evaluation results show that the prototype successfully infers symbolic resource bounds.
+
+    Contributions. The paper makes the following three contributions:
+
+• We propose RaRust, which aims at automatic amortized resource analysis for Rust programs.
+  RaRust features a lightweight design that works on well-borrowed programs, novel prophecy
+  potentials to handle mutable borrows, and a type lattice to deal with aliasing.
+• We present a formulation of RaRust, including Resource-Aware Borrow Calculus (RABC) and
+  an AARA type system. We also formally prove the soundness of the type system.
+• We implement a prototype of RaRust, evaluate it on a suite of non-trivial Rust programs, and
+  show that it can infer symbolic resource bounds eﬀectively.
+
+   Limitations. Despite the contributions, it is worth noting that RaRust currently still has some
+limitations: (i) RaRust does not support unsafe code, which is a key feature of Rust, (ii) RaRust
+does not support generic types, higher-order functions (i.e., closures), or trait objects, (iii) RaRust
+does not support non-linear resource bounds. We will discuss those limitations and sketch path-
+ways for overcoming them in §8.
+
+   Organization. The paper is organized as follows. §2 brieﬂy reviews Rust’s borrow mechanisms
+and automatic amortized resource analysis (AARA). §3 uses a few running examples to explain the
+design and key ideas of RaRust. §4 formulates Resource-Aware Borrow Calculus (RABC) and the
+resource-aware dynamic semantics. §5 presents an AARA type system for Rust’s borrow mecha-
+nisms and a type-inference algorithm. §6 sketches the soundness proof of the AARA type system
+with respect to RABC. §7 describes the prototype implementation and experimental evaluation. §8
+and §9 discuss limitations and related work, respectively. §10 concludes.
+
+2    BACKGROUND
+In this section, we present a brief review of Rust’s borrow mechanisms in §2.1 and the key concepts
+for automatic amortized resource analysis (AARA) in §2.2.
+111:4                                                                            Qihao Lian and Di Wang
+
+
+                                                  let mut n = 0;
+let mut n = 0;                                    let p1 = &n; // OK, shared borrow from n
+let p1 = &n; // OK, shared borrow from n          // --- p1 lifetime begins ---
+// --- p1 lifetime begins ---                     *p1 = 42; // ERROR, p1 is not mutable
+let p2 = &n; // OK, shared borrow from n          /* drop(p1) */
+// --- p2 lifetime begins ---                     // --- p1 lifetime ends ---
+// --- p2 lifetime ends ---                       let p2 = &mut n; // OK, mutable borrow from n
+// --- p1 lifetime ends ---                       *p2 = 42; // OK, p2 is mutable
+
+               (a) Shared & Shared                              (b) Shared & Mutable
+                                                  let mut n = 0;
+let mut n = 0;                                    let p1 = &mut n; // OK, mutable borrow from n
+let p1 = &mut n; // OK, mutable borrow from n     // --- p1 lifetime begins ---
+// --- p1 lifetime begins ---                     let p2 = &n; // ERROR
+let p2 = &mut n; // ERROR                         // n is already mutable-borrowed
+// n is already mutable-borrowed                  let m = do_something_with(p2);
+*p1 = 42;                                         *p1 = 42;
+// --- p1 lifetime ends ---                       // --- p1 lifetime ends ---
+
+              (c) Mutable & Mutable                             (d) Mutable & Shared
+fn consume(p: &mut i32){ *p = 1; }                   enum List { Nil, Cons(i32, Box<List>) }
+fn reborrow() {                                      fn iter(l: &List) {
+  let mut n = 0;                                       match l {
+  let p1 = &mut n; // OK, mutable borrow from n          Nil => {
+  // --- p1 lifetime begins ---                             tick(1); // consume 1 unit of resource
+  let p2 = &mut *p1; // OK, mutable reborrow from p1     },
+  // --- p2 lifetime begins , p1 NOT accessible ---      Cons(hd, tl) => {
+  consume(p2);                                              tick(2); // consume 2 units of resource
+  // --- p2 lifetime ends   , p1 accessible ---             iter(&**tl);
+  *p1 = 42;                                              },
+  // --- p1 lifetime ends ---                          }
+}                                                    }
+
+                    (e) Reborrow                                     (f) List Iteration
+Fig. 1. Examples to Demonstrate Rust’s Borrow Mechanisms and Automatic Amortized Resource Analysis
+
+
+2.1 Rust’s Borrow Mechanisms
+Rust’s type system enforces ownership principles, e.g., declaring a variable x of some type means
+that x is the exclusive owner of the memory locations indicated by the type. Similarly to linear
+or aﬃne typing [Walker 2002], such exclusive ownership requires a move semantics, which could
+soon be too restrictive in the common call-by-value paradigm. Fortunately, as C has pointers and
+C++ has references, Rust introduces borrow mechanisms around reference types to allow tempo-
+rary accesses to the memory locations owned by others. Rust employs a complex borrow checker
+to ensure that the borrows in a program work in a memory-safe way.
+   Rust provides two main kinds of borrows: one is called shared or immutable borrows, the other
+exclusive or mutable borrows. We demonstrate those borrow mechanisms using the example
+programs listed in Fig. 1. Bindings let and let mut introduce immutable and mutable variables,
+respectively, and the variables own the memory that stores the data. Fig. 1a shows that one can
+use &n to create a shared borrow from n, and there can be multiple shared borrow from the same
+Automatic Linear Resource Bound Analysis for Rust via Prophecy Potentials                                             111:5
+
+
+variable simultaneously. Fig. 1b shows that one can use &mut n to create a mutable borrow from
+n, and one cannot mutate the value of n via shared borrows. Fig. 1c shows that there can be at
+most one mutable borrow from the same variable at the same time. Fig. 1d shows that if there ex-
+ists a mutable borrow, there cannot be any shared borrows from the same variable. Rust’s borrow
+checker introduces a notion of lifetimes to track and check borrows. In Fig. 1, we annotate com-
+ments to indicate the lifetimes of certain borrows, and Rust’s borrow checker performs lifetime
+inference to automatically derive the lifetimes.1 Note that in Fig. 1b, Rust’s borrow checker would
+implicitly insert drop(p1) to end the lifetime of the shared reference p1, enabling the next let
+binding to create a mutable borrow p2 from the same variable.
+   The exclusiveness of mutable borrows could also be too strict: it is not uncommon to lend a mu-
+table reference to a function call and then continue to use the mutable reference after the function
+returns. Rust features a mechanism named reborrowing, which is done by creating borrows from
+dereferences, e.g., &mut *p1 as shown in Fig. 1e. In this example, p2 creates a mutable reborrow
+from p1, and p1 becomes temporarily inaccessible during p2’s lifetime because p2 is mutable. This
+does not break the exclusiveness of mutable borrows, because there is still at most one mutable
+reference can mutate the data. Note that creating shared reborrows from dereferences is permitted,
+whereas creating mutable reborrows from dereferences of shared references is not.
+
+2.2    Automatic Amortized Resource Analysis
+Automatic amortized resource analysis (AARA) is initially proposed by Hofmann and Jost [2003]
+as a type system that derives linear bounds on the heap-space usage of functional programs. In
+the past two decades, AARA has been extended with many features from diﬀerent perspectives,
+and becomes a systematic methodology for resource analysis [Hoﬀmann and Jost 2022]. Although
+most of AARA type systems are presented with pure functional languages, e.g., Resource-aware
+ML [Hoﬀmann et al. 2012], in this section, we review the key concepts for AARA with a Rust
+program that uses shared borrows. As demonstrated in §2.1, Rust permits multiple simultaneous
+shared borrows from the same variable but disallows mutation via shared borrows; such behavior
+is similar to pure functional programming.
+   Fig. 1f implements list iteration via shared references. A value of the Box type owns a heap-
+allocated piece of data, adhering to Rust’s ownership principles. The Box type provides a conve-
+nient way to represent heap-allocated data structures, such as lists and trees. We use the statement
+tick(q) to indicate q units of resource consumption.2 Because the iter function consumes two
+units of resource per Cons node and one unit for the Nil node, the total resource consumption
+of applying iter to a list of length 𝑛 is 2𝑛 + 1. To automatically infer such a symbolic resource
+bound, AARA relies on the potential method of amortized complexity analysis [Tarjan 1985], i.e.,
+AARA relies on the derivation of potential functions that map program states to non-negative
+numbers, in the sense that the potential of a state is suﬃcient to pay for the current step’s re-
+source consumption and the next state’s potential. AARA introduces resource-annotated types to
+encode certain kinds of potential functions in type signatures, and then reduces type inference to
+constraint solving (e.g., linear programming) to automate the bound inference.
+   To demonstrate the inference process, let us extend the list type list to a resource-annotated
+type list(𝛼), where 𝛼 is a non-negative number and the type encodes a linear potential function
+that assigns 𝛼 units of potential to each list element, i.e., the potential for a list of length 𝑛 is 𝛼 · 𝑛.
+Readers might realize the inconsistency between the abstract syntax list and the concrete syntax:
+
+1 The demonstration here is simpliﬁed for brevity and it is not consistent with the actual Rust’s borrow checker.
+2 In our current formalization and implementation, we use explicit tick(𝑞) as the cost model. It is also possible to adopt a
+
+parametric cost model that maps an expression or a statement to its resource consumption [Hoﬀmann et al. 2012].
+111:6                                                                         Qihao Lian and Di Wang
+
+
+        enum List { Nil, Cons(i32, Box<List>) }
+Here, we only annotate list with one symbol 𝛼 instead of two corresponding to the two construc-
+tors Nil and Cons to simplify the presentation. Our implementation uses the multiple-symbols
+version, annotating the list type as follows:
+        enum List { Nil : 𝛼 Nil , Cons(i32, Box<List>) : 𝛼 Cons }
+AARA systems can generally analyze diﬀerent user-deﬁned data types by annotating each con-
+structor with one symbol denoting its potential. To review AARA, we use the simpliﬁed version
+list(𝛼), where 𝛼 is essentially the annotation 𝛼 Cons for the Cons constructor.
+   To initiate the analysis of iter, we create a signature with two numeric unknowns 𝛼 and 𝛿:
+                                    iter : fn(l : &list(𝛼)) → ()|𝛿,
+where 𝛿 denotes additional potential needed by iter that is not associated with the list’s potential
+function. We then analyze the function body of iter to collects constraints on 𝛼 and 𝛿. The pattern
+match on l peeks the list structure; thus, according to the deﬁnition of list(𝛼), the Cons branch
+would obtain 𝛼 units of potential. We proceed to analyze the two branches.
+• In the Nil branch, we have 𝛿 units of potential and the statement tick(1) consumes one unit
+   of resource. According to the potential method, we collect one constraint 𝛿 ≥ 1.
+• In the Cons branch, we have 𝛿 + 𝛼 units of potential, and the variables hd and tl have type
+   &i32 and &box list(𝛼), respectively. The statement tick(2) consumes two units of resource,
+   followed by a recursive call with &**tl. We now use the signature of iter to analyze this
+   recursive call; that is, it requires &**tl to have type &list(𝛼) as well as 𝛿 units of additional
+   potential. The ﬁrst requirement is fulﬁlled immediately as tl has type &box list(𝛼), and the
+   second requirement can be satisﬁed if 𝛿 + 𝛼 ≥ 2 + 𝛿.
+Noting that the constraints 𝛿 ≥ 1, 𝛿 + 𝛼 ≥ 2 + 𝛿 are linear constraints, we can employ a linear
+programming (LP) solver to automatically ﬁnd instances of 𝛼 and 𝛿. For example, with a proper
+objective, an LP solver would ﬁnd the assignments 𝛼 = 2, 𝛿 = 1, which yield the following signa-
+ture:
+                                    iter : fn(l : &list(2)) → ()|1,
+which coincides with the bound 2𝑛 + 1 where 𝑛 is the length of the list l.
+
+3 OVERVIEW
+In this section, we use a few running examples to explain the core ideas behind RaRust that in-
+tegrates AARA with Rust’s borrow mechanisms. §3.1 shows how RaRust deals with shared bor-
+rows. §3.2 shows how RaRust deals with mutable borrows. §3.3 shows how RaRust deals with
+the aliasing problem. Recall that we propose a lightweight design for RaRust, which assumes the
+programs already pass Rust’s borrow checking so that RaRust works directly on well-borrowed
+and well-typed Rust programs. Concretely, RaRust assumes that all borrows in the analyzed pro-
+gram have known lifetimes (the span they live) and satisfy the following properties:
+• multiple shared but no mutable borrows from the same piece of data are live at the same time;
+   or
+• no shared but at most one mutable borrow from the same piece of data are live at the same time.
+We will show how RaRust exploits those properties to carry out AARA for Rust programs.
+
+3.1 Dealing with Shared Borrows via Shared Potentials
+In §2.2, we demonstrate the key concepts of AARA via the Rust program shown in Fig. 1f, which
+already features shared borrows. However, this is not the end of the story: multiple shared borrows
+Automatic Linear Resource Bound Analysis for Rust via Prophecy Potentials                              111:7
+
+
+fn iter_twice(l: &List) {                                    fn update(l: &mut List) {
+  // l : &list(4)                                              iter(&*l);
+  iter(&*l); // share 4 as 2 + 2, &*l : &list(2)               // l : &mut list(0)
+  // l : &list(2)                                              *l = Cons(3, Box::new(Nil));
+  iter(&*l); // share 2 as 2 + 0, &*l : &list(2)               // l : &mut list(4)
+  // l : &list(0)                                              iter(&*l); iter(&*l);
+}                                                            }
+
+                  (a) Shared Reborrowing                              (b) Mutating A Mutable Borrow
+fn prophecy() {                                         fn weak(b: bool, l1: &mut List, l2: &mut List) {
+  let mut l = Cons(3, Box::new(Nil));                     let l = if b {
+  // l : list(p)                                            &mut *l1 // : &mut(list(p1), list(q1))
+  let x = &mut l;                                         } else {
+  // l : list(q), x : &mut(list(p ), list(q))               &mut *l2 // : &mut(list(p2), list(q2))
+  update(x);    // x : &mut(list(p'), list(q))            }; // : &mut(list(min(p1,p2)), list(max(q1,q2)))
+  /* drop(x) */ // p' >= q                                update(l);
+}                                                       }
+
+    (c) Creating & Dropping A Mutable Borrow                      (d) Mutable Reborrowing & Aliasing
+                            Fig. 2. Examples to Demonstrate How RaRust Works
+
+
+
+from the same memory location can exist simultaneously; for example, the function iter_twice
+shown in Fig. 2a uses the reborrowing mechanism to create two more shared borrows by &*l. If
+we still follow the methodology presented in §2.2, suppose that the function parameter l has type
+&list(𝛼), it would be unsound to type the two shared reborrows &*l as &list(𝛼), because it
+would double the potentials stored in l.
+    Fortunately, prior research on AARA has proposed a notion of sharing to allow multiple uses of
+a variable in a linear or aﬃne type system [Hoﬀmann et al. 2011; Hoﬀmann and Hofmann 2010].
+This is because AARA for functional programs needs shared potentials to pass value by reference.
+The idea is to replace a variable 𝑥 of resource-annotated type 𝑇 with two fresh variables 𝑥 1, 𝑥 2 of
+types 𝑇1 ,𝑇2 , such that the potential function denoted by 𝑇 equals the sum of the potential functions
+denoted by 𝑇1 ,𝑇2 . In RaRust, we reuse the sharing mechanism to handle shared borrows and prove
+it is sound with respect to the safe Rust semantics. In our setting, this indicates that we can replace
+a typing context 𝑥 : list(𝛼) with 𝑥 1 : list(𝛼 1 ), 𝑥 2 : list(𝛼 2 ) such that 𝛼 = 𝛼 1 + 𝛼 2 .
+    In RaRust, we adopt a more imperative design inspired by remainder con-
+texts [Kahn and Hoﬀmann 2021; Walker 2002]. We associate every program point with a
+typing context, and when a statement performs a shared (re)borrow, we split the potentials
+into two parts by splitting the resource-annotated type into two types as shown above: one
+becomes the type of the shared (re)borrow, and the other is put back into the remainder context,
+i.e., the typing context after the statement. For example, in Fig. 2a, suppose that the function
+parameter l has type &list(4), the ﬁrst function call to iter performs a shared reborrow and
+we split the type &list(4) to &list(2) (for the function call) and &list(2) (for the remainder
+context). The second function call also performs a shared reborrow, but this time the typing
+context indicates that l has type &list(2), so we split it to &list(2) (for the function call) and
+&list(0). Observing that the function iter requires one unit of additional potentials, we derive
+the following signature for iter_twice:
+                                iter_twice : fn(l : &list(4)) → ()|2.
+111:8                                                                            Qihao Lian and Di Wang
+
+
+   It is worth noting that Rust’s shared borrows are immutable. However, RaRust’s analysis mu-
+tates the resource-annotated types of shared borrows because shared borrows could consume re-
+sources when being accessed. This is safe unless the value of the borrow is mutated. For example,
+a shared borrow l points to a list of length 10 that carries 2 units of potentials per element; thus,
+the total potentials are 20 units. We then create another shared borrow &*l and split the potentials
+to let &*l carry one unit of potentials per element. Now suppose we mutate the value via the bor-
+row l to increment the list length by one. The type of &*l still indicates one unit of potentials per
+element, thus indicating 11 units of total potentials, but it only has 10 units. To tackle the problem,
+RaRust exploits Rust’s borrow mechanisms to render the reasoning sound: mutable borrows and
+shared borrows from the same memory location cannot exist simultaneously. Thus, if a Rust pro-
+gram mutates the list via a mutable reference l, then the previous shared borrow &*l must have
+ended its lifetime.
+
+3.2 Dealing with Mutable Borrows via Prophecy Potentials
+It might seem straightforward to support mutable borrows in the approach sketched in §3.1. For
+example, Fig. 2b implements a function update that manipulates a mutable reference l. Suppose
+that the function parameter l has type &mut list(2). For the ﬁrst function call to iter with
+a shared reborrow &*l, we split the type to &list(2) and &mut list(0). The next assignment
+statement mutates the list stored in the location referenced by l, so we mutate its type in the
+typing context accordingly. To obtain enough potential for the remaining two function calls to
+iter, we set the type of l to &mut list(4). Because the new list *l is a singleton list, the mutation
+itself consumes 4 units of potentials. Similarly to the reasoning in §3.1, the potential is suﬃcient
+to perform the remaining two function calls, and the ﬁnal remainder context is l : &mut list(0).
+Noting that three calls to iter need three units of additional potentials, we derive the following
+signature for update:
+                              update : fn(l : &mut list(2)) → ()|7.
+   A tricky issue arises when one considers creating and dropping mutable borrows. Fig. 2c shows
+an example where the program creates a mutable borrow x from a mutable list l. Note that it is no
+longer sound to split the potentials of l into two parts and store one part in x: the reason is stated
+already at the end of §3.1; that is, the program can later mutate the list l through the mutable
+reference x, making the remainder type of l unsound. Fortunately, Rust’s borrow mechanisms
+ensure a good property that at most, one mutable borrow from the same memory location can
+be live simultaneously, so in principle, it would be possible to track the change in the type of the
+mutable borrow x and pass the change back to l when x gets dropped. It is worth noting that our
+type system is aware of when a borrow 𝑥 gets dropped via an explicit statement drop 𝑥, which is
+generated according to lifetime constraints given by the Rust compiler.
+   One idea might emerge immediately that the resource-annotated type of a mutable borrow
+keeps the location where it borrows from, as l : &mut(list(𝛼), p) with p be the location such
+that l = &mut p. However, this design essentially embeds a pointer analysis in the type system,
+and one would soon ﬁnd out that every mutable reference type needs to record a set of possible
+locations. Fig. 2d exempliﬁes this case and we will revisit this example in §3.3. Because those loca-
+tions are usually local variables, it becomes unclear how to carry out inter-procedural analysis in
+a compositional way, and we certainly do not want function signatures to reveal local variables.
+   Such an issue is not uncommon in the studies of advanced type systems or veriﬁcation frame-
+works for Rust. Jung et al. [2019] adapt prophecy variables—which were originally proposed by
+Abadi and Lamport [1988] to talk about future’s program states during reasoning—to integrate
+separation logic with prophecies. RustHorn [Matsushita et al. 2021] and ReﬁnedRust [Gäher et al.
+Automatic Linear Resource Bound Analysis for Rust via Prophecy Potentials                         111:9
+
+
+2024] also use prophecy variables in their veriﬁcation frameworks. The high-level idea of using
+prophecy variables to analyze Rust’s mutable borrows is to record additional information which
+corresponds to the ﬁnal value of a reference, i.e., the value when the reference gets dropped. How-
+ever, prophecy variables usually record the ﬁnal values, which are too heavy for AARA.
+   In RaRust, we propose prophecy potentials, a novel adaption of prophecy variables to the AARA
+methodology to reason about the future’s potential functions. Fig. 2c shows how prophecy poten-
+tials work with mutable borrows. We now represent the type of mutable reference as &mut(𝜏1, 𝜏2 ),
+where 𝜏1 denotes the current potential function and 𝜏2 denotes the prophecy potential function,
+i.e., the expected potential function when the lifetime of the reference ends. In Fig. 2c, suppose that
+the initial type of l is list(𝑝) with some 𝑝 ≥ 0. To create a mutable borrow x from l, we generate
+a prophecy type list(𝑞) with some 𝑞 ≥ 0, which indicates the ﬁnal resource-annotated type of
+x when x gets dropped. The mutable reference type of x is initialized to &mut(list(𝑝), list(𝑞)).
+After the call to the function update, the type of x becomes &mut(list(𝑝 ′ ), list(𝑞)). Note that
+the prophecy type should remain unchanged. When the mutable reference x drops, RaRust emits
+a constraint that the potentials indicated by list(𝑝 ′ ) are no less than the potentials indicated by
+the prophecy type list(𝑞), i.e., 𝑝 ′ ≥ 𝑞. If l would later be used again, we can start from the type
+list(𝑞). In this way, prophecy potentials enable compositional reasoning about mutable borrows.
+
+3.3   Dealing with Aliasing via A Lattice of Resource-Annotated Types
+A type system sometimes cannot precisely determine where a mutable reference is borrowed from.
+For example, Fig. 2d uses a conditional expression to assign a mutable reference l to a mutable
+reborrow from either l1 or l2, depending on the runtime value of the Boolean-valued variable
+b. As the example shows, although Rust’s borrow mechanisms enjoy some good properties that
+aid our design of RaRust, we still face the problem of aliasing, as other static analyses of heap-
+manipulating programs would also face.
+   In our work, we can still exploit Rust’s borrow mechanisms, which ensure that aliasing and
+mutation cannot happen at the same time. Therefore, we only need to consider control-ﬂow alias-
+ing; that is, when the control-ﬂow paths merge at a program point, we need to merge the types—
+including the mutable reference types—of a variable from diﬀerent paths. The merging here needs
+to be conservative, similarly to the weak updates usually seen in pointer analyses. In RaRust, we
+formulate a subtyping relation among resource-annotated types to formalize the notion of “con-
+servative” and then construct a lattice of resource-annotated types based on subtyping to carry
+out merging. For example, in Fig. 2d, suppose that the mutable reborrows &mut *l1 has type
+&mut(list(𝑝 1 ), list(𝑞 1 )) and &mut *l2 has type &mut(list(𝑝 2 ), list(𝑞 2 )). Recall that list(𝑞 1 )
+and list(𝑞 2 ) are prophecy types. To obtain the type of the mutable reference l, we need to merge
+the two types above. Thinking about the merging conservatively, one can derive that l can hold
+potentials no more than the potentials indicated by list(𝑝 1 ) and list(𝑝 2 ), so l’s current potential
+type is at most list(min(𝑝 1, 𝑝 2 )). Meanwhile, to ensure that the prophecies are sound no matter
+which branch is executed, l’s prophecy potential type should be at least list(max(𝑞 1, 𝑞 2 )). In ad-
+dition, because the type system cannot know which of l1 and l2 would be mutated later or which
+of them would remain unchanged, RaRust enforces that 𝑝 1 ≥ 𝑞 1 and 𝑝 2 ≥ 𝑞 2 .
+   As illustrated above, RaRust’s current mechanism of handling aliasing compromises the preci-
+sion of the resource analysis, mostly due to weak updates. On the one hand, such precision loss
+is unavoidable—at least for Fig. 2d—due to insuﬃcient information about runtime values during
+type checking. On the other hand, recent work such as Flux [Lehmann et al. 2023] introduces
+strong references to perform strong updates, and it is interesting future research to adapt them in
+RaRust.
+111:10                                                                                         Qihao Lian and Di Wang
+
+
+4 RESOURCE AWARE BORROW CALCULUS
+This section introduces Resource-Aware Borrow Calculus (RABC) and resource-aware
+dynamic semantics. RABC is a resource-aware variant of Low-Level Borrow Calculus
+(LLBC) [Ho and Protzenko 2022], which is based on Rust’s MIR but keeps high-level infor-
+mation such as structured control ﬂow and a structured memory model. RABC includes essential
+features such as mutation, borrow mechanisms, integer lists with explicit boxing, and recursive
+top-level functions.3 RABC also includes tick(·) statements to annotate resource consumption.
+§4.1 presents the syntax and discusses properties of a well-borrowed RABC program, guaranteed
+by Rust’s borrow checker. §4.2 formalizes the resource-aware dynamic semantics of RABC, which
+captures the resource consumption during the execution of an RABC program.
+
+4.1      Syntax
+Fig. 3 summarizes the syntax of RABC. For the convenience of formalization, we distinguish be-
+tween expressions and statements. We then describe each syntactical construction separately.
+   Types are simple, without resource annotations; we will present the types with annotations in
+§5. Integer i32 and Boolean bool are atom types. Lists list and the box type of lists box list are
+types for functional lists deﬁned in Rust. The box type is required for a list’s tail, which is usually
+heap-allocated. The reference type is for borrows with diﬀerent modes: &s 𝑡 is for the shared
+borrow, and &m 𝑡 is for the mutable borrow. These borrow modes are notions from Rust explained
+as follows: mutation is forbidden on shared borrows and only allowed on mutable borrows.
+   Places are memory locations storing values, including program variables 𝑥,𝑦, . . . and derefer-
+ences ∗𝑝 of borrows or boxes stored in 𝑝. We will soon show their role in the dynamic semantics
+in §4.2.
+   Expressions represent resource-free evaluation. Integer literals ni32 and Boolean literals true,
+false are atom values. The nil constructor stands for empty lists. The boxing expression box(𝑒)
+allocates memory in a heap to store the value of 𝑒, resembling Box::new(e) of Rust. Arithmetic
+expressions 𝑒 1 op 𝑒 2 operate on integer-valued operands with the binary operator op. For an atom
+value stored in a place 𝑝, we use copy 𝑝 to make a copy of it. Given a place 𝑝, we can borrow from
+it with diﬀerent modes: &s 𝑝 creates a shared borrow, and &m 𝑝 creates a mutable borrow. For a
+borrow stored in a place 𝑝, we can use move 𝑝 to move ownership out from the original place 𝑝.
+   Statements represent resource-aware evaluation. The statement tick(𝛿) with 𝛿 ∈ Z is the
+explicit annotation for consuming 𝛿 units of resource. Statements return and 𝑠 1 ; 𝑠 2 usually form
+a function body such as 𝑠 1 ; 𝑠 2 ; . . . , 𝑠𝑛 ; return. In RABC, we introduce drop 𝑝 to drop the borrow
+stored in 𝑝 explicitly. The conditional and pattern-match statements perform case analysis on
+Boolean values and lists, respectively. Note that we use place 𝑝 instead of the expression 𝑒 to indi-
+cate Boolean values and lists because we only need to peak the value instead of copying Boolean
+values or moving ownership of lists. The assignment has three variants: one for assigning atom
+values and borrows, one for constructing lists, and another for function applications; the latter
+two variants do not reside in expressions because they need to be resource-aware as they incur
+resource consumption.
+   Toplevels deﬁne a sequence of (possibly recursive) top-level functions like fn 𝑓1 , . . . , fn 𝑓𝑛 . Each
+function contains one statement as its body and variables with corresponding type declarations,
+including function parameters 𝑥®param : 𝑡®param , local variables 𝑥®local : 𝑡®local used in the function body,
+and a distinguished variable 𝑥 ret : 𝑡 ret for the returned value. The •® notation represents vectors.
+
+3We include only integer lists as heap-allocated data structures and exclude loops in RABC for ease of presentation. Our
+
+implementation supports user-deﬁned inductive data types using structs and enums, as well as while true loops with
+break and continue.
+Automatic Linear Resource Bound Analysis for Rust via Prophecy Potentials                                              111:11
+
+
+                               Type 𝑡 ::=
+                                      | i32 | bool                                                                    (atom)
+                                      | list | box list                                                                  (list)
+                                           s         m
+                                      |& 𝑡 |& 𝑡                                                                     (borrow)
+                              Place 𝑝 ::=
+                                      |𝑥                                                                           (variable)
+                                      | ∗𝑝                                                                     (dereference)
+                       Expression 𝑒 ::=
+                                      | ni32 | true | false | nil | box(𝑒)
+                                      | 𝑒 1 op 𝑒 2                                                                  (integer)
+                                      | copy 𝑝                                                                  (scalar copy)
+                                      | &s 𝑝 | &m 𝑝                                                                 (borrow)
+                                      | move 𝑝                                                             (move ownership)
+                         Statement 𝑠 ::=
+                                      | tick(𝛿)                                                               (resource cost)
+                                      | return                                                                       (return)
+                                      | 𝑠1 ; 𝑠2                                                                   (sequence)
+                                      | drop 𝑝                                                                         (drop)
+                                      | if 𝑝 then 𝑠 1 else 𝑠 2 end                                                   (if bool)
+                                      | match 𝑝 {nil ↦→ 𝑠 1 , cons(𝑥 hd , 𝑥 tl ) ↦→ 𝑠 2 }                        (match list)
+                                      | 𝑝 := 𝑒                                                                  (assignment)
+                                      | 𝑝 := cons(𝑒 1, 𝑒 2 )                                                (list constructor)
+                                      | 𝑝 := 𝑓 (®
+                                                𝑒)                                                            (function call)
+                          Toplevel 𝑡𝑙 ::=
+                                      | 𝑡𝑙 1 𝑡𝑙 2                                                                 (sequence)
+                                      | fn 𝑓 (𝑥®param : 𝑡®param, 𝑥®local : 𝑡®local, 𝑥 ret : 𝑡 ret ){ 𝑠 }           (function)
+
+                                                         Fig. 3. Syntax
+
+                                         Value 𝑣 ::= ⊥                                                           (undeﬁned)
+                                                         | ni32 | true | false                                       (atoms)
+                                                         | 𝑙𝑣                                                            (list)
+                                                         | box(𝑙𝑣)                                                      (box)
+                                                         | &(𝑝, 𝑣)                                                  (borrow)
+                                   List Value 𝑙𝑣 ::= nil | cons(ni32 , box(𝑙𝑣))
+
+                                                          Fig. 4. Value
+
+
+4.2 Resource Aware Dynamic Semantics
+Fig. 4, Fig. 5, and Fig. 6 deﬁne a resource-aware big-step dynamic semantics for RABC. Fig. 4 deﬁnes
+values of RABC, including atom values, list values, box values, borrow values, and a distinguished
+undeﬁned value ⊥. Note that borrow values take the form &(𝑝, 𝑣), denoting a value 𝑣 borrowed
+111:12                                                                                                                 Qihao Lian and Di Wang
+
+
+Store Reading                                                                                                                             𝑉 ⊢𝑝      𝑣
+
+                     𝑉 (𝑥) = 𝑣                        𝑉 ⊢𝑝            box(𝑣)                         𝑉 ⊢𝑝            &(_, 𝑣)
+                                     V-Rd-Var                                     V-Rd-Box                                     V-Rd-Borrow
+                    𝑉 ⊢𝑥         𝑣                         𝑉 ⊢ ∗𝑝         𝑣                                𝑉 ⊢ ∗𝑝       𝑣
+
+Store Writing                                                                                                                      {𝑉 }𝑝 := 𝑣 {𝑉 ′ }
+           V-Wt-Var                                                        V-Wt-Box
+           ∀𝑦 ≠ 𝑥, 𝑉 ′ (𝑦) = 𝑉 (𝑦)           𝑉 ′ (𝑥) = 𝑣                   𝑉 ⊢𝑝   box(_)                    {𝑉 }𝑝 := box(𝑣){𝑉 ′ }
+                         {𝑉 }𝑥 := 𝑣 {𝑉 ′ }                                                      {𝑉 } ∗ 𝑝 := 𝑣 {𝑉 ′ }
+
+                           𝑉 ⊢𝑝        &(𝑞, _)            {𝑉 }𝑞 := 𝑣 {𝑉 ′ }            {𝑉 ′ }𝑝 := &(𝑞, 𝑣){𝑉 ′′ }
+                                                                                  ′′                                   V-Wt-Borrow
+                                                           {𝑉 } ∗ 𝑝 := 𝑣 {𝑉 }
+
+                                               Fig. 5. Store Reading and Writing
+
+Expression Evaluation (Selected)                                                                                                          𝑉 ⊢𝑒      𝑣
+                                                                𝑉 ⊢𝑝          𝑣
+                                                                                            V-Ev-Borrow
+                                                                s/m
+                                                      𝑉 ⊢&            𝑝       &(𝑝, 𝑣)
+
+Statement Execution (Selected)                                                                                                     𝑉 ⊢𝑒         𝛿⊣ 𝑉 ′
+
+
+                                                            V-Ex-Tick                                                V-Ex-Drop
+                                                  𝛿                                                         0
+                              𝑉 ⊢ tick(𝛿)             ⊣𝑉                                𝑉 ⊢ drop 𝑝              ⊣𝑉
+
+                             𝑉 ⊢ 𝑒1       𝑣1       𝑉 ⊢ 𝑒2          𝑣2          {𝑉 }𝑝 := cons(𝑣 1, 𝑣 2 ){𝑉 ′ }
+                                                                                       0⊣ 𝑉 ′
+                                                                                                                      V-Ex-Cons
+                                                𝑉 ⊢ 𝑝 := cons(𝑒 1, 𝑒 2 )
+
+             𝑉 ⊢𝑝         true        𝑉 ⊢ 𝑠1      𝛿
+                                                      ⊣𝑉′                             𝑉 ⊢𝑝       false            𝑉 ⊢ 𝑠2       𝛿
+                                                                                                                                   ⊣ 𝑉′
+                                                                V-Ex-IfT                                                                      V-Ex-IfF
+           𝑉 ⊢ if 𝑝 then 𝑠 1 else 𝑠 2 end             𝛿
+                                                          ⊣𝑉′                     𝑉 ⊢ if 𝑝 then 𝑠 1 else 𝑠 2 end                   𝛿
+                                                                                                                                       ⊣ 𝑉′
+
+                                               𝑉 ⊢𝑝          nil          𝑉 ⊢ 𝑠1         𝛿
+                                                                                             ⊣𝑉′
+                                                                                                                  V-Ex-Mat-Nil
+                                 𝑉 ⊢ match 𝑝 {nil ↦→ 𝑠 1, cons(𝑥 hd , 𝑥 tl ) ↦→ 𝑠 2 }                  𝛿
+                                                                                                           ⊣ 𝑉′
+
+            𝑉 ⊢𝑝       cons(ℎ𝑑, 𝑡𝑙)       {𝑉 }𝑝 := ⊥{𝑉1 }         {𝑉1 }𝑥 hd := ℎ𝑑 {𝑉2 }     {𝑉2 }𝑥 tl := 𝑡𝑙 {𝑉b }
+                               𝑉b ⊢ 𝑠 2 𝛿 ⊣ 𝑉b′      𝑉b′ ⊢ 𝑥 hd     ℎ𝑑 ′       𝑉b′ ⊢ 𝑥 tl 𝑡𝑙 ′
+                    {𝑉b′ }𝑥 hd := ⊥{𝑉1′ }    {𝑉1′ }𝑥 tl := ⊥{𝑉2′ }       {𝑉2′ }𝑝 := cons(ℎ𝑑 ′, 𝑡𝑙 ′ ){𝑉 ′ }
+                                                                                                                                              V-Ex-Mat-Cons
+                                 𝑉 ⊢ match 𝑝 {nil ↦→ 𝑠 1, cons(𝑥 hd , 𝑥 tl ) ↦→ 𝑠 2 }                  𝛿
+                                                                                                           ⊣ 𝑉′
+
+                        fn 𝑓 (𝑥®param : 𝑡®param, 𝑥®local : 𝑡®local, 𝑥 ret : 𝑡 ret ){ 𝑠 }       𝑉 ⊢ 𝑒®    𝑣®
+                       {𝑉 }𝑥®param := 𝑣®{𝑉1 }       {𝑉1 }𝑥®local := ⊥{𝑉2 }              {𝑉2 }𝑥 ret := ⊥{𝑉b }
+                                        𝑉b ⊢ 𝑠 𝛿 ⊣ 𝑉b′            𝑉b′ ⊢ 𝑥 ret         𝑣 ret
+           ′                   ′         ′                    ′
+         {𝑉b }𝑥®param := ⊥{𝑉1 }       {𝑉1 }𝑥®local := ⊥{𝑉2 }            {𝑉2′ }𝑥 ret := ⊥{𝑉3′ }         {𝑉3′ }𝑝 := 𝑣 ret {𝑉 ′ }
+                                                                                                                                                V-Ex-App
+                                                      𝑉 ⊢ 𝑝 := 𝑓 (®
+                                                                  𝑒)              𝛿
+                                                                                      ⊣𝑉′
+
+                                       Fig. 6. Resource Aware Dynamic Semantics
+
+
+
+from a place 𝑝, but do not record the borrow mode (&s or &m ). The design is reasonable because
+we work on well-borrowed programs; thus, we do not need to track the borrow modes during
+runtime.
+Automatic Linear Resource Bound Analysis for Rust via Prophecy Potentials                                      111:13
+
+
+                                           RichType 𝜏 ::= ⊥                                             (undeﬁned)
+                                                        | i32 | bool                                   (atom types)
+                                                        | list(𝛼)                                               (list)
+                                                        | box(list(𝛼))                                         (box)
+                                                        | &s (𝜏)                                   (shared borrow)
+                                                        | &m (𝜏c, 𝜏p )                            (mutable borrow)
+
+                                                Fig. 7. Rich Types
+
+Enrich (Selected)                                                                                      enrich 𝑡 as 𝜏
+       Enrich-List                       Enrich-Shared                      Enrich-Mutable
+              𝛼 fresh                        enrich 𝑡 as 𝜏                  enrich 𝑡 as 𝜏c enrich 𝑡 as 𝜏p
+       enrich list as list(𝛼)             enrich &s (𝑡) as &s (𝜏)             enrich &m (𝑡) as &m (𝜏c, 𝜏p )
+
+                                               Fig. 8. Enrichment
+
+
+   A store is a mapping 𝑉 : Variable → Value, where unused variables can be mapped to ⊥.
+Fig. 5 formalizes reading from and writing to a store. Judgement 𝑉 ⊢ 𝑝            𝑣 means that under
+a store 𝑉 , the place 𝑝 records a value 𝑣. Judgement {𝑉 }𝑝 := 𝑣 {𝑉 ′ } means that starting from a
+store 𝑉 , writing a value 𝑣 to the place 𝑝 yields a new store 𝑉 ′ . Note that the rule V-Wt-Borrow
+may not terminate in general for heap-manipulating languages like C. In our setting, we exploit
+Rust’s borrow mechanisms that ensure that one cannot construct cyclic reference relations using
+borrows.
+   Fig. 6 presents selected evaluation rules for expressions and statements. Judgement 𝑉 ⊢ 𝑒         𝑣
+indicates that under a store 𝑉 , the expression 𝑒 evaluates to the value 𝑣. Recall that expressions de-
+note resource-free computation, so we do not record resource information. The rule V-Ev-Borrow
+reﬂects the design that the runtime does not need to track borrow modes for well-borrowed pro-
+grams. Judgement 𝑉 ⊢ 𝑠 𝛿 ⊣ 𝑉 ′ means that starting from a store 𝑉 , the statement 𝑠 executes with
+𝛿 units of resource consumption and ends in the store 𝑉 ′ . The rule V-Ex-Tick introduces 𝛿 unit of
+resource consumption; this is the only rule to incur actual resource uses. The rule V-Ex-Drop does
+nothing, i.e., it does need to put the value back to the borrowed place, because we immediately up-
+date values when writing through borrows, as indicated by the rule V-Wt-Borrow in Fig. 5. Also,
+because of such immediate updates, it is necessary to make sure that original places and variables
+should be passed to function applications; the subscript b of the store 𝑉b stands for binding in the
+rule V-Ex-App.
+
+5     RESOURCE AWARE TYPE SYSTEM AND INFERENCE
+In this section, we present the resource-aware type system based on RABC introduced in §4 and
+a type-inference algorithm based on the AARA methodology. §5.1 introduces resource-enriched
+types, which augment the types of RABC with resource annotations. §5.2 formulates a subtyp-
+ing relation among resource-enriched types and uses the relation to construct a lattice of types
+sketched in §3.3. §5.3 and §5.4 present the resource-aware typing rules for expressions and state-
+ments, respectively. §5.5 discusses a type-inference algorithm for the resource-aware type system.
+
+5.1    Rich Types, Contexts, and Signatures
+Rich types are types enriched with potential annotation 𝛼 as in Fig. 7 and Fig. 8. The rich type
+⊥ denotes zero potential as the minimum among all rich types. The rich type list(𝛼), represents
+111:14                                                                                                 Qihao Lian and Di Wang
+
+
+Context Reading                                                                                                     Γ ⊢ 𝑝 ↩→ 𝜏
+         Γ-Rd-Var                 Γ-Rd-Box                         Γ-Rd-Shared                   Γ-Rd-Mutable
+          Γ(𝑥) = 𝜏                Γ ⊢ 𝑝 ↩→ box(𝜏)                  Γ ⊢ 𝑝 ↩→ &s (𝜏)               Γ ⊢ 𝑝 ↩→ &m (𝜏c, 𝜏p )
+         Γ ⊢ 𝑥 ↩→ 𝜏                 Γ ⊢ ∗𝑝 ↩→ 𝜏                      Γ ⊢ ∗𝑝 ↩→ 𝜏                     Γ ⊢ ∗𝑝 ↩→ 𝜏c
+
+Context Writing                                                                                                 {Γ}𝑝 := 𝜏 {Γ ′ }
+         Γ-Wt-Var                                             Γ-Wt-Box
+         ∀𝑦 ≠ 𝑥, Γ ′ (𝑦) = Γ(𝑦)         Γ ′ (𝑥) = 𝜏           Γ ⊢ 𝑝 ↩→ box(_)             {Γ}𝑝 := box(list(𝛼)){Γ ′ }
+                     {Γ}𝑥 := 𝜏 {Γ ′ }                                         {Γ} ∗ 𝑝 := list(𝛼){Γ ′ }
+
+                                         Γ ⊢ 𝑝 ↩→ &s (_)           {Γ}𝑝 := &s (𝜏){Γ ′ }
+                                                                                          Γ-Wt-Shared
+                                                       {Γ} ∗ 𝑝 := 𝜏 {Γ ′ }
+
+                               Γ ⊢ 𝑝 ↩→ &m (𝜏c, 𝜏p )        ⊢ 𝜏c        {Γ}𝑝 := &m (𝜏, 𝜏p ){Γ ′ }
+                                                                                                    Γ-Wt-Mutable
+                                                       {Γ} ∗ 𝑝 := 𝜏 {Γ ′ }
+
+                                          Fig. 9. Context Reading and Writing
+
+Signatures                                                                                                     ⊢ 𝑓 ⇒ (Γ𝑓 , 𝛿 𝑓 )
+
+                                 fn 𝑓 (𝑥®param : 𝑡®param, 𝑥®local : 𝑡®local, 𝑥 ret : 𝑡 ret ){ 𝑠 }
+                     enrich 𝑡®param as 𝜏®param       enrich 𝑡®local as 𝜏®local           enrich 𝑡 ret as 𝜏ret
+           {∅}𝑥®param := 𝜏®param {Γ1 }     {Γ1 }𝑥®local := 𝜏®local {Γ2 }        {Γ2 }𝑥 ret := 𝜏ret {Γ𝑓 }      𝛿 𝑓 fresh
+                                                        ⊢ 𝑓 ⇒ (Γ𝑓 , 𝛿 𝑓 )
+
+                                               Fig. 10. Function Signatures
+
+
+the potential function 𝛼 · 𝑛 for list 𝑙 with length 𝑛. In shared borrows &s (𝜏), 𝜏 represents the
+potential function of borrowed value. Mutable borrows &m (𝜏c, 𝜏p ) contains 2 components. 𝜏c is
+the current type, which denotes the current potential of mutable borrow. 𝜏p is the prophecy type,
+which denotes the prophecy potential when the mutable borrow ends.
+   Typing context Γ : Variable → RichType is a partial map, where unused variables can be
+mapped to ⊥. Similarly, in Fig. 9, we extend the reading and writing operation on typing context
+from variable 𝑥 to place 𝑝. It is worth noting that rules Γ-Rd-Mutable and Γ-Wt-Mutable indicate
+to read and write the mutable borrow on its current component 𝜏c . We explicitly point out that
+⊢ 𝜏c in the premise of rule Γ-Wt-Mutable is dropping condition for soundness, detailed in §5.2.
+Because when we update 𝜏c , the old 𝜏c should be restored if it is a mutable borrow.
+   Signature (Σ 𝑓 , 𝛿 𝑓 ) of a function 𝑓 compose a typing context Σ 𝑓 and a resource unknown vari-
+able 𝛿 𝑓 ∈ Z. As shown in Fig. 10, context Γ𝑓 contains rich types for parameters, local variables,
+and the return variable. 𝛿 𝑓 indicates the resource consumption irrelevant to parameters.
+
+5.2 Subtyping, Well-formedness, and Merging
+The order relation ≤ on resources derives another order relation on rich types, the subtyping rela-
+tion in Fig. 11. The interpretation of subtyping 𝜏1  𝜏2 is that the value 𝑣 typed with 𝜏1 has less
+resource than the value 𝑣 typed with 𝜏2 . The rich type ⊥ is a subtype of any type because ⊥ denotes
+zero potential. It is worth noting that in S-Mutable, 𝜏p is contravariant because prophecy type 𝜏p
+denotes the prophecy potential to return. The reﬂexive rule and the transitive rule are derivable.
+   A well-formed rich type always denotes a non-negative potential function. Our type system
+can drop well-formed types without sacriﬁcing soundness. WF-List and WF-Box request 𝛼 ≥ 0,
+Automatic Linear Resource Bound Analysis for Rust via Prophecy Potentials                                                           111:15
+
+
+Subtyping                                                                                                                     𝜏1  𝜏2
+                                                                                                        𝛼1 ≤ 𝛼2
+                  S-Bot                       S-Int                            S-Bool                                       S-List
+           ⊥𝜏                 i32  i32                    bool  bool                        list(𝛼 1 )  list(𝛼 2 )
+      S-Box                                              S-Shared                            S-Mutable
+                     𝛼1 ≤ 𝛼2                                 𝜏1  𝜏2                           𝜏c,1  𝜏c,2        𝜏p,2  𝜏p,1
+                                                            s           s
+      box(list(𝛼 1 ))  box(list(𝛼 2 ))                  & (𝜏1 )  & (𝜏2 )                    & (𝜏c,1 , 𝜏p,1 )  &m (𝜏c,2, 𝜏p,2 )
+                                                                                                m
+
+
+                                                  Fig. 11. Rich Subtyping
+Well-formedness                                                                                                                      ⊢𝜏
+               WF-Bot              WF-Int                WF-Bool                  WF-List                    WF-Box
+                                                                                   𝛼≥0                           𝛼≥0
+                ⊢⊥                 ⊢ i32                  ⊢ bool                  ⊢ list(𝛼)                  ⊢ box(list(𝛼))
+
+                                 ⊢𝜏                                𝜏p  𝜏c            ⊢ 𝜏c      ⊢ 𝜏p
+                                           WF-Shared                                                   WF-Mutable
+                               ⊢ &s (𝜏)                                     ⊢ &m (𝜏c, 𝜏p )
+
+                                                 Fig. 12. Well-formedness
+
+Context Merging                                             Γ1 ⊓ Γ2 = {𝑥 ↩→ Γ1 (𝑥) ∩ Γ2 (𝑥) : 𝑥 ∈ dom(Γ1 ) = dom(Γ2 )}
+Meet/Join (Selected)                                                                                                 𝜏1 ∩ 𝜏2 /𝜏1 ∪ 𝜏2
+                        min(𝛼 1, 𝛼 2 ) = 𝛼                                             max(𝛼 1, 𝛼 2 ) = 𝛼
+                                                         Meet-List                                                     Join-List
+               list(𝛼 1 ) ∩ list(𝛼 2 ) = list(𝛼)                         list(𝛼 1 ) ∪ list(𝛼 2 ) = list(𝛼)
+
+                               𝜏1 ∩ 𝜏2 = 𝜏                                             𝜏1 ∪ 𝜏2 = 𝜏
+                        s          s            s      Meet-Shared                                              Join-Shared
+                      & (𝜏1 ) ∩ & (𝜏2 ) = & (𝜏)                             & (𝜏1 ) ∪ &s (𝜏2 ) = &s (𝜏)
+                                                                              s
+
+
+                        𝜏c,1 ∩ 𝜏c,2 = 𝜏c        𝜏p,1 ∪ 𝜏p,2 = 𝜏p         𝜏p,1  𝜏c,1           𝜏p,2  𝜏c,2
+                                                                                                             Meet-Mutable
+                                       &m (𝜏c,1 , 𝜏p,1 ) ∩ &m (𝜏c,2 , 𝜏p,2 ) = &m (𝜏c, 𝜏p )
+
+                        𝜏c,1 ∪ 𝜏c,2 = 𝜏c        𝜏p,1 ∩ 𝜏p,2 = 𝜏p         𝜏p,1  𝜏c,1           𝜏p,2  𝜏c,2
+                                          m                 m                     m                          Join-Mutable
+                                       & (𝜏c,1 , 𝜏p,1 ) ∪ & (𝜏c,2 , 𝜏p,2 ) = & (𝜏c, 𝜏p )
+
+                                                      Fig. 13. Merging
+
+
+
+which makes 𝛼 · 𝑛 ≥ 0 for list 𝑙 with length 𝑛 ≥ 0. WF-Shared is a structural rule. For example, if
+list(𝛼) is well-formed, so is &s (list(𝛼)). Rust borrow checker ensures that 𝜏 in &s (𝜏) satisﬁes
+𝜏 ≠ &m (_, _). Our type system supports nested borrows. Besides structural premises ⊢ 𝜏c and ⊢ 𝜏p ,
+WF-Mutable demands dropping condition 𝜏p  𝜏c in &m (𝜏c, 𝜏p ). The condition is called dropping
+condition because it works as dropping mutable borrows in Fig. 2c. The dropping condition makes
+sure that mutable borrow types denote non-negative potentials, as illustrated in §6.
+   Merging is a conservative approximation of resource potentials after conditional branching.
+Under typing context Γ, the type system checks statements 𝑠 1 and 𝑠 2 in diﬀerent branches and
+gets remainder contexts Γ1 and Γ2 . The type system should merge them to check continuation. As
+illustrated in Fig. 13, to merge typing contexts is to merge rich types at each 𝑥 in the domain of
+two contexts. Because the prophecy type 𝜏p in mutable borrow is contravariant, we need to deﬁne
+not only the meet of types but also the join of types. Our purpose is to construct a lattice with the
+111:16                                                                                         Qihao Lian and Di Wang
+
+
+Typing Expressions (Selected)                                                                        Γ ⊢ 𝑒 ↩→ 𝜏 ⊣ Γ ′
+                          𝛼 fresh                                 Γ ⊢ 𝑝 ↩→ 𝜏      {Γ}𝑝 := ⊥{Γ ′ }
+                                              Γ-Ev-Nil                                              Γ-Ev-Move
+                  Γ ⊢ nil ↩→ list(𝛼) ⊢ Γ                              Γ ⊢ move 𝑝 ↩→ 𝜏 ⊣ Γ ′
+
+                           Γ ⊢ 𝑝 ↩→ 𝜏         share 𝜏 as 𝜏1, 𝜏2        {Γ}𝑝 := 𝜏1 {Γ ′ }
+                                                                                           Γ-Ev-Shared
+                                           Γ ⊢ & 𝑝 ↩→ & (𝜏2 ) ⊣ Γ ′
+                                                  s          s
+
+
+                           Γ ⊢ 𝑝 ↩→ 𝜏         prophesy 𝜏 as 𝜏p         {Γ}𝑝 := 𝜏p {Γ ′ }
+                                                                                           Γ-Ev-Mutable
+                                         Γ ⊢ &m 𝑝 ↩→ &m (𝜏, 𝜏p ) ⊣ Γ ′
+
+                                         Fig. 14. Typing Expressions
+
+Sharing (Selected)                                                                                   share 𝜏 as 𝜏1, 𝜏2
+                                         𝛼 1 , 𝛼 2 fresh     𝛼 = 𝛼1 + 𝛼2
+                                                                                 Share-List
+                                    share list(𝛼) as list(𝛼 1 ), list(𝛼 2 )
+Prophesying (Selected)                                                                              prophesy 𝜏c as 𝜏p
+
+                                                      𝛼 p fresh
+                                                                               Prophesy-List
+                                        prophesy list(𝛼) as list(𝛼 p )
+
+                                     Fig. 15. Sharing and Prophesying
+
+
+property that 𝜏1 ∩ 𝜏2  𝜏𝑖  𝜏1 ∪ 𝜏2, ∀𝑖 = 1, 2. Hence, merging over contexts is non-increasing on
+resources to conservatively fulﬁll soundness. The lattice operations of list(𝛼 1 ) and list(𝛼 1 ) are
+inherited from the resource’s min and max, so it is readily comprehensible. Notice that dropping
+conditions appear in rules Meet-Mutable and Join-Mutable. They are to fulﬁll soundness for
+weak updates, which is mentioned in §3.3. Recall that dropping borrows without these conditions
+may increase resources in both original places indicated by 𝜏p,1 and 𝜏p,2 , to break soundness.
+   It is worth noting that we support nested borrows like &s (&s (𝜏)), &m (&s (𝜏c ), &s (𝜏p )) and
+&m (&m (𝜏cc, 𝜏cp ), &m (𝜏cc, 𝜏pp )). Rust’s borrow mechanisms exclude nested borrows like shared bor-
+rows of mutable borrows &s (&m (𝜏c, 𝜏p )), because they violate the property that at most one muta-
+ble borrow from the same piece of data is live at the same time.
+
+5.3      Typing Expressions
+
+     Fig. 14 presents how to type check expressions via judgement Γ ⊢ 𝑒 ↩→ 𝜏 ⊣ Γ ′ . Unlike the
+dynamic evaluation 𝑉 ⊢ 𝑒           𝑣, checking expressions may modify Γ to the remainder context
+Γ ′ . Rule Γ-Ev-Nil introduces a fresh unknown potential annotation 𝛼 for nil. Rule Γ-Ev-Move
+explicitly moves the type 𝜏 out from place 𝑝, making {Γ}𝑝 := ⊥{Γ ′ }.
+     Shared and mutable borrows modify typing context, as illustrated in rule Γ-Ev-Shared and Γ-
+Ev-Mutable with sharing and prophesying. Fig. 15 selects essential rules of share 𝜏 as 𝜏1 , 𝜏2 and
+prophesy 𝜏 as 𝜏p for borrows.
+     Shared borrows are handled with sharing share 𝜏 as 𝜏1, 𝜏2 . Recall the example in Fig. 2a. We
+select the rule Share-List to reveal the essence of sharing. Sharing is splitting resource annotation
+𝛼 into 𝛼 1 and 𝛼 2 with linear constraint 𝛼 = 𝛼 1 +𝛼 2 . In rule Γ-Ev-Shared, we write 𝜏1 back to original
+place 𝑝, with 𝜏2 lent out. There is no sharing of mutable borrows as share &m (_, _) as 𝜏1, 𝜏2 , because
+a well-checked program will never incur shared borrows of mutable borrows &s (&m (𝜏c, 𝜏p )).
+Automatic Linear Resource Bound Analysis for Rust via Prophecy Potentials                                                    111:17
+
+
+Typing Statements (Selected)                                                                                       Γ ⊢ 𝑠 ↩→𝛿 ⊣ Γ ′
+                                                           Γ ⊢ 𝑝 ↩→ 𝜏         ⊢𝜏        {Γ}𝑝 := ⊥{𝐺𝑎𝑚𝑚𝑎 ′ }
+                                          Γ-Ex-Tick                                                                    Γ-Ex-Drop
+                 Γ ⊢ tick(𝛿) ↩→𝛿 ⊢ Γ                                      Γ ⊢ drop 𝑝 ↩→0 ⊣ Γ ′
+
+               Γ ⊢ 𝑒 1 ↩→ i32 ⊣ Γ1         Γ1 ⊢ 𝑒 2 ↩→ box(list(𝛼 ′ )) ⊣ Γ2             {Γ2 }𝑝 := list(𝛼 ′ ){Γ ′ }
+                                                                              ′                                         Γ-Ex-Cons
+                                              Γ ⊢ 𝑝 := cons(𝑒 1, 𝑒 2 ) ↩→𝛼 ⊣ Γ ′
+
+         Γ ⊢ 𝑝 ↩→ bool          Γ ⊢ 𝑠 1 ↩→𝛿1 ⊣ Γ1        Γ ⊢ 𝑠 2 ↩→𝛿2 ⊣ Γ2         max(𝛿 1, 𝛿 2 ) = 𝛿       Γ1 ⊓ Γ2 = Γ ′
+                                                                                                                            Γ-Ex-If
+                                         Γ ⊢ if 𝑝 then 𝑠 1 else 𝑠 2 end ↩→𝛿 ⊣ Γ ′
+
+                                      Γ ⊢ 𝑝 ↩→ list(𝛼)         Γ ⊢ 𝑠 1 ↩→𝛿1 ⊣ Γ1
+      {Γ}𝑝 := ⊥{Γb,1 }    {Γb,1 }𝑥 hd := i32{Γb,2 }     {Γb,2 }𝑥 tl := box(list(𝛼)){Γb }       Γb ⊢ 𝑠 2 ↩→𝛿2 ⊣ Γb′
+        ′
+       Γb ⊢ 𝑥 tl ↩→ list(𝛽)         ′             ′
+                                 {Γb }𝑥 hd := ⊥{Γb,1 }        ′                ′
+                                                           {Γb,1 }𝑥 tl := ⊥{Γb,2 }     ′
+                                                                                     {Γb,2 }𝑝 := list(𝛽){Γ2 }
+                                   max(𝛿 1, 𝛿 2 − (𝛼 − 𝛽)) = 𝛿         Γ1 ⊓ Γ2 = Γ ′
+                                                                                                                               Γ-Ex-Mat
+                                Γ ⊢ match 𝑝 {nil ↦→ 𝑠 1, cons(𝑥 hd, 𝑥 tl ) ↦→ 𝑠 2 } ↩→𝛿 ⊣ Γ ′
+
+                                   fn 𝑓 (𝑥®param : 𝑡®param, 𝑥®local : 𝑡®local, 𝑥 ret : 𝑡 ret ){ 𝑠 }
+                ⊢ 𝑓 ⇐ (Γ𝑓 , 𝛿 𝑓 )      Γ𝑓 ⊢ 𝑥 ret ↩→ 𝜏ret, (∀𝑥𝑖 ∈ 𝑥®param, 𝑖 = 1, ..., 𝑛)Γ𝑓 ⊢ 𝑥𝑖 ↩→ 𝜏param,𝑖
+                                   Γ0 = Γ, (∀𝑒𝑖 ∈ 𝑒®, 𝑖 = 1, ..., 𝑛)Γ𝑖 −1 ⊢ 𝑒𝑖 ↩→ 𝜏arg,𝑖 ⊣ Γ𝑖
+                   (∀𝑖 = 1, .., 𝑛) 𝜏param,𝑖 = 𝜏arg,𝑖      Γ𝑛 ⊢ 𝑝 ↩→ 𝜏             ⊢𝜏           {Γ𝑛 }𝑝 := 𝜏ret {Γ ′ }
+                                                                                                                       Γ-Ex-App
+                                                                𝑒 ) ↩→𝛿 𝑓 ⊣ Γ ′
+                                                    Γ ⊢ 𝑝 := 𝑓 (®
+
+                                                Fig. 16. Typing Statements
+
+Function Analysis                                                                                                 ⊢ 𝑓 ⇐ (Γ𝑓 , 𝛿 𝑓 )
+
+           fn 𝑓 (𝑥®param : 𝑡®param, 𝑥®local : 𝑡®local, 𝑥 ret : 𝑡 ret ){ 𝑠 }     ⊢ 𝑓 ⇒ (Γ𝑓 , 𝛿 𝑓 )      Γ𝑓 ⊢ 𝑠 ↩→𝛿 ⊣ Γ𝑓′
+                       ′       ′
+          ∀𝑥 ∈ dom(Γ𝑓 ), ⊢ Γ𝑓 (𝑥)            ′
+                                           Γ𝑓 ⊢ 𝑥 ret ↩→ 𝜏ret    ′        Γ𝑓 ⊢ 𝑥 ret ↩→ 𝜏ret       ′
+                                                                                                  𝜏ret = 𝜏ret    𝛿 = 𝛿𝑓
+                                                         ⊢ 𝑓 ⇐ (Γ𝑓 , 𝛿 𝑓 )
+
+                                                 Fig. 17. Function Analysis
+
+
+
+  Mutable borrows are handled with prophesying prophesy 𝜏 as 𝜏p . Recall the example in Fig. 2c.
+The selected rule Prophesy-List prophesy 𝛼 p as the prophecy potential when the mutable borrow
+ends. In rule Γ-Ev-Mutable, we write prophecy type 𝜏p to the place 𝑝. Once the borrow ends, the
+dropping condition ⊢ &m (𝜏, 𝜏p ) ensures that the prophecy type 𝜏p is bounded by current type 𝜏.
+
+5.4     Typing Statements
+Fig. 16 presents how to type check statements as judgement Γ ⊢ 𝑠 ↩→𝛿 ⊣ Γ ′ . Under context Γ, the
+statement 𝑠 is checked with resource consumption 𝛿, and context becomes Γ ′ .
+   Rule Γ-Ex-Tick indicates tick(𝛿) consumes 𝛿 unit of resource. Rule Γ-Ex-Drop drops the type
+𝜏 with well-formedness ⊢ 𝜏 as the dropping condition. Rule Γ-Ex-Cons indicates that cons will
+consume 𝛼 unit of resource for continuation payment, when the tail 𝑒 2 is typed with box(list(𝛼)).
+   Branching statements require context merging, as in Γ-Ex-If and Γ-Ex-Mat. Rule Γ-Ex-If is
+simpler to merge contexts with the consumption as the maximum of those branches. Rule Γ-Ex-
+Mat is more intricate, due to resource potential stored in cons. The cons branch will obtain 𝛼 − 𝛽
+units of potential, therefore the net consumption is 𝛿 2 − (𝛼 − 𝛽). Given Γ ⊢ 𝑝 ↩→ list(𝛼), The
+111:18                                                                                            Qihao Lian and Di Wang
+
+                                                                                           Í
+Potential Functions                                                          Φ(𝑉 : Γ) =      𝑥 ∈dom(Γ) 𝜙 (𝑉 (𝑥) : Γ(𝑥))
+
+Potential Functions (Selected)                                                                                    𝜙 (𝑣 : 𝜏)
+     𝜙-Nil                              𝜙-Cons
+
+         𝜙 (nil : list(𝛼)) = 0           𝜙 (cons(ni32 , box(𝑙𝑣)) : list(𝛼)) = 𝛼 + 𝜙 (box(𝑙𝑣) : box(list(𝛼)))
+              𝜙-Shared                                  𝜙-Mutable
+
+              𝜙 (&(_, 𝑣) : &s (𝜏)) = 𝜙 (𝑣 : 𝜏)           𝜙 (&(_, 𝑣) : &m (𝜏c, 𝜏p )) = 𝜙 (𝑣 : 𝜏c ) − 𝜙 (𝑣 : 𝜏p )
+
+                                             Fig. 18. Potential Functions
+
+
+
+potential is not 𝛼 but 𝛼 − 𝛽. 𝛽 is the remainder potential, indicated by Γb′ ⊢ 𝑥 tl ↩→ list(𝛽). The
+subscript b of Γb means binding, similar to rule V-Ex-Mat.
+  Function application is intractable because of recursive functions. Rule Γ-Ex-App assumes
+the function 𝑓 has a well-checked signature (Γ𝑓 , 𝛿 𝑓 ), with judgement ⊢ 𝑓 ⇐ (Γ𝑓 , 𝛿 𝑓 ) in Fig. 17,
+diﬀerent from ⊢ 𝑓 ⇒ (Γ𝑓 , 𝛿 𝑓 ). Other premises are to ensure that the resources of actual arguments
+are equal to those of formal parameters.
+
+5.5 Type Inference
+To this point, our type system has been primarily declarative because the well-checked signature
+in rule Γ-Ex-App is assumed to be pre-existent. Same as other AARA systems (such as Resource-
+aware ML [Hoﬀmann et al. 2012]), we use linear programming to convert the declarative type
+system to an algorithmic version. The type system creates symbolic variables to denote unknown
+annotations in rich types and signatures. The type system then collects linear constraints among
+those symbolic variables and ﬁnally solves them via linear programming solvers.
+   Readers might have perceived that a recursive function requires a well-checked signature dur-
+ing checking and that a function can exhibit multiple signatures at diﬀerent call sites. To automat-
+ically analyze functions, we need to preprocess the call graph. First, we group recursive functions
+as strongly connected components. Second, we topologically sort groups to determine an order
+to analyze. For each group, we predeﬁne signatures of functions in the group via the judgement
+enrich 𝑡 as 𝜏 in Fig. 8. During function analysis, the signature (Γ𝑓 , 𝛿 𝑓 ) in Γ-Ex-App should be re-
+placed with the predeﬁned one if 𝑓 is in the group. Otherwise, 𝑓 is in the previously analyzed
+group, so we should clone that group’s signature and linear constraints. It is necessary to clone
+instead of copy them because annotations in signatures and constraints are sensitive to actual
+arguments of function calls.
+   With linear constraints collected during function analysis and a heuristic objective, we can em-
+ploy a linear programming solver to ﬁnd instances of annotations that satisfy those constraints
+automatically. The inferred annotations in signatures will characterize functions’ resource con-
+sumption.
+
+6   SOUNDNESS
+In this section, we deﬁne potential functions indicated by the resource-enriched types from §5 in
+§6.1 and then sketch the soundness proof of the resource-aware type system in §6.2. We include
+the detailed proofs in the Appendix B.
+Automatic Linear Resource Bound Analysis for Rust via Prophecy Potentials                                111:19
+
+
+6.1 Potential Functions
+Fig. 18 deﬁnes potential function 𝜙 (𝑣 : 𝜏) and Φ(𝑉 : Γ). 𝜙-Nil and 𝜙-Cons deﬁne the potential of
+a list 𝑙 : list(𝛼) with length 𝑛 to be 𝛼 · 𝑛. 𝜙-Shared deﬁnes the potential of shared borrows to
+be the potential of borrowed values and borrowed rich types. 𝜙-Mutable deﬁnes the potential of
+mutable borrows to be the diﬀerence between current and prophecy potential. It is worth noting
+that when the program incurs a mutable borrow, the potential of context will not change. The
+dropping condition 𝜏p  𝜏c in ⊢ &m (𝜏c, 𝜏p ), ensures the potential is non-negative. We, therefore
+have the following lemma about potential:
+  Lemma 6.1. Potential is non-negative and keeps subtyping:
+                                    ⊢ 𝜏1    ⊢ 𝜏2     𝜏1  𝜏2
+                                           0 ≤ 𝜙 (𝑣 : 𝜏1 ) ≤ 𝜙 (𝑣 : 𝜏2 )
+  Proof. First deﬁne the size of rich types structural inductively size : RichType → N, and
+prove by induction on size(𝜏1 ) + size(𝜏2 ). The well-formedness will be used to prove potential of
+mutable borrows is non-negative.                                                                 
+                                                        ⊢𝜏
+  Corollary 6.2. Potential is non-negative                        due to the derivable rule S-Refl      .
+                                                    0 ≤ 𝜙 (𝑣 : 𝜏)                                  𝜏 𝜏
+  The subtyping relation and well-formedness can be extended to typing context, which can be
+conceptualized as record types. Lemmas about the lattice operation and potential can be proved
+with deﬁnition and simple induction.
+  Deﬁnition 6.3. Subcontext Γ1 ⊆ Γ2 if and only if ∀𝑥 ∈ dom(Γ1 ), 𝑥 ∈ dom(Γ2 ), Γ1 (𝑥)  Γ2 (𝑥).
+Context well formed ⊢ Γ if and only if ∀𝑥 ∈ dom(Γ), ⊢ Γ(𝑥).
+  Lemma 6.4. For any store 𝑉 and any context Γ1, Γ2 ,
+(1) Γ1 ⊓ Γ2 ⊆ Γ1 and Γ1 ⊓ Γ2 ⊆ Γ2 ;
+(2) if ⊢ Γ1, ⊢ Γ2 , then ⊢ Γ1 ⊓ Γ2 ;
+(3) if ⊢ Γ1, ⊢ Γ2, Γ1 ⊆ Γ2 , then 0 ≤ Φ(𝑉 : Γ1 ) ≤ Φ(𝑉 : Γ2 ).
+
+6.2 Soundness Theorem
+With potential, we are able to formulate soundness theorem, which states that resource consump-
+tion of dynamics, together with potential diﬀerence, is bounded by type system.
+   Theorem 6.5 (Soundness). Our type system is sound towards resource aware dynamic semantics:
+If 𝑉 ⊢ 𝑠 𝛿𝑉 ⊣ 𝑉 ′ and Γ ⊢ 𝑠 ↩→𝛿 Γ ⊣ Γ ′ , then Φ(𝑉 ′ : Γ ′ ) − Φ(𝑉 : Γ) + 𝛿𝑉 ≤ 𝛿 Γ .
+  Proof. By induction on 𝑉 ⊢ 𝑠            𝛿𝑉 ⊣ 𝑉 ′ , with the help of following lemmas.                      
+
+  Lemma 6.6 (Update). If store or context is written with new value or new type, the diﬀerence of
+potential over store or context is equal to that over new value or new type.
+(1) If 𝑉 ⊢ 𝑝      𝑣, Γ ⊢ 𝑝 ↩→ 𝜏 and {𝑉 }𝑝 := 𝑣 ′ {𝑉 ′ }, then Φ(𝑉 ′ : Γ) − Φ(𝑉 : Γ) = Φ(𝑣 ′ : 𝜏) − Φ(𝑣 : 𝜏);
+(2) If 𝑉 ⊢ 𝑝      𝑣, Γ ⊢ 𝑝 ↩→ 𝜏 and {Γ}𝑝 := 𝜏 ′ {Γ ′ }, then Φ(𝑉 : Γ ′ ) − Φ(𝑉 : Γ) = Φ(𝑣 : 𝜏 ′ ) − Φ(𝑣 : 𝜏).
+  Proof. By induction on {𝑉 }𝑝 := 𝑣 ′ {𝑉 ′ } and {Γ}𝑝 := 𝜏 ′ {Γ ′ }.                                         
+
+  Lemma 6.7 (Evaluation). If 𝑉 ⊢ 𝑒              𝑣, Γ ⊢ 𝑒 ↩→ 𝜏 ⊣ Γ ′ , then Φ(𝑉 : Γ ′ ) − Φ(𝑉 : Γ) = −𝜙 (𝑣 : 𝜏).
+  Proof. By induction on 𝑒.                                                                                  
+111:20                                                                                      Qihao Lian and Di Wang
+
+
+  Towards soundness proof for statements, especially for the rule Γ-Ex-App, we will need one
+series of lemmas about context extension. Though similar, context extension is diﬀerent from sub-
+context. Context extension necessitates strict type equality, whereas subcontext only demands sub-
+typing. The weakening rules are intuitive about context extension, as they merely involve adding
+variables and types that the program will not utilize.
+
+    Deﬁnition 6.8. Extension Γ1 ⊑ Γ2 if and only if ∀𝑥 ∈ dom(Γ1 ), 𝑥 ∈ dom(Γ2 ), Γ1 (𝑥) = Γ2 (𝑥).
+                                                          𝐴𝐵
+    Lemma 6.9 (Weakening). In following rules,               means if 𝐴 and 𝐵 then 𝐶 and 𝐷.
+                                                          𝐶𝐷
+               Γ-Rd-Weaken                                Γ-Wt-Weaken
+                Γ1 ⊑ Γ2       Γ1 ⊢ 𝑝 ↩→ 𝜏1                Γ1 ⊑ Γ2     {Γ1 }𝑝 := 𝜏1 {Γ1′ }     𝜏1 = 𝜏2
+                Γ2 ⊢ 𝑝 ↩→ 𝜏2        𝜏1 = 𝜏2                    {Γ2 }𝑝 := 𝜏2 {Γ2′ }     Γ1′ ⊑ Γ2′
+      Γ-Ev-Weaken                                               Γ-Ex-Weaken
+               Γ1 ⊑ Γ2        Γ1 ⊢ 𝑒 ↩→ 𝜏1 ⊣ Γ1′                       Γ1 ⊑ Γ2       Γ1 ⊢ 𝑠 ↩→𝛿1 ⊣ Γ1′
+         Γ2 ⊢ 𝑒 ↩→ 𝜏2 ⊣ Γ2′      𝜏1 = 𝜏2      Γ1′ ⊑ Γ2′         Γ2 ⊢ 𝑠 ↩→𝛿2 ⊣ Γ2′      𝛿1 = 𝛿2      Γ1′ ⊑ Γ2′
+
+    Proof. By induction on Γ1 ⊢ 𝑝 ↩→ 𝜏1 , {Γ1 }𝑝 := 𝜏1 {Γ1′ }, Γ1 ⊢ 𝑒 ↩→ 𝜏1 ⊣ Γ1′ , Γ1 ⊢ 𝑠 ↩→𝛿1 ⊣ Γ1′ .         
+
+7    EXPERIMENTAL EVALUATION
+In this section, we present an experimental evaluation of RaRust. §7.1 describes our prototype
+implementation of RaRust. §7.2 presents the evaluation results of RaRust on a suite of bench-
+marks.
+
+7.1 Implementation
+We have implemented a prototype linear resource analyzer, RaRust. It takes raw Rust programs
+(within only tick annotation) as inputs, and prints functions’ signatures with resource annotation
+as output. RaRust analyzes the whole program regardless of whether there are annotations or not.
+We currently use explicit manually annotated tick as the cost model, but it is straightforward to
+support parametric cost models, which assign a cost to each kind of statements, as prior AARA
+systems (e.g., RaML [Hoﬀmann et al. 2012]) do. (1) RaRust ﬁrst obtains the typed IR of the bor-
+row calculus with explicit drops via Charon [Ho and Protzenko 2022] as a plugin of Rust compiler.
+Rust compiler guarantees that the compiled IR is well-checked, and RaRust will utilize properties
+straightforwardly. (2) Towards IR, RaRust analyzes strongly connected components of function
+call graph and topologically sort components, generating precedence of type checking. (3) RaRust
+enriches function signatures with fresh linear variables as resource annotation and assigns each
+component a linear programming context to record linear constraints. (4) As stated in §5.5, RaRust
+type-checks functions’ bodies, generating linear constraints. (5) RaRust ﬁnally solves these con-
+straints, with its heuristic linear objective, by invoking linear programming solvers. We can utilize
+diﬀerent solvers due to the separation of (4) and (5), and we select CoinCbc [Forrest et al. 2024]
+for demonstration.
+   Our implementation supports some features, based on core calculus formalized in §4 and some
+practical extensions. We list as follows:
+(1) RaRust supports reborrows and nested borrows like & & T, &mut & T and &mut &mut T.
+(2) RaRust supports user-deﬁned data types instead of only built-in lists, as Tab. 1 shows.
+    We annotate potential for each constructor, Nil, Cons, Leaf, Node, (_, _), Record(_, _),
+    NListNode and NList. It is worth noting that NListNode and NList are mutually recursive.
+Automatic Linear Resource Bound Analysis for Rust via Prophecy Potentials                                                                             111:21
+
+
+                                                     Table 1. User-defined Data Types
+
+                   pub enum List {                                      pub enum Tree {
+                       Nil,                                                 Leaf,
+                       Cons(i32, Box<List>),                                Node(i32, Box<Tree>, Box<Tree>),
+                   }                                                    }
+                   pub type Tuple = (List, Tree);                       pub struct Record{pub l:List, pub t:Tree}
+                   pub struct NListNode {                               pub enum NList {
+                       pub value : i32,                                     None,
+                       pub next : NList                                     Some(Box<NListNode>)
+                   }                                                    }
+
+                                                               Table 2. Benchmarks
+       case                       type                                      description                  complexity         lines of code   size of constraints
+                                                              feature(s): mutable borrows
+      end_m            fn(l:&m List)->&m List            ﬁnd the mutable borrow of the Nil of a list       1 + 3|𝑙 |              14                71
+       end_c         fn(l:&m List,o:&m&m List)                    c style end_m to write to o              2 + 3|𝑙 |              13                96
+      append             fn(l:&m List,x:i32)                        append 𝑥 to 𝑙 by end_m                 5 + 3|𝑙 |              5                 89
+      concat           fn(l1:&m List,l2:List)                           ′
+                                                                      𝑙 1 = 𝑙 1 @𝑙 2 by end_c              6 + 3|𝑙 1 |            8                144
+                                feature(s): shared borrows, mutable borrows, recursive functions, and loop statements
+    sum_rec               fn(l:& List)->i32                     sum up integers, recursively               1 + 6|𝑙 |              14                19
+   sum_loop               fn(l:& List)->i32                       sum up integers, via loops               1 + 6|𝑙 |              24                54
+     rev_rec        fn(l:&m List, r: List)->List                     reverse 𝑙 to head of 𝑟                1 + 9|𝑙 |              15                57
+    rev_loop                 fn(l:&m List)                       reverse 𝑙 mutably via loops               1 + 9|𝑙 |              21               164
+                                                                 feature(s): function calls
+      sum2                    fn(l:& List)                       sum_rec(l);sum_loop(l)                    2 + 12|𝑙 |             4                 82
+        rev                  fn(l:&m List)                     reverse 𝑙 mutably via rev_rec               4 + 9|𝑙 |              5                 71
+       rev2                  fn(l:&m List)                            apply rev to 𝑙 twice                 8 + 18|𝑙 |             4                170
+       dup                fn(l: List)->List                      duplicate each element in 𝑙               1 + 11|𝑙 |             16                37
+      dup2                fn(l: List)->List                           apply dup to 𝑙 twice                 2 + 33|𝑙 |             4                 81
+                                                        feature(s): reborrow and nested borrows
+  reborrow_s                  fn(l:& List)                  reborrow 𝑙 as 𝑙𝑙, sum2(ll);sum2(l)             4 + 24|𝑙 |             6                176
+ reborrow_m                 fn(l:&mut List)                 reborrow 𝑙 as 𝑙𝑙, rev2(ll);rev2(l)            16 + 36|𝑙 |             6                364
+  nested_s_s                 fn(l:& & List)                                 sum2(*l);                      2 + 12|𝑙 |             4                 88
+ nested_m_s                 fn(l:&m & List)                                 sum2(*l);                      2 + 12|𝑙 |             4                 90
+ nested_m_m                fn(l:&m &m List)                                 rev2(*l);                      8 + 18|𝑙 |             4                188
+                                                           feature(s): user-deﬁned datatypes
+       min             fn(t:&Tree,d:i32)->i32                      ﬁnd min in 𝑡, 𝑑 as default              1 + 5|𝑡 |              14                19
+       max             fn(t:&Tree,d:i32)->i32                      ﬁnd max in 𝑡, 𝑑 as default              1 + 5|𝑡 |              14                19
+       ﬁnd             fn(t:&Tree,x:i32)->bool                       ﬁnd whether 𝑥 is in 𝑡                 1 + 8|𝑡 |              29                31
+       add               fn(t:&m Tree,x:i32)                    add up 𝑥 to each element of 𝑡             1 + 10|𝑡 |              15                53
+      tuple                  fn(x:&m Tuple)                      rev2(x.0);min(x.1, 0);              9 + 18|𝑥.0| + 5|𝑥.1|         4                216
+     record                 fn(x:&m Record)                      rev2(x.l);min(x.t, 0);              9 + 18|𝑥.𝑙 | + 5|𝑥.𝑡 |       4                216
+ sum_rec_nlist           fn(l:&NList) -> i32                      sum up NList as sum_rec                  1 + 5|𝑙 |              16                26
+  rev_rec_nlist   fn(l:&mut NList,r:NList)->NList                 reverse NList as rev_rec                 1 + 7|𝑙 |              21                89
+
+
+
+
+(3) RaRust supports looping statements including while true(𝑠), break(𝑖), continue(𝑖), where
+    𝑖 represents the 𝑖-th loop outward from break or continue. RaRust supports this directly
+    without transforming loops into recursive functions.
+
+7.2      Evaluation
+We used the prototype implementation of RaRust to perform an experimental evaluation of re-
+source analysis on typical examples concerning Rust’s borrow mechanism. We adapted several
+pure functional examples from RaML to their Rust counterparts employing borrows; by using bor-
+rows we can do in-place updates in Rust. Some examples were deliberately crafted to demonstrate
+the prototype’s capability to support the aforementioned features. Due to the linear limitation, we
+select those examples with linear complexity. The experiments were performed on a laptop with
+2.20 GHz Intel Core i9-13900HX as CPU and WSL 2.3.24.0/Ubuntu 22.04.3 LTS as operation system.
+The compiling of the benchmarks was done in 0.15s and the analysis was done in 0.3s.
+111:22                                                                          Qihao Lian and Di Wang
+
+
+    Tab. 2 shows our experimental results. We manually checked the analysis results on the bench-
+marks and conﬁrmed that the derived bounds are correct (but not tight for some benchmarks
+such as min and max). We encode some cases with the derived bounds in Flux [Lehmann et al.
+2023] to check that the derived bounds are correct. Our encoding introduces a global counter to
+accumulate resource consumption. The encoding is shipped into the artifact and it includes cases
+append, concat, sum_rec, rev_rec, sum2, rev, rev2, dup, dup2, min, max, find, add, tuple, record,
+sum_rec_nlist, and rev_rec_nlist.
+    Tab. 2 gives out 5 groups of test cases, and each group exercises some features. For each analyzed
+function as a case, Tab. 2 ﬁrst declares the function type in a simpliﬁed syntax of Rust, writing
+&mut T as &m T for short. The description column provides a concise explanation of the function’s
+semantics. We plot the complexity in a more readable format in the table, where |𝑙 | represents
+the length or count of Cons constructors of 𝑙 and |𝑡 | represents the count of Node constructors
+of the tree 𝑡. The concrete coeﬃcients are inferred by RaRust according to annotation tick(𝛿)
+in examples. In our evaluation, we set those diﬀerent concrete numbers of 𝛿 for two purposes:
+(i) we roughly add one tick(𝛿) around one statement to account for the number of operations
+by the statement, and (ii) we can use diﬀerent numbers to test multiple times to check if our
+implementation is correct. We will explain each group in detail in the rest of this section.
+    To show that RaRust can handle mutable borrows, we construct cases end_m and end_c. They
+are recursively to ﬁnd the mutable borrow of the nil of a list 𝑙. For example, in ML syntax, the
+nil of the list 1::2::3::4::[] is []. end_m returns the borrow, while end_c storing it in the
+parameter o:&m&m List. The returned mutable borrow of end_m works as a closure function with
+type List->List, therefore it is non-trivial for resource analysis. We use cases append and concat
+to show the resource correctness as well as the compositionality of the analysis.
+    Rust programmers are able to write code with loop statements. We construct cases sum_rec,
+sum_loop, rev_rec and rev_loop. We focus on shared borrows in sum and on mutable
+borrows in rev. The suﬃx rec means recursive function and loop means loop statements
+while true { ... }. The same analysis results reveal that both are supported by RaRust.
+    We construct multiple calls of function for shared borrows and mutable borrows, to demonstrate
+sharing and prophesying. The suﬃx 2 means twice in cases sum2, rev2 and dup2. The coeﬃcients
+in the complexity of sum2 are exactly 2 times of sum, testing the sharing for shared borrows. rev2
+is similar but for the prophesying of mutable borrows. dup2 is made to point out the diﬀerence
+between sharing and prophesying. The function dup mutates the length of list 𝑙, therefore the
+second call of dup is with length 2|𝑙 |, making the linear coeﬃcient of dup2 be 33, 3 times 11.
+    RaRust also supports reborrows and nested borrows. We construct cases reborrow_s,
+reborrow_m, nested_s_s, nested_m_s and nested_m_m. The suﬃx s denotes shared borrows,
+while m denotes mutable borrows.
+    Besides List, we construct simple examples for other safe user-deﬁned data types like trees,
+tuples, records, and C-style lists. The sizes of trees are the counts of internal nodes Node, instead
+of the intuitive measure, their depths. Tuple and Record are data types to compose List and
+Tree, with complexity as the linear composition of their ﬁelds’, such as x.0 and x.t. RaRust also
+supports mutually recursive data types like NList and NListNode; they are C-style lists, with the
+former as the nullable pointer, the latter as the internal node of lists.
+
+
+8 DISCUSSION
+In this section, we discuss some limitations of RaRust mentioned in §1 and propose possible
+pathways towards overcoming them to improve the capability of RaRust in future work.
+Automatic Linear Resource Bound Analysis for Rust via Prophecy Potentials                          111:23
+
+
+   Unsafe code, interior mutability, vectors, reference counting, and cyclic data structures. We focus on
+safe Rust programs because our design of RaRust relies on guarantees provided by Rust’s borrow
+mechanisms, e.g., aliasing and mutation cannot happen simultaneously. However, Rust programs
+cannot avoid unsafe code in general, because many standard libraries—including cells (Cell), vec-
+tors (Vec), and reference counting (Rc)—rely on unsafe code to allow shared mutable states, e.g., in-
+terior mutability. The unsafe code can operate C-style pointers in an unrestricted way and compro-
+mise Rust’s memory safety; as a result, RaRust’s resource analysis cannot handle unsafe code. This
+is actually a common limitation of advanced type systems and veriﬁcation frameworks for Rust, in-
+cluding Flux [Lehmann et al. 2023], Aeneas [Ho and Protzenko 2022], and Prusti [Astrauskas et al.
+2019]. Nevertheless, there have been eﬀorts to support unsafe code in formal reasoning about Rust
+programs. RustBelt [Jung et al. 2017] pioneers a line of work on semantic typing and separation-
+logic-based veriﬁcation of Rust programs with unsafe code. Verus [Lattuada et al. 2023] supports
+some unsafe features by providing speciﬁcations for unsafe memory operations to be memory safe
+and employing SMT solvers to check those speciﬁcations automatically. However, it is unclear if
+one can integrate AARA type systems with those techniques.
+   One common method to support unsafe code is based on Rust’s design philosophy: unsafe opera-
+tions should be properly encapsulated by safe APIs, and the developers of those unsafe operations
+take charge of ensuring the unsafe code does not break Rust’s memory safety. In terms of type
+systems, this amounts to assigning types to the safe APIs instead of inferring types from the un-
+safe code body. Therefore, it would be possible for RaRust to analyze Rust programs with unsafe
+code, if all the unsafe code is encapsulated by resource-annotated safe APIs. Rust’s Cell features
+interior mutability by providing operations for both getting and setting the content of a memory
+location. At the API level, the Cell type works similarly to references in an ML-like functional
+programming language, so it would be possible to adapt an AARA approach for supporting ref-
+erences [Lichtman and Hoﬀmann 2017]. For example, the resource-annotated APIs shown below
+can be used to manipulate cells storing lists:
+                       new :fn(l : list(𝛼)) → Cell<list(𝛼)>|0,
+                replace :fn(self : &Cell<list(𝛼)>, l : list(𝛼)) → list(𝛼)|0,
+in the sense that the potential type list(𝛼) is an invariant for a cell type, and operations should
+maintain the invariant, e.g., replace should store another list of the same type list(𝛼). Rust’s
+Vec also makes use of unsafe code to allow accessing uninitialized memory. At the API level, we
+can treat vectors as abstract dynamic arrays, which ﬁt nicely into the AARA framework because
+of their amortized complexity. For example, we can declare the following APIs for integer vectors:
+                       new :fn() → Vec<i32, 𝛼>|0,
+                        push :fn(self : &mut Vec<i32, 𝛼>, n : i32) → ()|𝛼 + 4,
+where the resource-annotated type Vec<i32, 𝛼> denotes the potential function len · 𝛼 + (4 · len −
+2 · cap), with len and cap being the length and capacity of the vector, respectively. Intuitively, the
+potential function states that every vector element carries 𝛼 units of potential and we need to store
+(4 · len − 2 · cap) units of extra potential for vector resizing, which would consume 2 · len units of
+resource to extend the vector’s capacity when the vector becomes full.
+   Rust’s implementation of Rc uses unsafe code, so we would annotate Rc APIs with resource-
+annotated types. Rc itself does not permit mutation, so we could model its behavior as if it is a
+shared reference: Rc::new() should store potentials (e.g., Rc<list(4)>) and Rc::clone() should
+split potentials (e.g., splitting Rc<list(4)> as Rc<list(1)> and Rc<list(3)>). We have not yet
+considered multithreading, and supporting Arc would be interesting future work.
+111:24                                                                         Qihao Lian and Di Wang
+
+
+  It is non-trivial to handle cyclic data structures. Rust provides Weak pointers to accompany Rc
+pointers. However, creating cyclic data structures usually requires using interior mutability (e.g.,
+Cell or RefCell). The interaction between reference counting and interior mutability seems quite
+non-trivial. In the future, we may adapt Atkey [2010]’s work on integrating AARA with separation
+logic.
+
+   Generic types, higher-order functions (closures), and trait objects. Current RaRust does not sup-
+port generic types like List<T>. This is not a fundamental limitation, because we can always
+instantiate generic types. We will spare engineering eﬀorts to support them in the future.
+   Our work currently only considers top-level functions, but Rust does support higher-order func-
+tions and closures to enable functional programming style. Fortunately, many AARA approaches
+support higher-order functions [Hoﬀmann et al. 2017; Jost et al. 2010; Kahn and Hoﬀmann 2021;
+Knoth et al. 2020]. Conceptually, it would be possible to adapt AARA’s methodology of handling
+closures to RaRust by extending the type system to deal with capturing properly. One simple
+extension is to enforce that closures cannot consume potentials stored in captured variables; in
+this way, it is sound to apply a closure multiple times. It would be interesting future research to
+investigate how the interaction of borrow mechanisms (especially mutable borrows) and closures
+would aﬀect AARA-style resource analysis.
+   Rust supports a form of dynamic dispatch through trait objects, in which the compiler knows
+an object’s trait but not its actual type. One possible workaround is to annotate trait methods
+with resource annotations and require them not to change the resource type of Self. In this way,
+even though we do not know an object’s type, we know how calling its trait methods aﬀects the
+resource-annotated context. Another possibility is to adapt Hofmann and Jost [2006]’s work on
+integrating AARA with objective-oriented programming.
+
+   Non-linear resource bounds. Both our formalization and implementation of RaRust currently
+only consider linear resource bounds, which are too restrictive to analyze real-world programs.
+Current RaRust can only support pattern matching of one single variable, without primitive
+support for pattern matching of tuple types, because tuple types usually introduce multivariate
+polynomial resource bounds like ﬁrst × second. This is not a fundamental limitation because
+it has been shown that AARA type systems can support polynomial bounds [Hoﬀmann et al.
+2011; Hoﬀmann and Hofmann 2010], exponential bounds [Kahn and Hoﬀmann 2020], logarithmic
+bounds [Hofmann et al. 2022; Leutgeb et al. 2021], and value-dependent bounds [Knoth et al. 2019,
+2020]. All of those approaches amount to devising proper type annotations that specify particular
+kinds of potential functions and developing constraint-based type-inference algorithms. We plan
+to spare engineering eﬀorts to extend our prototype implementation of RaRust to support various
+classes of resource bounds in the future.
+
+
+9   RELATED WORK
+In this section, we discuss related work that has not been covered in previous sections.
+
+   Static resource analysis. AARA is not the only approach for type-based resource analysis.
+For example, there are approaches based on sized types [Avanzini and Lago 2017; Vasconcelos
+2008], dependent types [Lago and Gaboardi 2011; Lago and Petit 2013; Rajani et al. 2021], reﬁne-
+ment types [Çiçek et al. 2017, 2015; Handley et al. 2019; Wang et al. 2017], recurrence extrac-
+tion [Danner et al. 2015; Kavvos et al. 2019], logical frameworks [Grodin et al. 2024; Niu et al.
+Automatic Linear Resource Bound Analysis for Rust via Prophecy Potentials                         111:25
+
+
+2022], and annotated types [Crary and Weirich 2000; Danielsson 2008]. None of the aforemen-
+tioned type systems considered supporting heap-manipulating programs with Rust’s borrow mech-
+anisms. Besides type systems, there are also static resource-analysis techniques based on defunc-
+tionalization [Avanzini et al. 2015], recurrence relations [Albert et al. 2011, 2015; Breck et al. 2020;
+Flores-Montoya and Hähnle 2014; Kincaid et al. 2017, 2019], term rewriting [Avanzini and Moser
+2013; Brockschmidt et al. 2014; Frohn et al. 2016; Noschinski et al. 2013], and abstract interpreta-
+tion [Alonso-Blas and Genaim 2012; Blanc et al. 2010; Di Pierro et al. 2007; Infer 2020; Sinn et al.
+2014; Zuleger et al. 2011]. Some of the aforementioned techniques work on imperative programs
+(e.g., C programs) with arrays, such as C4B [Carbonneaux et al. 2015], SPEED [Gulwani et al. 2009],
+COSTA [Albert et al. 2011], ICRA [Kincaid et al. 2017], etc., but none of them considered exploit-
+ing Rust’s borrow mechanisms in the design. It would be interesting future research direction to
+investigate how diﬀerent static resource-analysis techniques can beneﬁt from Rust’s safety guar-
+antees.
+   Graded type system. Graded types [Orchard et al. 2019] introduce a graded modality for associ-
+ating types with elements from a resource algebra. A graded type system can account for program
+variables’ exact usages, security levels, and potentials (conceptually). Graded types seem to pro-
+vide a more general mechanism than AARA types to reason about more general resources. On
+the other hand, our work focuses on how Rust’s borrow mechanisms can aid resource analysis
+and chooses AARA as the starting point because AARA admits eﬃcient type inference via linear
+programming.
+   Program veriﬁcation for Rust. RustBelt [Jung et al. 2017] pioneers a line of work to use se-
+mantic typing and separation logic to verify Rust programs with both safe and unsafe code.
+RustHorn [Matsushita et al. 2021] uses prophecy variables to model the future values of muta-
+ble borrows and proposes an automatic veriﬁcation algorithm based on constrained Horn clauses.
+Aeneas [Ho and Protzenko 2022]—which inspires our development of RABC and supports our pro-
+totype implementation—uses LLBC to translate Rust programs into equivalent pure functional pro-
+grams via symbolic execution. Such pure functional programs can be ported into theorem provers
+such as Coq and F* to enable veriﬁcation of functional correctness. Prusti [Astrauskas et al. 2019]
+also leverages Rust’s advanced type system to devise a modular and automated veriﬁcation ap-
+proach. Engel [2021] proposed a method to verify user-provided asymptotic resource bounds in
+Prusti. In contrast, our work focuses on the automatic inference of concrete resource bounds via
+a type system.
+
+10 CONCLUSION
+In this paper, we propose RaRust, an AARA-style type-based automatic resource analysis of Rust
+programs. Our design of RaRust exploits the memory-safety guarantees provided by Rust’s bor-
+row mechanisms. Especially, we propose shared potentials and novel prophecy potentials to deal
+with shared and mutable borrows in a sound and compositional manner. We formulate a resource-
+aware dynamic semantics for RaRust and use that to prove the soundness of the type system. Our
+prototype implementation of RaRust automatically infers linear resource bounds for well-typed
+and well-borrowed Rust programs. In the future, we plan to extend RaRust to support unsafe code,
+higher-order functions, and non-linear resource bounds.
+
+DATA-AVAILABILITY STATEMENT
+The source code of the RaRust implementation and benchmarks referenced in §7 are publicly
+available in the Zenodo [Lian and Wang 2025]. The artifact contains necessary scripts and step-
+by-step guides to reproduce the experimental results.
+111:26                                                                                          Qihao Lian and Di Wang
+
+
+ACKNOWLEDGMENTS
+We are grateful to Xuanyu Peng for the early discussion and investigation. We would like to thank
+the anonymous reviewers for their valuable feedback on our paper and the anonymous artifact
+reviewers for their suggestions for our artifact.
+
+REFERENCES
+Martín Abadi and Leslie Lamport. 1988. The Existence of Reﬁnement Mappings. In Logic in Computer Science (LICS’88).
+   165–175. https://doi.org/10.1109/LICS.1988.5115
+Elvira Albert, Puri Arenas, Samir Genaim, and Germán Puebla. 2011. Closed-Form Upper Bounds in Static Cost Analysis.
+   J. Automated Reasoning 46 (February 2011), 161–203. https://doi.org/10.1007/s10817-010-9174-1
+Elvira Albert, Jesús Correas Fernández, and Guillermo Román-Díez. 2015. Non-Cumulative Resource Analysis. In Tools and
+   Algs. for the Construct. and Anal. of Syst. (TACAS’15). 85–100. https://doi.org/10.1007/978-3-662-46681-0_6
+Diego Esteban Alonso-Blas and Samir Genaim. 2012. On the Limits of the Classical Approach to Cost Analysis. In Static
+   Analysis Symp. (SAS’12). 405–421. https://doi.org/10.1007/978-3-642-33125-1_27
+Vytautas Astrauskas, Peter Müller, Federico Poli, and Alexander J. Summers. 2019. Leveraging Rust Types for Modular Spec-
+   iﬁcation and Veriﬁcation. Proc. ACM Program. Lang. 3, 147 (October 2019), 147:1–147:30. https://doi.org/10.1145/3360573
+Robert Atkey. 2010. Amortised Resource Analysis with Separation Logic. In European Symp. on Programming (ESOP’10).
+   85–103. https://doi.org/10.1007/978-3-642-11957-6_6
+Martin Avanzini and Ugo Dal Lago. 2017. Automating Sized-type Inference for Complexity Analysis. Proc. ACM Program.
+   Lang. 1, 43 (August 2017), 43:1–43:29. Issue ICFP. https://doi.org/10.1145/3110287
+Martin Avanzini, Ugo Dal Lago, and Georg Moser. 2015. Analysing the Complexity of Functional Programs: Higher-Order
+   Meets First-Order. In Int. Conf. on Functional Programming (ICFP’15). 152–164. https://doi.org/10.1145/2784731.2784753
+Martin Avanzini and Georg Moser. 2013. A Combination Framework for Complexity. In Rewriting Techniques and Applica-
+   tions (RTA’13). 55–70. https://doi.org/10.4230/LIPIcs.RTA.2013.55
+Régis Blanc, Thomas A. Henzinger, Thibaud Hottelier, and Laura Kovács. 2010.                      ABC: Algebraic Bound
+   Computation for Loops. In Logic for Programming Artiﬁcial Intelligence and Reasoning (LPAR’10). 103–118.
+   https://doi.org/10.1007/978-3-642-17511-4_7
+Jason Breck, John Cyphert, Zachary Kincaid, and Thomas Reps. 2020. Templates and Recurrences: Better Together. In Prog.
+   Lang. Design and Impl. (PLDI’20). 688–702. https://doi.org/10.1145/3385412.3386035
+Marc Brockschmidt, Fabian Emmes, Stephan Falke, Carsten Fuhs, and Jürgen Giesl. 2014. Alternating Runtime and
+   Size Complexity Analysis of Integer Programs. In Tools and Algs. for the Construct. and Anal. of Syst. (TACAS’14).
+   https://doi.org/10.1007/978-3-642-54862-8_10
+Quentin Carbonneaux, Jan Hoﬀmann, and Zhong Shao. 2015. Compositional Certiﬁed Resource Bounds. In Prog. Lang.
+   Design and Impl. (PLDI’15). https://doi.org/10.1145/2737924.2737955
+Ezgi Çiçek, Gilles Barthe, Marco Gaboardi, Deepak Garg, and Jan Hoﬀmann. 2017. Relational Cost Analysis. In Princ. of
+   Prog. Lang. (POPL’17). 316–329. https://doi.org/10.1145/3009837.3009858
+Ezgi Çiçek, Deepak Garg, and Umut Acar. 2015. Reﬁnement Types for Incremental Computational Complexity. In European
+   Symp. on Programming (ESOP’15). 406–431. https://doi.org/10.1007/978-3-662-46669-8_17
+Karl Crary and Stephnie Weirich. 2000. Resource Bound Certiﬁcation. In Princ. of Prog. Lang. (POPL’00). 184–198.
+   https://doi.org/10.1145/325694.325716
+Nils Anders Danielsson. 2008. Lightweight Semiformal Time Complexity Analysis for Purely Functional Data Structures.
+   In Princ. of Prog. Lang. (POPL’08). 133–144. https://doi.org/10.1145/1328438.1328457
+Norman Danner, Daniel R. Licata, and Ramyaa Ramyaa. 2015. Denotational Cost Semantics for Functional Languages with
+   Inductive Types. In Int. Conf. on Functional Programming (ICFP’15). 140–151. https://doi.org/10.1145/2784731.2784749
+Alessandra Di Pierro, Chris Hankin, and Herbert Wiklicky. 2007. Abstract Interpretation for Worst and Average Case Anal-
+   ysis. In Program Analysis and Compilation, Theory and Practice. Springer. https://doi.org/10.1007/978-3-540-71322-7_8
+Lowis Engel. 2021. Reasoning about Complexities in a Rust Veriﬁer. Master’s thesis. ETH Zürich.
+Antonio Flores-Montoya and Reiner Hähnle. 2014. Resource Analysis of Complex Programs with Cost Equations. In Asian
+   Symp. on Prog. Lang. and Systems (APLAS’14). 275–295. https://doi.org/10.1007/978-3-319-12736-1_15
+John Forrest, Ted Ralphs, Stefan Vigerske, Haroldo Gambini Santos, John Forrest, Lou Hafer, Bjarni Kristjansson, jpfasano,
+   EdwinStraver, Jan-Willem, Miles Lubin, rlougee, a andre, jpgoncal1, Samuel Brito, h-i gassmann, Cristina, Matthew
+   Saltzman, tosttost, Bruno Pitrus, Fumiaki MATSUSHIMA, Patrick Vossler, Ron @ SWGY, and to st. 2024. coin-or/Cbc:
+   Release releases/2.10.12. https://doi.org/10.5281/zenodo.13347261
+Florian Frohn, Matthias Naaf, Jera Hensel, Marc Brockschmidt, and Jürgen Giesl. 2016. Lower Runtime Bounds for Integer
+   Programs. In Int. Joint Conf. on Automated Reasoning (IJCAR’16). https://doi.org/10.1007/978-3-319-40229-1_37
+Automatic Linear Resource Bound Analysis for Rust via Prophecy Potentials                                              111:27
+
+
+Harrison Grodin, Yue Niu, Jonathan Sterling, and Robert Harper. 2024. Decalf: A Directed, Eﬀectful Cost-Aware Logical
+   Framework. Proc. ACM Program. Lang. 8, 10 (January 2024), 273–301. https://doi.org/10.1145/3632852
+Sumit Gulwani, Krishna K. Mehra, and Trishul Chilimbi. 2009. SPEED: Precise and Eﬃcient Static Estimation of Program
+   Computational Complexity. In Princ. of Prog. Lang. (POPL’09). 127–139. https://doi.org/10.1145/1594834.1480898
+Lennard Gäher, Michael Sammler, Ralf Jung, Robbert Krebbers, and Derek Dreyer. 2024. ReﬁnedRust: A Type System
+   for High-Assurance Veriﬁcation of Rust Programs, Vol. 8. Association for Computing Machinery, New York, NY, USA.
+   https://doi.org/10.1145/3656422
+Martin A. T. Handley, Niki Vazou, and Graham Hutton. 2019. Liquidate Your Assets: Reasoning about Resource Usage in Liq-
+   uid Haskell. Proc. ACM Program. Lang. 4, 24 (December 2019), 24:1–24:27. Issue POPL. https://doi.org/10.1145/3371092
+Son Ho and Jonathan Protzenko. 2022. Aeneas: Rust veriﬁcation by functional translation. Proc. ACM Program. Lang. 6,
+   ICFP, Article 116 (aug 2022), 31 pages. https://doi.org/10.1145/3547647
+Jan Hoﬀmann, Klaus Aehlig, and Martin Hofmann. 2011. Multivariate amortized resource analysis. In Proceedings of the
+   38th Annual ACM SIGPLAN-SIGACT Symposium on Principles of Programming Languages (Austin, Texas, USA) (POPL
+   ’11). Association for Computing Machinery, New York, NY, USA, 357–370. https://doi.org/10.1145/1926385.1926427
+Jan Hoﬀmann, Klaus Aehlig, and Martin Hofmann. 2012. Resource aware ML. In Proceedings of the 24th Interna-
+   tional Conference on Computer Aided Veriﬁcation (Berkeley, CA) (CAV’12). Springer-Verlag, Berlin, Heidelberg, 781–786.
+   https://doi.org/10.1007/978-3-642-31424-7_64
+Jan Hoﬀmann, Ankush Das, and Shu-Chun Weng. 2017. Towards Automatic Resource Bound Analysis for OCaml. In Princ.
+   of Prog. Lang. (POPL’17). 359–373. https://doi.org/10.1145/3009837.3009842
+Jan Hoﬀmann and Martin Hofmann. 2010. Amortized Resource Analysis with Polynomial Potential. In Programming
+   Languages and Systems, Andrew D. Gordon (Ed.). Springer Berlin Heidelberg, Berlin, Heidelberg, 287–306.
+Jan Hoﬀmann and Steﬀen Jost. 2022. Two Decades of Automatic Amortized Resource Analysis. Math. Struct. Comp. Sci. 32
+   (June 2022), 729–759. Issue 6. https://doi.org/10.1017/S0960129521000487
+Martin Hofmann and Steﬀen Jost. 2003. Static prediction of heap space usage for ﬁrst-order functional programs. SIGPLAN
+   Not. 38, 1 (jan 2003), 185–197. https://doi.org/10.1145/640128.604148
+Martin Hofmann and Steﬀen Jost. 2006. Type-Based Amortised Heap-Space Analysis. In Programming Languages and
+   Systems, Peter Sestoft (Ed.). Springer Berlin Heidelberg, Berlin, Heidelberg, 22–37.
+Martin Hofmann, Lorenz Leutgeb, David Obwaller, Georg Moser, and Florian Zuleger. 2022. Type-based analy-
+   sis of logarithmic amortised complexity. Mathematical Structures in Computer Science 32, 6 (2022), 794–826.
+   https://doi.org/10.1017/S0960129521000232
+Infer. 2020. Cost: Runtime Complexity Analysis. Available on https://fbinfer.com/docs/checker-cost.
+Steﬀen Jost, Kevin Hammond, Hans-Wolfgang Loidl, and Martin Hofmann. 2010. Static determination of quantitative
+   resource usage for higher-order programs. In Proceedings of the 37th Annual ACM SIGPLAN-SIGACT Symposium on
+   Principles of Programming Languages (Madrid, Spain) (POPL ’10). Association for Computing Machinery, New York, NY,
+   USA, 223–236. https://doi.org/10.1145/1706299.1706327
+Ralf Jung, Jacques-Henri Jourdan, Robbert Krebbers, and Derek Dreyer. 2017. RustBelt: securing the foundations
+   of the Rust programming language.            Proc. ACM Program. Lang. 2, POPL, Article 66 (dec 2017), 34 pages.
+   https://doi.org/10.1145/3158154
+Ralf Jung, Rodolphe Lepigre, Gaurav Parthasarathy, Marianna Rapoport, Amin Timany, Derek Dreyer, and Bart Jacobs.
+   2019. The future is ours: prophecy variables in separation logic. Proc. ACM Program. Lang. 4, POPL, Article 45 (Dec.
+   2019), 32 pages. https://doi.org/10.1145/3371113
+David M. Kahn and Jan Hoﬀmann. 2020. Exponential Automatic Amortized Resource Analysis. In Foundations of Software
+   Science and Computation Structures: 23rd International Conference, FOSSACS 2020, Held as Part of the European Joint Con-
+   ferences on Theory and Practice of Software, ETAPS 2020, Dublin, Ireland, April 25–30, 2020, Proceedings (Dublin, Ireland).
+   Springer-Verlag, Berlin, Heidelberg, 359–380. https://doi.org/10.1007/978-3-030-45231-5_19
+David M. Kahn and Jan Hoﬀmann. 2021. Automatic Amortized Resource Analysis with the Quantum Physicist’s Method.
+   Proc. ACM Program. Lang. 5, 76 (August 2021). Issue ICFP. https://doi.org/10.1145/3473581
+G. A. Kavvos, Edward Morehouse, Daniel R. Licata, and Norman Danner. 2019. Recurrence Extraction for Functional
+   Programs through Call-by-Push-Value. Proc. ACM Program. Lang. 4, 15 (December 2019), 15:1–15:31. Issue POPL.
+   https://doi.org/10.1145/3371083
+Zachary Kincaid, Jason Breck, Ashkan Forouhi Boroujeni, and Thomas Reps. 2017. Compositional Recurrence Analysis
+   Revisited. In Prog. Lang. Design and Impl. (PLDI’17). 248–262. https://doi.org/10.1145/3062341.3062373
+Zachary Kincaid, Jason Breck, John Cyphert, and Thomas Reps. 2019. Closed Forms for Numerical Loops. Proc. ACM
+   Program. Lang. 3, 55 (January 2019). Issue POPL. https://doi.org/10.1145/3290368
+Tristan Knoth, Di Wang, Nadia Polikarpova, and Jan Hoﬀmann. 2019. Resource-Guided Program Synthesis. In Prog. Lang.
+   Design and Impl. (PLDI’19). https://doi.org/10.1145/3314221.3314602
+111:28                                                                                        Qihao Lian and Di Wang
+
+
+Tristan Knoth, Di Wang, Adam Reynolds, Jan Hoﬀmann, and Nadia Polikarpova. 2020. Liquid Resource Types. Proc. ACM
+   Program. Lang. 4, 106 (August 2020). Issue ICFP. https://doi.org/10.1145/3408988
+Ugo Dal Lago and Marco Gaboardi. 2011. Linear Dependent Types and Relative Completeness. In Logic in Computer Science
+   (LICS’11). 133–142. https://doi.org/10.1109/LICS.2011.22
+Ugo Dal Lago and Barbara Petit. 2013.           The Geometry of Types. In Princ. of Prog. Lang. (POPL’13). 167–178.
+   https://doi.org/10.1145/2429069.2429090
+Andrea Lattuada, Travis Hance, Chanhee Cho, Matthias Brun, Isitha Subasinghe, Yi Zhou, Jon Howell, Bryan Parno, and
+   Chris Hawblitzel. 2023. Verus: Verifying Rust Programs using Linear Ghost Types. Proc. ACM Program. Lang. 7, 85
+   (October 2023), 286–315. Issue OOPSLA1. https://doi.org/10.1145/3586037
+Nico Lehmann, Adam T. Geller, Niki Vazou, and Ranjit Jhala. 2023. Flux: Liquid Types for Rust. Proc. ACM Program. Lang.
+   7, PLDI, Article 169 (jun 2023), 25 pages. https://doi.org/10.1145/3591283
+Lorenz Leutgeb, Georg Moser, and Florian Zuleger. 2021. ATLAS: Automated Amortised Complexity Analysis of Self-
+   adjusting Data Structures. In Computer Aided Verif. (CAV’21). 99–122. https://doi.org/10.1007/978-3-030-81688-9_5
+Qihao Lian and Di Wang. 2025. Automatic Linear Resource Bound Analysis for Rust via Prophecy Potentials (Artifact).
+   https://doi.org/10.5281/zenodo.14591574
+Benjamin Lichtman and Jan Hoﬀmann. 2017. Arrays and References in Resource Aware ML. In Formal Struct. for Comput.
+   and Deduction (FSCD’17). 26:1–26:20. https://doi.org/10.4230/LIPIcs.FSCD.2017.26
+Nicholas D. Matsakis and Felix S. Klock. 2014. The Rust Language. ACM SIGAda Ada Letters 34 (October 2014), 103–104.
+   Issue 3. https://doi.org/10.1145/2692956.2663188
+Yusuke Matsushita, Takeshi Tsukada, and Naoki Kobayashi. 2021. RustHorn: CHC-based Veriﬁcation for Rust Programs.
+   ACM Trans. Program. Lang. Syst. 43, 4, Article 15 (oct 2021), 54 pages. https://doi.org/10.1145/3462205
+Nicholas Nethercote. 2020. The Rust Performance Book. Available on https://nnethercote.github.io/perf-book.
+Yue Niu, Jonathan Sterling, Harrison Grodin, and Robert Harper. 2022. A Cost-Aware Logical Framework. Proc. ACM
+   Program. Lang. 6, 9 (January 2022), 9:1–9:31. Issue POPL. https://doi.org/10.1145/3498670
+Lars Noschinski, Fabian Emmes, and Jürgen Giesl. 2013. Analyzing Innermost Runtime Complexity of Term Rewriting by
+   Dependency Pairs. J. Automated Reasoning 51 (June 2013), 27–56. https://doi.org/10.1007/s10817-013-9277-6
+Dominic Orchard, Vilem-Benjamin Liepelt, and Harley Eades III. 2019. Quantitative program reasoning with graded modal
+   types. Language implementation for Quantitative Program Reasoning with Graded Modal Types 3, ICFP (July 2019), 110:1–
+   110:30. https://doi.org/10.1145/3341714
+Vineet Rajani, Marco Gaboardi, Deepak Garg, and Jan Hoﬀmann. 2021.                  A Unifying Type-Theory for Higher-
+   Order (Amortized) Cost Analysis. Proc. ACM Program. Lang. 5, 27 (January 2021), 27:1–27:28. Issue POPL.
+   https://doi.org/10.1145/3434308
+Moritz Sinn, Florian Zuleger, and Helmut Veith. 2014. A Simple and Scalable Static Analysis for Bound Analysis and Amor-
+   tized Complexity Analysis. In Computer Aided Verif. (CAV’14). 745–761. https://doi.org/10.1007/978-3-319-08867-9_50
+Robert Endre Tarjan. 1985. Amortized Computational Complexity. SIAM J. Algebraic Discrete Methods 6 (August 1985).
+   Issue 2. https://doi.org/10.1137/0606031
+Pedro B. Vasconcelos. 2008. Space Cost Analysis Using Sized Types. Ph. D. Dissertation. University of St Andrews.
+David Walker. 2002. Substructural Type Systems. In Advanced Topics in Types and Programming Languages. MIT Press.
+Peng Wang, Di Wang, and Adam Chlipala. 2017. TiML: A Functional Language for Practical Complexity Analysis with
+   Invariants. Proc. ACM Program. Lang. 1, 79 (October 2017), 79:1–79:26. Issue OOPSLA. https://doi.org/10.1145/3133903
+Florian Zuleger, Moritz Sinn, Sumit Gulwani, and Helmut Veith. 2011. Bound Analysis of Imperative Programs with the
+   Size-Change Abstraction. In Static Analysis Symp. (SAS’11). 280–297. https://doi.org/10.1007/978-3-642-23702-7_22
+Automatic Linear Resource Bound Analysis for Rust via Prophecy Potentials                                                                                     111:29
+
+
+A JUDGEMENTS
+Expression Evaluation                                                                                                                          𝑉 ⊢𝑒              𝑣
+                                                                        𝑉 ⊢ 𝑒1                n1         𝑉 ⊢ 𝑒2              n2
+                                                 V-Ev-Int                                                                          V-Ev-Op
+                       𝑉 ⊢ ni32          ni32                               𝑉 ⊢ 𝑒 1 op 𝑒 2                 n1 op n2
+
+                                                           V-Ev-True                                                         V-Ev-False
+                          𝑉 ⊢ true              true                                 𝑉 ⊢ false                  false
+
+                                                                                              𝑉 ⊢𝑒          𝑣
+                                                       V-Ev-Nil                                                              V-Ev-Box
+                           𝑉 ⊢ nil            nil                                𝑉 ⊢ box(𝑒)                 box(𝑣)
+
+               𝑉 ⊢𝑝         𝑣                              𝑉 ⊢𝑝         𝑣                                       𝑉 ⊢𝑝               𝑣
+                                    V-Ev-Copy                                    V-Ev-Move                                                          V-Ev-Borrow
+                                                                                                                s/m/2
+            𝑉 ⊢ copy 𝑝          𝑣                  𝑉 ⊢ move 𝑝               𝑣                        𝑉 ⊢&                𝑝          &(𝑝, 𝑣)
+Statement Execution                                                                                                                    𝑉 ⊢𝑒               𝛿
+                                                                                                                                                              ⊣ 𝑉′
+                                                                  𝑉 ⊢ 𝑠1             𝛿1
+                                                                                          ⊣ 𝑉′           𝑉 ′ ⊢ 𝑠2            𝛿2
+                                                                                                                                  ⊣ 𝑉 ′′
+                                                V-Ex-Ret                                                                                   V-Ex-Seq
+                                                                                                         𝛿1 +𝛿2
+                 𝑉 ⊢ return          0
+                                         ⊣𝑉                                      𝑉 ⊢ 𝑠1 ; 𝑠2                      ⊣ 𝑉 ′′
+
+
+                                                   𝛿
+                                                             V-Ex-Tick                                              0
+                                                                                                                              V-Ex-Drop
+                          𝑉 ⊢ tick(𝛿)                  ⊣𝑉                                 𝑉 ⊢ drop 𝑝                    ⊣𝑉
+
+                                           𝑉 ⊢𝑒              𝑣′         {𝑉 }𝑝 := 𝑣 ′ {𝑉 ′ }
+                                                                                                         V-Ex-Assign
+                                                        𝑉 ⊢ 𝑝 := 𝑒           0
+                                                                                 ⊣ 𝑉′
+
+                       𝑉 ⊢ 𝑒1        𝑣1           𝑉 ⊢ 𝑒2           𝑣2        {𝑉 }𝑝 := cons(𝑣 1 , 𝑣 2 ){𝑉 ′ }
+                                                                                                                                   V-Ex-Cons
+                                                𝑉 ⊢ 𝑝 := cons(𝑒 1 , 𝑒 2 )                 0
+                                                                                              ⊣ 𝑉′
+
+         𝑉 ⊢𝑝         true          𝑉 ⊢ 𝑠1         𝛿
+                                                       ⊣ 𝑉′                      𝑉 ⊢𝑝                false               𝑉 ⊢ 𝑠2            𝛿
+                                                                                                                                               ⊣ 𝑉′
+                                                                  V-Ex-IfT                                                                                V-Ex-IfF
+       𝑉 ⊢ if 𝑝 then 𝑠 1 else 𝑠 2 end                  𝛿
+                                                           ⊣ 𝑉′              𝑉 ⊢ if 𝑝 then 𝑠 1 else 𝑠 2 end                                    𝛿
+                                                                                                                                                   ⊣ 𝑉′
+
+                                          𝑉 ⊢𝑝              nil          𝑉 ⊢ 𝑠1               𝛿
+                                                                                                  ⊣ 𝑉′
+                                                                                                                             V-Ex-Mat-Nil
+                           𝑉 ⊢ match 𝑝 {nil ↦→ 𝑠 1, cons(𝑥 hd, 𝑥 tl ) ↦→ 𝑠 2 }                                  𝛿
+                                                                                                                    ⊣𝑉′
+
+      𝑉 ⊢𝑝        cons(ℎ𝑑, 𝑡𝑙)       {𝑉 }𝑝 := ⊥{𝑉1 }          {𝑉1 }𝑥 hd := ℎ𝑑 {𝑉2 }     {𝑉2 }𝑥 tl := 𝑡𝑙 {𝑉b }
+                          𝑉b ⊢ 𝑠 2 𝛿 ⊣ 𝑉b′       𝑉b′ ⊢ 𝑥 hd    ℎ𝑑 ′       𝑉b′ ⊢ 𝑥 tl 𝑡𝑙 ′
+               {𝑉b′ }𝑥 hd := ⊥{𝑉1′ }    {𝑉1′ }𝑥 tl := ⊥{𝑉2′ }       {𝑉2′ }𝑝 := cons(ℎ𝑑 ′ , 𝑡𝑙 ′ ){𝑉 ′ }
+                                                                                                                                                              V-Ex-Mat-Cons
+                           𝑉 ⊢ match 𝑝 {nil ↦→ 𝑠 1, cons(𝑥 hd, 𝑥 tl ) ↦→ 𝑠 2 }                                  𝛿
+                                                                                                                    ⊣𝑉′
+
+                    fn 𝑓 (𝑥®param : 𝑡®param, 𝑥®local : 𝑡®local, 𝑥 ret : 𝑡 ret ){ 𝑠 }      𝑉 ⊢ 𝑒®     𝑣®
+                  {𝑉 }𝑥®param := 𝑣®{𝑉1 }        {𝑉1 }𝑥®local := ⊥{𝑉2 }              {𝑉2 }𝑥 ret := ⊥{𝑉b }
+                                   𝑉b ⊢ 𝑠 𝛿 ⊣ 𝑉b′               𝑉b′ ⊢ 𝑥 ret        𝑣 ret
+       ′                 ′          ′                     ′
+    {𝑉b }𝑥®param := ⊥{𝑉1 }       {𝑉1 }𝑥®local := ⊥{𝑉2 }              {𝑉2′ }𝑥 ret := ⊥{𝑉3′ }        {𝑉3′ }𝑝 := 𝑣 ret {𝑉 ′ }
+                                                                                                                                                                V-Ex-App
+                                                    𝑉 ⊢ 𝑝 := 𝑓 (𝑒®)              𝛿
+                                                                                     ⊣ 𝑉′
+111:30                                                                               Qihao Lian and Di Wang
+
+
+Enrich                                                                                       enrich 𝑡 as 𝜏
+
+                                       Enrich-Int                                    Enrich-Bool
+                 enrich i32 as i32                          enrich bool as bool
+
+                 𝛼 fresh                                            𝛼 fresh
+                                    Enrich-List                                              Enrich-Box
+          enrich list as list(𝛼)                    enrich box(list) as box(list(𝛼))
+
+                                          enrich 𝑡 as 𝜏
+                                                                Enrich-Shared
+                                     enrich &s (𝑡) as &s (𝜏)
+
+                               enrich 𝑡 as 𝜏c         enrich 𝑡 as 𝜏p
+                                                                       Enrich-Mutable
+                                   enrich & (𝑡) as &m (𝜏c, 𝜏p )
+                                               m
+
+Sharing                                                                                   share 𝜏 as 𝜏1, 𝜏2
+
+                                        Share-Int                                        Share-Bool
+              share i32 as i32, i32                        share bool as bool, bool
+
+                                 𝛼 1, 𝛼 2 fresh       𝛼 = 𝛼1 + 𝛼2
+                                                                           Share-List
+                            share list(𝛼) as list(𝛼 1 ), list(𝛼 2 )
+
+                                         share 𝜏 as 𝜏1 , 𝜏2
+                                                                         Share-Box
+                               share box(𝜏) as box(𝜏1 ), box(𝜏2 )
+
+                                         share 𝜏 as 𝜏1 , 𝜏2
+                                                                       Share-Shared
+                                share &s (𝜏) as &s (𝜏1 ), &s (𝜏2 )
+Prophesying                                                                              prophesy 𝜏c as 𝜏p
+
+                                        Prophesy-Int                                    Prophesy-Bool
+               prophesy i32 as i32                         prophesy bool as bool
+
+                                               𝛼 p fresh
+                                                                       Prophesy-List
+                               prophesy list(𝛼) as list(𝛼 p )
+
+                                        prophesy 𝜏 as 𝜏p
+                                                                     Prophesy-Box
+                                 prophesy box(𝜏) as box(𝜏p )
+
+                                        prophesy 𝜏 as 𝜏p
+                                                                    Prophesy-Shared
+                                  prophesy &s (𝜏) as &s (𝜏p )
+
+                           prophesy 𝜏c as 𝜏cp         prophesy 𝜏p as 𝜏pp
+                                                                            Prophesy-Mutable
+                              prophesy & (𝜏c , 𝜏p ) as &m (𝜏cp , 𝜏pp )
+                                           m
+Automatic Linear Resource Bound Analysis for Rust via Prophecy Potentials                                                       111:31
+
+
+Meet/Join                                                                                                       𝜏1 ∩ 𝜏2 /𝜏1 ∪ 𝜏2
+
+                                                   Meet-Int                                           Join-Int
+                           i32 ∩ i32 = i32                                   i32 ∪ i32 = i32
+
+                                                     Meet-Bool                                            Join-Bool
+                       bool ∩ bool = bool                                    bool ∪ bool = bool
+
+                      min(𝛼 1, 𝛼 2 ) = 𝛼                                             max(𝛼 1, 𝛼 2 ) = 𝛼
+                                                           Meet-List                                                    Join-List
+            list(𝛼 1 ) ∩ list(𝛼 2 ) = list(𝛼)                             list(𝛼 1 ) ∪ list(𝛼 2 ) = list(𝛼)
+
+                           𝜏1 ∩ 𝜏2 = 𝜏                                                𝜏1 ∪ 𝜏2 = 𝜏
+                                                       Meet-Box                                                      Join-Box
+                 box(𝜏1 ) ∩ box(𝜏2 ) = box(𝜏)                              box(𝜏1 ) ∪ box(𝜏2 ) = box(𝜏)
+
+                            𝜏1 ∩ 𝜏2 = 𝜏                                               𝜏1 ∪ 𝜏2 = 𝜏
+                                                       Meet-Shared s                          Join-Shared
+                   &s (𝜏1 ) ∩ &s (𝜏2 ) = &s (𝜏)                   & (𝜏1 ) ∪ &s (𝜏2 ) = &s (𝜏)
+
+               𝜏c,1 ∩ 𝜏c,2 = 𝜏c          𝜏p,1 ∪ 𝜏p,2 = 𝜏p            ⊢ &m (𝜏c,1, 𝜏p,1 )        ⊢ &m (𝜏c,2 , 𝜏p,2 )
+                                     m                      m                    m                                   Meet-Mutable
+                                   & (𝜏c,1, 𝜏p,1 ) ∩ & (𝜏c,2, 𝜏p,2 ) = & (𝜏c, 𝜏p )
+
+               𝜏c,1 ∪ 𝜏c,2 = 𝜏c          𝜏p,1 ∩ 𝜏p,2 = 𝜏p            ⊢ &m (𝜏c,1, 𝜏p,1 )        ⊢ &m (𝜏c,2 , 𝜏p,2 )
+                                     m                      m                    m                                   Join-Mutable
+                                   & (𝜏c,1, 𝜏p,1 ) ∪ & (𝜏c,2, 𝜏p,2 ) = & (𝜏c, 𝜏p )
+Typing Expression                                                                                              Γ ⊢ 𝑒 ↩→ 𝜏 ⊣ Γ ′
+                                                           Γ ⊢ 𝑒 1 ↩→ i32 ⊣ Γ               Γ ⊢ 𝑒 2 ↩→ i32 ⊣ Γ
+                                          Γ-Ev-Int                                                                    Γ-Ev-Op
+              Γ ⊢ ni32 ↩→ i32 ⊣ Γ                                        Γ ⊢ 𝑒 1 op 𝑒 2 ↩→ i32 ⊣ Γ
+
+                                                     Γ-Ev-True                                               Γ-Ev-False
+                     Γ ⊢ true ↩→ bool ⊣ Γ                                   Γ ⊢ false ↩→ bool ⊣ Γ
+
+             Γ ⊢ 𝑝 ↩→ 𝜏           𝜏 = i32 or 𝜏 = bool                                     Γ ⊢ 𝑒 ↩→ 𝜏 ⊢ Γ ′
+                                                                Γ-Ev-Copy                                              Γ-Ev-Box
+                      Γ ⊢ copy 𝑝 ↩→ 𝜏 ⊣ Γ                                      Γ ⊢ box(𝑒) ↩→ box(𝜏) ⊢ Γ ′
+
+                           𝛼 fresh                                       Γ ⊢ 𝑝 ↩→ 𝜏          {Γ}𝑝 := ⊥{Γ ′ }
+                                                  Γ-Ev-Nil                                                           Γ-Ev-Move
+                 Γ ⊢ nil ↩→ list(𝛼) ⊢ Γ                                      Γ ⊢ move 𝑝 ↩→ 𝜏 ⊣ Γ ′
+
+                           Γ ⊢ 𝑝 ↩→ 𝜏            share 𝜏 as 𝜏1 , 𝜏2            {Γ}𝑝 := 𝜏1 {Γ ′ }
+                                                                                                     Γ-Ev-Shared
+                                              Γ ⊢ & 𝑝 ↩→ & (𝜏2 ) ⊣ Γ ′
+                                                       s             s
+
+
+                           Γ ⊢ 𝑝 ↩→ 𝜏           prophesy 𝜏 as 𝜏p                {Γ}𝑝 := 𝜏p {Γ ′ }
+                                                                                                      Γ-Ev-Mutable
+                                             Γ ⊢ & 𝑝 ↩→ & (𝜏, 𝜏p ) ⊣ Γ ′
+                                                   m             m
+111:32                                                                                               Qihao Lian and Di Wang
+
+
+Typing Statements                                                                                          Γ ⊢ 𝑠 ↩→𝛿 ⊣ Γ ′
+                                                          Γ1 ⊢ 𝑠 1 ↩→𝛿1 ⊣ Γ2         Γ2 ⊢ 𝑠 2 ↩→𝛿2 ⊣ Γ3
+                                          Γ-Ex-Ret                                                         Γ-Ex-Seq
+                Γ ⊢ return ↩→0 ⊢ Γ                                  Γ1 ⊢ 𝑠 1 ; 𝑠 2 ↩→𝛿1 +𝛿2 ⊣ Γ3
+
+                                                         Γ ⊢ 𝑝 ↩→ 𝜏            ⊢𝜏       {Γ}𝑝 := ⊥{Γ ′ }
+                                          Γ-Ex-Tick                                                          Γ-Ex-Drop
+               Γ ⊢ tick(𝛿) ↩→𝛿 ⊢ Γ                                   Γ ⊢ drop 𝑝 ↩→0 ⊣ Γ ′
+
+                      Γ ⊢ 𝑒 ↩→ 𝜏 ′ ⊣ Γ1          Γ1 ⊢ 𝑝 ↩→ 𝜏          ⊢𝜏        {Γ1 }𝑝 := 𝜏 ′ {Γ ′ }
+                                                                                                       Γ-Ex-Assign
+                                                 Γ ⊢ 𝑝 := 𝑒 ↩→0 ⊣ Γ ′
+
+         Γ ⊢ 𝑒 1 ↩→ i32 ⊣ Γ1          Γ1 ⊢ 𝑒 2 ↩→ box(list(𝛼 ′ )) ⊣ Γ2              {Γ2 }𝑝 := list(𝛼 ′ ){Γ ′ }
+                                                                           ′                                        Γ-Ex-Cons
+                                         Γ ⊢ 𝑝 := cons(𝑒 1, 𝑒 2 ) ↩→𝛼 ⊣ Γ ′
+
+   Γ ⊢ 𝑝 ↩→ bool           Γ ⊢ 𝑠 1 ↩→𝛿1 ⊣ Γ1         Γ ⊢ 𝑠 2 ↩→𝛿2 ⊣ Γ2         max(𝛿 1 , 𝛿 2 ) = 𝛿        Γ1 ⊓ Γ2 = Γ ′
+                                                                                                                          Γ-Ex-If
+                                    Γ ⊢ if 𝑝 then 𝑠 1 else 𝑠 2 end ↩→𝛿 ⊣ Γ ′
+
+                                  Γ ⊢ 𝑝 ↩→ list(𝛼)            Γ ⊢ 𝑠 1 ↩→𝛿1 ⊣ Γ1
+                                               {Γ}𝑝 := ⊥{Γb,1 }
+            {Γb,1 }𝑥 hd := i32{Γb,2 }     {Γb,2 }𝑥 tl := box(list(𝛼)){Γb }          Γb ⊢ 𝑠 2 ↩→𝛿2 ⊣ Γb′
+  ′                             ′               ′           ′                ′           ′
+ Γb ⊢ 𝑥 tl ↩→ list(𝛽)         {Γb }𝑥 hd := ⊥{Γb,1 }       {Γb,1 }𝑥 tl := ⊥{Γb,2 }     {Γb,2 }𝑝 := list(𝛽){Γ2 }
+                                                                                  ′
+                               max(𝛿 1 , 𝛿 2 − (𝛼 − 𝛽)) = 𝛿           Γ1 ⊓ Γ2 = Γ
+                                                                                                                           Γ-Ex-Mat
+                          Γ ⊢ match 𝑝 {nil ↦→ 𝑠 1, cons(𝑥 hd, 𝑥 tl ) ↦→ 𝑠 2 } ↩→𝛿 ⊣ Γ ′
+
+                              fn 𝑓 (𝑥®param : 𝑡®param, 𝑥®local : 𝑡®local, 𝑥 ret : 𝑡 ret ){ 𝑠 }
+          ⊢ 𝑓 ⇐ (Γ𝑓 , 𝛿 𝑓 )       Γ𝑓 ⊢ 𝑥 ret ↩→ 𝜏ret, (∀𝑥𝑖 ∈ 𝑥®param, 𝑖 = 1, ..., 𝑛)Γ𝑓 ⊢ 𝑥𝑖 ↩→ 𝜏param,𝑖
+                             Γ0 = Γ, (∀𝑒𝑖 ∈ 𝑒®, 𝑖 = 1, ..., 𝑛)Γ𝑖 −1 ⊢ 𝑒𝑖 ↩→ 𝜏arg,𝑖 ⊣ Γ𝑖
+             (∀𝑖 = 1, .., 𝑛) 𝜏param,𝑖 = 𝜏arg,𝑖      Γ𝑛 ⊢ 𝑝 ↩→ 𝜏               ⊢𝜏           {Γ𝑛 }𝑝 := 𝜏ret {Γ ′ }
+                                                                                                                   Γ-Ex-App
+                                              Γ ⊢ 𝑝 := 𝑓 (𝑒®) ↩→𝛿 𝑓 ⊣ Γ ′
+Function Analysis                                                                                         ⊢ 𝑓 ⇐ (Γ𝑓 , 𝛿 𝑓 )
+      fn 𝑓 (𝑥®param : 𝑡®param, 𝑥®local : 𝑡®local, 𝑥 ret : 𝑡 ret ){ 𝑠 }      ⊢ 𝑓 ⇒ (Γ𝑓 , 𝛿 𝑓 )      Γ𝑓 ⊢ 𝑠 ↩→𝛿 ⊣ Γ𝑓′
+                  ′        ′              ′                  ′                                 ′
+    ∀𝑥 ∈ dom(Γ𝑓 ), ⊢ Γ𝑓 (𝑥)            Γ𝑓 ⊢ 𝑥 ret ↩→ 𝜏ret              Γ𝑓 ⊢ 𝑥 ret ↩→ 𝜏ret     𝜏ret = 𝜏ret    𝛿 = 𝛿𝑓
+                                                    ⊢ 𝑓 ⇐ (Γ𝑓 , 𝛿 𝑓 )
+Automatic Linear Resource Bound Analysis for Rust via Prophecy Potentials                                    111:33
+
+
+Potential Function                                                                                       𝜙 (𝑣 : 𝜏)
+
+                                             𝜙-Bot                                       𝜙-Int
+                             𝜙 (_ : ⊥) = 0                        𝜙 (ni32 : i32) = 0
+
+                                                𝜙-True                                       𝜙-False
+                        𝜙 (true : bool) = 0                        𝜙 (false : bool) = 0
+
+                                                                        𝜙-Nil
+                                             𝜙 (nil : list(𝛼)) = 0
+
+                                                                                                    𝜙-Cons
+                  𝜙 (cons(ni32 , box(𝑙𝑣)) : list(𝛼)) = 𝛼 + 𝜙 (box(𝑙𝑣) : box(list(𝛼)))
+
+                                                                                        𝜙-Box
+                              𝜙 (box(𝑙𝑣) : box(list(𝛼))) = 𝜙 (𝑙𝑣 : list(𝛼))
+
+                                                                            𝜙-Shared
+                                        𝜙 (&(_, 𝑣) : &s (𝜏)) = 𝜙 (𝑣 : 𝜏)
+
+                                                                                        𝜙-Mutable
+                               𝜙 (&(_, 𝑣) : &m (𝜏c, 𝜏p )) = 𝜙 (𝑣 : 𝜏c ) − 𝜙 (𝑣 : 𝜏p )
+111:34                                                                                     Qihao Lian and Di Wang
+
+
+B PROOF OF SOUNDNESS
+Lemma B.1. Potential is non-negative and keeps subtyping:
+                                    ⊢ 𝜏1    ⊢ 𝜏2     𝜏1  𝜏2
+                                           0 ≤ 𝜙 (𝑣 : 𝜏1 ) ≤ 𝜙 (𝑣 : 𝜏2 )
+
+Proof. First deﬁne the size of rich types structural inductively:
+                      size : RichType → N
+                                 | ⊥ | i32 | bool | list(_) | box(list(_)) ↦→ 0
+                                 | &s (𝜏) ↦→ size(𝜏) + 1
+                           | &m (𝜏c, 𝜏p ) ↦→ size(𝜏c ) + size(𝜏p ) + 1
+Prove by induction on size(𝜏1 ) + size(𝜏2 ), and case on 𝜏1  𝜏2 :
+(1) S-Bot 𝜏1 = ⊥: exfalso due to no derivation for ⊢ ⊥;
+(2) S-Int, S-Bool : 0 = 𝜙 (𝑣 : 𝜏1 ) = 𝜙 (𝑣 : 𝜏2 ) by deﬁnition;
+(3) S-List, S-Box : 𝜙 (𝑣 : 𝜏1 ) = 𝛼 1 · 𝑛 ≤ 𝛼 2 · 𝑛, where 𝛼 1 ≤ 𝛼 2 from 𝜏1  𝜏2 and 𝑛 is length of 𝑣;
+(4) S-Shared : 𝜏1 = &s (𝜏1′ ), 𝜏2 = &s (𝜏2′ ) by induction hypothesis on 𝜏1′ , 𝜏2′ , because size(𝜏1′ ) +
+    size(𝜏2′ ) < size(𝜏1 ) + size(𝜏2 ) = size(𝜏1′ ) + size(𝜏2′ ) + 2, 𝜏1′  𝜏2′ from 𝜏1  𝜏2 and ⊢ 𝜏1′ , ⊢ 𝜏2′ from
+    ⊢ 𝜏1 , ⊢ 𝜏2 ;
+(5) S-Mutable : 𝜏1 = &m (𝜏c,1, 𝜏p,1 ), 𝜏2 = &m (𝜏c,2, 𝜏p,2 ), 𝑣 = &(_, 𝑣 ′ )
+     (a) 0 ≤ 𝜙 (𝑣 : 𝜏1 ) = 𝜙 (𝑣 ′ : 𝜏c,1 ) − 𝜙 (𝑣 ′ : 𝜏p,1 ) by induction hypothesis on 𝜏p,1 , 𝜏c,1 , because
+           size(𝜏p,1 ) + size(𝜏c,1 ) < size(𝜏1 ) + size(𝜏2 ) and 𝜏p,1  𝜏c,1 , ⊢ 𝜏c,1, ⊢ 𝜏p,1 from ⊢ 𝜏1 ;
+     (b) 𝜙 (𝑣 : 𝜏1 ) ≤ 𝜙 (𝑣 : 𝜏2 ), i.e. 𝜙 (𝑣 : 𝜏c,1 ) − 𝜙 (𝑣 : 𝜏p,1 ) ≤ 𝜙 (𝑣 : 𝜏c,2 ) − 𝜙 (𝑣 : 𝜏p,2 ) if and only
+           if 𝜙 (𝑣 : 𝜏c,1 ) ≤ 𝜙 (𝑣 : 𝜏c,2 ), 𝜙 (𝑣 : 𝜏p,2 ) ≤ 𝜙 (𝑣 : 𝜏p,1 ). The goal can be proved by induction
+           hypothesis because size reducing, subtyping and well-formedness inherited:
+           • let x = c or p, then size(𝜏x,1 ) + size(𝜏x,2 ) < size(𝜏1 ) + size(𝜏2 ),
+              the latter = size(𝜏c,1 ) + size(𝜏p,1 ) + size(𝜏c,2 ) + size(𝜏p,2 ) + 2;
+           • 𝜏c,1  𝜏c,2 , 𝜏p,2  𝜏p,1 from 𝜏1  𝜏2 ;
+           • ⊢ 𝜏c,1, ⊢ 𝜏c,2 , ⊢ 𝜏p,1 , ⊢ 𝜏p,2 from ⊢ 𝜏1, ⊢ 𝜏2 .
+                                                                                                                 
+
+Lemma B.2 (Update). If store or context is written with new value or new type, the diﬀerence of
+potential over store or context is equal to that over new value or new type.
+(1) If 𝑉 ⊢ 𝑝      𝑣, Γ ⊢ 𝑝 ↩→ 𝜏 and {𝑉 }𝑝 := 𝑣 ′ {𝑉 ′ }, then Φ(𝑉 ′ : Γ) − Φ(𝑉 : Γ) = Φ(𝑣 ′ : 𝜏) − Φ(𝑣 : 𝜏);
+(2) If 𝑉 ⊢ 𝑝      𝑣, Γ ⊢ 𝑝 ↩→ 𝜏 and {Γ}𝑝 := 𝜏 ′ {Γ ′ }, then Φ(𝑉 : Γ ′ ) − Φ(𝑉 : Γ) = Φ(𝑣 : 𝜏 ′ ) − Φ(𝑣 : 𝜏).
+
+Proof. We ﬁrst prove the update lemma on 𝑉 , and then on Γ.
+By induction on {𝑉 }𝑝 := 𝑣 ′ {𝑉 ′ }:
+(1) V-Wt-Var : We know from premise that 𝑝 = 𝑥, ∀𝑦 ≠ 𝑥, 𝑉 ′ (𝑦) = 𝑉 (𝑦), 𝑉 ′ (𝑥) = 𝑣 ′ , 𝑉 (𝑥) =
+    𝑣, Γ(𝑥) = 𝜏, then we reach
+        Φ(𝑉 ′ : Γ) − Φ(𝑉 : Γ)
+          "                                     # "                                      #
+                              Õ                                       Õ
+                 ′                  ′
+        = 𝜙 (𝑉 (𝑥) : Γ(𝑥)) +    𝜙 (𝑉 (𝑦) : Γ(𝑦)) − 𝜙 (𝑉 (𝑥) : Γ(𝑥)) +   𝜙 (𝑉 (𝑦) : Γ(𝑦))
+                                     𝑦≠𝑥                                           𝑦≠𝑥
+         = 𝜙 (𝑣 ′ : 𝜏) − 𝜙 (𝑣 : 𝜏)
+Automatic Linear Resource Bound Analysis for Rust via Prophecy Potentials                                       111:35
+
+
+(2) V-Wt-Box : We know from premise that 𝑝 = ∗𝑝 1, 𝑉 ⊢ 𝑝 1                     box(𝑣), {𝑉 }𝑝 1 := box(𝑣 ′ ){𝑉 ′ }, Γ ⊢
+    𝑝 1 ↩→ box(𝜏), then we reach from hypothesis
+                          Φ(𝑉 ′ : Γ) − Φ(𝑉 : Γ)
+                                 = 𝜙 (box(𝑣 ′ ) : box(𝜏)) − 𝜙 (box(𝑣) : box(𝜏))
+                                 = 𝜙 (𝑣 ′ : 𝜏) − 𝜙 (𝑣 : 𝜏)
+(3) V-Wt-Borrow : We know from premise that 𝑝 = ∗𝑝 1, 𝑉 ⊢ 𝑝 1                             &(𝑞, 𝑣), {𝑉 }𝑞 :=
+    𝑣 ′ {𝑉 ′ }, {𝑉 ′ }𝑝 1 := &(𝑞, 𝑣 ′ ){𝑉 ′′ }, and 𝑝 1, 𝑞 are separate and will not form a circle. Also we
+    know Γ ⊢ 𝑝 1 ↩→ &m (𝜏, 𝜏p ) because only mutable borrows can be updated with values,
+    Γ ⊢ 𝑞 ↩→ 𝜏p because Γ is well formed by borrow checker. Therefore by induction hypothesis,
+    we reach
+                 Φ(𝑉 ′′ : Γ) − Φ(𝑉 : Γ)
+                = Φ(𝑉 ′′ : Γ) − Φ(𝑉 ′ : Γ) + Φ(𝑉 ′ : Γ) − Φ(𝑉 : Γ)
+                = 𝜙 (𝑣 ′ : 𝜏p ) − 𝜙 (𝑣 : 𝜏p ) + 𝜙 (&(𝑞, 𝑣 ′ ) : &m (𝜏, 𝜏p )) − 𝜙 (&(𝑞, 𝑣) : &m (𝜏, 𝜏p ))
+                = 𝜙 (𝑣 ′ : 𝜏p ) − 𝜙 (𝑣 : 𝜏p ) + [𝜙 (𝑣 ′ : 𝜏) − 𝜙 (𝑣 ′ : 𝜏p )] − [𝜙 (𝑣 : 𝜏) − 𝜙 (𝑣 : 𝜏p )]
+               = 𝜙 (𝑣 ′ : 𝜏) − 𝜙 (𝑣 : 𝜏)
+By induction on {Γ}𝑝 := 𝜏 ′ {Γ ′ }:
+(1) Γ-Wt-Var : We know from premise that 𝑝 = 𝑥, ∀𝑦 ≠ 𝑥, Γ ′ (𝑦) = Γ(𝑦), Γ ′ (𝑥) = 𝜏 ′ , Γ(𝑥) =
+    𝜏, 𝑉 (𝑥) = 𝑣, then we reach
+        Φ(𝑉 : Γ ′ ) − Φ(𝑉 : Γ)
+                                  Õ                                              Õ
+         = [𝜙 (𝑉 (𝑥) : Γ ′ (𝑥)) +     𝜙 (𝑉 (𝑦) : Γ ′ (𝑦))] − [𝜙 (𝑉 (𝑥) : Γ(𝑥)) +   𝜙 (𝑉 (𝑦) : Γ(𝑦))]
+                                   𝑦≠𝑥                                                  𝑦≠𝑥
+        = 𝜙 (𝑣 : 𝜏 ′ ) − 𝜙 (𝑣 : 𝜏)
+(2) Γ-Wt-Box : We know from premise that 𝑝 = ∗𝑝 1 , Γ ⊢ 𝑝 1                   box(𝜏), {Γ}𝑝 1 := box(𝜏 ′ ){Γ ′ }, and
+    𝑉 ⊢ 𝑝1     box(𝑣), then we reach from hypothesis
+                                Φ(𝑉 : Γ ′ ) − Φ(𝑉 : Γ)
+                                 = 𝜙 (box(𝑣) : box(𝜏 ′ )) − 𝜙 (box(𝑣) : box(𝜏))
+                          = 𝜙 (𝑣 : 𝜏 ′ ) − 𝜙 (𝑣 : 𝜏)
+(3) Γ-Wt-Shared : We know from premise that 𝑝 = ∗𝑝 1 , Γ ⊢ 𝑝 1 ↩→ &s (𝜏), {Γ}𝑝 1 := &s (𝜏 ′ ){Γ ′ },
+    and 𝑉 ⊢ 𝑝 1 &(_, 𝑣), then we reach from hypothesis
+                          Φ(𝑉 : Γ ′ ) − Φ(𝑉 : Γ)
+                                  = 𝜙 (&(_, 𝑣) : &s (𝜏 ′ )) − 𝜙 (&(_, 𝑣) : &s (𝜏))
+                                   = 𝜙 (𝑣 : 𝜏 ′ ) − 𝜙 (𝑣 : 𝜏)
+(4) Γ-Wt-Mutable : We know from premise that 𝑝 = ∗𝑝 1 , Γ ⊢ 𝑝 1 ↩→ &m (𝜏, 𝜏p ), {Γ}𝑝 1 :=
+    &m (𝜏 ′ , 𝜏p ){Γ ′ }, and 𝑉 ⊢ 𝑝 1     &(_, 𝑣), then we reach from hypothesis
+                               Φ(𝑉 : Γ ′ ) − Φ(𝑉 : Γ)
+                              = 𝜙 (&(_, 𝑣) : &m (𝜏 ′, 𝜏p )) − 𝜙 (&(_, 𝑣) : &m (𝜏, 𝜏p ))
+                              = [𝜙 (𝑣 : 𝜏 ′ ) − 𝜙 (𝑣 : 𝜏p ] − [𝜙 (𝑣 : 𝜏) − 𝜙 (𝑣 : 𝜏p )]
+                              = 𝜙 (𝑣 : 𝜏 ′ ) − 𝜙 (𝑣 : 𝜏)
+                                                                                                                    
+111:36                                                                                        Qihao Lian and Di Wang
+
+
+Lemma B.3 (Evaluation). If 𝑉 ⊢ 𝑒               𝑣, Γ ⊢ 𝑒 ↩→ 𝜏 ⊣ Γ ′ , then Φ(𝑉 : Γ ′ ) − Φ(𝑉 : Γ) = −𝜙 (𝑣 : 𝜏).
+Proof. By induction on 𝑒:
+(1) 𝑒 = ni32, 𝑒 1 op 𝑒 2 , true, false, copy 𝑝, nil : Γ ′ = Γ and 𝜙 (𝑣 : 𝜏) = 0;
+(2) 𝑒 = move 𝑝 : We know that 𝑉 ⊢ 𝑝            𝑣, Γ ⊢ 𝑝 ↩→ 𝜏 and {Γ}𝑝 := ⊥{Γ ′ }, hence Φ(𝑉 : Γ ′ ) − Φ(𝑉 :
+    Γ) = Φ(𝑣 : ⊥) − Φ(𝑣 : 𝜏) = −Φ(𝑣 : 𝜏);
+(3) 𝑒 = box(𝑒 1 ): simply by induction, Φ(𝑉 : Γ ′ ) − Φ(𝑉 : Γ) = Φ(𝑣 1 : 𝜏1 ) = Φ(box(𝑣 1 ) : box(𝜏1 ));
+(4) 𝑒 = &s 𝑝: We assert that for all share 𝜏 as 𝜏1 , 𝜏2 , 𝜙 (𝑣 : 𝜏) = 𝜙 (𝑣 : 𝜏1 ) + 𝜙 (𝑣 : 𝜏2 ), then
+    Φ(𝑉 : Γ ′ ) − Φ(𝑉 : Γ) = 𝜙 (𝑣 : 𝜏) − 𝜙 (𝑣 : 𝜏1 ) = 𝜙 (𝑣 : 𝜏2 ) = 𝜙 (&(𝑝, 𝑣) : &s (𝜏2 )), where the
+    assertion can be proved by simple induction on sharing;
+(5) 𝑒 = &m 𝑝: 𝑉 ⊢ 𝑝          𝑣, Γ ⊢ 𝑝 ↩→ 𝜏, {Γ}𝑝 := 𝜏p {Γ ′ }, with prophecy 𝜏 as 𝜏p , then Φ(𝑉 : Γ ′ ) − Φ(𝑉 :
+    Γ) = 𝜙 (𝑣 : 𝜏p ) − 𝜙 (𝑣 : 𝜏) = −𝜙 (&(𝑝, 𝑣) : &m (𝜏, 𝜏p )).
+                                                                                                             
+Theorem B.4 (Soundness). If 𝑉 ⊢ 𝑠              𝛿𝑉 ⊣ 𝑉 ′ , Γ ⊢ 𝑠 ↩→𝛿 Γ ⊣ Γ ′ , then Φ(𝑉 ′ : Γ ′ ) −Φ(𝑉 : Γ) +𝛿 ≤ 𝛿 .
+                                                                                                             𝑉   Γ
+
+Proof. By induction on 𝑉 ⊢ 𝑠 𝛿𝑉 ⊣ 𝑉 ′ :
+(1) V-Ex-Ret 𝑠 = return : 𝛿𝑉 = 𝛿 Γ = 0, 𝑉 ′ = 𝑉 , Γ ′ = Γ;
+(2) V-Ex-Seq 𝑠 = 𝑠 1 ; 𝑠 2 : By induction, we have 𝑉 ⊢ 𝑠 1 𝛿𝑉 ,1 ⊣ 𝑉1 ⊢ 𝑠 2 𝛿𝑉 ,2 ⊣ 𝑉 ′ , Γ ⊢ 𝑠 1 ↩→𝛿 Γ,1 ⊣
+    Γ1 ⊢ 𝑠 2 ↩→𝛿 Γ,1 ⊣ Γ ′ and Φ(𝑉1 : Γ1 ) − Φ(𝑉 : Γ) + 𝛿𝑉 ,1 ≤ 𝛿 Γ,1 , Φ(𝑉 ′ : Γ ′ ) − Φ(𝑉1 : Γ1 ) + 𝛿𝑉 ,2 ≤ 𝛿 Γ,2 . It
+    is obvious that Φ(𝑉 : Γ) − Φ(𝑉 ′ : Γ ′ ) + 𝛿 Γ,1 + 𝛿 Γ,2 ≥ 𝛿𝑉 ,1 + 𝛿𝑉 ,2 ;
+(3) V-Ex-Tick 𝑠 = tick(𝛿) : 𝛿𝑉 = 𝛿 Γ = 𝛿, 𝑉 ′ = 𝑉 , Γ ′ = Γ;
+(4) V-Ex-Drop 𝑠 = drop 𝑝 : 𝑉 = 𝑉 ′ , 𝛿𝑉 = 𝛿 Γ = 0, we only need to prove that Φ(𝑉 : Γ ′ ) − Φ(𝑉 :
+    Γ ′ ) ≤ 0, but we know that {Γ}𝑝 := ⊥{Γ ′ }, then Φ(𝑉 : Γ ′ ) − Φ(𝑉 : Γ) = 𝜙 (𝑣 : ⊥) − 𝜙 (𝑣 : 𝜏) =
+    −𝜙 (𝑣 : 𝜏) ≤ 0, with the help of ⊢ 𝜏 from premise of Γ ⊢ 𝑠 ↩→𝛿 Γ ⊣ Γ ′ ;
+(5) V-Ex-Assign 𝑠 = 𝑝 := 𝑒 : 𝛿𝑉 = 𝛿 Γ = 0, and we have Γ ⊢ 𝑒 ↩→ 𝜏 ′ ⊣ Γ1 , Γ1 ⊢ 𝑝 ↩→ 𝜏,
+    {Γ1 }𝑝 := 𝜏 ′ {Γ ′ }, 𝑉 ⊢ 𝑒       𝑣 ′, 𝑉 ⊢ 𝑝          𝑣 and {𝑉 }𝑝 := 𝑣 ′ {𝑉 ′ }. With lemmas, we can imply
+    that Φ(𝑉 : Γ1 ) − Φ(𝑉 : Γ) = −𝜙 (𝑣 ′ : 𝜏 ′ ), Φ(𝑉 : Γ ′ ) − Φ(𝑉 : Γ1 ) = 𝜙 (𝑣 : 𝜏 ′ ) − 𝜙 (𝑣 : 𝜏) and
+    Φ(𝑉 ′ : Γ ′ ) − Φ(𝑉 : Γ ′ ) = 𝜙 (𝑣 ′ : 𝜏 ′ ) − 𝜙 (𝑣 : 𝜏 ′ ). Therefore Φ(𝑉 ′ : Γ ′ ) − Φ(𝑉 : Γ) = −𝜙 (𝑣 : 𝜏) ≤ 0,
+    with the help of ⊢ 𝜏 from premise of Γ ⊢ 𝑠 ↩→𝛿 Γ ⊣ Γ ′ ;
+(6) V-Ex-Cons 𝑠 = 𝑝 := cons(𝑒 1 ; 𝑒 2 ) : 𝛿𝑉 = 0, 𝛿 Γ = 𝛼 ′ , and we have Γ ⊢ 𝑒 1 ↩→ i32, Γ ⊢ 𝑒 2 ↩→
+    box(list(𝛼 ′ )) ⊣ Γ1 , Γ1 ⊢ 𝑝 ↩→ list(𝛼), {Γ1 }𝑝 := list(𝛼 ′ ){Γ ′ }, 𝑉 ⊢ 𝑝                   𝑣, 𝑉 ⊢ 𝑒 1      ni32 ,
+    𝑉 ⊢ 𝑒2        box(𝑙𝑣) and {𝑉 }𝑝 := cons(𝑛, box(𝑙𝑣)){𝑉 ′ }. With lemmas, we can imply that Φ(𝑉 :
+    Γ2 ) − Φ(𝑉 : Γ) = −𝜙 (box(𝑙𝑣) : box(list(𝛼))), Φ(𝑉 : Γ ′ ) − Φ(𝑉 : Γ2 ) = 𝜙 (𝑣 : list(𝛼 ′ )) − 𝜙 (𝑣 :
+    list(𝛼)), Φ(𝑉 ′ : Γ ′ ) − Φ(𝑉 : Γ ′ ) = 𝜙 (cons(ni32 , box(𝑙𝑣)) : list(𝛼 ′ )) − 𝜙 (𝑣 : list(𝛼 ′ )).
+    Therefore, we have Φ(𝑉 ′ : Γ ′ ) − Φ(𝑉 : Γ) = 𝛼 − 𝜙 (𝑣 : list(𝛼 ′ )) ≤ 𝛼 = 𝛿 Γ , with the help of
+    ⊢ list(𝛼 ′ );
+(7) V-Ex-IfT/F 𝑠 = if 𝑝 then 𝑠 1 else 𝑠 2 end : If 𝑉 ⊢ 𝑝                  true, then we have 𝑉 ⊢ 𝑠 1 𝛿𝑉 ,1 ⊣ 𝑉 ′ ,
+    Γ ⊢ 𝑠 1 ↩→ Γ,1 ⊣ Γ1 and Φ(𝑉 : Γ1 ) − Φ(𝑉 : Γ) + 𝛿𝑉 ,1 ≤ 𝛿 Γ,1 . Γ1 ⊓ Γ2 = Γ ′ indicates Φ(𝑉 ′ : Γ ′ ) ≤
+                 𝛿                 ′
+
+    Φ(𝑉 ′ : Γ1 ). From premise of statics, 𝛿 Γ,1 ≤ 𝛿 Γ , hence Φ(𝑉 ′ : Γ ′ ) − Φ(𝑉 : Γ) + 𝛿𝑉 ,1 ≤ 𝛿 Γ . If
+    𝑉 ⊢𝑝         false, it is similar to prove;
+(8) V-Ex-Mat-Nil/Cons 𝑠 = match 𝑝 {nil ↦→ 𝑠 1, cons(𝑥 hd, 𝑥 tl ) ↦→ 𝑠 2 } : If𝑉 ⊢ 𝑝                 nil, it is similar
+    to if statement. We now turn to the possibility 𝑉 ⊢ 𝑝                   cons(𝑛, box(𝑙𝑣)). In such a case, we
+    can obviously get that Φ(𝑉b : Γb ) − Φ(𝑉 : Γ) = −𝛼. From 𝑉b ⊢ 𝑠 2 𝛿𝑉 ⊣ 𝑉b′ , Γb ⊢ 𝑠 2 ↩→𝛿 Γ,2 ⊣ Γb′ ,
+    we have that Φ(𝑉b′ : Γb′ ) − Φ(𝑉b : Γb ) + 𝛿𝑉 ≤ 𝛿 Γ,2 . Also, Φ(𝑉 ′ : Γ2 ) − Φ(𝑉b′ : Γb′ ) = 𝛽. Sum up
+    inequalities, we have Φ(𝑉 ′ : Γ2 ) − Φ(𝑉 : Γ) + 𝛿𝑉 ≤ 𝛿 Γ,2 − 𝛼 + 𝛽. Similarly with Γ ′ = Γ1 ⊓ Γ2 and
+    𝛿 Γ,2 − 𝛼 + 𝛽 ≤ 𝛿 Γ , we ﬁnal reach that Φ(𝑉 ′ : Γ ′ ) − Φ(𝑉 : Γ) + 𝛿𝑉 ≤ 𝛿 Γ ;
+(9) V-Ex-App 𝑠 = 𝑝 := 𝑓 (𝑒®) : Assume fn 𝑓 (𝑥®param : 𝑡®param, 𝑥®local : 𝑡®local, 𝑥 ret : 𝑡 ret ){ 𝑠 𝑓 }, 𝑉 ⊢ 𝑝       𝑣,
+    Γ𝑛 ⊢ 𝑝 ↩→ 𝜏, ⊢ 𝜏, 𝑉 ⊢ 𝑝 := 𝑓 (𝑒®)          𝛿 𝑉    ′                          𝛿
+                                                   ⊣ 𝑉 , and Γ ⊢ 𝑝 := 𝑓 (𝑒®) ↩→ ⊣ Γ .
+                                                                                   Γ     ′
+Automatic Linear Resource Bound Analysis for Rust via Prophecy Potentials                                           111:37
+
+
+    To use induction hypothesis on 𝑉b ⊢ 𝑠 𝑓           𝛿𝑉 𝑉 ′ from premise of dynamics, we need statics Γ ⊢
+                                                             b                                                        b
+    𝑠 𝑓 ↩→𝛿b ⊣ Γb′ , where {Γ𝑛 }𝑥®param := 𝜏®arg {Γb,1 }, {Γb,1 }𝑥®local := 𝜏®local {Γb,2 } and {Γb,2 }𝑥 ret := 𝜏ret {Γb }.
+    However, it is not found but Γ𝑓 ⊢ 𝑠 𝑓 ↩→𝛿 ⊣ Γ𝑓′ appears in premise of ⊢ 𝑓 ⇐ (Γ𝑓 , 𝛿 𝑓 ). Via context
+    extension and weakening rules, we can reach our goal by proving Γ𝑓 ⊑ Γb . It is true because
+    ∀𝑖 = 1, ..., 𝑛, 𝜏param,𝑖 = 𝜏arg,𝑖 . Í
+     (a) Φ(𝑉 : Γ𝑛 ) − Φ(𝑉 : Γ) = −Í 𝑖 𝜙 (𝑣 𝑖 : 𝜏arg,𝑖 );
+     (b) Φ(𝑉b : Γb ) − Φ(𝑉 : Γ𝑛 ) = 𝑖 𝜙 (𝑣 𝑖 : 𝜏arg,𝑖 );
+      (c) Φ(𝑉b′ : Γb′ ) − Φ(𝑉b : Γb ) + 𝛿𝑉 Í
+                                           ≤ 𝛿b ;
+     (d) Φ(𝑉 ′ : Γ ′ ) − Φ(𝑉b′ : Γb′ ) = − 𝑥 ∈𝑥®param or𝑥 ∈𝑥®local 𝜙 (𝑣 𝑥 : 𝜏𝑥 ) − 𝜙 (𝑣 : 𝜏) ≤ 0,
+          considering that it does not aﬀect resource to move 𝑣 ret : 𝜏ret           ′ from 𝑥
+                                                                                               ret to 𝑝,
+          while the erasure at parameters, local variables and 𝑝 aﬀects;
+      (e) 𝛿 b = 𝛿 by weakening rules;
+      (f) 𝛿 = 𝛿 𝑓 from premise of ⊢ 𝑓 ⇐ (Γ𝑓 , 𝛿 𝑓 );
+     (g) 𝛿 𝑓 = 𝛿 Γ from statics.
+    Sum up inequalities above, we reach Φ(𝑉 ′ : Γ ′ ) − Φ(𝑉 : Γ) + 𝛿𝑉 ≤ 𝛿 Γ .
+                                                                                                                        
+This figure "acm-jdslogo.png" is available in "png" format from:
+
+        http://arxiv.org/ps/2502.19810v1
+

@@ -1,0 +1,886 @@
+ Type-Based Amortized Resource Analysis with
+             Integers and Arrays
+
+                         Jan Hoffmann and Zhong Shao
+
+                                   Yale University
+
+
+
+      Abstract. Proving bounds on the resource consumption of a program
+      by statically analyzing its source code is an important and well-studied
+      problem. Automatic approaches for numeric programs with side effects
+      usually apply abstract interpretation–based invariant generation to derive
+      bounds on loops and recursion depths of function calls.
+      This paper presents an alternative approach to resource-bound analysis
+      for numeric, heap-manipulating programs that uses type-based amortized
+      resource analysis. As a first step towards the analysis of imperative code,
+      the technique is developed for a first-order ML-like language with unsigned
+      integers and arrays. The analysis automatically derives bounds that are
+      multivariate polynomials in the numbers and the lengths of the arrays in
+      the input. Experiments with example programs demonstrate two main
+      advantages of amortized analysis over current abstract interpretation–
+      based techniques. For one thing, amortized analysis can handle programs
+      with non-linear intermediate values like f ppn ` mq2 q. For another thing,
+      amortized analysis is compositional and works naturally for compound
+      programs like f pgpxqq.
+
+      Keywords: Quantitative Analysis, Resource Consumption, Amortized
+      Analysis, Functional Programming, Static Analysis
+
+
+1   Introduction
+The quantitative performance characteristics of a program are among the most
+important aspects that determine whether the program is useful in practice.
+Manually proving concrete (non-asymptotic) resource bounds with respect to
+a formal machine model is tedious and error-prone. This is especially true if
+programs evolve over time when bugs are fixed or new features are added.
+As a result, automatic methods for inferring resource bounds are extensively
+studied. The most advanced techniques for imperative programs with integers
+and arrays apply abstract interpretation to generate numerical invariants [1–4],
+that is, bounds on the values of variables. These invariants form the basis of the
+computation of actual bounds on loop iterations and recursion depths.
+    For reasons of efficiency, many abstract interpretation–based resource-analysis
+systems rely on abstract domains such as polyhedra [5] which enable the inference
+of invariants through linear constraint solving. The downside of this approach is
+that the resulting tools only work effectively for programs in which all relevant
+variables are bounded by linear invariants. This is, for example, not the case
+2       Jan Hoffmann and Zhong Shao
+
+if programs perform non-linear arithmetic operations such as multiplication or
+division. A linear abstract domain can be used to derive non-linear invariants
+using domain lifting operations [6]. Another possibility is to use disjunctive
+abstract domains to generate non-linear invariants [7]. This technique has been
+experimentally implemented in the COSTA analysis system [8]. However, it is
+less mature than polyhedra-based invariant generation and it is unclear how it
+scales to larger examples.
+    In this paper, we study an alternative approach to infer resource bounds
+for numeric programs with side effects. Instead of abstract interpretation, it
+is based on type-based amortized resource analysis [9, 10]. It has been shown
+that this analysis technique can infer tight polynomial bounds for functional
+programs with nested data structures while relying on linear constraint solving
+only [11, 10]. A main innovation in this polynomial amortized analysis is the use of
+multivariate resource polynomials that have good closure properties and behave
+well under common size-change operations. Advantages of amortized resource
+analysis include precision, efficiency, and compositionality.
+    Our ultimate goal is to transfer the advantages of amortized resource anal-
+ysis to imperative (C-like) programs. As a first important step, we develop a
+multivariate amortized resource analysis for numeric ML-like programs with
+mutable arrays in this work. We present the new technique for a simple language
+with unsigned integers, arrays, and pairs as the only data types in this paper.
+However, we implemented the analysis in Resource Aware ML (RAML) [12] which
+features more data types such as lists and binary trees. Our experiments (see
+Section 6) show that our implementation can automatically and efficiently infer
+complex polynomial bounds for programs that contain non-linear size changes
+like f p8128 ˚ x ˚ xq and composed functions like f pgpxqq where the result of the
+function gpxq is non-linear. RAML is publicly available and all of our examples
+as well as user-defined code can be tested in an easy-to-use online interface [12].
+    Technically, we treat unsigned integers like unary lists in multivariate amor-
+tized analysis [10]. However, we do not just instantiate the previous framework by
+providing a pattern matching for unsigned integers and implementing recursive
+functions. In fact, this approach would be possible but it has several shortcomings
+(see Section 2) that make it unsuitable in practice. The key for making amortized
+resource analysis work for numeric code is to give direct typing rules for the
+arithmetic operations addition, subtraction, multiplication, division, and modulo.
+The most interesting aspect of the rules we developed is that they can be readily
+represented with very succinct linear constraint systems. Moreover, the rules
+precisely capture the size changes in the corresponding operations in the sense
+that no precision (or potential) is lost in the analysis.
+    To deal with mutable data, the analysis ensures that the resource consumption
+does not depend on the size of data that has been stored in a mutable heap cell.
+While it would be possible to give more involved rules for array operations, all
+examples we considered could be analyzed with our technique. Hence we found
+that the additional complexity of more precise rules was not justified by the gain
+of expressivity in practice.
+         Type-Based Amortized Resource Analysis with Integers and Arrays             3
+
+   To prove the soundness of the analysis, we model the resource consumption
+of programs with a big-step operational semantics for terminating and non-
+terminating programs. This enables us to show that bounds derived within
+the type system hold for terminating and non-terminating programs. Refer to
+the literature for more detailed explanations of type-based amortized resource
+analysis [9, 11, 10], the soundness proof [13], and Resource Aware ML [12, 14].
+   The full version of this article is available online [15] and includes all technical
+details and additional explanations.
+
+2    Informal Account
+In this section we briefly introduce type-based amortized resource analysis. We
+then motivate and describe the novel developments for programs with integers
+and arrays.
+
+Amortized Resource Analysis. The idea of type-based amortized resource
+analysis [9, 10] is to annotate each program point with a potential function which
+maps sizes of reachable data structures to non-negative numbers. The potential
+functions have to ensure that, for every input and every possible evaluation,
+the potential at a program point is sufficient to pay for the resource cost of the
+following transition and the potential at the next point. It then follows that the
+initial potential function describes an upper bound on the resource consumption
+of the program.
+     It is natural to build a practical amortized resource analysis on top of a type
+system because types are compositional and provide useful information about
+the structure of the data. In a series of papers [11, 10, 13, 14], it has been shown
+that multivariate resource polynomials are a good choice for the set of possible
+potential functions. Multivariate resource polynomials are a generalization of
+non-negative linear combinations of binomial coefficients that includes tight
+bounds for many typical programs [13]. At the same time, multivariate resource
+polynomials can be incorporated into type systems so that type inference can be
+efficiently reduced to LP solving [13].
+     The basic idea of amortized resource analysis is best explained by example.
+Assume we represent natural numbers as unary lists and implement addition and
+multiplication as follows.
+    add (n,m) = match n with | nil Ñ m
+        | _::xs Ñ () :: (add (xs,m));
+
+    mult (n,m) = match n with | nil Ñ nil
+        | _::xs Ñ add(m,mult(xs,m));
+
+Assume furthermore that we are interested in the number of pattern matches
+that are performed by these functions. The evaluation of the expression addpn, mq
+performs |n| ` 1 pattern matches and evaluating multpn, mq needs |n||m| `
+2|n| ` 1 pattern matches. To represent these bounds in an amortized resource
+analysis, we annotate the argument and result types of the functions with
+4       Jan Hoffmann and Zhong Shao
+
+indexed families of non-negative rational coefficients of our resource polynomials.
+The index set depends on the type and on the maximal degree of the bounds,
+which has to be fixed to make the analysis feasible. For our example mult we
+need degree 2. The index set for the argument type A “ Lpunitq ˚ Lpunitq is
+then IpAq “ tp0, 0q, p1, 0q, p2, 0q, p1, 1q, p0, 1q, p0, 2qu. A family Q “ pqi qiPIpAq
+denotes
+ř         the resource   polynomial
+                  `|n|˘`|m|˘            that maps two lists n and m to the number
+             q
+  pi,jqPIpAq pi,jq i     j   . Similarly, an indexed family P “ ppi qiPt0,1,2u describes
+                                                 ` ˘
+the resource polynomial ` ÞÑ p0 ` p1 |`| ` p2 |`|  2 for a list ` : Lpunitq.
+    A valid typing for the multiplication would be for instance mult : pLpunitq ˚
+Lpunitq, Qq Ñ pLpunitq, P q, where qp0,0q “ 1, qp1,0q “ 2, qp1,1q “ 1, and qi “ pj “
+0 for all other i and all j. Another valid instantiation of P and Q, which would be
+needed in a larger program such as addpmultpn, mq, kq, is qp0,0q “ qp1,0q “ qp1,1q “
+2, p0 “ p1 “ 1 and qi “ pj “ 0 for all other i and all j.
+    The challenge in designing an amortized resource analysis is to develop a
+type rule for each syntactic construct of a program that describes how the
+potential before the evaluation relates to the potential after the evaluation. It
+has been shown [11, 13] that the structure of multivariate resource polynomials
+facilitates the development of relatively simple type rules. These rules enable
+the generation of linear constraint systems such that a solution of a constraint
+system corresponds to a valid instantiation of the rational coefficients qi and pj .
+
+Numerical Programs and Side Effects. Previous work on polynomial amor-
+tized analysis [11, 13] (that is implemented in RAML) focused on inductive data
+structures such as trees and lists. In this paper, we are extending the technique
+to programs with unsigned integers, arrays, and the usual atomic operations such
+as ˚, `, ´, mod, div, set, and get. Of course, it would be possible to use existing
+techniques and a code transformation that converts a program with these opera-
+tions into one that uses recursive implementations such as the previously defined
+functions add and mult. However, this approach has multiple shortcomings.
+Efficiency In programs with many arithmetic operations, the use of recursive
+    implementations causes the analysis to generate large constraint systems that
+    are challenging to solve. Figure 1 shows the number of constraints that are
+    generated by the analysis for a program with a single multiplication a ˚ b as
+    a function of the maximal degree of the bounds. With our novel handcrafted
+    rule for multiplication the analysis creates for example 82 constraints when
+    searching for bounds of maximal degree 10. With the recursive implementation,
+    408653 constraints are generated. IBM’s Cplex can still solve this constraint
+    system in a few seconds but a precise analysis of a larger RAML program
+    currently requires to copy the 408653 constraints for every multiplication in
+    the program. This makes the analysis infeasible.
+Effectivity A straightforward recursive implementation of the arithmetic op-
+    erations on unary lists in RAML would not allow us to analyze the same
+    range of functions we can analyze with handcrafted typing rules for the
+    operations. For example, the fast Euclidean algorithm cannot be analyzed
+    with the usual, recursive definition of mod but can be analyzed with our new
+                          Type-Based Amortized Resource Analysis with Integers and Arrays         5
+
+                         12
+                         11
+                         10
+                          9
+
+        Maximal degree
+                          8
+                          7
+                          6
+                          5
+                          4                                                     New rule
+                          3
+                                                                                Recursive
+                          2
+                          1
+
+                          100      101     102     103          104       105   106         107
+                                                  Number of constraints
+
+Fig. 1. Number of constraint generated by RAML for the program a ˚ b as a function
+of the maximal degree. The solid bars show the number of constraints generated using
+the novel type rule for multiplication. The striped bars show the number of constrained
+generated using an recursive implementation. The scale on the x-axis is logarithmic.
+
+
+  rule. Similarly, we cannot define a recursive function so that the analysis
+  is as effective as with our novel rule for minus. For example, the pattern
+  if n ą C then ... recCallpn ´ Cq else ... for a constant C ą 0 can be analyzed
+  with our new rule but not with a recursive definition for minus.
+Conception A code transformation prior to the analysis complicates the sound-
+  ness proof since we would have to show that the resource usage of the modified
+  code is equivalent to the resource usage of the original code. More impor-
+  tantly, handling new language features merely by code transformations into
+  well-understood constructs is conceptually less attractive since it often does
+  not advance our understanding of the new features.
+To derive a typing rule for an arithmetic operation in amortized resource
+analysis, we have to describe how the potential of the arguments of the op-
+eration relates to the potential of the result. For x,           řy P N and` a˘`multiplica-
+tion x ˚ y we start with a potential of the form pi,jqPI qpi,jq xi yj (where
+                                                                                      ˘
+
+I “ tp0, 0q, p1, 0q, p2, 0q, p1, 1q, p0, 1q, p0, 2qu in the case of degree 2). We then have
+to ensure that this potential is always equal to the     ř constant`resource      consumption
+M mult of the multiplication and the potential iPt0,1,2u pi x¨y
+                                                                           ˘
+                                                                         i   of the  result x¨y.
+                                  mult
+This is the case if qp0,0q “ M         ` p0 , qp1,1q “ p1 , qp1,2q “ qp2,1q “ p2 , qp2,2q “ 2p2 ,
+and qpi,jq “ 0 otherwise. We will show that such relations can be expressed for
+resource polynomials of arbitrary degree in a type rule for amortized resource
+analysis that corresponds to a succinct linear constraint system.
+    The challenge with arrays is to account for side effects of computations that
+influence the resource consumption of later computations in the presence of
+aliasing. We can analyze such programs but ensure that the potential of data that
+is stored in arrays is always 0. In this way, we prove that the influence of aliasing
+on the resource usage is accounted for without using the size of mutable data.
+As for all language features, we could achieve the same with some abstraction of
+the program that does not use arrays. However, this is not necessarily a simpler
+approach.
+6         Jan Hoffmann and Zhong Shao
+
+3      A Simple Language with Side Effects
+We present our analysis for a minimal first-order functional language that only
+contains the features we are interested in, namely operations for integers and
+arrays. However, we implemented the analysis in Resource Aware ML (RAML) [14,
+12] which also includes (signed) integers, lists, binary trees, Booleans, conditionals
+and pattern matching on lists and trees.
+Syntax. The subset of RAML we use in this article includes variables x, unsigned
+integers n, function calls, pairs, pattern matching for unsigned integers and pairs,
+let bindings, an undefined expression, a sharing expression, and the built in
+operations for arrays and unsigned integers.
+    e ::“ x | f pxq | px1 , x2 q | match x with px1 , x2 q ñ e | undefined | let x “ e1 in e2
+          | share x as px1 , x2 q in e | match x with x0 ñ e1 ~ Spyq ñ e2 y
+          | n | x1 ` x2 | x1 ˚ x2 | minuspx1 , x2 q | minuspx1 , nq | divmodpx1 , x2 q
+          | A.makepx1 , x2 q | A.setpx1 , x2 , x3 q | A.getpx1 , x2 q | A.lengthpxq
+We present the language in, what we call, share-let normal form which simplifies
+the type system without hampering expressivity. In the implementation, we
+transform input programs to share-let normal form before the analysis. Like in
+Haskell, the undefined expression simply aborts the program without consuming
+any resources. The meaning of the sharing expression share x as px1 , x2 q in e is
+that the value of the free variable x is bound to the variables x1 and x2 for use
+in the expression e. We use it to inform the (affine) type system of multiple uses
+of a variable.
+    While all array operations as well as multiplication and addition are standard,
+subtraction, division, and modulo differ from the standard operations. To give
+stronger typing rules in our analysis system, we combine division and modulo in
+one operation divmod. Moreover, minus and divmod return their second argument,
+that is, minuspn, mq “ pm, n ´ mq and divmodpn, mq “ pm, n ˜ m, n mod mq. We
+also distinguish two syntactic forms of minus; one in which we subtract a variable
+and another one in which we subtract a constant. More explanations are given in
+Section 5. If m ą n then the evaluation of minuspn, mq fails without consuming
+resources. That means that it is the responsibility of the user or other static
+analysis tools to show the absence of overflows.
+Types and Programs. We define data types A, B and function types F .
+                A, B ::“ nat | A array | A ˚ B                   F ::“ A Ñ B
+Let A be the set of data types and let F be the set of function types. A signature
+Σ : FID á F is a partial finite mapping from function identifiers to function
+types. A context is a partial finite mapping Γ : Var á A from variable identifiers
+to data types. A simple type judgment Σ; Γ $ e : A states that the expression e
+has type A in the context Γ under the signature Σ. The definition of typing rules
+for this judgment is standard and we omit the rules. A (well-typed) program
+consists of a signature Σ and a family pef , yf qf PdompΣq of expressions ef with a
+distinguished variable identifier yf such that Σ; yf :A $ ef :B if Σpf q “ A Ñ B.
+           Type-Based Amortized Resource Analysis with Integers and Arrays                                 7
+
+
+                                            n “ HpV px1 qq ¨ HpV px2 qq         H 1 “ H, ` ÞÑ n
+                       (E:Zero)                                                                     (E:Mult)
+       M                                                 M
+V, H       eó˝|0                                 V, H          x1 ˚ x2 ó p`, H 1 q | M mult
+
+         n “ HpV px1 qq ´ HpV px2 qq               H 1 “ H, ` ÞÑ pV px2 q, `1 q, `1 ÞÑ n
+                                                                                              (E:Sub)
+                                 M
+                       V, H            minuspx1 , x2 q ó p`, H 1 q | M sub
+                  M
+ryf ÞÑV pxqs, H       ef ó ρ | pq, q 1 q                HpV px1 qq“pσ, nq       HpV px2 qqěn
+                                            (E:App)                                                (E:AGFail)
+       M                   app                                 M
+V, H       f pxq ó ρ | M               1
+                                 ¨pq, q q               V, H       A.getpx1 , x2 q ó ˝ | M Afail
+
+              HpV px1 qq “ pσ, nq               HpV px2 qq “ i        0ďiăn
+                                                                                  (E:AGet)
+                             M
+                  V, H              A.getpx1 , x2 q ó pσpiq, Hq | M Aget
+
+              Fig. 2. Selected rules of the operational big-step semantics.
+
+
+Cost Semantics. Figure 2 contains representative rules of the operational cost
+semantics. The full version of this article [15] contains all rules of the semantics
+for our subset of RAML. The semantics is standard except that it defines the
+cost of an evaluation. This cost depends on a resource metric M : K Ñ Q that
+assigns a cost to each evaluation step of the big-step semantics. Here, K is a
+finite set of constant symbols. We write M k for M pkq.
+    The semantics is formulated with respect to a stack and a heap. Let Loc be
+an infinite set of locations modeling memory addresses on a heap. The set of
+RAML values Val is given as follows.
+                                  Val Q v ::“ n | p`1 , `2 q | pσ, nq
+A value v P Val is either a natural number n, a pair of locations p`1 , `2 q, or an array
+pσ, nq. An array pσ, nq consists of a size n and a mapping σ : t0, . . . , n ´ 1u Ñ Loc
+from the set t0, . . . , n ´ 1u of natural numbers to locations. A heap is a finite
+partial mapping H : Loc á Val that maps locations to values. A stack is a finite
+partial mapping V : Var á Loc from variable identifiers to locations.
+    The big-step operational evaluation rules are defined in the full version of this
+article. They define an evaluation judgment of the form V, H M e ó p`, H 1 q |
+pq, q 1 q . It expresses the following. Under resource metric M , if the stack V and
+the initial heap H are given then the expression e evaluates to the location `
+and the new heap H 1 . To evaluate e one needs at least q P Q`      0 resource units
+and after the evaluation there are q 1 P Q`   0 resource units available.    The actual
+resource consumption is then δ “ q ´ q 1 . The quantity δ is negative if resources
+become available during the execution of e.
+    In fact, the evaluation judgment is slightly more complicated because there
+are two other behaviors that we have to express in the semantics: failure (i.e.,
+array access outside its bounds) and divergence. To this end, our semantics judg-
+ment does not only evaluate expressions to values but also expresses incomplete
+computations by using ˝ (pronounced busy). The evaluation judgment has the
+general form
+                  M
+           V, H         e ó ρ | pq, q 1 q               where                ρ ::“ p`, Hq | ˝ .
+8       Jan Hoffmann and Zhong Shao
+
+
+
+
+Well-Formed Environments. For each simple type A we inductively define a
+set JAK of values of type A.
+                 JnatK “ N
+            JA arrayK “ tpα, nq | n P N and α : t0, . . . , n ´ 1u Ñ JAKu
+              JA ˚ BK “ JAK ˆ JBK
+If H is a heap, ` is a location, A is a type, and a P JAK then we write H ( ` ÞÑ a : A
+to mean that ` defines the semantic value a P JAK when pointers are followed in
+H in the obvious way. The judgment is formally defined in the full version.
+    We write H ( ` : A to indicate that there exists a necessarily unique, semantic
+value a P JAK so that H ( ` ÞÑ a : A . A stack V and a heap H are well-formed
+with respect to a context Γ if H ( V pxq : Γ pxq holds for every x P dompΓ q. We
+then write H ( V : Γ .
+
+4    Resource Polynomials and Annotated Types
+Compared with multivariate amortized resource analysis for nested inductive
+data types [13], the resource polynomials that are needed for the data types
+in this article are relatively simple. They are multivariate, non-negative linear
+combinations of binomial coefficients.
+
+Resource Polynomials. For each data type A we first define a set P pAq of
+functions p : JAK Ñ N that map values of type A to natural numbers. The
+resource polynomials for type A are then given as non-negative rational linear
+combinations of these base polynomials. We define P pAq as follows.
+                   ˆ ˙                                           ˆ ˙
+                    n                                             n
+   P pnatq “ tλn .     | k P Nu         P pA arrayq “ tλpα, nq .     | k P Nu
+                    k                                             k
+
+       P pA1 ˚ A2 q “ tλpa1 , a2 q . p1 pa1 q¨p2 pa2 q | p1 P P pA1 q ^ p2 P P pA2 qu
+A resource polynomial p : JAK Ñ Q` 0 for a datař type A is a non-negative linear
+combination of base polynomials, i.e., p “ i“1,...,m qi ¨ pi for qi P Q`     0 and
+pi P P pAq. We write RpAq for the set of `resource polynomials    of data type A.
+    For example, hpn, mq “ 7 ` 2.5¨n ` 5 n3 m
+                                            ˘` ˘     `m ˘
+                                              2  ` 8  4   is a resource polynomial
+for the data type nat ˚ nat.
+
+Names for Base Polynomials. To assign a unique name to each base polyno-
+mial, we define the index set IpAq to denote resource polynomials for a given
+data type A.
+                     Ipnatq “ IpA arrayq “ N
+                IpA1 ˚ A2 q “ tpi1 , i2 q | i1 P IpA1 q and i2 P IpA2 qu
+For each i P IpAq,
+              ` ˘ we define a base polynomial pi `P ˘P pAq as follows: If A “ nat
+then pk pnq “ nk . If A “ A1 array then pk pσ, nq “ nk . If A “ pA1 ˚ A2 q is a pair
+          Type-Based Amortized Resource Analysis with Integers and Arrays                9
+
+type and v “ pv1 , v2 q then ppi1 ,i2 q pvq “ pi1 pv1 q ¨ pi2 pv2 q. We use the notation 0A
+(or just 0) for the index in IpAq such that p0A paq “ 1 for all a.
+    Our previous example h : Jnat ˚ natK Ñ Q`           0 can for instance be written as
+hpn, mq “ 7pp0,0q pn, mq ` 2.5pp1,0q pn, mq ` 5pp3,2q pn, mq ` 8pp0,4q pn, mq.
+Annotated Types and Potential Functions. A type annotation for a data
+type A is defined to be a family QA “ pqi qiPIpAq with qi P Q` 0 . An annotated
+data type is a pair pA, QA q of a data type A and a type annotation QA .
+   Let H be a heap and let ` be a location with H ( ` ÞÑ a : A for a data type
+A. Then the type annotation QA defines the potential
+                                            ÿ
+                         ΦH p`:pA, QA qq “      qi ¨ pi paq
+                                               iPIpAq
+                                                    ř
+If a P JAK then we also write Φpa : pA, QA qq for i qi ¨pi paq.
+    For example, consider the resource polynomial hpn, mq again. We have
+Φppn, mq : pnat˚nat, Qqq “ hpn, mq if qp0,0q “ 7, qp1,0q “ 2.5, qp3,2q “ 5, qp0,4q “ 8,
+and qpi,jq “ 0 for all other pi, jq P Ipnat ˚ natq.
+The Potential of a Context. For use in the type system we need to extend
+the definition of resource polynomials to typing contexts. We treat a context like
+a tuple type. Let Γ “ x1 :A1 , . . . , xn :An be a typing context and let k P N. The
+index set IpΓ q is defined as IpΓ q “ tpi1 , . . . , in q | ij P IpAj qu. A type annotation
+Q for Γ is a family Q “ pqi qiPIpΓ q with qi P Q`     0.
+    We denote a resource-annotated context with Γ ; Q. Let H be a heap and V
+be a stack with H ( V : Γ where H ( V pxj q ÞÑřaxj : Γ pxj q . The            śpotential of
+                                                                                n
+Γ ; Q with respect to H and V is ΦV,H pΓ ; Qq “ pi1 ,...,in qPIpΓ q q~ı j“1 pij paxj q.
+In particular, if Γ “ H then IpΓ q “ tpqu and ΦV,H pΓ ; qpq q “ qpq . We sometimes
+also write q0 for qpq .
+Operations on Annotations. For each arithmetic operation such as n ´ 1,
+n ˚ m, and n ` m, we define a corresponding operation on annotations that
+describes how to transfer potential from the arguments to the result.
+    For addition and subtraction (compare rules T:Add and T:Sub in Figure 3)
+we need to express the potential of a natural number n in terms of two numbers
+n1 and n2 such that n “ n1 ` n2 . To this end, let Q “ pqi qiPN be an annotation
+for data of type nat. We define the convolution ‘pQq of the annotation Q to be
+the following annotation Q1 for the type nat ˚ nat.
+                   1                                                1
+          ‘pQq “ pqpi,jq qpi,jqPIpnat˚natq              if         qpi,jq “ qi`j
+The convolution ‘pQq for type annotations corresponds to Vandermonde’s con-
+volution for binomial coefficients:
+                        ˆ           ˙     ÿ ˆn1 ˙ˆn2 ˙
+                          n1 ` n2
+                                      “
+                              k         i`j“k
+                                              i   j
+Using Vandermonde’s convolution we derive Lemma 1.
+Lemma 1. Let Q be an annotation for type nat, H ( ` ÞÑ n1 `n2 : nat , and
+H 1 ( `1 ÞÑ pn1 , n2 q : nat ˚nat . Then ΦH p`:pnat, Qqq “ ΦH 1 p`1 :pnat ˚ nat, ‘pQqqq.
+10        Jan Hoffmann and Zhong Shao
+
+In the type rule for subtraction of a constant K we can distribute the potential in
+two different ways. We can either use the convolution to distribute the potential
+between two numbers or we can perform K additive shifts. Of course, we can
+describe K shift operations directly: Let Q “ pqi qiPN be an annotation for data
+of type nat. The K-times shift for natural numbers CK pQq of the annotation Q
+is an annotation Q1 for data of type nat that is defined as follows.
+                                                                    ˆ ˙
+            K          1                              1
+                                                           ÿ         K
+          C pQq “ pqi qiPIpnatq           if         qi “        qj     .
+                                                          j“i``
+                                                                     `
+             `n˘
+Recall that m      “ 0 if m ą n. The K-times shift corresponds to the follow-
+ing identity (where qk`1 “ 0 again) that can be derived from Vandermonde’s
+convolution.
+                            ˆ     ˙          ˜       ˆ ˙¸ ˆ ˙
+                   ÿ          n`K       ÿ      ÿ      K       n
+                         qi         “             qj
+                  0ďiďk
+                               i      0ďiďk j“i``
+                                                        `      i
+
+The K-times shift is a generalization of the additive shift (see [13]) which is
+equivalent to the 1-times shift. Using the previous identity we prove Lemma 2.
+
+Lemma 2. Let Q be an annotation for type nat, H ( ` ÞÑ n`K : nat , and
+H 1 ( `1 ÞÑ n : nat . Then ΦH p`:pnat, Qqq “ ΦH 1 p`1 :pnat, CK Qqq.
+
+For multiplication and division, things are more interesting. Our goal is to define
+a convolution-like operation dpQq that defines an annotation for the arguments
+px1 , x2 q : nat ˚ nat if given an annotation Q of a product x1 ˚ x2 : nat. For this
+purpose, we are interested in the coefficients Api, j, kq in the following identity.
+                             ˆ ˙ ÿ                   ˆ ˙ˆ ˙
+                               nm                     n m
+                                    “     Api, j, kq
+                                k     i,j
+                                                      i  j
+
+Fortunately, this problem has been carefully studied by Riordan and Stein [16].1
+Intuitively, the coefficient Api, j, kq is number of ways of arranging k pebbles on
+an iˆj chessboard such that every row and every column has at least one pebble.
+Riordan and Stein obtain the following closed formulas.
+                                  ˆ ˙ˆ ˙ˆ ˙ ÿ
+                 ÿ                   i    j   rs       i!j!
+    Api, j, kq “ p´1qi`j`r`s                      “         Spn, iq Spn, jq spk, nq
+                  r,s
+                                     r    s   k      n
+                                                        k!
+Here, Sp¨, ¨q and sp¨, ¨q denote the Stirling numbers of first and second kind,
+respectively. Furthermore they report the recurrence relation Api, j, k`1qpk`1q “
+pApi, j, kq ` Api ´ 1, j, kq ` Api, j ´ 1, kq ` Api ´ 1, j ´ 1, kqqij ´ k Api, j, kq.
+    Equipped with a closed formula for Api, j, kq, we now define the multiplicative
+convolution dpQq of an annotation Q for type nat as
+                                                                ÿ
+                  1                                      1
+       dpQq “ pqpi,jq qpi,jqPIpnat˚natq        if      qpi,jq “     Api, j, kq qk .
+                                                              k
+Lemma 3 is then a direct consequence of the identity of Riordan and Stein.
+1
+     Thanks to Mike Spivey for pointing us to that article.
+            Type-Based Amortized Resource Analysis with Integers and Arrays                           11
+
+Lemma 3. Let Q be an annotation for type nat, H ( ` ÞÑ n1 ¨ n2 : nat , and
+H 1 ( `1 ÞÑ pn1 , n2 q : nat ˚nat . Then ΦH p`:pnat, Qqq “ ΦH 1 p`1 :pnat ˚ nat, dpQqqq.
+
+
+5     Resource-Aware Type System
+We now describe the type-based amortized analysis for programs with unsigned
+integers and arrays. We only present the novel rules for arrays and arithmetic
+expressions. The complete set of rules can be found in the full version of the
+article [15].
+
+Type Judgments. The type rules for RAML expressions in Figure 3 define a
+resource-annotated typing judgment of the form
+                                                  M
+                                     Σ; Γ ; Q         e : pA, Q1 q
+where e is a RAML expression, M is a metric, Σ is a resource-annotated signature
+(see below), Γ ; Q is a resource-annotated context and pA, Q1 q is a resource-
+annotated data type. The intended meaning of this judgment is that if there
+are more than ΦpΓ ; Qq resource units available then this is sufficient to cover
+the evaluation cost of e in metric M . In addition, there are at least Φpv:pA, Q1 qq
+resource units left if e evaluates to a value v.
+
+Programs with Annotated Types. Resource-annotated function types have
+the form pA, Qq Ñ pB, Q1 q for annotated data types pA, Qq and pB, Q1 q. A
+resource-annotated signature Σ is a finite, partial mapping from function identi-
+fiers to sets of resource-annotated function types.
+     A RAML program with resource-annotated types for metric M consists of a
+resource-annotated signature Σ and a family of expressions with variable iden-
+tifiers pef , yf qf PdompΣq such that Σ; yf :A; Q M ef : pB, Q1 q for every function
+type pA, Qq Ñ pB, Q1 q P Σpf q.
+
+Notations. If Q, P and R are annotations with the same index set I then
+we extend operations on Q pointwise to Q, P and R. For example, we write
+Q ď P ` R if qi ď pi ` ri for every i P I.
+     For K P Q we write Q “ Q1 ` K to state that q0 “ q01 ` K ě 0 and qi “ qi1
+for i ‰ 0 P I. Let Γ “ Γ1 , Γ2 be a context, let i “ pi1 , . . . , ik q P IpΓ1 q and j “
+pj1 , . . . , jl q P IpΓ2 q . We write pi, jq for the index pi1 , . . . , ik , j1 , . . . , jl q P IpΓ q.
+     Let Q be an annotation for a context Γ1 , Γ2 . For j P IpΓ2 q we define the
+projection πjΓ1 pQq of Q to Γ1 to be the annotation Q1 with qi1 “ qpi,jq . Sometimes
+we omit Γ1 and just write πj pQq if the meaning follows from the context.
+
+Type Rules. Figure 3 contains the annotated type rules for arithmetic op-
+erations, array operations, the undefined expression, variables, and function
+application. The rules T:Var and T:App for variables and function application
+are similar to the corresponding rules in previous work [10].
+   In the rule T:Undef, we only require that the constant potential M undef is
+available. In contrast to the other rules we do not relate the initial potential Q
+12        Jan Hoffmann and Zhong Shao
+
+
+     Q “ Q1 ` M var                              P `M app “ Q          pA, P q Ñ pA1 , Q1 q P Σpf q
+                                   (T:Var)                                                                 (T:App)
+               M                                                       M
+Σ; x:A; Q           x : pA, Q1 q                         Σ; x:A; Q          f pxq : pA1 , Q1 q
+
+                                       Q “ ‘pQ1 q ` M add
+                                                                                 (T:Add)
+                                                   M
+                        Σ; x1 :nat, x2 :nat; Q           x1 ` x2 : pnat, Q1 q
+
+                                   Q1 ` M sub “ ‘pπ0x1 :nat pQqq
+                                                                                        (T:Sub)
+                                             M
+          Σ; x1 :nat, x2 :nat; Q      minuspx1 , x2 q : pnat ˚ nat, Q1 q
+                 ˜ ¸
+          ÿ 1 n
+      nat
+q0 “ M `      qi                 Q“M sub `P `R           P 1 “ ‘ pP q        R1 “Cn pRq
+          iě0
+                  i               q 1
+                                   pi,0q “ r 1
+                                             i ` p 1
+                                                   pi,0q      q 1
+                                                                pi,jq “ p 1
+                                                                          pi,jq if j ą 0
+                               (T:Nat)                                                                   (T:SubC)
+          M                                                  M
+Σ; ¨; Q       n : pnat, Q1 q                 Σ; x:nat; Q           minuspx, nq : pnat ˚ nat, Q1 q
+
+          q0 “ M undef                                           Q “ dpQ1 q ` M mult
+                                     (T:Undef)                                                           (T:Mult)
+          M                                                                    M
+Σ; ¨; Q        undefined :pB, Q1 q                  Σ; x1 :nat, x2 :nat; Q         x1 ˚x2 :pnat, Q1 q
+
+              R ` M dif “ ‘pπ0x1 :nat pQqq              @i P N : πi pRq “ dpπi pQ1 qq
+                                                                                                 (T:Div)
+                                      M
+          Σ; x1 :nat, x2 :nat; Q             divmodpx1 , x2 q : ppnat ˚ natq ˚ nat, Q1 q
+
+     @ ią1 : qpi,0q “ qi1          qp0,0q “ q01 ` M Amake          qp1,0q “ q11 ` M AmakeL
+                                                                                                 (T:AMake)
+                                         M
+               Σ; x1 :nat, x2 :A; Q            A.makepx1 , x2 q : pA array, Q1 q
+
+                                         q0 “ q01 ` M Aget
+                                                                                              (T:ASet)
+                                                    M
+          Σ; x1 :A array, x2 :nat, x3 :A; Q               A.setpx1 , x2 , x3 q : pnat, Q1 q
+
+                            @ i‰0 : qi1 “ 0         q0 “ q01 ` M Aset
+                                                                                      (T:AGet)
+                                                   M
+                   Σ; x1 :A array, x2 :nat; Q            A.getpx1 , x2 q : pA, Q1 q
+
+                                         Q “ Q1 ` M Alen
+                                                                                 (T:ALen)
+                                              M
+                      Σ; x : A array; Q            A.lengthpxq : pnat, Q1 q
+
+              Fig. 3. Annotated type rules for arithmetic and array operations.
+
+
+with the resulting potential Q1 . Intuitively, this is sound because the program
+is aborted when evaluating the expression undefined. A consequence of the rule
+T:Undef is that we can type the expression let x “ undefined in e with constant
+initial potential M undef regardless of the resource cost of the expression e.
+    The rule T:Nat shows how to transfer constant potential to polynomial
+potential of a non-negative integer` ˘constant n. Since n is statically available, we
+simply compute the coefficients ni for the linear constraint system.
+    In the rule T:Add, we use the convolution operation ‘p¨q that we describe
+in Section 4. The potential defined by the annotation ‘pQ1 q for the context
+x1 :nat, x2 :nat is equal to the potential Q1 of the result.
+          Type-Based Amortized Resource Analysis with Integers and Arrays             13
+
+     Subtraction is handled by the rules T:Sub and T:SubC. To be able to
+conserve all the available potential, we have to ensure that subtraction is the
+inverse operation to addition. To this end, we abort the program if x2 ą x1 and
+otherwise return the pair pn, mq “ px2 , x1 ´ x2 q. This enables us to transfer the
+potential of x1 to the pair pn, mq where n ` m “ x1 . This is inverse to the rule
+T:Add for addition.
+     In the rule T:Sub, we only use the potential of x1 by applying the projection
+π0x1 :nat pQq. The potential of x2 and the mixed potential of x1 and x2 can be
+arbitrary and is wasted by the rule. This is usually not problematic since it would
+just be zero anyways in most useful type derivations. By using the convolution
+‘pπ0x1 :nat pQqq we then distribute the potential of x1 to the result of minuspx1 , x2 q.
+     The rule T:SubC specializes the rule T:Sub. We can use T:SubC to simulate
+T:Sub but we also have the possibility to exploit the fact that we subtract a
+constant. This puts us in a position to use the K-times shift that we introduced
+in Section 4. So we split the initial potential Q into P and R. We then assign the
+convolution P 1 “ ‘pP q to the pair of unsigned integers that is returned by minus
+and the n-times shift Cn pRq to the first component of the returned pair. In fact,
+it would not hamper the expressivity of our system to only use the conventional
+subtraction x ´ n and the n-times shift in the case of subtraction of constants.
+     In practice, it would be beneficial not to expose this non-standard minus
+function to users and instead apply a code transformation that converts the
+usual subtraction let x “ x1 ´ x2 in e into an equivalent expression let px2 , xq “
+minuspx1 , x2 q in e that overshadows x2 in e. In this way, it is ensured that the
+potential that is returned by minus can be used within e.
+     The rule T:Mult is similar to T:Add. We just use the multiplicative con-
+volution dp¨q (see Section 4) instead of the additive convolution ‘p¨q. The rule
+T:Div is inverse to T:Mult in the same way that T:Sub is inverse to T:Add.
+We use both, the additive and multiplicative convolution to express the fact that
+n ˚ m ` r “ x1 if pn, m, rq “ divmodpx1 , x2 q.
+     In the rule T:AMake, we transfer the potential of x1 to the created array.
+We discard the potential of x2 and the mixed potential of x1 and x2 . At this
+point, it would in fact be not problematic to use mixed potential to assign it to
+the newly created elements of the array. We refrain from doing so solely because
+of the complexity that would be introduced by tracking the potential in the
+functions A.get and A.set. Another interesting aspect of T:AMake is that we
+have a constant cost that we deduce from the constant coefficient as usual, as
+well as a linear cost that we deduce from the linear coefficient. This is represented
+by the constraints qp0,0q “ q01 ` M Amake and qp1,0q “ q11 ` M AmakeL , respectively.
+     For convenience, the operation A.set returns 0 in this paper. In RAML, A.set
+has however the return type unit. This makes no difference for the typing rule
+T:ASet in which we simply pay for the cost of the operation and discard the
+potential that is assigned to the arguments. Since the return value is 0, we do
+not need require that the non-constant annotations of Q1 are zero.
+     In the rule T:AGet, we again discard the potential of the arguments and
+also require that the non-linear coefficients of the annotation of the result are
+14     Jan Hoffmann and Zhong Shao
+
+zero. In the rule T:ALen, we simply assign the potential of the array in the
+argument to the resulting integer.
+
+Soundness. An annotated type judgment for an expression e establishes a
+bound on the resource cost of all evaluations of e in a well-formed environment;
+regardless of whether the evaluation terminates, diverges, or fails.
+    Additionally, the soundness theorem states a stronger property for terminating
+evaluations. If an expression e evaluates to a value v in a well-formed environment
+then the difference between initial and final potential is an upper bound on the
+resource usage of the evaluation.
+                                                           M
+Theorem 1 (Soundness). Let H ( V :Γ and Σ; Γ ; Q               e:pB, Q1 q.
+ 1. If V, H M e ó p`, H 1 q | pp, p1 q then we have p ď ΦV,H pΓ ; Qq and p ´ p1 ď
+    ΦV,H pΓ ; Qq ´ ΦH 1 p`:pB, Q1 qq.
+ 2. If V, H M e ó ˝ | pp, p1 q then p ď ΦV,H pΓ ; Qq.
+
+Theorem 1 is proved by a nested induction on the derivation of the evaluation
+judgment and the type judgment Γ ; Q $ e:pB, Q1 q. The inner induction on the
+type judgment is needed because of the structural rules. There is one proof for
+all possible instantiations of the resource constants.
+    The proof of most rules is similar to the proof of the rules for multivariate
+resource analysis for sequential programs [13]. The novel type rules are mainly
+proved by the Lemmas 1, 2, and 3. We deal with the mutable heap by requiring
+that array elements do not influence the potential of an array. As a result, we
+can prove the following lemma.
+Lemma 4. If H ( V :Γ , Σ; Γ ; Q M e : pB, Q1 q and V, H          M
+                                                                     e ó p`, H 1 q |
+pp, p1 q then ΦV,H pΓ ; Qq “ ΦV,H 1 pΓ ; Qq.
+If the metric M is simple (all constants are 1) then it follows from Theorem 1
+that the bounds on the resource usuage also prove the termination of programs.
+Corollary 1. Let M be a simple metric. If H ( V :Γ and Σ; Γ ; Q M e:pA, Q1 q
+then there are w P N and d ď ΦV,H pΓ ; Qq such that V, H M e ó p`, H 1 q | pw, dq
+for some ` and H 1 .
+
+Type Inference. In principle, type inference consists of four steps. First, we
+perform a classic type inference for the simple types such as nat array. Second,
+we fix a maximal degree of the bounds and annotate all types in the derivation of
+the simple types with variables that correspond to type annotations for resource
+polynomials of that degree. Third, we generate a set of linear inequalities, which
+express the relationships between the added annotation variables as specified by
+the type rules. Forth, we solve the inequalities with an LP solver such as CLP.
+A solution of the linear program corresponds to a type derivation in which the
+variables in the type annotations are instantiated according to the solution.
+    In practice, the type inference is slightly more complex. Most importantly,
+we have to deal with resource-polymorphic recursion in many examples. This
+          Type-Based Amortized Resource Analysis with Integers and Arrays           15
+
+means that we need a type annotation in the recursive call that differs from the
+annotation in the argument and result types of the function. To infer such types
+we successively infer type annotations of higher and higher degree. Details can be
+found in previous work [17]. Moreover, we have to use algorithmic versions of the
+type rules in the inference in which the non-syntax-directed rules are integrated
+into the syntax-directed ones [13]. Finally, we use several optimizations to reduce
+the number of generated constraints.
+    An concrete example of a type derivation can be found in previous work [13].
+
+6    Experimental Evaluation
+We have implemented our analysis system in Resource Aware ML (RAML) [12,
+14] and tested the new analysis on multiple classic examples algorithms. In this
+section we describe the results of our experiments with the evaluation-step metric
+that counts the number of steps of an evaluation in the operational semantics.
+    Table 1 contains a compilation of analyzed functions together with their simple
+types, the computed bounds, the run times of the analysis, and the number of
+generated linear constraints. We write Mat for the type (Arr(Arr(int)),nat,nat).
+The dimensions of the matrices are needed since array elements do not carry
+potential. The variables in the computed bounds correspond to the sizes of
+different parts of the input. The naming convention is that we use the order
+n, m, x, y, z, u of the variables to name the sizes in a depth-first way: n is the size
+of the first argument, m is the maximal size of the elements of the first argument,
+x is the size of the second argument, etc. The experiments were performed on an
+iMac with a 3.4 GHz Intel Core i7 and 8 GB memory.
+    All but one of the reported bounds are asymptotically tight (gcdFast is actually
+Oplog mq). We also measured the evaluation cost of the functions for several
+inputs in the RAML interpreter. Our experiments indicate that all constant
+factors in the bounds for the functions dyadAllM and mmultAll are optimal. The
+bounds for the other functions seem to be off by ca. 2% ´ 20%. However, it
+is sometimes not straightforward to find worst-case inputs. The full version of
+this article [15] contains plots for the functions dijkstra, quicksort, dyadAllM, and
+mmultAll that compare the measured evaluation cost for inputs of different sizes
+with the inferred bounds.
+    The function dijkstra is an implementation of Dijkstra’s single-source shortest-
+path algorithm which uses a simple priority queue; gcdFast is an implementation
+of the Euclidean algorithm using modulo; pascalpnq computes the first n`1 lines
+of Pascal’s triangle; quicksort is an implementation of Hoare’s in-place quick sort
+for arrays; and mmultAll takes a matrix (an accumulator) and a list of matrices,
+and multiplies all matrices in the list with the accumulator.
+    The last three examples are composed functions that highlight interesting
+capabilities of the analysis. The function blocksortpa, nq takes an array a of length
+m and divides it into n{m blocks (and a last block containing the remainder)
+using the build-in function divmod, and sorts all blocks in-place with quicksort.
+The function dyadAllMpnq computes a matrix of size pi2 `9i`28q ˆ pij`6jq for
+every pair of numbers i, j such that 1 ď j ď i ď n (the polynomials are just
+16      Jan Hoffmann and Zhong Shao
+
+
+Function / Type                         Computed Bound              Time #Constr.
+dijkstra : (Arr(Arr(int)),nat) Ñ Arr(int) 79.5n2 ` 31.5n ` 38        0.1 s 2178
+gcdFast : (nat,nat) Ñ nat               12m ` 7                      0.1 s 105
+pascal : nat Ñ Arr(Arr(int))            19n2 ` 95n ` 30              0.4 s 998
+quicksort : (Arr(int),nat,nat) Ñ unit   12.25x2 ` 52.75x ` 3         0.7 s 2080
+blocksort : (Arr(int),nat) Ñ unit       12.25n2 ` 90.25n ` 18        0.4 s 27795
+                                        18nuyx ` 31nuy ` 38nu`
+mmultAll : (L(Mat),Mat) Ñ Mat                                        5.6 s 184270
+                                        38n ` 3
+                                        1.6̄n6 ` 334.8n4 ` 1485.1n3 `
+dyadAllM : nat Ñ unit                                                 3.9 s 130236
+                                        37n5 `2963.5n2 `1789.92n`3
+                                        12.25u2 m2 ` 18umz ` 28u `
+mmultFlatSort : (Mat,Mat) Ñ Arr(int)                               5.9 s 167603
+                                        127.25um ` 49m ` 66
+
+                   Table 1. Compilation of RAML Experiments.
+
+
+
+
+a random choice). Finally, the function mmultFlatSort takes two matrices and
+multiplies them to get a matrix of dimension m ˆ u. It then flattens the matrix
+into an array of length mu and sorts this array with quicksort.
+    We did not perform an experimental comparison with abstract interpretation–
+based resource analysis systems. Many systems that are described in the literature
+are not publicly available. The COSTA system [3, 4] is an exception but it is
+not straightforward to translate our examples to Java code that COSTA can
+handle. We know that the COSTA system can compute bounds for the Euclidean
+algorithm (when using an extension [8]), quick sort, and Pascal’s triangle. The
+advantages of our method are the compositionality that is needed for the analysis
+of compound functions such as dyadAllM and mmultFlatSort, as well as for bounds
+that depend on integers as well as on sizes of data structures such as dijkstra
+(priority queue) and mmultAll.
+
+
+7    Conclusion
+We have presented a novel type-based amortized resource analysis for programs
+with arrays and unsigned integers. We have implemented the analysis in Resource
+Aware ML and our experiments show that the analysis works efficiently for
+many example programs. Moreover, we have demonstrated that the analysis has
+benefits in comparison to abstract interpretation–based approaches for programs
+with function composition and non-linear size changes.
+    While the developed analysis system for RAML is useful and interesting
+in its own right, we view this work mainly as an important step towards the
+application of amortized resource analysis to C-like programs. The developed
+rules for arithmetic expression can be reused when moving to a different language.
+Our next step is to develop an analysis system that applies the ideas of this work
+to an imperative language with while-loops, integers, and arrays.
+         Type-Based Amortized Resource Analysis with Integers and Arrays        17
+
+Acknowledgments. This research is based on work supported in part by NSF
+grants 1319671 and 1065451, and DARPA grants FA8750-10-2-0254 and FA8750-
+12-2-0293. Any opinions, findings, and conclusions contained in this document
+are those of the authors and do not reflect the views of these agencies.
+
+References
+ 1. Gulwani, S., Mehra, K.K., Chilimbi, T.M.: SPEED: Precise and Efficient Static
+    Estimation of Program Computational Complexity. In: 36th ACM Symp. on
+    Principles of Prog. Langs. (POPL’09). (2009) 127–139
+ 2. Zuleger, F., Sinn, M., Gulwani, S., Veith, H.: Bound Analysis of Imperative
+    Programs with the Size-change Abstraction. In: 18th Int. Static Analysis Symp.
+    (SAS’11). (2011) 280–297
+ 3. Albert, E., Arenas, P., Genaim, S., Puebla, G., Zanardini, D.: Cost Analysis of
+    Object-Oriented Bytecode Programs. Theor. Comput. Sci. 413(1) (2012) 142 – 159
+ 4. Albert, E., Arenas, P., Genaim, S., Gómez-Zamalloa, M., Puebla, G.: Automatic
+    Inference of Resource Consumption Bounds. In: Logic for Programming, Artificial
+    Intelligence, and Reasoning (LPAR’18). (2012) 1–11
+ 5. Cousot, P., Halbwachs, N.: Automatic Discovery of Linear Restraints Among
+    Variables of a Program. In: 5th ACM Symp. on Principles Prog. Langs. (POPL’78).
+    (1978) 84–96
+ 6. Gulavani, B.S., Gulwani, S.: A Numerical Abstract Domain Based on Expression
+    Abstraction and Max Operator with Application in Timing Analysis. In: Comp.
+    Aid. Verification, 20th Int. Conf. (CAV ’08). (2008) 370–384
+ 7. Sankaranarayanan, S., Ivancic, F., Shlyakhter, I., Gupta, A.: Static Analysis in
+    Disjunctive Numerical Domains. In: 13th Int. Static Analysis Symp. (SAS’06).
+    (2006) 3–17
+ 8. Alonso-Blas, D.E., Arenas, P., Genaim, S.: Handling Non-linear Operations in the
+    Value Analysis of COSTA. Electr. Notes Theor. Comput. Sci. 279(1) (2011) 3–17
+ 9. Hofmann, M., Jost, S.: Static Prediction of Heap Space Usage for First-Order
+    Functional Programs. In: 30th ACM Symp. on Principles of Prog. Langs. (POPL’03).
+    (2003) 185–197
+10. Hoffmann, J., Aehlig, K., Hofmann, M.: Multivariate Amortized Resource Analysis.
+    In: 38th ACM Symp. on Principles of Prog. Langs. (POPL’11). (2011)
+11. Hoffmann, J., Hofmann, M.: Amortized Resource Analysis with Polynomial Poten-
+    tial. In: 19th Euro. Symp. on Prog. (ESOP’10). (2010)
+12. Aehlig, K., Hofmann, M., Hoffmann, J.: RAML Web Site. http://raml.tcs.ifi.
+    lmu.de (2010-2013)
+13. Hoffmann, J., Aehlig, K., Hofmann, M.: Multivariate Amortized Resource Analysis.
+    ACM Trans. Program. Lang. Syst. (2012)
+14. Hoffmann, J., Aehlig, K., Hofmann, M.: Resource Aware ML. In: 24rd Int. Conf.
+    on Computer Aided Verification (CAV’12). (2012)
+15. Hoffmann, J., Shao, Z.: Type-Based Amortized Resource Analysis with Integers and
+    Arrays. http://cs.yale.edu/homes/hoffmann/papers/aa_imp2013TR.pdf (2013)
+    Full Version.
+16. Riordan, J., Stein, P.R.: Arrangements on Chessboards. Journal of Combinatorial
+    Theory, Series A 12(1) (1972)
+17. Hoffmann, J., Hofmann, M.: Amortized Resource Analysis with Polymorphic
+    Recursion and Partial Big-Step Operational Semantics. In: Prog. Langs. and
+    Systems - 8th Asian Symposium (APLAS’10). (2010)
+

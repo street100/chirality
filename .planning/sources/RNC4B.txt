@@ -1,0 +1,946 @@
+                                  Compositional Certified Resource Bounds
+
+                                                 Quentin Carbonneaux                            Jan Hoffmann         Zhong Shao
+                                                                       Yale University, USA
+                                                     {quentin.carbonneaux, jan.hoffmann, zhong.shao}@yale.edu
+
+
+
+
+Abstract                                                                                            1.   Introduction
+This paper presents a new approach for automatically deriving worst-                                In software engineering and software verification, we often would
+case resource bounds for C programs. The described technique                                        like to have static information about the quantitative behavior of
+combines ideas from amortized analysis and abstract interpretation                                  programs. For example, stack and heap-space bounds are important
+in a unified framework to address four challenges for state-of-                                     to ensure the reliability of safety-critical systems [30]. Static energy
+the-art techniques: compositionality, user interaction, generation                                  usage information is critical for autonomous systems and has
+of proof certificates, and scalability. Compositionality is achieved                                applications in cloud computing [15, 16]. Worst-case time bounds
+by incorporating the potential method of amortized analysis. It                                     can help create constant-time implementations that prevent side-
+enables the derivation of global whole-program bounds with local                                    channel attacks [7, 28]. Loop and recursion-depth bounds are
+derivation rules by naturally tracking size changes of variables in                                 used to ensure the accuracy of programs that are executed on
+sequenced loops and function calls. The resource consumption                                        unreliable hardware [12] and complexity bounds are needed to
+of functions is described abstractly and a function call can be                                     verify cryptographic protocols [6]. In general, quantitative resource
+analyzed without access to the function body. User interaction is                                   information can provide useful feedback for developers.
+supported with a new mechanism that clearly separates qualitative                                       Available techniques for automatically deriving worst-case re-
+and quantitative verification. A user can guide the analysis to                                     source bounds fall into two categories. Techniques in the first cate-
+derive complex non-linear bounds by using auxiliary variables and                                   gory derive impressive bounds for numerical imperative programs,
+assertions. The assertions are separately proved using established                                  but are not compositional. This is problematic if one needs to derive
+qualitative techniques such as abstract interpretation or Hoare                                     global whole-program bounds. Techniques in the second category
+logic. Proof certificates are automatically generated from the local                                derive tight whole-program bounds for programs with regular loop
+derivation rules. A soundness proof of the derivation system with                                   or recursion patterns that decrease the size of an individual variable
+respect to a formal cost semantics guarantees the validity of the                                   or data structure. They are highly compositional, scale for large
+certificates. Scalability is attained by an efficient reduction of bound                            programs, and work directly on the syntax. However, they do not
+inference to a linear optimization problem that can be solved by                                    support multivariate interval-based resource bounds (e.g., x ´ y)
+off-the-shelf LP solvers. The analysis framework is implemented                                     which are common in C programs. Indeed, it has been a long-time
+in the publicly-available tool C 4B. An experimental evaluation                                     open problem to develop compositional resource analysis techniques
+demonstrates the advantages of the new technique with a comparison                                  that can work for typical imperative code with non-regular iteration
+of C 4B with existing tools on challenging micro benchmarks and                                     patterns, signed integers, mutation, and non-linear control flow.
+the analysis of more than 2900 lines of C code from the cBench                                          Tools in the first category include SPEED [20], KoAT [11],
+benchmark suite.                                                                                    PUBS [1], Rank [3], and LOOPUS [31]. They lack compositionality
+                                                                                                    in at least two ways. First, they all base their analysis on some form
+Categories and Subject Descriptors D.2.4 [Software Engineer-                                        of ranking function or counter instrumentation that is linked to a
+ing]: Software/Program Verification; F.3.1 [Logics and Meanings                                     local analysis. As a result, loop bounds are arithmetic expressions
+of Programs]: Specifying and Verifying and Reasoning about Pro-                                     that depend on the values of variables just before the loop. This
+grams                                                                                               makes it hard to give a resource bound on a sequence of loops and
+                                                                                                    function calls in terms of the input parameters of a function. Second,
+                                                                                                    while all popular imperative programming languages provide a
+General Terms Verification, Reliability
+                                                                                                    function or procedure abstraction, available tools are not able to
+                                                                                                    abstract resource behavior; instead, they have to inline the procedure
+Keywords Quantitative Verification, Resource Bound Analysis,                                        body to perform their analysis.
+Static Analysis, Amortized Analysis, LP Solving, Program Logic                                          Tools in the second category originate form the potential method
+                                                                                                    of amortized analysis and type systems for functional programs [24,
+                                                                                                    25]. It has been shown that class definitions of object-oriented pro-
+                                                                                                    grams [26] and data-structure predicates of separation logic [5] can
+Permission to make digital or hard copies of all or part of this work for personal or
+classroom use is granted without fee provided that copies are not made or distributed
+                                                                                                    play the role of the type system in imperative programs. However, a
+for profit or commercial advantage and that copies bear this notice and the full citation           major weakness of existing potential-based techniques is that they
+on the first page. Copyrights for components of this work owned by others than the                  can only associate potential with individual program variables or
+author(s) must be honored. Abstracting with credit is permitted. To copy otherwise, or              data structures. For C programs, this fails for loops as simple as
+republish, to post on servers or to redistribute to lists, requires prior specific permission
+and/or a fee. Request permissions from permissions@acm.org.
+                                                                                                    for(i=x;i<y;i++) where y ´ i decreases, but not |i|.
+PLDI’15, June 13–17, 2015, Portland, OR, USA.
+                                                                                                        A general problem with existing tools (in both categories) is
+Copyright is held by the owner/author(s). Publication rights licensed to ACM.                       user interaction. When a tool fails to find a resource bound for a
+ACM 978-1-4503-3468-6/15/06. . . $15.00.                                                            program, there is no possibility for sound user interaction to guide
+http://dx.doi.org/10.1145/2737924.2737955
+the tool during bound derivation. For example, there is no concept       experiments show that the bounds that we derive are often more
+of manual proofs of resource bounds; and no framework can support        precise than those derived by existing tools. Only LOOPUS [31],
+composition of manually derived bounds with automatically inferred       which also uses amortization techniques, is able to achieve a similar
+bounds.                                                                  precision.
+    This paper presents a new compositional framework for automat-          Examples from cBench and micro benchmarks demonstrate the
+ically deriving resource bounds on C programs. This new approach         practicality and expressiveness of the user guided bound inference.
+is an attempt to unify the two aforementioned categories: It solves      For example, we derive a logarithmic bound for a binary search
+the compositionality issues of techniques for numerical imperative       function and a bound that amortizes the cost of k increments to a
+code by adapting amortized-analysis–based techniques from the            binary counter (see Section 6).
+functional world. Our automated analysis is able to infer resource          In summary, we make the following contributions.
+bounds on C programs with mutually-recursive functions and inte-
+ger loops. The resource behavior of functions can be summarized in        • We develop the first automatic amortized analysis for C pro-
+a functional specification that can be used at every call site without        grams. It is naturally compositional, tracks size changes of vari-
+accessing the function body. To our knowledge this is the first tech-         ables to derive global bounds, can handle mutually-recursive
+nique based on amortized analysis that is able to derive bounds that          functions, generates resource abstractions for functions, derives
+depend on negative numbers and differences of variables. It is also           proof certificates, and handles resources that may become avail-
+the first resource analysis technique for C that deals naturally with         able during execution.
+recursive functions and sequenced loops, and can handle resources         • We show how to automatically reduce the inference of linear
+that may become available during execution (e.g., when freeing                resource bounds to efficient LP solving.
+memory). Compared to more classical approaches based on rank-             • We describe a new method of harnessing existing qualitative
+ing functions, our tool inherits the benefits of amortized reasoning.
+                                                                              verification techniques to guide the automatic amortized analysis
+Using only one simple mechanism, it handles:
+                                                                              to derive non-linear resource bounds with LP solving.
+ • interactions between sequential loops or function calls through        • We prove the soundness of the analysis with respect to a
+   size changes of variables,                                                 parametric cost semantics for C programs. The cost model can
+ • nested loops that influence each other with the same set of                be further customized with function calls (tickpnq) that indicate
+   modified variables,                                                        resource usage.
+ • and amortized bounds as found, for example, in the Knuth-              • We implemented our resource bound analysis in the publicly-
+   Morris-Pratt algorithm for string search.                                  available tool C 4B.
+                                                                          • We present experiments with C 4B on more than 2900 lines of
+The main innovations that make amortized analysis work on imper-              C code. A detailed comparison shows that our prototype is the
+ative languages are to base the analysis on a Hoare-like logic and            only tool that can derive global bounds for larger C programs
+to track multivariate quantities instead of program variables. This           while being as powerful as existing tools when deriving linear
+leads to precise bounds expressed as functions of sizes |rx, ys| “            local bounds for tricky loop and recursion patterns.
+maxp0, y ´ xq of intervals. A distinctive feature of our analysis
+system is that it reduces linear bound inference to a linear optimiza-
+tion problem that can be solved by off-the-shelf LP solvers. This        2.    The Potential Method
+enables the efficient inference of global bounds for larger programs.
+                                                                         The idea that underlies the design of our framework is amortized
+Moreover, our local inference rules automatically generate proof
+                                                                         analysis [32]. Assume that a program S executes on a starting state
+certificates that can be easily checked in linear time.
+                                                                         σ and consumes n resource units of some user-defined quantity. We
+    The use of the potential method of amortized analysis makes
+                                                                         denote that by writing pS, σq ón σ 1 where σ 1 is the program state
+user interaction possible in different ways. For one thing, we can
+                                                                         after the execution. The basic idea of amortized analysis is to define
+directly combine the new automatic analysis with manually derived
+                                                                         a potential function Φ that maps program states to non-negative
+bounds in a previously-developed quantitative Hoare logic [13] (see
+                                                                         numbers and to show that Φpσq ě n if σ is a program state such
+Section 7). For another thing, we describe a new mechanism that
+                                                                         that pS, σq ón σ 1 . Then Φpσq is a valid resource bound.
+allows the separation of quantitative and qualitative verification
+                                                                              To obtain a compositional reasoning we also have to take into
+(see Section 6). Using this mechanism, the user can guide the
+                                                                         account the state resulting from a program’s execution. We thus use
+analysis by using auxiliary variables and logical assertions that
+                                                                         two potential functions, one that applies before the execution, and
+can be verified by existing qualitative tools such as Hoare logic or
+                                                                         one that applies after. The two functions must respect the relation
+abstract interpretation. In this way, we can benefit from existing
+                                                                         Φpσq ě n ` Φ1 pσ 1 q for all states σ and σ 1 such that pS, σq ón σ 1 .
+automation techniques and provide a middle-ground between fully
+                                                                         Intuitively, Φpσq must provide enough potential for both, paying for
+automatic and fully manual verification for bound derivation. This
+                                                                         the resource cost of the computation and paying for the potential
+enables the semi-automatic inference of non-linear bounds, such as
+                                                                         Φ1 pσ 1 q on the resulting state σ 1 . That way, if pσ, S1 q ón σ 1 and
+polynomial, logarithmic, and exponential bounds.
+                                                                         pσ 1 , S2 q óm σ 2 , we get Φpσq ě n ` Φ1 pσ 1 q and Φ1 pσ 1 q ě
+    We have implemented the analysis system in the tool C 4B and
+                                                                         m ` Φ2 pσ 2 q. This can be composed as Φpσq ě pn ` mq ` Φ2 pσ 2 q.
+experimentally evaluated its effectiveness by analyzing system code
+                                                                         Note that the initial potential function Φ provides an upper bound
+and examples from the literature. C 4B has automatically derived
+                                                                         on the resource consumption of the whole program. What we have
+global resource bounds for more than 2900 lines of C code from the
+                                                                         observed is that, if we define tΦu S tΦ1 u to mean
+cBench benchmark suite. The extended version of this article [14]
+contains more than 30 challenging loop and recursion patterns that                @σ n σ 1 . pσ, Sq ón σ 1 ùñ Φpσq ě n ` Φ1 pσ 1 q ,
+we collected from open source software and the literature. Our
+analysis can find asymptotically tight bounds for all but one of these   then we get the following familiar looking rule
+patterns, and in most cases the derived constant factors are tight.
+To compare C 4B with existing techniques, we tested our examples                           tΦu S1 tΦ1 u    tΦ1 u S2 tΦ2 u
+with tools such as KoAT [11], Rank [3], and LOOPUS [31]. Our                                     tΦu S1 ; S2 tΦ2 u        .
+           T                                                               a ranking function if we use the tick metric and add the statement
+   t¨; 0 ` K ¨|rx, ys|u
+                                                                           tickp1q to every back edge of the program (loops and function calls).
+   while (x+K<=y) {
+                           T
+                                                                           However, a potential function is more flexible. For example, we can
+      tx ` K ď y; 0 ` K       ¨|rx, ys|u                                   use a potential function to prove that Example 2 does not consume
+      x=x+K;                                                               any resources in the tick metric.
+                     T
+      tx ď y; T ` K     ¨|rx, ys|u
+      tick(T);                                                              while (x<y) {tick(-1); x=x+1; tick(1)}                     (Example 2)
+                    T
+      tx ď y; 0 ` K    ¨|rx, ys|u                                           while (x<y) { x=x+1; tick(10); }                           (Example 3)
+   }
+   tx ě y; 0 ` KT
+                   ¨|rx, ys|u                                              Similarly we can prove that Example 3 can be bounded by 10|rx, ys|.
+                                                                           In both cases, we reason exactly like in the first version of the while
+Figure 1. Derivation of a tight bound on the number of ticks for           loop to prove the bound. Of course, such loops with different tick
+a standard for loop. The parameters K ą 0 and T ą 0 are not                annotations can be seamlessly combined in a larger program.
+program variables but denote concrete constants.
+                                                                           3.   Compositional Resource-Bound Analysis
+                                                                           In this section we describe the high-level design of the automatic
+This rule already shows a departure from classical techniques that are     amortized analysis that we implemented in C 4B. Examples explain
+based on ranking functions. Reasoning with two potential functions         and motivate our design decisions.
+promotes compositional reasoning by focusing on the sequencing of
+programs. In the previous rule, Φ gives a bound for S1 ; S2 through        Linear Potential Functions. To find resource bounds automati-
+the intermediate potential Φ1 , even though it was derived on S1 only.     cally, we first need to restrict our search space. In this work, we fo-
+Similarly, other language constructs lead to rules for the potential       cus on the following form of potential functions, which can express
+functions that look very similar to Hoare logic or effect system rules.    tight bounds for many typical programs and allows for inference
+These rules enable reasoning about resource usage in a flexible and        with linear programming.
+compositional way, which, as a side effect, produces a certificate for                                   ÿ
+the derived resource bound.                                                       Φpσq “ q0 `                      qpx,yq ¨ |rσpxq, σpyqs| .
+    The derivation of a resource bound using potential functions is                               x,yPdompσq^x‰y
+
+best explained by example. If we use the tick metric that assigns          Here σ : pLocals Ñ Zq ˆ pGlobals Ñ Zq is a simplified
+cost n to the function call tickpnq and cost 0 to all other operations     program state that maps variable names to integers, |ra, bs| “
+then the cost of the following example can be bounded by |rx, ys| “        maxp0, b ´ aq, and qi P Q`     0 . To simplify the references to the
+maxpy´x, 0q.                                                               linear coefficients qi , we introduce an index set I. This set is
+   while (x<y) { x=x+1; tick(1); }                         (Example 1)
+                                                                           defined to be t0u Y tpx, yq | x, y P Var ^ x ‰ yu. Each index
+                                                                           i corresponds to a base function fi in the potential function: 0
+To derive this bound, we start with the initial potential Φ0 “ |rx, ys|,   corresponds to the constant function σ ÞÑ 1, and px, yq corresponds
+which we also use as the loop invariant. For the loop body we have         to σ ÞÑ |rσpxq, σpyqs|. Usingřthese notations we can rewrite the
+(like in Hoare logic) to derive a triple tΦ0 u x “ x ` 1; tickp1q tΦ0 u.   above equality as Φpσq “ iPI qi fi pσq.We often write xy to
+We can only do so if we utilize the fact that x ă y at the beginning       denote the index px, yq. This allows us to uniquely represent any
+of the loop body. The reasoning then works as follows. We start            linear potential function Φ as a quantitative annotation Q “ pqi qiPI ,
+with the potential |rx, ys| and the fact that |rx, ys| ą 0 before          that is, a family of non-negative rational numbers where only a finite
+the assignment. If we denote the updated version of x after the            number of elements are not zero.
+assignment by x1 then the relation |rx, ys| “ |rx1 , ys| ` 1 between           In the potential functions, we treat constants as global variables
+the potential before and after the assignment x “ x ` 1 holds. This        that cannot be assigned to. For example, if the program contains the
+means that we have the potential |rx, ys| ` 1 before the statement         constant 1988 then we have a variable c1988 and σpc1988 q “ 1988.
+tickp1q. Since tickp1q consumes one resource unit, we end up with          We assume that every program state includes the constant c0 .
+potential |rx, ys| after the loop body and have established the loop       Abstract Program State. In addition to the quantitative annota-
+invariant again.                                                           tions, our automatic amortized analysis needs to maintain a minimal
+                                                      T
+    Figure 1 shows a derivation of the bound K          ¨|rx, ys| on the   abstract state to justify certain operations on quantitative annotations.
+number of ticks for a generalized version of Example 1 in which we         For example when analyzing the code x Ð x ` y, it is helpful to
+increment x by a constant K ą 0 and consume T ą 0 resources                know the sign of y to determine which intervals will increase or
+in each iteration. The reasoning is similar to the one of Example 1        decrease. The knowledge needed by our rules can be inferred by
+                                           T
+except that we obtain the potential K¨ K       after the assignment. In    local reasoning (i.e. in basic blocks without recursion and loops)
+the figure, we separate logical assertions from potential functions        within usual theories (e.g. Presburger arithmetic or bit vectors).
+with semicolons. Note that the logical assertions are only used in             The abstract program state is represented as logical contexts in
+the rule for the assignment x “ x ` K.                                     the derivation system used by our automated tool. Our implementa-
+    To the best of our knowledge, no other implemented tool for C is       tion finds these logical contexts using abstract interpretation with
+currently capable of deriving a tight bound on the cost of such a loop.    the domain of linear inequalities. We observed that the rules of the
+For T “ 1 (many systems focus on the number of loop iterations             analysis often require only minimal local knowledge. This means
+without a cost model) and K “ 10, KoAT computes the bound                  that it is not necessary for us to compute precise loop invariants and
+|x| ` |y| ` 10, Rank computes the bound y ´ x ´ 7, and LOOPUS              only a rough fixpoint (e.g. keeping only inequalities on variables
+computes the bound y ´x´9. Only PUBS computes the tight bound              unchanged by the loop) is sufficient to obtain good bounds.
+0.1py ´ xq if we translate the program into a term-rewriting system
+by hand. We will show in the following sections that the potential         Challenging Loops. One might think that our set of potential
+method makes automatic bound derivation straightforward.                   functions is too simplistic to be able to express and prove bounds
+    The concept of a potential function is a generalization of the         for realistic programs. Nevertheless, we can handle challenging
+concept of a ranking function. A potential function can be used like       example programs without special tricks or techniques. Examples
+                                                                             while (z-y>0) {                        while (n<0) {
+ while (n>x) {                        while (x<n) {                             tyăz; 3.1|ry, zs|`0.1|r0, ys|u        tnă0; P pn, yqu
+   tnąx; |rx, ns|`|ry, ms|u             txăn; |rx, ns|`|rz, ns|u                y=y+1;                                n=n+1;
+   if (m>y)                             if (z>x)                                t¨; 3`3.1|ry, zs|`0.1|r0, ys|u        t¨; 59`P pn, yqu
+      tmąy; |rx, ns|`|ry, ms|u             txăn; |rx, ns|`|rz, ns|u             tick(3);                              y=y+1000;
+      y=y+1;                               x=x+1;                               t¨; 3.1|ry, zs|`0.1|r0, ys|u          t¨; 9`P pn, yqu
+      t¨; 1`|rx, ns|`|ry, ms|u             t¨; 1`|rx, ns|`|rz, ns|u          }                                        while (y>=100 && *){
+   else                                 else                                 t¨; 3.1|ry, zs|`0.1|r0, ys|u                tyą99; 9`P pn, yqu
+      tnąx; |rx, ns|`|ry, ms|u             tzďx, xăn; |rx, ns|`|rz, ns|u     while (y>9) {                               y=y-100;
+      x=x+1;                               z=z+1;                               tyą9; 3.1|ry, zs|`0.1|r0, ys|u           t¨; 14`P pn, yqu
+      t¨; 1`|rx, ns|`|ry, ms|u             t¨; 1`|rx, ns|`|rz, ns|u             y=y-10;                                  tick(5);
+   t¨; 1`|rx, ns|`|ry, ms|u             t¨; 1`|rx, ns|`|rz, ns|u                t¨; 1`3.1|ry, zs|`0.1|r0, ys|u        } t¨; 9`P pn, yqu
+   tick(1);                             tick(1);                                tick(1);                              tick(9);
+ } t¨; |rx, ns|`|ry, ms|u             } t¨; |rx, ns|`|rz, ns|u               } t¨; 3.1|ry, zs|`0.1|r0, ys|u         } t¨; P pn, yqu
+
+
+     |rx, ns| ` |ry, ms|                     |rx, ns| ` |rz, ns|                 3.1|ry, zs| ` 0.1|r0, ys|          59|rn, 0s|`0.05|r0, ys|
+          speed 1                                 speed 2                                  t08a                                t27
+
+Figure 2. Derivations of bounds on the number of ticks for challenging examples. Examples speed 1 and speed 2 (from [20]) use tricky
+iteration patterns, t08a contains sequential loops so that the iterations of the second loop depend on the first, and t27 contains interacting
+nested loops. In Example t27, we use the abbreviation P pn, yq :“ 59|rn, 0s|`0.05|r0, ys|.
+
+
+ void c_down (int x,int y) {                                 for (; l>=8; l-=8)
+   if (x>y) {tick(1); c_up(x-1,y);}                            /* process one block */
+                                                                                                        for (;;) {
+ }                                                             tick(N);
+                                                                                                          do { l++; tick(1); }
+ void c_up (int x, int y) {                                  for (; l>0; l--)
+                                                                                                            while (l<h && *);
+   if (y+1<x) {tick(1); c_down(x,y+2);}                        /* save leftovers */
+                                                                                                          do { h--; tick(1); }
+ }                                                             tick(1);
+                                                                                                            while (h>l && *);
+                                                                                                          if (h<=l) break;
+                                                                     N                                    tick(1); /* swap elems. */ }
+       0.33 ` 0.67|ry, xs| (c downpx, yq)                             8
+                                                                        |r0, ls|   if N ě 8
+              0.67|ry, xs| (c uppx, yq)                        7 8 ` N8 |r0, ls|
+                                                                8´N
+                                                                                   if N ă 8                        2 ` 3|rl, hs|
+                        t39                                                t61                                          t62
+
+Figure 3. Example t39 shows two mutually-recursive functions with the computed tick bounds. Example t61 and t62 demonstrate the unique
+compositionality of our system. In t61, N ě 0 is a fixed but arbitrary constant.
+
+
+speed 1 and speed 2 in Figure 2, which are taken from previous             only the first execution of the inner loop depends on the initial value
+work [20], demonstrate that our method can handle tricky iteration         of y. We again derive tight constant factors.
+patterns. The SPEED tool [20] derives the same bounds as our
+analysis but requires heuristics for its counter instrumentation. These    Mutually Recursive Functions. As mentioned, the analysis also
+loops can also be handled with inference of disjunctive invariants,        handles advanced control flow like break and return statements, and
+but in the abstract interpretation community, these invariants are         mutual recursion. Example t39 in Figure 3 contains two mutually-
+known to be notoriously difficult to generate. In Example speed 1          recursive functions with their automatically derived tick bounds.
+we have one loop that first increments variable y up to m and              The function c down decrements its first argument x until it reaches
+then increments variable x up to n. We derive the tight bound              the second argument y. It then recursively calls the function c up,
+|rx, ns| ` |ry, ms|. Example speed 2 is even trickier, and we found        which is dual to c down. Here, we count up y by 2 and call c down.
+it hard to find a bound manually. However, using potential transfer        C 4B is the only available system that computes a tight bound.
+reasoning as in amortized analysis, it is easy to prove the tight bound    Compositionality. With two concrete examples from open-source
+|rx, ns| ` |rz, ns|.                                                       projects we demonstrate that the compositionality of our method is
+Nested and Sequenced Loops. Example t08a in Figure 2 shows                 indeed crucial in practice.
+the ability of the analysis to discover interaction between sequenced          Example t61 in Figure 3 is typical for implementations of block-
+loops through size change of variables. We accurately track the size       based cryptographic primitives: Data of arbitrary length is consumed
+change of y in the first loop by transferring the potential 0.1 from       in blocks and the leftover is stored in a buffer for future use when
+|ry, zs| to |r0, ys|. Furthermore, t08a shows again that we do not         more data is available. It is present in all the block encryption
+handle the constants 1 or 0 in any special way. In all examples we         routines of PGP and also used in performance critical code to unroll
+could replace 0 and 1 with other constants like in the second loop         a loop. For example we found it in a bit manipulating function of the
+and still derive a tight bound. Example t27 in Figure 2 shows how          libtiff library and a CRC computation routine of MAD, an MPEG
+amortization can be used to handle interacting nested loops. In the        decoder. This looping pattern is handled particularly well by our
+outer loop we increment the variable n until n “ 0. In each of the         method. If N ě 8, C 4B infers the bound N8 |r0, ls|, but if N ă 8,
+|rn, 0s| iterations, we increment the variable y by 1000. Then we          it infers 7 8´N
+                                                                                         8
+                                                                                            ` N8 |r0, ls|. The selection of the block size (8) and
+non-deterministically (expressed by ˚) execute an inner loop that          the cost in the second loop (tickp1q) are random choices and C 4B
+decrements y by 100 until y ă 100. The analysis discovers that             would also derive tight bound for other values.
+    To understand the resource bound for the case N ă 8, first note       does not run out of resources and, if the execution terminates in state
+that the cost of the second loop is |r0, ls|. After the first loop, we    σ 1 , there are at least Q1 pσ 1 q resources left and Γ1 holds for σ 1 .
+still have N8 |r0, ls| potential available from the invariant. So we            The judgement is a bit more involved since we have to take into
+have to raise the potential of |r0, ls| from N8 to 1, that is, we must    account the early exit statements break and return. This is similar
+pay 8´N    |r0, ls|. But since we got out of the first loop, we know      to classical Hoare triples in the presence of non-linear control flow.
+        8
+                                                                          In the judgement, pΓB ; QB q is the postcondition that holds when
+that l ă 8, so it is sound to only pay 7 8´N8
+                                               potential units instead.
+                                                                          breaking out of a loop using break. Similarly, pΓR ; QR q is the
+This level of precision and compositionality is only achieved by our
+                                                                          postcondition that holds when returning from a function call.
+novel analysis, no other available tool derives the aforementioned
+                                                                                As a convention, if Q and Q1 are quantitative annotations we
+tight bounds.
+                                                                          assume that Q “ pqi qiPI and Q1 “ pqi1 qiPI . The notation Q ˘ n
+    Example t62 (Figure 3) is the inner loop of a quick sort imple-
+                                                                          used in many rules defines a new context Q1 such that q01 “ q0 ˘ n
+mentation in cBench. More precisely, it is the partitioning part of the
+                                                                          and @i ‰ 0. qi1 “ qi . In all the rules, we have the implicit side
+algorithm. This partition loop has linear complexity, and feeding it
+                                                                          condition that all rational coefficients are non-negative. Finally, if
+to our analysis gives the worst-case bound 2 ` 3|rl, hs|. This bound
+                                                                          a rule mentions Q and Q1 and leaves the latter undefined at some
+is not optimal but it can be refined by rewriting the program. To
+                                                                          index i we assume that qi1 “ qi .
+understand the bound, we can reason as follows. If h ě l initially,
+the cost of the loop is 2. Otherwise, the cost of each round (at most     Function Specifications. During the analysis, function specifica-
+3) can be payed using the potential of rl, hs by the first increment      tions are quadruples pΓf ; Qf , Γ1f ; Q1f q where Γf ; Qf depend on
+to l because we know that l ă h. The two inner loops can also use           ~ and Γ1f ; Q1f depend on ret. These parameters are instantiated
+                                                                          args,
+rl, hs to pay for their inner costs. KoAT fails to find a bound and       by appropriate variables on call sites. A distinctive feature of our
+LOOPUS derives the quadratic bound ph ´ l ´ 1q2 . Following the           analysis is that it respects the function abstraction: when deriving a
+classical technique, these tools try to find one ranking function for     function specification it generates a set of constraints and the above
+each loop and combine them multiplicatively or additively.                quadruple; once done, the constraint set can readily be reused for
+    In the extended version [14] is a list of more than 30 classes of     every call site and the function need not be analyzed multiple times.
+challenging programs that we can automatically analyze. Section 8         Therefore, the derivation rules are parametric in a function context
+contains a more detailed comparison with other tools.                     ∆ that we leave implicit in the rules presented here. More details
+                                                                          can be found in the extended version.
+4.   Derivation System                                                    Derivation Rules. The rules of our derivation system must serve
+In the following we describe the local and compositional derivation       two purposes. They must attach potential to certain program vari-
+rules of the automatic amortized analysis.                                able intervals and use this potential, when it is allowed, to pay for
+                                                                          resource consuming operations. These two purposes are illustrated
+Cost Aware Clight. We present the rules for a subset of Clight.           on the Q:S KIP rule. This rule reuses its precondition as postcon-
+Clight is the first intermediate language of the CompCert com-            dition, it is explained by two facts: First, no resource is consumed
+piler [29]. It is a subset of C with a unified looping construct and      by the skip operation, thus no potential has to be used to pay for
+side-effect free expressions. We reuse most of CompCert’s syntax          the evaluation. Second, the program state is not changed by the
+but instrument the semantics with a resource metric M that accounts       execution of a skip statement. Thus all potential available before the
+for the cost (an arbitrary rational number) of each step in the oper-     execution of the skip statement is still available after.
+ational semantics. For example, Me pexpq is the cost of evaluating            The rules Q:I NC P, Q:D EC P, and Q:I NC describe how the
+the expression exp. The rationals Mf and Mr account respectively          potential is distributed after a size change of a variable. The rule
+for the cost of a call to the function f and the cost of returning from   Q:I NC P is for increments x Ð x`y and Q:D EC P is for decrements
+it. More details are provided in Section 7.                               x Ð x ´ y. They both apply only when we can deduce from the
+    In the rules, assignments are restricted to the form x Ð y or         logical context Γ that y ě 0. Of course, there are symmetrical rules
+x Ð x ˘ y. In the implementation, a Clight program is converted           Q:I NC N and Q:D EC N (not presented here) that can be applied if
+into this form prior to analysis without changing the resource cost.      y is negative. The rules are all equivalent in the case where y “ 0.
+This is achieved by using a series of cost-free assignments that do       The rule Q:I NC can be applied if we cannot find the sign of y.
+not result in additional cost in the semantics. Non-linear operations         To explain how rules for increment and decrement work, it is
+such as x Ð z ˚ y or x Ð arys are handled by assigning 0 to               sufficient to understand the rule Q:I NC P. The others follow the same
+coefficients like qxa and qax that contain x after the assignment.        idea and are symmetrical. In Q:I NC P, the program updates a variable
+This sound treatment ensures that no further loop bounds depend on        x with x ` y where y ě 0. Since x is changed, the quantitative
+the result of the non-linear operation.                                   annotation must be updated to reflect the change of the program state.
+                                                                          We write x1 for the value of x after the assignment. Since x is the
+Judgements. The derivation system for the automatic amortized             only variable changed, only intervals of the form ru, xs and rx, us
+analysis is defined in Figure 4. The derivation rules derive judge-       will be resized. Note that for any u, rx, us will get smaller with the
+ments of the form                                                         update, and if x1 P rx, us we have |rx, us| “ |rx, x1 s| ` |rx1 , us|.
+            pΓB ; QB q, pΓR ; QR q $ tΓ; Qu S tΓ1 ; Q1 u.                 But |rx, x1 s| “ |r0, ys| which means that the potential q0y      1
+                                                                                                                                               in
+                                                                          the postcondition can be increased by qxu under the guard that
+The part tΓ; Qu S tΓ1 ; Q1 u of the judgement can be seen as a            x1 P rx, us. Dually, the interval rv, xs can get bigger with the update.
+quantitative Hoare triple. All assertions are split into two parts,       We know that |rv, x1 s| ď y ` |rv, xs|. So we decrease the potential
+the logical part and the quantitative part. The quantitative part         of r0, ys by qvx to pay for this change. The rule ensures this only
+Q represents a potential function as a collection of non-negative         for v R U because x ď v otherwise, and thus |rv, xs| “ 0.
+numbers qi indexed by the index set I. The logical part Γ is left             The rule Q:L OOP is a cornerstone of our analysis. To apply it on
+abstract but is enforced by our derivation system to respect classic      a loop body, one needs to find an invariant potential Q that will pay
+Hoare logic constraints. The meaning of this basic judgment is as         for the iterations. At each iteration, Ml resources are spent to jump
+follows: If S is executed with starting state σ, the assertions in Γ      back. This explains the postcondition Q`Ml . Since the loop can
+hold, and at least Qpσq resources are available then the evaluation       only be exited with a break statement, the postcondition tΓ1 ; Q1 u for
+                                                (Q:S KIP )                                                                   (Q:A SSERT )
+                       B, R $ tΓ; Qu skip tΓ; Qu                                 B, R $ tΓ; Q`Ma u assert e tΓ^e; Qu
+
+                                                            (Q:T ICK )                                                                  (Q:B REAK )
+                B, R $ tΓ; Q`Mt pnqu tickpnq tΓ; Qu                                    pΓ; QB q, R $ tΓ; QB `Mb u break tΓ1 ; Q1 u
+
+        P “ QR rret{xs     Γ “ ΓR rret{xs     @i P dompP q. pi “ qi                                     pΓ1 ; Q1 q, R $ tΓ; Qu S tΓ; Q`Ml u
+                                                                    (Q:R ETURN )                                                            (Q:L OOP )
+                 B, pΓR ; QR q $ tΓ; Qu return x tΓ1 ; Q1 u                                               B, R $ tΓ; Qu loop S tΓ1 ; Q1 u
+
+                                                                                                       B, R $ tΓ^e; Q´Mc1 qu S1 tΓ1 ; Q1 u
+    B, R $ tΓ; Qu S1 tΓ1 ; Q1 `Ms u   B, R $ tΓ1 ; Q1 u S2 tΓ2 ; Q2 u                                 B, R $ tΓ^ e; Q´Mc2 u S2 tΓ1 ; Q1 u
+                                                                      (Q:S EQ )                                                                    (Q:I F )
+                   B, R $ tΓ; Qu S1 ; S2 tΓ2 ; Q2 u                                               B, R $ tΓ; Q`Me pequ ifpeq S1 else S2 tΓ1 ; Q1 u
+
+               Γ |ù y ě 0    Uř
+                              “ tu | Γ |ù xř` y P rx, usu                                               Mř“ Mu ` Me px˘yq
+                    1 “q                                                                         1 “q             1 “q
+                                                                                                                            ř
+                   q0y    0y ` uPU qxu ´ vRU qvx                                                q0y  0y ´ v qvx  qy0    y0 ´ v qxv
+                                                                          (Q:I NC P)                                                                  (Q:I NC )
+      B, R $ tΓrx{x`ys; Q`Mu `Me px`yqu x Ð x ` y tΓ; Q1 u                                     B, R $ tΓrx{x˘ys; Q`M u x Ð x ˘ y tΓ; Q1 u
+
+                      1
+                     qxy     1
+                         , qyx P Q`0                                                     Γ |ù y ě 0    Uř
+                                                                                                        “ tu | Γ |ù xř´ y P ru, xsu
+                   1       1            1     1                                               1 “q
+                                                                                             qy0
+        @u.pqyu “ qxu ` qyu    ^ quy “ qux ` quy q                                                  y0 ` uPU qux ´ vRU qxv
+                                                             (Q:S ET )                                                                                (Q:D EC P)
+    B, R $ tΓrx{ys; Q`Mu `Me pyqu x Ð y tΓ; Q1 u                              B, R $ tΓrx{x´ys; Q`Mu `Me px´yqu x Ð x ´ y tΓ; Q1 u
+
+ pΓf ; Qf , Γ1f ; Q1f q P ∆pf q     Loc “ LocalspQq       @i ‰ j. xi ‰ xj     c P Q`0         Q“P `S           Q1 “ P 1 ` S     U “ Qf rargs{~
+                                                                                                                                          ~ xs
+          U 1 “ Q1f rret{rs         @i P dompU q. pi “ ui     @i P dompU 1 q. p1i “ u1i       @i R dompU 1 q. p1i “ 0    @i R Loc. si “ 0
+                                                                                                                                                         (Q:C ALL )
+                                  B, R $ tΓf rargs{~                       xq tΓ1f rret{rs^ΓLoc ; Q1 `c´Mr u
+                                               ~ xs^ΓLoc ; Q`c`Mf u r Ð f p~
+
+                                Σf “ p~  y , Sf q                                             B, R $ tΓ2 ; Q2 u S tΓ12 ; Q12 u    Γ1 |ù Γ2
+        B, pΓ1f ; Q1f q $ tΓf rargs{~
+                                 ~ y s; Qf rargs{~~ y su Sf tΓ1 ; Q1 u                        Q1 ľΓ1 Q2       Γ12 |ù Γ11       Q12 ľΓ1 Q11
+                                                                                                                                        2
+                                     1      1                          (Q:E XTEND )                                                           (Q:W EAK )
+                         pΓf ; Qf , Γf ; Qf q P ∆pf q                                                B, R $ tΓ1 ; Q1 u S tΓ11 ; Q11 u
+
+                             L “ txy | Dlxy PN . Γ |ù lxy ď |rx, ys|u     U “ txy | Duxy PN . Γ |ù |rx, ys|
+                                                                                                         ř ď uxy u
+              @i P U . qi1 ě qi ´ ri   @i P L. qi1 ě qi ` pi      @i R U YLYt0u. qi1 ě qi     q01 ě q0 ` iPU ui ri ´ iPL li pi
+                                                                                                                    ř
+                                                                      1                                                        (R ELAX )
+                                                                   Q ľΓ Q
+
+                                                   Figure 4. Inference rules of the quantitative analysis.
+
+
+the statement loop S is used as break postcondition in the derivation                  have a sound judgement, then it is sound to add more potential to
+for S.                                                                                 the precondition and remove potential from the postcondition. The
+    Another interesting rule is Q:C ALL. It needs to account for the                   concept of more potential is formalized by the relation Q1 ľΓ Q
+changes to the stack caused by the function call, the arguments/re-                    that is defined in the rule R ELAX. This rule also deals with the
+turn value passing, and the preservation of local variables. We can                    important task of transferring constant potential (represented by q0 )
+sum up the main ideas of the rule as follows.                                          to interval sizes and vice versa. If we can deduce from the logical
+                                                                                       context that the interval size |rx, ys| ě ` is larger than a constant `
+ • The potential in the pre- and postcondition of the function
+                                                                                       then we can turn the potential qxy ¨|rx, ys| form the interval into the
+    specification is equalized to its matching potential in the callee’s               constant potential `¨qxy and guarantee that we do not gain potential.
+    pre- and postcondition.                                                            Conversely, if |rx, ys| ď u for a constant u then we can transfer
+ • The potential of intervals |rx, ys| is preserved across a function                  constant potential u¨qxy to the interval potential qxy ¨|rx, ys| without
+    call if x and y are local.                                                         gaining potential.
+ • The unknown potentials after the call (e.g. |rx, gs|, with x local
+    and g global) are set to zero in the postcondition.                                5.   Automatic Inference via LP Solving
+If x and y are local variables and f px, yq is called, Q:C ALL splits                  We separate the search of a derivation in two steps. As a first step we
+the potential of |rx, ys| in two parts. One part to perform the                        go through the functions of the program and apply inductively the
+computation in the function f and one part to keep for later use after                 derivation rules of the automatic amortized analysis. This is done in
+the function call. This splitting is realized by the equations Q “                     a bottom-up way for each strongly connected component (SCC) of
+P `S and Q1 “ P 1 `S 1 . Arguments in the function precondition                        the call graph. During this process our tool uses symbolic names for
+pΓf ; Qf q are named using a fixed vector args~ of names different                     the rational coefficients qi in the rules. Each time a linear constraint
+from all program variables. This prevents name conflicts and ensures                   must be satisfied by these coefficients, it is recorded in a global list
+that the substitution rargs{~
+                        ~ xs is meaningful. Symmetrically, we use                      for the SCC using the symbolic names. We reuse the constraint list
+the unique name ret to represent the return value in the function’s                    for every call from outside the SCC.
+postcondition pΓ1f ; Q1f q.                                                                We then feed the collected constraints to an off-the-shelf LP
+    The rule Q:W EAK is the only rule that is not syntax directed. We                  solver (currently CLP [17]). If the solver successfully finds a
+could integrate weakenings into every syntax directed rule but, for                    solution, we know that a derivation exists and extract the values for
+the sake of efficiency, the implementation uses a simple heuristic                     the initial Q from the solver to get a resource bound for the program.
+instead. The high-level idea of Q:W EAK is the following: If we                        To get a full derivation, we extract the complete solution from the
+                                                               (Q:D EC P)
+     pxă10; B de q $ txě10; Qde u x “ x ´ 10 t¨; P de u
+                                                               (Q:W EAK )                                                  (Q:T ICK )
+        pxă10; B we q $ txě10; Qwe u x “ x ´ 10 t¨; P we u                    pxă10; B ti q $ t¨; Qti u tickp5q t¨; P ti u
+                                                                                                                                      (Q:S EQ )
+                                    pxă10; B sq q $ txě10; Qsq u x “ x ´ 10; tickp5q t¨; P sq u
+                                                                                                                                                               (Q:W EAK )
+                                                 pxă10; B if q $ txě10; Qif u x “ x ´ 10; tickp5q t¨; P if u
+                                                                        ¨¨                                                            (Q:B REAK )
+                                                                         ¨¨            pxă10; B br q $ txă10; Qbr u break tK; P br u
+                                                                          ¨¨                                                                      (Q:W EAK )
+                                                                           ¨                  pxă10; B el q $ txă10; Qel u break t¨; P el u
+                                                                                                                                                    (Q:I F )
+                                    pxă10; B lo q $ t¨; Qlo u if px ě 10q px “ x ´ 10; tickp5qq else break t¨; P lo u
+                                                                                                                                                               (Q:L OOP )
+                                      p¨; Bq $ t¨; Qqu loop if px ě 10q px “ x ´ 10; tickp5qq else break txă10; P u
+ Constraints:
+   P “B lo ^ Q“Qlo “P lo             B el “B if “B lo ^ Qel “Qif “Qlo ^ P el “P if “P lo        B el “B br ^ Qel ľpxă10q Qbr ^ P br ľp¨q P el
+   B br “Qbr                         B if “B sq ^ Qif ľpxă10q Qsq ^ P sq ľp¨q P if              B sq “B we “B ti ^ Qsq “Qwe ^ P we “Qti ^ P ti “P sq
+   Qti “P ti ` 5                     B we “B de ^ Qwe ľpxă10q Qde ^ P de ľp¨q P we              pde      de       de    de  de                       de  de
+                                                                                                 0,10 “q0,10 ` q0,x ^ p0 “q0 ^ @pα, βq ‰ p0, 10q. pα,β “qα,β
+
+ Linear Objective Function: 1¨qx,0 ` 10000¨q0,x ` 11¨qx,10 ` 9990¨q10,x                              Constant Objective Function: 1¨q0 ` 11¨q0,10
+
+                   Figure 5. An example derivation as produced C 4B. The constraints are resolved by an off-the-shelf LP solver.
+
+
+solver and apply it to the symbolic names qi of the coefficients in                        solution. In this case, the objective value would be 5000 since the LP
+the derivation. If the LP solver fails to find a solution, an error is                     solver assigns q0,x “ 0.5 and q˚ “ 0 otherwise. We now add the
+reported.                                                                                  constraint 1¨qx,0 ` 10000¨q0,x ` 11¨qx,10 ` 9990¨q10,x ď 5000
+    Figure 5 contains an example derivation as produced by C 4B.                           to our constraint set and ask the solver to optimize the objective
+The upper case letters (with optional superscript) such as Qde are                         function q0 ` 11¨q0,10 . This happens in almost no time in practice.
+families of variables that are later part of the constraint system                         The final solution is q0,x “ 0.5 and q˚ “ 0 otherwise. Thus the
+that is passed to the LP solver. For example Qde stands for the                            derived bound is 0.5|r0, xs|.
+potential function q0de ` qx,0
+                            de             de
+                               |rx, 0s| ` q0,x             de
+                                               |r0, xs| ` qx,10 |rx, 10s| `                    A notable advantage of the LP-based approach compared to SMT-
+ de                 de                                             de
+q10,x |r10, xs| ` q0,10 |r0, 10s|, where the variables such as qx,10    are                solver–based techniques is that a satisfying assignment is a proof
+yet unknown and later instantiated by the LP solver.                                       certificate instead of a counter example. To provide high-assurance
+    In general, the weakening rule can be applied after every syntax                       bounds, this certificate can be checked in linear time by a simple
+directed rule. However, it can be left out in practice at some places                      validator.
+to increase the efficiency of the tool. The weakening operation ľΓ is
+defined by the rule R ELAX. It is parameterized by a logical context                       6.     Logical State and User Interaction
+that is used to gather information on interval sizes. For example,                         While complete automation is desirable, it is not always possible
+             de            we                                                              since the problem of bound derivation is undecidable. In this section
+         P        ľp¨q P        ” pwe      de
+                                   0,10 ď p0,10 ` u0,10 ´ v0.10
+                                                                                           we present a new technique to derive complex resource bounds semi-
+                                ^ pwe   de
+                                   0 ď p0 ´ 10¨u0,10 ` 10¨v0.10                            automatically by leveraging our automation. Our goal is to develop
+                                                                                           an interface between bound derivation and established qualitative
+                                ^ @pα, βq ‰ p0, 10q. pwe     de
+                                                      α,β ď pα,β .
+                                                                                           verification techniques.
+ The other rules are syntax directed and applied inductively. For                              When the resource bound of a program depends on the contents
+example, the outermost expression is a loop, so we use the rule                            of the heap, or is non-linear (e.g. logarithmic, exponential), we in-
+Q:Loop at the root of the derivation tree. At this point, we do                            troduce a logical state using auxiliary variables. Auxiliary variables
+not know yet whether a loop invariant exists. But we produce the                           guide C 4B during bound derivation but they do not change the
+constraints Qlo “ P lo . These constraints express the fact that the                       behavior of the program.
+potential functions before and after the loop body are equal and thus                          More precisely, the technique consists of the following steps.
+constitute an invariant.                                                                   First, a program P that fails to be analyzed automatically is enriched
+    After the constraint generation, the LP solver is provided with                        by auxiliary variables ~ x and assertions to form a program Pl p~     xq.
+an objective function to be minimized. We wish to minimize the                                                       ~
+                                                                                           Second, an initial value Xpσq    for the logical variables is selected to
+initial potential, which is a resource bound on the whole program.                         satisfy the proposition:
+Here it is given by Q. Moreover, we would like to express that                                                     ~
+                                                                                                @n σ σ 1 . pσ, Pl pXpσqqq ón σ 1 ùñ Dn1 ďn. pσ, P q ón1 σ 1 . (*)
+minimization of linear potential such as q10,x |r10, xs| takes priority
+over minimization of constant potential such as q0,10 |r0, 10s|.                           Since the annotated program and the original one are usually
+    To get a tight bound, we use modern LP solvers that allow                              syntactically close, the proof of this result goes by simple induction
+constraint solving and minimization at the same time: First we                             on the resource-aware evaluation judgement. Third, using existing
+consider our initial constraint set as given in Figure 5 and ask the                       automation tools, a bound Bp~   xq for Pl p~ xq is derived. Finally this
+solver to find a solution that satisfies the constraints and minimizes                     bound, instantiated with X, ~ gives the final resource bound for the
+the linear expression 1¨qx,0 ` 10000¨q0,x ` 11¨qx,10 ` 9990¨q10,x .                        program P .
+The penalties given to certain factors are used to prioritize certain                          This idea is illustrated by the program in Figure 6. The parts
+intervals. For example, a bound with r10, xs will be preferred to                          of the code in blue are annotations that were added to the original
+another with r0, xs because |r10, xs| ď |r0, xs|. The LP solver now                        program text. The top-level loop increments a binary counter k
+returns a solution of the constraint set and an objective value. The                       times. A naive analysis of the algorithm yields the quadratic bound
+solver also memorizes the optimization path that led to the optimal                        k ¨ N . However, the algorithm is in fact linear and its cost is bounded
+ 1 logical state invariant tna “ #1 paqu
+                                                                              The main parts of the soundness proof are formalized with Coq
+ 2 while (k > 0) {
+                                                                           and available for download. The full definitions of the cost semantics
+ 3   x=0;                                                                  and the quantitative Hoare logic, and more details on the soundness
+ 4   while (x < N && a[x] == 1) {                                          proof can be found in the extended version of this article.
+ 5     assert(na > 0);
+                                                                           Cost Semantics for Clight. To base the soundness proof on a
+ 6     a[x]=0; na--;
+ 7     tick(1); x++; }                                                     formal ground, we start by defining a new cost-aware operational
+ 8   if (x < N) { a[x]=1; na++; tick(1); }                                 semantics for Clight. Clight’s operational semantics is based on
+ 9   k--;                                                                  small-step transitions and continuations. Expressions—which do
+10 }                                                                       not have side effects—are evaluated in a big-step fashion.
+                                                                               A program state σ “ pθ, γq is composed of two maps from
+Figure 6. Assisted bound derivation using logical state. We write          variable names to integers. The first map, θ : Locals Ñ Z, assigns
+#1 paq for #ti | 0ďiăN ^aris“1u and use the tick metric. The               integers to local variables of a function, and the second map,
+derived bound is 2|r0, ks| ` |r0, nas|.                                    γ : Globals Ñ Z, gives values to global variables of the program.
+                                                                           In this article, we assume that all values are integers but in the
+                                                                           implementation we support all data types of Clight. The evaluation
+                                                                           function J¨K maps an expression e P E to a value JeKσ P Z in the
+ 1 logical state invariant tlg ą log2 ph ´ lqu                             program state σ. We write σpxq to obtain the value of x in program
+ 2 bsearch(x,l,h,lg) {
+                                                                           state σ. Similarly, we write σrx ÞÑ vs for the state based on σ where
+ 3   if (h-l > 1) {
+ 4     assert(lg > 0);                                                     the value of x is updated to v.
+ 5     m = l + (h-l)/2;                                                        The small-step semantics is standard, except that it tracks the
+ 6     lg--; if (a[m]>x) h=m; else l=m;                                    resource consumption of a program. The semantics is parametric
+ 7     tick(Mbsearch );                                                    in the resource of interest for the user of our system. We achieve
+ 8     l = bsearch(x,l,h,lg);                                              this independence by parameterizing evaluations with a resource
+ 9     tick(´Mbsearch );                                                   metric M ; a tuple of rational numbers and two maps. Each of
+10   } else return l;                                                      these parameters indicates the amount of resource consumed by
+11 }
+                                                                           a corresponding step in the semantics. Resources can be released by
+                                                                           using a negative cost. Two sample rules for update and tick follow.
+Figure 7. Assisted bound derivation using logical state. We write
+log2 pxq for the integer part of logarithm of x in base 2. The semi-               σ 1 “ σrx ÞÑ JeKσ s
+                                                                                                         (U)                        (T)
+automatically derived bound is |r0, lgs|.                                         pσ, x Ð e, K, cq Ñ          pσ, tickpnq, K, cq Ñ
+                                                                               1
+                                                                             pσ , skip, K, c´Mu ´Me peqq     pσ, skip, K, c´Mt pnqq
+by 2k ` #1 paq where #1 paq denotes the number of one entries in           The rules have as implicit side condition that c is non-negative. This
+the array a. Since this number depends on the heap contents, no            makes it possible to detect a resource crash as a stuck configuration
+tool available for C is able to derive the linear bound. However,          where c ă 0.
+it can be inferred by our automated tool if a logical variable na          Quantitative Hoare Logic. To prove the soundness of C 4B we
+is introduced. This logical variable is a reification of the number        found it useful to go through an intermediate step using a quantitative
+#1 paq in the program. For example, on line 6 of the example we            Hoare logic. This logic is at the same time a convenient semantic
+are setting a[x] to 0 and because of the condition we know that            tool and a clean way to interface manual proofs with our automation.
+this array entry was 1. To reflect this change on #1 paq, the logical      We base it on a logic for stack usage [13], add support for arbitrary
+variable na is decremented. Similarly, on line 8, an array entry           resources, and simplify the handling of auxiliary state.
+which was 0 becomes 1, so na is incremented. To complete the step              We define quantitative Hoare triples as B; R $L tQu S tQ1 u
+2 of the systematic procedure described above, we must show that           where B, R, Q, and Q1 are maps from program states to an element
+the extra assertion na > 0 on line 5 cannot fail. We do it by proving      of Q`0 Y t8u that represents an amount of resources available. The
+inductively that na “ #1 paq and remarking that since a[x] == 1 is         assertions B and R are postconditions for the case in which the block
+true, we must have #1 paqą0, thus the assertion na > 0 never fails.        S exits by a break or return statement. Additionally, R depends on
+    Another simple example is given in Figure 7 where a logarithmic        the return value of the current function. The meaning of the triple
+bound on the stack consumption of a binary search program is               tQu S tQ1 u is as follows: If S is executed with starting state σ, the
+proved using logical variable annotations. Once again, annotations         empty continuation, and at least Qpσq resource units available then
+are in blue in the program text. In this example, to ease the proof        the evaluation does not run out of resources and there are at least
+of equivalence between the annotated program and the original one,         Q1 pσ 1 q resources left if the evaluation terminates in σ 1 . The logic
+we use the inequality lg ą log2 ph ´ lq as invariant. This allows a        rules are similar to the ones in previous work and generalized to
+simpler proof because, when working with integer arithmetic, it is         account for the cost introduced by our cost-aware semantics.
+not always the case that log2 px ´ x{2q “ log2 pxq ´ 1.                        Finally, we define a strong compositional continuation-based
+    Generally, we observed that because the instrumented program           soundness for triples and prove the validity of all the rules in Coq.
+is structurally same as the original one, it is enough to prove that the   The full version of this paper [14], provides explanations for the
+added assertions never fail in order to show the two programs satisfy      rules and a thorough overview of our soundness proof.
+the proposition (*). This can usually be piggybacked on standard
+static-analysis tools.                                                     The Soundness Theorem. We use the quantitative logic as the
+                                                                           target of a translation function for the automatic derivation system.
+                                                                           This reveals two orthogonal aspects of the proof: on one side, it
+7.   Soundness Proof                                                       relies on amortized reasoning (the quantitative logic rules), and on
+The soundness of the analysis builds on a new cost semantics for           the other side, it uses combinatorial properties of our linear potential
+Clight and an extended quantitative logic. Using these two tools, the      functions (the automatic analysis rules).
+soundness of the automatic analysis described in Section 3 is proved           Technically, we define a translation function T such that if a
+by a translation morphism to the logic.                                    judgement J in the automatic analysis is derivable, T pJq is deriv-
+                          t09                       t19                     t30                       t15                         t13
+                i=1; j=0;                                                                   assert(y>=0);               while (x>0) {
+                                            while (i>100) {
+                while (j<x) {                                       while (x>0) {           while (x > y) {               x--;
+                                              i--; tick(1);
+                  j++;                                                x--;                    x -= y+1;                   if (*) y++;
+                                            } i += k+50;
+                  if (i>=4)                                           t=x, x=y, y=t;          for (z=y; z>0; z--)         else
+                                            while (i>=0) {
+                    i=1, tick(40);                                    tick(1);                  tick(1);                    while (y>0)
+                                              i--; tick(1);
+                  else i++;                                         }                         tick(1);                          y--, tick(1);
+                                            }
+                  tick(1); }                                                                }                             tick(1); }
+       C 4B          11|r0, xs|           50`|r´1, is|`|r0, ks|       |r0, xs|`|r0, ys|             |r0, xs|               2|r0, xs|`|r0, ys|
+       Rank          23¨x ´ 14                54 ` k ` i                      —                   2 ` 2x ´ y                0.5¨y 2 `yx . . .
+                                            maxpi´100, 0q                                                                     2 maxpx, 0q
+  LOOPUS            41 maxpx, 0q
+                                          ` maxpk`i`51, 0q
+                                                                             —                         —
+                                                                                                                             ` maxpy, 0q
+
+                Figure 8. Comparison of resource bounds derived by different tools on several examples with linear bounds.
+
+
+able in the quantitative logic. By using T to translate derivations of               Table 1. Comparison of C 4B with other automatic tools.
+the automatic analysis to derivations in the quantitative logic we can
+                                                                                                    KoAT    Rank    LOOPUS      SPEED      C 4B
+directly obtain a certified resource bound for the analyzed program.
+                                                                                        #bounds       9      24       20          14        32
+    The translation of an assertion pΓ; Qq in the automatic analysis                #lin. bounds      9      21       20          14        32
+is defined by                                                                      #best bounds       0       0       11          14        29
+                  T pΓ; Qq :“ λσ. Γpσq ` ΦQ pσq,                                          #tested    14      33       33          14        33
+
+where we write ΦQ for the unique linear potential function defined
+by the quantitative annotation Q. The logical context Γ is implicitly          know that x ą 0, so we can obtain constant potential from x--.
+lifted to a quantitative assertion by mapping a state σ to 0 if Γpσq           Then we know that x ě y ě 0, as a consequence we can share the
+holds and to 8 otherwise. These definitions let us translate the               potential of |r0, xs| between |r0, xs| and |r0, ys| after x -= y.
+judgement J :“ B, R $ tP u S tP 1 u by                                             Example t13 shows how amortization can be used to find linear
+                                                                               bounds for nested loops. The outer loop is iterated |r0, xs| times.
+         T pJq :“ T pBq; T pRq $L tT pP qu S tT pP 1 qu.                       In the conditional, we either (the branching condition is arbitrary)
+The soundness of the automatic analysis can now be stated formally             increment the variable y or we execute an inner loop in which y
+with the following theorem.                                                    is counted back to 0. C 4B computes a tight bound. The extended
+                                                                               version also contains a discussion of the automatic bound derivation
+Theorem 1 (Soundness of the automatic analysis). If J is a judge-              for the Knuth-Morris-Pratt algorithm for string search. C 4B finds
+ment derived by the automatic analysis, then T pJq is a quantitative           the tight linear bound 1 ` 2|r0, ns|.
+Hoare triple derivable in the quantitative logic.                                  To compare our tool with existing work, we focused on loop
+The proof of this theorem is constructive and maps each rule of the            bounds and use a simple metric that counts the number of back edges
+automatic analysis directly to its counterpart in the quantitative logic.      (i.e., number of loop iterations) that are followed in the execution
+The trickiest parts are the translations of the rules for increments and       of the program because most other tools only bound this specific
+decrements and the rule Q:W EAK for weakening because they make                cost. In Figure 8, we show the bounds we derived (C 4B) together
+essential use of the algebraic properties of the potential functions.          with the bounds derived by LOOPUS [31] and Rank [3]. We also
+                                                                               contacted the authors of SPEED but have not been able to obtain
+                                                                               this tool. KoAT [11] and PUBS [1] currently cannot operate on C
+8.   Experimental Evaluation                                                   code and the examples would need to be manually translated into
+We have experimentally evaluated the practicality of our automatic             a term-rewriting system to be analyzed by these tools. For Rank it
+amortized analysis with more than 30 challenging loop and recursion            is not completely clear how the computed bound relates to the C
+patterns from open-source code and the literature [18–20]. A full              program since the computed bound is for transitions in an automaton
+list of examples is given in the extended version [14].                        that is derived from the C code. For instance, the bound 2 ` y ´ x
+    Figure 8 shows five representative loop patterns from the evalu-           that is derived for t08 only applies to the first loop in the program.
+ation. Example t09 is a loop that performs an expensive operation                  Table 1 summarizes the results of our experiments presented in
+every 4 steps. C 4B is the only tool able to amortize this cost over the       Appendix A. It shows for each tool the number of derived bounds
+input parameter x. Example t19 demonstrates the compositionality               (#bounds), the number of asymptotically tight bounds (#lin. bounds),
+of the analysis. The program consists of two loops that decrement              the number of bounds with the best constant factors in comparison
+a variable i. In the first loop, i is decremented down to 100 and              with the other tools (#best bounds), and the number of examples
+in the second loop i is decremented further down to ´1. However,               that we were able to test with the tool (#tested). Since we were
+between the loops we assign i += k+50. So in total the program                 not able to run the experiments for KoAT and SPEED, we simply
+performs 52 ` |r´1, is| ` |r0, ks| ticks. Our analysis finds this tight        used the bounds that have been reported by the authors of the
+bound because our amortized analysis naturally takes into account              respective tools. The results show that our automatic amortized
+the relation between the two loops. Example t30 decrements both                analysis outperforms the existing tools on our example programs.
+input variables x and y down to zero in an unconventional way. In              However, this experimental evaluation has to be taken with a grain
+the loop body, first x is decremented by one, then the values of the           of salt. Existing tools complement C 4B since they can derive
+variables x and y are switched using the local variable t as a buffer.         polynomial bounds and support more features of C. We were
+Our analysis infers the tight bound |r0, xs| ` |r0, ys|. Sometimes             particularly impressed by LOOPUS which is very robust, works
+we need some assumptions on the inputs in order to derive a bound.             on large C files, and derives very precise bounds.
+Example t15 is such a case. We assume here that the input variable y               Table 2 contains a compilation of the results of our experiments
+is non-negative and write assert(y>=0). The assignment x -= y+1                with the cBench benchmark suite. It shows a representative list of
+in the loop is split in x-- and x -= y. If we enter the loop then we           automatically derived function bounds. In total we analyzed more
+                                                                                        measurements
+                                                                                        inferred bound
+
+                                                                                300
+        Table 2. Derived bounds for functions from cBench.
+                                                                                250
+              Function   LoC            Bound            Time (s)
+         adpcm coder     145          1 ` |r0, Ns|         0.6                  200
+
+        adpcm decod      130          1 ` |r0, Ns|         0.2                  150
+        BF cfb64 enc     151        1 ` 2|r´1, Ns|         0.7
+          BF cbc enc     180      2 ` 0.25|r´8, Ns|        1.0                  100
+
+          mad bit crc    145    61.19`0.19|r´1, Ns|        0.4                   50
+         mad bit read     65       1 ` 0.12|r0, Ns|        0.05
+                                                                                  0
+          MD5Update      200    133.95`1.05|r0, Ns|        1.0
+                                                                                -100
+            MD5Final     195             141               0.22                         -50
+                                                                                                                                         -100
+           sha update     98       2 ` 3.55|r0, Ns|        1.2                                                                     -50
+                                                                                                 0
+                                                                                                                               0
+      PackBitsDecode      61      1 ` 65|r´129, ccs|       0.6                                           50               50
+                                                                                                              100   100
+          KMPSearch       20         1 ` 2|r0, ns|         0.1
+         ycc rgb conv     66            nr ¨ nc            0.1
+            uv decode     31     log2 pUV NVSq ` 1         0.1            Figure 9. The automatically derived bound 1.33|rx, ys| `
+                                                                          0.33|r0, xs| (blue lines) and the measured runtime cost (red crosses)
+                                                                          for Example t08. For x ě 0 the bound is tight.
+than 2900 lines of code. In the LoC column we not only count the
+lines of the analyzed function but also the ones of all the function it   standing open problem of extending automatic amortized resource
+calls. We analyzed the functions using a metric that assigns a cost 1     analysis to compute bounds for programs that loop on (possibly
+to all the back-edges in the control flow (loops, and function calls).    negative) integers without decreasing one individual number in each
+The bounds for the functions ycc rgb conv and uv decode have              iteration. Second, for the first time, we have combined an automatic
+been inferred with user interaction as described in Section 6. The        amortized analysis with a system for interactively deriving bounds.
+most challenging functions for C 4B have unrolled loops where many        In particular, recent systems [22] that deal with integers and arrays
+variables are assigned. This stresses our analysis because the number     cannot derive bounds that depend on values in mutable locations,
+of LP variables has a quadratic growth in program variables. Even         possibly negative integers, or on differences between integers.
+on these stressful examples, the analysis could finish in less than           A recent project [13] has implemented and verified a quantitative
+2 seconds. For example, the sha update function is composed of            logic to reason about stack-space usage, and modified the verified
+one loop calling two helper functions that in turn have 6 and 1 inner     CompCert C compiler to translate C level bound to x86 stack bounds.
+loops. In the analysis of the SHA algorithm, the compositionality         This quantitative logic is also based on the potential method but has
+of our analysis is essential to get a tight bound since loops on the      very rudimentary support for automation. It is not based on efficient
+same index are sequenced 4 and 2 times without resetting it. All          LP solving and cannot automatically derive symbolic bounds. In
+other tools derive much larger constant factors.                          contrast, our main contribution is an automatic amortized analysis
+    With our formal cost semantics, we can run our examples for           for C that can derive parametric bounds for loops and recursive
+different inputs and measure the cost to compare it to our derived        functions fully automatically. We use a more general quantitative
+bound. Figure 9 shows such a comparison for Example t08, a variant        Hoare logic that is parametric over the resource of interest.
+of t08a from Section 3. One can see that the derived constant factors         There exist many tools that can automatically derive loop and
+are the best possible if the input variable x is non-negative.            recursion bounds for imperative programs such as SPEED [18, 20],
+                                                                          KoAT [11], PUBS [1], Rank [3], ABC [8] and LOOPUS [31, 33].
+9.     Limitations                                                        These tools are based on abstract interpretation–based invariant
+Our implementation does not currently support all of Clight. Pro-         generation and/or term rewriting techniques, and they derive impres-
+grams with function pointers, goto statements, continue statements,       sive results on realistic software. The importance of amortization to
+and pointers to stack-allocated variables cannot be analyzed automat-     derive tight bounds is well known in the resource analysis commu-
+ically. While these limitations concern the current implementation,       nity [4, 27, 31]. Currently, the only other available tools that can be
+our technique is in principle capable to handle them.                     directly applied to C code are Rank and LOOPUS. As demonstrated,
+    For the sake of simplicity, the automated system described here       C 4B is more compositional than the aforementioned tools. Our
+is restricted to finding only linear bounds. However, the amortized       technique, is the only one that can generate resource specifications
+analysis technique was shown to work with polynomial bounds [23];         for functions, deal with resources like memory that might become
+we leave this extension of our system as future work.                     available, generate proof certificates for the bounds, and support
+    Even certain linear programs cannot be analyzed automatically         user guidance that separates qualitative and quantitative reasoning.
+by C 4B, it is usually the case for programs that rely on heap                There are techniques [10] that can compute the memory require-
+invariants (like nul-terminated C strings), for programs in which         ments of object oriented programs with region-based garbage collec-
+resource usage depends on the result of non-linear operations (like       tion. These systems can handle loops but not recursive or composed
+% or ˚) in a non-trivial way, or for programs whose termination can       functions. We are only aware of two verified quantitative analysis
+only be proved by complex path-sensitive reasoning.                       systems. Albert et al. [2] rely on the KeY tool to automatically verify
+                                                                          previously inferred loop invariants, size relations, and ranking func-
+                                                                          tions for Java Card programs. However, they do not have a formal
+10.     Related Work                                                      cost semantics and do not prove the bounds correct with respect to a
+Our work has been inspired by type-based amortized resource               cost model. Blazy et al. [9] have verified a loop bound analysis for
+analysis for functional programs [21, 24, 25]. Here, we present           CompCert’s RTL intermediate language. However, this automatic
+the first automatic amortized resource analysis for C. None of the        bound analysis does not compute symbolic bounds.
+existing techniques can handle the example programs we describe
+in this work. The automatic analysis of realistic C programs is
+enabled by two major improvements over previous work. First, we           11.         Conclusion
+extended the analysis system to associate potential with not just         We have developed a novel analysis framework for compositional
+individual program variables but also multivariate intervals and,         and certified worst-case resource bound analysis for C programs.
+more generally, auxiliary variables. In this way, we solved the long-     The framework combines ideas from existing abstract interpretation–
+based techniques with the potential method of amortized analysis. It
+                                                                               [11] M. Brockschmidt, F. Emmes, S. Falke, C. Fuhs, and J. Giesl. Alternat-
+is implemented in the publicly available tool C 4B. To the best of our              ing Runtime and Size Complexity Analysis of Integer Programs. In
+knowledge, C 4B is the first tool for C programs that automatically                 Tools and Alg. for the Constr. and Anal. of Systems - 20th Int. Conf.
+reduces the derivation of symbolic bounds to LP solving.                            (TACAS’14), pages 140–155, 2014.
+    We have demonstrated that our approach improves the state-of-              [12] M. Carbin, S. Misailovic, and M. C. Rinard. Verifying Quantitative
+the-art in resource bound analysis for C programs in three ways.                    Reliability for Programs that Execute on Unreliable Hardware. In 28th
+First, our technique is naturally compositional, tracks size changes                Conf. on Object-Oriented Prog., Sys., Langs., and Appl., OOPSLA’13,
+of variables, and can abstractly specify the resource cost of functions             pages 33–52, 2013.
+(Section 3). Second, it is easily combinable with established qualita-         [13] Q. Carbonneaux, J. Hoffmann, T. Ramananandro, and Z. Shao. End-to-
+tive verification to guide semi-automatic bound derivation (Section                 End Verification of Stack-Space Bounds for C Programs. In Conf. on
+6). Third, we have shown that the local inference rules of the deriva-              Prog. Lang. Design and Impl. (PLDI’14), page 30, 2014.
+tion system automatically produce easily checkable certificates for            [14] Q. Carbonneaux, J. Hoffmann, and Z. Shao. Compositional Cer-
+the derived bounds (Section 7). Our system is the first amortized                   tified Resource Bounds (Extended Version). Technical Report
+resource analysis for C programs. It addresses the long-standing                    YALEU/DCS/TR-1505, Dept. of Computer Science, Yale University,
+open problem of extending automatic amortized resource analysis                     New Haven, CT, April 2015.
+to compute bounds for programs that loop on signed integers and to             [15] A. Carroll and G. Heiser. An Analysis of Power Consumption in a
+deal with non-linear control flow.                                                  Smartphone. In USENIX Annual Technical Conference (USENIX’10),
+    This work is the starting point for several projects that we plan               2010.
+to investigate in the future, such as the extension to concurrency,            [16] M. Cohen, H. S. Zhu, E. E. Senem, and Y. D. Liu. Energy Types. In 27th
+better integration of low-level features like memory caches, and                    Conf. on Object-Oriented Prog., Sys., Langs., and Appl., OOPSLA’12,
+the extension of the automatic analysis to multivariate resource                    pages 831–850, 2012.
+polynomials [23].                                                              [17] COIN-OR Project. CLP (Coin-or Linear Programming). https:
+                                                                                    //projects.coin-or.org/Clp, 2014. Accessed: 2014-11-12.
+Acknowledgments                                                                [18] S. Gulwani and F. Zuleger. The Reachability-Bound Problem. In Conf.
+                                                                                    on Prog. Lang. Design and Impl. (PLDI’10), pages 292–304, 2010.
+We thank members of the FLINT team at Yale and anonymous
+referees for helpful comments and suggestions that improved this               [19] S. Gulwani, S. Jain, and E. Koskinen. Control-Flow Refinement and
+paper and the implemented tools. This research is based on work                     Progress Invariants for Bound Analysis. In Conf. on Prog. Lang. Design
+                                                                                    and Impl. (PLDI’09), pages 375–385, 2009.
+supported in part by NSF grants 1319671 and 1065451, DARPA
+grants FA8750-10-2-0254 and FA8750-12-2-0293, and ONR Grant                    [20] S. Gulwani, K. K. Mehra, and T. M. Chilimbi. SPEED: Precise and
+N00014-12-1-0478. Any opinions, findings, and conclusions con-                      Efficient Static Estimation of Program Computational Complexity. In
+                                                                                    36th ACM Symp. on Principles of Prog. Langs. (POPL’09), pages
+tained in this document are those of the authors and do not reflect
+                                                                                    127–139, 2009.
+the views of these agencies.
+                                                                               [21] J. Hoffmann and M. Hofmann. Amortized Resource Analysis with
+                                                                                    Polynomial Potential. In 19th Euro. Symp. on Prog. (ESOP’10), 2010.
+References                                                                     [22] J. Hoffmann and Z. Shao. Type-Based Amortized Resource Analy-
+ [1] E. Albert, P. Arenas, S. Genaim, G. Puebla, and D. Zanardini. Cost             sis with Integers and Arrays. In 12th International Symposium on
+     Analysis of Object-Oriented Bytecode Programs. Theor. Comput. Sci.,            Functional and Logic Programming (FLOPS’14), 2014.
+     413(1):142–159, 2012.                                                     [23] J. Hoffmann, K. Aehlig, and M. Hofmann. Multivariate Amortized
+ [2] E. Albert, R. Bubel, S. Genaim, R. Hähnle, and G. Román-Dı́ez.               Resource Analysis. In 38th ACM Symp. on Principles of Prog. Langs.
+     Verified Resource Guarantees for Heap Manipulating Programs. In                (POPL’11), 2011.
+     Fundamental Approaches to Software Engineering - 15th Int. Conf.          [24] J. Hoffmann, K. Aehlig, and M. Hofmann. Multivariate Amortized
+     (FASE’12), pages 130–145, 2012.                                                Resource Analysis. ACM Trans. Program. Lang. Syst., 2012.
+ [3] C. Alias, A. Darte, P. Feautrier, and L. Gonnord. Multi-dimensional       [25] M. Hofmann and S. Jost. Static Prediction of Heap Space Usage for
+     Rankings, Program Termination, and Complexity Bounds of Flowchart              First-Order Functional Programs. In 30th ACM Symp. on Principles of
+     Programs. In 17th Int. Static Analysis Symposium (SAS’10), pages               Prog. Langs. (POPL’03), pages 185–197, 2003.
+     117–133, 2010.
+                                                                               [26] M. Hofmann and S. Jost. Type-Based Amortised Heap-Space Analysis.
+ [4] D. E. Alonso-Blas and S. Genaim. On the limits of the classical                In 15th Euro. Symp. on Prog. (ESOP’06), pages 22–37, 2006.
+     approach to cost analysis. In 19th Int. Static Analysis Symposium
+     (SAS’12), pages 405–421, 2012.                                            [27] M. Hofmann and G. Moser. Amortised resource analysis and typed
+                                                                                    polynomial interpretations. In Joint 25th RTA and 12th TLCA, 2014.
+ [5] R. Atkey. Amortised Resource Analysis with Separation Logic. In 19th
+     Euro. Symp. on Prog. (ESOP’10), pages 85–103, 2010.                       [28] E. Käsper and P. Schwabe. Faster and Timing-Attack Resistant AES-
+                                                                                    GCM. In Cryptographic Hardware and Emb. Sys., 11th Int. Workshop
+ [6] G. Barthe, B. Grégoire, and S. Z. Béguelin. Formal Certification of
+                                                                                    (CHES’09), pages 1–17, 2009.
+     Code-Based Cryptographic Proofs. In 36th ACM Symp. on Principles
+     of Prog. Langs. (POPL’09), pages 90–101, 2009.                            [29] X. Leroy. Formal Verification of a Realistic Compiler. Communications
+                                                                                    of the ACM, 52(7):107–115, 2009.
+ [7] G. Barthe, G. Betarte, J. D. Campo, C. Luna, and D. Pichardie. System-
+     Level Non-Interference for Constant-Time Cryptography. IACR Cryp-         [30] J. Regehr, A. Reid, and K. Webb. Eliminating Stack Overflow by
+     tology ePrint Archive, 2014:422, 2014.                                         Abstract Interpretation. ACM Trans. Embed. Comput. Syst., 4(4):751–
+                                                                                    778, 2005.
+ [8] R. Blanc, T. A. Henzinger, T. Hottelier, and L. Kovács. ABC: Algebraic
+     Bound Computation for Loops. In Logic for Prog., AI., and Reasoning       [31] M. Sinn, F. Zuleger, and H. Veith. A Simple and Scalable Approach
+     - 16th Int. Conf. (LPAR’10), pages 103–118, 2010.                              for Bound Analysis and Amortized Complexity Analysis. In Computer
+                                                                                    Aided Verification - 26th Int. Conf. (CAV’14), page 743–759, 2014.
+ [9] S. Blazy, A. Maroneze, and D. Pichardie. Formal Verification of Loop
+     Bound Estimation for WCET Analysis. In Verified Software: Theories,       [32] R. E. Tarjan. Amortized Computational Complexity. SIAM Journal on
+     Tools, Experiments - 5th Int. Conf. (VSTTE’13), 2013. To appear.               Algebraic Discrete Methods, 6(2):306–318, 1985.
+[10] V. A. Braberman, F. Fernández, D. Garbervetsky, and S. Yovine.           [33] F. Zuleger, M. Sinn, S. Gulwani, and H. Veith. Bound Analysis of
+     Parametric prediction of heap memory requirements. In 7th Int. Symp.           Imperative Programs with the Size-change Abstraction. In 18th Int.
+     on Memory Management (ISMM’08), pages 141–150, 2008.                           Static Analysis Symposium (SAS’11), 2011.
+A.     Complete Experimental Results for the Tool Comparison
+Table 3. Comparison of the bounds generated by KoAT, Rank, LOOPUS, SPEED, and our tool C 4B on several challenging linear examples.
+Results for KoAT and SPEED were extracted from previous publications [18–20, 31] because KoAT cannot take C programs as input in its
+current version and SPEED is not available. Entries marked with ? indicate that we cannot test the respective example with the tool. Entries
+marked with — indicate that the tool failed to produce a result. We write mxpa, bq for the maximum of a and b. Functions with names of the
+form tXX are challenging tests that we designed during the development of C 4B. The source code for all functions is available in the extended
+version [14].
+              Function            KoAT                   Rank                      LOOPUS                SPEED                C 4B
+                    gcd       ?                  ppp2`1q . . .      Opnq          —                        ?            |r0, xs|`|r0, ys|
+                   kmp        ?                 ppp2`pn` . . .      Opn2 q    mxpn, 0q . . .   Opnq        ?               1`2|r0, ns|
+                  qsort       ?                      —                            —                        ?              1`2|r0, lens|
+          speed pldi09                                                                                   n
+                             —                   ppp2`nq . . .      Opnq           —                     m
+                                                                                                           `n             1`2|r0, ns|
+                 fig4 2
+          speed pldi09                                                                                   n
+                             —                  ppp2`p´1 . . .      Opnq           —                     m
+                                                                                                           `m               |r0, ns|
+                 fig4 4
+          speed pldi09     28d `
+                                         Opnq   ppp2`p´1 . . .      Opnq           —                  mxpn, n ´ mq             —
+                 fig4 5   7g ` 27
+          speed pldi10
+                             —                         —                           —                       n                |r0, ns|
+                    ex1
+          speed pldi10
+                             —                  ppp2`p´1 . . .      Opnq       2¨mxpn, 0q      Opnq        n                |r0, ns|
+                    ex3
+          speed pldi10     110a `
+                                         Opnq          —                           —                     n`1              1`2|r0, ns|
+                    ex4      33
+         speed popl10       9a `                                             mxp0, n´xq `             mxp0, n´xq `
+                                         Opnq   pp2`pp´y . . .      Opnq                       Opnq                    |rx, ns|`|ry, ms|
+                 fig2 1   9b ` . . .                                          mxp0, m´yq              mxp0, m´yq
+         speed popl10     6a`9b`                                              mxp0, px `              mxp0, n´xq `
+                                         Opnq     pp2´x . . .       Opnq                       Opnq                     |rx, ns|`|rz, ns|
+                 fig2 2    3c ` 5                                              1´zq . . .              mxp0, n´zq
+         speed popl10                                                        mxp0, m´yq `             mxp0, n´xq `
+                             —                  pp2´x`n . . .       Opn2 q                     Opnq                    |rx, ns|`|ry, ms|
+      nested multiple                                                         mxp0, n´xq              mxp0, m´yq
+         speed popl10
+                          48b ` 16       Opnq   ppp1´x`n . . .      Opnq     mxp0,n´1q . . .   Opnq        n                |r0, ns|
+         nested single
+         speed popl10
+                          21b ` 6        Opnq   pp2 ´ x`n . . .     Opnq       2¨mxpn, 0q      Opnq        n                |r0, ns|
+     sequential single
+         speed popl10       9c `                                              mxpn, 0q `
+                                         Opnq   pp2´y`m . . .       Opnq                       Opnq      n`m           |r0, ms|`|r0, ns|
+      simple multiple     10d ` 7                                             mxpm, 0q
+         speed popl10      20d `                                              mxpn, 0q `
+                                         Opnq          —                                       Opnq      n`m           |r0, ns|`|r0, ms|
+        simple single2    12c ` 17                                            mxpm, 0q
+         speed popl10
+                           4b ` 6        Opnq   pp2´x`n . . .       Opnq        mxpn, 0q       Opnq        n                |r0, ns|
+          simple single
+                    t07       ?                      2`x            Opnq      mxpx, 0q . . .   Opnq        ?          1`3|r0, xs|`|r0, ys|
+                   t08        ?                 pp2`z´y . . .       Opnq     mxp0,y´2q . . .   Opnq        ?
+                                                                                                                     1.33|ry, zs|`0.33|r0, ys|
+                   t10        ?                 pp2´y`x . . .       Opnq       mxp0, x´yq      Opnq        ?                 |ry, xs|
+                                                                             mxp0, n´xqq `
+                   t11        ?                 pp2´y`m . . .       Opnq                       Opnq        ?           |rx, ns|`|ry, ms|
+                                                                              mxp0, m´yq
+                                                                              2¨mxpx, 0q `
+                   t13        ?                 ppp1`y 2 {2 . . .   Opn2 q                     Opnq        ?           2|r0, xs|`|r0, ys|
+                                                                                mxpy, 0q
+                   t15        ?                   pp1`x . . .       Opnq            —                      ?                |r0, xs|
+                   t16        ?                  pp´99¨y . . .      Opnq            —                      ?               101|r0, xs|
+                                                                             mxp0,i´102 q`
+                   t19        ?                  pp153`k . . .      Opnq                       Opnq        ?         50`|r´1, is|`|r0, ks|
+                                                                             mxp0,k`i`51q
+                                                                             2¨mxp0,y´xq`
+                   t20        ?                  p2´y`x . . .       Opnq                       Opnq        ?            |rx, ys|`|ry, xs|
+                                                                               mxp0,x´yq
+                                                                                103 mxp0,
+                   t27        ?                        —                                       Opnq        ?
+                                                                                 ´nq. . .                            0.01|rn, ys|`11|rn, 0s|
+                                                                             103 mxp0, x ´                              |rx, 0s|`|r0, ys|
+                   t28        ?                 pp1´y`x . . .       Opnq                       Opnq        ?
+                                                                                  yq . . .                               `1002|ry, xs|
+                   t30        ?                       —                             —                      ?            |r0, xs|`|r0, ys|
+                   t37        ?                       —                             —                      ?          3`2|r0, xs|`|r0, ys|
+                   t39        ?                       —                             —                      ?           1.33`0.67|rz, ys|
+                   t46        ?                       —                             —                      ?                 |r0, ys|
+                   t47        ?                      4`n            Opnq      1 ` mxpn, 0q     Opnq        ?               1`|r0, ns|
+
