@@ -208,7 +208,8 @@ cross-compartment row). Deduplication by keyed mark runs within a compartment.
 | to forge | two things | one |
 | a revoke | re-keys | drops the dedication |
 
-Open: how much a revoke re-seals. Eager re-seals everything the revoked holder
-could open. Lazy seals new writes under the new key and re-seals old blocks as
-they are next written, leaving the revoked holder what they could already read
-(Plutus and SiRiUS chose it; from memory, pins owed).
+**Revocation, ruled 2026-10-03** (the register's revoke row). A revoke re-wraps
+the per-item keys at once and shreds the old compartment key. The data is
+re-sealed under fresh per-item keys in the background, high-value first. The
+most sensitive things are shared by dedication alone. Lazy re-sealing is a
+lighter profile's option.
