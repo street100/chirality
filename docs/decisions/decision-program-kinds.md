@@ -139,6 +139,19 @@ further. Need to pre-mint these parts and home in enforcement"*.
 | `.port` | at least one `extern` or `porttype` | any `def` or `lam` |
 | `.chiral` | a module's code, using ports by import | any `extern` or `porttype` |
 
+**A port keeps the types its own crossings use.** Measured 2026-10-02: 18 `data`
+forms sit in 5 of the 9 `lib/ports/*.port` files, each a shape a crossing in
+the same file takes or returns (`RecvR` and `Poll2R` in `sock.port`, `PtyReadR`
+in `pty.port`), and every port file imports. Put to the author: a `.port` may
+hold `import` and a `data` that one of its own crossings names in its
+signature, and nothing else; a `data` no crossing in the file uses is refused.
+The author: *"you get it"*.
+
+| raw file | must hold | may also hold | may not hold |
+|---|---|---|---|
+| `.port` | at least one `extern` or `porttype` | `import`; `data` a crossing in the file names | `def`, `lam`, any other `data` |
+| `.chiral` | a module's code, using ports by import | | `extern`, `porttype` |
+
 **The raw layer is these two shapes, and nothing more.** Every higher view is a
 parser that verifies its input lowers to this layer, and the lowering chain runs
 from here down.
