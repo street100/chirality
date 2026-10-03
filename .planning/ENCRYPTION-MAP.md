@@ -151,3 +151,26 @@ the CPU reads registers, which needs hardware
 **Open.** What a service on its own unlocks with when no person is present:
 nothing secret until a person's first ceremony; a hardware anchor; or by
 profile, with a pre-unlock service typed at a lower rung.
+
+## Services: autorun or credentialed, sealed in full either way (2026-10-03)
+
+Ruled by the author on the service row of `records/author-calls.md`. The mode
+decides which factors release a compartment's key and nothing else.
+
+| class, proposed | the key is available | holds |
+|---|---|---|
+| A, verified boot | once the measured chain checks out | a hop's routing state, the record keeper |
+| B, after first unlock | from a person's first ceremony until power-off | background work |
+| C, while unlocked | while that person's compartment is open | a user's own data. The default |
+| D, in ceremony | inside a ceremony, for one derivation | roots, grants, succession |
+
+- An autorun compartment's key is derived down the measured chain
+  (`crypto-primitives/K35`), its factors all capabilities
+  (`records/author-calls.md:611`): the stack's measurements, the service's mark,
+  its certificate, its dedication.
+- One service may hold compartments of several classes.
+- A service that declares nothing is class C and does not autorun.
+- Limit: with no hardware anchor a class A key is recomputable from the disk
+  and the genuine measurements, so class A is typed at a lower rung there.
+- Precedent, from memory, pins owed: DICE for the measured key ladder; Android's
+  Direct Boot and iOS's data protection classes for availability classes.
