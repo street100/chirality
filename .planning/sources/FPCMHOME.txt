@@ -1,0 +1,703 @@
+<title>The CORE-MATH project</title>
+<h1>The CORE-MATH project</h1>
+
+<center>
+  <a href="faq.html">[FAQ]</a>
+  <a href="https://gitlab.inria.fr/core-math/core-math/">[git]</a>
+  <a href="https://gitlab.inria.fr/core-math/core-math/-/pipelines">[CI]</a>
+  <a href="https://sympa.inria.fr/sympa/arc/core-math">[mailing list]</a>
+  <a href="worst.html">[worst cases]</a>
+  <a href="references.html">[references]</a>
+</center>
+
+<center>
+  <h3>
+    CORE-MATH Mission: provide on-the-shelf high performance
+    open-source mathematical functions with <b>correct rounding</b>
+    that can be integrated into current mathematical libraries (GNU
+    libc, Intel Math Library, AMD Libm, Newlib, OpenLibm, Musl, Apple
+    Libm, llvm-libc, Microsoft libm, CUDA libm, ROCm)
+  </h3>
+</center>
+
+<p>
+  Average number of clock cycles needed
+  by CORE-MATH functions
+  on an Intel Xeon Silver 4214, with GCC 15.2.0, compared to GNU libc, the
+  Intel Math Library and LLVM libc (GNU libc was compiled with
+  -O3 -march=native and linked statically,
+  and GNU libc supports errno by default, whereas CORE-MATH does not):
+</p>
+
+<select id="funSet">
+  <option selected="selected" value="c99f">float C99</option>
+  <option value="c99d">double C99</option>
+  <option value="c99l">long double C99</option>
+  <option value="c99q">quad C99</option>
+  <option value="c23f">float C23</option>
+  <option value="c23d">double C23</option>
+  <option value="c23l">long double C23</option>
+</select>
+
+<select id="perfType">
+  <option value="lat">Latency</option>
+  <option selected="selected" value="thr">Reciprocal Throughput</option>
+</select>
+
+<input type="checkbox" id="lib0" name="lib" value="lib0" checked="checked">
+<label for="lib0"> CORE-MATH </label>
+<input type="checkbox" id="lib1" name="lib" value="lib1" checked="checked">
+<label for="lib1"> GNU libm</label>
+<input type="checkbox" id="lib2" name="lib" value="lib2" checked="checked">
+<label for="lib2"> Intel icx </label>
+<input type="checkbox" id="lib3" name="lib" value="lib3" checked="checked">
+<label for="lib3"> LLVM </label>
+<input type="checkbox" id="lib4" name="lib" value="lib4" checked="checked">
+<label for="lib4"> AMD LibM </label>
+<div class="chart-container" style="position: relative; height:25vmax; width:98vmax">
+  <canvas id="perf"/>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="perfdraw.js"></script>
+
+<p>
+
+<h3>Integration of CORE-MATH into mathematical libraries:</h3>
+<ul>
+<li> seven binary64 functions are integrated into
+     the GNU libc up from release 2.43
+     (acosh, asinh, atanh, erf, erfc, lgamma, tgamma), and
+     the following binary32 functions are integrated into
+     the GNU libc up from release 2.42:
+     acosf, acoshf, asinf, asinhf, atanf, atanhf, cbrtf, coshf, erff,
+  erfcf, expm1f, lgammaf, log10f, log1pf, sinhf, tanf, tanhf, tgammaf,
+  acospif, asinpif, atanpif, cospif, exp10m1f, exp2m1f, log10p1f,
+  log2p1f, sinpif, tanpif, atan2f, atan2pif. </li>
+<li> AMD libm (since 4.2)
+  integrates tanhf from CORE-MATH, and uses some CORE-MATH test
+  cases for its erf function </li>
+</ul>
+
+<p>
+
+<h3>Other usages of CORE-MATH:</h3>
+<ul>
+<li> <a href="https://www.sidefx.com/">Houdini 22</a> now CORE-MATH as
+its underlying math library, see this <a href="https://www.youtube.com/watch?v=BH-CIpCAN1w">video</a> about Houdini </li>
+<li> <a href="cmucl.org">CMU Common Lisp</a> is integrating some CORE-MATH
+  routines (February 2026: work in progress) </li>
+<li> <a href="https://github.com/indigobio/core-math-binary64">core-math-binary64</a>, a cross-platform library with binary64 methods from CORE-MATH designed by Bob Burger</li>
+<li> <a href="https://github.com/andanteyk/CoreMathSharp">CoreMathSharp</a>,
+     a library port of CORE-MATH (.NET) </li>
+<li> branch <a href="https://gitlab.com/gtd-gmbh/libmcs/-/tree/core-math">core-math</a> of LibmCS, the <a href="https://essr.esa.int/project/libmcs-mathematical-library-for-critical-systems">Mathematical Library for Critical Systems</a> developed by the European Space Agency </li>
+<li> "Our team at Meta has found the CORE-MATH project indispensable as a
+      high quality, correctly rounded implementation for most standard
+      mathematical functions. These high quality references are valuable as we
+      explore related topics for our custom accelerator",
+      says Ganesh Ajjanagadde, Software Engineer at Meta</li>
+<li> library files containing CORE-MATH routines are available from
+<a href="https://github.com/Cordic77/C-Programming/blob/master/LibCoreMath/crmath-test.tar.xz">this link</a> (for example <tt>lib/libcoremath64.a</tt>,
+to be used with <tt>include/core-math.h</tt>). The CORE-MATH routines are
+named <tt>cr_xxx</tt>. This is an external contribution, not maintained by
+the CORE-MATH team. </li>
+</ul>
+
+<p>
+
+Available CORE-MATH functions (under MIT license):
+<center>
+<table border="1">
+<tbody>
+<tr><td>function</td><td>float16</td><td>bfloat16</td><td>binary32</td><td>binary64</td><td>binary80</td><td>binary128</td></tr>
+<tr><td>acos</td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary16/acos/acosf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binaryb16/acos/acos_bf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary32/acos/acosf.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary64/acos/acos.c">code</a> <a href="acos.pdf">proof</a></td>
+    <td></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary128/acos/acosq.c">code</a></tr>
+<tr><td>acosh</td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary16/acosh/acoshf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binaryb16/acosh/acosh_bf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary32/acosh/acoshf.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary64/acosh/acosh.c">code</a> <a href="acosh.pdf">proof</a></td>
+    <td></td>
+    <td></tr>
+<tr><td>acospi</td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary16/acospi/acospif16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binaryb16/acospi/acospi_bf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary32/acospi/acospif.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/acospif">glibc patch</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary64/acospi/acospi.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/acospi">glibc patch</a></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>asin</td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary16/asin/asinf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binaryb16/asin/asin_bf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary32/asin/asinf.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary64/asin/asin.c">code</a> <a href="asin.pdf">proof</a></td>
+    <td></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary128/asin/asinq.c">code</a></tr>
+<tr><td>asinh</td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary16/asinh/asinhf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binaryb16/asinh/asinh_bf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary32/asinh/asinhf.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary64/asinh/asinh.c">code</a></td>
+    <td></td>
+    <td></tr>
+<tr><td>asinpi</td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary16/asinpi/asinpif16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binaryb16/asinpi/asinpi_bf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary32/asinpi/asinpif.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/asinpif">glibc patch</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary64/asinpi/asinpi.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/asinpi">glibc patch</a></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>atan</td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary16/atan/atanf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binaryb16/atan/atan_bf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary32/atan/atanf.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary64/atan/atan.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/atan">glibc patch</a></td>
+    <td></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary128/atan/atanq.c">code</a></tr>
+<tr><td>atan2</td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary16/atan2/atan2f16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binaryb16/atan2/atan2_bf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary32/atan2/atan2f.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary64/atan2/atan2.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/atan2">glibc patch</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary80/atan2/atan2l.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary128/atan2/atan2q.c">code</a></tr>
+<tr><td>atan2pi</td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary16/atan2pi/atan2pif16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binaryb16/atan2pi/atan2pi_bf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary32/atan2pi/atan2pif.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/atan2pif">glibc patch</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary64/atan2pi/atan2pi.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/atan2pi">glibc patch</a></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>atanh</td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary16/atanh/atanhf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binaryb16/atanh/atanh_bf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary32/atanh/atanhf.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary64/atanh/atanh.c">code</a> <a href="https://inria.hal.science/hal-05591661">proof</a></td>
+    <td></td>
+    <td></tr>
+<tr><td>atanpi</td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary16/atanpi/atanpif16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binaryb16/atanpi/atanpi_bf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary32/atanpi/atanpif.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/atanpif">glibc patch</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary64/atanpi/atanpi.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/atanpi">glibc patch</a></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>cbrt</td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary16/cbrt/cbrtf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binaryb16/cbrt/cbrt_bf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary32/cbrt/cbrtf.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary64/cbrt/cbrt.c">code</a> (<a href="cbrt64.pdf">proof</a>) <a href="https://github.com/sbnh1/glibc/tree/cbrt">glibc patch</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary80/cbrt/cbrtl.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/cbrtl">glibc patch</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary128/cbrt/cbrtq.c">code</a></tr>
+<tr><td>compound</td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary16/compound/compoundf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binaryb16/compound/compound_bf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary32/compound/compoundf.c">code</a></td>
+    <td></td>
+    <td></td>
+    <td></tr>
+<tr><td>cos</td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary16/cos/cosf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binaryb16/cos/cos_bf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary32/cos/cosf.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/cosf">glibc patch</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary64/cos/cos.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/cos">glibc patch</a></td>
+    <td></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary128/cos/cosq.c">code</a></td></tr>
+<tr><td>cosh</td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary16/cosh/coshf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binaryb16/cosh/cosh_bf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary32/cosh/coshf.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary64/cosh/cosh.c">code</a> <a href="cosh.pdf">proof</a></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>cospi</td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary16/cospi/cospif16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binaryb16/cospi/cospi_bf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary32/cospi/cospif.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary64/cospi/cospi.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/cospi">glibc patch</a></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>erf</td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary16/erf/erff16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binaryb16/erf/erf_bf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary32/erf/erff.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary64/erf/erf.c">code</a></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>erfc</td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary16/erfc/erfcf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binaryb16/erfc/erfc_bf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary32/erfc/erfcf.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary64/erfc/erfc.c">code</a></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>exp</td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary16/exp/expf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binaryb16/exp/exp_bf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary32/exp/expf.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/expf">glibc patch</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary64/exp/exp.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/exp">glibc patch</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary80/exp/expl.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary128/exp/expq.c">code</a></tr></td>
+<tr><td>exp10</td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary16/exp10/exp10f16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binaryb16/exp10/exp10_bf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary32/exp10/exp10f.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/exp10f">glibc patch</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary64/exp10/exp10.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/exp10">glibc patch</a></td>
+    <td></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary128/exp10/exp10q.c">code</a></td></tr>
+<tr><td>exp10m1</td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary16/exp10m1/exp10m1f16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binaryb16/exp10m1/exp10m1_bf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary32/exp10m1/exp10m1f.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary64/exp10m1/exp10m1.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/exp10m1">glibc patch</a></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>exp2</td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary16/exp2/exp2f16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binaryb16/exp2/exp2_bf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary32/exp2/exp2f.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/exp2f">glibc patch</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary64/exp2/exp2.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/exp2">glibc patch</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary80/exp2/exp2l.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary128/exp2/exp2q.c">code</a></td></tr>
+<tr><td>exp2m1</td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary16/exp2m1/exp2m1f16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binaryb16/exp2m1/exp2m1_bf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary32/exp2m1/exp2m1f.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary64/exp2m1/exp2m1.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/exp2m1">glibc patch</a></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>expm1</td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary16/expm1/expm1f16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binaryb16/expm1/expm1_bf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary32/expm1/expm1f.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary64/expm1/expm1.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/expm1">glibc patch</a></td>
+    <td></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary128/expm1/expm1q.c">code</a></td></tr>
+<tr><td>hypot</td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary16/hypot/hypotf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binaryb16/hypot/hypot_bf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary32/hypot/hypotf.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/hypotf">glibc patch</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary64/hypot/hypot.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/hypot">glibc patch</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary80/hypot/hypotl.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/hypotl">glibc patch</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary128/hypot/hypotq.c">code</a></td></tr>
+<tr><td>lgamma</td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary16/lgamma/lgammaf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binaryb16/lgamma/lgamma_bf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary32/lgamma/lgammaf.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary64/lgamma/lgamma.c">code</a></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>log</td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary16/log/logf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binaryb16/log/log_bf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary32/log/logf.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/logf">glibc patch</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary64/log/log.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/log">glibc patch</a></td>
+    <td></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary128/log/logq.c">code</a></td></tr>
+<tr><td>log10</td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary16/log10/log10f16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binaryb16/log10/log10_bf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary32/log10/log10f.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary64/log10/log10.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/log10">glibc patch</a></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>log10p1</td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary16/log10p1/log10p1f16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binaryb16/log10p1/log10p1_bf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary32/log10p1/log10p1f.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/log10p1f">glibc patch</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary64/log10p1/log10p1.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/log10p1">glibc patch</a></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>log1p</td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary16/log1p/log1pf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binaryb16/log1p/log1p_bf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary32/log1p/log1pf.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary64/log1p/log1p.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/log1p">glibc patch</a></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>log2</td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary16/log2/log2f16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binaryb16/log2/log2_bf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary32/log2/log2f.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/log2f">glibc patch</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary64/log2/log2.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/log2">glibc patch</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary80/log2/log2l.c">code</a></td>
+    <td></td></tr>
+<tr><td>log2p1</td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary16/log2p1/log2p1f16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binaryb16/log2p1/log2p1_bf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary32/log2p1/log2p1f.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary64/log2p1/log2p1.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/log2p1">glibc patch</a></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>pow</td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary16/pow/powf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binaryb16/pow/pow_bf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary32/pow/powf.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary64/pow/pow.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/pow">glibc patch</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary80/pow/powl.c">code</a></td>
+    <td></td></tr>
+<tr><td>rsqrt</td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary16/rsqrt/rsqrtf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binaryb16/rsqrt/rsqrt_bf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary32/rsqrt/rsqrtf.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/rsqrtf">glibc patch</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary64/rsqrt/rsqrt.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/rsqrt">glibc patch</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary80/rsqrt/rsqrtl.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/rsqrtl">glibc patch</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary128/rsqrt/rsqrtq.c">code</a></td></tr>
+<tr><td>sin</td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary16/sin/sinf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binaryb16/sin/sin_bf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary32/sin/sinf.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/sinf">glibc patch</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary64/sin/sin.c">code</a> <a href="sin.pdf">proof</a></td>
+    <td></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary128/sin/sinq.c">code</a></td></tr>
+<tr><td>sincos</td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary16/sincos/sincosf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binaryb16/sincos/sincos_bf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary32/sincos/sincosf.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/sincosf">glibc patch</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary64/sincos/sincos.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/sincos">glibc patch</a></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>sinh</td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary16/sinh/sinhf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binaryb16/sinh/sinh_bf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary32/sinh/sinhf.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary64/sinh/sinh.c">code</a> <a href="sinh.pdf">proof</a></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>sinpi</td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary16/sinpi/sinpif16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binaryb16/sinpi/sinpi_bf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary32/sinpi/sinpif.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/sinpif">glibc patch</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary64/sinpi/sinpi.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/sinpi">glibc patch</a></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>sqrt</td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary16/sqrt/sqrtf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binaryb16/sqrt/sqrt_bf16.c">code</a></td>
+    <td></td>
+    <td></td>
+    <td></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary128/sqrt/sqrtq.c">code</a></td></tr>
+<tr><td>tan</td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary16/tan/tanf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binaryb16/tan/tan_bf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary32/tan/tanf.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary64/tan/tan.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/tan">glibc patch</a></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>tanh</td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary16/tanh/tanhf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binaryb16/tanh/tanh_bf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary32/tanh/tanhf.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary64/tanh/tanh.c">code</a> <a href="tanh.pdf">proof</a></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>tanpi</td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary16/tanpi/tanpif16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binaryb16/tanpi/tanpi_bf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary32/tanpi/tanpif.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/tanpif">glibc patch</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary64/tanpi/tanpi.c">code</a> <a href="https://github.com/sbnh1/glibc/tree/tanpi">glibc patch</a></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>tgamma</td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary16/tgamma/tgammaf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binaryb16/tgamma/tgamma_bf16.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary32/tgamma/tgammaf.c">code</a></td>
+    <td><a href="https://gitlab.inria.fr/core-math/core-math/-/blob/master/src/binary64/tgamma/tgamma.c">code</a></td>
+    <td></td>
+    <td></td></tr>
+</tbody>
+</table>
+</center>
+
+<p>
+
+Caption:
+<ul>
+<li><b>code</b>: pointer to the main CORE-MATH code <tt>foo.c</tt>.
+                 Note that it might require some header files present in the same
+                 directory. For example the <tt>log</tt> function needs the
+                 <tt>dint.h</tt> header file available from the <tt>[git]</tt>
+		 link on top of this page, then follow <tt>src</tt>,
+		 <tt>binary64</tt>, and </tt>log</tt>.
+</li>
+<li><b>llvm</b>: pointer to a correctly-rounded implementation in <a href="https://libc.llvm.org/math">llvm-libc</a></li>
+<li><b>proof</b>: a paper proof of the correctness of the algorithm</li>
+<li>(1) tested on hard-to-round cases |x| < 2<sup>-34</sup></li>
+<li>(2) only for rounding to nearest</li>
+</ul>
+
+<p>
+
+Notes:
+<ul>
+<li> correct rounding is claimed for all IEEE-754 rounding modes.
+     For univariate binary32 functions it is checked by exhaustive search.
+     For bivariate functions or
+     larger formats it is checked only with respect to known
+     hard-to-round cases. If you find an input which is not correctly
+     rounded, please send it to <tt>paul dot zimmermann @ inria dot fr</tt>.
+<li> these implementations only care about correct rounding for regular
+     numbers, they do not necessarily correctly deal with NaN, infinities or
+     zero, set the underflow and overflow exceptions, nor the inexact flag.
+     </li>
+<li> these implementations were tested on x86_64-linux, with and without the
+     use of fma (fused multiply add).
+</ul>
+
+<p>
+
+Other correctly-rounded implementations:
+
+<ul>
+<li> <a href="https://github.com/taschini/crlibm">CRlibm</a>
+     this is a mirror of the original CRlibm project (which is no more
+     available). CRlibm is no longer maintained,
+     but contains very useful resources:
+     provides binary64 exp, log, cos, sin, tan, cospi, sinpi, tanpi,
+     atan, atanpi, cosh, sinh, log2, log10, asin, acos, asinpi, acospi,
+     expm1, log1p, exp2, pow (only for rounding to nearest for pow). </li>
+<li> <a href="https://github.com/rutgers-apl/The-RLIBM-Project">RLIBM</a>
+     provides binary32 log, log2, log10, exp, exp2, exp10, sinh, cosh,
+     sinpi, cospi, sin, cos, tan, atan, asin, acos for all rounding modes.
+     </li>
+<li> <a href="https://libc.llvm.org/">LLVM-libc</a> provides some
+     correctly rounded functions (see links below):
+     <a href="https://libc.llvm.org/headers/math/index.html#higher-math-functions">claimed accuracy of LLVM functions</a> </li>
+<li> <a href="https://github.com/JuliaIntervals/CRlibm.jl">JuliaIntervals</a>
+     provides elementary functions with directed rounding wrapping CRlibm.</li>
+<li> the Intel Math Library or IML (checked with 2026.1.0) includes some
+     (apparently undocumented) <tt>cr_xxx</tt> functions.</li>
+<li> <a href="https://github.com/jdh8/metallic-rs">metallic-rs</a>, a
+     correctly-rounded library for Rust, developed by Chen-Pang He </li>
+<li> <a href="https://devblogs.microsoft.com/cppblog/msvc-c23-constexpr-cmath-with-llvm-libc/">MSVC C++ moves to correctly-rounded constant folding</a> and
+<a href="https://devblogs.microsoft.com/cppblog/bringing-correctly-rounded-math-to-production-with-llvm-libc/">Bringing Correctly Rounded Math to Production with LLVM-libc</a> </li>
+</ul>
+
+<p>
+
+<center>
+<table border="1">
+<tbody>
+<tr><td>function</td><td>binary32</td><td>binary64</td><td>binary80</td><td>binary128</td></tr>
+<tr><td>acos</td>
+    <td>rlibm <a href="https://reviews.llvm.org/D133550">llvm</a> IML</td>
+    <td>crlibm <a href="https://github.com/llvm/llvm-project/pull/138308">llvm</a></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>acosh</td>
+    <td><a href="https://reviews.llvm.org/D142781">llvm</a></td>
+    <td><a href="https://github.com/llvm/llvm-project/pull/199953">llvm</a></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>acospi</td>
+    <td>llvm</td>
+    <td>crlibm</td>
+    <td></td>
+    <td></td></tr>
+<tr><td>asin</td>
+    <td>rlibm <a href="https://reviews.llvm.org/D133400">llvm</a> IML</td>
+    <td>crlibm <a href="https://github.com/llvm/llvm-project/pull/134401">llvm</a></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>asinh</td>
+    <td><a href="https://reviews.llvm.org/D142681">llvm</a></td>
+    <td></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>asinpi</td>
+    <td>llvm</td>
+    <td>crlibm, <a href="https://github.com/llvm/llvm-project/pull/188158">llvm</a></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>atan</td>
+    <td>rlibm <a href="https://reviews.llvm.org/D132842">llvm</a> IML</td>
+    <td>crlibm</td>
+    <td></td>
+    <td></td></tr>
+<tr><td>atan2</td>
+    <td><a href="https://github.com/llvm/llvm-project/pull/86716">llvm</a></td>
+    <td></td>
+    <td><a href="https://github.com/llvm/llvm-project/pull/182587">llvm</a></td>
+    <td>llvm</td></tr>
+<tr><td>atan2pi</td>
+    <td></td>
+    <td></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>atanh</td>
+    <td><a href="https://reviews.llvm.org/D132811">llvm</a></td>
+    <td>crlibm</td>
+    <td></td>
+    <td></td></tr>
+<tr><td>atanpi</td>
+    <td></td>
+    <td>crlibm</td>
+    <td></td>
+    <td></td></tr>
+<tr><td>cbrt</td>
+    <td><a href="https://github.com/llvm/llvm-project/pull/97936">llvm</a> IML</td>
+    <td><a href="https://github.com/llvm/llvm-project/pull/99262">llvm</a></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>cos</td>
+    <td>rlibm <a href="https://reviews.llvm.org/D130644">llvm</a> IML</td>
+    <td>crlibm <a href="https://github.com/llvm/llvm-project/pull/96591">llvm</a></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>cosh</td>
+    <td>rlibm <a href="https://reviews.llvm.org/D129275">llvm</a> IML</td>
+    <td>crlibm</td>
+    <td></td>
+    <td></td></tr>
+<tr><td>cospi</td>
+    <td>rlibm <a href="https://github.com/llvm/llvm-project/pull/97464">llvm</a></td>
+    <td>crlibm</td>
+    <td></td>
+    <td></td></tr>
+<tr><td>erf</td>
+    <td><a href="https://reviews.llvm.org/D153683">llvm</a></td>
+    <td></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>erfc</td>
+    <td></td>
+    <td></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>exp</td>
+    <td>rlibm <a href="https://reviews.llvm.org/D122418">llvm</a> IML</td>
+    <td>crlibm <a href="https://reviews.llvm.org/D158551">llvm</a> IML</td>
+    <td></td>
+    <td></td></tr>
+<tr><td>exp10</td>
+    <td>rlibm <a href="https://reviews.llvm.org/D134104">llvm</a></td>
+    <td><a href="https://reviews.llvm.org/D159143">llvm</a></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>exp10m1</td>
+    <td></td>
+    <td></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>exp2</td>
+    <td>rlibm <a href="https://reviews.llvm.org/D122346">llvm</a> <a href="https://reviews.llvm.org/D129005">llvm</a> <a href="https://reviews.llvm.org/D133870">llvm</a></td>
+    <td>crlibm <a href="https://reviews.llvm.org/D158812">llvm</a</td>
+    <td></td>
+    <td></td></tr>
+<tr><td>exp2m1</td>
+    <td><a href="https://github.com/llvm/llvm-project/pull/86996">llvm</a></td>
+    <td></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>expm1</td>
+    <td><a href="https://reviews.llvm.org/D122538">llvm</a> <a href="https://reviews.llvm.org/D130502">llvm</a></td>
+    <td>crlibm <a href="https://github.com/llvm/llvm-project/pull/67048">llvm</a></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>hypot</td>
+    <td><a href="https://reviews.llvm.org/D118157">llvm</a> <a href="https://reviews.llvm.org/D133370">llvm</a></td>
+    <td><a href="https://reviews.llvm.org/D117590">llvm</a></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>lgamma</td>
+    <td><a href="https://github.com/llvm/llvm-project/pull/205490">llvm</a></td>
+    <td></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>log</td>
+    <td>rlibm <a href="https://reviews.llvm.org/D115408">llvm</a> IML</td>
+    <td>crlibm <a href="https://reviews.llvm.org/D150131">llvm</a> IML</td>
+    <td></td>
+    <td></td></tr>
+<tr><td>log10</td>
+    <td>rlibm <a href="https://reviews.llvm.org/D118093">llvm</a> IML</td>
+    <td>crlibm <a href="https://reviews.llvm.org/D150014">llvm</a></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>log10p1</td>
+    <td></td>
+    <td></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>log1p</td>
+    <td><a href="https://reviews.llvm.org/D118962">llvm</a> IML</td>
+    <td>crlibm <a href="https://reviews.llvm.org/D151049">llvm</a></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>log2</td>
+    <td>rlibm <a href="https://reviews.llvm.org/D115828">llvm</a> IML</td>
+    <td>crlibm <a href="https://reviews.llvm.org/D150374">llvm</a></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>log2p1</td>
+    <td></td>
+    <td></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>pow</td>
+    <td><a href="https://github.com/llvm/llvm-project/pull/71188">llvm</a>
+    (see <a href="https://github.com/llvm/llvm-project/issues/97723">this</a> and
+<a href="https://github.com/llvm/llvm-project/pull/226588">this</a>)
+    </td>
+    <td>crlibm (2) <a href="https://github.com/llvm/llvm-project/pull/222827">llvm</a></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>rsqrt</td>
+    <td><a href="https://github.com/llvm/llvm-project/pull/159615">llvm</a> IML</td>
+    <td></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>sin</td>
+    <td>rlibm <a href="https://reviews.llvm.org/D123154">llvm</a> IML</td>
+    <td>crlibm <a href="https://github.com/llvm/llvm-project/pull/95736">llvm</a></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>sincos</td>
+    <td><a href="https://reviews.llvm.org/D130901">llvm</a> IML</td>
+    <td><a href="https://github.com/llvm/llvm-project/pull/96719">llvm</a></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>sinh</td>
+    <td>rlibm <a href="https://reviews.llvm.org/D129278">llvm</a> IML</td>
+    <td>crlibm</td>
+    <td></td>
+    <td></td></tr>
+<tr><td>sinpi</td>
+    <td>rlibm <a href="https://github.com/llvm/llvm-project/pull/97149">llvm</a></td>
+    <td>crlibm</td>
+    <td></td>
+    <td></td></tr>
+<tr><td>sqrt</td>
+    <td></td>
+    <td></td>
+    <td></td>
+    <td><a href="https://github.com/llvm/llvm-project/pull/122578">llvm</a></td></tr>
+<tr><td>tan</td>
+    <td>rlibm <a href="https://reviews.llvm.org/D131715">llvm</a> IML</td>
+    <td>crlibm <a href="https://github.com/llvm/llvm-project/pull/97489">llvm</a></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>tanh</td>
+    <td><a href="https://reviews.llvm.org/D130780">llvm</a> IML</td>
+    <td></td>
+    <td></td>
+    <td></td></tr>
+<tr><td>tanpi</td>
+    <td><a href="https://github.com/llvm/llvm-project/pull/147192">llvm</a></td>
+    <td>crlibm</td>
+    <td></td>
+    <td></td></tr>
+<tr><td>tgamma</td>
+    <td></td>
+    <td></td>
+    <td></td>
+    <td></td></tr>
+</tbody>
+</table>
+</center>
