@@ -350,3 +350,12 @@ resume points: `docs/goals/key-custody.md` and `docs/goals/chirality-machine.md`
 `docs/arcs/key-custody-arc.md`'s appended roster, and the rulings appended at the
 end of `records/author-calls.md` from line 599. Every file in this tree that is
 cited by line number takes new rows at its end.
+
+## The ceremony and its factors, first (appended 2026-10-02)
+
+The author, 2026-10-02 (`records/author-calls.md:610`): *"The ceremony and factors bit needs to be really fleshed out and secure because its going to be used everywhere quick"*, and *"the dedication is like it's own mini core positionally and needs to be handled properly"*. This goes ahead of RA-2 and KC-W1, since the texts RA-2 amends would cite a ceremony nobody has designed whole.
+
+| # | run | serves | waits on |
+|---|---|---|---|
+| CF1 | `revisit` `docs/arcs/key-custody-arc.md` against `records/author-calls.md:605` and `:607` to `:610`: the ceremony as one profile-configurable whole (today split across `KC62`, `KC73` to `KC76`, `KC20`, `KC31`, `KC32`, `KC42`), its factors, and the dedication as its own row. RESCOPE expected | key custody, every root `.planning/ROOT-AUDIT.md` resolves by M-ceremony | nothing |
+| CF2 | `element-design` on each row CF1 opens, one run each, the ceremony first | key custody | CF1 |
