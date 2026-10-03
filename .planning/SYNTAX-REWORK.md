@@ -426,7 +426,7 @@ Read by the session, unruled where it goes past the words:
 | step | what | material |
 |---|---|---|
 | 1 capture current | the structure each kind of program has today, by role: which forms it holds, which it must hold, what checks any of it | `.planning/FORM-INVENTORY.md` §2 and §3 hold the extension and entry halves; the per-role half is unmeasured |
-| 2 plan optimal | required fields per kind of program, as the declared type each file inhabits (§The required fields per kind, above) | open item 5 below; the register row on a kind as a declared type |
+| 2 plan optimal | required fields per kind of program, as the declared type each file inhabits (§The required fields per kind, above). ⚑ *The six kinds ruled 2026-10-02: [[decisions/decision-program-kinds]]* | open item 5 below; the register row on a kind as a declared type |
 | 3 clean up the higher level | the raw split schema every kind lands in | `file-types/M1` |
 | 4 invent the coder grammar | the coder view, what `.prog` becomes | `surface-syntax/SY3`, with `SY5`'s datum grammar under it |
 | 5 file types | each a variant of the coder view | `file-types/K4` to `K6`, re-read as coder-view variants |
