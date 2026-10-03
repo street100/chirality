@@ -465,7 +465,7 @@ Recommendation: (b). Every answer is checked, and the expensive primitive is
 spent only where a third party must check.
 *Ids: §5; `crypto-primitives/K8`, `K9`, `K4`; `E61`; `key-custody/KC74`.*
 
-**Q6. Does the static half of the model come forward now?**
+**Q6. Does the static half of the model come forward now?** ⚑ **Set aside by the author 2026-10-03: *"Dont worry about this one in going to have one agent working on dispatching everything pre crypto while this track is going to center back on crypto itself"*. The pre-crypto work goes to a separate dispatching session.**
 The ownership and trust track is build-deferred, and `E40`, the capability
 model, is filed there. The authority algebra already moved onto the
 self-hosting track with `N30`. The direction integrates the rest.

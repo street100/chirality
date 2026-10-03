@@ -424,3 +424,7 @@ The rulings are in `records/author-calls.md:599` to `:616`. These tracked texts 
 | DU3 | the decision superseding `docs/decisions/decision-grade-factors.md` (GS2) | `:607`, `:615`, `:616`, and the two senses of factor | GS1 |
 | DU4 | `docs/definitions/permission-model.md` rewritten against the capability and user model goal, once that goal opens | the goal-open after Q4 to Q7 |
 | DU5 | ledger-lint check R misreads a cell that lists four names beside four citations (`docs/arcs/parts/key-custody-KC82.md:99`: it pairs `secret-wipe` with `:21`, and the cell's `:45` is right). A tool fix | nothing |
+
+## Two lanes, from 2026-10-03
+
+The author, 2026-10-03: *"Dont worry about this one in going to have one agent working on dispatching everything pre crypto while this track is going to center back on crypto itself"*. One session dispatches everything before crypto, the type-level half of the capability and user model among it (`.planning/CAPABILITY-USER-MODEL.md` Q6). This session's track centers on crypto: `crypto-primitives`, FD-72's primitive set, and the crypto side of `key-custody`. Each lane keeps one agent live at a time and commits by pathspec.
