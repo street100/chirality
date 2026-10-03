@@ -197,6 +197,17 @@ a final reup task which is reevaluating enforcement in the light of the new
 primitives added. Crypto is shaping well and will be an absolutely massive
 boost to security if we can apply all the different levels we can"*.
 
+**The order within phase 1, the author's, 2026-10-03:** *"Id like to make sure
+everything we can enforce pre-crypto is enforced, cleanup raw form, do crypto,
+and reapply new primitives that crypto will provide to completely alter the
+level of security we can provide pre rung 2."* So: enforcement pre-crypto, then
+the raw-form cleanup, then crypto, then `RE1`.
+
+**Cadence for calls, the author's, 2026-10-03:** *"Lets continue calls you can
+dispatch parallel to do call updates or do in line if needed while you keep
+those going."* Reconcile and call-recording runs may go out beside the design
+wave, one of each live at once.
+
 | # | run | serves | waits on |
 |---|---|---|---|
 | RE1 | the last item of the phase-1 list, run once everything else on it has cleared. The author, clarifying 2026-10-03: *"we need to do that once we clear this list so it needs to be the last item on this roadmap"*. The task: `revisit` [[goals/enforcement]] and [[arcs/enforcement-arc]] against the crypto primitives as built. Every class in [[bug-classes]] is re-read for each level a primitive can add: a run-time witness beside the type (`.planning/SEMIRING-MODELS-DISCUSSION.md` §Grades with witnesses), a seal, a MAC over evidence, a register-anchored key. Each class whose enforcement a primitive strengthens gains a row or a widened row; the goal's state section is re-measured | [[goals/enforcement]] condition 1 | every other phase-1 item cleared, the crypto primitives among them |
