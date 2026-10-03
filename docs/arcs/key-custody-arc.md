@@ -582,4 +582,4 @@ Where these rows resume:
    the other.
 5. **`.planning/ROOT-AUDIT.md:212`**, R20, names four seams that guard the
    combine. The factor set `KC83` and the dedication `KC84` are seams it does
-   not name.
+   not name. ⚑ 2026-10-02: R20 now names both.
