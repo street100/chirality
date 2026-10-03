@@ -3,7 +3,7 @@ node: arc-key-custody
 layer: navigation
 related: [arcs/README, goals/key-custody, status-ledger, index, arcs/crypto-primitives-arc, arcs/custody-executes-arc, arcs/memory-discipline-arc, arcs/native-protocol-arc, arcs/ownership-and-trust-arc, arcs/chirality-machine-arc, banks/evidence-and-split, banks/memory, banks/capability, banks/effect-and-alarm, decisions/decision-deployment-custody, decisions/decision-grade-factors, decisions/decision-effect-facets, decisions/decision-quorum-store, decisions/decision-scope, decisions/decision-work-ids, split-role, modules-custody, trust-boundary, secure-datum-model, records/author-calls]
 status: current
-updated: 2026-10-01
+updated: 2026-10-02
 ---
 
 # Arc: key-custody
@@ -310,7 +310,7 @@ fifteen open audit questions are decision rows, each in the group it governs.
 | `key-custody/KC29` | bundle shape: padding to a size class, splitting a full bundle, merging thin ones, and grouping entries by expiry so one shred takes a bundle. Rests on drafts B4 and B18 to B20 (`.planning/KEY-STALL-CONTENTS.md:65`, `.planning/KEY-STALL-CONTENTS.md:110-112`), audit F33 (`.planning/KEY-STALL-AUDIT.md:43`). Condition 3 | bundle | law | new | 2 | open | `unminted` |
 | `key-custody/KC30` | the atomic reseal: a crash between writing a new bundle and shredding the old leaves exactly one bundle standing, and that bundle holds no entry W8 or W9 shredded. Audit F38 (`.planning/KEY-STALL-AUDIT.md:48`), a gap with no draft. Conditions 3 and 6 | bundle | law | new | 2, 4 | open | `unminted` |
 | `key-custody/KC31` | challenge and mask: each top-level bundle holds a fresh challenge `r`, each factor answers it, storage keeps only `mask_i = share_i ⊕ o_i`, K answers strip the masks and recombine through Shamir, the commitment refuses a wrong answer, and every open reseals under a fresh key, challenge and masks. Rests on drafts B6 to B9 (`.planning/KEY-STALL-CONTENTS.md:76-79`), audit F20 (`.planning/KEY-STALL-AUDIT.md:30`). Condition 4. **Waits on** `native-protocol/N7`, `crypto-primitives/K34`, `KC33` | factor | primitive | new | 3 | open | `unminted` |
-| `key-custody/KC32` | the factor set from rung 1 to rung 2, as diverse as T2 asks (`.planning/KEY-STALL-STALL.md:15`, `.planning/KEY-STALL-STALL.md:70`), over the author's options of a memory password, a second password, a hardware token and a 2FA code. Rests on the draft table F1 to F3 (`.planning/KEY-STALL-STALL.md:30-34`), audit F18 (`.planning/KEY-STALL-AUDIT.md:28`). Condition 4. **Waits on** the author | factor | decision | new | 3 | open | `unminted` |
+| `key-custody/KC32` | the person's factors from rung 1 to rung 2, as diverse as T2 asks (`.planning/KEY-STALL-STALL.md:15`, `.planning/KEY-STALL-STALL.md:70`), over the author's options of a memory password, a second password, a hardware token and a 2FA code. Rests on the draft table F1 to F3 (`.planning/KEY-STALL-STALL.md:30-34`), audit F18 (`.planning/KEY-STALL-AUDIT.md:28`). ⚑ Narrowed 2026-10-02: the row read as the whole factor set, and `records/author-calls.md:611` makes a ceremony's factors the person's plus the capabilities it names, so this row is the person's half and `KC83` is the set. Condition 4. **Waits on** the author | factor | decision | new | 3 | open | `unminted` |
 | `key-custody/KC33` | audit question 4: what happens at a reseal to a factor that is absent, K equal to N, an absent factor dropping out, or recovery shares in a separate bundle (`.planning/KEY-STALL-AUDIT.md:97`; F20). Condition 4. **Waits on** the author | factor | decision | new | 3, 4 | open | `unminted` |
 | `key-custody/KC34` | audit question 5: whether a secure element on the stolen device is an anchor (`.planning/KEY-STALL-AUDIT.md:98`; F21). Condition 4. **Waits on** the author | factor | decision | new | 3 | open | `unminted` |
 | `key-custody/KC35` | audit question 6: at rung 1 with no anchor, generated passwords, a required token, or a memorable password with its offline oracle named (`.planning/KEY-STALL-AUDIT.md:99`). Condition 4. **Waits on** the author | factor | decision | new | 3 | open | `unminted` |
@@ -496,8 +496,8 @@ structure, with the capability and user model on top of the type system.
 |---|---|---|---|---|---|---|---|
 | `key-custody/KC73` | the clock changes only through the ceremony: setting time is a crossing that requires factors and the ceremony's handling (`records/author-calls.md:605`), so neither a rolled-back clock nor one moved forward reaches the stall's expiry. It answers audit findings F32 and F10 (`records/key-custody.md` `KS-32`, `KS-10`) | expiry | law | new | 4 | open | `unminted` |
 | `key-custody/KC74` | the audit trail: an append-only record of every grant, revocation, ceremony and shred, each entry chained to the one before by a digest over the permutation and sealed in the stall, so a removed or altered entry is detected. Detection beside prevention, `PRINCIPLES.md` §5's verb honesty | model | primitive | new | 1 | open | `unminted` |
-| `key-custody/KC75` | input and display typed at their seams: a factor's input and a ceremony's prompt cross only a seam whose type names the trusted device and the stall that asked, so another process's window cannot pose as a ceremony or read its input | factor | law | new | 3 | open | `unminted` |
-| `key-custody/KC76` | the ceremony is reachable only where the types permit it: invoking the ceremony needs a capability that only the stall's own works hold, and a call from anywhere else does not typecheck | factor | law | new | 3 | open | `unminted` |
+| `key-custody/KC75` | input and display typed at their seams: a factor's input and a ceremony's prompt cross only a seam whose type names the trusted device and the caller that asked, so another process's window cannot pose as a ceremony or read its input. ⚑ Widened 2026-10-02: the seam named the stall that asked, and `records/author-calls.md:610` runs every grant and succession start through a ceremony too, so the caller may be an instance starting a succession | factor | law | new | 3 | open | `unminted` |
+| `key-custody/KC76` | the ceremony is reachable only where the types permit it: invoking a ceremony needs a capability that only the works its profile names hold, and that capability is one of its factors, and a call from anywhere else does not typecheck. ⚑ Widened 2026-10-02: the row named the stall's own works alone. `records/author-calls.md:610` runs grants and succession starts through a ceremony, and `:611` makes a held capability a ceremony factor (`KC83`) | factor | law | new | 3 | open | `unminted` |
 | `key-custody/KC77` | structural verification applied to the authority roots `.planning/ROOT-AUDIT.md` names: the grade decision's root grant (R1), the component broker as each runtime's grantor (R5), and the machine's reset privilege (R41, `chirality-machine/CM15`), each split by facet with a check at every seam (`records/author-calls.md:606`) | model | decision | new | 1 | open | `unminted` |
 | `key-custody/KC78` | crypto agility for locks: each lock's entry names its seal's algorithm and version, and a primitive's retirement moves every lock through `KC49`'s rotation. `crypto-primitives/K28` covers marks only | lock | law | new | 2 | open | `unminted` |
 | `key-custody/KC79` | denial of custody: an attacker who reads nothing can still destroy shares or trigger a shred. The stall detects a missing or altered share at unlock (`KC2`'s robust decoding) and rebuilds through recovery (`KC55`), and `KC73` closes the shred triggered by the clock | reach | law | new | 4 | open | `unminted` |
@@ -526,3 +526,60 @@ encrypted things and access is all their own guarded things"*.
 | row | what | group | kind | origin | req | state | element |
 |---|---|---|---|---|---|---|---|
 | `key-custody/KC81` | no layer of plaintext is a bad root. ⚑ Restated 2026-10-02 by the author: *"if someone gets memory encryption key and can get the first layer of "plaintext" its handled securely anyway ... Im thinking if we make the navigational means itself crypto we can just tresor style that part too? ... device owner should be a position through holding capability access as individual keys and users and capabilities are separate in a way that yeah owner can delete but they cant read another users stuff"*. Three parts. **Layered:** whoever obtains the outer memory key and opens the first layer finds only separately sealed compartments under their own keys, so each layer is handled as securely as if the one outside it held. **The navigation is crypto:** where each compartment sits and how one is found is itself derived under a navigation key, by a keyed permutation as names are, so a dump or DMA shows no structure to discern. The navigation key is held in registers TRESOR-style under the register root's spec (`KC62`), with its limits. **Owner is a position held through capabilities:** the device owner holds capability access as individual keys, users and capabilities are separate, and the owner's capabilities reach structure (delete, move, back up ciphertext) and reach no other user's contents. A gate shows an owner-held process deleting another user's compartment and failing to view it | compartment | law | new | 5 | open | `unminted` |
+
+## Roster, rows added 2026-10-02, the ceremony
+
+The author ruled on 2026-10-02 what the ceremony is and who reaches it. Every
+recombination runs its handling, factors are always required, and what it asks
+is set only through a named, checked profile whose canonical form is the most
+hardened (`records/author-calls.md:605`). Authority starts in parts that verify
+each other (`:607`). The canonical profile starts a succession only through a
+grant the dedication issues, and the (a) capability is a factor in configuring
+who may (`:610`). A held capability is a ceremony factor, for every ceremony
+(`:611`). On its weight, at `:610`: *"The ceremony and factors bit needs to be
+really fleshed out and secure because its going to be used everywhere quick"*.
+
+Before these rows the ceremony had parts and no whole. `KC62` holds the
+section, the derive and the shred, `KC76` who may invoke, `KC75` the trusted
+input and prompt, and `KC74` the chained record, the four seams
+`.planning/ROOT-AUDIT.md:212` (R20) names. `KC31` and `KC32` hold the person's
+factors and `KC42` their pipeline. `KC20` and `KC73` are two of its uses.
+`KC82` is the whole those rows compose.
+
+| row | what | group | kind | origin | req | state | element |
+|---|---|---|---|---|---|---|---|
+| `key-custody/KC82` | the ceremony as one whole, configured by profile: the handling every recombination runs, factors present, register custody, an atomic section, derive what the operation needs, shred the whole (`records/author-calls.md:605`), composed from `KC62`, `KC74`, `KC75`, `KC76` and the factor set `KC83`, each checking its own seam (`:607`). Factors are always required, so no profile opens anything without them. What a ceremony asks is set only by a named profile checked by conformance, its composite type satisfying the target's requirement type (`docs/decisions/decision-profiles.md:79-82`), and the canonical profile is the most hardened. Its uses are every recombination, unlock (`KC20`), grant, succession start and clock change (`KC73`) (`:610`). Conditions 3, 4 and 11 | factor | law | new | 2, 3 | open | `unminted` |
+| `key-custody/KC83` | the factor set of each ceremony: the person's factors (`KC32`) plus the capabilities the ceremony names, so a forger has to forge an unforgeable capability on top of the person's factors (`records/author-calls.md:611`). The profile sets each ceremony's set, the set is never empty, and the canonical profile's is the most hardened (`:605`). The (a) capability of `:610`, the instance person's linear capability (`:608`), is one such factor. How a held capability counts beside `KC31`'s masked answers and `KC42`'s pipeline is this row's to settle. Condition 4. **Waits on** `KC32` | factor | law | new | 3 | open | `unminted` |
+| `key-custody/KC84` | the dedication: the act that issues an unforgeable grant to start a succession, under an unforgeable access manifest a ceremony configured, so "any holder" starts nothing and a person starts one only through such a grant (`records/author-calls.md:610`). It is its own small core by position, a distinct piece at its own seam checked by the others (`:607`), and owed a design as one. The succession it opens onto is unrostered here (`.planning/ROOT-AUDIT.md` R9, R30). Shape test 1. **Waits on** `KC82`, `KC83` | model | primitive | new | 1 | open | `unminted` |
+
+Where these rows resume:
+
+| rows | next stage | blocked by |
+|---|---|---|
+| `KC82` | `element-design` | none |
+| `KC83` | `element-design`, after `KC82` | `KC32` for the person's half |
+| `KC84` | `element-design`, after `KC82` and `KC83` | none beyond them |
+
+**Needed and unrostered.** Named with evidence. This arc writes none of them.
+
+1. **A decision note on the ceremony and its factors**, proposed as
+   `docs/decisions/decision-ceremony.md`: the handling, factors always
+   required, the profile as the only configuration, the canonical profile as
+   the most hardened, and a held capability as a factor of every ceremony
+   (`records/author-calls.md:605`, `:610`, `:611`). The rows above design
+   under it.
+2. **Succession**: who may start one and how a successor is admitted, each set
+   per instance by its profile (`records/author-calls.md:608`, `:609`;
+   `.planning/ROOT-AUDIT.md` R9, R30), unrostered while the
+   ownership-and-trust track is deferred. `KC84` holds the dedication alone.
+3. **The profile's guarantees field** carries the canonical choices as typed
+   guarantees (`records/author-calls.md:608`). The ceremony's ask and the
+   succession pick of `:610` join it.
+4. **The replacement for `docs/decisions/decision-grade-factors.md`**
+   (`enforcement/N30`, `records/author-calls.md:603`). Its "authority as a
+   factor" (`:55`) is a grade factor, and `:611`'s held capability is a
+   ceremony factor. The new decision names both senses so neither is read as
+   the other.
+5. **`.planning/ROOT-AUDIT.md:212`**, R20, names four seams that guard the
+   combine. The factor set `KC83` and the dedication `KC84` are seams it does
+   not name.

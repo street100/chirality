@@ -599,3 +599,12 @@ answered question 1 as K8 (`.planning/KEY-STALL-KEY.md:18`) and question 2 as
 L6 (`.planning/KEY-STALL-LOCK.md:15`). Questions 3 to 17 each hold a register
 row at `records/author-calls.md:581-595`, and each is a decision row on the
 arc's roster. Neither section holds a finding, so neither has a row here.
+
+### KS-61 revisit: the ceremony has parts and no whole, against the rulings at author-calls 605 to 611
+
+- state:    FIXED
+- claim:    The arc holds the ceremony as parts: `KC62` the section and the shred, `KC74` to `KC76` the record, the input and the invoker, `KC31` and `KC32` the factors, `KC42` their pipeline. `KC32` reads as the whole factor set, and `KC75` and `KC76` name the stall alone as the ceremony's caller.
+- measured: RESCOPE. The trigger moved. `records/author-calls.md:611` makes a held capability a ceremony factor for every ceremony, and `:610` runs grants and succession starts through a ceremony and names the dedication its own core. The arc's boundary widened: `KC82` the ceremony as one profile-configured whole, `KC83` the factor set of person factors plus named capabilities, `KC84` the dedication. `KC32` amended to the person's half, `KC75` and `KC76` widened past the stall, each marked ⚑. A decision note on the ceremony and its factors is owed and unwritten.
+- evidence: records/author-calls.md:605, :607-611; docs/arcs/key-custody-arc.md:313, :499-500, :530-585; .planning/ROOT-AUDIT.md:212; docs/decisions/decision-profiles.md:79-82
+- checked:  2026-10-02
+- element:  `key-custody/KC82` (docs/arcs/key-custody-arc.md:551), with `KC83` and `KC84`
