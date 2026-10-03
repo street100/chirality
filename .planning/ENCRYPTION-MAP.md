@@ -213,3 +213,41 @@ the per-item keys at once and shreds the old compartment key. The data is
 re-sealed under fresh per-item keys in the background, high-value first. The
 most sensitive things are shared by dedication alone. Lazy re-sealing is a
 lighter profile's option.
+
+## Two tiers of the one machine (worked with the author, 2026-10-03)
+
+The author, on the keyed round count: *"can i ask if we have a better
+environment to implement and improve farfalle though? id imagine the guarantees
+and structure we give kinda plays right towards it. but we'd play around with
+amount of rounds and tune it. We'd find minimum full secure to use often with +
+big secure to use less often and to reinforce minimum secure. Which plays out
+naturally with peripheral devices and full os so"*.
+
+**Why the environment suits it.** A reduced-round keyed construction falls to
+attacks with three preconditions: much data under one key, attacker-chosen
+structure in the input, and a long-lived key. Each becomes a type here.
+
+| precondition | carrier |
+|---|---|
+| data under one key | a data budget in the key's type; a spent key is gone (the grade thread's per-event counts, queue row GS1) |
+| attacker-chosen input | the secrecy and flow label names which keys see attacker-influenced data; those take smaller budgets |
+| a long-lived key | ratcheting by default, linear keys |
+| a repeated nonce, a key in the wrong role | `crypto-primitives/K30`, `K36` |
+| a confused round count | the round count as a type index (`K2`) |
+
+So a light configuration has to resist only the attacks that fit inside its
+budget, and the budget is enforced.
+
+| tier | runs | does |
+|---|---|---|
+| light, constant | Farfalle-style, few rounds, short-lived budgeted keys | memory sealing, the masked window's keystream, disk blocks, parcels. A peripheral runs this tier alone, on epoch keys the stall hands it |
+| heavy, rare | the full-round sponge | derives every light key at each ratchet step; wraps keys between layers; commitments and long-lived tags; re-seals cold data in the background. The stall runs it |
+
+**What is claimed.** Per configuration: trail-weight bounds, algebraic degree,
+and the data each known attack class needs, with the budget set under it
+(`crypto-primitives/K37`, widened to degree). Each tuned configuration is typed
+by its evidence tier (`records/author-calls.md:616`). No absence of unknown
+attacks is claimed. Proposed: canonical starts at the published 6 rounds with
+budgets, and a configuration goes below it only on evidence computed for it.
+Precedent, from memory, pins owed: the 2018 key recovery on the first Kravatte
+and its repair; fresh re-keying and ISAP; TLS 1.3's data limits and key update.
