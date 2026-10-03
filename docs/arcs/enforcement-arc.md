@@ -44,7 +44,7 @@ Done when all seven hold. Each is checkable, and the state beside it is measured
    ⚑ **Widened 2026-10-01 with [[goals/enforcement]] condition 1**, under
    [[decisions/decision-full-enforcement]]: every class in [[bug-classes]] whose
    `owner` cell names this arc counts too, read on the cascade cells R, C, P, N
-   and G. Inherited verbatim from [[goals/enforcement]]. The row-says-why half carries
+   and G. ⚑ *2026-10-03: and M. An unmutated gate reads GATED, UNPROVEN, per the ruling at `records/author-calls.md:549` and [[goals/enforcement]] condition 1 (`70a780b`).* Inherited verbatim from [[goals/enforcement]]. The row-says-why half carries
    the weight and is the open part. Measured 2026-09-05: `docs/elements/ledger.md`
    holds **66 rows at `design`**, and a `design` row states what an element would
    do rather than why the capability is not at ENFORCED. Filling that half is
