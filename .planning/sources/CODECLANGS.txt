@@ -1,0 +1,24 @@
+## https://api.github.com/repos/videolan/dav1d/languages
+{"Assembly":9267612,"C":2618413,"Meson":54715,"Shell":5443}
+## https://api.github.com/repos/memorysafety/rav1d/languages
+{"Assembly":8353971,"Rust":2176936,"C":2025557,"Meson":171906,"Python":12818,"Shell":7347,"Dockerfile":2219}
+## https://api.github.com/repos/xiph/rav1e/languages
+{"Assembly":7708843,"Rust":2122319,"Python":15057,"Shell":221}
+## https://api.github.com/repos/mirror/x264/languages
+{"C":3675795,"Assembly":1911035,"Python":45639,"Perl":43299,"Makefile":14416,"Shell":4104}
+## https://api.github.com/repos/videolan/x265/languages
+{"Assembly":6639329,"C++":5466880,"C":288316,"CMake":71334,"Batchfile":13662,"Shell":4001}
+## https://api.github.com/repos/AOMediaCodec/SVT-AV1/languages
+{"C":21453365,"C++":1602771,"Assembly":1007481,"Python":197381,"CMake":103860,"Shell":48233,"Batchfile":5582,"Dockerfile":497}
+## https://api.github.com/repos/fraunhoferhhi/vvenc/languages
+{"C++":6709938,"C":124964,"CMake":80504,"Makefile":11186}
+## https://api.github.com/repos/fraunhoferhhi/vvdec/languages
+{"C++":4120113,"CMake":73755,"C":68545,"Makefile":11325,"JavaScript":7922,"Dockerfile":3805,"Python":2694,"HTML":1064}
+## https://api.github.com/repos/libjxl/libjxl/languages
+{"C++":5233888,"C":234057,"Python":151776,"CMake":109883,"Shell":105556,"Starlark":26292,"JavaScript":17434,"Objective-C":12629,"HTML":11360,"Java":10729,"TypeScript":3668,"MATLAB":1037,"Dockerfile":1036,"Nix":861}
+## https://api.github.com/repos/libjxl/jxl-rs/languages
+{"Rust":2651535,"Python":62478,"Shell":4302,"Nix":3770,"HTML":3361,"Dockerfile":342}
+## https://api.github.com/repos/xiph/opus/languages
+{"C":4553516,"JupyterNotebook":2079067,"Python":1251734,"Assembly":111162,"CMake":54453,"M4":48202,"Meson":37740,"Shell":32406,"Makefile":26332,"Perl":10762,"C++":6798,"Batchfile":613}
+## https://api.github.com/repos/FFmpeg/FFmpeg/languages
+{"C":70791032,"Assembly":6610354,"Makefile":1189377,"GLSL":351962,"C++":233836,"Objective-C":117952,"Cuda":102564,"Shell":78533,"Perl":38255,"JavaScript":34675,"Python":11523,"CSS":10294,"HTML":8500,"Metal":7961,"Awk":1912,"Ruby":1462,"Verilog":638,"Roff":33}

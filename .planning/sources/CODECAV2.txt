@@ -1,0 +1,527 @@
+                                            VIDEO QUALITY EVALUATION METHODOLOGY AND RESULT OF AV2 COMPRESSION
+                                                                       PERFORMANCE
+
+                                                                 Zhijun Lei† , Vibhoothi Vibhoothi∥ , Dzung Hoang§ , Yixin Du§ , Ramzi Khsib¶
+                                                                                     †
+                                                                             Meta, USA, § Apple, USA, ¶ Amazon, USA
+                                                ∥
+                                                    Sigmedia Group, Dept. of Electronic and Electrical Engineering, Trinity College Dublin, Ireland
+                                                           †
+                                                               ryanlei@meta.com, ∥ vibhoothi@tcd.ie, § {dzung hoang,yixin du}@apple.com, ¶ khsramzi@elemental.com
+arXiv:2605.15800v1 [eess.IV] 15 May 2026
+
+
+
+
+                                                                    ABSTRACT                                       to mobile and embedded platforms. Furthermore, AV2 con-
+                                           The Alliance for Open Media (AOMedia) has developed the                 tinues the tradition of open-source reference implementations
+                                           AV2 video coding standard to supersede AV1, aiming for sub-             of AOMedia, fostering broad industry adoption and innova-
+                                           stantial compression efficiency gains across diverse media ap-          tion.
+                                           plications. This paper details the quality and performance                  The development of the AV2 video coding standard re-
+                                           evaluation methodology defined in the AV2 Common Test                   quires a rigorous, transparent, and reproducible framework
+                                           Conditions (CTC), which introduces new evaluation methods               for evaluating new coding tools and overall codec perfor-
+                                           and content, including convex-hull-based adaptive streaming             mance. To address this need, the AOM Testing Sub-Group
+                                           (AS) configuration, user-generated content (UGC), and ex-               established the AV2 CTC [2], a standardized set of guide-
+                                           tended chroma formats. We present the coding gains of the               lines, datasets, and methodologies that serve as the official
+                                           AV2 (v13.0) against the AV1 baseline. Experimental results              benchmark for all technical proposals and progress assess-
+                                           show that AV2 achieves significant Bjøntegaard-Delta Rate               ments. By mandating that all contributors use the same test
+                                           (BD-rate) reductions of 29.81% and 33.79% for PSNR-YUV                  conditions, the CTC ensures that results are directly com-
+                                           and VMAF, respectively, under random access configuration,              parable, fair, and objective. This uniformity is essential for
+                                           validating the efficiency of AV2 for next-generation stream-            accurately tracking improvements in compression efficiency,
+                                           ing applications.                                                       video quality, and computational complexity as new tools are
+                                                                                                                   proposed and integrated into the reference implementation.
+                                              Index Terms— AV2, AV1, Quality Evaluation, Video
+                                                                                                                   By ensuring result reproducibility, the CTC facilitates objec-
+                                           Codec, Compression, Alliance for Open Media.
+                                                                                                                   tive, data-driven decision-making regarding the adoption of
+                                                                                                                   coding tools for the AV2 coding standard.
+                                                                  1. INTRODUCTION                                      This paper provides a high-level overview of the AV2
+                                                                                                                   CTC design and the latest AV2 performance test results. This
+                                           To address the increasing demand for efficient video storage
+                                                                                                                   paper is organised as follows. Background on AV2 testing
+                                           and transmission, the Alliance for Open Media (AOMedia)
+                                                                                                                   condition is presented in Section 2, an overview of quality
+                                           is developing AV2, the next-generation video coding stan-
+                                                                                                                   and performance evaluation methodology in the AV2 CTC is
+                                           dard succeeding AV1 [1]. AV2 aims to deliver a substantial
+                                                                                                                   presented in Section 3, and the latest test results are detailed
+                                           reduction in bitrate compared to AV1 for equivalent visual
+                                                                                                                   in Section 4. Finally, the conclusion is given in Section 5.
+                                           quality. This efficiency gain is essential for reducing storage
+                                           and distribution costs, improving video quality in bandwidth-
+                                           constrained environments, and supporting demanding appli-                                   2. BACKGROUND
+                                           cations such as UHD-2 (8K) streaming, virtual reality (VR),
+                                           and augmented reality (AR).                                             Developing a standardized performance evaluation is the fun-
+                                               AV2 is being developed with a strong emphasis on prac-              damental part of video coding standard development. It al-
+                                           tical deployment. The standard sets clear targets for com-              lows for the rigorous assessment of coding tools, ensuring
+                                           putational complexity, aiming for no more than a five times             that compression gains justify the associated computational
+                                           increase in encoder complexity and a two times increase in              complexity. Historically, groups such as MPEG and VCEG,
+                                           decoder complexity relative to AV1 with production-ready                and Joint Video Experts Team JVET have established CTCs
+                                           implementations. This balance ensures that AV2 can be de-               [3, 4, 5] primarily focused on broadcast and storage applica-
+                                           ployed across a wide range of devices, from high-end servers            tions. However, the AOMedia operates with a distinct focus
+                                               Thanks to AOMedia Codec Working Group (CWG) participants, Testing   on the open web and streaming video, necessitating a unique
+                                           Sub-Group participants, and AOMedia Members.                            testing philosophy for the AV2 development cycle.
+    Unlike traditional CTCs, which often rely on a limited set        By using a wide range of test sequences and scenarios,
+of four quantization parameters (QPs), the AV2 CTC man-           the CTC helps to ensure that new coding tools perform well
+dates the use of six QP points for mandatory test classes. This   with a wide variety of content rather than just a narrow sam-
+expanded range mitigates interpolation errors when construct-     pling of videos. All videos in each class have the same colour
+ing rate-distortion (RD) curves and allows for finer grained      subsampling (except Class ECF), and are encoded with the
+analysis across low, medium, and high bitrate ranges using        same number of frames. In addition, all test videos are pub-
+piecewise cubic Hermite interpolation.                            licly available1 to allow reproducibility of results. The test
+    Furthermore, AV2 CTC [2] introduces distinct features         sequences include:
+which are novel in the CTC testing. Firstly, the CTC includes
+UGC [6] that is comprised of content with varying quality            1. Class A: natural content, 270p to 2160p, 8/10 bit, 4:2:0;
+and pre-existing compression artefacts. Doing so recognizes          2. Class B: synthetic content for gaming, animation, and
+the dominance of social media platforms (e.g, YouTube, Face-            screen sharing, 1080p, 8/10 bit, 4:2:0;
+book, TikTok). Secondly, CTC introduces adaptive-streaming
+(AS) coding configuration to simulate real-world video-on-           3. Class E: user-generated content (UGC) up to 4K, 8-bit,
+demand (VoD) pipelines. The CTC defines a convex-hull-                  4:2:0;
+based evaluation method [7, 8] where sequences are encoded
+across multiple resolutions, and quality metrics are calculated      4. Class F: still image up to 8K, 8 bit, 4:2:0;
+against the original source after upsampling. Lastly, the CTC
+                                                                     5. Class G: HDR in BT.2100 colour space with PQ trans-
+includes an evaluation for dynamic resolution changes within
+                                                                        fer function, 2160p, 10bit, 4:2:0;
+a sequence (resize mode), allowing the codec to switch res-
+olutions at frame boundaries without IDR frames, a critical          6. Class ECF: extended chroma format up to 4K, 8/10
+feature for bandwidth adaptation.                                       bit with total of six sub-classes, 4:2:2 and 4:4:4 with
+    While PSNR remains a standard metric in testing, the AV2            SDR and HDR-BT.2100-PQ, and separate sub-classes
+CTC emphasizes perceptual quality through the mandatory                 for RGB, YCoCg-RE.
+reporting of PSNR-HVS [9], weighted PSNR (YUV) where
+we apply different weights per plane (4:2:0: 7/8, 1/16, 1/16;
+                                                                  3.2. Encoding Configuration
+4:2:2: 4/5,1/10,1/10, 4:4:4: 2/3, 1/6, and 1/6), SSIM, MS-
+SSIM [10], CIEDE2000 [11], video multi-method assessment          Since the main goal of the CTC design is to evaluate norma-
+fusion (VMAF) [12], banding in flat gradients using contrast      tive coding tools, encoding algorithms such as two-pass or
+aware multiscale banding index (CAMBI) [13]. The metrics          look-ahead encoding, content-adaptive QP modulation, and
+are implemented inside libvmaf tool (vmaf v3.1.0) [14].           pre-filtering are considered non-normative algorithms and are
+                                                                  not enabled in the CTC. In AV2 CTC, the following four ma-
+                                                                  jor test configurations are defined.
+ 3. QUALITY AND PERFORMANCE EVALUATION
+         METHODOLOGY IN AV2 CTC                                      1. All Intra (AI) evaluates intra coding methods. This
+                                                                        configuration uses the first 15 frames of the video se-
+The AV2 CTC defines the specific video sequences, the en-               quences for all classes except Class ECF and the still
+coding and decoding configurations, the quality and complex-            image Class F. Class ECF uses the first 5 frames.
+ity metrics, and the procedures for conducting coding gain
+evaluations. It ensures a fair comparison can be made be-            2. Random Access (RA) evaluates video on-demand
+tween different proposed coding tools and the existing base-            streaming, one-to-many live streaming, and storage
+line. It also helps to evaluate the trade-off between compres-          use-case, which allows the use of frame reordering. In
+sion gain and complexity, ensuring the codec remains imple-             total, 130 frames (two closed GOPs) are used, except
+mentable.                                                               for class ECF (66 frames).
+
+                                                                     3. Low Delay (LD) targets real-time communications and
+3.1. Selection of Test Video Sequences                                  videoconferencing use cases, where the codec does not
+At the beginning of the AV2 development cycle, a diverse set            use frame reordering. Only one key frame (frame 0) is
+of source videos and images were selected as the dataset for            used. In total, 130 frames are coded except class ECF
+coding tool evaluation. It covers various resolutions (from             (33 frames).
+270p up to 4K/UHD), content types (natural videos, synthetic
+                                                                     4. Adaptive Streaming (AS) is introduced in Section 2.
+content, and user-generated videos) and formats (SDR with
+                                                                        This evaluates the adaptive bitrate streaming (ABR) use
+BT.709-BT.1886, HDR with BT.2100 with PQ EOTF, and
+                                                                        case, which involves generating encodings for multiple
+extended chroma formats like 4:2:2 and 4:4:4), which are
+grouped into multiple classes.                                      1 https://media.xiph.org/video/aomctc/test_set
+      resolution to construct a convex hull for rate-distortion              100                                       100
+      analysis. For example, with Class A1 (3840 × 2160p),                    80                                        80
+      five downsampled resolutions are used: 2560×1440p,
+                                                                              60                                        60
+
+
+
+
+                                                                      VMAF
+
+
+
+
+                                                                                                                VMAF
+      1920×1080p, 1280×720p, 960×540p, and 640×360p.
+                                                                              40                                        40
+      Each resolution is encoded using the random access
+      configuration. The decoded lower-resolution sequences                   20                                        20             Measured Points
+                                                                               0                 3840x2160               0             Interpolated Points
+      are subsequently upsampled to the source resolution to
+      compute quality metrics. The methodology for resam-                          0   5 10 15           20                  0   5 10 15                20
+                                                                                        Bitrate (Mbps)                            Bitrate (Mbps)
+      pling and constructing the Pareto-frontier (convex hull)
+      across resolutions is detailed in Section 3.3.                                     (a)                                       (b)
+     To ensure high parallelism during development, the CTC                  100                                       100
+mandates specific frame tiling configurations (e.g., 4 tiles for              80                                        80
+4K RA) and threading models for different classes. A full ver-                60                 960x540                60
+
+
+
+
+                                                                      VMAF
+
+
+
+
+                                                                                                                VMAF
+                                                                                                 640x360
+ification test is defined and conducted with all classes in single            40                 3840x2160              40             Test 3840x2160
+tile mode after each release by the AOM Testing Sub-Group                                        2560x1440                             Test Convex Hull
+                                                                              20                 1920x1080              20             Anchor 3840x2160
+as an official report of the coding gain improvement, while                    0                 1280x720                0             Anchor Convex Hull
+the development cycle uses a mandatory subset of videos.                           0   5 10 15           20                  0   5 10 15                20
+                                                                                        Bitrate (Mbps)                            Bitrate (Mbps)
+3.3. Construction of Convex-Hull for Adaptive Streaming                                  (c)                                       (d)
+The AS configuration requires precise resolution conversion          Fig. 1. Step-by-step construction of the convex hull for adap-
+to compute the Bjøntegaard-Delta Rate (BD-rate) against the          tive streaming evaluation. The process moves from (a) rate-
+original source [15, 16]. Resampling is performed using a            distortion points (VMAF vs. bitrate) for the 3840 × 2160
+Lanczos filter (α = 5) with 14-bit integer precision, utilizing      resolution. (b) log-uniform interpolation between measured
+centered phase alignment and boundary padding via sample             points, to (c) multi-resolution aggregation, resulting in (d) the
+replication. Chroma sample positioning is content-dependent:         final Pareto-frontier comparison between anchor and test con-
+Type 0 (vertical) for BT.709/non-HDR, Type 2 (co-located             figurations.
+with luma (0, 0)) for HDR, and center-siting (“JPEG”) for
+still images. These filtering operations are implemented in
+                                                                     where A = 0.92 ( 23                1
+                                                                                       25 ), B = 0.04 ( 25 ), which is periodically up-
+HDRTools [17].
+                                                                     dated in the CTC evaluation based on luma and chroma RD
+     To ensure sufficient data density for convex hull construc-
+                                                                     cost balance. In the CTC, BD-rate is also computed for differ-
+tion, the six QP points per resolution are interpolated via bi-
+                                                                     ent quality ranges such as low quality (QP1–QP4), medium
+linear interpolation. Seven intermediate points are generated
+                                                                     quality (QP2–QP5), and high quality (QP3–QP6). For the
+between adjacent QPs, spaced uniformly in the log-bitrate do-
+                                                                     metrics which exhibit non-monotonic behaviour for the flat
+main. The final convex hull is constructed from the union
+                                                                     (saturated) region of the RD curve for metrics like VMAF,
+of measured and interpolated (rate, quality) points across all
+                                                                     those values are excluded. Please refer to [2] for more details.
+tested resolutions. Figure 1 shows this using the reference
+implementation, convex-hull framework [18].                              To evaluate the coding gain achieved with each release
+                                                                     of the AVM code base [20], a separate release anchor,
+                                                                     research-alt-v1-anchor r4.0, is used as the base-
+3.4. Coding Gain Evaluation
+                                                                     line for calculating coding gain. This anchor is based on a
+Coding gain is calculated using the Bjøntegaard rate (BD-            code branch of the libaom AV1 reference encoder [21], with
+rate). This allows the measurement of the bitrate reduction          additional changes in the scaler quantization design to make
+offered by a codec or codec feature, while maintaining the           sure encoding bitrate can reach a much lower range.
+same quality as measured by a given objective quality. The               All simulations use the .obu (Open-Bitstream Unit, analo-
+rate change is computed as the average percent difference in         gous to Network Abstraction Layer, NAL Units in HEVC/VVC)
+rate over a range of qualities. A piecewise cubic Hermite in-        format as a raw bitstream output. Encoding bitrate is calcu-
+terpolating polynomial (PCHIP [19]), which is constrained to         lated:
+be monotonic, is used to fit the RD points. Results are re-                                                                      fps
+                                                                                                         FileSize × 8 × fps num
+ported for standard PSNR (Y, U, V) and perceptual metrics.                             Bitratekbps =                               denom
+                                                                                                                                           ,                 (2)
+    In AV2 CTC, weighted BD-rate is also used, which is de-                                                  FrameNum × 1000
+fined as:
+                                                                     where fps num and fps denom are the numerator and denom-
+    BD-rateweighted = A × BD-rateY + B × BD-rateCb                   inator of frame-rate (e.g, 60000/1001 for 59.94 fps). Six dec-
+                                                              (1)
+                    + B × BD-rateCr ,                                imal points are used to match the precision of quality metrics.
+                                                                                           0   v2
+     Table 1. QP for different encoding configurations                                                                                      Configuration
+                                                                                                           v3                                           AI
+ Configuration                    QP Values                                                5                    v4                                      AS
+                                                                                                                                                        LD
+                                                                                                                     v5
+                                                                                                                          v6                            RA
+ Still Image                      60, 85, 110, 135, 160, 185                              10                                           v8               Still
+                                                                                                                                v7
+ All Intra (AI)                   85, 110, 135, 160, 185, 210
+
+
+
+
+                                                                       BD-Rate (VMAF) %
+                                                                                                                v4                                v10 v12
+ Random Access (RA)               110, 135, 160, 185, 210, 235                            15               v3                                v9      v11 v13
+ Low Delay (LD)                   110, 135, 160, 185, 210, 235                                                       v5   v6
+ Adaptive Streaming (AS)          110, 135, 160, 185, 210, 235                            20                                           v8
+                                                                                                                                v7
+                                                                                          25                    v4                                v10
+    Table 1 specifies the QP2 values used for the AV2 CTC                                                                                    v9           v12
+                                                                                                                     v5                                 v11 v13
+encoding configurations, which are explicitly applied for each                            30                              v6    v7 v8
+frame type without considering the characteristics of the input
+                                                                                                                                             v9
+video. For the all intra and still image configurations, a lower                          35                                                            v12
+                                                                                                                                                  v10 v11 v13
+set of QP values is used, which matches the production sce-
+
+
+
+
+                                                                                           1
+
+                                                                                                             2
+
+
+                                                                                                        g2 3
+                                                                                                      Jan 023
+                                                                                                        y 4
+                                                                                                        p2 4
+                                                                                                      Jan 024
+                                                                                                     Aun 20 5
+                                                                                                     De 20225
+                                                                                                        c2 5
+                                                                                                             5
+nario that higher encoding quality is needed for still images
+
+
+
+
+                                                                                          02
+
+                                                                                                    02
+
+
+                                                                                                     Au 202
+
+                                                                                                     Ma 202
+                                                                                                     Se 202
+
+                                                                                                      Ju 202
+
+
+                                                                                                          02
+                                                                                      g2
+
+                                                                                                y2
+and intra frames in a video sequence.
+
+
+
+
+                                                                                                        r
+
+
+
+
+                                                                                                        g
+                                                                                                     Ap
+                                                                                               Ma
+                                                                              Au
+                                                                                                                 Release Time
+       4. AV2 PERFORMANCE TEST RESULTS
+                                                                   Fig. 2. Progress of AV2 Encoder development (2021 to 2025)
+Over the AV2 development cycle, periodic tests were con-           measured using BD-rate of VMAF (lower is better) for differ-
+ducted across all video classes to gauge compression progress.     ent coding configurations (each line) of AV2 vs AV1 (from v1
+To ensure maximum coding gain, a single-tile configuration         to v13 research anchors, circle dots).
+is used for the AV2 v13.0 release evaluation for all classes
+except Class ECF, where AV2 CTC with parallel tiles is used.
+    Table 2 summarises the BD-rate savings against the                                         v2                                       AOM-CTC Class
+                                                                                                                                     A1 - 2160p
+research-alt-v1-anchor r4.0 baseline for differ-                                           0                                         A2 - 1080p
+                                                                                                                                     A3 - 720p
+ent objective metrics. In the AI configuration, AV2 achieves                                                                         A4 - 360p
+                                                                                           5                                         A5 - 270p
+a bitrate reduction of 22.32% for PSNR-YUV and 23.58%                                                                                B1 - 1080p Synthetic
+                                                                                          10             v3                          B2 - 1080p ScreenContent
+for VMAF on the overall 4:2:0 dataset. Notably, coding gains                                                                         E - UGC
+                                                                       BD-Rate (VMAF) %
+
+
+
+
+are higher for screen content (Class B2), reaching 42.62%                                 15                                         G1 - 2160p HDR
+                                                                                                                v4                   G2 - 1080p HDR
+in PSNR-YUV, indicating efficient handling of synthetic                                                              v5
+                                                                                          20                              v6
+content. The random access configuration has the high-                                                                         v7 v8
+est efficiency gain with an overall reduction of 29.81% in                                25                                                v9
+                                                                                                                                                  v10v11 v13
+PSNR-YUV and 33.79% in VMAF. Similar to the all intra                                     30                                                           v12
+results, screen content in RA mode yields substantial gains
+                                                                                          35
+(≈40%), while HDR sequences yield a 31.99% reduction.
+On analysing for latency-sensitive applications, the LD con-                              40
+figuration maintains competitive performance, achieving a                                 45
+26.05% bitrate saving in PSNR-YUV and 27.28% in VMAF.
+                                                                                           1
+
+                                                                                                       2
+
+                                                                                                            Au 2023
+                                                                                                             Jan 023
+                                                                                                            Ma 2024
+                                                                                                               p2 4
+                                                                                                             Jan 024
+                                                                                                             Ju 025
+                                                                                                            De 2025
+                                                                                                               c2 5
+                                                                                                                      5
+                                                                                   02
+
+                                                                                                    02
+
+
+
+
+                                                                                                            Se 202
+
+
+
+                                                                                                               g 2
+                                                                                                                   02
+                                                                                                            Aun 20
+
+
+
+
+Screen content remains a standout performer in this mode, ex-
+                                                                                 g2
+
+                                                                                                    y2
+
+
+
+                                                                                                               g2
+
+
+
+
+                                                                                                                 2
+                                                                                                               r
+
+
+
+                                                                                                               y
+                                                                                                            Ap
+                                                                                               Ma
+                                                                               Au
+
+
+
+
+ceeding 44% reduction, which is critical for real-time screen                                                    Release Time
+sharing scenarios. While for the AS configuration, where a
+convex hull is constructed across multiple resolutions, AV2
+                                                                   Fig. 3. Progress of AV2 Encoder development (2021 to 2025)
+delivers a 31.34% gain in PSNR-YUV and 35.77% in VMAF.
+                                                                   measured using BD-rate of VMAF (lower is better) for differ-
+Furthermore, still image (Class F) coding also benefits from
+                                                                   ent AV2 CTC classes (each line) of AV2 vs AV1 (from v1 to
+inter-coding improvements of AV2, resulting in a 15.12%
+                                                                   v13 research anchors, circle dots) in RA Configuration.
+bitrate reduction when measured with VMAF.
+    Evaluation of AV2 with extended chroma format (ECF)
+tests indicates consistent gains for 4:2:2 and 4:4:4 content,
+with overall PSNR-YUV savings of 25.40%, 32.08%, and               gains generally exceed those of the luma plane, contributing
+28.75% for AI, RA, and LD modes, respectively. A consis-           to higher PSNR-YUV scores relative to PSNR-Y. Addition-
+tent trend across all configurations is that chroma component      ally, the superior compression of screen content suggests that
+                                                                   new tools of AV2 are highly effective for computer-generated
+  2 QP is mapped to the qindex syntax element of AV1 and AV2.      graphics and sharp edge preservation.
+Table 2. BD-rate gains for different coding configurations against different objective metrics with CTC and AV2 v13.0. Bold
+indicates overall performance for different coding configurations.
+        Coding Config.    Summary            PSNR-Y     PSNR-YUV        SSIM      MS-SSIM      VMAF       CIEDE2000
+                          Class A+B1         17.82%        19.75%      18.59%      16.87%      21.26%       25.78%
+                          Class B2 (SCC)     40.87%        42.62%      45.70%      42.16%      40.89%       50.89%
+                          Class G (HDR)      20.17%        24.14%      22.10%      18.61%      22.31%       34.57%
+                          Class E (UGC)      16.65%        18.49%      16.28%      15.53%      22.70%       21.07%
+              All         ECF YCgCo          18.08%        24.20%      20.40%      18.98%      17.07%       35.89%
+             Intra        ECF SCC            37.06%        38.39%      43.03%      36.65%      37.98%       41.24%
+                          ECF 4:4:4          19.52%        22.63%      20.41%      18.75%      21.41%       25.55%
+                          ECF 4:2:2          18.65%        21.05%      20.18%      17.87%      20.90%       23.46%
+                          ECF Overall        22.92%       25.40%      25.12%       22.23%      24.74%       28.12%
+                          4:2:0 Overall      20.18%       22.32%      21.29%       19.35%      23.58%       28.50%
+                          Class A+B1         27.32%        28.82%      27.20%      26.39%      32.95%       33.03%
+                          Class B2 (SCC)     39.42%        40.63%      42.05%      41.05%      43.04%       47.05%
+                          Class G (HDR)      29.28%        31.99%      29.53%      27.82%      37.08%       39.18%
+                          Class E (UGC)      23.73%        25.63%      23.06%      22.49%      29.30%       28.59%
+           Random         ECF YCgCo          28.65%        32.18%      28.85%      27.52%      28.64%       40.18%
+           Access         ECF SCC            36.71%        37.77%      39.58%      37.21%      40.40%       40.50%
+                          ECF 444            28.72%        30.83%      27.92%      26.90%      32.38%       32.65%
+                          ECF 422            28.32%        30.23%      27.94%      27.58%      34.68%       32.86%
+                          ECF Overall        30.27%       32.08%      30.40%       29.34%      34.92%       34.39%
+                          4:2:0 Overall      28.13%       29.81%      28.22%       27.32%      33.79%       34.38%
+                          Class A+ B1        21.25%        22.98%      21.35%      20.12%      23.89%       27.99%
+                          Class B2 (SCC)     41.04%        42.07%      42.66%      41.85%      44.97%       46.94%
+                          ECF YCgCo          22.78%        26.79%      24.40%      23.25%      26.15%       30.45%
+            Low
+                          ECF SCC            35.93%        37.09%      38.79%      35.65%      38.24%       40.03%
+            Delay
+                          ECF 444            24.67%        26.77%      24.73%      23.47%      26.34%       28.21%
+                          ECF 422            22.13%        23.69%      21.25%      21.27%      24.96%       27.05%
+                          ECF Overall        27.11%       28.75%      25.45%       27.67%      24.36%       29.35%
+                          4:2:0 Overall      24.43%       26.05%      24.78%       23.61%      27.28%       31.03%
+          Adaptive
+                          4:2:0 Overall      30.25%       31.34%      30.59%       28.11%      35.77%       34.74%
+          Streaming
+          Still Image     Class F            12.07%       13.81%      12.48%       12.51%      15.12%       16.84%
+
+
+4.1. Coding Gain Progress overall past releases                                      5. CONCLUSION
+
+Throughout AV2 development, periodic tests monitored com-        This paper presents the AV2 CTC, the methodology estab-
+pression efficiency after each AVM release. Figures 2 and 3      lished to evaluate the AV2 video coding standard. With stan-
+track VMAF BD-rate savings across configurations and Test        dardized set of test sequences, encoding configurations, and
+Classes from 2021 to 2025. Coding gains improved steadily,       objective quality metrics, the AV2 CTC ensures fair, transpar-
+with RA and AS configurations showing the largest bitrate        ent, and reproducible comparisons of coding tool proposals
+reductions. AV2 achieved over 40% VMAF BD-rate savings           and codec releases throughout the development cycle. Ex-
+for 2160p HDR, and ≈30% for UGC. Notably, the rate of im-        perimental results show that AV2 achieves a bitrate reduc-
+provement plateaus post-2025, reflecting the increasing chal-    tion of 33.79% and 35.77% in VMAF for random access and
+lenge of achieving additional efficiency gains as the standard   adaptive streaming configurations, respectively, over the AV1
+matures. On average, AV2-CTC encoding and decoding take          baseline. Notably, screen content coding achieved ≈40% sav-
+33× and 3.86× longer than AV1 anchor, varying by reso-           ings. Although the current decoding complexity is 2.5× to
+lution. While optimizations continue, faster presets already     4×, active optimizations is ongoing to deliver a production
+achieve 10× faster encoding speed with ≤2% coding loss.          ready software decoder [22].
+                   6. REFERENCES                               [10] Z. Wang, E.P. Simoncelli, and A.C. Bovik, “Multiscale
+                                                                    structural similarity for image quality assessment,” in
+[1] Jingning Han, Bohan Li, Debargha Mukherjee, Ching-              37th Asilomar Conference on Signals, Systems Comput-
+    Han Chiang, Adrian Grange, Cheng Chen, Hui Su,                  ers, 2003, 2003, vol. 2, pp. 1398–1402 Vol.2.
+    Sarah Parker, Sai Deng, Urvang Joshi, Yue Chen,
+    Yunqing Wang, Paul Wilkins, Yaowu Xu, and James            [11] Yang Yang, Jun Ming, and Nenghai Yu, “Color image
+    Bankoski, “A technical overview of av1,” Proceedings            quality assessment based on ciede2000,” Advances in
+    of the IEEE, vol. 109, no. 9, pp. 1435–1462, 2021.              Multimedia, vol. 2012, no. 1, pp. 273723, 2012.
+
+[2] Xin Zhao, Zhijun (Ryan) Lei, Andrey Norkin,                [12] Joe Yuchieh Lin, Tsung-Jung Liu, Eddy Chi-Hao Wu,
+    Thomas Daede, Alexis Tourapis, Vibhoothi Vib-                   and C.-C Jay Kuo, “A fusion-based video quality as-
+    hoothi, Van Luong Pham, Dzung Hoang, Aki Ku-                    sessment (FVQA) index,” in Signal and Information
+    usela, and Mohammed Golam Sarwer, “AOM Com-                     Processing Association Annual Summit and Conference
+    mon Test Conditions v8.0,” Alliance for Open Me-                (APSIPA), 2014.
+    dia, Codec Working Group Output Document, vol.
+                                                               [13] Pulkit Tandon, Mariana Afonso, Joel Sole, and Lukáš
+    CWG/F384o, 2025,      https://aomedia.org/
+                                                                    Krasula, “Cambi: Contrast-aware multiscale banding
+    docs/CWG-F384o_AV2_CTC_v8.pdf.
+                                                                    index,” in 2021 Picture Coding Symposium (PCS),
+[3] F Bossen, “Common test conditions and software ref-             2021, pp. 1–5.
+    erence configuration,” JCT-VC of ITU-T SG16 WP3            [14] Netflix, “VMAF - Video Multi-Method Assessment Fu-
+    and ISO/IEC JTC1/SC29/WG11 12th Meeting: Doc:                   sion,” 2016, https://github.com/Netflix/vmaf.
+    JCTVC-L1100, Jan 2013.
+                                                               [15] G Bjontegaard, “Calculation of average PSNR differ-
+[4] F. Bossen, J. Boyce, X. Li, V. Seregin, and K. Sühring,        ences between RD curves; VCEG-M33,” in ITU-T
+    “JVET common test conditions and evaluation proce-              SG16/Q6, 2001.
+    dures for SDR video,” Joint Video Experts Team (JVET)
+    of ITU-T SG 16 WP 3 and ISO/IEC JTC 1/SC 29, JVET-         [16] A. M. Tourapis, D. Singer, Y. Su, and K. Mam-
+    T2010, 2020.                                                    mou, “BDRate/BD-PSNR Excel extensions,” in ITU-T
+                                                                    SG16/Q6. 2017, Joint Video Exploration Team (JVET)
+[5] A Segall et al., “JVET common test conditions and               of ITU-T and ISO/IEC JTC 1/SC 29/WG 11.
+    evaluation procedures for HDR/ WCG video,” Joint
+    Video Experts Team (JVET) of ITU-T SG 16 WP 3 and          [17] ITU-T and ISO/IEC,       “HDRTools pacakge [On-
+    ISO/IEC JTC 1/SC 29, JVET-T2011, 2020.                          line],” 2015, Available: https://gitlab.com/
+                                                                    standards/HDRTools.
+[6] Yilin Wang, Sasi Inguva, and Balu Adsumilli, “YouTube
+    UGC Dataset for Video Compression Research,” in            [18] Alliance for Open Media, “ConvexHull Frame-
+    2019 IEEE 21st International Workshop on Multimedia             work: AV2 Codec Library,” 2026,     https:
+    Signal Processing (MMSP), 2019, pp. 1–5.                        //gitlab.com/AOMediaCodec/avm/-/tree/
+                                                                    main/tools/convexhull_framework.
+[7] I. Katsavounidis and L. Guo, “Video codec comparison
+    using the dynamic optimizer framework,” in Applica-        [19] Fred N. F. and Ralph E. C., “Monotone Piecewise Cubic
+    tions of Digital Image Processing XLI. SPIE, 2018, vol.         Interpolation,” SIAM Journal on Numerical Analysis,
+    10752.                                                          vol. 17, 1980.
+
+[8] Ahmed Telili, Wassim Hamidouche, Hadi Amirpour,            [20] Alliance for Open Media, “AV2 Codec Library,” 2026,
+    Sid Ahmed Fezza, Christian Timmerer, and Luce Morin,            https://gitlab.com/AOMediaCodec/avm.
+    “Convex hull prediction methods for bitrate ladder con-
+                                                               [21] Alliance for Open Media, “AV1 Codec Library,” 2018,
+    struction: Design, evaluation, and comparison,” ACM
+                                                                    https://aomedia.googlesource.com/aom.
+    Trans. Multimedia Comput. Commun. Appl., vol. 21, no.
+    7, 2025.                                                   [22] VideoLAN, “dav2d: very-fast AV2 cross-platform de-
+                                                                    coder,” 2026, https://code.videolan.org/
+[9] Karen Egiazarian, Jaakko Astola, Nikolay Pono-
+                                                                    videolan/dav2d.
+    marenko, Vladimir Lukin, Federica Battisti, and Marco
+    Carli, “New full-reference quality metrics based on
+    hvs,” in Proceedings of the second international work-
+    shop on video processing and quality metrics, 2006,
+    vol. 4, p. 4.
+

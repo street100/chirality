@@ -1,0 +1,1043 @@
+                                                                  Towards Practical Real-Time Neural Video Compression
+
+                                               Zhaoyang Jia1 * Bin Li2 Jiahao Li2 Wenxuan Xie2 Linfeng Qi1∗ Houqiang Li1 Yan Lu2
+                                                       1
+                                                         University of Science and Technology of China 2 Microsoft Research Asia
+                                                                            {jzy ustc, qlf324}@mail.ustc.edu.cn, lihq@ustc.edu.cn
+                                                                                {libin, li.jiahao, wenxie, yanlu}@microsoft.com
+arXiv:2502.20762v2 [eess.IV] 18 Mar 2025
+
+
+
+
+                                                                         Abstract                                                Video
+                                                                                                                                              BD-Rate      1080p Coding Speed / FPS ↑
+                                                                                                                                                                                            Cross     Rate
+                                                                                                                                            against x265                                    Device
+                                                                                                                                Codecs                                                               Control
+                                                                                                                                             on UVG ↓        Device          Enc.    Dec.
+                                              We introduce a practical real-time neural video codec
+                                           (NVC) designed to deliver high compression ratio, low la-                          Traditional Codecs
+                                           tency and broad versatility. In practice, the coding speed                        NVEnc-HEVC        -7.9%         RTX 4090        418     502
+                                           of NVCs depends on 1) computational costs, and 2) non-
+                                                                                                                                                             AMD EPYC
+                                           computational operational costs, such as memory I/O and                             VTM-17.0        -62.0%      7V13 Processor    0.01    23.6
+                                           the number of function calls. While most efficient NVCs
+                                                                                                                                                             AMD EPYC
+                                           prioritize reducing computational cost, we identify opera-                          ECM-11.0        -69.4%      7V13 Processor   0.002    3.4
+                                           tional cost as the primary bottleneck to achieving higher
+                                                                                                                              Neural Codecs
+                                           coding speed. Leveraging this insight, we introduce a set
+                                                                                                                                                            Snapdragon
+                                           of efficiency-driven design improvements focused on mini-                          MobileNVC        50.8%          8 Gen 2
+                                                                                                                                                                              3      38.9
+                                           mizing operational costs. Specifically, we employ implicit
+                                           temporal modeling to eliminate complex explicit motion mod-                          ELF-VC         -26.1%         Titan V        10      18
+                                           ules, and use single low-resolution latent representations
+                                           rather than progressive downsampling. These innovations                                C3           -29.0%          A100         0.0004   15.6
+                                           significantly accelerate NVC without sacrificing compression
+                                           quality. Additionally, we implement model integerization for                        DHVC-2.0        -56.9%        RTX 3090        4.3     7.1
+                                           consistent cross-device coding and a module-bank-based
+                                           rate control scheme to improve practical adaptability. Exper-                       DCVC-FM         -69.8%          A100          5.0     5.9
+                                           iments show our proposed DCVC-RT achieves an impressive
+                                           average encoding/decoding speed at 125.2/112.8 fps (frames                                                       RTX 2080Ti        40     34
+                                           per second) for 1080p video, while saving an average of 21%                         DCVC-RT         -70.9%        RTX 4090        119     105
+                                           in bitrate compared to H.266/VTM. The code is available at                                                          A100          125     113
+                                           https://github.com/microsoft/DCVC.
+
+                                                                                                                             Figure 1. Towards practical real-time neural video codecs (NVCs).
+                                           1. Introduction                                                                   Recent advanced NVCs have demonstrated either excellent rate-
+                                                                                                                             distortion performance, or improved versatility like integrated cross-
+                                           Neural video codecs (NVCs) have exhibited significant po-                         device coding consistency or rate-control capabilities. In this paper,
+                                           tential in reducing redundancy within video data to achieve                       we further address the core obstacles of achieving real-time coding
+                                           higher compression ratios. Since the early work DVC [33],                         to close the last mile toward a practical NVC solution. Our DCVC-
+                                           substantial advances [6, 16, 18–20, 22, 28, 30, 34, 35, 42, 45,                   RT not only achieves state-of-the-art compression ratio but is also
+                                           48, 54] have been made in enhancing the rate-distortion per-                      deployable on consumer devices for real-time video coding.
+                                           formance of NVCs. Recent NVCs have surpassed traditional
+                                           codecs like H.265/HM [2], H.266/VTM [3], and ECM [1].
+                                           In this context, compression ratio is no longer the primary                       bottleneck for NVCs. Instead, the key challenge now lies
+                                                                                                                             in how to make NVCs more practical and deployable for
+                                               * This work was done when Zhaoyang Jia and Linfeng Qi were full-time          real-world applications, to effectively utilize the advantages
+                                           interns at Microsoft Research Asia.                                               of such compression ratios.
+                                               † This paper is the outcome of an open-source project started from Dec.
+
+                                           2023.                                                                                In response, recent efforts have concentrated on enhanc-
+
+
+                                                                                                                         1
+                                                               Motion
+                                                                                        Efficiency-Driven Designs
+                  Motion
+                Estimation
+                                                                                            Implicit temporal
+                                    Enc.         Dec.                                          modelling
+  𝑥𝑡 , 𝑥ො𝑡−1
+                                                                                          Latent representation
+                                         Motion                                          at single low resolution                            Feature
+                                      Compensation                                                                                          Extractor
+                Feature                                                                                                       𝑓𝑡−1
+  𝑓𝑡−1          Extractor                                                          Towards Practical Real-Time NVC
+
+
+                                                                                            Integerization for
+                                                                                           cross-device sync.
+
+                                                                                                                                     Enc.               Dec.
+                                                                                          Module-bank-based              𝑥𝑡
+                                                                                             rate-control                                                      𝑓𝑡 , 𝑥ො𝑡
+           𝑥𝑡                Enc.                       Dec.            𝑓𝑡 , 𝑥ො𝑡
+                                                                                          Practical Techniques
+                 (a) Paradigm of motion-based NVCs                                                                      (b) Proposed practical real-time NVC
+
+
+Figure 2. Paradigm shift. To enhance efficiency, we eliminate explicit motion-related modules and adopt implicit temporal modeling.
+We also propose learning latent representations at a single low resolution, replacing the traditional progressive downsampling approach.
+Additionally, DCVC-RT supports integerization for cross-device consistency and incorporates a module-bank-based rate-control mechanism.
+
+
+ing the functionality and versatility of NVCs. Tian et al. [47]                                   other operations like communication between hardware com-
+introduced auxiliary calibration bitstream transmission to                                        ponents, also significantly impact performance. For instance,
+improve cross-device coding accuracy, while MobileCodec                                           auto-regressive entropy models [22, 25, 39] require frequent
+[24] and MobileNVC [49] employ deterministic integer cal-                                         function calls, which incur significant time overhead despite
+culations to ensure consistent output across different devices.                                   low overall computational cost. Additionally, memory I/O
+For rate-control functionality, methods like ELF-VC [43],                                         costs of tensors increase with larger tensor sizes, even at
+DCVC-FM [28], and DHVC [35, 36] offer controllable rate                                           the same computational load. We define these factors as the
+adjustment within a single model. Zhang et al. [57] devel-                                        operational complexity. Surprisingly, our findings show
+oped a rate allocation network for precise bitrate control.                                       that high operational overhead, rather than computational
+These innovations have significantly improved the practical-                                      cost, is the primary bottleneck in accelerating NVCs.
+ity of NVCs, bringing them closer to real-world deployment.                                          Based on this insight, we propose a new perspective to
+    Despite these advancements, a critical challenge persists                                     accelerate NVCs by reducing operational complexity. In this
+for practical NVCs: how to effectively accelerate NVCs for                                        process, we preserve model capacity by prioritizing more
+real-time coding? Actually, current NVCs struggle to bal-                                         computational capability on the most critical modules while
+ance coding speed with rate-distortion performance, leading                                       eliminating less essential ones. Firstly, we remove complex
+to a suboptimal rate-distortion-complexity trade-off. For                                         motion estimation and compensation process, significantly
+instance, while MobileNVC [49] achieves real-time decod-                                          cutting down the number of components to directly lower the
+ing on consumer hardware, its compression ratio is even                                           operation frequency. The saved computational capacity is
+lower than x264 [4]. C3 [22] provides efficient decoding                                          reallocated to frame coding modules to achieve more effec-
+but relies on time-consuming optimization-based encoding.                                         tive implicit temporal modelling. Additionally, we propose
+DHVC-2.0 [35] requires pipelining across multiple GPUs                                            learning latent representations at a single low resolution, i.e.,
+(e.g., 4) to achieve real-time decoding, but its efficiency                                       1/8 of the original image size. Compared to commonly used
+drops significantly in typical single-GPU environments. Al-                                       progressive downsampling method, this approach greatly
+though these methods have significantly accelerated NVCs,                                         reduces latent-wise memory I/O overhead while facilitating
+real-time coding of 1080p video with high compression ra-                                         more effective latent transformations, leading to improved
+tios on consumer devices remains elusive.                                                         rate-distortion-complexity performance.
+    In this paper, we aim to address the core obstacles of                                           With the aforementioned real-time innovations, we fur-
+achieving real-time coding to close the last mile toward a                                        ther implement model integerization to ensure cross-device
+practical NVC solution. To accelerate NVCs, our first step                                        consistency and introduce a module-bank-based rate-control
+is to rethink the complexity problem. While most existing                                         technique. Together, these advancements culminate in a
+research focuses on reducing computational complexity,                                            practical real-time NVC, DCVC-RT. As shown in Fig. 1, it
+typically measured by the number of multiply-accumulate                                           enables 1080p coding on consumer GPUs like the NVIDIA
+operations (MACs) during model inference, this alone does                                         RTX 2080Ti with an average speed of 40 fps for encoding
+not determine the actual coding speed. In practice, many                                          and 34 fps for decoding. On an NVIDIA A100 GPU, it
+
+
+                                                                                            2
+reaches an impressive 125 fps for encoding and 113 fps for            functionality. Typically, this inconsistency arises from non-
+decoding. Compared to VTM/H.266, our model provides a                 deterministic floating-point calculations. Ballé et al. [10] and
+21.0% bitrate reduction when using the challenging single             He et al. [17] introduced model integration into neural image
+intra-frame setting. Additionally, it matches the compression         codecs to enforce deterministic integer calculations. Simi-
+ratio of the advanced DCVC-FM [28] while delivering over              larly, MobileCodec [24] and MobileNVC [49] implement
+18 times faster coding speed. To the best of our knowledge,           integration in their NVCs to ensure cross-device consistency.
+DCVC-RT is the first practical NVC to achieve real-time               Recently, Tian et al. [47] proposed eliminating inconsistency
+coding with a high compression ratio on consumer hardware.            by introducing auxiliary calibration bitstreams. Another
+    We summarize the contributions of this paper as follows:          important aspect of video codecs is their rate-control capabil-
+• We investigate the complexity challenges in NVCs and                ity, particularly in scenarios such as streaming or real-time
+  identify operational complexity, rather than computational          communication. Zhang et al. [57] developed a rate alloca-
+  complexity, as the primary bottleneck.                              tion network to precisely manage bitrate. Other approaches
+• Based on this insight, we propose several efficiency-driven         [28, 36, 43] enable continuous, controllable bitrates within
+  designs to reduce operational complexity and enable real-           a single model, adjusting the model to the target bitrate by
+  time NVCs. We further enhance the functionality to intro-           manipulating the quantization parameters (qp). However,
+  duce a practical real-time NVC, DCVC-RT.                            these methods fail to achieve both cross-device consistency
+• To the best of our knowledge, DCVC-RT is the first real-            and rate-control capability simultaneously. In contrast, we
+  time NVC to achieve high rate-distortion performance,               introduce a practical NVC that support both capabilities,
+  enabling 1080p real-time coding on consumer hardware                along with real-time coding and a high compression ratio.
+  with a 21% bitrate reduction compared to VTM/H.266.
+                                                                      3. Rethink the Complexity Problem in NVCs
+2. Related Works
+                                                                      The primary challenge in the practical application of exist-
+Since the introduction of DVC [33], most research on neu-             ing NVCs is their low coding speed. While recent efforts
+ral video codecs (NVCs) has focused on enhancing rate-                have aimed at reducing computational costs [22, 36, 47],
+distortion performance. By advancing temporal modeling                achieving real-time acceleration remains elusive. To address
+capabilities [6, 7, 29, 40, 41, 44, 45], improving latent dis-        this, we conducted experiments to rethink the complexity
+tribution estimation [18, 26, 27, 30], and refining coding            problem in NVC acceleration.
+paradigms [12, 23, 25, 31, 36, 37], the compression effi-                 In CNNs, computational complexity Pcomp are typically
+ciency of NVCs has seen substantial improvement. Recent               dominated by matrix multiplications, often mitigated by re-
+state-of-the-art NVCs [28, 42] now outperform top tradi-              ducing the channel C, as it scales computational complexity
+tional codecs like ECM [1]. For NVCs, the primary chal-               by O(C 2 ). However, our findings reveal that reducing C
+lenge has shifted from rate-distortion optimization to enhanc-        does not result in the expected quadratic speedup. As il-
+ing functionality and adaptability for real-world deployment.         lustrated in Fig. 3 (a), speed improves in a more linear
+    Real-Time Coding. While real-time coding has been                 fashion as C decreases. This suggests that factors other than
+explored in neural image codec [21, 32, 39, 50, 55, 56], it re-       computational complexity are limiting the coding speed.
+mains relatively underexplored in neural video codecs. Some               In practice, numerous factors influence coding speed. We
+efforts [43, 47] aim to reduce computational complexity for           identify two key factors: 1) latent representation size Psize ,
+faster coding but still fall short of achieving real-time 1080p       which primarily influences memory I/O costs of latent ten-
+performance. INR-based methods [16, 19, 22] focuses on                sors; and 2) number of modules Pnum , which affects the
+efficient decoding but requires a time-consuming optimiza-            total operation counts and the overhead of function calls.
+tion process for encoding. DHVC-2.0 [35] uses multi-GPU               These factors primarily influence additional operations be-
+pipelines to achieve real-time throughput for decoding, but           yond hardware computations, which we term operational
+falls short in meeting real-time latency requirements and             complexity, distinct from computational complexity. We
+on more common single-GPU devices. MobileNVC [49]                     conducted experiments that independently controlled Pcomp ,
+achieves real-time decoding throughput but only matches the           Psize and Pnum to observe their impact on inference speed.
+compression ratio of x264 [4]. In this paper, we present a            The independent control of each factor is achieved by bal-
+novel perspective to reduce operational cost rather than com-         ancing the number of modules N , channel C and latent
+putational cost in NVC. Based on it, we introduce several             resolution H × W . For example, halving C while doubling
+key efficiency-driven techniques to simultaneously achieve            H × W maintains a constant Psize but reduces Pcomp due
+1080p real-time latency with a compression ratio comparable           to its quadratic relationship with C.
+to ECM.                                                                   The results in Fig. 3 (b) reveal several key insights. 1) Op-
+    Practical Functionality. For video codecs, maintaining            erational complexity, rather than computational complexity,
+calculation consistency across different devices is a crucial         is the main speed bottleneck. Reducing computational costs
+
+
+                                                                  3
+                                                        Baseline w/ High Computational Complexity                    Baseline w/ Low Computational Complexity
+                                                                                  𝑃𝑐𝑜𝑚𝑝 ↓                                                         𝑃𝑐𝑜𝑚𝑝 ↓
+                             𝐶↓   → 𝑃𝑐𝑜𝑚𝑝 ↓ & 𝑃𝑠𝑖𝑧𝑒 ↓
+                                                                                                𝑃𝑛𝑢𝑚 ↓
+                                                                                                                                                            𝑃𝑠𝑖𝑧𝑒 ↓
+
+                                     𝑃𝑠𝑖𝑧𝑒 ~ 𝑂(𝐶) ↓
+
+
+
+           𝑃𝑐𝑜𝑚𝑝 ~ 𝑂 𝐶 2 ↓                𝐶↓
+                                                                                      𝑃𝑠𝑖𝑧𝑒 ↓
+
+
+
+                                                                                                                                                                𝑃𝑛𝑢𝑚 ↓
+
+
+
+
+     (a) Impact of channel reduction on speed                        (b) Independent computational / operational complexity reduction
+
+
+Figure 3. Analysis on computational complexity Pcomp and operational complexity, including latent representation size Psize and number of
+modules Pnum . (a) Reducing channels results in a quadratic decrease in Pcomp , yet inference time decreases almost linearly, indicating that
+computational cost is not the primary speed bottleneck. (b) We independently reduce one of Pcomp , Psize and Pnum to identify the main
+factors affecting time cost. Results show that Psize is most critical at high computational complexity, while the Pnum is more significant at
+low computational complexity.
+
+without addressing operational factors leads to only marginal                  To improve versatility, we introduce a module-bank-based
+improvements in inference time. This also explains why re-                     rate-control method (Section 4.4) and enable model inte-
+ducing channels results in a linear, rather than quadratic,                    gerization (Section 4.5) for cross-device consistency.
+decrease in time—since the latent size decreases linearly
+with the number of channels. 2) When computational com-
+                                                                               4.2. Latents at Single Low Resolution
+plexity is high, latent representation size becomes the domi-                  Originating from the concept of compressive auto-encoders
+nant limiting factor. When computational complexity is low,                    [46], most NVCs progressively downsample latents to reduce
+the number of modules becomes the key bottleneck. This                         the dimension. At each layer, they downsample the latent
+suggests that different parts of the model require different                   by half while doubling the number of channels. It enables a
+optimization strategies.                                                       comparable computational capacity Pcomp across layers,
+    These insights offer a new perspective on accelerating
+                                                                                     P_{comp} \sim O((2C)^2\cdot H / 2\cdot W / 2)=O(C^2\cdot H\cdot W)  (1)
+NVCs by reducing operational complexity. Typically, lower-
+ing computational complexity leads to diminished compres-                      while the latent size Psize is gradually reduced
+sion performance. However, since computational complexity
+is no longer the primary speed bottleneck, we can focus on                                    P_{size} = 2C\cdot H / 2\cdot W / 2=1 / 2\cdot C\cdot H\cdot W             (2)
+lowering operational complexity while preserving computa-                          In Section. 3, we learn that the latent size can be the main
+tional capacity. In our design, we prioritize computational                    bottleneck for coding speed. From this operational complex-
+capability to the most critical modules while eliminating less                 ity perspective, a question arises: can we learn latents at a
+essential ones, which ensures sufficient model capacity and                    single low resolution to eliminate the high operational costs
+achieves a better rate-distortion-complexity trade-off.                        associated with a large Psize ? To explore this, we directly
+                                                                               downsample frames to a single scale using patch embed-
+4. Towards Practical Real-Time NVC                                             ding and apply conditional coding to compress them at the
+                                                                               same scale. Results in Fig. 5 (a) prove the feasibility of
+4.1. Overview                                                                  this method, where learning single low scale latents notably
+The framework of the proposed DCVC-RT is illustrated in                        boosts encoding speed. For example, learning latents at 1/8
+Fig. 4. To compress current frame xt , we first patchfy it                     scale is about 3.6× faster than progressive downsampling.
+into 18 -scale latents using patch embedding [13]. Then we                         While reducing latent scales accelerate model inference,
+perform conditional coding [18, 25, 28] in this single low                     it also impacts rate-distortion performance. Although com-
+resolution (Section 4.2) to achieve efficient coding. During                   putational capacity is maintained across scales, the varied
+extracting the temporal context information, DCVC-RT in-                       receptive field may influence the performance. At a single
+corporates implicit temporal modeling (Section 4.3) to avoid                   high 1/2 resolution, the restricted receptive field results in no-
+complex motion-estimation-motion-compensation process.                         table performance degradation. However, as scales decrease,
+
+
+                                                                          4
+    Module                                                       Entropy Model                                                                                Feature Extractor
+     Bank
+                                                        Factorized                       𝑒
+                                                          Prior
+                                                                                        𝐹𝑡−1 𝑦෤𝑡1
+        𝑞𝑝
+
+
+
+
+                                                                                                                                        DC Block
+
+                                                                                                                                                   DC Block
+
+                                                                                                                                                                DC Block
+
+                                                                                                                                                                               DC Block
+
+
+
+
+                                                                                                                                                                                                                              DC Block
+                                                                                                                                                                                                                  DC Block
+                                                                                                                                                                                             𝑒
+                                                                                                                                𝐹𝑡−1                                                        𝐹𝑡−1                                         𝑓𝑡−1
+                             𝑦𝑡      Hyper 𝑧𝑡                        𝑧𝑡Ƹ Hyper           Two-Step    (𝜇, 𝜎)                                                                                                                                     Buffer
+                                                                                          Entropy
+                                      Enc.                                 Dec.
+                                                                                        Estimation
+                                                                                                                                                                                                         𝑞𝑓                                         𝑓𝑡
+    Factorized
+      Prior
+
+    𝑞𝑒 𝑞𝑑
+
+
+
+
+                                                                                                                                                                                                                                                         DC Block
+                                                                                                                                                                                                                                                         DC Block
+                                                                                                                                                                                                                                                         DC Block
+                                                                                                                                                                                                                                                         DC Block
+    𝑞
+    𝑞𝑟𝑟 𝑞𝑓
+                                                                                                                     Entropy                                                                                                                                                          𝑞𝑟𝑟
+                                                                                                                      Model
+                                                                                                         𝑦෤𝑡1
+                                                                                             𝑤𝑡𝑒
+
+
+
+
+                                                                                                                                                                                                                                                                      Unpatchfy ↑ 8
+                                                                                                                                             𝑤𝑡𝑑
+
+
+
+
+                                                                                                                                                                                                                                                         Generation
+             Patchfy ↓ 8
+
+
+
+
+                                  DC Block
+
+                                             DC Block
+
+                                                          DC Block
+
+
+
+
+                                                                                                                                                                                                     DC Block
+                                                                                                                                                                                          DC Block
+
+
+
+
+                                                                                                                                                                                                                        DC Block
+                                                                                                                                                                           Conv ↑ 2
+                                                                             Conv ↓ 2
+
+
+
+
+                                                                                                                                                                                                                                                          Recon.
+                                                                                                                                                                                                                                    Conv
+   𝑥𝑡                       C                                                                        Q          AE             AD                                                                                C                                                                     𝑥ො𝑡
+                                                                                        𝑦𝑡                                                                    𝑦ො𝑡
+                           𝐹𝑡−1                                       𝑞𝑒                                                                                                                                        𝐹𝑡−1                       𝑞𝑑
+
+                                             Encoder                                                                                                                                                        Decoder
+
+
+
+Figure 4. Framework overview. DC Block, Q, AE and AD represent depth-wise convolution block, quantization, arithmetic encoder and
+                                     e
+decoder, respectively. Ft−1 and Ft−1      are temporal contexts extracted from previously decoded latent ft−1 . Frames are transformed into
+latents at 1/8 resolution using patch embedding [13], and key modules such as the encoder, decoder, frame extractor, and reconstruction
+generation operate at this single scale for efficient feature learning. DCVC-RT eliminates explicit motion modeling, resulting in a streamlined
+design with drastically reduced operational complexity and real-time performance.
+
+
+the receptive field expands significantly, and at 1/8 scale, it                                                                           To address this, DCVC-RT adopts implicit temporal mod-
+even surpasses the receptive field of progressive downsam-                                                                             eling, extracting temporal context using a single and simple
+pling. This extended receptive field is essential for enhancing                                                                        feature extractor instead of complex motion-based tempo-
+temporal modeling and reducing temporal redundancy, lead-                                                                              ral context extraction. Technically, this temporal context
+ing to a comparable BD-Rate of 0.3% under the same model                                                                               is concatenated with the current latent along the channel
+capacity. However, a performance drop is observed at 1/16                                                                              dimension, allowing the encoder-decoder to process them
+scale. In our model, 1/16 scale latents with C = 512 yields                                                                            jointly for redundancy reduction. By eliminating the need for
+a latent size of 512 · H/16 · W/16 = 2 · H · W , which is even                                                                         motion estimation and compensation, the number of mod-
+smaller than the original frame 3 · H · W . It significantly                                                                           ules is directly reduced to lower the operation frequency,
+limits representative capacity and degrades the compression                                                                            significantly enhancing the coding speed.
+ratio. In contrast, at the 1/8 scale, using C = 256 yields a                                                                              Analysis on Different Motion Contents. We compare
+sufficient latent size of 4 · H · W . Considering these factors,                                                                       implicit and explicit modeling across different motion types
+we adopt 1/8 single-scale latent learning.                                                                                             for a more comprehensive evaluation.As shown in Tab. 1,
+                                                                                                                                       implicit modeling slightly improves BD-Rate by 0.4% on
+4.3. Implicit Temporal Modelling                                                                                                       small motions while showing a modest 3.2% reduction on
+In video coding, temporal correlation modeling is crucial                                                                              large motions. Nonetheless, with a 3.4× faster encoding
+for effective redundancy reduction. Most existing NVCs                                                                                 time, implicit modeling is a more practical solution for real-
+achieve this by an explicit motion estimation and motion                                                                               time applications. Additionally, it surpasses explicit motions
+compensation process. Typically, motion coding needs low                                                                               in scene changes scenarios, since scene change cannot be
+computational complexity since motions are simpler and                                                                                 effectively modeled by motions. These results highlight its
+easier for compression. However, we observe that existing                                                                              advantages in the rate-distortion-complexity trade-off.
+motion modules usually use a high number of module layers.
+                                                                                                                                       4.4. Module-Bank-Based Rate Control
+For example, we observe that the motion coding branch in
+[28] exhibits 13× lower computational complexity than the                                                                              In DCVC-RT, rate control is achieved through variable-
+conditional coding branch (74 kMACs per pixel versus 932                                                                               rate coding with dynamic rate adjustment. While existing
+kMACs per pixel), despite having up to half as many convo-                                                                             variable-rate codecs [28, 43] primarily focus on adjusting
+lutional layers (123 layers versus 225 layers). As discussed                                                                           the distribution of latent y, they typically compress hyper
+in Section 3, this high number of layers increases opera-                                                                              information z using a single factorized prior module. Since
+tional complexity, becoming the primary speed bottleneck                                                                               z generally accounts for less than 1% of the total bits, it has
+for low-computational-complexity motion modules.                                                                                       minimal impact on their performance. However, in DCVC-
+
+
+                                                                                                                                5
+Table 1. Ablation study on implicit temporal modelling. We compare it with using explicit motions under different motion contents. The
+motion range is measured using a pretrained SEA-RAFT [52]. Further details are provided in the supplementary material.
+
+                                                                                           BD-Rate
+            Temporal Modelling                                                                                                                                          Encoding Time
+                                                               MCL-JCV Average      Large Motion Small Motion               Scene Change
+            Explicit Motions                                        0.0%                 0.0%                   0.0%                  0.0%                              27.2 ms (3.4×)
+            Implicit Temporal Modelling                             2.1%                 3.2%                  –0.4%                 –4.7%                               8.0 ms (1×)
+
+
+                                                                                                                                                                                    Entropy Coding
+                                                                                                                                                                                     inconsistency
+
+
+                                  Progressive Downsample
+                                 (Multi-Scale) Encoding Time
+
+
+
+
+                                                                                                                       3.4% bits
+                                                                              Single factorized module for 𝑧            saving                     Indeterministic floating-point calculation
+                             Single-Scale                                                                               on UVG
+                            Encoding Time
+          Single-Scale
+            BD-Rate
+
+
+
+       Progressive Downsample
+         (Multi-Scale) BD-Rate
+
+
+
+
+                                                                              Rate-adjustment module bank                           Model Integerization → Deterministic integer calculations
+
+     (a) Ablation study on latent resolutions                          (b) Effects of rate-adjustment module bank                              (c) Effects of model intergerization
+
+
+Figure 5. Analysis of different components. (a) Ablation study on learning latent representations at a single resolution. All models maintain
+equal computational complexity (MACs) for fairness. (b) Example of probability estimation of z. Using a module bank instead of a single
+factorized module achieves an average bit savings of 3.4%. (c) Cross platform coding test. We perform encoding on an NVIDIA A100 GPU,
+while decoding uses an RTX 2080Ti. Model integerization effectively eliminates coding inconsistencies across platforms.
+
+
+RT, we find that z contributes over 10% bits of y on average,                                    4.5. Model integerization
+since the absence of motion bits makes z critical in spatial-
+                                                                                                 For NVCs, the indeterminism of floating-point calculations
+temporal modeling. In this case, inaccurate distribution
+                                                                                                 can cause inconsistencies when distributing video content.
+estimation for z severely affects overall performance.
+                                                                                                 To address this, we implement 16-bit model integerization.
+   To address this, we introduce a rate-adjustment module                                        This approach enables deterministic integer calculations and
+bank (shown in the top left of Fig. 4). It learns a range of                                     ensures consistent output across different devices. More
+hyperprior modules model varied distributions across differ-                                     concretely, the equation between a floating-point feature
+ent quantization parameter (qp). As shown in Fig. 5 (b), this                                    value vf and an int16 value vi is as follows
+module bank closely aligns estimated distributions with ac-
+tual distributions, achieving about 3% bit savings. Extending                                                              v_i = \text {round}(K_1\cdot v_f) \label {equ:float-to-int}               (3)
+this approach, we further introduce separate vector banks
+                                                                                                 We set K1 = 512, such that the floating-point value 1.0 is
+for different modules (e.g., qe , qd , qf and qr for encoder,
+                                                                                                 mapped to 512 in int16, and given that the valid int16 range is
+decoder, feature extractor, and reconstruction network, re-
+                                                                                                 [−32768, 32767], the corresponding range of floating-point
+spectively). Each vector bank is designed to learn a set of
+                                                                                                 values is [−64.0, 63.998]. We observe this is sufficiently
+vectors that adaptively scale the latent representations based
+                                                                                                 large to represent the values during model inference. We
+on their characteristics, enabling flexible and fine-grained
+                                                                                                 set the accumulator data type to int32 in convolutional ker-
+amplitude adjustments. DCVC-RT achieves efficient rate
+                                                                                                 nels, and no overflow issues have been observed. Besides
+control using this module bank, with the rate-control results
+                                                                                                 convolutions and basic arithmetic operations, we adopt a
+provided in the supplementary material.
+                                                                                                 precomputed lookup table to handle the nonlinear Sigmoid
+   Moreover, DCVC-RT supports hierarchical quality con-                                          function, that maps an arbitrary int16 value to its correspond-
+trol by adjusting qp offsets for different frames. Compared                                      ing output. Through this training-free model integerization,
+to [28] that employs separate feature adaptors for this pur-                                     DCVC-RT can perform deterministic integer calculations,
+pose, our method achieves improved consistency with rate                                         ensuring cross-device consistency. An example is shown in
+adjustment and enhanced flexibility in practical applications.                                   Fig. 5 (c), with further results in the supplementary material.
+
+
+                                                                                           6
+                      Table 2. BD-Rate (%) comparison in YUV420 colorspace. All frames with intra-period=–1.
+
+                                                                                                              Coding Speed
+                               UVG MCL-JCV HEVC B HEVC C HEVC D HEVC E Average
+                                                                                                             Enc.        Dec.
+          VTM-17.0              0.0       0.0         0.0        0.0        0.0         0.0        0.0     0.01 fps    23.6 fps
+          HM-16.25             40.1       48.6       47.6       41.0        34.5       42.8       42.4     0.05 fps    39.6 fps
+          ECM-11.0            −20.0      −22.1      −22.2      −21.2       −20.4      −17.2      −20.5     0.002 fps    3.4 fps
+          DCVC-DC               6.5      −4.4        13.1       −3.4       −14.8       90.2       14.5      3.3 fps     4.3 fps
+          DCVC-FM             −17.6      −8.4       −15.7      −30.2       −37.6      −23.0      −22.1      3.4 fps     4.2 fps
+          DCVC-FM (fp16) −16.8           −8.0       −15.4      −30.2       −37.5      −20.2      −21.3      5.0 fps     5.9 fps
+          DCVC-RT (fp16) −24.0           −14.8      −16.6      −21.0       −27.3      −22.4      −21.0     125.2 fps 112.8 fps
+             Note: Some values differ slightly from those in [28] since we use actual BPP instead of estimated BPP.
+
+
+
+
+Figure 6. Rate-distortion curves for UVG. All frames are tested in YUV420 colorspace with intra-period=–1. Results on more datasets are in
+the supplementary materials.
+
+5. Experiments                                                          an AMD EPYC 7V13 processor. We measure the average
+                                                                        latency across different quantization parameters (qp) on a
+5.1. Settings                                                           resolution of 1920 × 1080.
+Datasets. We use Vimeo-90k [53] to train DCVC-RT with                   Training Details. To accommodate variable rates within
+7-frame sequences, and process the original Vimeo videos                a single model, we randomly assign different qp between
+[5] to create longer sequences for fine-tuning by following             [0, 63] in each training iteration. In a group of 8 pictures, the
+[28]. We evaluate DCVC-RT on HEVC Class B∼E [15],                       qp offset is set to [0, 8, 0, 4, 0, 4, 0, 4] for hierarchical quality.
+UVG [38], and MCL-JCV [51].                                             We follow [27] to adopt a hierarchical weight setting for the
+Test Details. For traditional codecs, we compare with HM                distortion term to support a hierarchical quality structure.
+[2], VTM [3] and ECM[1], which represent the best H.265,                The corresponding λ values are interpolated between 1 and
+H.266 encoder and the prototype of next generation tradi-               768, following the same method as in [28]. We use the com-
+tional codec, respectively. Detailed configurations are pro-            bined distortion loss in both YUV and RGB colorspace [28]
+vided in the supplementary material. For neural codecs, we              to support both colorspace in a single model.
+compare with advanced NVCs including DCVC-DC [27]
+and DCVC-FM [28]. Following [28], we test all frames with               5.2. Comparison Results
+an intra-period of –1 on YUV420 and RGB colorspace. We                  In Tab. 2, we present the BD-rate comparison for the
+conduct all tests under low delay conditions. Rate-distortion           YUV420 format under all frame intra period –1 settings. As
+performance is assessed by the BD-Rate [11]. Additionally,              depicted in the table, DCVC-RT achieves an average 21.0%
+we note that many existing NVCs compare with traditional                bits saving compared to VTM, which is slightly better than
+codecs using the estimated entropy, which is unfair as they             20.5% of ECM. It showcases comparable compression ra-
+overlook header information. In this paper, we ensure a fair            tio to the advanced NVC DCVC-FM with an impressive
+comparison by retesting them with actual binary bit-streams             25 times faster encoding speed, reaching 125.2 fps for en-
+that include necessary header information. By default, cod-             coding and 112.8 fps for decoding. This demonstrate the
+ing speed is tested on a single NVIDIA A100 GPU with                    superior performance of DCVC-RT in term of rate-distortion-
+
+
+                                                                    7
+Table 3. Complexity analysis. The encoding / decoding speed (measured in frames per second, fps) are evaluated across various resolutions
+and devices, including the NVIDIA A100, NVIDIA A6000, RTX 4090, and RTX 2080 Ti. Average BD-Rate results are presented using
+VTM as the anchor. MACs are tested on 1080p videos. OOM indicates out-of-memory conditions.
+
+         Model                  Average BD-Rate     MACs        Params        Model                   A100            A6000            4090         2080Ti
+         DCVC-DC                    14.5%          2642G        19.8M         DCVC-DC                3.3 / 4.3       1.7 / 2.2       2.3 / 2.9      0.8 / 1.4
+         DCVC-FM (fp16)             –21.3%         2642G        18.3M         DCVC-FM (fp16)         5.0 / 5.9       3.1 / 3.8       3.7 / 4.4      1.9 / 2.3
+         DCVC-RT (fp16)             –21.0%          385G        20.7M         DCVC-RT (fp16)       125.2 / 112.8    70.4 / 63.8    118.8 / 105.3   39.5 / 34.1
+         DCVC-RT (int16)            –18.3%          385G        20.7M         DCVC-RT (int16)       28.3 / 20.9     23.4 / 17.5     52.3 / 38.8    18.4 / 13.4
+                 (a) Computational complexity and BD-Rate.                                     (b) Coding speed on 1920 × 1080 videos.
+
+ Model                   A100         A6000         4090          2080Ti      Model                  A100             A6000            4090          2080Ti
+ DCVC-DC               0.8 / 1.0     0.4 / 0.5      OOM            OOM        DCVC-DC               6.5 / 7.9        3.5 / 4.3        5.5 / 6.7     2.1 / 2.9
+ DCVC-FM (fp16)        1.0 / 1.2     0.6 / 0.7      OOM            OOM        DCVC-FM (fp16)        8.5 / 9.4        5.9 / 6.6       9.3 / 10.4     4.0 / 4.7
+ DCVC-RT (fp16)       35.5 / 29.5   18.5 / 16.2   29.9 / 26.5    11.6 / 9.9   DCVC-RT (fp16)      173.9 / 149.2    147.3 / 132.5   225.1 / 185.2   73.3 / 67.0
+ DCVC-RT (int16)       7.3 / 5.2     6.1 / 4.4    12.5 / 9.5      4.4 / 3.2   DCVC-RT (int16)      51.7 / 39.2      49.5 / 38.1     105.2 / 81.1   37.0 / 25.8
+             (c) Coding speed on 3840 × 2160 videos.                                            (d) Coding speed on 1280 × 720 videos.
+
+
+complexity trade-off. In the RGB colorspace, DCVC-RT                              outperforming VTM by 18.3%. Dataset-specific BD-Rate
+achieves a 14.0% bits saving compared to VTM, closely                             results are in the supplementary material. In terms of coding
+matching the 15.8% savings of DCVC-FM. Detailed results                           speed, DCVC-RT (int16) achieves 1080p 30 fps coding on
+are provided in the supplementary material.                                       an RTX 4090 and 720p 24 fps coding on an RTX 2080Ti.
+    Fig. 6 presents the rate-distortion curve on UVG. DCVC-                          However, we observe a significant slowdown in coding
+RT showcases better performance with VTM across the                               speed when using int16 mode compared to fp16. This is
+entire quality range. Particularly in the low-quality range                       mainly because most modern GPUs lack dedicated optimiza-
+(< 0.02 bpp), DCVC-RT exhibits the best performance.                              tion for int16 operations. This difference is particularly
+However, there is a performance drop in the high-quality                          pronounced on the A100 GPU, where highly optimized Ten-
+range. This drop can be attributed to the lightweight model                       sor Cores make fp16 processing over four times faster than
+design adopted in DCVC-RT, resulting in reduced model                             int16. Although int16 mode theoretically has the potential to
+capability compared to larger models. Notably, this drop                          enable faster inference than fp16, we anticipate that future
+mainly occurs above 40 dB, where human vision struggles                           hardware developments and engineering will help bridge this
+to distinguish between different qualities. In the supple-                        performance gap.
+mentary material, we further examine the compression per-
+formance of DCVC-RT as model capacity increases. Our                              6. Conclusion and Limitation
+large model achieves the highest compression ratio across
+all bitrate ranges while maintaining real-time performance.                       In this paper, we propose a practical, real-time neural video
+                                                                                  codec (NVC) focused on high compression ratio, low latency,
+5.3. Complexity Analysis                                                          and broad versatility. By analyzing the complexity of NVCs,
+                                                                                  we identify operational cost, rather than computational cost,
+Tab. 3 presents the complexity analysis. Compared to
+                                                                                  as the primary bottleneck to coding speed. Based on this
+DCVC-DC and DCVC-FM, DCVC-RT achieves signifi-
+                                                                                  insight, we employ implicit temporal modeling and a sin-
+cantly lower computational complexity while maintaining
+                                                                                  gle low-resolution latent representation, which significantly
+a comparable compression ratio. Coding speed is evaluated
+                                                                                  accelerates processing without compromising compression
+across multiple input resolutions and GPU devices, consis-
+                                                                                  quality. Additionally, we introduce model integerization for
+tently demonstrating at least a 20× speed improvement. On
+                                                                                  consistent cross-device coding and a module-bank-based
+the A100 GPU, DCVC-RT (fp16) reaches real-time 4K 30fps
+                                                                                  rate control scheme to enhance practical adaptability. As far
+coding, while on consumer-grade devices like the RTX 2080
+                                                                                  as we known, DCVC-RT is the first NVC achieving 110 fps
+Ti, it achieves 1080p 30fps coding. These results highlight
+                                                                                  coding on 1080p video with a 21% bitrate savings compared
+the efficiency of DCVC-RT across diverse conditions.
+                                                                                  to H.266/VTM. DCVC-RT serves as a notable landmark in
+5.4. Integerization Results                                                       the journey of NVC evolution.
+                                                                                     While DCVC-RT supports int16 mode, its coding speed
+Our model supports 16-bit integer calculations. As shown in                       remains slower than fp16 due to limited hardware optimiza-
+Tab. 3, our integerization strategy introduces minimal impact                     tion for int16 inference. In the future, we hope this can be
+on compression performance, with DCVC-RT (int16) still                            solved by further hardware optimization and engineering.
+
+
+                                                                              8
+References                                                                  [17] Dailan He, Ziming Yang, Yuan Chen, Qi Zhang, Hong-
+                                                                                 wei Qin, and Yan Wang. Post-training quantization for
+ [1] ECM. https://vcgit.hhi.fraunhofer.de/ecm/                                   cross-platform learned image compression. arXiv preprint
+     ECM.                                                                        arXiv:2202.07513, 2022.
+ [2] HM.      https : / / vcgit . hhi . fraunhofer . de /                   [18] Yung-Han Ho, Chih-Peng Chang, Peng-Yu Chen, Alessan-
+     jvet/HM.                                                                    dro Gnutti, and Wen-Hsiao Peng. CANF-VC: Conditional
+ [3] VTM. https : / / vcgit . hhi . fraunhofer . de /                            augmented normalizing flows for video compression. In
+     jvet/VVCSoftware_VTM.                                                       European Conference on Computer Vision, pages 207–223.
+ [4] FFmpeg. https://www.ffmpeg.org/.                                            Springer, 2022.
+ [5] Original Vimeo links.         https : / / github . com /               [19] Zhihao Hu and Dong Xu. Complexity-guided slimmable
+     anchen1011 / toflow / blob / master / data /                                decoder for efficient deep video compression. In Proceedings
+     original_vimeo_links.txt.                                                   of the IEEE/CVF Conference on Computer Vision and Pattern
+ [6] Eirikur Agustsson, David Minnen, Nick Johnston, Johannes                    Recognition, pages 14358–14367, 2023.
+     Balle, Sung Jin Hwang, and George Toderici. Scale-space                [20] Zhihao Hu, Guo Lu, Jinyang Guo, Shan Liu, Wei Jiang, and
+     flow for end-to-end optimized video compression. In Pro-                    Dong Xu. Coarse-to-fine deep video coding with hyperprior-
+     ceedings of the IEEE/CVF Conference on Computer Vision                      guided mode prediction. In Proceedings of the IEEE/CVF
+     and Pattern Recognition, pages 8503–8512, 2020.                             Conference on Computer Vision and Pattern Recognition,
+ [7] David Alexandre, Hsueh-Ming Hang, and Wen-Hsiao Peng.                       pages 5921–5930, 2022.
+     Hierarchical B-frame Video Coding Using Two-Layer CANF                 [21] Zhaoyang Jia, Jiahao Li, Bin Li, Houqiang Li, and Yan Lu.
+     without Motion Coding. In Proceedings of the IEEE/CVF                       Generative latent coding for ultra-low bitrate image compres-
+     Conference on Computer Vision and Pattern Recognition,                      sion. In Proceedings of the IEEE/CVF Conference on Com-
+     pages 10249–10258, 2023.                                                    puter Vision and Pattern Recognition, pages 26088–26098,
+ [8] E. Alshina, J. Ascenso, T. Ebrahimi, F. Pereira, and T. Richter.            2024.
+     [AHG 11] Brief information about JPEG AI CfP status. In                [22] Hyunjik Kim, Matthias Bauer, Lucas Theis, Jonathan Richard
+     JVET-AA0047, 2022.                                                          Schwarz, and Emilien Dupont. C3: High-performance and
+                                                                                 low-complexity neural compression from a single image or
+ [9] Anchors · JPEG-AI MMSP Challenge. Anchors · JPEG-AI
+                                                                                 video. pages 9347–9358, 2024.
+     MMSP Challenge. https://jpegai.github.io/7-
+     anchors/.                                                              [23] Théo Ladune, Pierrick Philippe, Wassim Hamidouche, Lu
+                                                                                 Zhang, and Olivier Déforges. Conditional Coding for Flexible
+[10] Johannes Ballé, Nick Johnston, and David Minnen. Integer
+                                                                                 Learned Video Compression. In Neural Compression: From
+     networks for data compression with latent-variable models. In
+                                                                                 Information Theory to Applications – Workshop @ ICLR
+     International Conference on Learning Representations, 2018.
+                                                                                 2021, 2021.
+[11] Gisle Bjontegaard. Calculation of average PSNR differences             [24] Hoang Le, Liang Zhang, Amir Said, Guillaume Sautiere,
+     between RD-curves. VCEG-M33, 2001.                                          Yang Yang, Pranav Shrestha, Fei Yin, Reza Pourreza, and
+[12] Zhenghao Chen, Lucas Relic, Roberto Azevedo, Yang Zhang,                    Auke Wiggers. MobileCodec: neural inter-frame video com-
+     Markus Gross, Dong Xu, Luping Zhou, and Christopher                         pression on mobile devices. In Proceedings of the 13th ACM
+     Schroers. Neural Video Compression with Spatio-Temporal                     Multimedia Systems Conference, pages 324–330, 2022.
+     Cross-Covariance Transformers. In Proceedings of the 31st              [25] Jiahao Li, Bin Li, and Yan Lu. Deep contextual video com-
+     ACM International Conference on Multimedia, pages 8543–                     pression. Advances in Neural Information Processing Sys-
+     8551, 2023.                                                                 tems, 34:18114–18125, 2021.
+[13] Alexey Dosovitskiy, Lucas Beyer, Alexander Kolesnikov,                 [26] Jiahao Li, Bin Li, and Yan Lu. Hybrid spatial-temporal en-
+     Dirk Weissenborn, Xiaohua Zhai, Thomas Unterthiner,                         tropy modelling for neural video compression. In Proceedings
+     Mostafa Dehghani, Matthias Minderer, Georg Heigold, Syl-                    of the 30th ACM International Conference on Multimedia,
+     vain Gelly, Jakob Uszkoreit, and Neil Houlsby. An Image is                  pages 1503–1511, 2022.
+     Worth 16x16 Words: Transformers for Image Recognition at               [27] Jiahao Li, Bin Li, and Yan Lu. Neural video compression with
+     Scale. In International Conference on Learning Representa-                  diverse contexts. In Proceedings of the IEEE/CVF Conference
+     tions, 2021.                                                                on Computer Vision and Pattern Recognition, pages 22616–
+[14] Stefan Elfwing, Eiji Uchibe, and Kenji Doya. Sigmoid-                       22626, 2023.
+     weighted linear units for neural network function approx-              [28] Jiahao Li, Bin Li, and Yan Lu. Neural Video Compression
+     imation in reinforcement learning. Neural networks, 107:                    with Feature Modulation. In IEEE/CVF Conference on Com-
+     3–11, 2018.                                                                 puter Vision and Pattern Recognition, CVPR 2024, Seattle,
+[15] D Flynn, K Sharman, and C Rosewarne. Common Test Con-                       WA, USA, June 17-21, 2024, 2024.
+     ditions and Software Reference Configurations for HEVC                 [29] Jianping Lin, Dong Liu, Houqiang Li, and Feng Wu. M-LVC:
+     Range Extensions, document JCTVC-N1006. Joint Collabo-                      Multiple frames prediction for learned video compression.
+     rative Team Video Coding ITU-T SG, 16.                                      In Proceedings of the IEEE/CVF Conference on Computer
+[16] Ge Gao, Ho Man Kwan, Fan Zhang, and David Bull.                             Vision and Pattern Recognition, pages 3546–3554, 2020.
+     Pnvc: Towards practical inr-based video compression. arXiv             [30] Bowen Liu, Yu Chen, Rakesh Chowdary Machineni, Shiyu
+     preprint arXiv:2409.00953, 2024.                                            Liu, and Hun-Seok Kim. MMVC: Learned Multi-Mode Video
+
+
+                                                                        9
+     Compression with Block-based Prediction Mode Selection                    the IEEE/CVF International Conference on Computer Vision,
+     and Density-Adaptive Entropy Coding. In Proceedings of                    pages 14479–14488, 2021.
+     the IEEE/CVF Conference on Computer Vision and Pattern               [44] Xihua Sheng, Jiahao Li, Bin Li, Li Li, Dong Liu, and Yan
+     Recognition, pages 18487–18496, 2023.                                     Lu. Temporal context mining for learned video compression.
+[31] Jerry Liu, Shenlong Wang, Wei-Chiu Ma, Meet Shah, Rui                     IEEE Transactions on Multimedia, 2022.
+     Hu, Pranaab Dhawan, and Raquel Urtasun. Conditional en-              [45] Yibo Shi, Yunying Ge, Jing Wang, and Jue Mao. AlphaVC:
+     tropy coding for efficient video compression. In European                 High-performance and efficient learned video compression.
+     Conference on Computer Vision, pages 453–468. Springer,                   In European Conference on Computer Vision, pages 616–631.
+     2020.                                                                     Springer, 2022.
+[32] Jinming Liu, Heming Sun, and Jiro Katto. Learned image               [46] L. Theis, W. Shi, A. Cunningham, and F. Huszár. Lossy image
+     compression with mixed transformer-cnn architectures. In                  compression with compressive autoencoders. 2017.
+     Proceedings of the IEEE/CVF Conference on Computer Vi-               [47] Kuan Tian, Yonghang Guan, Jinxi Xiang, Jun Zhang, Xiao
+     sion and Pattern Recognition, pages 14388–14397, 2023.                    Han, and Wei Yang. Towards real-time neural video codec
+[33] Guo Lu, Wanli Ouyang, Dong Xu, Xiaoyun Zhang, Chunlei                     for cross-platform application using calibration information.
+     Cai, and Zhiyong Gao. DVC: An end-to-end deep video                       In Proceedings of the 31st ACM International Conference on
+     compression framework. In Proceedings of the IEEE/CVF                     Multimedia, pages 7961–7970, 2023.
+     Conference on Computer Vision and Pattern Recognition,               [48] Ties Van Rozendaal, Iris AM Huijben, and Taco S Cohen.
+     pages 11006–11015, 2019.                                                  Overfitting for fun and profit: Instance-adaptive data com-
+[34] Guo Lu, Xiaoyun Zhang, Wanli Ouyang, Li Chen, Zhiyong                     pression. arXiv preprint arXiv:2101.08687, 2021.
+     Gao, and Dong Xu. An end-to-end learning framework for               [49] Ties van Rozendaal, Tushar Singhal, Hoang Le, Guillaume
+     video compression. IEEE transactions on pattern analysis                  Sautiere, Amir Said, Krishna Buska, Anjuman Raha, Dimitris
+     and machine intelligence, 43(10):3292–3308, 2020.                         Kalatzis, Hitarth Mehta, Frank Mayer, et al. MobileNVC:
+[35] Ming Lu, Zhihao Duan, Wuyang Cong, Dandan Ding,                           Real-time 1080p Neural Video Compression on a Mobile
+     Fengqing Zhu, and Zhan Ma. High-Efficiency Neural Video                   Device. In Proceedings of the IEEE/CVF Winter Conference
+     Compression via Hierarchical Predictive Learning. arXiv                   on Applications of Computer Vision, pages 4323–4333, 2024.
+     preprint arXiv:2410.02598, 2024.                                     [50] Guo-Hua Wang, Jiahao Li, Bin Li, and Yan Lu. EVC: Towards
+[36] Ming Lu, Zhihao Duan, Fengqing Zhu, and Zhan Ma. Deep                     Real-Time Neural Image Compression with Mask Decay. In
+     Hierarchical Video Compression. In Proceedings of the AAAI                International Conference on Learning Representations, 2023.
+     Conference on Artificial Intelligence, pages 8859–8867, 2024.        [51] Haiqiang Wang, Weihao Gan, Sudeng Hu, Joe Yuchieh Lin,
+[37] Fabian Mentzer, George D Toderici, David Minnen, Sergi                    Lina Jin, Longguang Song, Ping Wang, Ioannis Katsavouni-
+     Caelles, Sung Jin Hwang, Mario Lucic, and Eirikur Agustsson.              dis, Anne Aaron, and C-C Jay Kuo. MCL-JCV: a JND-based
+     VCT: A Video Compression Transformer. In Advances in                      H. 264/AVC video quality assessment dataset. In 2016 IEEE
+     Neural Information Processing Systems, pages 13091–13103,                 international conference on image processing (ICIP), pages
+     2022.                                                                     1509–1513. IEEE, 2016.
+[38] Alexandre Mercat, Marko Viitanen, and Jarno Vanne. UVG               [52] Yihan Wang, Lahav Lipson, and Jia Deng. SEA-RAFT: Sim-
+     dataset: 50/120fps 4K sequences for video codec analysis and              ple, efficient, accurate raft for optical flow. In European Con-
+     development. In Proceedings of the 11th ACM Multimedia                    ference on Computer Vision, pages 36–54. Springer, 2025.
+     Systems Conference, pages 297–302, 2020.                             [53] Tianfan Xue, Baian Chen, Jiajun Wu, Donglai Wei, and
+[39] David Minnen, Johannes Ballé, and George D Toderici. Joint               William T Freeman. Video enhancement with task-oriented
+     autoregressive and hierarchical priors for learned image com-             flow. International Journal of Computer Vision, 127(8):1106–
+     pression. Advances in neural information processing systems,              1125, 2019.
+     31, 2018.                                                            [54] Ren Yang, Fabian Mentzer, Luc Van Gool, and Radu Timofte.
+[40] Reza Pourreza, Hoang Le, Amir Said, Guillaume Sautiere,                   Learning for video compression with recurrent auto-encoder
+     and Auke Wiggers. Boosting neural video codecs by exploit-                and recurrent probability model. IEEE Journal of Selected
+     ing hierarchical redundancy. In Proceedings of the IEEE/CVF               Topics in Signal Processing, 15(2):388–401, 2020.
+     Winter Conference on Applications of Computer Vision, pages          [55] Yibo Yang and Stephan Mandt. Computationally-efficient
+     5355–5364, 2023.                                                          neural image compression with shallow decoders. In Proceed-
+[41] Linfeng Qi, Jiahao Li, Bin Li, Houqiang Li, and Yan Lu. Mo-               ings of the IEEE/CVF International Conference on Computer
+     tion Information Propagation for Neural Video Compression.                Vision, pages 530–540, 2023.
+     In Proceedings of the IEEE/CVF Conference on Computer                [56] Xinjie Zhang, Xingtong Ge, Tongda Xu, Dailan He, Yan
+     Vision and Pattern Recognition, pages 6111–6120, 2023.                    Wang, Hongwei Qin, Guo Lu, Jing Geng, and Jun Zhang.
+[42] Linfeng Qi, Zhaoyang Jia, Jiahao Li, Bin Li, Houqiang Li,                 Gaussianimage: 1000 fps image representation and compres-
+     and Yan Lu. Long-term temporal context gathering for neural               sion by 2d gaussian splatting. In European Conference on
+     video compression. In European Conference on Computer                     Computer Vision, pages 327–345. Springer, 2024.
+     Vision, pages 305–322. Springer, 2024.                               [57] Yiwei Zhang, Guo Lu, Yunuo Chen, Shen Wang, Yibo Shi,
+[43] Oren Rippel, Alexander G Anderson, Kedar Tatwawadi, San-                  Jing Wang, and Li Song. Neural Rate Control for Learned
+     jay Nair, Craig Lytle, and Lubomir Bourdev. ELF-VC: Effi-                 Video Compression. In The Twelfth International Conference
+     cient learned flexible-rate video coding. In Proceedings of               on Learning Representations, 2023.
+
+
+                                                                     10
+Appendices                                                             • -c {config file name}
+                                                                         --InputFile={input file name}
+This document provides the supplementary material to our                 --InputBitDepth=10
+proposed practical real-time neural video codec (NVC), i.e.
+DCVC-RT.                                                                 --OutputBitDepth=10
+                                                                         --OutputBitDepthC=10
+A. Test Settings                                                         --InputChromaFormat=444
+For a fairer comparison with traditional codecs, we employ               --FrameRate={frame rate}
+their best settings to represent their best compression ratio.
+                                                                         --DecodingRefreshType=2
+We test them in both YUV420 and RGB colorespaces for a
+comprehensive comparison.                                                --FramesToBeEncoded={frame number}
+   YUV420 colorspace. We focus our comparison on the                     --SourceWidth={width}
+YUV420 colorspace, which is commonly optimized in tra-
+                                                                         --SourceHeight={height}
+ditional video codecs. Our evaluation includes the com-
+parison with HM [2], VTM [3], and ECM [1], represent-                    --IntraPeriod={intra period}
+ing the best H.265 encoder, the best H.266 encoder, and                  --QP={qp}
+the prototype of the next-generation traditional codec, re-
+                                                                         --Level=6.2
+spectively. For each traditional codec, we utilize the offi-
+cially provided config files: encoder lowdelay main10.cfg,               --BitstreamFile={bitstream file name}
+encoder lowdelay vtm.cfg, and encoder lowdelay ecm.cfg.
+The parameters for encoding are as:                                   B. Implementation Details
+  • -c {config file name}                                             B.1. Module Structures
+   --InputFile={input video name}                                     DCVC-RT follows a conditional coding manner [18, 25, 27,
+   --InputBitDepth=8                                                  28]. While the main paper covers the core network structure,
+                                                                      we additionally illustrate the architecture of the depth-wise
+   --OutputBitDepth=8
+                                                                      convolution block (DC Block) in Fig. 8, which is not detailed
+   --OutputBitDepthC=8                                                in the manuscript. Here, WSiLU denotes a weighted SiLU
+   --FrameRate={frame rate}                                           function [14], formulated as:
+   --DecodingRefreshType=2                                                           \text {WSiLU}(x) = x \cdot \text {Sigmoid}(\alpha \cdot x)    (4)
+   --FramesToBeEncoded={frame number}
+   --SourceWidth={width}                                              where the weighting parameter α is set to 4 by default.
+   --SourceHeight={height}                                            B.2. Entropy model
+   --IntraPeriod={intra period}                                       DCVC-RT adopts a two-step distribution estimation scheme
+   --QP={qp}                                                          [26] to balance the coding speed and compression ratio.
+   --Level=6.2                                                        Although it results in a slight performance drop compared to
+                                                                      more complex entropy models [27, 39], we adopt it since it
+   --BitstreamFile={bitstream file name}                              enables significantly faster coding speed.
+   RGB colorspace. In our experiments, the raw videos
+                                                                      B.3. Parallel Coding
+are stored at YUV420 format. So we convert them from
+YUV420 to RGB colorspace for testing. Following JPEG                  In practical scenarios, coding speed is influenced by both
+AI [8, 9] and [27, 28], we utilize BT.709 to perform this             model inference time and entropy coding time. For DCVC-
+conversion, which brings higher compression ratio compared            RT, encoding a 1080p frame typically requires around 7.8 ms
+to the commonly-used BT.601. We test traditional codecs               for network inference and up to 2.6 ms for entropy coding,
+using 10-bit YUV444 as the internal colorspace and evaluate           indicating that entropy coding significantly contributes to
+the final results in RGB. [27, 28] prove that, for traditional        overall latency.
+codecs, this brings better compression ratio than the direct             To accelerate the process, we propose a parallel coding
+measurement in RGB. For HM, VTM, and ECM, we utilize                  scheme, depicted in Fig. 7. Observing that certain network
+encoder lowdelay rext.cfg, encoder lowdelay vtm.cfg, and              modules can be inferred independently of entropy coding,
+encoder lowdelay ecm.cfg as the config file, respectively.            we conduct these modules with entropy coding in parallel.
+The parameters for coding are as:                                     This parallelization does not cause severe hardware resource
+
+
+                                                                 11
+  Network                        Feature                                                       Hyper             Hyper        Entropy
+                                                                 Encoder                                                                         Decoder
+ Inference                      Extractor                                                      Enc.              Dec.          Model
+                                                                                                                                                                              Network
+  Entropy                                                                          𝑦                         𝑧                  param                              Time       modules
+  Coding                                                                                                                                     Encode 𝑦𝑞 and 𝑧𝑞
+
+  Parallel encoding process
+                                                                                                                                                                            Entropy coding
+
+                                                              𝑒
+                    Feature                                  𝐹𝑡−1                               Feature                                      𝐹𝑡−1
+                   Extractor                                                                   Extractor
+  Network                                                                                                                                                                     Parallel
+ Inference                                           Hyper               Entropy                                  Entropy                                   Recon.
+                                                                                                                                               Decoder                      Components
+                                                     Dec.                 Model                                    Model                                   Generation
+
+
+                                                                           param1                                   param2                                         Time
+  Entropy
+                   Decode 𝑧𝑞                                                                   Decode 𝑦𝑞1                       Decode 𝑦𝑞2
+  Coding
+                                                                                                                                                                            Dependency
+                                                                                                                                                                               path
+  Parallel decoding process
+
+Figure 7. Encoding and decoding pipeline. yq and zq represent the symbols to be encoded in entropy coding. This parallel coding approach
+results in an average 12% speedup in our encoding process and a 9% speedup in our decoding process.
+                             Depth Conv
+        Conv 1x1
+
+
+
+
+                                          Conv 1x1
+
+
+
+
+                                                                                                  Conv 1x1
+                                                              Conv 1x1
+                   WSiLU
+
+
+
+
+                                                                           WSiLU
+
+
+                                                                                       Chunk
+
+
+
+
+Figure 8. Structures of depth-wise convolution block (DC Block).
+The formulation of WSiLU is detailed in Section. B.1. Chunk
+denotes splitting latents into two parts along the channel dimension.
+
+Table 4. Sequences used for ablation on implicit tempo-
+ral modelling. MCL-JCV contains 30 sequences, we de-
+note each sequence using their ID, e.g., 01 denotes sequence
+videoSRC01 1920x1080 30.
+
+ Motion Type               Sequences
+                                                                                                                               Figure 9. An example for rate-control on Cactus sequence.
+ Large Motion              02, 04, 05, 07, 08, 10, 11, 14, 17, 19, 20, 21, 22, 24, 26
+ Small Motion              01, 03, 06, 09, 12, 13, 15, 16, 18, 23, 25, 27, 28, 29, 30
+ Scene Change              04, 14, 19, 20, 21, 25, 26, 27, 28, 29                                                           part of the feature extractor at this stage. After probability
+                                                                                                                            estimation, the remainder of the feature extractor is inferred
+                                                                                                                            alongside the entropy decoding of yq . Notably, we adopt a
+contention, so the latency can be effectively reduced. For                                                                  two-step coding scheme, where we first decode yq1 followed
+instance, we can perform entropy coding on the CPU without                                                                  by yq2 . Experiments show that the decoding time of yq1 covers
+affecting concurrent network inference process on the GPU.                                                                  the time needed for feature extractor inference.
+   In encoding, the feature extractor, encoder, and entropy                                                                     In our implementation, the parallel coding approach re-
+model are sequentially inferred, generating symbols yq and                                                                  sults in an average 12% speedup in the encoding process
+zq for entropy coding and the quantized latents for decoder                                                                 and a 9% speedup in the decoding process, demonstrating
+inference. Since the coding of yq and zq does not depend                                                                    its effectiveness in accelerating DCVC-RT.
+on decoder inference, these processes are parallelized. It is
+worth noting that, as the reference feature is buffered before
+                                                                                                                            B.4. Model Integerization
+reaching the reconstruction module, the reconstruction gen-
+eration module does not typically need to be inferred. In this                                                              We provide a detailed explanation to better understand the
+case, our encoding is usually faster than decoding.                                                                         model integerization pipeline. As mentioned in Equation 3,
+   In decoding, the entropy decoding of zq is independent                                                                   all int16 features are linearly mapped from its floating-point
+of the feature extractor, allowing us to process them con-                                                                  counterparts in the original model. Moreover, we also create
+currently. Since decoding zq is fast, we only infer the first                                                               linear mappings for convolution weights w and biases b. For
+
+
+                                                                                                                     12
+a convolution layer, we have
+
+                                                    w_i &= \text {round}(K_2\cdot w_f) \\ b_i &= \text {round}(K_2\cdot b_f)
+
+
+where K2 = 8192 in our implementation. Let x be the input
+feature and y be the output feature, we derive the integer
+convolution from the floating-point convolution as follows
+
+
+                       y_f &= \text {conv}(x_f, w_f) + b_f \\ \frac {y_i}{K_1} &= \text {conv}(\frac {x_i}{K_1}, \frac {w_i}{K_2}) + \frac {b_i}{K_2} \\ y_i &= \frac {\text {conv}(x_i, w_i) + b_i \cdot K_1}{K_2}
+
+
+
+
+where K1 = 512 as mentioned in Equation 3.                                                                                                                                                                                 Figure 10. Extend supported rate number from original 64 rates to
+   The processes above are rewritten as an algorithmic work-                                                                                                                                                               128 rates using interpolation on UVG dataset.
+flow in Algorithm 1.
+                                                                                                                                                                                                                           Table 5. Breakdown on per-module complexity for coding a 1080p
+                                                                                                                                                                                                                           frame on A100 GPU.
+Algorithm 1 Model Integerization for a Convolution
+ 1: Input: Input feature x; Convolution weight wf and bias                                                                                                                                                                                                   Feature     Entropy Reconstruction
+    bf ; Hyperparameters K1 and K2 .                                                                                                                                                                                         Metric        Encoder Decoder
+                                                                                                                                                                                                                                                             Extractor   Model     Generation
+ 2: Output: Output feature yi .
+                                                                                                                                                                                                                             Latency       1.4 ms   1.4 ms    2.4 ms     2.4 ms      2.2 ms
+ 3: if x is of type fp16 then                        \triangleright  The input frame
+ 4:      xi ← round(K1 · x).to int16()                                                                                                                                                                                       kMACs/pixel    30.1     34.0      53.0       31.5        56.4
+ 5: else                           \triangleright  The remaining layers
+ 6:      assert x is of type int16
+ 7:      xi ← x                                                                                                                                                                                                            this capability, showcasing how DCVC-RT can modulate
+ 8: end if                                                                                                                                                                                                                 bitrates effectively.
+ 9: Get int16 weight: wi = round(K2 · wf ).to int16()
+10: Get int16 bias: bi = round(K2 · bf ).to int16()                                                                                                                                                                        C.3. Per-Module Complexity Analysis
+11: a ← conv(xi , wi ) + bi · K1
+                                                                                                                                                                                                                           Tab. 5 presents a per-module complexity analysis, detailing
+12: Return: yi ← clip( Ka , −32768, 32767)
+                            2                                                                                                                                                                                              the average inference time and the corresponding MACs
+                                                                                                                                                                                                                           for each module. Note that since both our encoding and
+                                                                                                                                                                                                                           decoding pipeline both do not execute all modules (e.g.,
+C. Experimental Results                                                                                                                                                                                                    reconstruction generation is skipped during encoding), the
+                                                                                                                                                                                                                           sum of latencies does not equal the overall latency.
+C.1. Ablation on Implicit Temporal Modelling
+In Tab. 2. of the main paper, we conduct an ablation study to                                                                                                                                                              C.4. Interpolation for Arbitrary Rates
+compare explicit motion estimation with implicit temporal                                                                                                                                                                  In the proposed rate-adjustment module bank, we learn 64
+modeling under different motion conditions. Motion am-                                                                                                                                                                     rate points to accommodate different rates within a single
+plitude is determined using a pretrained SEA-RAFT [52]                                                                                                                                                                     model. These modules include vectors for latent modulation
+model to calculate the average motion between consecutive                                                                                                                                                                  and the factorized modules for coding z. In practice, we
+frames, enabling categorization into large or small motion                                                                                                                                                                 can expand the supported rate number to arbitrary larger by
+content. Scene changes are identified manually. Tab. 4 lists                                                                                                                                                               performing interpolation in the module bank. Specifically,
+the sequences categorized by motion type.                                                                                                                                                                                  to achieve a rate between the i-th and the i + 1-th module,
+                                                                                                                                                                                                                           we perform linear interpolation between the two vectors to
+C.2. Results on Rate-Control
+                                                                                                                                                                                                                           obtain an intermediate vector for latent modulation. For the
+Rate control is an essential feature for video codecs, par-                                                                                                                                                                factorized module, we directly select the nearest module
+ticularly for applications like streaming and real-time com-                                                                                                                                                               for probability estimation. In Fig. 10, we evaluate it to
+munication. By adjusting the quantization parameter (qp),                                                                                                                                                                  achieve 128 different rates (64 original and 64 interpolated)
+DCVC-RT achieves effective rate-control. Fig. 9 illustrates                                                                                                                                                                in a single model, and it demonstrates a very smooth quality
+
+
+                                                                                                                                                                                                                      13
+                                       Original                  VTM-17.0                       DCVC-FM                DCVC-RT
+
+
+
+
+                                      BPP / PSNR                0.0083 / 35.80              0.0070 / 36.36           0.0067 / 36.50
+
+
+
+
+                                      BPP / PSNR                0.0031 / 37.55              0.0030 / 38.47           0.0028 / 38.56
+
+                   Figure 11. Visual comparison with VTM [3] and DCVC-FM [28]. Best viewed when zoomed in.
+                     Table 6. BD-Rate (%) comparison in YUV420 colorspace. All frames with intra-period=–1.
+
+                                              UVG MCL-JCV HEVC B HEVC C HEVC D HEVC E Average
+                    VTM-17.0                      0.0    0.0        0.0           0.0     0.0        0.0      0.0
+                    DCVC-FM (fp16)           −16.8      −8.0      −15.4          −30.2   −37.5     −20.2     −21.3
+                    DCVC-RT (fp16)           −24.0      −14.8     −16.6          −21.0   −27.3     −22.4     −21.0
+                    DCVC-RT (int16)          −21.0      −12.3     −14.8          −20.0   −26.4     −15.0     −18.3
+                    DCVC-RT Large (fp16) −31.1          −22.1     −27.7          −32.1   −37.7     −34.0     −30.8
+                    DCVC-RT Large (int16) −27.7         −19.6     −25.9          −31.1   −37.0     −24.2     −27.6
+
+
+adjustment.                                                               C.6. Results on RGB Colorspace
+                                                                          In Tab. 7, we present the BD-rate comparison for the RGB
+                                                                          format under all frame intra period –1 settings. As depicted
+C.5. Model Integerization Results                                         in the table, DCVC-RT achieves an average 14.0% bits sav-
+                                                                          ing compared to VTM, which is comparable to 15.8% of
+Maintaining calculation consistency across different devices              DCVC-FM. It demonstrate the high rate-distortion perfor-
+is critical for video codecs, as encoding-decoding inconsis-              mance of DCVC-RT.
+tencies can lead to errors in entropy coding and ultimately
+yield corrupted reconstructions. Fig. 12 (left) shows how                 C.7. Visual Comparison
+nondeterministic floating-point calculations can accumulate               To further demonstrate the superiority of DCVC-RT, we also
+errors over time, producing visible artifacts after around 30             present the visual comparison with VTM [3] and DCVC-
+frames. In DCVC-RT, model integerization addresses this                   FM [28] in Fig. 11. From these examples, we can observe
+issue by facilitating model integerization and enforcing de-              that DCVC-RT can reconstruct frames with more details
+terministic integer calculations. As shown in Fig. 12 (right),            and clearer structures, even at lower bitrates. We offer video
+this approach ensures cross-device consistency.                           visualizations and comparisons on our project page: https:
+   Tab. 6 and 7 present the rate-distortion performance of                //dcvccodec.github.io/ .
+DCVC-RT in int16 mode. Compared to fp16, the int16
+                                                                          C.8. Rate-Distortion Curves
+model exhibits only a minor BD-Rate decrease of approxi-
+mately 3%, demonstrating its practicality and effectiveness               In Fig. 13, we present the rate-distortion curves across all
+for real-world applications.                                              tested datasets. On the low-quality range, DCVC-RT demon-
+
+
+                                                                   14
+                            Table 7. BD-Rate (%) comparison in RGB colorspace. All frames with intra-period=–1.
+
+                                                 UVG MCL-JCV HEVC B HEVC C HEVC D HEVC E Average
+                        VTM-17.0                  0.0        0.0     0.0         0.0       0.0         0.0       0.0
+                        HM-16.25                 43.2        49.5   49.9         45.2      39.9       47.7      45.9
+                        DCVC-DC                   9.2        0.0    14.9         5.3      −7.8        87.7      18.2
+                        DCVC-FM                 −11.0       −1.3    −11.5       −26.6     −33.8      −15.4     −16.6
+                        DCVC-FM (fp16)          −10.4       −1.1    −11.2       −26.5     −33.7      −12.1     −15.8
+                        DCVC-RT (fp16)          −17.2       −6.8    −11.3       −15.8     −21.3      −11.4     −14.0
+                        DCVC-RT (int16)         −13.1       −3.9    −9.2        −14.8     −20.4       −3.2     −10.8
+                        DCVC-RT Large (fp16) −25.0          −14.8   −22.9       −27.5     −32.4      −24.4     −24.5
+                        DCVC-RT Large (int16) −20.5         −11.9   −20.9       −26.5     −31.7      −13.5     −20.8
+
+
+                                                                           Table 8. Complexity analysis of DCVC-RT-Large. All methods
+                                                                           are tested in fp16 mode on an A100 GPU. The coding speed are
+                                 T=0                                       evaluated on 1080p videos. BD-Rate is calculated in YUV420
+                                                                           colorspace using VTM as anchor.
+
+                                                                                                  Average                 Coding Speed
+                                                                               Model                         MACs
+                                                                                                  BD-Rate                Enc.      Dec.
+                                                                               DCVC-FM            –21.3%     2642G      5.0 fps     5.9 fps
+                                 T=12                                          DCVC-RT-Large      –30.8%     812G      89.3 fps    73.4 fps
+                                                                               DCVC-RT            –21.0%     385G      125.2 fps   112.8 fps
+
+
+                                                                           C.9. Performance for a Large Model
+                                 T=24                                      In this paper, we primarily design a lightweight model to
+                                                                           accelerate coding. However, DCVC-RT can be easily ex-
+                                                                           tended to a larger model (DCVC-RT Large) by increasing
+                                                                           the number of channels and DCB blocks. As shown in Tables
+                                                                           6 and 7, the enhanced model capacity significantly improves
+                                 T=36                                      compression performance. On YUV420 colorspace, Our
+                                                                           large model, DCVC-RT-Large, achieves an average BD-Rate
+                                                                           of −30.8%, outperforming −21.3% of the advanced large
+                                                                           NVC model, DCVC-FM. On RGB colorspace, It achieves
+                                                                           a BD-Rate of −24.5%, compared to DCVC-FM’s −15.8%.
+                                                                           Furthermore, the performance drop at high bitrates observed
+                                 T=48
+                                                                           in the small model is effectively addressed in the large model,
+                                                                           confirming the conclusion in Section. C.8. For high-range
+   Floating-point Calculation               Integer Calculation            rate points (calculated from qp = 42 to qp = 63), using
+                                                                           DCVC-FM as the anchor, DCVC-RT shows a BD-Rate
+Figure 12. An example for cross-platform coding on YachtRide
+sequence. We perform encoding on an NVIDIA A100 GPU and                    loss of 9.3% on UVG, whereas DCVC-RT-Large achieves
+perform decoding on an RTX 2080Ti.                                         a slightly better BD-Rate of −1.3%. Despite its improved
+                                                                           performance, DCVC-RT-Large maintains significantly lower
+                                                                           complexity than DCVC-FM, as shown in Table. 8. Thanks to
+strates comparable or superior performance to DCVC-FM                      its efficiency-driven design, it achieves an encoding speed of
+and surpasses ECM, showcasing its exceptional performance.                 approximately 90 fps. These results underscore the superior-
+However, we observe a performance decline at high rates.                   ity of DCVC-RT in the rate-distortion-complexity trade-off.
+This decrease can be attributed to the lightweight design of
+DCVC-RT model, which has limited capabilities compared
+to larger models. To examine this problem, we increase the
+model capacity of DCVC-RT in Section. C.9.
+
+
+                                                                    15
+Figure 13. Rate-distortion curves for MCL-JCV and HEVC datasets. All frames are tested with intra-period=–1 in YUV420 colorspace. We
+show the whole quality range, relatively low quality range and relatively high quality range for each dataset.
+
+                                                                16
+
