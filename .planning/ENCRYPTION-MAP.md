@@ -251,3 +251,51 @@ attacks is claimed. Proposed: canonical starts at the published 6 rounds with
 budgets, and a configuration goes below it only on evidence computed for it.
 Precedent, from memory, pins owed: the 2018 key recovery on the first Kravatte
 and its repair; fresh re-keying and ISAP; TLS 1.3's data limits and key update.
+
+### What FD-75 found, and the tiers corrected (2026-10-03)
+
+`records/findings.md` FD-75 tested the section above against published sources.
+The fit is partial.
+
+**Two kinds of published attack, where the section named one.**
+
+| kind | needs | a budget's reach |
+|---|---|---|
+| chosen-input, through the middle and expansion layers | 2^74 to 2^100 blocks of attacker-chosen structured input under one key | a per-key budget removes it |
+| expansion: reads consecutive known output of one input | 12 blocks at 2 expansion rounds, 2^11.7 at 3, 2^28.9 at 4, with time up to 2^106 | only a budget counted per input, and at 2 rounds no budget helps |
+
+**Corrections.**
+- The three preconditions were wrong as a set: the expansion attacks need no
+  chosen input and no long-lived key.
+- A data budget bounds data and never an attacker's time. The light tier still
+  has to resist a small-data, large-time attack on its own.
+- The secrecy label does not name attacker-influenced data. That carrier does
+  not exist; the tree has taint tracking as `E59` at no code. The budget is a
+  research row (GS1).
+- The published data limits (TLS 1.3, QUIC, the CFRG draft) assume a cipher
+  with no weakness, and ISAP and fresh re-keying are side-channel precedents.
+  The reduction that fits is Abdalla and Bellare's re-keying theorem, which
+  charges the light cipher at the attacker's full running time and multiplies
+  risk by the number of keys.
+- This section put the masked window in the light tier while §Memory requires
+  a full-strength mask. The masked window takes the published round count and
+  no tuned one.
+- Random access costs three permutation calls per cold line, about 10.5 cycles
+  per byte for Xoofff, unless rolling state is held per segment, when it costs
+  one.
+- `crypto-primitives/K37` covers trail weight only. Degree evaluation,
+  expansion and rolling-function analysis and cube search have no row.
+
+**The tiers, corrected.**
+- Light: the published construction at its published 6 rounds in every
+  permutation, a non-linear rolling function, budgets per key and per input,
+  keys from a PRF or a one-way ratchet at about twice the target strength, and
+  a floor on expansion rounds that no budget lowers.
+- Tuning room exists in the compression and middle rounds alone, under a
+  per-key budget and evidence computed for the configuration.
+- Heavy: as above.
+
+**Speed, published, cycles per byte.** Skylake AVX2: Kravatte 0.63, AES-CTR
+0.65, ChaCha20 1.14. Skylake-X AVX-512: Kravatte 0.41. Cortex-M3: Xoofff 8.1,
+AES-CTR 33.2. The light tier matches AES where AES has hardware, and leads on
+AVX-512 and on cores without it.
