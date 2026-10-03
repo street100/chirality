@@ -1,0 +1,108 @@
+# The encryption map: what is sealed with what, when
+
+Opened 2026-10-03 in session with the author, when the security-category call
+was set aside for it. A draft for the author's correction, worked one site at a
+time. Settled rows move to the arcs that own them.
+
+## The author's direction, verbatim
+
+2026-10-03: *"this one is complicated because we probably wont be able to do most hardened as we would like, or else face massive performance losses. We need to find the sweet spot between vulnerable to this attack but this oher things solves it anyway and it is not vulnerable another useful way. i think we should plan what we're gonna be able to encrypt with what when first"*.
+
+Standing targets (`records/author-calls.md:628`): a 4 KB floor, a small wire,
+run-time optimized, constant sealing and opening across many layers.
+
+## What the tree already holds, unjoined
+
+| source | what it gives the map |
+|---|---|
+| `docs/definitions/secure-datum-model.md:73-116` | the cost-multiplier stack for memory: encryption with the key in registers, uniform entropy, chaff, the bounded window, short residency, refresh, the encrypted split, access-pattern hiding; register-anchored MAC and versioning; redundancy; detection then response |
+| `docs/definitions/secure-datum-model.md:133-145` | the per-datum policy: a datum's type declares which layers apply, and the compiler weaves them |
+| `.planning/RUNG2-SECURITY-MODEL.md:41-85` | posture per grain, compiled in, frozen at staging; what each dial gives up when turned down |
+| `.planning/REACH-MODEL.md:567-677` | the load by party (sender, hop, receiver) and the wire budget with its levers: an 8 B hop MAC, a 24 B digest, a seed in place of a key, size classes |
+| `.planning/REACH-MODEL.md:422-485` | the observer ladder and the three defences: cover, cadence, bitwise unlinkability |
+| `.planning/CRYPTO-TRANSLATION.md:341-422` | the two regimes: unkeyed for strangers, keyed for everything else, and what the key is worth |
+| `docs/arcs/crypto-primitives-arc.md:700-705` | `K44` to `K49`: the keyed snapshot, the cache law, signature to tag, wire erasure, minimization, the compression fence |
+
+## The sizing rule, proposed by the session
+
+Three knobs, each sized by a different question. The category call dissolves
+into them.
+
+| knob | sized by | so |
+|---|---|---|
+| the key | who can record, and for how long | 256 bits everywhere. It costs nothing in the keyed regime and an offline attacker has unlimited time |
+| the tag | who can try, and how often | short where a forgery is one online attempt behind a tripwire, long only where an attacker tries offline or without limit |
+| the name (a mark) | who can compute it | short where it is keyed, since no outsider can search for a collision; the collision level only where strangers compute it |
+
+A site is at its sweet spot when the attack its knob leaves open is one of:
+closed by another layer that fails independently
+(`docs/definitions/secure-datum-model.md:118-131`, Rule B), limited to one
+online attempt that raises an alarm, or worth less than it costs.
+
+## The map
+
+Basis: **S** stated in the tree at the cited line, **P** proposed by the session.
+
+### In memory and at rest, inside the domain
+
+| # | what is sealed | when | with what | faces | also covered by | size, proposed |
+|---|---|---|---|---|---|---|
+| M1 | every resident datum, the outer layer | every access to protected memory. The hottest path | the keyed duplex, key in registers (S `secure-datum-model.md:78-80`) | a memory read by a device; an offline dump | per-compartment seals under it; short residency; refresh | key 256; confidentiality carries it |
+| M2 | integrity of a datum in memory | on use | a MAC anchored in registers, and a version (S `:103-109`) | a blind write, a replayed old block | detection then response: a failed check re-keys (S `:114-116`), so each forgery is one attempt | tag 8 B (P) |
+| M3 | a compartment | open and close | AEAD bound to id, owner, version, place (`records/author-calls.md:617`) | an offline image; swap, splice, rollback | the version in the key (`:619`); navigation hides where it sits | key 256, tag 16 B (P) |
+| M4 | a layer's keys, wrapped by the layer above | once per session per layer, then cached in custody | one keyed permutation call (`docs/arcs/crypto-primitives-arc.md:161`) | as M3 | as M3 | 32 B key plus a 16 B tag (P) |
+| M5 | navigation: where a compartment sits | every lookup | a keyed permutation over positions (`docs/arcs/key-custody-arc.md:528`) | structure read off a dump | uniform entropy (S `secure-datum-model.md:81-84`) | output as wide as the address space; key 256 (P) |
+| M6 | a verified response between two pieces | every model answer. Hot | a tag from a keyed snapshot (`K44`, `records/author-calls.md:618`) | a forged answer from outside the two pieces | the user's dedication, the factors, the record (`:611`, `:614`) | tag 8 B on device (P); a signature if it travels |
+| M7 | the ceremony's record | each ceremony | a keyed chain, each entry sealed; copies with independent writers (`:612`) | an altered or truncated record | the split copies; the ceremony refusing on a broken chain | chain value 16 B, entries as M3 (P) |
+| M8 | a cached verdict or verification | each load | a tag under the cache law (`K45`) | a stale or forged entry | the epoch in the context; re-derivation on a checker change | tag 16 B (P) |
+| M9 | a stored chunk and its name | each chunk written or read | AEAD per chunk; a keyed mark; a keyed tree (S `CRYPTO-TRANSLATION.md:341-370`) | an offline image | M3's compartment around it | a keyed mark of 16 B names it (P): no outsider computes marks, and an accidental collision among 2^40 chunks has odds near 2^-49 |
+| M10 | a human factor turned into a key | each unlock | the memory-hard derivation (`K34`) | offline guessing of a weak secret | the other factors and capability factors (`:611`) | cost set per profile; deliberate |
+
+### On the wire, between paired parties
+
+| # | what is sealed | when | with what | faces | also covered by | size, proposed |
+|---|---|---|---|---|---|---|
+| W1 | a parcel's payload, end to end | every parcel | AEAD, wide-block on an unlinkable route (S `REACH-MODEL.md:458-473`) | every hop and observer, recording for later | nothing else. This is the confidentiality | key 256, tag 16 B (P) |
+| W2 | a hop's header slice | every packet, every hop | one symmetric open (S `:593`) | an injected or altered packet | W1's tag catches the payload; the hop MAC only stops forwarding of junk | hop MAC 8 B (S `:622`, `:646`, the reach model's own lever) |
+| W3 | a hop's key material | every packet, every hop | derived from the route key and a nonce on a ceremonial route (S `:640-642`) | | | 0 B on the wire (`K47`) |
+| W4 | the payload peel | every packet, every hop, unlinkable routes only | a wide-block pass, no tag (S `:594`, `:463`) | correlation by content across hops | cadence and cover (S `:470`: all three defences or none) | key 256 |
+| W5 | the replay check | every packet, every hop | one keyed hash into the cache (S `:596`) | a replayed packet | W1's nonce discipline | 8 to 16 B keyed (P) |
+| W6 | cover | every slot, busy or idle (S `:583`) | W1's seal on a dummy | traffic existing at all | | the standing cost: one seal per slot, 20 to 200 KB/s per link (S `:451-452`) |
+| W7 | a message key | each message, each layer | one KDF call from the link secret (S `:511`) | | forward secrecy by deletion | 0 B on the wire |
+| W8 | a link secret | once per relationship | an in-person seed; shares over routes (`K40`); the PAKE (`K12`, FD-74) | | | in person 0 B; PAKE about 1.2 KB each way, once |
+
+### At the stranger seam
+
+| # | what is sealed | when | with what | faces | also covered by | size, proposed |
+|---|---|---|---|---|---|---|
+| S1 | a public value's name | each public value | the unkeyed mark (S `CRYPTO-TRANSLATION.md:350`) | a publisher serving two values under one name; a second preimage | witnessed logs catch equivocation (`records/findings.md` FD-72, surface 9) | 32 B (P): a collision costs 2^128 classical work and witnesses catch it besides. `T9` ruled 64 B on 2026-09-07 |
+| S2 | a publisher's claim | each publication; verified once per fetch, then cached (`K46`) | a hash-based signature (`K8`, `K9`) | forgery of a publisher | the cache law bounds reuse | category 1 or 3, the small variant; stateful where the signer is a build system (P) |
+| S3 | a grant shown across the wire | each presentation | a MAC token where the verifier issued it (`K31`) | replay, linking | the dedication (`:614`) | 16 to 32 B (P) |
+
+### Boot and code
+
+| # | what is sealed | when | with what | faces | also covered by | size, proposed |
+|---|---|---|---|---|---|---|
+| B1 | a stage's measurement | each boot | an unkeyed digest | a substituted stage | DDC and a second leg (`.planning/ROOT-AUDIT.md` R31) | 32 B (P) |
+| B2 | a stage's signature | each boot, off the message path | a stateful hash-based signature, the case SP 800-208 approves it for (S `CRYPTO-TRANSLATION.md:297-320`) | a forged stage | measured boot | under 8 KB (S `:329-339`) |
+| B3 | a verdict on loaded code | each load | M8 | | | as M8 |
+
+## Where the time goes, in order
+
+1. M1 and M2, memory, every access.
+2. W6, cover, every slot whether or not there is traffic.
+3. M6, verified responses, every model answer.
+4. W2, W4, W5, three operations per packet per hop on an unlinkable route.
+5. W1 and M9, per byte, at the keyed round count.
+
+Everything else runs once per session, per relationship, per boot or per
+publication.
+
+## Open, for the author
+
+- Whether this is the full list of sites.
+- Each proposed size above.
+- `T9`'s 64 B against S1's 32 B.
+- The keyed round count behind every keyed row: 6 rounds has published
+  instances over f[1600] and Xoodoo only, and no security proof
+  (`.planning/CRYPTO-OPTIMIZATION.md` §2, FD-54 and FD-61).
