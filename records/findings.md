@@ -3096,8 +3096,8 @@ Dispatched 2026-10-01 from the author's words: *"Research sel4 and alike (that y
 
   | codec | anchor | BD-rate | conditions | pins |
   |---|---|---|---|---|
-  | AV2 v13.0 (AVM) | a libaom AV1 branch, research-alt-v1-anchor r4.0 | −29.81% PSNR-YUV, −33.79% VMAF; screen content to 42.62% | AV2 CTC, random access | `CODECAV2:26 "AV2 (v13.0) against the AV1 baseline"`, `CODECAV2:28 "reductions of 29.81% and 33.79% for PSNR-YUV"`, `CODECAV2:29 "and VMAF, respectively, under random access configuration"`, `CODECAV2:198 "research-alt-v1-anchor r4.0"`, `CODECAV2:201 "code branch of the libaom AV1 reference encoder"`, `CODECAV2:323 "are higher for screen content (Class B2), reaching 42.62%"` |
-  | HM-16.25 (HEVC) | VTM-17.0 (VVC) | +42.4%; 0.05 fps encode, 39.6 decode | YUV420, all frames, intra period −1, low delay; mean of UVG, MCL-JCV, HEVC B to E | `CODECDCVCRT:481 "BD-Rate (%) comparison in YUV420 colorspace. All frames with intra-period"`, `CODECDCVCRT:517 "conduct all tests under low delay conditions"`, `CODECDCVCRT:487 "42.4     0.05 fps    39.6 fps"` |
+  | AV2 v13.0 (AVM) | a libaom AV1 branch, research-alt-v1-anchor r4.0 | −29.81% PSNR-YUV, −33.79% VMAF; screen content to 42.62% | AV2 CTC, random access | `CODECAV2:26 "AV2 (v13.0) against the AV1 baseline"`, `CODECAV2:28 "reductions of 29.81% and 33.79% for PSNR-YUV"`, `CODECAV2:29 "and VMAF, respectively, under random access configuration"`, `CODECAV2:198 "research-alt-v1-anchor r4.0, is used as the base-"`, `CODECAV2:201 "code branch of the libaom AV1 reference encoder"`, `CODECAV2:323 "are higher for screen content (Class B2), reaching 42.62%"` |
+  | HM-16.25 (HEVC) | VTM-17.0 (VVC) | +42.4%; 0.05 fps encode, 39.6 decode | YUV420, all frames, intra period −1, low delay; mean of UVG, MCL-JCV, HEVC B to E | `CODECDCVCRT:481 "Table 2. BD-Rate (%) comparison in YUV420 colorspace"`, `CODECDCVCRT:517 "conduct all tests under low delay conditions"`, `CODECDCVCRT:487 "42.4     0.05 fps    39.6 fps"` |
   | ECM-11.0 | VTM-17.0 | −20.5%; 0.002 fps encode, 3.4 decode | as above | `CODECDCVCRT:488 "−20.5     0.002 fps    3.4 fps"` |
   | DCVC-FM, learned | VTM-17.0 | −22.1%; 3.4 fps, 4.2 | as above | `CODECDCVCRT:490 "−22.1      3.4 fps     4.2 fps"` |
   | DCVC-RT fp16, learned | VTM-17.0 | −21.0%; 125.2 fps encode, 112.8 decode at 1080p on an A100 GPU | as above | `CODECDCVCRT:492 "−21.0     125.2 fps 112.8 fps"`, `CODECDCVCRT:44 "per second) for 1080p video, while saving an average of 21%"`, `CODECDCVCRT:131 "On an NVIDIA A100 GPU, it"` |
@@ -3108,10 +3108,10 @@ Dispatched 2026-10-01 from the author's words: *"Research sel4 and alike (that y
 
   | codec | bytes | compress s | decompress s | pin |
   |---|---|---|---|---|
-  | EMMA, the smallest | 1,225,773,646 | 3516 | 3629 | `CODECIMGBENCH:38 "| EMMA                  | 1225773646              |    3516.354      |    3628.995      |"` |
-  | JPEG XL -q 100 -e 8 | 1,328,936,777 | 6937 | 279 | `CODECIMGBENCH:44 "| JPEG-XL (-q 100 -e 8) | 1328936777              |    6936.972      |     278.855      |"` |
-  | WebP lossless m5 | 1,475,908,700 | 1112 | 49 | `CODECIMGBENCH:56 "| WEBP    (lossless m5) | 1475908700              |    1112.134      |      49.442      |"` |
-  | PNG, optipng -o5 | 1,899,273,578 | 27680 | 26 | `CODECIMGBENCH:64 "| PNG     (optipng -o5) | 1899273578              |   27680.424      |      25.799      |"` |
+  | EMMA, the smallest | 1,225,773,646 | 3516 | 3629 | `CODECIMGBENCH:38 "1225773646"`, `CODECIMGBENCH:38 "3516.354"`, `CODECIMGBENCH:38 "3628.995"` |
+  | JPEG XL -q 100 -e 8 | 1,328,936,777 | 6937 | 279 | `CODECIMGBENCH:44 "1328936777"`, `CODECIMGBENCH:44 "6936.972"`, `CODECIMGBENCH:44 "278.855"` |
+  | WebP lossless m5 | 1,475,908,700 | 1112 | 49 | `CODECIMGBENCH:56 "1475908700"`, `CODECIMGBENCH:56 "1112.134"`, `CODECIMGBENCH:56 "49.442"` |
+  | PNG, optipng -o5 | 1,899,273,578 | 27680 | 26 | `CODECIMGBENCH:66 "1899273578"`, `CODECIMGBENCH:66 "27680.424"`, `CODECIMGBENCH:66 "25.799"` |
 
   Derived: JPEG XL -e 8 is 30.0% smaller than the best PNG and EMMA 7.8% smaller than JPEG XL. Taking 4.1 GB as 4.1×10^9 bytes, JPEG XL holds about 7.78 bits per pixel and PNG 11.12. EMMA decodes 13 times slower than JPEG XL.
 
@@ -3121,9 +3121,8 @@ Dispatched 2026-10-01 from the author's words: *"Research sel4 and alike (that y
   - cmix v21: 107,963,380 at 622,949 and 638,442, about 7.2 and 7.4 days, in 30,950 MB, `CODECLTCB:132 "107,963,380    281,387 sd 108,244,767 622949 638442 30950 CM"`.
   - xz -9e: 197,331,816 at 5,876 and 20, `CODECLTCB:215 "197,331,816     36,752 xd 197,368,568   5876    20 6000 LZ77"`.
   - zstd -22 --ultra: 215,674,670 at 701 and 2.2, `CODECLTCB:234 "215,674,670     69,687 s  215,744,357    701"`.
-  - gzip -9: 322,591,995 at 101 and 17, `CODECLTCB:296 "322,591,995     38,801 x  322,630,796    101    17"`.
 
-  Derived: the best ratio is 3.4 times gzip's and costs about 12,600 times its decompress time.
+  Derived: the best ratio is 2.1 times xz's and costs about 10,700 times its decompress time.
 
   **Reference sizes at three frame sizes.** Raw rows are arithmetic; derived rows apply a pinned rate to the pixel count.
 
@@ -3132,7 +3131,7 @@ Dispatched 2026-10-01 from the author's words: *"Research sel4 and alike (that y
   | pixels | 2,073,600 | 2,211,840 | 3,686,400 | arithmetic |
   | raw still, 8-bit RGB | 6.22 MB | 6.64 MB | 11.06 MB | arithmetic |
   | lossless still, JPEG XL -e 8 at the CLIC2021 mean | 2.02 MB | 2.15 MB | 3.58 MB | derived from `CODECIMGBENCH:44` and `:13` |
-  | lossless still, PNG optipng -o5 at the same mean | 2.88 MB | 3.07 MB | 5.12 MB | derived from `CODECIMGBENCH:64` and `:13` |
+  | lossless still, PNG optipng -o5 at the same mean | 2.88 MB | 3.07 MB | 5.12 MB | derived from `CODECIMGBENCH:66` and `:13` |
   | raw video, 8-bit 4:2:0, 24 fps | 597.2 Mb/s | 637.0 Mb/s | 1061.7 Mb/s | arithmetic; 30 fps is 1.25 times |
   | mezzanine, ProRes 422 HQ at 24p | 176 Mb/s | 201 Mb/s | the table has no 2560×1440 row | `CODECPRORES:833 "1920 x 1080     24p       36     16      82          37    117     53     176     79     264     119     396     178"`, `CODECPRORES:843 "2K          24p       41     19      93          42    134     60     201     91     302     136     453     204"`, `CODECPRORES:844 "2048 x 1080"` |
   | the same rows, ProRes 422 and 4444 XQ | 117 and 396 Mb/s | 134 and 453 Mb/s | | as above |
@@ -3171,7 +3170,7 @@ Dispatched 2026-10-01 from the author's words: *"Research sel4 and alike (that y
   **The memory-safety record, two named.** From the `CODECKEV:2 "CISA Catalog of Known Exploited Vulnerabilities"`, version `CODECKEV:3 "2026.10.02"`: CVE-2023-4863, `CODECKEV:11787 "Google Chromium WebP contains a heap-based buffer overflow vulnerability"`, and CVE-2023-5217, `CODECKEV:11569 "Google Chromium libvpx contains a heap buffer overflow vulnerability in vp8 encoding"`. Both sit in a catalog of exploited bugs.
 
   **3. MODULAR AND PROGRAMMABLE CODECS, AND DETERMINISM.**
-  - **Learned codecs desynchronize.** `CODECDCVCRT:135 "Typically, this inconsistency arises from non-"` `CODECDCVCRT:136 "deterministic floating-point calculations. Ballé et al. [10] and"` others moved neural image `CODECDCVCRT:138 "codecs to enforce deterministic integer calculations."` MobileCodec and MobileNVC added `CODECDCVCRT:140 "integration in their NVCs to ensure cross-device consistency."` `CODECDCVCRT:141 "Recently, Tian et al. [47] proposed eliminating inconsistency"` through `CODECDCVCRT:142 "calibration bitstreams"`, and per the authors `CODECDCVCRT:150 "these methods fail to achieve both cross-device consistency"` and rate control at once. DCVC-RT itself: `CODECDCVCRT:39 "Additionally, we implement model integerization for"` `CODECDCVCRT:40 "consistent cross-device coding and a module-bank-based"` rate control. This run did not read what integerization costs it in ratio or speed.
+  - **Learned codecs desynchronize.** `CODECDCVCRT:135 "Typically, this inconsistency arises from non-"` `CODECDCVCRT:136 "deterministic floating-point calculations."` Ballé et al. and others moved neural image `CODECDCVCRT:138 "codecs to enforce deterministic integer calculations."` MobileCodec and MobileNVC added `CODECDCVCRT:140 "integration in their NVCs to ensure cross-device consistency."` `CODECDCVCRT:141 "Recently, Tian et al. [47] proposed eliminating inconsistency"` through `CODECDCVCRT:142 "calibration bitstreams"`, and per the authors `CODECDCVCRT:150 "these methods fail to achieve both cross-device consistency"` and rate control at once. DCVC-RT itself: `CODECDCVCRT:95 "Additionally, DCVC-RT supports integerization for cross-device consistency"`. This run did not read what integerization costs it in ratio or speed.
   - **A stream that carries its decoder.** ZPAQ: `CODECZPAQ:137 "All versions of zpaq can read archives produced by older versions"` `CODECZPAQ:138 "back to version 1.00 (March 2009). To some extent, older versions can"` `CODECZPAQ:139 "read archives produced by newer versions (forward compatibility) provided"`. Improvements do `CODECZPAQ:154 "not break forward compatibility because the decompression code"` `CODECZPAQ:155 "is stored in the archive. The code is written in a sandboxed,"` `CODECZPAQ:156 "virtual machine language called ZPAQL. On x86-32 and x86-64"` `CODECZPAQ:157 "processors, the ZPAQL code is translated to machine code and executed,"` `CODECZPAQ:158 "so it is as fast as compression algorithms written in compiled"` languages. In LTCB, zpaq 6.42 sits at 142,252,605 bytes on enwik9, `CODECLTCB:149 "142,252,605      4,760 sd 142,257,365"`.
   - MPEG RVC, MPEG-4 Structured Audio and Daala are owed: none was pinned under the source cap.
 
