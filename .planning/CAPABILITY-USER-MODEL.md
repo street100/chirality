@@ -432,7 +432,7 @@ exactly, and split-role already checks disjointness.
 (`records/enforcement-arc.md:473`); `key-custody/KC57`;
 `docs/definitions/split-role.md:46-53`.*
 
-**Q3. Does the rung ride the grade?**
+**Q3. Does the rung ride the grade?** ⚑ **Ruled 2026-10-03: (a), a grade (`records/author-calls.md:616`).**
 How strongly a fact is held (T0 to T3) can be a grade, so the checker refuses a
 composition that falls below the rung a requirement names. Otherwise it stays a
 label the auditor reads. `O8` lists a grade factor as one carrier, and R27 wants
