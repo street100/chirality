@@ -452,4 +452,4 @@ The author, 2026-10-03: *"Need to expand using crypto to verify crypto, using cr
 
 | # | run | serves | waits on |
 |---|---|---|---|
-| CO1 | the optimization story inspected against the tree's measurements, a read-only working file `.planning/CRYPTO-OPTIMIZATION.md`: the levers by level, crypto verifying crypto, crypto caching crypto, the ceiling against C with what is measured and what is claimed, and what each lever needs to be real. Reviewed with the author in session | emitted speed, crypto | nothing |
+| CO1 | the optimization story inspected against the tree's measurements, a read-only working file `.planning/CRYPTO-OPTIMIZATION.md`: the levers by level, crypto verifying crypto, crypto caching crypto, the ceiling against C with what is measured and what is claimed, and what each lever needs to be real. Reviewed with the author in session. The author on the per-byte claim, the same day: *"tuned c is the per byte max anyway thats like literally the whole specialization throwing away everything else"*, so parity at the primitive is the ceiling for everyone and the system-level claims are where the tree pulls ahead | emitted speed, crypto | nothing |
