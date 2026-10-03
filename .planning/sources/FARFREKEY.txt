@@ -1,0 +1,1218 @@
+Extended abstract appears in Advances in Cryptology — ASIACRYPT 2000, Tatsuaki Okamoto,
+editor, volume 1976 of Lecture Notes in Computer Science, Springer-Verlag, 2000. © IACR
+
+
+
+
+        Increasing the Lifetime of a Key: A Comparative
+        Analysis of the Security of Re-Keying Techniques
+
+                             Michel Abdalla∗                  Mihir Bellare†
+
+                                                August 2, 2021
+
+
+
+
+                                                   Abstract
+             Rather than use a shared key directly to cryptographically process (e.g. encrypt or authen-
+        ticate) data one can use it as a master key to derive subkeys, and use the subkeys for the actual
+        cryptographic processing. This popular paradigm is called re-keying, and the expectation is that
+        it is good for security. In this paper we provide concrete security analyses of various re-keying
+        mechanisms and their usage. We show that re-keying does indeed “increase” security, effec-
+        tively extending the lifetime of the master key and bringing significant, provable security gains
+        in practical situations. We quantify the security provided by different re-keying processes as a
+        function of the security of the primitives they use, thereby enabling a user to choose between
+        different re-keying processes given the constraints of some application.
+
+
+
+Keywords: Key derivation, re-keying, proven security, pseudorandom functions, pseudorandom
+generators, concrete security, forward security.
+
+
+
+
+    ∗
+     Dept. of Computer Science & Engineering, University of California at San Diego, 9500 Gilman Drive, La Jolla,
+California 92093. E-Mail: mabdalla@cs.ucsd.edu. URL: http://www.michelabdalla.net. Supported by CAPES
+under Grant BEX3019/95-2.
+    †
+     Dept. of Computer Science & Engineering, University of California at San Diego, 9500 Gilman Drive, La Jolla,
+CA 92093, USA. E-Mail: mihir@cs.ucsd.edu. URL: http://www-cse.ucsd.edu/users/mihir. Supported in part
+by NSF CAREER Award CCR-9624439 and a 1996 Packard Foundation Fellowship in Science and Engineering.
+
+
+
+                                                       1
+Contents
+1 Introduction                                                                                       1
+
+2 Re-keying processes as pseudorandom generators                                                     3
+
+3 Generalization: Tree-based re-keying                                                                8
+  3.1 Construction . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 8
+  3.2 Security . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 8
+  3.3 Discussion . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 12
+  3.4 Optimality of analysis . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 12
+  3.5 More general constructions . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 13
+
+4 Re-keyed symmetric encryption                                                                     14
+1    Introduction
+Re-keying (also called key-derivation) is a commonly employed paradigm in computer security
+systems, about whose security benefits users appear to have various expectations. Yet the security
+of these methods has not been systematically investigated. Let us begin with some examples that
+illustrate usage, commonly employed implementations, and motivation for re-keying, and see what
+security issues are raised. We then go on to our results.
+Re-keyed encryption. Say two parties share a key K, and want to encrypt data they send to each
+other. They will use some block cipher based mode of operation, say CBC. The straightforward
+approach is to use K directly to encrypt the data. An often employed alternative is re-keyed
+encryption. The key K is not used to encrypt data but rather viewed as a master key. Subkeys
+K1 , K2 , K3 , . . . are derived from K, by some process called the re-keying process. A certain number
+l of messages are encrypted using K1 and then the parties switch to K2 . Once l messages have
+been encrypted under K2 they switch to K3 and so on.
+Examples of re-keying methods. Many different re-keying methods are possible. Let us
+outline the two most commonly used. In each case F (·, ·) is a map that takes a k-bit key κ and
+k-bit input x to a k-bit output F (κ, x). (This might be implemented via a block cipher or a
+keyed hash function.) The parallel method consists of setting Ki = F (K, i) for i = 1, 2, . . .. The
+serial method sets k0 = K and then sets Ki = F (ki−1 , 0) and ki = F (ki−1 , 1) for i = 1, 2, . . ..
+For a pictorial representation of these methods, please refer to Figure 1. Many other methods are
+possible, including hybrids of these two such as tree-based re-keying (see Section 3).
+Why re-key? Common attacks base their success on the ability to get lots of encryptions under
+a single key. For example differential or linear cryptanalysis [9, 15] will recover a DES key once a
+certain threshold number of encryptions have been performed using it. Furthermore, most modes
+of operation are subject to birthday attacks [2], leading to compromise of the privacy of a scheme
+based on a block cipher with block size k once 2k/2 encryptions are performed under the same key.
+Typically, the birthday threshold is lower than that of the cryptanalytic attacks.
+    Thus, if encryption is performed under a single key, there is a certain maximum threshold
+number of messages that can be safely encrypted. Re-keying protects against attacks such as
+the above by changing the key before the threshold number of encryptions permitting the attack
+is reached. It thus effectively extends the lifetime of the (master) key, increasing the threshold
+number of encryptions that can be performed without requiring a new exchange of keys.
+Questions. Although re-keying is common practice, its security has not been systematically
+investigated. We are interested in the following kinds of questions. Does re-keying really work, in
+the sense that there is some provable increase in security of an application like re-keyed encryption
+described above? That is, can one prove that the encryption threshold —number of messages of
+some fixed length that can be safely encrypted— increases with re-keying? How do different re-
+keying processes compare in terms of security benefits? Do some offer more security than others?
+How frequently should the key be changed, meaning how should one choose the parameter l given
+the parameters of a cryptographic system?
+High level answers. At the highest level, our answer to the most basic question (does re-
+keying increase security?) is “YES.” We are able to justify the prevailing intuition with concrete
+security analyses in the provable security framework and show that re-keying, properly done, brings
+significant security gains in practical situations, including an increase in the encryption threshold.
+Seen from closer up, our results give more precise and usable information. We quantify the security
+provided by different re-keying processes as a function of the security of the primitives they use.
+
+
+                                                  1
+This enables comparison between these processes. Thus, say a user wants to encrypt a certain
+amount of data with a block cipher of a certain strength: our results can enable this user to figure
+out which re-keying scheme to use, with what parameters, and what security expectations.
+Re-keyed CBC encryption. As a sample of our results we discuss CBC encryption. Suppose
+we CBC encrypt with a block cipher F having key-length and block-length k. Let’s define the
+encryption threshold as the number Q of k-bit messages that can be safely encrypted. We know
+from [2] that this value is Q ≈ 2k/2 for the single-key scheme. We now consider re-keyed CBC
+encryption under the parallel or serial re-keying methods discussed above where we use the same
+block cipher F as the re-keying function. We show that by re-keying every 2k/3 encryptions —
+i.e. set the subkey lifetime l = 2k/3 — the encryption threshold increases to Q ≈ 22k/3 . That is,
+one can safely encrypt significantly more data by using re-keying. The analysis can be found in
+Section 4.
+Overview of approach and results. Re-keying can be used in conjunction with any shared-
+key based cryptographic data processing. This might be data encryption, under any of the common
+modes of operation; it might be data authentication using some MAC; it might be something else.
+We wish to provide tools that enable the analysis of any of these situations. So rather than analyze
+each re-keyed application independently, we take a modular approach. We isolate the re-keying
+process, which is responsible for producing subkeys based on a master key, from the application
+which uses the subkeys. We then seek a general security attribute of the re-keying process which,
+if present, would enable one to analyze the security of any re-keying based application. We suggest
+that this attribute is pseudorandomness. We view the re-keying process as a stateful pseudorandom
+bit generator and adopt a standard notion of security for pseudorandom bit generators [10, 16]. We
+measure pseudorandomness quantitatively, associating to any re-keying process (stateful generator)
+G an advantage function Advprg G,n (t), which is the maximum probability of being able to distinguish
+n output blocks of the generator from a random string of the same length when the distinguishing
+adversary has running time at most t. We then analyze the parallel and serial generators, upper
+bounding their advantage functions in terms of an advantage function associated to the underlying
+primitive F . See Section 2.
+    To illustrate an application, we then consider re-keyed symmetric encryption. We associate a
+re-keyed encryption scheme to any base symmetric encryption scheme (e.g. CBC) and any gener-
+ator. We show how the advantage function of the re-keyed encryption scheme can be bounded in
+terms of the advantage function of the base scheme and the advantage function of the generator.
+(The advantage function of an encryption scheme, whether the base or re-keyed one, measures the
+breaking probability as a function of adversary resources under the notion of left-or-right security
+of [2].) Coupling our results about the parallel and serial generators with known analyses of CBC
+encryption [2] enables us to derive conclusions about the encryption threshold for CBC as discussed
+above. See Section 4.
+Security of the parallel and serial generators. Our analysis of the parallel and serial
+generators as given by Theorems 2.4 and 2.5 indicates that their advantage functions depend
+differently on the advantage function of the underlying primitive F . (We model the latter as a
+pseudorandom function [12] and associate an advantage function as per [4].) In general, the parallel
+generator provides better security. This is true already when F is a block cipher but even more
+strikingly the case when F is a non-invertible PRF. This should be kept in mind when choosing
+between the generators for re-keying. However, whether or not it eventually helps depends also
+on the application. For example, with CBC encryption, there is no particular difference in the
+quantitative security providing by parallel and serial re-keying (even though both provide gains
+
+
+
+                                                 2
+    K
+            FK (1)    FK (2)
+                                               k1
+                                              FK (n)
+                                                                 Fk2 (1)
+                                                           Fk1 (0)
+                                                                            k2                 Fk2 (1)
+                                                                                         Fk2 (0)
+                                                                                                         ... kn   Fkn
+
+                                ...
+           K1        K2                      Kn             K1                             K2                      K
+          (a) Parallel scheme                                        (b) Serial scheme
+
+                         Figure 1: The parallel and serial re-keying schemes.
+
+
+over the single-key scheme). This is due to the shape of the curve of the advantage function of the
+base CBC encryption function as explained in Section 4.
+Forward security. Another possible motivation for re-keying is to provide forward security.
+The goal here is to minimize the amount of damage that might be caused by key exposure due, for
+instance, to compromise of the security of the underlying system storing the secret key. (Forward
+security was first considered for session keys [13, 11] and then for digital signatures [6].) Under re-
+keying, the adversary would only get the current subkey and state of the system. It could certainly
+figure out all future subkeys, but what about past ones? If the re-keying process is appropriately
+designed, it can have forward security: the past subkeys will remain computationally infeasible for
+the adversary to derive even given the current subkey and state, and thus ciphertexts that were
+formed under them will not be compromised. It is easy to see that the parallel generator does not
+provide forward security. It can be shown however that the serial one does. A treatment of forward
+security in the symmetric setting, including a proof of the forward security of the serial generator
+and the corresponding re-keyed encryption scheme, can be found in [8].
+Related work. Another approach to increasing the encryption threshold, discussed in [5], is
+to use a mode of encryption not subject to birthday attack (e.g. CTR rather than CBC) and
+implement this using a non-invertible, high security PRF rather than a block cipher. Constructions
+of appropriate PRFs have been provided in [5, 14]. Re-keying is cheaper in that one can use the
+given block cipher and a standard mode like CBC and still push the encryption threshold well
+beyond the birthday threshold.
+    Re-keying requires that parties maintain state. Stateless methods of increasing security beyond
+the birthday bound are discussed in [3].
+
+
+2    Re-keying processes as pseudorandom generators
+The subkeys derived by a re-keying process may be used in many different ways: data encryption or
+authentication are some but not all of these. To enable modular analysis, we separate the subkey
+generation from the application that uses the subkeys. We view the re-keying process —which
+generates the subkeys— as a stateful pseudorandom bit generator. In this section we provide
+quantitative assessments of the security of various re-keying schemes with regard to notions of
+security for pseudorandom generators. These application independent results are used in later
+sections to assess the security of a variety of different applications under re-keying.
+Stateful generators. A stateful generator G = (K, N ) is a pair of algorithms. The probabilistic
+key generation algorithm K produces the initial state, or seed, of the generator. The deterministic
+next step algorithm N takes the current state as input and returns a block, viewed as the output
+of this stage, and an updated state, to be stored and used in the next invocation. A sequence
+Out 1 , Out 2 , . . . of pseudorandom blocks is defined by first picking an initial seed St 0 ← K and then
+iterating: (Out i , St i ) ← N (St i−1 ) for i ≥ 1. (When the generator is used for re-keying, these are
+
+
+                                                       3
+the subkeys. Thus Out i was denoted Ki in Section 1). We assume all output blocks are of the
+same length and call this the block length.
+    We now specify two particular generators, the parallel and serial ones. We fix a PRF F : {0, 1}k ×
+{0, 1}k → {0, 1}k . (As the notation indicates, we are making the simplifying assumption that the
+key length, as well as the input and output lengths of each individual function F (K, ·) are all
+equal to k.) In practice, this might be instantiated via a block cipher or via a keyed hash function
+such as HMAC [1]. (For example, if DES is used, then we set k = 64 and define F (K, ·) to be
+DES(K[1..56], ·).)
+
+Construction 2.1 (Parallel generator) The F -based parallel generator PG[F ] = (K, N ) is
+defined by
+                             algorithm K      algorithm N (hi, Ki)
+                                R
+                             K ← {0, 1}k       Out ← F (K, i)
+                             Return h0, Ki     Return (Out, hi + 1, Ki)
+The state has the form hi, Ki where K is the initial seed and i is a counter, initially zero. In
+the i-th stage, the output block is obtained by applying the K-keyed PRF to the (k-bit binary
+representation of the integer) i, and the counter is updated. This generator has block length k.
+
+Construction 2.2 (Serial generator) The F -based serial generator SG[F ] = (K, N ) is defined
+by
+                                algorithm K        algorithm N (K)
+                                      R
+                                   K ← {0, 1}k      Out ← F (K, 0)
+                                   Return K         K ← F (K, 1)
+                                                    Return (Out, K)
+The state is a key K. In the i-th stage, the output block is obtained by applying the K-keyed
+PRF to the (k-bit binary representation of the integer) 0, and the new state is a key generated by
+applying the K-keyed PRF to the (k-bit binary representation of the integer) 1. This generator
+has block length k.
+
+Pseudorandomness. The standard desired attribute of a (stateful) generator is pseudorandom-
+ness of the output sequence. We adopt the notion of [10, 16] which formalizes this by asking that
+the output of the generator on a random seed be computationally indistinguishable from a random
+string of the same length. Below, we concretize this notion by associating to any generator an
+advantage function which measures the probability that an adversary can detect a deviation in
+pseudorandomness as a function of the amount of time invested by the adversary.
+
+Definition 2.3 (Pseudorandomness of a stateful generator) Let G = (K, N ) be a stateful
+generator with block length k, let n be an integer, and let A be an adversary. Consider the
+experiments
+                                                                 experiment Expprg   -rand
+            experiment Expprg        -real                                        G,n,A
+                                  G,n,A
+                                                                    s ← {0, 1}n·k
+               St 0 ← K ; s ← ε
+                                                                    g ← A(s)
+               for i = 1, . . . , n do
+                                                                    return g
+                   (Out i , St i ) ← N (St i−1 ) ; s ← s k Out i
+               g ← A(s)
+               return g
+
+
+                                                  4
+Now define the advantage of A and the advantage function of the generator, respectively, as follows:
+                                        prg-real             prg-rand
+                      Advprg
+                         G,n,A = Pr[ ExpG,n,A = 1 ] − Pr[ ExpG,n,A    = 1]
+                      Advprg                prg
+                         G,n (t) = max { AdvG,n,A } ,
+                                      A
+
+where the maximum is over all A with “time-complexity” t.
+
+Here “time-complexity” is the maximum of the execution times of the two experiments plus the
+size of the code for A, all in some fixed RAM model of computation. (Note that the execution
+time refers to that of the entire experiment, not just the execution time of the adversary.) The
+advantage function is the maximum likelihood of the security of the pseudorandom generator G
+being compromised by an adversary using the indicated resources.
+Security measure for PRFs. Since the security of the above constructions depends on that
+of the underlying PRF F : {0, 1}k × {0, 1}k → {0, 1}k , we recall the measure of [4], based on the
+notion of [12]. Let Rk denote the family of all functions mapping {0, 1}k to {0, 1}k , under the
+uniform distribution. If D is a distinguisher having an oracle, then
+             Advprf         F (K,·)             R                               R
+                F,D = Pr[ D         = 1 : K ← {0, 1}k ] − Pr[ Df (·) = 1 : f ← Rk ]
+is the advantage of D. The advantage function of F is
+                                 Advprf                 prf
+                                    F (t, q) = max { AdvF,D } ,
+                                                        D
+where the maximum is over all A with “time-complexity” t and making at most q oracle queries.
+                                                                  R
+The time-complexity is the execution time of the experiment K ← {0, 1}k ; v ← DF (K,·) plus the
+size of the code of D, and, in particular, includes the time to compute FK (·) and reply to oracle
+queries of D.
+Pseudorandomness of the parallel and serial generators. The following two theorems
+show how the pseudorandomness of the two generators is related to the security of the underlying
+PRF.
+
+Theorem 2.4 Let F : {0, 1}k × {0, 1}k → {0, 1}k be a PRF and let PG[F ] be the F -based parallel
+generator defined in Construction 2.1. Then
+                                  Advprg               prf
+                                     PG[F ],n (t) ≤ AdvF (t, n) .
+
+
+
+Proof: Let A be an adversary attacking the pseudorandomness of PG[F ] and t be the maximum
+of the running times of Expprg  -real          prg-rand                                   prg
+                             PG[F ],n,A and ExpPG[F ],n,A . We want to upper bound AdvPG[F ],n,A .
+We do so by constructing a distinguisher D for F and relating its advantage to that of A. D has
+access to an oracle O. It simply computes s = O(1) k . . . k O(n) and outputs the same guess as
+A on input s. We can see that when the oracle O is drawn at random from the family F , the
+probability that D returns 1 equals the probability that the experiment Expprg   -real
+                                                                              PG[F ],n,A returns 1.
+Likewise, the probability that the experiment Expprg-rand returns 1 equals that of D returning 1
+                                                        PG[F ],n,A
+when O is drawn at random from the family of random functions Rk . As D runs in time at most
+t and makes exactly n queries to its oracle, we get that
+                                  Advprg             prf
+                                     PG[F ],n,A ≤ AdvF (t, n) .
+                                                                                          prg-real
+Since A was an arbitrary adversary and the maximum of the running times of experiments ExpPG[F ],n,A
+and Expprg-rand is t, we obtain the conclusion of the theorem.
+         PG[F ],n,A
+
+
+
+                                                    5
+Theorem 2.5 Let F : {0, 1}k × {0, 1}k → {0, 1}k be a PRF and let SG[F ] be the F -based parallel
+generator defined in Construction 2.2. Then
+                            Advprg                   prf
+                               SG[F ],n (t) ≤ n · AdvF (t + log n, 2) .
+
+
+Proof: Let A be an adversary attacking the pseudorandomness of SG[F ] and t be the maximum of
+the running times of Expprg  -real           prg-rand                               prg
+                           SG[F ],n,A and ExpSG[F ],n,A . We want to upper bound AdvSG[F ],n,A . We
+begin by defining the following sequence of hybrid experiments, where j varies between 0 and n.
+
+experiment HybridA,j
+       R
+   St ← {0, 1}k ; s ← ε
+   for i = 1, . . . , n do
+                            R
+      if i ≤ j then Out i ← {0, 1}k
+      else (Out i , St) ← N (St)
+      s ← s k Out i
+   g ← A(s)
+   return g
+
+Let Pj be the probability that experiment HybridA,j returns 1, for j = 0, . . . , n. Note that the
+experiments Expprg -real           prg-rand
+                 SG[F ],n,A and ExpSG[F ],n,A are identical to HybridA,0 and HybridA,n , respec-
+tively. (Not syntactically, but semantically.) This means that P = Pr[ Expprg-real = 1 ] and
+                                                                    0            SG[F ],n,A
+Pn = Pr[ Expprg -rand
+            SG[F ],n,A = 1 ]. Putting it all together, we have
+
+
+
+                                        prg-real                  prg-rand
+                 Advprg
+                    SG[F ],n,A = Pr[ ExpSG[F ],n,A = 1 ] − Pr[ ExpSG[F ],n,A = 1 ]
+                                = P0 − Pn .                                                     (1)
+
+We now claim that
+
+                      Advprg
+                         SG[F ],n,A = P0 − Pn ≤      n · Advprf
+                                                            F (t + log n, 2) .                  (2)
+
+Since A was an arbitrary adversary, we obtain the conclusion of the theorem. It remains to jus-
+tify Equation (2). We will do this using the advantage function of F . Consider the following
+distinguisher for F .
+
+algorithm DO
+     R
+   j ← {1, . . . , n} ; s ← ε
+   for i = 1, . . . , n do
+                              R
+       if i < j then Out i ← {0, 1}k
+       if i = j then Out i ← O(0) ; St ← O(1)
+       if i > j then (Out i , St) ← N (St)
+       s ← s k Out i
+   g ← A(s)
+   return g
+
+Suppose the oracle given to D was drawn at random from the family F . Then, the probability that
+D returns 1 equals the probability that the expirement HybridA,j−1 returns 1, where j is the value
+
+
+                                                 6
+chosen at random by D in its first step. Similarly, if the given oracle is drawn at random from the
+family of random functions Rk , then the probability that D returns 1 equals the probability that
+the experiment HybridA,j returns 1, where j is the value chosen at random by D in its first step.
+Hence,
+                                      h            i
+                                Pr DO | O ← F
+                                               R            1 Pn
+                                                       =    n j=1 Pj−1
+                                  h                i
+                               Pr DO | O ← Rk
+                                              R             1 Pn
+                                                       =    n j=1 Pj .
+
+Subtract the second sum from the first and exploit the collapse to get
+                      P0 − Pn
+                                = n1 nj=1 Pj−1 − n1 nj=1 Pj = Advprf
+                                     P               P
+                                                                       F,D .
+                          n
+Note that D runs in time at most t + O(log n) and makes exactly 2 queries to its oracle, whence
+we get Equation (2). This concludes the proof of the theorem.
+    The qualitative interpretation of Theorems 2.4 and 2.5 is the same: both the parallel and the
+serial generator are secure pseudorandom bit generators if the PRF is secure. The quantitative
+statements show however that the pseudorandomness of n output blocks depends differently on
+the security of the PRF in the two cases. For the parallel generator, it depends on the security of
+the PRF under n queries. For the serial generator, it depends on the security of the PRF against
+only a constant number of queries, but this term is multiplied by the number of output blocks.
+Comparing the functions on the right hand side in the two theorems will tell us which generator is
+more secure.
+Examples. As an example, assume F is a block cipher. Since F is a cipher, each map F (K, ·)
+is a permutation, and birthday attacks can be used to distinguish F from the family of random
+functions with a success rate growing as q 2 /2k for q queries (c.f.. [4, Proposition 2.4]). Let us make
+the (heuristic) assumption that this is roughly the best possible, meaning
+                                                           q2 + t
+                                          Advprf
+                                             F (t, q) ≈                                        (3)
+                                                             2k
+for t small enough to prevent cryptanalytic attacks. Now the above tells us that the advantage
+functions of the two generators grow as follows:
+                                              n2 + t                          nt
+                          Advprg
+                               PG[F ],n (t) ≈    k
+                                                     and Advprg SG[F ],n (t) ≈ k .
+                                                2                             2
+Since t ≥ n, the two functions are roughly comparable, but in fact the first one has a somewhat
+slower growth because we would expect that t  n. So, in this case, the parallel generator is
+somewhat better.
+    Now assume F is not a block cipher but something that better approximates a random function,
+having security beyond the birthday bound. Ideally, we would like something like
+                                                           q+t
+                                            Advprf
+                                                F (t, q) ≈                                     (4)
+                                                             2k
+for t small enough to prevent cryptanalytic attacks. This might be achieved by using a keyed hash
+function based construction, or by using PRFs constructed from block ciphers as per [5, 14]. In
+this case we would get
+                                              n+t                             nt
+                          AdvprgPG[F ],n (t) ≈ 2k    and AdvprgSG[F ],n (t) ≈ 2k .
+
+Thinking of t ≈ n (it cannot be less but could be more, so this is an optimistic choice), we see
+that the first function has linear growth and the second has quadratic growth, meaning the parallel
+generator again offers better security, but this time in a more decisive way.
+
+
+                                                   7
+    These examples illustrate how the quantitative results of the theorems can be coupled with
+cryptanalytic knowledge or assumptions about the starting primitive F to yield information en-
+abling a user to choose between the generators.
+
+
+3     Generalization: Tree-based re-keying
+In this section, we suggest a more general way to generate keys based on a balanced tree. The
+idea is to start from secure but limited stateful pseudorandom number generator and build a more
+general and flexible stateful pseudorandom number generator, while still preserving security. In
+our tree-based construction of a stateful generator, each internal node represents a single stateful
+pseudorandom number generator and each leaf represents an output block (i.e., the key for the
+re-keyed symmetric encryption scheme) of the overall scheme at a certain stage. Except for those
+generators at the lowest level, each output block of a generator will feed the input (its coins) of the
+key generation algorithm of those generators one level below which are directly connected to them
+in the tree (its children). The state St = hSt 1 , . . . , St L−1 , ii will consist of the state of all generators
+in the path from the current leaf to the root (St 1 , . . . , St L−1 ), where L is the total number of levels
+in the tree, plus the number of the current leaf, i. To obtain a new output block (the next leaf),
+we only need to obtain the output blocks of those generators which are not in the common path
+from both the current and next leaves to the root.
+    In order to be more flexible, we allow different values of arity at different levels, but we assume
+their values to be the same within each level. Wlog, we also assume that the length of the initial
+seed (actually the coins) of all generators at the same level to be the same and equal to length of
+the output block of their parents. We consider the root level to be 1.
+
+3.1    Construction
+Let us now specify our construction more formally. Refer to Figure 2 for a pictorial representation.
+Let Gl = (Kl , Nl ) be a stateful pseudorandom number generator used at level l. Let al be the
+arity of the tree at level l and kl be the key length of Gl . Then we define our overall stateful
+pseudorandom number generator G = (K, N ), whose key length is k = k1 , as follows:
+                  algorithm K                            algorithm N (St)
+                     l←1                                    parse St as hSt 1 , . . . , St L−1 , ii
+                     St l ← Kl                              l ←L−1; d←i+1
+                     while l < L − 1 do                     while d mod al = 0 do
+                          (Out l , St l ) ← Nl (St l )         d ← bd/al c ; l ← l − 1
+                          St l+1 ← Kl+1 (Out l )            (Out l , St l ) ← Nl (St l )
+                          l ←l+1                            while l < L − 1 do
+                     St ← hSt 1 , . . . , St L−1 , 0i          l ← l + 1 ; St l ← Kl (Out l−1 )
+                     return St                                 (Out l , St l ) ← Nl (St l )
+                                                            St ← hSt 1 , . . . , St L−1 , i + 1i
+                                                            return (Out L−1 , St)
+
+
+3.2    Security
+We claim that the stateful pseudorandom number generator G we constructed in the previous sub-
+section is secure as long as each underlying stateful pseudorandom number generator G1 , . . . , GL−1
+is secure.
+
+
+                                                           8
+                                                                . . .                               . . .
+                                                                                . . .
+
+                                          GL−1                           GL−1                    GL−1
+
+                                                       aL−1                     aL−1                    aL−1
+
+
+                                       K1
+
+                         Figure 2: Diagram of our tree-based construction
+
+
+Theorem 3.1 Let each Gl = (Kl , Nl ) be a secure stateful generator with block size kl for l =
+1, . . . , L − 1. Define a0 = 1 and let nl = l−1
+                                             j=0 al be the total number of nodes at level l. Let G be
+                                            Q
+
+the overall stateful generator formed out of the basic stateful generators as above. Then
+                                                 L−1
+                               Advprg                  nl Advprg
+                                                 X
+                                  G (n, t) ≤                 Gl (al , t) .
+                                                 l=1
+
+
+Proof:
+The analysis here follows that of Goldreich, Goldwasser and Micali’s construction of a pseudoran-
+dom function from a pseudorandom generator [12], and its later extensions such as the analysis of
+the cascade construction of pseudorandom functions [1]. We note however that although the analy-
+sis ideas are similar, our setting and conclusions are quite different. We are building and analyzing
+key derivation processes (stateful generators), not pseudorandom functions. More importantly, we
+prove that re-keying can actually increase the security of an application.
+Let A be an adversary attacking the security of G and having a running time of at most t. We
+want to upper bound Advprg
+                                           Ql−1
+                            G,A . Let nl =   i=0 ai be the total number of nodes at level l (a0 = 1).
+We begin by defining the sequence of hybrid experiments, HybridA,l,j , where l varies between 1
+and L − 1 and j varies between 0 and nl . In experiment HybridA,l,j , the output of all generators
+in levels 1 up to l − 1 and those in level l whose indices are smaller than j are replaced by truly
+random strings of the same length.
+
+experiment HybridA,l,j           (1 ≤ l ≤ L − 1) (0 ≤ j ≤ nl )
+   cl ← 0
+   if cl < j then
+              R
+       Out h ← {0, 1}kh+1
+   else
+                 R
+       Out h−1 ← {0, 1}kh ; St h ← Kh (Out h−1 )
+       (Out h , St h ) ← Nh (St h )
+   for h = l + 1, . . . , L − 1 do
+       St h ← Kh (Out h−1 )
+       (Out h , St h ) ← Nh (St h )
+   s ← Out L−1 ; cL ← 0
+   for cL = 1, . . . , L − 1 do
+
+
+                                                  9
+      d ← cL ; h ← L − 1
+      while d mod ah = 0 and h ≥ l do
+         d ← bd/ah c ; h ← h − 1
+      if h = l − 1 then
+         cl ← cl + 1 ; h ← h + 1
+         if cl < j then
+                     R
+             Out h ← {0, 1}kh+1
+         else
+                         R
+             Out h−1 ← {0, 1}kh ; St h ← Kh (Out h−1 )
+             (Out h , St h ) ← Nh (St h )
+      else if h = l and cl < j then
+                R
+         Out h ← {0, 1}kh+1
+      else
+         (Out h , St h ) ← Nh (St h )
+      while h < L − 1 do
+         h ← h + 1 ; St h ← Kh (Out h−1 )
+         (Out h , St h ) ← Nh (St h )
+      s ← s k Out L−1
+   g ← A(guess, s)
+   return g
+
+Let Pl,j be the probability that experiment HybridA,l,j returns 1, for l = 1, . . . , L and j = 0, . . . , nl .
+We start by noticing that experiments Expprg    -real and Expprg-rand are respectively identical (se-
+                                             G,n,A           G,n,A
+mantically, not syntactically) to experiments HybridA,1,0 and HybridA,L,nL . As a result,
+                                       prg-real             prg-rand
+                       Advprg
+                          G,A = Pr[ ExpG,n,A = 1 ] − Pr[ ExpG,n,A    = 1]
+                                  = P1,0 − PL,nL .                                                         (5)
+
+Moreover, we can still go a bit further and notice that for l = 1, . . . , L − 2, Pl,nl = Pl+1,0 . Then,
+Equation (5) can be rewritten as
+
+                                      Advprg
+                                         G,A = P1,0 − PL,nL
+                                                      L−1
+                                                      X
+                                                  =         Pl,0 − Pl,nl .                                 (6)
+                                                      l=1
+
+
+Our goal is to show that
+                                      Pl,0 − Pl,nl ≤ nl Advprg
+                                                           Gl (al , t)                                     (7)
+for any l ∈ {1, . . . , L − 1}. The claimed result would then follow directly from this since A is an
+arbitrary adversary running in time t. We can do so by using the advantage function of each Gl .
+Consider the following sequence of distinguishers Dl for each Gl .
+
+algorithm Dl (S) (|S| = al kl+1 )          (1 ≤ l ≤ L − 1)
+     R
+   j ← {0, . . . , nl − 1} ; i ← 0 ; cl ← 0
+   parse S as S0 k . . . k Sal −1
+   if cl < j then
+              R
+       Out h ← {0, 1}kh+1
+
+
+                                                      10
+   else if cl = j then
+      Out h ← Si ; i ← i + 1
+   else
+                R
+      Out h−1 ← {0, 1}kh ; St h ← Kh (Out h−1 )
+      (Out h , St h ) ← Nh (St h )
+   for h = l + 1, . . . , L − 1 do
+      St h ← Kh (Out h−1 )
+      (Out h , St h ) ← Nh (St h )
+   s ← Out L−1 ; cL ← 0
+   for cL = 1, . . . , L − 1 do
+      d ← cL ; h ← L − 1
+      while d mod ah = 0 and h ≥ l do
+          d ← bd/ah c ; h ← h − 1
+      if h = l − 1 then
+          cl ← cl + 1 ; h ← h + 1
+          if cl < j then
+                       R
+               Out h ← {0, 1}kh+1
+          else if cl = j then
+               Out h ← Si ; i ← i + 1
+          else
+                          R
+               Out h−1 ← {0, 1}kh ; St h ← Kh (Out h−1 )
+               (Out h , St h ) ← Nh (St h )
+      else if h = l and cl < j then
+                  R
+          Out h ← {0, 1}kh+1
+      else if h = l and cl = j then
+          Out h ← Si ; i ← i + 1
+      else
+          (Out h , St h ) ← Nh (St h )
+      while h < L − 1 do
+          h ← h + 1 ; St h ← Kh (Out h−1 )
+          (Out h , St h ) ← Nh (St h )
+      s ← s k Out L−1
+   g ← A(guess, s)
+   return 1 − g
+
+Suppose we run experiment Expprg       -real
+                                   Gl ,al ,Dl . We notice it amounts to running HybridA,l,j where j is
+the value chosen at random by Dl in its first step, and then flipping the answer bit. Similarly if
+we run experiment Expprg   -rand
+                       Gl ,al ,Dl we notice that it amounts to running HybridA,l,j−1 where j is the
+value chosen at random by Dl in its first step, and then flipping the answer bit. So
+                            Pr[ Expprg-real = 1 ] = 1 nl 1 − P
+                                                              P
+                                   Gl ,al ,Dl              nl j=1      l,j
+                                  prg-rand                 1 Pnl
+                           Pr[ ExpGl ,al ,Dl = 1 ]   =     nl j=1 1 − Pl,j−1 .
+
+Subtract the second sum from the first and exploit the collapse to get
+               Pl,0 − Pl,nl
+                            = n1 nj=1 (1 − Pl,j ) − n1l nj=1 (1 − Pl,j−1 ) = Advprg
+                                P l                    P l
+                                                                                Gl ,Dl .
+                    nl
+Note that the running time of Dl is at most t, whence we get Equation (7). This concludes the
+proof of the theorem.
+
+
+                                                     11
+3.3    Discussion
+One direct implication of the above theorem is that this scheme can generate up to nL keys even
+though each base scheme Gl could only generate al keys; this is an added advantage of the con-
+struction. For example, let nL = Q. Then the factor multiplying the advantage function of each
+GL−1 is Q/aL−1 . In this particular case, a trade-off between the factor Q/aL−1 and the advantage
+function of GL−1 over aL−1 queries will play the major role in the overall behavior of G. On the one
+hand, if we choose a small value for aL−1 , opting for relaxing the constraints over GL−1 , then we
+decrease the total number of data blocks Q generated by G. This can be compensated, however,
+by increasing the values of other al . On the other hand, if we pick a large value for aL−1 , thus
+increasing Q, then we can increase the requirements over GL−1 , which in turn may be affect the
+overall efficiency. The right choice of values will depend on the requirements of each application.
+Our goal here is to provide a tool to ease its design.
+
+3.4    Optimality of analysis
+Theorem 3.1 gives an upper bound for the advantage function of G in terms of the advantage
+function of each Gl . However, it is not clear whether this upper bound is tight or whether one can
+do better. In this section, we show that the given analysis is tight and that one cannot do better
+without resorting to the peculiarities of a particular generator. In order to prove our claim, we
+follow the same line presented in [1]. That is, we first define a setting in which functions can only
+be accessed as a black box and then present a simple algorithm in this setting which achieves a
+distinguishing probability equal (up to a constant factor) to that one given in the theorem.
+    We start by defining the new setting, BBF, standing for Black-Box-Family setting. In the BBF
+setting, for each data block length k, there exists a family F k : {0, 1}k × {0, 1}k → {0, 1}k of
+functions which takes as input a seed s and a value x and outputs some value y, all of length k.
+Each seed s determines a different function Fsk . Since we want these functions to be accessed as
+a black box, no explicit description of how to compute them is given. Instead, the data blocks
+outputted by such functions can only be obtained by means of oracle queries. There are two types
+of queries. One is called oracle query and is related to a particular function being analyzed. The
+second type is called family query and can be related to any function in the family. Consequently,
+                                                                               k           k           k
+the seed has to be provided explicitly in the query. Each generator G F (·,·) = (KF (·,·) , N F (·,·) ),
+                                                                             k
+whose data block length is k, is defined as follows in the BBF setting. KF (·,·) takes as input a seed s
+                               k
+and returns a tuple hs, 0i. N F (·,·) takes as input a tuple hs, ii and returns a pair (Fsk (i), hs, i + 1i).
+                                     k
+A distinguisher for a generator G F in the BBF setting is an algorithm for deciding whether a given
+string is random or whether it is the output of this generator for some random seed s.
+    Let us proceed with the analysis. Assume, for the sake of simplicity, that, in our tree-based
+construction, all data blocks have length k (i.e., kl = k for l = 1, . . . , L). Moreover, also assume
+the arity to be the same in all levels and equal to a. Let us then define Advprg     k Fk
+                                                                                           (q, τ ) as being
+                                                                                      F ,G
+                                                                                                        k
+the maximum over all distinguishing probabilities in breaking the security of a generator G F by
+any algorithm which makes at most q oracle queries and τ family queries with respect to a family
+F k . Let F ? be the family obtained by using our tree-based construction. Then, for any family F k ,
+Theorem 3.1 implies that
+                                                      L−1
+                              Advprg                        nl Advprg
+                                                      X
+                                 F ? ,G (nL , τ ) ≤                 k Fk
+                                                                    F ,G
+                                                                         (a, τ ) ,                          (8)
+                                                      l=1
+where nl = al−1 . Our goal is to show that such general upper bound is tight by providing a lower
+bound for functions drawn from a particular family.
+
+
+                                                       12
+  Consider the family RF in which each of the 2k functions with data block length k is a random
+map between {0, 1}k and {0, 1}k . We claim that
+                      Advprg
+                         RF ? ,G (nL , O(nL )) ≥ c nL−1 Adv
+                                                            prg
+                                                                              (a, O(nL )) ,                (9)
+                                                                kRF ,G RF k
+for some c > 0. But from inequality 8, we now that
+                          Advprg                      0        prg
+                             RF ? ,G (nL , O(nL )) ≤ c nL−1 AdvRF,G (a, O(nL ))                           (10)
+for some constant c0 > 0. (Theorem 3.1 actually contains other low-order exponents terms, but we
+disregard them here for simplicity, although a distinguisher which matches even those terms can
+be easily constructed.) Putting both inequalities 9 and 10 together concludes our proof.
+     In order to prove inequality 9, we shall proceed in steps. First, we construct a general distin-
+guisher for the overall scheme and compute its advantage Advprg         RF ? ,G (nL , τ ). Then, we relate this
+advantage to that of a single function, Advprg RF k (a, τ ), and conclude the proof.
+                                                 RF,G
+     Our construction of the distinguishing algorithm exploits the fact that collisions in the tree-
+based construction can be detected at the output. For instance, if two output blocks at the same
+level are the same, then both subtrees rooted at these output blocks will also be the same and
+this can be easily detected solely by looking at the output string. However, collisions between
+data blocks at different levels can also be exploited. For example, if there is a collision between a
+data block at the last level and one at the level before that, we can find that out by using each
+of the data blocks in the output string as a seed to a generator and checking whether a group of
+a data blocks matches. The resulting advantage of such distinguisher is O(nL · nL−1 )/2k (this is
+the probability of having a collision between these two levels) but it would require O(a · nL ) many
+queries. In order to lower the total number of queries, our construction only searches for matches
+of a fixed number of data blocks, say 3, instead of a. The resulting advantage, though smaller, is
+still O(nL · nL−1 )/2k while only O(nL ) number of queries is now required. Thus,
+                                                             c0 · nL · nL−1
+                                Advprg
+                                     RF ? ,G (nL , O(nL )) ≥                                               (11)
+                                                                     2k
+for some constant c0 > 0. But it is easy to see that
+                                                               c̃ · τ
+                                      Advprg RF k (a, τ ) ≤ k ,                                            (12)
+                                             RF,G                2
+for some constant c̃ >)0. Therefore,
+                      Advprg
+                         RF ? ,G (nL , O(nL )) ≥ c · nL−1 · Adv
+                                                                prg
+                                                                    RF k
+                                                                         (a, O(nL )) ,                    (13)
+                                                                  RF,G
+for some constant c > 0, which concludes our proof. It is worth to say that an even tighter result
+can be obtained by making the distinguisher check for collisions between any two levels and within
+each level. Although this would result in a larger advantage, the order of total number of queries
+is still kept the same.
+
+3.5    More general constructions
+Even though the tree-based construction presented above allows us for some flexibility when in-
+stantiating the scheme, it requires all generators in the same level to be the same. This seems to be
+too strict. Hybrid schemes using different types of generators in the same level may be desirable in
+some situations since security requirements may vary with time (based on statistics, for example).
+We claim here that this restriction can be relaxed without compromising the security of the overall
+generator. In fact, we claim that the advantage function of the overall generator would simply be,
+in this case, the sum of the advantage function of each generator (represented by internal nodes
+in the tree). The proof for this claim would also be very similar to that for Theorem 3.1 and so we
+
+
+                                                      13
+skip it here.
+    Another possible generalization of the above scheme would involve the use of unbalanced trees.
+Though not so clearly, this case is actually covered by the construction just described above. Since
+each internal node can represent a different generator, it might as well be another tree-based
+construction. Consequently, such construction inherits the security of its building blocks.
+
+
+4    Re-keyed symmetric encryption
+We fix a base encryption scheme. (For example, CBC mode encryption based on some block
+cipher.) We wish to encrypt data using this scheme, but with re-keying. Two things need to be
+decided. The first is how the re-keying is to be done, meaning how the subkeys will be computed.
+This corresponds to making a choice of stateful generator to generate the subkey sequence. The
+second is the lifetime of each subkey, meaning how many encryptions will be done with it. This
+corresponds to choosing an integer parameter l > 0 which we call the subkey lifetime. Associated
+to a base scheme, generator and subkey lifetime, is a particular re-keyed encryption scheme. We
+are interested in comparing the security of the re-keyed encryption scheme across different choices
+of re-keying processes (i.e. generators), keeping the base scheme and subkey lifetime fixed. In
+particular, we want to compare the use of the parallel and serial generators.
+    Our analysis takes a modular approach. Rather than analyzing separately the re-keyed en-
+cryption schemes corresponding to different choices of generators, we first analyze the security of a
+re-keyed encryption scheme with an arbitrary generator, showing how the advantage of the encryp-
+tion scheme can be bounded in terms of that of the generator and the base scheme. We then build
+on results of Section 2 to get results for re-keyed encryption with specific generators. We begin by
+specifying in more detail the re-keyed encryption scheme and saying how we measure security of
+symmetric encryption schemes.
+Re-keyed encryption schemes. Let SE = (Ke , E, D) be the base (symmetric) encryption
+scheme, specified by its key generation, encryption and decryption algorithms [2]. Let G = (Kg , N )
+be a stateful generator with block size k, where k is the length of the key of the base scheme.
+Let l > 0 be a subkey lifetime parameter. We associate to them a re-keyed encryption scheme
+SE[SE, G, l] = (K, E, D). This is a stateful encryption scheme which works as follows. The initial
+                                                                                               R
+state of the encryption scheme includes the initial state of the generator, given by St 0 ← Kg . En-
+cryption is divided into stages i = 1, 2, . . .. Stage i begins with the generation of a new key Ki using
+the generator: (Ki , St i ) ← N (St i−1 ). In stage i encryption is done using the encryption algorithm
+of the base scheme with key Ki . An encryption counter is maintained, and when l encryptions
+have been performed, this stage ends. The encryption counter is then reset, the stage counter is
+incremented, and the key for the next stage is generated. If the base scheme is stateful, its state is
+reset whenever the key changes.
+    Formally, the key generation algorithm K of the re-keyed scheme is run once, at the beginning,
+to produce an initial state which is shared between sender and receiver and includes St 0 . The
+encryption algorithm E takes the current state (which includes Ki , St i , a stage counter, the encryp-
+tion counter, and a state for the base scheme if the latter happens to be stateful) and the message
+M to be encrypted, and returns ciphertext C ← EKi (M ). It also returns an updated state which
+is stored locally. It is advisable to include with the ciphertext the number i of the current stage,
+so that the receiver can maintain decryption capability even if messages are lost in transit. The
+D algorithm run by the receiver can be stateless in this case. (This is true as long as the goal is
+privacy against chosen-plaintext attacks as we consider here, but if active attacks are considered,
+meaning we want privacy against chosen-ciphertext attacks or authenticity, the receiver will have
+
+
+                                                   14
+to maintain state as well.)
+Security measures for encryption schemes. Several (polynomial-time equivalent) defini-
+tions for security of a symmetric encryption scheme under chosen-plaintext attack were given in
+[2]. We use one of them, called left-or-right security. The game begins with a random bit b being
+chosen. The adversary then gets access to an oracle which can take as input any two equal-length
+messages (x0 , x1 ) and responds with a ciphertext formed by encrypting xb . The adversary wins if
+it can eventually guess b correctly. We can associate to any adversary an advantage measuring the
+probability it wins. We then associate to the base encryption scheme —respectively, the re-keyed
+encryption scheme— an advantage function Advind      -cpa (t, q, m) —respectively Advind-cpa (t, q, m)—
+                                                  SE                                 SE
+which measures the maximum probability of the scheme being compromised by an adversary run-
+ning in time t and allowed q oracle queries each consisting of a pair of m-bit messages. Intuitively,
+this captures security against a chosen-plaintext attack of q messages. (The usual convention [2]
+is to allow messages of different lengths and count the sum of the lengths of all messages but for
+simplicity we ask here that all messages have the same length. Note that for the base encryption
+scheme, all encryption is done using a single, random key. For the re-keyed scheme, it is done as
+the scheme specifies, meaning with the key changing every l encryptions. We omit details here, but
+precise definitions with this type of notation can be found for example in [7].)
+Security of re-keyed encryption. The qualitative interpretation of the following theorem
+is that if the generator and base encryption scheme are secure then so is the re-keyed encryption
+scheme. It is the quantitative implications however on which we focus. The theorem says that the
+security of encrypting ln messages with the re-keyed scheme relates to the pseudorandomness of
+n blocks of the generator output and the security of encrypting l messages under the base scheme
+with a single random key. The Advind    -cpa (t, l, m) term is multiplied by n, yet there is a clear gain,
+                                     SE
+in that the security of the base encryption scheme relates to encrypting only l messages.
+
+Theorem 4.1 (Security of re-keyed encryption) Let SE be a base encryption scheme with
+key size k, let G be a stateful generator with blocksize k, and let l > 0 be a subkey lifetime. Let
+SE = SE[SE, G, l] be the associated re-keyed encryption scheme. Then
+                   Advind-cpa (t, ln, m) ≤ Advprg (t) + n · Advind-cpa (t, l, m) .
+                         SE                        G,n              SE
+
+
+Proof: Let A be an adversary attacking the security of the SE scheme and let t be the maximum
+of the running times of experiments Expind   -cpa-b , where b ∈ {0, 1}. We want to upper bound
+                                           SE,A
+Advind-cpa = Pr[ Expind-cpa-1 = 1 ] − Pr[ Expind-cpa-0 = 1 ]. To do this we specify an adversary D
+     SE,A              SE,A                      SE,A
+attacking the security of the stateful generator G, and a distinguisher A attacking the SE scheme,
+and then bound the advantage of A in terms of the advantages of A and D.
+
+The adversary D. D will receive a sequence of blocks and must tell whether they are outputs
+of the generator or truly random. It will let the blocks it receives play the role of the keys ki that
+are used by SE in the SE scheme. D will test whether or not A succeeds on the given sequence
+of blocks. If so, it bets that the block sequence was pseudorandom, and if not, it bets that the
+block sequence was random. In adopting the latter opinion, it is assuming that breaking SE is
+hard on a random block sequence, which we bear out later by providing a distinguisher which
+breaks the given (standard) encryption scheme SE otherwise. The description of D is as follows:
+
+
+
+
+                                                   15
+algorithm D(s)
+   parse s as Out 1 k . . . k Out n
+     R
+   b ← {0, 1}
+   for i = 1, . . . , n do
+               hE(Out ,LR(b0 ,·,·)),ii
+                   i
+      St ← A                (St)
+   g ← A(St)
+   if g = b then return 1 else return 0
+At stage i, it uses block Out i to simulate the encryption oracle E(Ki , LR(b, ·, ·)) that A is supposed
+                                                                        hE(Out,LR(b,·,·)),ii
+to get at that stage, given the definition of SE. The notation A                             means that A is
+given an oracle that on input (x0 , x1 ) returns hE(Out i , xb ), ii. When A outputs its guess, A checks
+whether A makes the right guess. If so, then it returns 1, betting that the output is not random,
+else 0.
+We notice that the simulation of encryption oracle in each stage is perfect when the output blocks
+come from the generator. Hence, we have that
+                              Pr[ Expprg-real = 1 ] = Advind-cpa .
+                                            G,n,D                SE,A
+                                                                                              (14)
+
+The distinguisher A. We design a distinguishing algorithm A attacking the given scheme
+SE. A gets an oracle E(K, LR(b0 , ·, ·)). It runs A, but on a sequence of random, independent
+keys rather than keys obtained via the generator. It also simulates the LR encryption oracle
+hE(Out, LR(b, ·, ·)), ii that should be given to A. However, it does so differently from what A
+expects. That is, instead of selecting the bit b at random and using it in simulation of the LR
+encryption oracle throughout all time periods, it picks a period j ∈ {1, . . . , n} at random and sets
+the value b, used in the simulation of the LR encryption oracle, to 0 for all time periods i < j and
+to 1 for all time periods i > j. In time period j, it lets K play the role of Kj by using its own
+oracle E(K, LR(b0 , ·, ·)) in the simulation of hE(Out, LR(b, ·, ·)), ji. The intuition for doing so is that
+in order for A to be able to distinguish between the left or right encryption throughout all time
+periods, it should also be able to identify the case in which we start by encrypting the left input
+to the LR oracle and then switch to encrypting the right input to the LR oracle. At the end, A
+outputs the same guess A does. In running A, A also keeps track of the state St of A which is
+passed from the current stage to the next.
+                        0
+algorithm AE(K,LR(b ,·,·))
+     R
+   j ← {1, . . . , n} ; s ← ε
+   for i = 1, . . . , n do
+           R
+       Ki ← {0, 1}k
+       if i < j then b ← 0
+       if i > j then b ← 1
+       if i = j then
+                   hE(K,LR(b0 ,·,·)),ii
+         St ← A                      (St)
+      else
+                hE(Ki ,LR(b,·,·)),ii
+         St ← A                      (St)
+   g ← A(St)
+   return g
+
+In order to analyze the success probability of A, let us define the following sequence of hybrid
+experiments, where j varies between 0 and n.
+
+
+                                                    16
+experiment HybridA,j
+   for i = 1, . . . , n do
+         R
+      Ki ← {0, 1}k
+      if i ≤ j then b ← 0 else b ← 1
+              hE(Ki ,LR(b,·,·)),ii
+      St ← A                       (St)
+   g ← A(St)
+   return g
+
+Suppose that b0 = 0 in the oracle given to A. We can see that, in this case, the probability that
+A returns 1 equals the probability that the experiment HybridA,j−1 returns 1, where j is the
+value chosen at random by A in its first step. Similarly, if b0 = 1 in the oracle given to A, then the
+probability that A returns 1 equals the probability that the experiment HybridA,j returns 1, where
+j is the value chosen at random by A in its first step. Let Pj be the probability that experiment
+HybridA,j returns 1, for j = 0, . . . , n. Then,
+
+                                    Expind -cpa-0       =      1 Pn
+                                       SE,A                    n j=1 Pj−1
+                                    Expind-cpa-1
+                                        SE,A            =      1 Pn
+                                                               n j=1 Pj .
+
+If we subtract the second sum from the first and exploit the collapse, we get that
+
+                  Advind -cpa   =     Pr[ Expind -cpa-1 = 1 ] − Pr[ Expind-cpa-0 = 1 ]
+                     SE,A                    SE,A                      SE,A
+                                      1 Pn                     Pn
+                                =     n j=1 Pj−1        − n1     j=1 Pj
+                                      Pn − P0
+                                =             .
+                                         n
+
+Moreover, by noticing that Pn − P0 equals the probability that experiment Expprg -rand returns 1,
+                                                                             G,n,D
+we have that
+                             Pr[ Expprg-rand = 1 ] = n · Advind-cpa
+                                        G,n,D                             SE,A               (15)
+
+Now, combining Equations (14) and (15), we get
+
+                          Advind -cpa = Pr[ Expprg-real = 1 ]
+                             SE,A              G,n,b,A
+                                                          prg-rand
+                                        = Advprg
+                                             G,A + Pr[ ExpG,n,b,A = 1 ]
+
+                                        = Advprg + n · Advind-cpa .
+                                                    G,A               SE,A
+
+Finally, by observing that the running time of both D and A is at most t and that D makes at
+most q queries to its encryption oracle, it follows that
+                    Advind-cpa (qn, t) ≤ Advprg (n, t ) + n · Advind-cpa (q, t ) .
+                         SE                         G        1               SE   2
+
+
+
+
+Re-keyed encryption with the parallel and serial generators. Combining Theorem 4.1
+with Theorems 2.4 and 2.5 gives us information about the security of re-keyed encryption under
+the parallel and serial generators.
+
+
+
+
+                                                        17
+Corollary 4.2 (Security of re-keyed encryption with the parallel generator) Let SE be
+a base encryption scheme, let F : {0, 1}k × {0, 1}k → {0, 1}k be a PRF, let PG[F ] be the F -
+based parallel generator defined in Construction 2.1, and let l > 0 be a subkey lifetime. Let
+SE = SE[SE, PG[F ], l] be the associated re-keyed encryption scheme. Then
+                 Advind-cpa (t, ln, m) ≤ Advprf (t, n) + n · Advind-cpa (t, l, m) .
+                       SE                         F                  SE
+
+Corollary 4.3 (Security of re-keyed encryption with the serial generator) Let SE be a
+base encryption scheme, let F : {0, 1}k ×{0, 1}k → {0, 1}k be a PRF, let SG[F ] be the F -based serial
+generator defined in Construction 2.2, and let l > 0 be a subkey lifetime. Let SE = SE[SE, SG[F ], l]
+be the associated re-keyed encryption scheme. Then
+             Advind-cpa (t, ln, m) ≤ n · Advprf (t + log n, 2) + n · Advind-cpa (t, l, m) .
+                  SE                          F                              SE
+
+
+Example. For the base encryption scheme, let us use CBC with some block cipher B: {0, 1}k ×
+{0, 1}b → {0, 1}b having block length b. We wish to compare the security of encrypting q messages
+directly with one key; doing this with re-keying using the parallel generator; and doing this with
+re-keying using the serial generator. The re-keying is based on a PRF F : {0, 1}k ×{0, 1}k → {0, 1}k
+having block length k. Note that B and F can but need not be the same. In particular B must be
+a cipher (i.e. invertible) in order to enable CBC decryption, but we have seen that better security
+results for the re-keying schemes by choosing F to be non-invertible and might want to choose F
+accordingly.
+    Let CBC denote the base encryption scheme. Let PCBC denote the re-keyed encryption scheme
+using CBC as the base scheme, the F -based parallel generator, and subkey lifetime parameter l.
+Let SCBC denote the re-keyed encryption scheme using CBC as the base scheme, the F -based serial
+generator, and subkey lifetime parameter l. Since B is a cipher we take its advantage to be
+                                                        q2    t
+                                        Advprf
+                                            B  (t, q) ≈   b
+                                                            + k .                              (16)
+                                                        2    2
+We know from [2] that
+                                      q 2 m2
+                       -cpa (t, q, m) ≈                                3q 2 m2  2t
+                Advind
+                   CBC                  2  b
+                                             + 2 · Adv prf
+                                                       B   (t, qm/b) ≈   2   b
+                                                                               + k .
+                                       b 2                              b 2     2
+For simplicity we let the message length be m = b. Thus if q = ln messages of length m are CBC
+encrypted we have
+
+                         -cpa (t, ln, b) ≈   3l2 n2  2t
+                  Advind
+                     CBC                         b
+                                                    + k
+                                               2     2
+                         -cpa                               3l2 n 2nt
+                  Advind                  prf
+                     PCBC (t, ln, b) ≈ AdvF (t, n) +             + k
+                                                             2b      2
+                                                                         2
+                  Advind -cpa (t, ln, b) ≈ n · Advprf (t + log n, 2) + 3l n + 2nt .
+                     SCBC                         F
+                                                                        2b    2k
+The first corresponds to encryption with a single key, the second to re-keying with the parallel
+generator, and the third to re-keying with the serial generator. Suppose we let F be a block cipher.
+(This is the easiest choice in practice.) We can simply let F = B. In that case F obeys Equation (3)
+and we get
+
+                                    -cpa (t, ln, b) ≈      3l2 n2 + 2t
+                             Advind
+                                CBC
+                                                                2k
+                                    -cpa                   3l n + n2 + 2nt
+                                                             2
+                             Advind
+                                PCBC (t, ln, b) ≈
+                                                                   2k
+
+                                                      18
+                                     -cpa               3l2 n + 2nt + t
+                              Advind
+                                 SCBC (t, ln, b) ≈                      .
+                                                               2k
+The two generators deliver about the same advantage. To gauge the gains provided by the re-
+keying schemes over the single-key scheme, let us define the encryption threshold of a scheme to
+be the smallest number of messages Q = ln that can be encrypted before the advantage hits one.
+(Roughly speaking, this is the number of messages we can safely encrypt.) We want it to be as
+high as possible. Let’s take t ≈ nl. (It cannot be less but could be more so this is an optimistic
+choice). In the single-key scheme Q ≈ 2k/2 . In the re-keyed schemes let us set l = 2k/3 . (This is the
+optimal choice.) In that case Q ≈ 22k/3 . This is a significant increase in the encryption threshold,
+showing that re-keying brings important security benefits.
+    We could try to set F to be a non-invertible PRF for which Equation (4) is true. (In particular
+F would not be B.) Going through the calculations shows that again the two generators will offer
+the same advantage, but this would be an improvement over the single-key scheme only if k > b.
+(Setting k = 2b yields an encryption threshold of 2b for the re-keyed schemes as compared to 2b/2
+for the single-key scheme.)
+    We saw in Section 2 that the parallel generator offered greater security than the serial one.
+We note that this did not materialize in the application to re-keyed CBC encryption: here, the
+advantage functions arising from re-keying under the two generators are the same. This is because
+the term corresponding to the security of the base scheme in Corollaries 4.2 and 4.3 dominates
+when the base scheme is CBC.
+    In summary we wish to stress two things: that security increases are possible, and that our
+results provide general tools to estimate security in a variety of re-keyed schemes and to choose
+parameters to minimize the advantage functions of the re-keyed schemes.
+
+
+References
+ [1] M. Bellare, R. Canetti, and H. Krawczyk. Keying hash functions for message authentication.
+     In N. Koblitz, editor, Advances in Cryptology – CRYPTO’96, volume 1109 of Lecture Notes
+     in Computer Science. Springer-Verlag, Berlin Germany, Aug. 1996.
+
+ [2] M. Bellare, A. Desai, E. Jokipii, and P. Rogaway. A concrete security treatment of symmetric
+     encryption. In IEEE, editor, 38th Annual Symposium on Foundations of Computer Science,
+     pages 394–403. IEEE Computer Society Press, 1997.
+
+ [3] M. Bellare, O. Goldreich, and H. Krawczyk. Stateless evaluation of pseudorandom func-
+     tions: Security beyond the birthday barrier. In M. Wiener, editor, Advances in Cryptology
+     – CRYPTO’99, volume 1666 of Lecture Notes in Computer Science. Springer-Verlag, Berlin
+     Germany, Aug. 1999.
+
+ [4] M. Bellare, J. Kilian, and P. Rogaway. The security of the cipher block chaining message
+     authentication code. In Y. Desmedt, editor, Advances in Cryptology – CRYPTO’94, volume
+     839 of Lecture Notes in Computer Science. Springer-Verlag, Berlin Germany, Aug. 1994.
+
+ [5] M. Bellare, J. Kilian, and P. Rogaway. Luby-rackoff backwards: Increasing security by making
+     block ciphers non-invertible. In U. Maurer, editor, Advances in Cryptology – EUROCRYPT’96,
+     volume 1070 of Lecture Notes in Computer Science. Springer-Verlag, Berlin Germany, May
+     1996.
+
+
+
+
+                                                  19
+ [6] M. Bellare and S. Miner. A forward-secure digital signature scheme. In M. Wiener, editor,
+     Advances in Cryptology – CRYPTO’99, volume 1666 of Lecture Notes in Computer Science,
+     pages 431–448. Springer-Verlag, Berlin Germany, Aug. 1999.
+
+ [7] M. Bellare and C. Namprempre. Authenticated encryption: Relations among notions and
+     analysis of the generic composition paradigm. In T. Okamoto, editor, Advances in Cryptology
+     – ASIACRYPT 2000, volume 1976 of Lecture Notes in Computer Science, pages 531–545.
+     Springer-Verlag, Berlin Germany, Dec. 2000.
+
+ [8] M. Bellare and B. Yee. Forward security in private key cryptography. Cryptology ePrint
+     Archive, Report 2001/035, 2001. http://eprint.iacr.org/.
+
+ [9] E. Biham and A. Shamir. Differential cryptanalysis of the full 16-round des. In E. Brickell,
+     editor, Advances in Cryptology – CRYPTO’92, volume 740 of Lecture Notes in Computer
+     Science. Springer-Verlag, Berlin Germany, Aug. 1992.
+
+[10] M. Blum and S. Micali. How to generate cryptographically strong sequences of pseudorandom
+     bits. SIAM Journal on Computing, 13(4):850–864, 1984.
+
+[11] W. Diffie, P. van Oorschot, and M. Wiener. Authentication and authenticated key exchanges.
+     Designs, Codes and Cryptography, 2(2):107–125, June 1992.
+
+[12] O. Goldreich, S. Goldwasser, and S. Micali. How to construct random functions. Journal of
+     the Association for Computing Machinery, 33:792–807, 1986.
+
+[13] C. Günther. An identity-based key-exchange protocol. In J.-J. Quisquater and J. Vandewille,
+     editors, Advances in Cryptology – EUROCRYPT’89, volume 434 of Lecture Notes in Computer
+     Science, pages 29–37. Springer-Verlag, Berlin Germany, May 1989.
+
+[14] C. Hall, D. Wagner, J. Kelsey, and B. Schneier. Building PRFs from PRPs. In H. Krawczyk,
+     editor, Advances in Cryptology – CRYPTO’98, volume 1462 of Lecture Notes in Computer
+     Science, pages 370–389. Springer-Verlag, Berlin Germany, Aug. 1998.
+
+[15] M. Matsui. The first experimental cryptanalysis of the data encryption standard. In
+     Y. Desmedt, editor, Advances in Cryptology – CRYPTO’94, volume 839 of Lecture Notes
+     in Computer Science. Springer-Verlag, Berlin Germany, Aug. 1994.
+
+[16] A. Yao. Theory and applications of trapdoor functions. In IEEE, editor, 23rd Annual Sym-
+     posium on Foundations of Computer Science, pages 80–91. IEEE Computer Society Press,
+     1982.
+
+
+
+
+                                               20
+

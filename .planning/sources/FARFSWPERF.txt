@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>Keccak Team</title>
+
+    <base href="https://keccak.team/" />
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no">
+
+    <link rel="shortcut icon" href="assets/img/favicon.png" />
+
+    <meta name="description" content="">
+
+    <!-- CSS -->
+    <link rel="stylesheet" type="text/css" href="assets/css/preload.css">
+    <link rel="stylesheet" type="text/css" href="fonts/fonts.css">
+    <link rel="stylesheet" type="text/css" href="assets/css/vendors.css">
+    <link rel="stylesheet" type="text/css" href="assets/css/style-blue.css" title="default">
+    <link rel="stylesheet" type="text/css" href="assets/css/width-full.css" title="default">
+    <link rel="stylesheet" type="text/css" href="assets/css/highlight/xcode.css">
+    <link rel="stylesheet" type="text/css" href="assets/css/style.css">
+
+
+    <!-- HTML5 shim and Respond.js IE8 support of HTML5 elements and media queries -->
+    <!--[if lt IE 9]>
+        <script src="assets/js/html5shiv.min.js"></script>
+        <script src="assets/js/respond.min.js"></script>
+    <![endif]-->
+
+    <script type="text/x-mathjax-config">
+    MathJax.Hub.Config({
+      tex2jax: {inlineMath: [['$','$'], ['\\(','\\)']]}
+    });
+    </script>
+</head>
+
+<!-- Preloader -->
+<div id="preloader">
+    <div id="status">&nbsp;</div>
+</div>
+
+<div class="sb-site-container">
+<div class="boxed">
+
+<header id="header-full-top" class="hidden-xs header-full">
+    <nav class="top-nav">
+        <ul class="top-nav-social hidden-sm">
+            <li><a href="news.atom" class="animated fadeIn animation-delay-6 rss"><i class="fa fa-rss"></i></a></li>
+            <li><a href="https://twitter.com/KeccakTeam" class="animated fadeIn animation-delay-7 twitter"><i class="fa fa-twitter"></i></a></li>
+            <li><a href="https://github.com/KeccakTeam" class="animated fadeIn animation-delay-8 git"><i class="fa fa-github"></i></a></li>
+        </ul>
+    </nav>
+    <div class="container">
+        <div class="header-full-title">
+            <h1 class="animated fadeInRight"><a href="index.html">Team <span>Keccak</span></a></h1>
+            <p class="animated fadeInRight">
+            Guido Bertoni<sup>3</sup>, Joan Daemen<sup>2</sup>, Seth Hoffert, Silvia Mella<sup>2</sup>, Michaël Peeters<sup>1</sup>, Gilles Van Assche<sup>1</sup> and Ronny Van Keer<sup>1</sup><br />
+            <sup>1</sup><a href="http://www.st.com/">STMicroelectronics</a> - <sup>2</sup><a href="http://www.ru.nl/english/">Radboud University</a> - <sup>3</sup><a href="https://www.securitypattern.com/">Security Pattern</a>
+            </p>
+        </div>
+    </div>
+</header> <!-- header-full -->
+<nav class="navbar navbar-default navbar-header-full navbar-dark yamm navbar-static-top" role="navigation" id="header">
+    <div class="container">
+        <!-- Brand and toggle get grouped for better mobile display -->
+        <div class="navbar-header">
+            <button type="button" class="navbar-toggle" data-toggle="collapse" data-target="#bs-example-navbar-collapse-1">
+            <span class="sr-only">Toggle navigation</span>
+            <i class="fa fa-bars"></i>
+            </button>
+            <a id="ar-brand" class="navbar-brand hidden-lg hidden-md hidden-sm" href="index.html">Team <span>Keccak</span></a>
+        </div> <!-- navbar-header -->
+        <div class="collapse navbar-collapse" id="bs-example-navbar-collapse-1">
+            <ul class="nav navbar-nav">
+                <li><a href="index.html">Home</a></li>
+                <li class="dropdown">
+                    <a href="javascript:void(0);" class="dropdown-toggle" data-toggle="dropdown" data-hover="dropdown">Design</a>
+                    <ul class="dropdown-menu dropdown-menu-left animated-2x animated fadeIn">
+                        <li class="dropdown-submenu">
+                            <a href="javascript:void(0);" class="has_children">Schemes</a>
+                            <ul class="dropdown-menu dropdown-menu-left animated-2x animated fadeIn">
+                                <li><a href="keccak.html">Keccak</a></li>
+                                <li><a href="ketje.html">Ketje</a></li>
+                                <li><a href="keyak.html">Keyak</a></li>
+                                <li><a href="kangarootwelve.html">KangarooTwelve</a></li>
+                                <li><a href="turboshake.html">TurboSHAKE</a></li>
+                                <li><a href="kravatte.html">Kravatte</a></li>
+                                <li role="presentation" class="divider"></li>
+                                <li><a href="xoofff.html">Xoofff</a></li>
+                                <li><a href="xoodyak.html">Xoodyak</a></li>
+                            </ul>
+                        </li>
+                        <li class="dropdown-submenu">
+                            <a href="javascript:void(0);" class="has_children">Constructions</a>
+                            <ul class="dropdown-menu dropdown-menu-left animated-2x animated fadeIn">
+                                <li><a href="sponge_duplex.html">Sponge, duplex and variants</a></li>
+                                <li><a href="farfalle.html">Farfalle</a></li>
+                            </ul>
+                        </li>
+                        <li class="dropdown-submenu">
+                            <a href="javascript:void(0);" class="has_children">Permutations</a>
+                            <ul class="dropdown-menu dropdown-menu-left animated-2x animated fadeIn">
+                                <li><a href="keccakp.html">Keccak-<i>p</i></a></li>
+                                <li><a href="xoodoo.html">Xoodoo</a></li>
+                            </ul>
+                        </li>
+                    </ul>
+                </li>
+                <li class="dropdown">
+                    <a href="javascript:void(0);" class="dropdown-toggle" data-toggle="dropdown" data-hover="dropdown">Analysis</a>
+                    <ul class="dropdown-menu dropdown-menu-left animated-2x animated fadeIn">
+                        <li><a href="crunchy_contest.html">Crunchy contest</a></li>
+                        <li><a href="ketje_contest.html">Ketje contest</a></li>
+                        <li><a href="third_party.html">Third-party cryptanalysis</a></li>
+                    </ul>
+                </li>
+                <li class="dropdown">
+                    <a href="javascript:void(0);" class="dropdown-toggle" data-toggle="dropdown" data-hover="dropdown">Implementation</a>
+                    <ul class="dropdown-menu dropdown-menu-left animated-2x animated fadeIn">
+                        <li class="dropdown-submenu">
+                            <a href="javascript:void(0);" class="has_children">Software</a>
+                            <ul class="dropdown-menu dropdown-menu-left animated-2x animated fadeIn">
+                                <li><a href="software.html">Implementations</a></li>
+                                <li><a href="sw_performance.html">Performance figures</a></li>
+                                <li><a href="binaries.html">Binaries</a></li>
+                            </ul>
+                        </li>
+                        <li><a href="hardware.html">Hardware</a></li>
+                    </ul>
+                </li>
+                <li class="dropdown">
+                    <a href="javascript:void(0);" class="dropdown-toggle" data-toggle="dropdown" data-hover="dropdown">Documentation</a>
+                    <ul class="dropdown-menu dropdown-menu-left animated-2x animated fadeIn">
+                        <li><a href="specifications.html">Specifications</a></li>
+                        <li><a href="papers.html">Our papers</a></li>
+                        <li><a href="third_party.html">Third-party cryptanalysis</a></li>
+                        <li role="presentation" class="divider"></li>
+                        <li><a href="figures.html">Figures</a></li>
+                        <li><a href="glossary.html">Glossary</a></li>
+                        <li role="presentation" class="divider"></li>
+                        <li><a href="archives.html">Archives</a></li>
+                    </ul>
+                </li>
+
+                <li><a href="team.html">About us</a></li>
+
+            </ul>
+        </div><!-- navbar-collapse -->
+    </div><!-- container -->
+</nav>
+
+<header class="main-header">
+<div class="container">
+<h1 class="page-title">Software performance figures</h1>
+</div>
+</header>
+<div class="container">
+<h1>Hashing</h1>
+
+<p>The table below shows a summary of the performance on recent PC processors of <span class="sc">Keccak</span>, including the most representative instances from FIPS 202 and SP 800-185, of <span class="sc">KangarooTwelve</span> and of the traditional hash functions MD5, SHA-1 and SHA-2. The figures are in cycles per byte for long messages (less is faster).</p>
+
+<table class="table table-striped table-condensed">
+<thead>
+<tr><th>Function</th><th class="right">SkylakeX</th><th class="right">Skylake</th><th class="right">Haswell</th><th class="right">Sandy Bridge</th></tr>
+</thead>
+<tr><td><span class="sc">KangarooTwelve</span></td>
+<td class="right">0.51<sup>*</sup></td>
+<td class="right">1.38<sup>*</sup></td>
+<td class="right">1.41<sup>*</sup></td>
+<td class="right">2.91<sup>*</sup></td>
+</tr>
+<tr><td>ParallelHash128</td>
+<td class="right">1.04<sup>*</sup></td>
+<td class="right">2.65<sup>*</sup></td>
+<td class="right">2.73<sup>*</sup></td>
+<td class="right">5.63<sup>*</sup></td>
+</tr>
+<tr><td>ParallelHash256</td>
+<td class="right">1.35<sup>*</sup></td>
+<td class="right">3.31<sup>*</sup></td>
+<td class="right">3.41<sup>*</sup></td>
+<td class="right">7.15<sup>*</sup></td>
+</tr>
+<tr><td>SHAKE128</td>
+<td class="right">4.43<sup>*</sup></td>
+<td class="right">6.24<sup>*</sup></td>
+<td class="right">7.09<sup>*</sup></td>
+<td class="right">8.81<sup>*</sup></td>
+</tr>
+<tr><td>SHAKE256</td>
+<td class="right">5.49<sup>*</sup></td>
+<td class="right">7.70<sup>*</sup></td>
+<td class="right">8.75<sup>*</sup></td>
+<td class="right">10.87<sup>*</sup></td>
+</tr>
+<tr><td>SHA3-512</td>
+<td class="right">11.00<sup>*</sup></td>
+<td class="right">14.83<sup>*</sup></td>
+<td class="right">16.68<sup>*</sup></td>
+<td class="right">20.46<sup>*</sup></td>
+</tr>
+<tr><td>MD5</td>
+<td class="right">4.95<sup>+</sup></td>
+<td class="right">4.97<sup>+</sup></td>
+<td class="right">4.94<sup>+</sup></td>
+<td class="right">5.40<sup>+</sup></td>
+</tr>
+<tr><td>SHA-1</td>
+<td class="right">3.50<sup>+</sup></td>
+<td class="right">3.48<sup>+</sup></td>
+<td class="right">4.15<sup>+</sup></td>
+<td class="right">4.92<sup>+</sup></td>
+</tr>
+<tr><td>SHA-256</td>
+<td class="right">7.64<sup>+</sup></td>
+<td class="right">7.59<sup>+</sup></td>
+<td class="right">9.27<sup>+</sup></td>
+<td class="right">11.45<sup>+</sup></td>
+</tr>
+<tr><td>SHA-512</td>
+<td class="right">5.12<sup>+</sup></td>
+<td class="right">5.05<sup>+</sup></td>
+<td class="right">6.54<sup>+</sup></td>
+<td class="right">7.95<sup>+</sup></td>
+</tr>
+</table>
+
+<h1>Authentication/encryption with <span class="sc">Xoofff</span></h1>
+
+<p>The table below shows a summary of the performance on recent PC processors of <span class="sc">Xoofff</span> and the different authenticated encryption (AE) modes based on it. The figures are in cycles per byte for long messages (less is faster).</p>
+
+<table class="table table-striped table-condensed">
+<thead>
+<tr><th>Function</th><th class="right">SkylakeX</th><th class="right">Skylake</th><th class="right">Haswell</th><th class="right">Sandy Bridge</th></tr>
+</thead>
+<tr><td><span class="sc">Xoofff</span> — MAC computation</td>
+<td class="right">0.40<sup>*</sup></td>
+<td class="right">0.91<sup>*</sup></td>
+<td class="right">1.19<sup>*</sup></td>
+<td class="right">3.75<sup>*</sup></td>
+</tr>
+<tr><td><span class="sc">Xoofff</span> — keystream generation</td>
+<td class="right">0.51<sup>*</sup></td>
+<td class="right">0.94<sup>*</sup></td>
+<td class="right">0.98<sup>*</sup></td>
+<td class="right">3.56<sup>*</sup></td>
+</tr>
+<tr><td><span class="sc">Xoofff-SANE</span> (session AE) — processing of metadata</td>
+<td class="right">0.40<sup>*</sup></td>
+<td class="right">0.90<sup>*</sup></td>
+<td class="right">1.18<sup>*</sup></td>
+<td class="right">3.73<sup>*</sup></td>
+</tr>
+<tr><td><span class="sc">Xoofff-SANE</span> (session AE) — processing of plaintext</td>
+<td class="right">0.93<sup>*</sup></td>
+<td class="right">1.89<sup>*</sup></td>
+<td class="right">2.20<sup>*</sup></td>
+<td class="right">7.47<sup>*</sup></td>
+</tr>
+<tr><td><span class="sc">Xoofff-SANSE</span> (session AE + SIV)</td>
+<td class="right">0.93<sup>*</sup></td>
+<td class="right">1.89<sup>*</sup></td>
+<td class="right">2.20<sup>*</sup></td>
+<td class="right">7.46<sup>*</sup></td>
+</tr>
+<tr><td><span class="sc">Xoofff-WBC</span> (tweakable wide block cipher)</td>
+<td class="right">1.41<sup>*</sup></td>
+<td class="right">2.85<sup>*</sup></td>
+<td class="right">3.45<sup>*</sup></td>
+<td class="right">11.29<sup>*</sup></td>
+</tr>
+<tr><td>AES-128 in counter mode — keystream generation</td>
+<td class="right">0.65<sup>°</sup></td>
+<td class="right">0.65<sup>°</sup></td>
+<td class="right">0.81<sup>°</sup></td>
+<td class="right">1.16<sup>°</sup></td>
+</tr>
+<tr><td>AES-128 GCM (plain AE)</td>
+<td class="right">1.55<sup>×</sup></td>
+<td class="right">1.45<sup>×</sup></td>
+<td class="right">1.91<sup>×</sup></td>
+<td class="right">3.31<sup>×</sup></td>
+</tr>
+</table>
+
+<h1>Authentication/encryption with <span class="sc">Kravatte</span></h1>
+
+<p>The table below shows a summary of the performance on recent PC processors of <span class="sc">Kravatte</span> and the different authenticated encryption (AE) modes based on it. The figures are in cycles per byte for long messages (less is faster).</p>
+
+<table class="table table-striped table-condensed">
+<thead>
+<tr><th>Function</th><th class="right">SkylakeX</th><th class="right">Skylake</th><th class="right">Haswell</th><th class="right">Sandy Bridge</th></tr>
+</thead>
+<tr><td><span class="sc">Kravatte</span> — MAC computation</td>
+<td class="right">0.30<sup>*</sup></td>
+<td class="right">0.64<sup>*</sup></td>
+<td class="right">0.72<sup>*</sup></td>
+<td class="right">1.96<sup>*</sup></td>
+</tr>
+<tr><td><span class="sc">Kravatte</span> — keystream generation</td>
+<td class="right">0.41<sup>*</sup></td>
+<td class="right">0.63<sup>*</sup></td>
+<td class="right">0.68<sup>*</sup></td>
+<td class="right">1.94<sup>*</sup></td>
+</tr>
+<tr><td><span class="sc">Kravatte-SANE</span> (session AE) — processing of metadata</td>
+<td class="right">0.30<sup>*</sup></td>
+<td class="right">0.64<sup>*</sup></td>
+<td class="right">0.72<sup>*</sup></td>
+<td class="right">1.96<sup>*</sup></td>
+</tr>
+<tr><td><span class="sc">Kravatte-SANE</span> (session AE) — processing of plaintext</td>
+<td class="right">0.92<sup>*</sup></td>
+<td class="right">1.50<sup>*</sup></td>
+<td class="right">1.65<sup>*</sup></td>
+<td class="right">4.15<sup>*</sup></td>
+</tr>
+<tr><td><span class="sc">Kravatte-SANSE</span> (session AE + SIV)</td>
+<td class="right">0.92<sup>*</sup></td>
+<td class="right">1.50<sup>*</sup></td>
+<td class="right">1.63<sup>*</sup></td>
+<td class="right">4.14<sup>*</sup></td>
+</tr>
+<tr><td><span class="sc">Kravatte-WBC</span> (tweakable wide block cipher)</td>
+<td class="right">1.28<sup>*</sup></td>
+<td class="right">2.17<sup>*</sup></td>
+<td class="right">2.42<sup>*</sup></td>
+<td class="right">6.19<sup>*</sup></td>
+</tr>
+<tr><td>AES-128 in counter mode — keystream generation</td>
+<td class="right">0.65<sup>°</sup></td>
+<td class="right">0.65<sup>°</sup></td>
+<td class="right">0.81<sup>°</sup></td>
+<td class="right">1.16<sup>°</sup></td>
+</tr>
+<tr><td>AES-128 GCM (plain AE)</td>
+<td class="right">1.55<sup>×</sup></td>
+<td class="right">1.45<sup>×</sup></td>
+<td class="right">1.91<sup>×</sup></td>
+<td class="right">3.31<sup>×</sup></td>
+</tr>
+</table>
+
+<h1>Authenticated encryption with <span class="sc">Keyak</span></h1>
+
+<p>The following table shows a summary of the performance on recent PC processors of the <span class="sc">Keyak</span> family of authenticated encryption (AE) schemes. The figures are in cycles per byte for long messages (less is faster).</p>
+
+<p>Every entry contains a range given in the form <i>a</i>-<i>b</i>. The first number <i>a</i> indicates the speed when processing blocks containing only metadata, while the second number <i>b</i> is when processing blocks containing only plaintext. For blocks containing both metadata and plaintext, the speed is somewhere in between (not shown in this table).</p>
+
+<table class="table table-striped table-condensed">
+<thead>
+<tr><th>Function</th><th class="right">SkylakeX</th><th class="right">Skylake</th><th class="right">Haswell</th><th class="right">Sandy Bridge</th></tr>
+</thead>
+<tr><td><span class="sc">River Keyak</span></td>
+<td class="right">7.68-11.25<sup>*</sup></td>
+<td class="right">7.62-11.10<sup>*</sup></td>
+<td class="right">7.86-11.61<sup>*</sup></td>
+<td class="right">10.41-15.48<sup>*</sup></td>
+</tr>
+<tr><td><span class="sc">Lake Keyak</span></td>
+<td class="right">2.31-2.80<sup>*</sup></td>
+<td class="right">3.09-3.82<sup>*</sup></td>
+<td class="right">3.47-4.20<sup>*</sup></td>
+<td class="right">4.56-5.78<sup>*</sup></td>
+</tr>
+<tr><td><span class="sc">Sea Keyak</span></td>
+<td class="right">1.61-2.06<sup>*</sup></td>
+<td class="right">2.22-2.85<sup>*</sup></td>
+<td class="right">2.39-2.95<sup>*</sup></td>
+<td class="right">2.52-3.13<sup>*</sup></td>
+</tr>
+<tr><td><span class="sc">Ocean Keyak</span></td>
+<td class="right">0.89-1.20<sup>*</sup></td>
+<td class="right">1.22-1.63<sup>*</sup></td>
+<td class="right">1.26-1.64<sup>*</sup></td>
+<td class="right">2.55-3.16<sup>*</sup></td>
+</tr>
+<tr><td><span class="sc">Lunar Keyak</span></td>
+<td class="right">0.53-0.82<sup>*</sup></td>
+<td class="right">1.24-1.66<sup>*</sup></td>
+<td class="right">1.27-1.69<sup>*</sup></td>
+<td class="right">2.55-3.23<sup>*</sup></td>
+</tr>
+</table>
+
+<h1>References</h1>
+
+<p>The performance measurements in a column were taken consistently on the same machine, with <b>Turbo Boost disabled</b> wherever applicable. More details:</p>
+<ul>
+    <li><em>Sandy Bridge</em>: Intel® Core™ i5-2400 @ 3.10GHz</li>
+    <li><em>Haswell</em>: Intel® Core™ i5-4570 CPU @ 3.20GHz</li>
+    <li><em>Skylake</em>: Intel® Core™ i5-6500 CPU @ 3.20GHz</li>
+    <li><em>SkylakeX</em>: Intel® Core™ i7-7800X CPU @ 3.50GHz</li>
+</ul>
+
+<p>The measured implementations come from</p>
+<ul>
+    <li><sup>*</sup>the <a href="https://github.com/XKCP/XKCP">extended <span class="sc">Keccak</span> code package</a>,</li>
+    <li><sup>+</sup><a href="https://github.com/openssl/openssl">OpenSSL</a>,</li>
+    <li><sup>°</sup><a href="https://www.cryptopp.com/">Crypto++</a>,</li>
+    <li><sup>×</sup>an implementation by Romain Dolbeau in <a href="http://bench.cr.yp.to/supercop.html">SUPERCOP</a>.</li>
+</ul>
+<p>We always show the fastest implementation found.</p></div>
+<footer id="footer">
+    Unless otherwise specified, the contents and files within the domain keccak.team are &copy; 2008-2026
+    <a href="team.html">Guido Bertoni, Joan Daemen, Seth Hoffert, Silvia Mella, Michaël Peeters, Gilles Van Assche and Ronny Van Keer</a>.
+    <br/>
+    Webmaster: <a href="http://viguier.nl">Benoit Viguier</a>.
+</footer>
+
+</div> <!-- boxed -->
+</div> <!-- sb-site -->
+
+<div id="back-top">
+    <a href="#header"><i class="fa fa-chevron-up"></i></a>
+</div>
+
+<!-- Scripts -->
+<!-- Compiled in vendors.js -->
+<!--
+<script src="assets/js/jquery.min.js"></script>
+<script src="assets/js/jquery.cookie.js"></script>
+<script src="assets/js/imagesloaded.pkgd.min.js"></script>
+<script src="assets/js/bootstrap.min.js"></script>
+<script src="assets/js/bootstrap-switch.min.js"></script>
+<script src="assets/js/wow.min.js"></script>
+<script src="assets/js/slidebars.min.js"></script>
+<script src="assets/js/jquery.bxslider.min.js"></script>
+<script src="assets/js/holder.js"></script>
+<script src="assets/js/buttons.js"></script>
+<script src="assets/js/jquery.mixitup.min.js"></script>
+<script src="assets/js/circles.min.js"></script>
+<script src="assets/js/masonry.pkgd.min.js"></script>
+<script src="assets/js/jquery.matchHeight-min.js"></script>
+-->
+
+<script src="assets/js/vendors.js"></script>
+
+<!--<script type="text/javascript" src="assets/js/jquery.themepunch.tools.min.js?rev=5.0"></script>
+<script type="text/javascript" src="assets/js/jquery.themepunch.revolution.min.js?rev=5.0"></script>-->
+
+<script src="assets/js/DropdownHover.js"></script>
+<script src="assets/js/app.js"></script>
+<script src="assets/js/holder.js"></script>
+<script src="assets/js/home_info.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.0/MathJax.js?config=TeX-AMS-MML_HTMLorMML"></script>
+<script src="asset/css/highlight/highlight.pack.js"></script>
+<script>
+hljs.configure({
+  languages: ['python']
+})
+
+hljs.initHighlightingOnLoad();
+</script>
+
+</body>
+
+</html>

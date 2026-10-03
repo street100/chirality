@@ -1,0 +1,961 @@
+                       Interpolation Attacks on
+                   Round-Reduced Elephant, Kravatte
+                              and Xoofff
+                   Haibo Zhou1 , Rui Zong3 , Xiaoyang Dong3 , Keting Jia∗4 and
+                                          Willi Meier5
+               1
+                   Key Laboratory of Cryptologic Technology and Information Security, Ministry of Education,
+                                                   Shandong University, China
+                   2
+                     School of Cyber Science and Technology, Shandong University, Qingdao 266237, China
+                                  3
+                                    Institute for Advanced Study, Tsinghua University, China
+                       4
+                         Department of Computer Science and Technology, Tsinghua University, China
+                                                      5
+                                                        FHNW, Switzerland
+                                      Email: Corresponding author: ktjia@tsinghua.edu.cn
+
+
+               We introduce an interpolation attack using the Moebius Transform. This can
+               reduce the time complexity to get a linear system of equations for specified
+               intermediate state bits, which is general to cryptanalysis of some ciphers with
+               update function of low algebraic degree.       Along this line, we perform an
+               interpolation attack against Elephant-Delirium, a round 2 submission of the
+               ongoing NIST lightweight cryptography project. This is the first third-party
+               cryptanalysis on this cipher. Moreover, we promote the interpolation attack by
+               applying it to the Farfalle pseudo-random constructions Kravatte and Xoofff. Our
+                  attacks turn out to be the most efficient method for these ciphers thus far.
+
+                   Keywords: Interpolation Attack, Moebius Transform, Elephant, Kravatte, Xoofff
+
+
+
+
+1.   INTRODUCTION                                                the parallelism property, there is no need to instantiate
+                                                                 Elephant with a large permutation. Thus, the original
+Authenticated encryption (AE) can provide confiden-              three instantiations all use a state of no more than 200
+tiality, integrity and authenticity for messages simulta-        bits.
+neously. Recently, NIST [1] has initiated a process to so-
+                                                                   Kravatte [3] and Xoofff [4] are both based on
+licit, evaluate, and standardize lightweight authenticat-
+                                                                 the Farfalle construction. Farfalle [3] is an efficiently
+ed encryption algorithms with associated data (AEAD)
+                                                                 parallelizable permutation based construction of a
+and hashing algorithms, that are suitable for use in con-
+                                                                 pseudorandom function (PRF), which is first introduced
+strained environments where the performance of cur-
+                                                                 in ToSC 2018. It takes as input a key and a (sequence
+rent NIST cryptographic standards is not acceptable.
+                                                                 of) string(s), and produces an arbitrary-length output.
+Until September 10, 2019, there are 32 out of 56 candi-
+                                                                 Moreover, when instantiated with a secret key, those
+dates selected to Round 2.
+                                                                 output bits look like independent uniformly-drawn
+   Elephant [2] is a family of lightweight authenticated
+                                                                 random bits. It is efficient because its permutation
+encryption schemes which has reached the 2nd round
+                                                                 calls can be performed in parallel as soon as the
+of NIST lightweight cryptography project. The mode
+                                                                 input masks have been generated. Such a PRF is a
+of Elephant is a nonce-based encrypt-then-MAC
+                                                                 powerful primitive that can readily be used as a message
+construction, where encryption is performed using
+                                                                 authentication code (MAC), a stream cipher or a key
+counter mode and internally uses a cryptographic
+                                                                 derivation function.
+permutation masked using LFSRs.            The mode is
+permutation-based and only evaluates the permutation
+in the forward direction.           As such, there is            Our Contribution. In this paper, we utilize the opti-
+no need to implement multiple primitives or the                  mized interpolation attack which was first introduced
+inverse of the primitive.       This allows it to rely           by Dinur et al. [10], and give a method called improved
+and build on the sponge-based lightweight hashing.               interpolation attack to analyze the Farfalle construc-
+Moreover, Elephant is parallelizable by design, easy             tions. For Elephant-Delirium encryption algorith-
+to implement due to the use of LFSRs for masking                 m, we give a 8 out of 18 rounds attack and this is the
+(no need for finite field multiplication). Because of            first third party attack. For Kravatte updated version
+
+                                  The Computer Journal,           Vol. ??,   No. ??,   ????
+2                                 H. Zhou, R. Zong, K. Jia, X. Dong, W. Meier
+
+Kravatte Achouffe, our attacks have less time com-
+plexities when compared to the attacks of Chaigneau et
+al. [5] on its simple version Kravatte 6644. Simi-
+larly, we apply this method to Xoofff, which is an-
+other Farfalle construction cipher. The results of our
+attacks are summarized in Table 1. Moreover, our im-
+proved method is not only used for cryptanalysis of the
+above three ciphers, but also with a broad applicabili-
+ty in some other ciphers whose intermediate state bit’s
+ANF can be expressed as a function FK (C) with low                                      0,0   1,0   2,0   3,0   4,0
+
+degrees.                                                                                0,1   1,1   2,1   3,1   4,1
+   In the next sections, we discuss our attacks in more
+                                                                                        0,2   1,2   2,2   3,2   4,2
+details. Section 2 gives the notations and the brief
+description of the ciphers. Section 3 describes methods                                 0,3   1,3   2,3   3,3   4,3
+
+and tools used in our attack. Section 4 presents the                                    0,4   1,4   2,4   3,4   4,4
+method of our attack and we apply it in Section 5. We
+conclude in Section 6.
+                                                                FIGURE 1. (a) The Keccak State [6], (b) State A In
+2.     PRELIMINARIES                                            2-dimension
+
+2.1.    Notation
+                                                                1. The lane is denoted by Ai,j with i for the column
+Some notational conventions of state are shown in the
+                                                                index and j for the row index, where i and j are in the
+following.
+                                                                set {0, 1, 2, 3, 4} and they are working modulo 5 without
+     (i, j, k) index of a bit,
+                                                                other specification.
+     (∗, j, k) index of a row,
+     (i, ∗, k) index of a column,
+     (i, j, ∗) index of a lane,                                 2.3.       The Xoodoo permutation
+     (∗, j, ∗) index of a plane,                                Daemen et al. [4] introduced a 384-bit permutation
+     Ai,j,k    the bit indexed by (i, j, k) of state A,         Xoodoo at ToSC 2019, which is similar to Keccak-
+     Ai,j      the lane indexed by (i, j, ∗) of state A,        p. We use the three-dimensional matrix A[4][3][32] as
+     Aj        the plane indexed by (∗, j, ∗) of state A,       the state. The round function of Xoodoo includes five
+     Si        a plaintext subspace,                            operations, denoted as R = ρeast ◦ χ ◦ ι ◦ ρwest ◦ θ, which
+     CSi       a ciphertext subspace obtained by                are listed in the following.
+               encrypting the plaintexts of Si ,
+     PS        the plaintext super structure,
+                                                                       θ    : Ax,y,z = Ax,y,z +
+     CS        the ciphertext space obtained by                                           P2
+               encrypting the plaintexts of PS .                                                j=0 (Ax−1,j,z−5 + Ax−1,j,z−14 ).
+                                                                 ρwest      : Ax,1,z = Ax−1,1,z , Ax,2,z = Ax,2,z−11 .
+2.2.    The Keccak-p permutation                                     ι      : A0,0 = A0,0 + RCi .
+                                                                    χ       : Ax,y,z = Ax,y,z + ((Ax,y+1,z + 1) ∧ Ax,y+2,z ).
+The permutation Keccak-p is derived from Keccak-                 ρeast      : Ax,1,z = Ax,1,z−1 , Ax,2,z = Ax−2,2,z−8 .
+f [6] with a variable number of rounds, which
+is mainly defined by two parameters: the width                  Xoodoo could be applied as an AE scheme in Ketje
+b = 25 × 2l and the number of rounds nr , where                 style, which is shown in [7].
+b ∈ {25, 50, 100, 200, 400, 800, 1600}. The permutation
+Keccak-p is denoted as Keccak-p[b, nr ]. The round              2.4.       Elephant
+function of Keccak-p consists of five operations,               Elephant is a family of lightweight AE schemes,
+denoted as ι ◦ χ ◦ π ◦ ρ ◦ θ, and the details are as follows:   which has been submitted to the NIST lightweight
+                                                                cryptography project [1], and it has reached the second
+                       P4                                       round. As a lightweight cryptographic algorithm, it
+     θ : Ax,y = Ax,y + j=0 (Ax−1,j + (Ax+1,j ≪ 1)).
+     ρ : Ax,y = Ax,y ≪ ρ[x, y].                                 has many advantages in practical applications. The
+     π : Ay,2x+3y = Ax,y .                                      underlying mode is permutation-based and inverse-free
+     χ : Ax,y = Ax,y + ((¬Ax+1,y ) ∧ Ax+2,y .                   with a small state size, and allows for a high degree of
+     ι : A0,0 = A0,0 + RC.                                      parallelism. The authors provide three instantiations
+                                                                Dumbo, Jumbo and Delirium, which use different
+   Here, we use A to represent the state of the                 round functions. But in this paper, we only discuss the
+permutation Keccak-p with the size of b bits, which             Elephant-Delirium encryption scheme which uses a
+                            b
+is also expressed by 5 × 5 25 -bit lanes, as shown in Fig.      18-round Keccak-f [200] permutation.
+
+                                  The Computer Journal,         Vol. ??,      No. ??,    ????
+                              Interpolation Attacks on Round-Reduced Elephant, Kravatte and Xoofff                                              3
+
+
+                                                             TABLE 1. Summary of Key-recovery Attacks
+                                            Target                Rounds         T(op.)     M(bit)       D(block)    Source
+                                      Elephant-Delirium             8/18          298.3      270            270        5.1
+                                            Target              nd       ne      T(op.)     M(bit)       D(block)    Source
+                                       Kravatte 6644†           4/4      4/4      2112.2    262.3          274.7       [5]
+                                      Kravatte Achouffe         4/6      4/6      2106.2     272           278.3       5.2
+                                                                4/6      4/6      290.4      269           275.2      5.3.2
+                                             Xoofff
+                                                                6/6      2/6      290.4      268           274.2      5.3.3
+                                      †
+                                        : Kravatte 6644 uses linear rolling function.
+
+
+                                                                                   instantiation requires the definition of two so-called
+                                  N k0n−m                    N k0n−m               rolling functions, represented by in Fig. 3, operating
+                                                                                   on a b-bit block. They are denoted by rollc , rolle and
+                           0,0
+                       maskK                  mask`KM −1,0
+                                                                                   applied as follows:
+                                       P                        P                    rollc    for generating masks added to the input
+                                                                                              blocks in the compression layer,
+                                                                                     rolle    to update the internal state during the
+                                 M1                     M `M                                  expansion layer.
+                                                ···
+                                                                                      roll i (k ) represents the result after applying the rolling
+                                      C1                       C`M                 function i times. In particular, roll 0 (k ) means you do
+                                                                                   not apply the rolling function on it.
+                A` A                  C1                       C`C
+                       FIGURE 2. Encryption of Elephant [2]                           The Farfalle construction takes a master key K and
+                                                                                   a message M as input. The details are listed as below:
+ mask`KA −1,2              0,1
+                       maskK                `C −1,1
+                                        maskK                                         Mask derivation               This layer takes the padded
+                 PThe generic Elephant
+                                  P    encryption   mode
+                                                     P is presented                master key K as input and generates kin by pb , kin =
+            in Fig. 2. For Elephant-Delirium, the state size n
+                                                                                   pb (K k 10∗ ). Then rollc updates kin li − 1 times to
+            is 200 bits, the size of the master key is 128 bits and
+                                                                                   get the masks kin                          in    in
+                                                                                                          li −1 . Specially, k0 = k . Besides,
+            the size of the nonce N is 96 bits. And the maskK is                     out           li +1 in
+   ···      generated      by the function mask. ···   Moreover, theb·ct mask
+                                                                                   k = rollc (k ).
+                                                                            T K
+            is independent of nonce value, and hence does not effect                  Compression layer This layer takes the padded
+            the dimension                                                          message as input. Firstly, M k 10∗ is padded into li
+ion of Elephant.        For theofencryption
+                                     the input space.
+                                                  part (top): message is
+         n                                                                         blocks mi . Then the permutation pc takes mi + kin           i
+M`M ←    − M , and ciphertext equals C = bC1 . . . C`M c|M | . For                 as input. Finally, XOR all the results after pc together
+            2.5. Kravatte
+n part (bottom):         nonce and    and  Xoofff data are padded as
+                                        associated
+                                                          n                        and get the a b-bit block accumulator value: Acc(M ) =
+Ak1, and ciphertext is padded as C1 . . . C`C ←           − Ck1.                   liP
+                                                                                     −1
+            Kravatte and Xoofff are both Farfalle pseudo-
+                                                                                        pc (mi + kin   i ).
+            random constructions. We give an introduction about                    i=0
+            Farfalle
+n rev reverses   the orderin theof following.
+                                    the bits of its input, and where the              Expansion layer            This layer takes the result
+     ,         First
+       sBoxLayer      ,  of
+                         and  all,
+                               pLayerFarfalle   is permutation-based with          of compression layer as input. Firstly, apply the
+ 160              160                  160 are defined as follows:
+            variable input and output length. Although the input                   permutation pd on the accumulator result to get y =
+  this function
+            and is    a 7-bit
+                   output        LFSRaredefined
+                             lengths       tunable,byinside
+                                                       the primitive     poly-
+                                                              the construction,    pd (Acc(M )). Secondly, apply rolle , pe on y and XOR
+ = x7 + x6 strings
+            + 1 andofinitialized        with  “1000101”;
+                           bits are processed in chunks of b bits, where           a key mask to the result to get the output: z j =
+            b  is   the    size   of an
+                                      theS-box
+                                           underlying     permutation.
+                                                            4               The    pe (rollej (y)) + kout for j = 0, ..., lo − 1.
+ : this function consists of                     S : {0, 1}    → {0, 1}4 ap-
+            Farfalle      construction     can  be   used  to
+ es in parallel. In hexadecimal notation, this S-box is definedbuild a   pseudo-
+            random function from parallel applications of fixed                    2.5.1.   Kravatte
+            permutations, and returns a string of arbitrary blocks
+            of output.                                                             In this part, we introduce the Farfalle original
+  0 1 2 3The4Farfalle     5 6 construction
+                                     7 8 9 is     A divided
+                                                       B C into D three
+                                                                     E Fparts:     instantiation Kravatte Achouffe which is based on
+            mask derivation, compression layer and expansion                       the permutation Keccak-p[1600, 6]. The Farfalle and
+  E D B layer.0 2More     1 specifically,
+                               4 F 7 it       A includes
+                                                  8 5 four  9 Ccryptographic
+                                                                     3 6           Kravatte are both designed by Bertoni et al. [3].
+            permutations (possibly identical or related), and each                   Definition 2.1. ( Kravatte Achouffe [3]) Kra-
+ his function   movesoperates
+            of them        the j-th  onbit  of its
+                                         a b-bit     input
+                                                 block   andtothey
+                                                                bit are
+                                                                     position
+                                                                         used as
+ere                                                                                vatte Achouffe is Farfalle[pb , pc , pd , pe , rollc , rolle ]
+            follows:                                                               with the following parameters:
+            (pb derive the initial mask from the master key,
+               40 · j mod 159 , if j ∈ {0, . . . , 158} ,                                • pb = pc = pd = pe = Keccak-p[1600, nr = 6],
+ P160 (j) = pc used in the compression layer,
+              p159
+                d    ,used between if     j=
+                                        the    159 .
+                                             compression    and expansion layer,         • rollc as specified below,
+              pe used in the expansion layer.                                            • rolle as specified below.
+              Besides these four permutation functions, its                           The rolling function rollc applies a linear transfor-
+ e masks of our scheme, we use the approach of Granger et
+  ϕ1 as the following F2 -linear map, where
+                                          The
+                                            theComputer      Journal,
+                                                xi ’s correspond                    Vol. ??,   No. ??,    ????
+
+
+                          5
+                10                                               Key-Recovery Attacks on Full Kravatte
+4                                        H. Zhou, R. Zong, K. Jia, X. Dong, W. Meier
+
+
+                                  K||10∗           pb
+
+
+                                            0      kin                      `i +1
+                                                                                                                   kout
+                                                                                                    y0
+                                m0                 pc                                        0              pe             z0
+
+                                            1      kin                                                             kout
+                                                                                                        1
+                                                                                                    y
+                                m1                 pc                                        1              pe             z1
+                                                                  Acc(M )           y
+                         M                                                   pd
+
+                                                   ···                                       ···
+
+                                           `i −1
+                                                   kin                                                             kout
+                                                                                                   y`o −1
+                                m`i −1             pc                                      `o −1            pe            z`o −1
+
+                Figure 1: The Kravatte primitive. The input message M is padded and split into the
+                                         FIGURE 3. The Farfalle construction [3]
+                b-bit blocks mi . The function n refers to the linear function x → rolln (x).
+
+mation to the five lanes of the plane y = 4 of the Kec-                            The input mask rolling function rollXc updates a
+              Linear
+cak-p state and          Diffusion
+                    leaves    the other  θ: The    sum unchanged.
+                                             20 lanes      of the five bits ofstate
+                                                                                 columns
+                                                                                       A inwith     indices (xway:
+                                                                                               the following       − 1, z) and (x +
+  For Keccak-p[1600], 1, z − 1)with are added      to biton
+                                          arithmetic        each   bit (x, y, z) of the state:
+                                                                z taken
+modulo 64, rollc can be expressed as follows:                                           B3,0 ← A0,0 + (A0,0  13) + (A0,1 ≪ 3),
+                                                                          X4                X 4
+                                                                                       B  x,0    ← Ax+1,0           ∀x 6= 3,
+   Ax,4 ← Ax+1,4                                  A 0
+                                                    x,y,z  ←   A       +
+                                                                 ∀x 6= 4,
+                                                                 x,y,z        A x−1,j,z  +A0 ←   Ax+1,j,z−1
+                                                                                                    A1 ,        .
+ A4,4,z ← A0,4,z−7 + A1,4,z + A1,4,z+3                          ∀z ≤ 60,j=0               Aj=0
+                                                                                            1 ← A2 ,
+ A4,4,z ← A0,4,z−7 + A1,4,z                                     ∀z > 60.                  A2 ← B 0 .
+              Lane-Wise Rotation ρ: Each lane of the state is rotated by a different number of positions,
+  The rolling functionwhoseroll exact
+                                    e has values
+                                             beenare     not relevant
+                                                      changed     by thefor theNote
+                                                                                  description
+                                                                                       that B0 is of an
+                                                                                                      theauxiliary
+                                                                                                           attacks. variable that has the shape
+authors in the updated version. It applies a non-linear                         of a plane, and Bx,0 is the lane indexed by (x, 0, ∗) of
+transformationLane-Preserving
+                  to the ten lanesPermutation
+                                           of the planesπ:   y=  Lanes
+                                                                   4 andpositions
+                                                                                planeareBswitched
+                                                                                          0.            according to a constant
+                      pattern:
+y = 3 of the Keccak-p statex,y,z    A  0
+                                              ←   A
+                                          and leaves      the other 15
+                                                     x+3y,x,z                      The state rolling function rollXc updates a state A in
+lanes unchanged.                                                                the following way:
+              Substitution
+  Similarly, roll                 Layer χ: A 5-bit Sbox of degree two is computed on each row (y, z) of the
+                   e can be expressed as follows:
+                      state. More specifically, each output bit depends             B3,0on ← three
+                                                                                                 A0,1input
+                                                                                                       · A0,2bits
+                                                                                                                + (Aby0,0the
+                                                                                                                           ≪following
+                                                                                                                               5) + (A0,1 ≪ 13)
+   Ax,3 ← Ax+1,3equation (omitting y and z indices):             ∀x 6= 4,                        + 0x00000007,
+   A4,3 ← A0,4 ,                                                                   Bx,0 ← Ax+1,0                 ∀x 6= 3,
+   Ax,4 ← Ax+1,4                                                 ∀x   ←4,Ax + Ax+1A· 0Ax+2
+                                                                 A0x 6=                     ←.A1 ,
+ A4,4,z ← A0,3,z−7 + A1,3,z−18 + A2,3,z · A1,3,z+1                                    A1 ← A2 ,
+              Constant Addition ι: A round constant            ∀z ≤ 62,produced A     by2 an←LFSRB0 . is XOR-ed to the lane
+ A4,4,z ← A0,3,z−7    indexed     by (0, 0). We omit thez exact
+                          + A1,3,z−18                              = 63. values of the constants, as they are not relevant
+                      to understand the paper. We refer the interested          3. RELATEDreader to [NIS14]
+                                                                                                         WORKfor more details.
+2.5.2. Xoofff
+                   In the remaining of the paper, we also use the                  inverse
+                                                                                3.1.          of the Keccak-p
+                                                                                         Interpolation               round function,
+                                                                                                               Attacks
+              obtained      by  inverting
+Xoofff [4] is obtained by using the 6-round −1 the   sequence    of  operations.TheThe   transformations
+                                                                                       interpolation            ι,
+                                                                                                            attack ρ  and     all have
+                                                                                                                        wasπ first    introduced by
+              straightforward         inverses.    The
+Xoodoo as the cryptographic permutations in Farfalle      inverse   Sbox   χ    has  algebraic
+                                                                                Jakobsen       anddegree
+                                                                                                     Knudsenthree,   and
+                                                                                                                    on     omitting
+                                                                                                                          block        y
+                                                                                                                                  ciphers   with low
+construction. and   z   indices,    its  polynomial       expression    is given  by
+                                                                                algebraic    degree    in  1997    [8],   which  is  related to high-
+                                                                                order   differential    cryptanalysis      proposed    by  Lai [9].
+                                                x ← Ax+1 · Ax+3 · Ax+4 + A                · Ax+2 + Ax . attack considers the intermediate
+   Definition 2.2. (Xoofff A[4]).               0        Xoofff is                 The
+                                                                                     x+1 interpolation
+Farfalle[pb , pc , pd , pe , rollc , rolle ] with the follow-                   target bit a, whose ANF can be represented by the
+             The transformation θ−1 is a high-density linear layer
+ing parameters:                                                                       whose C
+                                                                                ciphertext      exact
+                                                                                                  andexpression
+                                                                                                         the secretis key not K,
+                                                                                                                              relevant
+                                                                                                                                   i.e. a = FK (C),
+              for the analysis conducted in the paper. It consists              as  in
+                                                                                   shownXOR-ing
+                                                                                             in     to
+                                                                                                 Equationeach   bit
+                                                                                                               (1).  of  the state  the
+    • pb = pcsum
+               = pdof=allpefive     bits of about half of the columns of the state, and we note that, for a given
+                               = Xoodoo[6],
+    • rollc =column,
+               rollXc and                                                                                                       X
+                           the value XOR-ed to all the five positions             FKis(C)
+                                                                                        the=same.
+                                                                                                FK (c1 , ..., cn ) =                         αu Mu ,
+    • rolle = rollXe .
+                                                                                                                      u=(u1 ,...,un )∈GF (2n )
+  As for the two rolling functions: rollXc for rolling the                                                                                       (1)
+input masks and rollXe for rolling the state, we specify
+them with operations on the lanes of the state.                               where αu ∈ {0, 1} is the coefficient of monomial Mu =
+
+                                         The Computer Journal,                 Vol. ??,    No. ??,          ????
+                Interpolation Attacks on Round-Reduced Elephant, Kravatte and Xoofff                                                                                 5
+
+Q
+n
+                                                                                             Output          Col 1           Col 2                   Col 4
+      cui i . Denote the number of non-zero αu as Nαu .
+i=1                                                                                            1              1               1                       1
+Then, we want to recover the coefficients αu , which                                           0             1               1                       1
+only depend on the secret key bits. Suppose the                                                0              0              1                       1
+algebraic degree of FK (C) is less than d. To deduce the                                       1             1              0                       0
+coefficients of FK (C), we regard the coefficients as the                                      0              0               0                      1
+variables, and recover them by solving a linear system                                         1             1               1                      0
+of equations. We use the chosen plaintext interpolation                                        0              0              0                      1
+attack over GF (2). Since deg(FK (C)) ≤ d, the sum of                                          1              1              0                      0
+                                                                                                       
+a over a (d + 1)-dimension plaintext subspace Si is zero.
+That is to say, the sum of the values of the polynomial
+FK (C) over ciphertexts CSi = {C1 , ..., C2d+1 } (obtained                        FIGURE 4. The Process of Moebius Transform
+by encrypting the plaintext subspace Si ) is zero. As                         The Moebius Transform works as Fig. 4. The
+the secret key is an unknown constant, we express this                     values in Col 4 are coefficients of the monomials Xv ,
+result as Equation (2).                                                    which are listed in the first column of Table 2. The
+                                                                         1st value of the Col 4 is the constant when x1 , x2 , x3
+ d+1
+2X                           X                           X                 are all set to 0. The 4th value is the coefficient of the
+       FK (Ct ) =                                αu ×       Mu  = 0      monomial Xv = x1 x2 , which is got by XOR-ing all the
+t=1                 u=(u1 ,...,un   )∈GF (2n )       C∈CSi                 four output values when x3 is set to 0. The last value
+                                                                     (2)   is the coefficient of the monomial Xv = x1 x2 x3 .
+                                                                              Finally, the Moebius Transform transforms the
+This is a linear equation with the coefficients αu , and                   truth table Table 2 to its ANF as below
+αu are functions of secret key bits. The subspace
+Si provides one linear equation. We can construct                                   F (x1 , x2 , x3 ) = 1 + x1 + x2 + x3 + x1 x3
+more such subspaces to get Nαu linear independent
+equations to recover the secret keys. That needs about                        It is obvious that the time complexity of the Moebius
+Nαu × Nαu × 2d+1 XOR operations.                                           Transform is n2 log2 n XOR operations, where n is the
+  Moreover, we know from the high-order P     difference                   length of the column Output.
+cryptanalysis that we can get the value of        Mu in                       Moreover, we use the Moebius Transform to get
+                                                         C∈CSi
+                                                                           Mu ’s plaintext expression: F (P ).
+Equation (2) without any loss if we had the expression                                                      Q
+                                                                                                            n
+of Mu as a function of the plaintext, F (P ).                                 For an arbitrary Mu =            cui i , each ci can be
+                                                                                                                     i=1
+                                                                           expressed in plaintext bits p. If we get each ci ’s ANF
+3.2.     Moebius Transform                                                 and calculate the result, we
+                                                                                                      P can get the F (P ) of Mu ,
+                                                                           i.e. Mu = F (P ) =                   βv Xv , where βv ∈
+Firstly, we give a brief definition of Moebius                                                     v=(v1 ,...,vn )∈GF (2n )
+Transform. For more details, please refer to [11].                                                                                                           Q
+                                                                                                                                                             n
+                                                                           {0, 1} is the coefficient of the monomial Xv =                                        pvi i .
+                                                                                                                                                          i=1
+   Definition 3.1. The Moebius Transform is a                              However, ciphers’ iteration are usually too complicated
+classic algorithm that transforms the truth table of                       to calculate the expression. But it is easy to get the
+function F to its ANF efficiently.                                                                                          Qn
+                                                                           values of the truth table of Mu because Mu =        cui i
+   We give a simple example to show the Moebius                                                                                                              i=1
+Transform. The input variables of the function                             and the values of ci are known. Thus, the Moebius
+F : GF (23 ) → GF (2) are x1 , x2 , x3 . The truth table                   Transform can be used to get the F (P ) of Mu .
+of F is shown in the Table 2.
+                                                                           3.3.    Optimized Interpolation Attack
+          An Example of Moebius Transform
+                                                                           In this part, we introduce the idea of the optimized
+              mon.           x1       x2     x3     Output                 interpolation attack which was first introduced by Dinur
+                                                                           et al. [10]. It can reduce the time complexity using the
+              1              0        0      0        1
+                                                                           Moebius Transform.
+              x1             1        0      0        0
+                                                                              The Equation (2) shows that one (d + 1)-dimension
+              x2             0        1      0        0
+                                                                           subspace gives one equation on αu . Summing over
+              x1 x2          1        1      0        1
+                                                                           Nαu such subspaces will get Nαu linear independent
+              x3             0        0      1        0
+                                                                           equations and recover the secret keys. This can be
+              x2 x3          0        1      1        1
+                                                                           done efficiently using the Moebius Transform. As
+              x1 x3          1        0      1        0                    shown in [10], we can view the input as evaluating
+              x1 x2 x3       1        1      1        1                    a (d + 1 + e)-variable polynomial over GF (2), and
+                                                                           the summation over a (d + 1)-dimension subspace is
+                       TABLE 2. Truth Table
+
+                                           The Computer Journal,           Vol. ??,    No. ??,        ????
+6                                    H. Zhou, R. Zong, K. Jia, X. Dong, W. Meier
+
+equal to the coefficient of its corresponding (d + 1)-               Fig. 5.
+degree monomial which is called maxterm. Thus,
+the optimized interpolation attack uses the Moebius                                                                                                kout
+Transform to build the equation system and the                          E                 D                             C                    B
+complexity of this process is about (d + 1 + e) · 2d+e                           1                (   )1                      1                  A
+XOR operations.
+
+3.4.    Construction of Affine Spaces in the                                FIGURE 5. Some Notations of Keccak-p−1
+        Accumulator
+                                                                       The inverse Sbox in χ−1 layer has algebraic degree
+In this paper, we mainly focus on the algorithms with                                             −1             out
+                                                                     three, and the input
+                                                                                     L of the χ is B = A + k , where
+the Farfalle construction, which has li input blocks                 ’+’ stands for ’ ’ in the following. The output bit of
+and lo output blocks. In order to apply the Moebius                  the inverse Sbox can be expressed as below
+Transform to such structures, we need to construct
+an affine space of dimension n in the accumulator                    Cx = Bx+1 Bx+3 Bx+4 + Bx+1 Bx+2 + Bx
+block. We use a property of Farfalle, which is already                  = (kout              out              out
+                                                                            x+1 + Ax+1 + 1)(kx+3 + Ax+3 + 1)(kx+4 + Ax+4 )
+identified in [3].                                                      + (kout              out              out
+                                                                            x+1 + Ax+1 + 1)(kx+2 + Ax+2 ) + (kx + Ax )
+   Property 1. Given an n-block padded message                         By introducing the new variables wx                    =
+M = (m0 , ...mn−1 ), let the associated accumulator                  kout   out out         out out           out
+                                     Pn−1               in            x+1 kx+3 kx+4 + kx+1 kx+2 + kx ,                ux      =
+value be Acc(M ) =                     i=0 pc (mi + ki ).     Let    kout   out      out                 out out
+                                                                      x+3 kx+4 + kx+2 , and vx = kx kx+2 , Cx can be
+M = (m0 , ..., mn−1 ) and M = (m0 , ..., m1n−1 )
+   0             0        0                 1          1
+                                                                     rewritten as wx + Px (A), where Px (A) is an affine
+denote an arbitrary pair of padded messages such                     combination of ux , vx+1 , vx+4 , kout    out    out
+                                                                                                        x+1 , kx+3 , kx+4 , with
+that m0i 6= m1i for all i. These messages can build                  coefficients determined by A.
+the structure of 2n n-block input messages S =
+                n−1
+{(m00 , ..., mn−1   ), (0 , ..., n−1 ) ∈ {0, 1}n }. Denote the       Property 2. (Property of χ−1 in Keccak-p−1 )
+one-block difference by δi = pc (m0i +kiin )+pc (m1i +kiin ).          For each Sbox in χ−1 with input (kx , . . . , kx+4 ) ⊕
+If n  b (b is the state size), the δi are linearly                  (Ax , . . . , Ax+4 ), there are 15 new variables in key bits
+independent with overwhelming probability. Then                      for the output expressions: 10 variables u, v of algebraic
+Acc(S) is the n-dimensional affine subspace Acc(M0 )+                degree two and 5 variables w of algebraic degree three.
+hδ0 , ..., δn−1 i.                                                      The Sbox in χ−1 generates new variables and the
+  Based on Property 1, we can easily build structures                inverse affine layer spreads them to almost every bit.
+of 2n n-block messages that are transformed by the                   First of all, we use σ(x, y, z) to denote the state bit
+compression layer into an affine space of one-block                  moved to (x, y, z) by the permutation (π ◦ ρ)−1 , i.e.
+accumulator values of dimension n. Moreover, there                   Dx,y,z = Cσ(x,y,z) . Moreover, the high diffusion layer
+are only two possible values m0i or m1i for each input               θ−1 has the following property.
+block. Thus, we give a new definition.                                  For each column Dx,z of the state, there is a set of
+                                                                     bit positions Sx,z such that each bit after θ−1 is given
+   Definition 3.2. For 2n n-block input messages S =                 in the following.
+               n−1
+{(m00 , ..., mn−1  ), (0 , ..., n−1 ) ∈ {0, 1}n }, we use a bit
+0 (resp. 1) to represent the value of the block m0i (resp.                                                    X
+m1i ). So we define the vector PS = (0 , ..., n−1 ) ∈                 Ex,y,z = Dx,y,z +                                    Dx0 ,y0 ,z0
+{0, 1}n to represent the input structure S.                                                           (x0 ,y 0 ,z 0 )∈Sx,z
+                                                                                                                 X
+   It is obvious that Property 1 does not depend on the                          = Cσ(x,y,z) +                                   Cσ(x0 ,y0 ,z0 )
+number of rounds in pc . Hence, we can regard the                                                         (x0 ,y 0 ,z 0 )∈Sx,z
+
+compression layer as a affine transformation and the                             = wσ(x,y,z) + Pσ(x,y,z) (A)
+dimension of the affine space Acc(PS ) is equal to PS .                                X
+It helps us to apply the Moebius Transform on the                                +             (wσ(x0 ,y0 ,z0 ) + Pσ(x0 ,y0 ,z0 ) (A))
+                                                                                       (x0 ,y 0 ,z 0 )∈Sx,z
+Farfalle constructions.
+                                                                                    0
+                                                                                 = wx,y,z + Pσ(x,y,z) (A) + Qx,z (A)
+3.5.    Properties of Keccak-p                                                  0
+                                                                     where wx,y,z    is a new variable defined as the linear
+                                                                     combination of all the w variables involved in the
+In [5], Chaigneau et al. introduce a property of Keccak-
+                                                                     expression of Ex,y,z , Qx,z (A) is the sum of the P over
+p−1 to reduce the variables of its output. It Lsuits for             position set Sx,z . Because there are 6 variables for
+that each input variable of Keccak-p−1 is A kout . It
+                                                                     Pσ(x,y,z) (A), we deduce that the output of θ−1 can be
+should be pointed out that the structure of Keccak-p−1
+                                                                     expressed as
+is public, so we don’t need a decryption oracle. Suppose
+                                                                                                  0
+the state size is b and the notations are as shown in                                   Ex,y,z = Px,y,z (A) + Qx,z (A),
+
+                                     The Computer Journal,           Vol. ??,      No. ??,          ????
+                      Interpolation Attacks on Round-Reduced Elephant, Kravatte and Xoofff                                             7
+
+      0
+and Px,y,z (A) contains 7 potentially nonzero variables                  4.   THE INTERPOLATION ATTACK
+                  0           0
+at most, where Px,y,z (A) = wx,y,z + Pσ(x,y,z) (A).
+                                                                         In this part, we introduce how to extend the optimized
+  In a conclusion, we get the following property:
+                                                                         interpolation attack to the Farfalle constructions.
+  Property 3. (Property of Keccak-p−1 )                                     At first, we give a method to reduce the size of the
+  Let the input of Keccak-p−1 be A + kout , then the                     equation system. We reconstruct FK (C) as FK      0
+                                                                                                                             (C)
+                                     0                                   basing on Chaigneau et al.’s work [5] to reduce the
+output can be expressed as Ex,y,z = Px,y,z (A)+Qx,z (A).
+            0                                                            variables of FK (C).
+Moreover Px,y,z has 7 potentially nonzero variables at
+most; Qx,z is considered as a linear function of all the
+                                                                                                             Neq
+3b variables (u, v, and kout ).                                                                  0
+                                                                                                             X
+                                                                                            a = FK (C) =           kt0 c0t ,         (3)
+                                                                                                             t=1
+3.6.       Properties of Xoodoo
+                                                                         where kt0 ∈ GF (2) is the equivalent key, c0t ∈ GF (2) is
+                      −1
+For Xoodoo , we give some properties which are                           the sum of some Mu which are multiplied by kt0 , and
+suitable for the situations when the input is B =                        Neq is the quantity of kt0 . c0t is no longer a monomial,
+A + kout . The notations are shown in Fig. 6.                            and we call it sum-monomial in the following. FK (C)
+                                                                                 0
+                                                                         and FK     (C) are essentially the same polynomial, and
+                                                                                                             0
+                                                                         Equation (2) still holds for FK       (C).
+                                                              kout           We give an example to explain it. For the equation
+       F               E          D            C          B              FK (C) = (k0 + k1 k2 )c0 + (k0 + k1 k2 )c0 c1 + (k0 +
+              east
+               -1
+                            1        west
+                                        -1
+                                                    1              A
+                                                                                                                0
+                                                                         k1 k2 )c0 c1 c2 , we rebuild it as FK    (C) = k00 ∗ c00 , where
+                                                                           0                     0
+                                                                         k0 = k0 + k1 k2 and c0 = c0 + c0 c1 + c0 c1 c2 . It is obvious
+                                                                         that Neq < Nαu . Hence it needs fewer equations to get
+           FIGURE 6. Some Notations of Xoodoo−1                          the unknown key bits.
+                                                                             We have rebuilt the expression as Equation (3).
+  Similarly, we investigate the Sbox in χ−1 layer. The                   However, the Farfalle construction has several input
+algebraic degree of the Sbox is two, and the input of                    blocks, so the interpolation attack cannot be applied on
+χ−1 is Bx = Ax + kout
+                    x . The output bit of the Sbox can                   this structure. Chaigneau et al. have given a method
+be expressed as below:                                                   which can construct an affine space in the compression
+                                                                         layer like shown in Sect. 3.4, so that we can take one
+Cx =Bx+1 Bx+2 + Bx                                                       input block as one variable. By Definition 3.2, we
+       =(kout              out              out
+          x+1 + Ax+1 + 1)(kx+2 + Ax+2 ) + (kx + Ax ).
+                                                                         use PS = (0 , ..., n−1 ) ∈ {0, 1}n to denote the 2n n-
+                                                                         block input structure S. If the dimension of the input
+Here we introduce the new variables wx = kout       out                  structure PS is n, we will get a n-dimension space after
+                                               x+1 kx+2 +
+  out
+kx , so that Cx can be written as Cx = wx +                              Acc.
+kout            out                                                          We mainly utilize some ideas of Chaigneau et al. in [5]
+  x+1 Ax+2 + kx+2 (Ax+1 + 1) + ((Ax+1 + 1)Ax+2 + Ax ).
+                                                                         above. Then we combine them with the ideas in the
+It is a linear equation in wx , kout      out
+                                 x+1 and kx+2 .
+                                                                         optimised interpolation attack to improve the results.
+   Property 4. (Property of χ−1 in Xoodoo−1 )                                In order to recover the secret key bit kt0 , we need
+  For each Sbox in χ−1 with input (kx , kx+1 , kx+2 ) ⊕                  Neq linear independent equations. So we choose Neq
+(Ax , Ax+1 , Ax+2 ), there are 3 new variables in key bits               different (d + 1)-dimension input subspaces {Si } from
+in the corresponding output expression.                                  a (d + 1 + e)-dimension input super structure. By
+                                                                         Definition 3.2, PS represents the (d + 1 + e)-dimension
+  The state size of Xoodoo is 384, and there are
+                                                                         input super structure and CS denotes the corresponding
+potentially 384 w and 384 kout variables after χ−1 . The
+                                                                         ciphertext space. Each ciphertext subspace CSi gives
+analysis of the affine layer is similar to that of Keccak-
+                                                                         one equation as follows
+p−1 , so we get the following property.
+                                                                                                                         
+   Property 5. (Property of Xoodoo−1 )                                               X               XNeq
+                                                                                                                  X
+   Let the input of Xoodoo−1 be A + kout , then the
+                                                                                             0
+                                                                                            FK (C) =      kt0        c0t  = 0,      (4)
+output of θ−1 can be expressed as Ex,y,z = wx,y,z
+                                                0
+                                                      +                           C∈CSi                t=1    C∈CSi
+                   0
+Qx,z (A), where wx,y,z is considered as a new variable                                                 
+containing all the w involved in Ex,y,z and Qx,z (A)                     so the e has to satisfy d+1+e
+                                                                                                  d+1    ≥ Neq .
+is linear in all the 384 kout bits. Obviously, wx,y,z
+                                                0
+                                                      is                    Thus, the steps of setting up equation system are
+independent on the state A. In total, Ex,y,z contains                    similar with the optimized interpolation attack as
+385 nonzero variables.                                                   follows.
+
+   Notice that there is a rotation layer ρ−1
+                                          east after θ
+                                                       −1
+                                                          ,               1. For a (d + 1 + e)-dimension plaintext super
+           −1
+i.e. F = ρeast (E). It changes the properties of the θ−1                     structure PS , query the encryption oracle to get
+but does not generate new variables.                                         the corresponding ciphertexts CS . Initialize a
+
+                                        The Computer Journal,            Vol. ??,    No. ??,    ????
+8                                  H. Zhou, R. Zong, K. Jia, X. Dong, W. Meier
+
+       Neq × Neq matrix, in which each row represents            As for the second χ−1 layer, we denote its output
+       a linear equation.                                      as F = χ−1 (E). The Fx,∗ omitting index z can be
+                                                               expressed as:
+    2. Update the matrix column by column. For each c0t
+       of the equation (3):                                                  0 + Q )(P 0 + Q )(P 0 + Q )
+                                                                    F0,∗ = (P1,∗  1   3,∗   3   4,∗   4
+                                                                              0 + Q )(P 0 + Q ) + (P 0 + Q )
+                                                                          + (P1,∗
+       •     Evaluate c0t for all the 2d+1+e ciphertexts and                       1   2,∗   2      0,∗   0
+             get a bit vector.
+                                                               It is easy to see that the item Q1 Q3 Q4 generates most
+       •     Apply the Moebius Transform on this
+                                                               of the variables. And F0,0 + F0,1 will cancel it out as
+             bit vector to get the F (P ) of c0t . Extract
+                                                               well as the items Q1 Q2 and Q0 . Specially, if we cancel
+             the coefficients of maxterms of the input
+                                                               out the Q1 Q3 Q4 , there will not be cubic items.
+             subspaces {Si } from F (P ) and copy them to
+             a column of the matrix.                                 F0,0 + F0,1
+                                                                      0      0              0      0
+    3. The matrix obtained above represents the coeffi-            =(P1,0 + P1,1 )Q3 Q4 + (P3,0 + P3,1 )Q1 Q4
+       cients of kt0 in the Neq linear independent equa-              0
+                                                                   +(P4,0    0
+                                                                          + P4,1            0 P 0 + P 0 P 0 )Q
+                                                                                 )Q1 Q3 + (P1,0 3,0  1,1 3,1  4
+       tions. Solve the system of linear equations to get             0 P 0 + P 0 P 0 )Q + (P 0 + P 0 )Q
+                                                                   +(P1,0               3               2
+       all the kt0 and derive the key bits.                               4,0  1,1 4,1       1,0   1,1
+                                                                      0      0 P 0 + P 0 + P 0 P 0 )Q
+                d+1+e
+                                                                   +(P2,0 + P3,0 4,0  2,1   3,1 4,1  1
+   We need 2           input messages and encryptions in             0
+                                                                   +P0,0    0 P0 + P0 P0 P0
+                                                                         + P1,0
+Step 1. Step 2 needs Neq × 2d+e × (d + 1 + e) XOR                               2,0 1,0 3,0 4,0
+operations and 2d+1+e bits memory to store the bit                   0
+                                                                   +P0,1    0 P0 + P0 P0 P0 .
+                                                                         + P1,1 2,1 1,1 3,1 4,1
+                             2
+vector. It also needs Neq      bits memory to store the
+matrix, but it is usually smaller. The time complexity            All the Q polynomials are affine combinations of the
+of Step 3 is about Neq  3
+                          /logNeq XOR operations [13].         same set of the 600 variables, and each P 0 polynomial
+   In Sect. 3.1, the traditional interpolation attack needs    is an affine combination of 7 variables. Taking into
+Nαu ×Nαu ×2d+1 XOR operations, but for our method,             account the constant coefficients of these polynomials,
+it needs about Neq × 2d+e × (d + 1 + e) XOR operations.        the number of variables required to linearize the
+If we set Nαu = Neq , 2e × (d + 1 + e) is smaller than         expression of F0,0 + F0,1 is:
+Nαu ×2 in our attack, where e is usually a small number.                      
+                                                                           601
+                                                               3×2×8×            +(3×2×82 +2×2×8)×601+2×(8+82 +83 ).
+                                                                            2
+5.     APPLICATIONS AGAINST ELEPHANT,
+       KRAVATTE AND XOOFFF                                     That gives approximately 223.1 variables (i.e. kt0 c0t ).
+                                                                  Moreover, we have run experiments to support
+5.1.       Interpolation Attack against Elephant
+                                                               the conclusion Neq < Nαu in Sect. 4. For this
+In this section, based on the optimized interpolation          application, the traditional method gives approximately
+attack [10], we give an attack against the Elephant-           226.1 variables which is bigger than 223.1 . The test code
+Delirium in nonce-respecting setting.                          is given in:
+  The Elephant-Delirium uses the Keccak sponge                 https://github.com/alicebobb/testcode.
+permutation. The state size is 200-bit and the algebraic
+degree of one round is 2. Moreover, the nonce occupies         5.1.2. The Complexity of the Attack
+96 of 200 bits and the degree after 6 rounds is not more       Since we have got all the variables of the expression, we
+than 64.                                                       set up the linear equation system and solve it to get the
+  To analyze 8-round Elephant-Delirium by inter-               key.
+polation attack, the main work is to linearize the last           Firstly, construct the input messages structure. The
+two rounds and get the ANF of the intermediate target          expression has 223.1 variables. Thus setting up 223.1
+bit a which is also the output of the 6 rounds Kecca-          linear independent equations can recover the kt0 . One
+k-p. Furthermore, we have to minimize the number of            65-dimension subspace   gives23.1one linear independent
+variables in the ANF of a. Obviously, fewer variables          equation, and 65+5 65    > 2 , so we choose a 70-
+require fewer linear equations and lead to lower com-          dimension input structure PS . Query the encryption
+plexity.                                                       oracle to get the corresponding ciphertext space.
+                                                                  Secondly, construct the linear equation system and
+5.1.1. Linearize the Keccak-p−2 .                              solve it. We have shown the process in Sect. 4, and in
+We use A to denote M ⊕C in the Elephant-Delirium               this attack, the number of linear equation is Neq = 223.1
+seen in Fig. 2, and there are 40 Sboxes in the χ−1 .           and the dimension of input structure is 70. So we can
+Prop. 3 shows that the output of Keccak-p−1 can                get that the data complexity is 270 blocks, the memory
+                                0
+be expressed as Ex,y,z = Px,y,z   (A) + Qx,z (A), where        complexity, which is mainly used to store the Moebius
+Qx,z (A) potentially contains 3 × 200 = 600 variables          Transform bit vector, is 270 and the time complexity
+(u, v and kout ) in this place.                                is about 298.3 XOR operations
+
+                                  The Computer Journal,        Vol. ??,   No. ??,   ????
+                Interpolation Attacks on Round-Reduced Elephant, Kravatte and Xoofff                                         9
+
+5.2.     Interpolation      Attack    against     Kravatte              to get a bit vector.
+         Achouffe                                                       (M = 272 , T = 229 · 272 )
+                                                                 •      Apply the Moebius Transform to this bit
+In this section, we show how to perform the
+                                                                        vector. After that, extract the 229 bits that
+interpolation attack on a Farfalle cipher Kravatte
+                                                                        correspond to the coefficients of maxterms of
+Achouffe like shown in Sect. 4.
+                                                                        subspaces {Si } and copy them to a column of the
+   The properties of Farfalle in Sect. 3.4 show that
+                                                                        matrix.
+no matter how many rounds pc may have, we can get
+                                                                        (M = 229 , T = 229 · 271 log2 272 )
+the n-dimension affine space after Acc by appropriately
+choosing messages. Thus, the influence of compression            Solve the equations system and derive the key bits. In
+layer can be omitted in the attack, i.e. Kravatte-               total, the process of the attack needs 278.3 blocks data,
+{nd , ne } represents Kravatte-{nc , nd , ne }.                  272 bits memory and 2106.2 XOR operations.
+   Firstly, we analyze the functions after the Acc, i.e.
+pd , rolle and pe . Among them, pd and pe are both               5.3.     Interpolation Attack against Xoofff
+Keccak-p permutations. rolle is a non-linear rolling
+function, but we only use the first limb (i.e. z0 in Fig. 3)     In this section, we consider another Farfalle construc-
+as output, which is not rolled and the affect of rolle can       tion algorithm Xoofff. The Xoofff is a deck func-
+be omitted. The function after the Acc can be seen as            tion obtained by applying the Farfalle construction on
+an Keccak-p permutation.                                         6-round Xoodoo. The process of analyzing Xoofff
+   Secondly, the function before the Acc is the                  is similar to the attack against Kravatte Achouffe
+compression layer. Using the method in Sect. 4, we               above.
+can construct a n-dimension space after Acc.
+                                                                 5.3.1. Linearize the Xoodoo−2
+5.2.1.   Analysis of the Attack against Kravatte-                The first step is still linearizing the polynomial
+         {6,4,4}                                                 expression to get the equation (3). We have shown in
+For Kravatte-{6,4,4}, we build a n-dimension space               Sect. 3.6, that the Ex,y,z of Xoodoo−1 potentially has
+after Acc, and the items in this space are regarded as           385 nonzero variables. The ρ−1 east destroys the property
+inputs of 8 rounds Keccak-p permutation. Then, we                of θ−1 , but it dose not generate new variables. There
+analyze it as Sect. 4.                                           are still 385 nonzero variables for each bit expression of
+   The first step is to linearize and minimize the number        the state F .
+of variables for the Keccak-p−2 (kout +c). Chaigneau                We use G to denote the state of output of the second
+et al. have given the algebraic expression of Keccak-            χ−1 , i.e. G = χ−1 (F ). The expression of Gx,y,z is as
+p−2 (kout +c) of Kravatte in their paper [5], and there          follows:
+are 229 variables in the expression F0,0 + F0,1 .
+   The second step is to build the super structure PS .          Gx,y,z = Fx,y+1,z Fx,y+2,z + Fx,y,z
+As the expression has 229 variables, we need 229 linear                   = Eρ(x,y+1,z) Eρ(x,y+2,z) + Eρ(x,y,z)
+independent equations to solve the equations system.
+                                                                          = wρ(x,y+1,z) wρ(x,y+2,z) + wρ(x,y+1,z) Qρ(x,y+2,z) (A)
+In [5], they used different output limbs to get more
+than one equation from one subspace. However, in the                      + wρ(x,y+2,z) Qρ(x,y+1,z) (A) + wρ(x,y,z)
+Kravatte Achouffe, they have updated the rolling                          + Qρ(x,y+2,z) (A)Qρ(x,y+1,z) (A) + Qρ(x,y,z) (A)
+function rollXe , which is a non-linear function now.
+Thus, the algebraic degree of output limbs are different            In the expression, ρ(x, y, z) denotes the state bit
+from each other. We can only use the first limb to set           moved to (x, y, z) by the permutation ρ−1east . As shown
+up the equation because it is not rolled by rolle . As           in Property 5, all Q polynomials are considered to
+we have introduced before, each subspace of dimension            involve all the 384 kout and each w is considered as one
+65 gives one equation on key bits. The super structure           variable. Thus, taking into account the constants, the
+must include 229 different      subspaces of dimension 65.       number of potential variables in the expression Gx,y,z
+                       
+That is to say, 65+e     >  229
+                                 and e is at least 7, thus the   is
+                    65
+data complexity is 272 (72 + 1) = 278.3 blocks.                                               
+                                                                                               385
+   By Definition 3.2, we construct the input messages                        1 + 385 + 385 +        + 1 + 385,
+                                                                                                2
+super structure PS = (0 , ..., i , ..., 71 ) ∈ {0, 1}72 .
+Then query the encryption oracle with all of the 272             which is approximately 216.2 .
+plaintexts of PS to get the ciphertexts CS and choose
+229 subspaces {Si } of dimension 65 from PS . The
+                                                                 5.3.2. The Analysis of the Attack against Xoofff-
+process is just like the method shown in Sect. 4.
+                                                                        {6,4,4}
+   Initialize a 229 × 229 matrix. For each of the 229 kt0 c0t
+                                                                 For Xoofff-{6,4,4}, we use the first limb as output.
+in F0,0 + F0,1 :
+                                                                 The affect of the non-linear rotation layer can be
+•      Evaluate the c0t for each ciphertext of the first limb    omitted. We only focus on the 8 rounds Xoodoo
+
+                                   The Computer Journal,         Vol. ??,     No. ??,   ????
+10                                 H. Zhou, R. Zong, K. Jia, X. Dong, W. Meier
+
+after the Acc. We linearize the last two rounds to               encryption oracle to get the ciphertext space CS . Then
+get the expression of Gx,y,z and its algebraic degree is         choose 215.2 subspaces {Si } of dimension 65 from PS .
+not more than 64. Since there are 216.2 variables in                Initialize a 216.2 × 216.2 matrix. For each of the 216.2
+                                                                  0 0
+Gx,y,z and one 65-dimension input messages subspace              kt ct in Gx,y,z , update one column by using two limbs.
+gives one linear equation about key bits, we need 216.2          Do the following steps for each of the two limbs.
+such subspaces in the super structure. That is to say,
+ 65+e
+        > 216.2 and e is at least 4, thus we construct a 69-     •    Evaluate c0t for each of the 268 ciphertexts of this
+   65
+dimension input super structure. The data complexity                  limb to get a 268 bit vector.
+is 269 (69 + 1) = 275.2 blocks.                                       (M = 268 , T = 2 × 216.2 · 268 )
+   By Definition 3.2, we denote the plaintext super              •    Apply the Moebius transform to this bit vector.
+structure as PS = (0 , ..., i , ..., 68 ) ∈ {0, 1}69 and           Extract the 215.2 bits that correspond to the
+choose 216.2 subspaces {Si } of dimension 65 from it.                 coefficients of the maxterm of subspaces {Si } and
+Then we query the encryption oracle with all of the 269               fill in the matrix as half of the column.
+plaintexts to get the ciphertexts CS .                                (M = 268 , T = 2 × 216.2 · 267 log2 268 )
+   The next step is using the Moebius Transform to               Finally, solve the system to recover the unknowns and
+set up the equations system.                                     derive key bits. In total, the process of the attack
+   Initialize a 216.2 × 216.2 matrix. For each of the 216.2      needs 274.2 blocks data, 268 bits memory and 290.4 XOR
+  0 0
+kt ct in Gx,y,z , we do the following steps.                     operations.
+•    Evaluate the c0t for each of the 269 ciphertexts and
+     get a bit vector.                                           6.   CONCLUSION
+     (M = 269 , T = 216.2 · 269 )                                In this paper, we extend the optimized interpolation
+•    Apply the Moebius Transform to this bit                     attack and apply it to the cryptanalysis of the 2 ciphers
+     vector. Extract the 216.2 bits that correspond to           Kravatte Achouffe and Xoofff with Farfalle
+     the coefficients of the maxterms of subspaces {Si }         construction and to Elephant-Delirium, which is a
+     and fill in the matrix as a column.                         round 2 submission of the ongoing NIST lightweight
+     (M = 216.2×2 , T = 216.2 · 268 log2 269 )                   cryptography project. All the results turn out to be
+                                                                 the most efficient method for these ciphers thus far.
+As we have got all the coefficients of the unknowns kt0             More importantly, compared with the optimized
+(i.e. the 216.2 ×216.2 matrix), we can solve the system to       method [10], the improved interpolation attack does not
+recover kt0 and derive key bits. (T = (216.2 )3 /log2 216.2 )    need particularly stringent conditions on the algorithm
+   Thus, in total, the process of the attack needs 275.2         structure, and it is taken as a general method to analyse
+blocks data, 269 bits memory and 290.4 XOR operations.           some other ciphers.
+
+5.3.3. Analysis of the Attack against Xoofff-{6,6,2}             REFERENCES
+Observing the structure of Xoofff, We notice that
+                                                                  [1] NIST (2015):      solicit, evaluate, and standardize
+the non-linear rotation layer increases only a few bits’
+                                                                      lightweight cryptographic algorithm. https://csrc.
+algebraic degree. After that, the Xoodoo permutation                  nist.gov/projects/lightweight-cryptography.
+has a good diffusion and amplifies the impact. However,           [2] Beyne, T., Chen, Y., Dobraunig, C. and Mennink,
+if we perform the attack to the Xoofff-{6,6,2}, we can                B. (2019) Elephant v1. In NIST Lightweight
+linearize the last two rounds of Xoodoo till rollXe to                Cryptography Project, https://www.esat.kuleuven.
+avoid the diffusion. Then perform the attack on a bit                 be/cosic/elephant/
+which does not increase the degree by the rollXe . In             [3] Bertoni, G., Daemen, J., Hoffert, S., Peeters, M.,
+this way, we carry out the attack on a bit from any                   Assche, G. V. and Keer, R. V. (2018) Farfalle:
+limb as long as its degree is not changed.                            Parallel Permutation-based Cryptography. In FSE
+   Although the output has different limbs, the                       2018, Bruges, Belgium, March 5-7, pp. 1-38. IACR
+expressions of the same bit position of all the limbs are             Transactions on Symmetric Cryptology.
+the same for Xoodoo−2 and the expression has 216.2                [4] Daemen, J., Hoffert, S., Assche, G. V. and Keer, R.
+variables. We can choose two                                          V. (2019) The Design of Xoodoo And Xoofff. In FSE
+                                  output   limbs to construct
+                                                                      2019, Paris, France, March 25-28, vol. 4 pp. 1-28. IACR
+equations because 2 × 68       65  > 216.2
+                                           .   That is to say,
+                                                                      Transactions on Symmetric Cryptology.
+the input message is 68 blocks and the output message
+                                                                  [5] Chaigneau, C., Gilbert, H., Guo, J., Jean, J., Reinhard,
+is 2 blocks, and using this structure, we can get more
+                                                                      J. and Song, L. (2018) Key-Recovery Attacks on Full
+than 216.2 independent linear equations. The total data               Kravatte. In FSE 2018, Bruges, Belgium, March 5-
+complexity is 268 (68 + 2) = 274.2 blocks.                            7, vol. 1 pp. 5-28. IACR Transactions on Symmetric
+   The attack process is similar to the attack on                     Cryptology.
+Xoofff-{6,4,4} version.                                           [6] Bertoni, G., Daemen, J. and Peeters, M. (2009)
+   Firstly, construct the input messages super structure              Keccak Sponge Function Family Main Document.
+PS = (0 , ..., i , ..., 67 ) ∈ {0, 1}68 and query the              Submission to NIST (Round 2).
+
+                                  The Computer Journal,          Vol. ??,   No. ??,   ????
+              Interpolation Attacks on Round-Reduced Elephant, Kravatte and Xoofff         11
+
+ [7] Daemen, J., Bertoni, G., Hoffert, S., Peeters, M.,
+     Assche, G. V. and Keer, R. V. (2017) Innovations
+     in Permutation-based Crypto. In 21st Workshop
+     on Elliptic Curve Cryptography, Nijmegen, The
+     Netherlands, available via https://ecc2017.cs.ru.
+     nl/slides/ecc2017-daemen.pdf.
+ [8] Jakobsen, T. and Knudsen, L. R. (1997) The
+     Interpolation Attack on Block Ciphers. In FSE 1997,
+     Haifa, Israel, pp. 28-40. Springer, Berlin, Heidelberg.
+ [9] Lai X. (1994) Higher Order Derivatives And Differential
+     Cryptanalysis. Communications and Cryptography, pp.
+     227-233.
+[10] Dinur, I., Liu, Y., Meier, W. and Wang, Q.
+     (2015) Optimized Interpolation Attacks on LowMC. In
+     ASIACRYPT 2015, Auckland, New Zealand, November
+     29 to December 3, pp. 535-560. Springer, Berlin,
+     Heidelberg.
+[11] Joux A. (2009) Algorithmic Cryptanalysis. Chapman
+     and Hall/CRC.
+[12] Dinur, I. and Shamir, A. (2009) Cube Attacks on
+     Tweakable Bblack Bbox Polynomials. In EUROCRYPT
+     2009, Cologne, Germany, April 26-30, pp. 278-299.
+     Springer, Berlin, Heidelberg.
+[13] Bard, G. V. (2007) Algorithms for Solving Linear
+     And Polynomial Systems of Equations over Finite
+     Fields with Applications to Cryptanalysis. PhD thesis,
+     University of Maryland, College Park, MD, USA.
+
+
+
+
+                                 The Computer Journal,         Vol. ??,   No. ??,   ????
+
