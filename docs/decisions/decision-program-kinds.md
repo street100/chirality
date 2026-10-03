@@ -6,7 +6,7 @@ status: settled
 updated: 2026-10-02
 ---
 
-# Decision: six kinds of program, each a declared type its file inhabits
+# Decision: five kinds of program, each a declared type its file inhabits
 
 ## The fork
 
@@ -43,6 +43,43 @@ Demos, tools and the compiler are programs. Gate fixtures and samples are
 checks, and a check's verdict and element replace the tag the tree now writes
 in a filename, a header and a gate script at once. Prelude, lowering and the
 other library directories are modules, told apart by their coordinate.
+
+## Amended 2026-10-02: five kinds, raw is the module
+
+Worked further with the author the same day.
+
+**Raw `.chiral` is the module kind and the standard for modularity.** The
+author: *"We want raw .chiral to reflect module split and modulary perfectly
+naturally and have that set as the standard for how to make programs modular."*
+A module's key is already its root-relative path (`MAP.md` §The module key), so
+one raw file is one module. Every other kind translates to a raw module, and the
+kind is the declared type that module inhabits. The `.chiral` files that hold
+another kind today move to it: 14 define an entry, 5 meet the profile test, 6
+hold data only (`.planning/FORM-INVENTORY.md:651` onward).
+
+**A check is data, the facet `<name>.m.case`.** `check` stays the brokering facet
+it was ruled as on 2026-09-23 (`records/author-calls.md:57`). The author, on
+folding checks in: *"Just case."* A case declares its subject, its expected
+verdict and the element it serves.
+
+**`.profile` stays its own kind: the typed compiler entrypoint, to be expanded.**
+The author: *"Just case. .profile stays .profile."* and *"It sounds like its a
+typed compiler entrypoint that needs to be expanded on"*. Today the built
+`(profile ...)` form carries a port set the emit gate reads, a totality flag the
+totality gate reads, a target looked up once and read by nothing after, and a
+memory clause read by nothing (`.planning/FORM-INVENTORY.md:146-176`). The
+conformance check `docs/decisions/decision-profiles.md:79-85` states is unbuilt.
+
+| kind | file | must declare |
+|---|---|---|
+| module | `.chiral`, raw | its coordinate, its imports, its exports |
+| program | `.prog`, the coder view | a module with an entry |
+| port | `.port` | crossings only, each effectful, no bodies |
+| profile | `.profile` | the typed compiler entrypoint; its fields are the next design question |
+| data | `<name>.m.<facet>` | a declared type and literal values; facets `conf`, `check` (brokering), `type`, `gram`, `case` (checks) |
+
+The six-kind table above stands as the ruling of 2026-10-02's first turn and is
+superseded by this one.
 
 ## Why
 
