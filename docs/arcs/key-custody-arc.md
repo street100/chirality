@@ -516,3 +516,13 @@ structure, with the capability and user model on top of the type system.
 | live port semantics, and unowned substrate | open edges 14 and 15 |
 | a counter that survives power loss | open edge 20 |
 | cross-node alarms and ordering | open edges 17 and 19, the route layer's |
+
+**What a root may still be.** The author, 2026-10-02: *"we need to be clear on
+how we keep the roots not bad roots. Need to compartmentalize and use capability
+and user model well enough that having root just means things like, you can see
+the structure under ecrypted memory but its still just a mess of separately
+encrypted things and access is all their own guarded things"*.
+
+| row | what | group | kind | origin | req | state | element |
+|---|---|---|---|---|---|---|---|
+| `key-custody/KC81` | a root holds structure and never contents: whoever holds the machine's highest privilege, X9 included, can see and manage the layout of sealed compartments (allocate, move, back up, delete their ciphertext) and holds no capability to view any one of them. Every compartment's view is its own guarded crossing under its own key (A15 to A17, `KC56`, `KC57`), so root sees a set of separately sealed things. The capability and user model states it as a law, and a gate shows a root-held process failing to view a compartment it does not own | compartment | law | new | 5 | open | `unminted` |
