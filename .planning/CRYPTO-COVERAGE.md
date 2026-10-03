@@ -28,7 +28,7 @@ first cut of this file called their retirement a clerical close, and it was a ca
 | P5 | a quantum attacker | Grover's bound against 256-bit keys; tags tried live against a classical check (`:637`); collision carried apart from naming (`:638`) | `ruled` | a pin for NIST's cost model; the category of the KEM and the signature, `:657`, open |
 | P6 | timing | the permutation's form, named lanes and no index (`.planning/CRYPTO-MODEL.md:230-247`) | by design for the permutation; `limit` on the built tag | the built Poly1305 picks its result with a branch on a secret carry (`lib/crypto/poly1305.chiral:108-131`), live while it carries the tags; the judgment's home and order, `:660`, open; FD-72 puts the check on emitted code; constant time on every password step (FD-74) |
 | P7 | power, emission, faults, speculation | nothing | `limit`, `no row` | a research row; a run-time inverse check against faults; a row in the limit lens; a speculated read past a bounds check is `:656`, the other lane's |
-| P8 | an implementation that computes the wrong function | the differential, the laws, the vectors, the mutants (`K15`, `K16`, `K24`, `K38`) | `rostered` | all unbuilt; one writer's misreading passes the first two (`.planning/CRYPTO-TRANSLATION.md:185-207`); the built pair is gated on RFC 8439's vectors alone (phase 31); the small widths as test instances, `:661`, open |
+| P8 | an implementation that computes the wrong function | the differential, the laws, the vectors, the mutants (`K15`, `K16`, `K24`, `K38`) | `rostered` | all unbuilt; one writer's misreading passes the first two (`.planning/CRYPTO-TRANSLATION.md:185-207`); the built pair is gated on RFC 8439's vectors alone (phase 31); the small widths ruled out 2026-10-03, the gate at f[1600] alone (`:661`) |
 
 ## Against keys and custody
 
@@ -127,7 +127,7 @@ tables' own.
 
 Every open call on this track is a row in `records/author-calls.md`. 37 stood
 open after the sweep of 2026-10-03, which reviewed the older rows and registered
-ten that lived only in `.planning`, the arcs and FD-74. ⚑ 36 stand open since `:78` was ruled the same day. Calls go to the author
+ten that lived only in `.planning`, the arcs and FD-74. ⚑ 35 stand open since `:78` and `:661` were ruled the same day. Calls go to the author
 one at a time, each with a plain summary.
 
 **To put now, evidence in hand, in this order.**
@@ -135,7 +135,7 @@ one at a time, each with a plain summary.
 | row | the call | recommended |
 |---|---|---|
 | `:78` | ⚑ ruled 2026-10-03: which Keccak width is built first | f[1600] alone, on every target |
-| `:661` | the small widths | test-only instances |
+| `:661` | ⚑ ruled 2026-10-03: the small widths | none, the gate at f[1600] alone |
 | `:660` | the constant-time judgment's home and order | both seams, before the kernels |
 | `:658` | the signature family, and a signer's state | stateless hash-based |
 | `:657` | the category of the KEM and the signature | per kind of site, canonical the highest its budget holds |
