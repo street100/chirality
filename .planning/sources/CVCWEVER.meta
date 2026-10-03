@@ -1,0 +1,7 @@
+id: CVCWEVER
+url: https://cwe-api.mitre.org/api/v1/cwe/version
+origin: raw
+pinned: 2026-10-03
+sha256: 5e0ffdb28a592dd9af8bf413342bdbe563a528f35bbd879a2d6144a69af7db6c
+lines: 1
+bytes: 112

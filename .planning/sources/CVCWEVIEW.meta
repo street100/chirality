@@ -1,0 +1,7 @@
+id: CVCWEVIEW
+url: https://cwe-api.mitre.org/api/v1/cwe/view/1000
+origin: raw
+pinned: 2026-10-03
+sha256: 25cb66ed5460a6cd4fa401f797031ecdf43600a7c402ffc363dc313efe227d35
+lines: 1
+bytes: 4657
