@@ -30,6 +30,13 @@ updated: 2026-10-01
    the missing cell and an existing row that builds it. An `unrostered` owner
    counts as a hole. [[arcs/enforcement-arc]] and [[arcs/syscall-custody-arc]],
    and the arcs each row's `owner` cell names.
+   ⚑ *2026-10-03: the observed cells are R, C, P, N, G and M.* The author's
+   ruling at `records/author-calls.md:549`: *"Gates without mutants are the
+   first basic layer of verification of a program being a provable program,
+   but none are a trust sign. Required focus but so is actual mutants"*. A row
+   at G with no run mutant reads GATED, UNPROVEN and stops short of ENFORCED,
+   and every gate owes a run mutant ([[bug-classes]] §How to read a row,
+   [[status-ledger]] §The four rungs).
 2. **Every refusal speaks a judgment with evidence.** A claim the compiler makes
    about its own work, or about the program, is carried as a value and refused
    when it does not hold. Observed by cell J: a `Judg` or `Reason` constructor
