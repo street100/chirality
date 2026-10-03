@@ -3,7 +3,7 @@ node: arc-crypto-primitives
 layer: navigation
 related: [arcs/README, goals/own-web, arcs/native-protocol-arc, banks/INDEX, decisions/decision-work-ids, decisions/decision-lane-split, records/author-calls, records/crypto-primitives, status-ledger, index]
 status: current
-updated: 2026-09-30
+updated: 2026-10-03
 ---
 
 # Arc: the crypto primitives
@@ -205,12 +205,12 @@ bit-indexed form written from the published definition, state bit `[x][y][z]`.
 | `crypto-primitives/K4` | the sponge module: hash, XOF, MAC and KDF as configurations of `K2`, one machine, separated by domain | modes | primitive | new | 2 | open | `unminted` |
 | `crypto-primitives/K5` | the mark: the digest a content address is, at the length the author ruled, with the refusal for a target below its floor ⚑ **AMENDED 2026-09-21 against `.planning/REACH-MODEL.md` §3.** A mark is a typed record of four fields and the digest is one of them: `alg`, a closed sum naming which digest; `digest`; `size`, read by the receiver before it accepts anything; and `chunk`, `whole` or `chunked n`, read by the asker's own router before it asks. This row was written as a digest at a length and the naming model makes it a record. `mark-of` is new work and E112's `block-id` at `lib/protocol/apc.chiral:48`, FNV-1a-64, is the precedent for the shape and too narrow to be the thing. | modes | primitive | new | 2 | open | `unminted` |
 | `crypto-primitives/K6` | the tree mode for chunked marks: fanout, chunk size, domain separation, and the aggregate cost each choice carries ⚑ **AMENDED 2026-09-21 against `.planning/REACH-MODEL.md` §3 and §7.** The tree is not an option here. A `chunked n` mark commits to the root and verifying one parcel must prove that parcel belongs to this value alone, with no other parcel present, which is what makes a fetch resumable, splittable across peers and drawable from a bus, a cache and a tether at once. The fanout and the chunk size are priced against that property and not only against aggregate overhead. | tree | primitive | new | 2 | open | `unminted` |
-| `crypto-primitives/K7` | translate a post-quantum KEM. The only place new mathematics enters: polynomial arithmetic, the NTT, sampling, compression ⚑ **AMENDED 2026-09-21 against `.planning/REACH-MODEL.md` §11 and §12.** The translation states whether the family admits re-randomisation, because §11 makes it the wall: Sphinx re-blinds one 32 B group element per hop, ML-KEM has no equivalent, and a ~1.1 KB ciphertext beside a ~1.2 KB public key takes the LAN header from ~304 B to ~1360 B and takes the radio profile out of one frame. Those sizes carry §11's own VERIFY caveat. | translation | law | new | 1 | open | `unminted` |
+| `crypto-primitives/K7` | translate a post-quantum KEM. The only place new mathematics enters: polynomial arithmetic, the NTT, sampling, compression ⚑ **AMENDED 2026-09-21 against `.planning/REACH-MODEL.md` §11 and §12.** The translation states whether the family admits re-randomisation, because §11 makes it the wall: Sphinx re-blinds one 32 B group element per hop, ML-KEM has no equivalent, and a ~1.1 KB ciphertext beside a ~1.2 KB public key takes the LAN header from ~304 B to ~1360 B and takes the radio profile out of one frame. Those sizes carry §11's own VERIFY caveat. ⚑ **RESCOPED 2026-10-03 against `records/author-calls.md:627` and its refinement.** The problem is a shared secret with a party that shares nothing, and the refinement centres it on in-person seeds and secured routes through relationships. Four solves admit it: entropy carried in person over a physical channel, which assumes the two meet and has no row here; shares over disjoint ceremonial routes, `K40`, which assume enough disjoint paths; a key from an intermediary both already share a key with, `K41`, which assumes that intermediary is trusted with it; and the KEM, which assumes a hard problem and the receiver's public key arriving bound to it, `K42`. The KEM stays only as the irreducible case, cold contact with no path, and is no focus: *"it cant provide anom on IP no matter what"*, so it buys confidentiality and leaves anonymity at the IP layer to routes and cover. It stays in the tree as what every efficient post-quantum PAKE the session knows is built over, pin owed, so `K12` reads this row's translation before cold contact does. Research owed: `KS5`. | translation | law | new | 1 | open | `unminted` |
 | `crypto-primitives/K8` | translate a post-quantum signature, and settle stateful against stateless. Linearity reaches the in-program half of the stateful objection and not the durability half | translation | decision | new | 1 | open | `unminted` |
 | `crypto-primitives/K9` | the signature staircase: the one-time signature, the Merkle tree and the scheme over `K2`, introducing no new mathematics ⚑ **AMENDED 2026-09-21 against `.planning/REACH-MODEL.md` §11 and §12.** §11 puts the signature on the mutable pointer layer alone, so it never touches the fetch path and a large signature is affordable, and §12's receiver row budgets a signed pointer at ~3.3 KB. A hash-based staircase is tens of kilobytes at SLH-DSA's shape, an order over that budget. Which side moves is `.planning/CRYPTO-MODEL.md` `C3` and `.planning/CRYPTO-TRANSLATION.md` `T10`, both open, and this row settles neither. | asymmetric | primitive | new | 1 | open | `unminted` |
-| `crypto-primitives/K10` | the KEM module, behind `K7` | asymmetric | primitive | new | 1 | open | `unminted` |
-| `crypto-primitives/K11` | the combiner: how two shared secrets become one | combine | law | new | 1 | open | `unminted` |
-| `crypto-primitives/K12` | the PAKE: a short human-carried secret authenticating an exchange ⚑ **AMENDED 2026-09-21 against `.planning/REACH-MODEL.md` §6.** One primitive serves two callers: a pairing whose output is a link secret, and a route ceremony whose output is a shared routing key. The property to state is that the construction gives an attacker one online guess instead of an offline dictionary attack, which is what lets roughly twenty bits of spoken secret authenticate a full-strength exchange. | combine | law | new | 1 | open | `unminted` |
+| `crypto-primitives/K10` | the KEM module, behind `K7` ⚑ **RESCOPED 2026-10-03 against `records/author-calls.md:627` and its refinement.** The problem is `K7`'s, and this is the module of its solve. The PAKE `K12` needs is built over a lattice KEM in every efficient construction the session knows, pin owed, and cold contact is the refinement's irreducible case and no focus, so `K12` is this module's first consumer. It stays a solve row. Research owed: `KS5`. | asymmetric | primitive | new | 1 | open | `unminted` |
+| `crypto-primitives/K11` | the combiner: how two shared secrets become one ⚑ **RESCOPED 2026-10-03 against `records/author-calls.md:627`.** The problem is one key that holds while any one of its inputs holds, where the inputs come from different solves: an in-person seed, shares over disjoint routes, a PAKE, the KEM. The published solve is the hybrid combiner, a post-quantum secret beside a classical one, and the classical half falls to Shor, `.planning/CRYPTO-MODEL.md:45`, so a hybrid hedges only a classical break of the KEM. Candidates: a KDF over every input and the transcripts that produced them under `K23`'s domain, which assumes the KDF is a PRF; XOR of the inputs, which assumes each is independent and fixed before any other is seen; and the published KEM combiners, which bind the ciphertext into the derivation, from memory and unpinned. It is linked only where two seam solves meet, and each such meeting arranges published formulas and owes its own evidence, `records/author-calls.md:621`. Research owed: `KS7`. | combine | law | new | 1 | open | `unminted` |
+| `crypto-primitives/K12` | the PAKE: a short human-carried secret authenticating an exchange ⚑ **AMENDED 2026-09-21 against `.planning/REACH-MODEL.md` §6.** One primitive serves two callers: a pairing whose output is a link secret, and a route ceremony whose output is a shared routing key. The property to state is that the construction gives an attacker one online guess instead of an offline dictionary attack, which is what lets roughly twenty bits of spoken secret authenticate a full-strength exchange. ⚑ **RESCOPED 2026-10-03 against `records/author-calls.md:627` and its refinement.** The problem is a strong key from a weak human channel, and the refinement rules the PAKE needed, *"We need pake"*, a row in its own right and no fallback. The session's note at the row, pin owed: a PAKE resists offline guessing against the transcript, which no symmetric construction can, so it rests on public-key mathematics, and every efficient post-quantum PAKE the session knows is built over a lattice KEM, which keeps `K7`, `K10` and `K25` in the tree for this row. It stays a solve row, and its candidates are the post-quantum constructions `KS5` reads, each assuming its KEM. The in-person ceremony with a trusted device and a full-length seed leaves no short secret to guess, and no row holds it: `docs/arcs/key-custody-arc.md:530` rosters the ceremony and never names pairing. The route-ceremony caller is sized by `K43`, and the local case, a key from a passphrase, is `K34`. Research owed: `KS5`. | combine | law | new | 1 | open | `unminted` |
 | `crypto-primitives/K13` | the target declaration: what a target states beyond width, and the cost model that gives `best` a meaning | representation | decision | new | 5 | open | `unminted` |
 | `crypto-primitives/K14` | the representation registry and its admission test: what evidence a second encoding of one object supplies to be admitted | representation | law | new | 3 | open | `unminted` |
 | `crypto-primitives/K15` | the differential gate: two representations of one object agree, which is the floor `docs/definitions/testing-floors.md` records as cut ⚑ **RESCOPED 2026-09-30 onto requirement 3's ladder.** This row owns the agreement at every rung: the lane-sliced module form against a bit-indexed form written from the published definition, compared on every input a rung covers, exhaustively at rungs 0 and 1, and at rung 4 the tree search against exhaustive enumeration at `b = 25`. At rung 2 the comparison is the only check that reaches θ's `z − 1` offset and ρ's offsets, since no published number at `b = 50` or `100` does. It is also the consumer FD-60 names: a configuration with no proven trail-weight bound from `K37` is refused | assurance | tool | new | 3 | open | `unminted` |
@@ -223,14 +223,14 @@ bit-indexed form written from the published definition, state bit `[x][y][z]`.
 | `crypto-primitives/K22` | the regime split: a public mark is unkeyed and one length, a private or group mark is keyed and shorter, and whether they are one type or two ⚑ **AMENDED 2026-09-21 against `.planning/REACH-MODEL.md` §4.** §4 prices unreadable and unreachable separately and says most private things want the first: a sealed value rides the **open** infrastructure as opaque bytes at nearly free, on the same path as any public value. That requires the sealed value to be addressed by a mark a stranger can verify, which a keyed mark is not, so the regime split has to say which mark addresses a sealed value. `R24` in §15 is the open fork and this row waits on it. | modes | decision | new | 2 | open | `unminted` |
 | `crypto-primitives/K23` | the domain separator: its encoding, whether the configuration rides in it, and the extension point the layer above needs ⚑ **AMENDED 2026-09-21 against `.planning/REACH-MODEL.md` §6, §7 and §10.** The consumers that size the extension point are now named: §10's envelope slices, one key derivation each and their count open as `R12`; §6's per-pairing link secret against its per-ceremony route key; and the tree's leaf against internal separation that `K29` rests on. | modes | law | new | 2, 8 | open | `unminted` |
 | `crypto-primitives/K24` | the vector tier: the published constants as declared data rather than 403 lines of shell, which is `.planning/CRYPTO-MODEL.md` `C7` ⚑ **RESCOPED 2026-09-30 onto rung 3 of requirement 3's ladder, and onto every rung's published numbers.** It declares the four XKCP intermediate-value files, `KECCAKIV200` to `KECCAKIV1600`, as data: round constants, ρ offsets and the 840 per-step state dumps. It also holds each rung's published numbers as declared rows, each carrying its `PIN:LINE`, so a gate cites a number from one place. XKCP publishes no such file at `b = 25`, `50` or `100`, FD-54 section 7 | assurance | tool | new | 3 | open | `unminted` |
-| `crypto-primitives/K25` | the lattice arithmetic a KEM needs: `Z_q` at its moduli, modular reduction, the NTT and its inverse, and rejection sampling. `native-protocol/N6` predates the post-quantum target and says field arithmetic generically | asymmetric | primitive | new | 2 | open | `unminted` |
+| `crypto-primitives/K25` | the lattice arithmetic a KEM needs: `Z_q` at its moduli, modular reduction, the NTT and its inverse, and rejection sampling. `native-protocol/N6` predates the post-quantum target and says field arithmetic generically ⚑ **RESCOPED 2026-10-03 against `records/author-calls.md:627` and its refinement.** The refinement keeps the lattice in the tree for pairing by a human secret, repositioned from cold contact, so this row serves `K12`'s PAKE first, through the KEM that PAKE is built over, and the cold-contact KEM second. It stays a solve row, and `KS5` pins the construction and with it the moduli. Research owed: `KS5`. | asymmetric | primitive | new | 2 | open | `unminted` |
 | `crypto-primitives/K26` | the wide-block payload cipher: a length-preserving strong pseudorandom permutation over the whole payload, so every payload bit changes and any modification invalidates all of it. `.planning/REACH-MODEL.md` §9 names it as one of the four mechanisms bitwise unlinkability needs, and it is not an AEAD: a 16 B tag beside a 12 B nonce expands what §9's fixed payload size forbids | modes | primitive | new | 2, 7 | open | `unminted` |
 | `crypto-primitives/K27` | the output length as a security parameter: what a truncated tag, a shortened digest and an expanded seed each buy and cost, with the refusal below a declared floor. `.planning/REACH-MODEL.md` §12 offers three, an 8 B per-hop MAC at a stated cost in forgery resistance, a 24 B digest at 96-bit collision resistance instead of 128, and 16 B of per-hop key material where the hop expands a seed, and this arc priced none of them | modes | law | new | 2, 7 | open | `unminted` |
 | `crypto-primitives/K28` | the `alg` field: which digest a mark names, as a closed sum the verifier reads, so the digest can change without invalidating every mark ever written. `.planning/REACH-MODEL.md` §3 puts it first in the record. What an arm costs, what a build that does not hold an arm does, and whether this is the same dispatch `.planning/CRYPTO-TRANSLATION.md` `T8` asks about for representations | modes | decision | new | 2 | open | `unminted` |
 | `crypto-primitives/K29` | the inclusion proof: the sibling path a `give` carries for one parcel of a `chunked n` mark, its encoding, its verification against the root alone, and the leaf against internal separation that makes a forged path unconstructible. `.planning/REACH-MODEL.md` §12 prices it at one hash plus log(n) siblings riding the give | tree | primitive | new | 2, 3 | open | `unminted` |
 | `crypto-primitives/K30` | the nonce discipline the keyed modes demand: whether the mode is misuse-resistant or an unrepeatable counter is structurally enforced, what a repeat costs, and where the counter lives. `.planning/REACH-MODEL.md` §16 raises nonce management across slices and under a long-lived key, and §9's cadence emits every slot busy or idle, so the nonce space is spent at a standing rate | modes | law | new | 2, 4 | open | `unminted` |
-| `crypto-primitives/K31` | the grant: whether a bearer capability suffices or a membership proof is owed, and what a post-quantum anonymous credential would cost. `.planning/REACH-MODEL.md` §4 requires permission proved without identity, which is what keeps anonymity across the gate, and `.planning/CRYPTO-MODEL.md` §2's twelve layers hold no credential layer at all. `R1` and `R24` in §15 are the open forks and this row waits on them | asymmetric | decision | new | 1, 6 | open | `unminted` |
-| `crypto-primitives/K32` | the header's asymmetric element: whether the selected KEM re-randomises, what Outfox's dropped second exchange requires of it, and what the isogeny option costs. `.planning/REACH-MODEL.md` §11 prices this as the wall and §12 as the difference between a ~304 B and a ~1360 B header. `R11` in §15 is the open fork and this row waits on it | asymmetric | decision | new | 1, 7 | open | `unminted` |
+| `crypto-primitives/K31` | the grant: whether a bearer capability suffices or a membership proof is owed, and what a post-quantum anonymous credential would cost. `.planning/REACH-MODEL.md` §4 requires permission proved without identity, which is what keeps anonymity across the gate, and `.planning/CRYPTO-MODEL.md` §2's twelve layers hold no credential layer at all. `R1` and `R24` in §15 are the open forks and this row waits on them ⚑ **RESCOPED 2026-10-03 against `records/author-calls.md:627`, its refinement, and `:620`.** A capability is the yes from a typed key match and names no holder, `:620`, so the problem is a key match proved across the wire without revealing the key. The refinement rounds it out in full: anonymity against the issuer is among its obligations, the issuer apart from the verifier is covered, and no residue is left. Candidates, each owing research: linkable MAC tokens, symmetric, `K4`'s MAC under `K36`'s index, which assume the verifier issued the grant and let it link presentations; hash-based zero-knowledge membership proofs, post-quantum on the hash alone and heavy; and lattice anonymous credentials. The last two are from memory and unpinned, and both assume the verifier holds the issuer's key or the set's root bound to it, `K42`. Under every candidate a stolen key still matches, which `:620` leaves to the other axes, and requirement 6 bounds them all: no holder, principal or permission type enters a module. Research owed: `KS6`. | asymmetric | decision | new | 1, 6 | open | `unminted` |
+| `crypto-primitives/K32` | the header's asymmetric element: whether the selected KEM re-randomises, what Outfox's dropped second exchange requires of it, and what the isogeny option costs. `.planning/REACH-MODEL.md` §11 prices this as the wall and §12 as the difference between a ~304 B and a ~1360 B header. `R11` in §15 is the open fork and this row waits on it ⚑ **RESCOPED 2026-10-03 against `records/author-calls.md:627` and its refinement.** The problem is a key each relay on a route shares with the sender, carried so that no relay links two hops. Paired relays give *"symmetric hop keys and no KEM on any route"*, which assumes the sender shares a key with each relay directly or through `K40` and `K41`, and the refinement reads the relay question toward them. Open stranger relays are the alternative `KS1` tests: they assume nothing shared and need a public-key element per hop, re-randomisable like Sphinx's group element or one KEM ciphertext per hop at the header cost this row prices. This row is live only if that alternative holds, `K43`. Research owed: `KS1`. | asymmetric | decision | new | 1, 7 | open | `unminted` |
 | `crypto-primitives/K33` | the position declaration and the forwarding-path refusal: each module states one of `.planning/REACH-MODEL.md` §11's five position classes, and something shows the per-hop and per-parcel entry points reaching no public-key call. The same shape as `K17`, for requirement 7 instead of 6 | representation | law | new | 7 | open | `unminted` |
 | `crypto-primitives/K34` | the memory-hard derivation: a key from a human-chosen secret at a deliberate memory and time cost, the cost parameters declared, and the refusal for a target that cannot pay them. `.planning/RUNG2-MICROVM-MAP.md:284-287` puts hash, signature and KDF on the critical path from install onward and names Argon2 and scrypt for the KDF, which is the password-hashing job and **not** the key-expansion job `K4` configures the sponge for: `.planning/REACH-MODEL.md:520` prices its KDF at *"per-layer and per-parcel keys from a link secret"*, 32 B out, riding whichever hash is chosen. One word, two primitives, and this arc held only the second. `.planning/RUNG2-SECURITY-MODEL.md:112` adds the property the construction has to carry: a static passphrase reaching the same bundle every time is what leaves T2 unenforceable, so the derivation is salted and session-scoped rather than a pure function of the secret. ⚑ **This row collides with requirement 5 and with `K20`.** A memory-hard function's whole mechanism is a large deliberate allocation, so "no allocation in an inner loop" cannot mean here what it means elsewhere and the declared budget is the only thing it can be measured against. Its position is the off-path case requirement 7 now names | modes | law | new | 1, 5, 7, 8 | open | `unminted` |
 | `crypto-primitives/K35` | the derivation hierarchy: keys descend from one seed so that a child reveals nothing about a sibling or a parent, which is what makes `.planning/RUNG2-MICROVM-MAP.md:263`'s per-stage independent keys multiply across boot stages instead of adding. `.planning/CRYPTO-TRANSLATION.md:569` names it one of four things that must hold now for the deferred layer above to land without rework, and no row carried it. The boundary against two rows that neighbour it: `K18` says a deterministic derivation replaces an entropy draw, `K23` says how a domain is encoded, and neither states the independence property or the shape of the tree | representation | law | new | 4, 6, 8 | open | `unminted` |
@@ -540,3 +540,131 @@ with" row, with option 3 recommended.
 
 **Queue:** `.planning/DISPATCH-QUEUE.md`, the section "The key-stall session's
 queue".
+
+## Roster, rows added 2026-10-03, the stranger seam
+
+The author ruled on 2026-10-03 that the stranger seam is rostered as problems,
+each with the solves full chirality admits and the research each owes, before
+any solve is assumed, and refined the ruling the same day
+(`records/author-calls.md:627`). The refinement centres the shared-secret
+problem on in-person seeds and secured routes through relationships, keeps the
+KEM as the irreducible cold-contact case and no focus, rules the PAKE needed,
+and rounds out the capability proved across the wire with no residue. Seven
+rows were each written to a published solve, and each is restated in place
+under a ⚑ line: `K7` and `K10` a KEM for a shared secret, `K25` the lattice
+arithmetic under it, `K11` a hybrid combiner, `K12` a PAKE for pairing, `K31` a
+credential scheme for a grant, and `K32` the header's asymmetric element. `K7`,
+`K10`, `K12` and `K25` stay solve rows. The four rows below hold problems no
+row held, and the decomposition they follow is the session's at that row, for
+the author to veto.
+
+| row | what | group | kind | origin | req | state | element |
+|---|---|---|---|---|---|---|---|
+| `crypto-primitives/K40` | shares over disjoint routes: a fresh key reaches a party that shares nothing with the sender as shares over disjoint ceremonial routes, recombined at the far end, so corrupt routes up to a bound learn nothing and change nothing. The published solve is perfectly secure message transmission, Dolev, Dwork, Waarts and Yung, 1993, information-theoretic at `n ≥ 2t + 1` disjoint paths with at most `t` corrupt, `records/author-calls.md:627`. That bound holds for paths that run both ways, and one-way paths need `n ≥ 3t + 1`, both from memory and unpinned. Against paths that only read, XOR shares over `t + 1` paths suffice, since one unread share is a pad. It assumes the sender can show the paths disjoint without naming anyone on them, requirement 6, and it consumes `native-protocol/N7`'s Shamir over GF(256), `docs/arcs/native-protocol-arc.md:66`. No hardness assumption enters. The refinement puts secured routes through relationships at the centre of the shared-secret problem, beside the in-person seed. Research owed: `KS2` | combine | decision | new | 1, 6 | open | `unminted` |
+| `crypto-primitives/K41` | key distribution through a relationship: two parties with no shared key, and an intermediary each already shares a key with, get a fresh key from it, and the row states what the intermediary learns. The published solve is Needham and Schroeder's symmetric protocol, 1978, with the replay Denning and Sacco found in it, 1981, both from memory and unpinned. It assumes the intermediary is trusted with the key it chose, and the intermediary learns that two of its relationships met, which requirement 6 bounds. Shares sent through several intermediaries on disjoint paths remove the one trusted party, and that case is `K40`. Research owed: `KS3` | combine | decision | new | 1, 6 | open | `unminted` |
+| `crypto-primitives/K42` | binding a published key to the name a stranger reaches it by, which the ruling keeps public-key as *"binding a public identity to its key"*, `records/author-calls.md:627`, held here as a problem before a signature is assumed. Candidates: a self-certifying name, the key's own mark under `K5`, which moves the binding to whoever hands the mark over; an introduction over an authenticated channel from a relationship, which assumes the introducer; and key transparency, an append-only log over `K6`'s tree in which a substituted key shows, whose published forms still sign the log's head, from memory and unpinned. A signature, `K8` and `K9`, is the solve where none of them reaches. The name is a mark or a route and never a user, requirement 6. Research owed: `KS4` | asymmetric | decision | new | 1, 6 | open | `unminted` |
+| `crypto-primitives/K43` | the relay question, which sizes the seam: whether a route's relays are paired nodes or open strangers, which the refinement at `records/author-calls.md:627` reads toward paired relays. Paired relays give *"symmetric hop keys and no KEM on any route"*. Open stranger relays are the alternative the research tests: they make route setup cold contact, `K7`, and put a public-key element per hop in the header, `K32`. The row states which seam rows each model links, profile by profile, and what a paired mesh costs in reach and in its anonymity set. The relay model itself has no tracked home: `docs/arcs/transport-arc.md` is *"a model call that runs in this tree"* and names no relay, and `docs/arcs/native-protocol-arc.md` names none either. Research owed: `KS1` | asymmetric | decision | new | 7 | open | `unminted` |
+
+Requirements 1 and 6 gain `K40`, `K41` and `K42`, and requirement 7 gains
+`K43`. No row was renumbered and no `group` cell moved.
+
+### The research the seam owes
+
+One `research` run each, serial, one `FD` row each, before any seam row assumes
+a solve. Every attribution in the table is from memory and its pin is owed.
+
+| # | question | serves |
+|---|---|---|
+| KS1 | relay models in published mix and onion networks: which pair their relays and which admit strangers, what a route's header costs under each (Sphinx's per-hop group element, one KEM ciphertext per hop, symmetric hop keys set when the route is built), and what pairing costs in reach, anonymity set and Sybil exposure. The paired mesh is the refinement's reading and the open mesh the alternative this run tests | `K43`, then `K32` |
+| KS2 | perfectly secure message transmission: the disjoint-path bounds for secrecy and for reliability, one-way and two-way, against paths that read and paths that corrupt (Dolev, Dwork, Waarts and Yung, 1993, and what followed it), the rounds and bandwidth each costs, and how a sender learns that its paths are disjoint | `K40` |
+| KS3 | key distribution through an intermediary: Needham and Schroeder, 1978, the replay Denning and Sacco found, 1981, and the ticket form Kerberos took, with what each lets the intermediary learn and do | `K41` |
+| KS4 | binding a published key to a name without a signature: self-certifying names, introductions, and key transparency (Certificate Transparency, CONIKS), what each binds, what each still signs, and where a signature cannot be replaced | `K42`, then `K8` and `K9` |
+| KS5 | post-quantum PAKEs: the constructions built over a KEM and any built otherwise, what each needs of its KEM, what each proves against offline guessing, and its cost; and the session's note at `records/author-calls.md:627` that no symmetric construction resists offline guessing against the transcript | `K12`, `K25`, then `K7` and `K10` |
+| KS6 | a key match proved across the wire with anonymity against the issuer: linkable MAC tokens, hash-based zero-knowledge membership proofs, and lattice anonymous credentials, with what each reveals to the verifier and to the issuer, what each assumes of the issuer's key, and what each costs | `K31` |
+| KS7 | combiners: what a combiner must bind when its inputs come from different solves, the published KEM combiners, and when XOR of independent inputs suffices | `K11` |
+
+`KS1` runs first, because its answer decides whether `K32` exists. `KS1` to
+`KS4` are four of the five the queue's `CS2` row names. Its fifth, pairing
+without a PAKE, falls to the refinement's *"We need pake"*, and `KS5` takes its
+place. `KS6` and `KS7` are owed by `K31` and `K11`. Cold contact owes no run
+ahead of the focus: the refinement keeps it the irreducible case, and the KEM
+family follows from `KS5`.
+
+### Owed outside this arc
+
+Reported here and written nowhere else.
+
+- **`.planning/REACH-MODEL.md` §11, relay tier.** `:509` puts *"public key
+  work. The PQ KEM, the PAKE"* at every pairing, `:510` public-key work at
+  every ceremony, `:518` the KEM on *"link and route establishment"* and `:521`
+  the PAKE on *"pairing and ceremony from a short human-carried secret"*. Under
+  `records/author-calls.md:627` and its refinement, pairing centres on the
+  in-person seed and secured routes, `K40` and `K41`; the PAKE stays at pairing
+  by a human secret, over a lattice KEM; the KEM as a solve narrows to cold
+  contact, no focus; and per-ceremony public-key work leaves wherever relays
+  are paired. The tables hold no row for shares, a grant's MAC token or a key's
+  binding.
+- **`native-protocol`.** `N1` reads *"a key exchange, the WireGuard suite as
+  reference class"* and `N4` *"the handshake and framing, Noise reference
+  class"*, `docs/arcs/native-protocol-arc.md:60` and `:63`, each a public-key
+  handshake per link, which is the assumption the ruling rosters here as a
+  problem. `N7`, Shamir over GF(256) at `:66`, gains `K40` as a consumer.
+- **`key-custody`, pairing by ceremony.** `docs/arcs/key-custody-arc.md:530-540`
+  rosters the ceremony, and the word pairing appears nowhere in that file. The
+  canonical pairing, a ceremony with a trusted device and a full-length seed,
+  is the refinement's focus and has no row there or here.
+- **The relay model.** `K43` states what each model costs this arc, and the
+  choice itself has no tracked home: `docs/arcs/transport-arc.md` is *"a model
+  call that runs in this tree"*, and neither it nor `native-protocol` names a
+  relay.
+
+## Core and stranger seam
+
+The author, 2026-10-03, at `records/author-calls.md:627`: *"Wait why kem for
+shared secred and why a pake for creds to stranger? I think the solves are
+inherently different in full chirslity right? Can you make sure everything is
+pre minted properly"*. The refinement, the same day: *"Ohh ok 1. I understand
+and yeah our focus is in person, secured routes. Not too focused on a kem-like
+because it cant provide anom on IP no matter what 2. We need pake 3. We should
+round this edge out not cool"*.
+
+The core is what every profile links. The seam is what a profile needs for
+contact with a party that shares nothing with it, or only a weak human secret,
+and a profile links it problem by problem. Every `group` cell stands as it was.
+
+| side | layer or problem | rows here | held elsewhere |
+|---|---|---|---|
+| core | the permutation | `K1`, `K2` | |
+| core | its modes | `K3` to `K6`, `K19`, `K22`, `K23`, `K26` to `K30`, `K34` | ChaCha20 and the AEAD composition, built under `native-protocol/N1` |
+| core | entropy | `K18` | the crossing, `native-protocol/N2` |
+| core | XOR and a pad | none | XOR is `native-protocol/N6`'s word ops; a pad is XOR under linear key material, `K18`'s discipline, and no row holds it apart |
+| core | Poly | none | Poly1305, built at `lib/crypto/poly1305.chiral` under `native-protocol/N1`, *"untouched"* by a quantum adversary, `.planning/CRYPTO-MODEL.md:48` |
+| core | Shamir | none | Shamir over GF(256), `native-protocol/N7`, `docs/arcs/native-protocol-arc.md:66` |
+| core | the custody interfaces | `K35`, `K36` | the custody model, `docs/arcs/key-custody-arc.md` |
+| core | the rules and gates | `K13` to `K17`, `K20`, `K21`, `K24`, `K33`, `K37` to `K39` | the constant-time judgment, `native-protocol/N5` or `E60`, unsettled in §Resume state |
+| core | the signature | `K8`, `K9` | |
+| seam | a shared secret with a party that shares nothing | `K40`, `K41`; `K7` and `K10` for cold contact, no focus; `K11` where two solves meet | the in-person seed, no row |
+| seam | a strong key from a weak human channel | `K12`, over the lattice KEM of `K7`, `K10` and `K25` | |
+| seam | a capability proved across the wire | `K31` | |
+| seam | binding a published key to its name | `K42` | |
+| seam | the relay question | `K43`, and `K32` for open relays | |
+
+`K15`, `K16`, `K24` and `K37` to `K39` are requirement 3's ladder rows from
+[[records/crypto-primitives]] `CP-07`, and they carry the ladder's owed
+revisit, §Resume, 2026-10-02. They sit in the core unchanged.
+
+**`K8` and `K9` sit in the core**, by mathematics and by use. The staircase is
+built over `K2`, *"introducing no new mathematics"* in `K9`'s own words. Its use
+reaches past strangers: §Coverage holds the boot chain's signature,
+`.planning/RUNG2-MICROVM-MAP.md:284-287`, in this class, and there the verifier
+is the machine's own boot stage and must be unable to sign, which a MAC under a
+key the verifier holds cannot give. The seam reads it as well, where `K42`
+falls back to a signature.
+
+**New mathematics enters only on the seam.** `K7` names itself *"The only place
+new mathematics enters"*, and `K25` is that arithmetic, which the refinement
+keeps in the tree for `K12`'s PAKE. `K31`'s lattice credentials and `K32`'s
+per-hop element would add more where they link. Every other seam solve is
+built from the core: shares, a key through an intermediary, a KDF or XOR over
+several inputs, a self-certifying name, an introduction, a transparency log, a
+MAC token and a hash-based proof.
