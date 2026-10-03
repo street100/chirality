@@ -253,7 +253,7 @@ defends it: the permutation, the sponge, the tree, the PQ pair, the combiner and
 the PAKE have no module in `lib/`, and the representation, randomness and
 assurance machinery has no home anywhere. The two built modules
 `lib/crypto/chacha.chiral` and `lib/crypto/poly1305.chiral` belong to
-`native-protocol/N1` and no row here claims them. ⚑ **2026-10-03, against `records/author-calls.md:639`.** The session's reading, for the author to rule: one permutation and one keyed mode leave ChaCha20 and Poly1305 outside the stack, since the 12-round duplex carries every seal and tag. That answers `.planning/CRYPTO-MODEL.md` `C10` (`:516`) yes and settles `C1` (`:507`) the same way for `N1`'s two built and gated slices. Both rows still list the question open, and their close is clerical and outside this file.
+`native-protocol/N1` and no row here claims them. ⚑ **2026-10-03, against `records/author-calls.md:639`.** The session's reading, for the author to rule: one permutation and one keyed mode leave ChaCha20 and Poly1305 outside the stack, since the 12-round duplex carries every seal and tag. That answers `.planning/CRYPTO-MODEL.md` `C10` (`:516`) yes and settles `C1` (`:507`) the same way for `N1`'s two built and gated slices. Both rows still list the question open, and their close is clerical and outside this file. ⚑ **Ruled 2026-10-03, `records/author-calls.md:80`.** The author: *"first we are going with poly for quite a bit"*. The two built slices stay and are used for a long first stretch, so the session's reading in this paragraph lapses: `C1` and `C10` are answered, nothing retires, and the one machine stays what this roster builds.
 
 ⚑ **Eight rows were added after the first coverage run, and the omission is
 worth recording.** `K18` through `K25` were found by walking
@@ -872,15 +872,15 @@ commitment.
 **Open calls this arc waits on.**
 
 - Which widths the family starts with, `records/author-calls.md:78`, which also
-  sets the unkeyed count at f[800], 22 or 24. The session recommends
-  Keccak-f[1600] on 64-bit targets and f[800] on 32-bit, one module
-  (`.planning/CRYPTO-COVERAGE.md:81`).
+  sets the unkeyed count at f[800], 22 or 24. ⚑ The carrying lane's note on
+  that row, 2026-10-03, recommends Keccak-f[1600] alone, with f[800] a profile's
+  option on a measured need, where the session had recommended both.
 - Whether f[25], f[50] and f[100] are modules or test-only instances, `T7` at
-  `.planning/CRYPTO-TRANSLATION.md:588`, which rungs 1 and 2 wait on.
-- ChaCha20 and Poly1305 under `:639`, `.planning/CRYPTO-MODEL.md` `C1` and
-  `C10`, as the ⚑ at `:256` reads them.
+  `.planning/CRYPTO-TRANSLATION.md:588`, registered at `records/author-calls.md:661`.
+- ⚑ Ruled 2026-10-03, `records/author-calls.md:80`: ChaCha20 and Poly1305 stay
+  and are used for a long first stretch, which answers `C1` and `C10`.
 - The session's per-site tag lengths at `:637`, for the author to veto.
-- The rest of the track's calls, `.planning/CRYPTO-COVERAGE.md:77-91`.
+- The rest of the track's calls, `.planning/CRYPTO-COVERAGE.md` §The call census.
 
 **Runs owed, serial, on the author's pick.**
 
@@ -903,11 +903,11 @@ Reported here and written nowhere else.
   owe, the expansion's monomial count and the rolling function's degree and
   cycles, each with `no row` (`records/findings.md:3013-3014`).
 - **The masked window.** `:639` keys its keystream from the 12-round duplex per
-  segment, and `.planning/CRYPTO-COVERAGE.md:38` holds the window itself at
-  `no row`, with rows owed beside `key-custody/KC62` (queue `DU2`).
-- **`N1`'s built slices.** Retiring or keeping `lib/crypto/chacha.chiral` and
-  `lib/crypto/poly1305.chiral` belongs to `native-protocol/N1` (`docs/arcs/crypto-primitives-arc.md:255-256`),
-  and no row holds either outcome.
+  segment. ⚑ The window itself is `key-custody/KC89`, a proposal awaiting the
+  author at `records/author-calls.md:662`.
+- **`N1`'s built slices.** ⚑ Kept, by the ruling at `records/author-calls.md:80`.
+  `lib/crypto/chacha.chiral` and `lib/crypto/poly1305.chiral` stay `native-protocol/N1`'s (`docs/arcs/crypto-primitives-arc.md:255-256`),
+  and the branch on a secret carry in the tag's last step is the first case of `records/author-calls.md:660`.
 - **`T9`'s relocation and the reach model's §3.** `records/author-calls.md:638` moves `T9`'s level to
   the commitment and reaches `.planning/REACH-MODEL.md` §3's mark record, while
   `.planning/CRYPTO-TRANSLATION.md:73-142` still states it per reference. Both

@@ -661,10 +661,10 @@ operations (`KC22`); `:597`, the factor set (`KC32`); `:598`, two stalls on one
 device (`KC25`); `:600`, the register root's rung (`KC61`); and `:581`'s second
 half, one person on two devices (`KC53`), whose first half `:635` bears on.
 
-**Proposals awaiting the author**, each a `reconcile` before its design: the
-register vault and the masked window (`KC89`); the four availability classes as
-a set, the second refined by the author (`KC87`); and `KC22`'s answer, the open
-compartment's key in registers and nothing of any bundle.
+**Proposals awaiting the author**, registered 2026-10-03: the register vault and
+the masked window (`KC89`, `records/author-calls.md:662`); the four availability
+classes as a set, the second refined by the author (`KC87`, `:663`); and `KC22`'s
+answer, the open compartment's key in registers and nothing of any bundle (`:589`).
 
 **Designs owed, in order.** `KC93` and `KC94` join the research rows that need
 nothing from the author. `KC82` is designed and held by the author, and `KC83`
@@ -679,6 +679,6 @@ FD-72's surfaces in this arc (`.planning/DISPATCH-QUEUE.md:496`). Surfaces 2 and
 8 are homed through `KC31`, `KC39` and `KC47`, and the rest is owed. `KC25`
 says no register row holds its fork, which `records/author-calls.md:598` now
 holds. The ceremony decision that the 2026-10-02 list names as owed (`:565-570`)
-is written, `docs/decisions/decision-ceremony.md`, settled 2026-10-02. A
-register row is owed for which of `:634`'s two texts governs a background
-service inside a user (`KC87`).
+is written, `docs/decisions/decision-ceremony.md`, settled 2026-10-02. Which
+of `:634`'s two texts governs a background service inside a user (`KC87`) is
+registered at `records/author-calls.md:640`.
