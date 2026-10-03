@@ -31,7 +31,7 @@ into them.
 | knob | sized by | so |
 |---|---|---|
 | the key | who can record, and for how long | 256 bits everywhere. It costs nothing in the keyed regime and an offline attacker has unlimited time |
-| the tag | who can try, and how often | short where a forgery is one online attempt behind a tripwire, long only where an attacker tries offline or without limit |
+| the tag | ⚑ ruled 2026-10-03 (the register's tag row): whether gathered pieces can be assembled into anything meaningful | 8 B only where they cannot; 16 B for anything that breaks that; a profile guarantee per kind of site. A short tag is always the keyed permutation's, never a shortened polynomial tag |
 | the name (a mark) | who can compute it | short where it is keyed, since no outsider can search for a collision; the collision level only where strangers compute it |
 
 A site is at its sweet spot when the attack its knob leaves open is one of:
