@@ -138,7 +138,7 @@ Three, and an ordering with no back-edges reads as a schedule.
    derived from a seed reproduces byte-for-byte.
 5. **A primitive runs at the floor its target declared.** Observable: no
    allocation in an inner loop, and the resident cost measured against the
-   declared budget rather than assumed.
+   declared budget rather than assumed. ⚑ **AMENDED 2026-10-03 against `records/author-calls.md:628`.** The requirement left the floor to each target's declaration, and the author ruled a minimum: 4 KB of RAM. `.planning/CRYPTO-TRANSLATION.md:433` gives 4 KB as running the whole level-5 stack, its wall the KEM's ~3.4 KB of stack at `:431`, which is pqm4's figure, measured outside this tree. The ~200 B tier at `:428` is no target, and no row sizes for a device below 4 KB. A target's declaration (`K13`) states its RAM at 4 KB or more, and the resident cost each row states is measured against it: the permutation state, each precomputed keyed state (`K44`), the cache entries held (`K45`), and the KEM where the target links it. At 4 KB the width is chosen on speed and evidence alone, since the ruling finds Keccak-f[1600]'s 200 B state fitting every target it reaches, and which instances the family starts with stays the author's (`records/author-calls.md:78`).
 6. **Nothing in this arc names a user.** Observable: the crypto modules carry no
    identity, principal or permission type. `.planning/CRYPTO-TRANSLATION.md` §15
    states why this is the invariant that keeps the layer above stratified.
@@ -158,7 +158,7 @@ Three, and an ordering with no back-edges reads as a schedule.
    whose consumers are install, boot and login therefore sits on none of the
    five. Such a module declares **off-path** and states its frequency instead.
    That `.planning/REACH-MODEL.md:507-513` holds no such class is reported here
-   and not settled: widening that table is outside this arc's write surface.
+   and not settled: widening that table is outside this arc's write surface. ⚑ **AMENDED 2026-10-03 against `records/author-calls.md:628`.** The requirement read §12's table as a check and stated no cost per layer or per hop. The wire is the second budget, and the table at `.planning/REACH-MODEL.md:616-650` is its gate: a gate row fails a primitive whose stated output exceeds its field's line, and a field with no line has no budget until the reach model writes one. The run-time expectation is constant sealing and opening across many layers, so two costs are stated numbers. **Per layer**, the key below is derived or unwrapped from the layer's key: one permutation call at the keyed round count to derive it and two to unwrap it under a nonce and a tag, each run from a precomputed keyed state (`K44`) so the layer's own key costs no call per message. A layer opened yields only separately sealed compartments under their own keys (`key-custody/KC81`, `docs/arcs/key-custody-arc.md:528`), and the ruling reads that as layers that wrap keys and leave data sealed once. **Per hop**, one header-slice open with the payload left closed, since a hop is handed a value with no field holding it (`.planning/REACH-MODEL.md:497-499`) and `:512` allows one symmetric open. §12's hop table counts more. It also peels the payload, one symmetric per packet at `:594`, and keys the replay cache with one hash at `:596`, and §9's bitwise unlinkability at `:463` needs that peel as a wide-block pass over the fixed payload, `K26`. On an unlinkable route the per-hop cost is therefore one header-slice open, one payload pass and one hash, and which count the model means is the reach model's to settle. Every count here is a structural estimate for a duplex, and every cost is `unmeasured`.
 8. **A keyed module's output is indexed by the key and the context that produced
    it, so use under the wrong key or in the wrong context does not construct.**
    Added 2026-09-22 by the `.planning/AI-RESIDENT-AND-CAPABILITY-RUNG.md` §7
@@ -200,7 +200,7 @@ bit-indexed form written from the published definition, state bit `[x][y][z]`.
 | row | what | group | kind | origin | req | state | element |
 |---|---|---|---|---|---|---|---|
 | `crypto-primitives/K1` | translate Keccak-f[b]: the family at `b = 25w`, `R = 12 + 2l`, its five steps, and what each carrier reaches. Everything below rests on it | translation | law | new | 1, 2 | designed | `unminted` |
-| `crypto-primitives/K2` | the permutation module: named lanes, no array, the width as an erased index, the round count as a type index | permutation | primitive | new | 2 | designed | `unminted` |
+| `crypto-primitives/K2` | the permutation module: named lanes, no array, the width as an erased index, the round count as a type index ⚑ **WIDENED 2026-10-03 against `records/author-calls.md:628` and `:118`.** Every public constant the round reads is computed at build from its formula by a total function and never transcribed: ι's constants from their LFSR (`.planning/CRYPTO-MODEL.md:228`), ρ's offsets from `t(t+1)/2 mod w`, and π as a reindexing of named lanes (`.planning/CRYPTO-TRANSLATION.md:489-490`). **Saves** the tables and their transcription, and π costs no operation, `unmeasured`. **Costs** compile time, against a budget no goal holds (`records/author-calls.md:117`). **Security condition:** the derivation is total, which `enforcement/N32` reads before it evaluates anything early (`docs/arcs/enforcement-arc.md:586`), and a quantity-0 value is never lifted (`records/author-calls.md:118`), so a constant reaches code through that evaluation and `K24` checks it against its vector. Who computes it, a compiler pass or the module, is `.planning/CRYPTO-OPTIMIZATION.md` Q1 at `:367-386`, unruled. The design at `docs/arcs/parts/crypto-primitives-K2.md` is dated 2026-09-23 and predates this cell. | permutation | primitive | new | 2 | designed | `unminted` |
 | `crypto-primitives/K3` | translate the sponge: absorb, squeeze, padding, domain separation, and the keyed against unkeyed capacity bound | translation | law | new | 1 | open | `unminted` |
 | `crypto-primitives/K4` | the sponge module: hash, XOF, MAC and KDF as configurations of `K2`, one machine, separated by domain | modes | primitive | new | 2 | open | `unminted` |
 | `crypto-primitives/K5` | the mark: the digest a content address is, at the length the author ruled, with the refusal for a target below its floor ⚑ **AMENDED 2026-09-21 against `.planning/REACH-MODEL.md` §3.** A mark is a typed record of four fields and the digest is one of them: `alg`, a closed sum naming which digest; `digest`; `size`, read by the receiver before it accepts anything; and `chunk`, `whole` or `chunked n`, read by the asker's own router before it asks. This row was written as a digest at a length and the naming model makes it a record. `mark-of` is new work and E112's `block-id` at `lib/protocol/apc.chiral:48`, FNV-1a-64, is the precedent for the shape and too narrow to be the thing. | modes | primitive | new | 2 | open | `unminted` |
@@ -212,22 +212,22 @@ bit-indexed form written from the published definition, state bit `[x][y][z]`.
 | `crypto-primitives/K11` | the combiner: how two shared secrets become one ⚑ **RESCOPED 2026-10-03 against `records/author-calls.md:627`.** The problem is one key that holds while any one of its inputs holds, where the inputs come from different solves: an in-person seed, shares over disjoint routes, a PAKE, the KEM. The published solve is the hybrid combiner, a post-quantum secret beside a classical one, and the classical half falls to Shor, `.planning/CRYPTO-MODEL.md:45`, so a hybrid hedges only a classical break of the KEM. Candidates: a KDF over every input and the transcripts that produced them under `K23`'s domain, which assumes the KDF is a PRF; XOR of the inputs, which assumes each is independent and fixed before any other is seen; and the published KEM combiners, which bind the ciphertext into the derivation, from memory and unpinned. It is linked only where two seam solves meet, and each such meeting arranges published formulas and owes its own evidence, `records/author-calls.md:621`. Research owed: `KS7`. | combine | law | new | 1 | open | `unminted` |
 | `crypto-primitives/K12` | the PAKE: a short human-carried secret authenticating an exchange ⚑ **AMENDED 2026-09-21 against `.planning/REACH-MODEL.md` §6.** One primitive serves two callers: a pairing whose output is a link secret, and a route ceremony whose output is a shared routing key. The property to state is that the construction gives an attacker one online guess instead of an offline dictionary attack, which is what lets roughly twenty bits of spoken secret authenticate a full-strength exchange. ⚑ **RESCOPED 2026-10-03 against `records/author-calls.md:627` and its refinement.** The problem is a strong key from a weak human channel, and the refinement rules the PAKE needed, *"We need pake"*, a row in its own right and no fallback. The session's note at the row, pin owed: a PAKE resists offline guessing against the transcript, which no symmetric construction can, so it rests on public-key mathematics, and every efficient post-quantum PAKE the session knows is built over a lattice KEM, which keeps `K7`, `K10` and `K25` in the tree for this row. It stays a solve row, and its candidates are the post-quantum constructions `KS5` reads, each assuming its KEM. The in-person ceremony with a trusted device and a full-length seed leaves no short secret to guess, and no row holds it: `docs/arcs/key-custody-arc.md:530` rosters the ceremony and never names pairing. The route-ceremony caller is sized by `K43`, and the local case, a key from a passphrase, is `K34`. Research owed: `KS5`. | combine | law | new | 1 | open | `unminted` |
 | `crypto-primitives/K13` | the target declaration: what a target states beyond width, and the cost model that gives `best` a meaning | representation | decision | new | 5 | open | `unminted` |
-| `crypto-primitives/K14` | the representation registry and its admission test: what evidence a second encoding of one object supplies to be admitted | representation | law | new | 3 | open | `unminted` |
+| `crypto-primitives/K14` | the representation registry and its admission test: what evidence a second encoding of one object supplies to be admitted ⚑ **WIDENED 2026-10-03 against `records/author-calls.md:628`.** Three candidates are the first the test reads. N independent duplexes in SIMD lanes, one state per lane, must agree lane for lane with N sequential runs. ARMv8.2's SHA3 instructions give a round a three-way XOR, a rotate-and-XOR, an XOR-and-rotate and a bit-clear-and-XOR, from memory and unpinned. The bit-interleaved form carries 64-bit lanes on a 32-bit target, and `.planning/CRYPTO-TRANSLATION.md:442` puts Keccak-f[1600] there at ~1.7x faster per byte than Keccak-f[800], with no measurement named at that line. **Saves** time per byte on each, `unmeasured` on this backend. **Costs** N resident states for the first, against requirement 5's floor; for the first two, a target that states its instruction set (`K13`; `.planning/CRYPTO-OPTIMIZATION.md` Q4 at `:424-439`, unruled); and for all three, a second code path the differential covers. The backend emits no vector lane today (`B17`, `docs/benchmarks/OPT-CANDIDATES-2026-09.md:286`), and no row holds one. **Security condition:** admission is agreement under the differential (`K15`) on every input the rung covers, and the representation adds no secret-dependent branch or index (`native-protocol/N5`). Research owed: `KO6`. | representation | law | new | 3 | open | `unminted` |
 | `crypto-primitives/K15` | the differential gate: two representations of one object agree, which is the floor `docs/definitions/testing-floors.md` records as cut ⚑ **RESCOPED 2026-09-30 onto requirement 3's ladder.** This row owns the agreement at every rung: the lane-sliced module form against a bit-indexed form written from the published definition, compared on every input a rung covers, exhaustively at rungs 0 and 1, and at rung 4 the tree search against exhaustive enumeration at `b = 25`. At rung 2 the comparison is the only check that reaches θ's `z − 1` offset and ρ's offsets, since no published number at `b = 50` or `100` does. It is also the consumer FD-60 names: a configuration with no proven trail-weight bound from `K37` is refused | assurance | tool | new | 3 | open | `unminted` |
 | `crypto-primitives/K16` | the law gate: the field axioms, bijectivity and the representation round trip, run exhaustively at the smallest member of each family ⚑ **RESCOPED 2026-09-30 onto rungs 0, 1 and 2 of requirement 3's ladder.** χ's weight tables, θ's kernel and branch number, π's cycle, the cycle structure and degree statements of Keccak-f[25], the Matryoshka embedding at f[50] and f[100] and ι's break of it. **It waits on `T7`**, `.planning/CRYPTO-TRANSLATION.md:588`, for whether f[25], f[50] and f[100] are real modules or test-only instances, and the author has not ruled it. Whether rung 1's pass over 2^25 states is affordable in emitted code is unmeasured and is this row's design stage to measure | assurance | tool | new | 3 | open | `unminted` |
 | `crypto-primitives/K17` | the user-naming refusal: the crypto modules carry no identity, principal or permission type, and something checks it | representation | law | new | 6 | open | `unminted` |
 | `crypto-primitives/K18` | the randomness discipline: what consumes entropy, why a source is linear, and where deterministic derivation replaces a draw so `native-protocol/N2`'s crossing is spent once per identity ⚑ **AMENDED 2026-09-21 against `.planning/REACH-MODEL.md` §11.** The entropy row names three consumers and this row named none of them: keys, nonces, and cover selection. Cover selection draws every slot under §9's cadence, busy or idle, so the draw rate is a standing cost rather than a function of traffic. | representation | law | new | 4 | open | `unminted` |
-| `crypto-primitives/K19` | the AEAD over the machine: a Farfalle or duplex mode at the keyed round count, which is the bulk path and the largest throughput lever in the stack | modes | primitive | new | 2, 8 | open | `unminted` |
+| `crypto-primitives/K19` | the AEAD over the machine: a Farfalle or duplex mode at the keyed round count, which is the bulk path and the largest throughput lever in the stack ⚑ **WIDENED 2026-10-03 against `records/author-calls.md:628`.** Batching under a duplex: many small items absorbed in one duplex session under one nonce, one tag for the batch, each item's boundary and the batch's count in the domain separator (`K23`). **Saves** each item's initialization and finalization, `unmeasured` and uncounted at `.planning/CRYPTO-OPTIMIZATION.md:216`. **Costs** the whole batch when one item is bad, and locating that item takes an intermediate tag per item, at its bytes on the wire, or a tree (`K6`). **Security condition:** one nonce per batch (`K30`); the boundaries absorbed, so a batch cannot be re-split into another valid one; and an item acted on before the batch's tag verifies is authenticated only as far as its own intermediate tag. Research owed: `KO7`. | modes | primitive | new | 2, 8 | open | `unminted` |
 | `crypto-primitives/K20` | zero allocation in the inner loop. `.planning/CRYPTO-TRANSLATION.md` §13 measures allocation as what sets the target floor, against `lib/memory/mem-linear.chiral`, `mem-region.chiral` and the `Alloc` interface | representation | law | new | 5 | open | `unminted` |
 | `crypto-primitives/K21` | materialization as the third memory dial beside `budget` and `access`: how much of a derivable structure is stored against recomputed, and whether the schedule is written or derived from the target | representation | decision | new | 5 | open | `unminted` |
 | `crypto-primitives/K22` | the regime split: a public mark is unkeyed and one length, a private or group mark is keyed and shorter, and whether they are one type or two ⚑ **AMENDED 2026-09-21 against `.planning/REACH-MODEL.md` §4.** §4 prices unreadable and unreachable separately and says most private things want the first: a sealed value rides the **open** infrastructure as opaque bytes at nearly free, on the same path as any public value. That requires the sealed value to be addressed by a mark a stranger can verify, which a keyed mark is not, so the regime split has to say which mark addresses a sealed value. `R24` in §15 is the open fork and this row waits on it. | modes | decision | new | 2 | open | `unminted` |
 | `crypto-primitives/K23` | the domain separator: its encoding, whether the configuration rides in it, and the extension point the layer above needs ⚑ **AMENDED 2026-09-21 against `.planning/REACH-MODEL.md` §6, §7 and §10.** The consumers that size the extension point are now named: §10's envelope slices, one key derivation each and their count open as `R12`; §6's per-pairing link secret against its per-ceremony route key; and the tree's leaf against internal separation that `K29` rests on. | modes | law | new | 2, 8 | open | `unminted` |
-| `crypto-primitives/K24` | the vector tier: the published constants as declared data rather than 403 lines of shell, which is `.planning/CRYPTO-MODEL.md` `C7` ⚑ **RESCOPED 2026-09-30 onto rung 3 of requirement 3's ladder, and onto every rung's published numbers.** It declares the four XKCP intermediate-value files, `KECCAKIV200` to `KECCAKIV1600`, as data: round constants, ρ offsets and the 840 per-step state dumps. It also holds each rung's published numbers as declared rows, each carrying its `PIN:LINE`, so a gate cites a number from one place. XKCP publishes no such file at `b = 25`, `50` or `100`, FD-54 section 7 | assurance | tool | new | 3 | open | `unminted` |
+| `crypto-primitives/K24` | the vector tier: the published constants as declared data rather than 403 lines of shell, which is `.planning/CRYPTO-MODEL.md` `C7` ⚑ **RESCOPED 2026-09-30 onto rung 3 of requirement 3's ladder, and onto every rung's published numbers.** It declares the four XKCP intermediate-value files, `KECCAKIV200` to `KECCAKIV1600`, as data: round constants, ρ offsets and the 840 per-step state dumps. It also holds each rung's published numbers as declared rows, each carrying its `PIN:LINE`, so a gate cites a number from one place. XKCP publishes no such file at `b = 25`, `50` or `100`, FD-54 section 7 ⚑ **WIDENED 2026-10-03 against `records/author-calls.md:628` and `:118`.** Every constant `K2` computes at build is checked against its declared vector wherever one is published, so the derivation is the source and the vector its check, which holds under every option of `.planning/CRYPTO-OPTIMIZATION.md` Q1 at `:367-386`, unruled. **Saves** nothing at run time, and it is what lets a derived constant ship. **Costs** one comparison per constant at build. **Security condition:** a derived constant that disagrees with its vector fails the build. | assurance | tool | new | 3 | open | `unminted` |
 | `crypto-primitives/K25` | the lattice arithmetic a KEM needs: `Z_q` at its moduli, modular reduction, the NTT and its inverse, and rejection sampling. `native-protocol/N6` predates the post-quantum target and says field arithmetic generically ⚑ **RESCOPED 2026-10-03 against `records/author-calls.md:627` and its refinement.** The refinement keeps the lattice in the tree for pairing by a human secret, repositioned from cold contact, so this row serves `K12`'s PAKE first, through the KEM that PAKE is built over, and the cold-contact KEM second. It stays a solve row, and `KS5` pins the construction and with it the moduli. Research owed: `KS5`. | asymmetric | primitive | new | 2 | open | `unminted` |
 | `crypto-primitives/K26` | the wide-block payload cipher: a length-preserving strong pseudorandom permutation over the whole payload, so every payload bit changes and any modification invalidates all of it. `.planning/REACH-MODEL.md` §9 names it as one of the four mechanisms bitwise unlinkability needs, and it is not an AEAD: a 16 B tag beside a 12 B nonce expands what §9's fixed payload size forbids | modes | primitive | new | 2, 7 | open | `unminted` |
 | `crypto-primitives/K27` | the output length as a security parameter: what a truncated tag, a shortened digest and an expanded seed each buy and cost, with the refusal below a declared floor. `.planning/REACH-MODEL.md` §12 offers three, an 8 B per-hop MAC at a stated cost in forgery resistance, a 24 B digest at 96-bit collision resistance instead of 128, and 16 B of per-hop key material where the hop expands a seed, and this arc priced none of them | modes | law | new | 2, 7 | open | `unminted` |
 | `crypto-primitives/K28` | the `alg` field: which digest a mark names, as a closed sum the verifier reads, so the digest can change without invalidating every mark ever written. `.planning/REACH-MODEL.md` §3 puts it first in the record. What an arm costs, what a build that does not hold an arm does, and whether this is the same dispatch `.planning/CRYPTO-TRANSLATION.md` `T8` asks about for representations | modes | decision | new | 2 | open | `unminted` |
-| `crypto-primitives/K29` | the inclusion proof: the sibling path a `give` carries for one parcel of a `chunked n` mark, its encoding, its verification against the root alone, and the leaf against internal separation that makes a forged path unconstructible. `.planning/REACH-MODEL.md` §12 prices it at one hash plus log(n) siblings riding the give | tree | primitive | new | 2, 3 | open | `unminted` |
+| `crypto-primitives/K29` | the inclusion proof: the sibling path a `give` carries for one parcel of a `chunked n` mark, its encoding, its verification against the root alone, and the leaf against internal separation that makes a forged path unconstructible. `.planning/REACH-MODEL.md` §12 prices it at one hash plus log(n) siblings riding the give ⚑ **WIDENED 2026-10-03 against `records/author-calls.md:628`.** The verified-subtree cache: an internal node verified against the root is tagged under `K45`'s law, the root's mark standing as the object's identity, so a later parcel under it verifies its path only up to that node. **Saves** per later parcel the hashes between the cached node and the root, estimated at `.planning/CRYPTO-OPTIMIZATION.md:215` and `unmeasured`. **Costs** one tag per cached node, held against requirement 5's floor. **Security condition:** the node is verified against the root before it is tagged, and its entry dies with that root's mark. A give shortened to the cached node needs the ask to name it, which tells the holder what the asker has already verified. | tree | primitive | new | 2, 3 | open | `unminted` |
 | `crypto-primitives/K30` | the nonce discipline the keyed modes demand: whether the mode is misuse-resistant or an unrepeatable counter is structurally enforced, what a repeat costs, and where the counter lives. `.planning/REACH-MODEL.md` §16 raises nonce management across slices and under a long-lived key, and §9's cadence emits every slot busy or idle, so the nonce space is spent at a standing rate | modes | law | new | 2, 4 | open | `unminted` |
 | `crypto-primitives/K31` | the grant: whether a bearer capability suffices or a membership proof is owed, and what a post-quantum anonymous credential would cost. `.planning/REACH-MODEL.md` §4 requires permission proved without identity, which is what keeps anonymity across the gate, and `.planning/CRYPTO-MODEL.md` §2's twelve layers hold no credential layer at all. `R1` and `R24` in §15 are the open forks and this row waits on them ⚑ **RESCOPED 2026-10-03 against `records/author-calls.md:627`, its refinement, and `:620`.** A capability is the yes from a typed key match and names no holder, `:620`, so the problem is a key match proved across the wire without revealing the key. The refinement rounds it out in full: anonymity against the issuer is among its obligations, the issuer apart from the verifier is covered, and no residue is left. Candidates, each owing research: linkable MAC tokens, symmetric, `K4`'s MAC under `K36`'s index, which assume the verifier issued the grant and let it link presentations; hash-based zero-knowledge membership proofs, post-quantum on the hash alone and heavy; and lattice anonymous credentials. The last two are from memory and unpinned, and both assume the verifier holds the issuer's key or the set's root bound to it, `K42`. Under every candidate a stolen key still matches, which `:620` leaves to the other axes, and requirement 6 bounds them all: no holder, principal or permission type enters a module. Research owed: `KS6`. | asymmetric | decision | new | 1, 6 | open | `unminted` |
 | `crypto-primitives/K32` | the header's asymmetric element: whether the selected KEM re-randomises, what Outfox's dropped second exchange requires of it, and what the isogeny option costs. `.planning/REACH-MODEL.md` §11 prices this as the wall and §12 as the difference between a ~304 B and a ~1360 B header. `R11` in §15 is the open fork and this row waits on it ⚑ **RESCOPED 2026-10-03 against `records/author-calls.md:627` and its refinement.** The problem is a key each relay on a route shares with the sender, carried so that no relay links two hops. Paired relays give *"symmetric hop keys and no KEM on any route"*, which assumes the sender shares a key with each relay directly or through `K40` and `K41`, and the refinement reads the relay question toward them. Open stranger relays are the alternative `KS1` tests: they assume nothing shared and need a public-key element per hop, re-randomisable like Sphinx's group element or one KEM ciphertext per hop at the header cost this row prices. This row is live only if that alternative holds, `K43`. Research owed: `KS1`. | asymmetric | decision | new | 1, 7 | open | `unminted` |
@@ -668,3 +668,169 @@ per-hop element would add more where they link. Every other seam solve is
 built from the core: shares, a key through an intermediary, a KDF or XOR over
 several inputs, a self-certifying name, an introduction, a transparency log, a
 MAC token and a hash-based proof.
+
+## Roster, rows added 2026-10-03, the floor, the wire and the levers
+
+The author ruled on 2026-10-03 that the floor is 4 KB of RAM, the wire is the
+second budget, and the run-time expectation is constant sealing and opening
+across many layers: *"Flesh out primitives and cover securing caching and
+precompute and everything else we can use for huge optimization gains"*
+(`records/author-calls.md:628`). Requirements 5 and 7 carry the floor and the
+wire under ⚑ lines. The levers are `.planning/CRYPTO-OPTIMIZATION.md` §2 and
+§4. Two rulings bound every cache here: a cached fact composes at the weaker
+rung (`records/author-calls.md:616`), and a tag meets no requirement that names
+a signature, since everything is tagged and what travels is signed (`:618`).
+The author's words on the wire the same day, quoted at
+`.planning/DISPATCH-QUEUE.md:465`, are *"Yknow how like procedural generation
+exists? Howcome nobody used that to optmize a communication protocol to
+minimize amount on wire"*, *"pre-send, computer minimizes the size of the
+content, sends, and the content is re extendended at the reciever computer"*
+and *"if we write the internet protocol we can make different generators used
+by different programs and also compress before encryption and send"*.
+
+Each row states its lever, what it saves, what it costs and its security
+condition. A saving is `unmeasured` unless it names its source. The one crypto
+kernel measured on the shipping binary is ChaCha20 at 12.9 to 14.0 MB/s, with
+the non-allocating form 3.1 to 3.4x faster
+(`.planning/CRYPTO-OPTIMIZATION.md:45-49`), and every ops-per-byte figure rests
+on a `k ≈ 9` that was never measured (`:9-11`).
+
+| row | what | group | kind | origin | req | state | element |
+|---|---|---|---|---|---|---|---|
+| `crypto-primitives/K44` | the precomputed keyed state: a key is absorbed once, the state after that call is kept, and each message runs from that snapshot with its own nonce, so the key's absorption leaves the per-message cost. **Saves** the key's own permutation call on every message wherever the construction spends one: where the key and the per-message input exceed one rate block together, as at Keccak-f[800]'s 36 B rate at `c = 512` (`.planning/CRYPTO-TRANSLATION.md:441`), or where a call runs on the key alone, as Farfalle's mask derivation does, from memory and unpinned. Where key and input absorb in one call it saves nothing, and every case is `unmeasured`. **Costs** one state per live key held resident, 100 B at `b = 800` and 200 B at `b = 1600`, against requirement 5's 4 KB floor. **Security condition:** the snapshot is key material, since the permutation is public and invertible and the key is recoverable from it, so it is linear, held in custody and shredded with its key; `key-custody/KC62` already holds *"the permutation state in registers only"* (`docs/arcs/key-custody-arc.md:343`). Each message absorbs a fresh nonce after the snapshot (`K30`), the key's absorption carries its own domain (`K23`), and the snapshot is indexed by its key and context like any keyed output (`K36`). Research owed: `KO3` | modes | primitive | new | 5, 8 | open | `unminted` |
+| `crypto-primitives/K45` | the cache law, which every cache row cites: a cached fact is a tag under its owner's key over the object's identity, the verifier's identity and version, the epoch and the use label, in the bind-and-check shape of `records/findings.md:2786-2794`. **Saves** each later check at the outer cost: the check runs once at the crossing and a tag check at the inner cost replaces it, `unmeasured` on both sides (`.planning/CRYPTO-OPTIMIZATION.md:197-199`). **Costs** one tag per entry, 32 B unless `K27` sets a shorter one, one tag check per use, and the owner's key in custody. **Security condition:** a tag caches authenticity and leaves rightness behind (`records/findings.md:2764`), so an entry carries the rung of the check that made it and composes at the weaker rung (`records/author-calls.md:616`), and it meets no requirement that names a signature (`:618`). A tag convinces only its key's holders and every holder can make one (`.planning/CRYPTO-OPTIMIZATION.md:192-196`), so the owner's key stays with its owner. Entries die with the epoch, which a revoke or a rotate advances (`.planning/CAPABILITY-USER-MODEL.md:79`, A8), and an entry held outside registers is sealed under a custody key (`key-custody/KC81`). Binding the verifier's version is option (a) of `.planning/CRYPTO-OPTIMIZATION.md` Q2 at `:388-405`, unruled. Research owed: `KO1`, `KO2` | representation | law | new | 7, 8 | open | `unminted` |
+| `crypto-primitives/K46` | signature-to-tag conversion at the receiver, under `K45`'s law: a signature is verified once at receipt and the item is then tagged under the receiver's own key, so every later check is a MAC. **Saves** a signature verification per later check, `unmeasured`, and stored proof per item, from 7,856 B at SLH-DSA-128s or ~49,856 B at SLH-DSA-256f to a 32 B tag, ~245x and ~1,560x, derived from published sizes at `.planning/CRYPTO-OPTIMIZATION.md:210` and measured nowhere here. **Costs** one verification at receipt, one MAC and 32 B per item, and the receiver's key in custody. **Security condition:** the tag carries the rung of the verification that made it (`records/author-calls.md:616`) and meets no requirement that names a signature, while anything that travels on is signed again or carries its original signature (`:618`). Conversion at a boundary the receiver trusts, or as a group tag at its own named tier, is `.planning/CRYPTO-OPTIMIZATION.md` Q3 at `:407-422`, unruled, and this row holds the receiver alone. Research owed: `KO1` | modes | primitive | new | 7, 8 | open | `unminted` |
+| `crypto-primitives/K47` | wire erasure by quantity 0: a message field that is a total pure function of state both sides provably hold is erased from the wire and re-derived at the receiver. A counter nonce both ends keep (`K30`), 12 B per parcel at `.planning/REACH-MODEL.md:519`, and the per-packet key on a ceremonial route, derived from the route key and a nonce so no element is carried (`:640-641`), are the first cases. **Saves** the field's bytes on every message: 12 B for the nonce, and the blinding element's 32 B classical or ~1.1 KB under PQ for the ceremonial key (`:624`), both sizes from the field set and `unmeasured` on any wire here. **Costs** one derivation per erased field at each end, and state the two ends keep in step. **Security condition:** the membrane makes the derivation reproducible with no clock and no RNG and totality makes it terminate (`.planning/CRYPTO-TRANSLATION.md:512-515`), and the differential (`K15`) shows the two ends' derivations agree. The re-derived value enters the tag as associated data, so a divergence fails the tag check and never yields a wrong field silently. The receiver recomputes the value at run time and nothing erased is lifted into code (`records/author-calls.md:118`). **Limits:** the entropy floor, since a field carrying fresh entropy, a ciphertext or a tag has nothing to derive it from; and divergence on loss, since a lost message leaves the two states apart until a resynchronisation spends bytes. Research owed: `KO4` | representation | law | new | 4, 7 | open | `unminted` |
+| `crypto-primitives/K48` | plaintext-layer minimization, before the seal and inside the domain: the sender shrinks the content and the receiver re-expands it. Four levers. An encoding derived from the type puts a refined range at its bit width, a closed sum at its tag width and an erased index at no bytes. Marks are the shared dictionary, so a value both sides hold travels as its mark. Per-program generators are named by mark, total and pure, and a generator's expansion is bounded by the mark's `size` before a byte is accepted (`.planning/REACH-MODEL.md:71`), so a decompression bomb has no spelling. A deterministic shared predictor is a profile choice. **Saves** bytes before the seal, `unmeasured`; the encoding is fixed-width per type, and the other three vary with content. **Costs** an encoder and a decoder per type, the dictionary both sides hold, a generator run at the receiver, and the predictor's state against requirement 5's floor. **Security condition:** the encoding and any generator or predictor in use ride in the domain separator (`K23`), so content decoded under the wrong one does not construct; decoding is total and round-trips under the differential (`K15`); and every lever whose output length varies with content passes `K49`'s fence. Research owed: `KO5` | representation | decision | new | 7 | open | `unminted` |
+| `crypto-primitives/K49` | the compression fence: every lever of `K48` whose output length varies with content runs inside it, so the CRIME shape has no spelling. A compression context is typed by secrecy label, so attacker-controlled bytes never share a context with a secret. A length that would reveal content is padded to a typed size class before the seal. Compression over a secret is named as a timing path, since its running time follows its content (`native-protocol/N5`). **Saves** nothing, and it is the condition `K48`'s savings are kept under. **Costs** the padding up to the next class boundary on every message, and `.planning/REACH-MODEL.md:648` prices the class's own leak at log2 of the class count, in bits per packet. **Security condition:** the label is the secrecy lattice A6 of `.planning/CAPABILITY-USER-MODEL.md:77`, `{L, H}` first, which lands with the grade decision `GS2`. A secrecy label marks a secret and leaves attacker influence unmarked once a join has raised attacker bytes to `H`, so whether the fence needs an integrity label beside it is this row's to decide. No requirement here names a secrecy refusal, and the row reads requirement 7 for its padding half. Research owed: `KO5` | representation | law | new | 7 | open | `unminted` |
+
+Requirement 4 gains `K47`, requirement 5 gains `K44`, requirement 7 gains `K45`
+to `K49`, and requirement 8 gains `K44` to `K46`. All six sit in the core of
+§Core and stranger seam, `K44` and `K46` among its modes and the other four
+among its rules and gates. No row was renumbered and no `group` cell moved.
+
+### Rows widened in place
+
+Five rows carry a lever under a ⚑ in their `what` cell, where the lever already
+had a home: `K2` the public constants computed at build, `K14` the
+multi-stream, ARMv8.2 and bit-interleaved representations, `K19` batching
+under a duplex, `K24` each derived constant checked against its vector, and
+`K29` the verified-subtree cache.
+
+### The seven levels of caching, and where each sits
+
+| level, `.planning/CRYPTO-OPTIMIZATION.md:208-216` | where it sits |
+|---|---|
+| signature to tag | `K46`, under `K45` |
+| public mark to keyed mark | `K22`, which waits on `R24` |
+| verdict to sealed state | unrostered |
+| ceremony to registers | `key-custody/KC62` and `KC82`; the cached working key is unrostered |
+| derivation to materialization | `K21`; the Lagrange coefficient cache is unrostered |
+| tree to subtree | `K29`, widened |
+| batching under a duplex | `K19`, widened |
+
+### The measurements these rows owe
+
+From `.planning/CRYPTO-OPTIMIZATION.md` §6 at `:333-350`, the ones that bear
+here, then three more. One line each.
+
+1. `k` per S-box and linear layer in this instruction set (`:335-336`): every
+   count requirement 7 states scales off it.
+2. Keccak-f[1600] on the shipping binary once `K2` builds (`:339-340`): one
+   call is the per-layer unit, and `K44` saves at most one call per message.
+3. The Farfalle AEAD with both its passes counted (`:341-342`): `K19`'s bulk
+   path and its batch.
+4. A signature verification against a tag check (`:343`): the whole saving
+   `K45` and `K46` claim.
+5. The checker's cost per load (`:344`): what a verdict cache under `K45` would
+   save.
+6. One task end to end, counting permutation calls, signature checks and
+   re-checks (`:345-346`): requirement 7's two counts against what a task runs.
+7. What a precomputing pass adds to a compile (`:347-348`): the cost of `K2`'s
+   widening.
+8. `X5`'s outside control beside XKCP and libsodium (`:337-338`): the ceiling
+   `K14`'s representations are measured against.
+9. Cycle counts on bare metal (`:349-350`), since `perf` is blocked in this
+   microVM.
+10. The resident sum at 4 KB: the permutation state, each precomputed keyed
+    state, the cache entries held and the KEM where linked, which is
+    requirement 5's own observable.
+11. The bytes `K47` and `K48` save over a recorded message set, with `K49`'s
+    padding charged against them.
+12. Permutation calls per layer, derived and unwrapped, with and without
+    `K44`'s snapshot, at Keccak-f[800] and f[1600].
+
+### The research the levers owe
+
+One `research` run each, serial, one `FD` row each. Every attribution in the
+table is from memory and its pin is owed.
+
+| # | question | serves |
+|---|---|---|
+| KO1 | caching a verified signature as a local MAC: published precedent, and the invalidation rules it uses (`.planning/CRYPTO-OPTIMIZATION.md:358-359`) | `K45`, `K46` |
+| KO2 | caching a checker's verdict under a key, and what a checker upgrade does to the cached verdicts (`:360-361`) | `K45`, and the verdict cache |
+| KO3 | per-key precomputation in polynomial MACs and its analogue for a keyed sponge, a duplex or Farfalle, with what holding the precomputed state exposes (`:362-363`) | `K44` |
+| KO4 | fields deployed protocols leave off the wire and re-derive, such as TLS 1.3's implicit sequence number in the nonce and QUIC's truncated packet number, and how each recovers when a message is lost | `K47` |
+| KO5 | compression beside secrets: CRIME, BREACH and the defences that followed, such as HTTP/2 header compression's never-indexed literals, and what padding to size classes leaks | `K48`, `K49` |
+| KO6 | parallel Keccak implementations (XKCP's multi-stream forms), ARMv8.2's SHA3 instructions and the bit-interleaved form, with the published per-byte cost of Keccak-p[1600] on x86-64 with and without AVX2 (`:354-355`) | `K14` |
+| KO7 | the duplex's intermediate tags and batched authenticated encryption: what a tag per item costs, and what a verified prefix authenticates | `K19` |
+
+`KO1` runs first, because `K45`'s law is what every cache row cites.
+
+### Needed and unrostered
+
+Reported here and written nowhere else.
+
+- **The verdict cache.** `.planning/CRYPTO-OPTIMIZATION.md:212` seals a
+  checker's verdict with the checker's measured identity and version, so a
+  load checks a tag in place of a checker run, and `records/findings.md:2782`
+  lists what a verdict binds. It would cite `K45`. Its home is
+  `independent-judgment`, where `records/findings.md:2764` puts rightness, or
+  `enforcement`, which holds the checker, and neither arc holds a cache row.
+  The queue's `AU1` at `.planning/DISPATCH-QUEUE.md:430` rosters FD-72's
+  surfaces into their arcs.
+- **The compile-time precompute pass.** `K2`'s widening needs a module's total
+  derivations evaluated at build and emitted as constants. The pieces sit in
+  three rows of other arcs: `enforcement/N32` admits an early evaluation only on
+  a totality verdict, and nothing reads that verdict yet
+  (`docs/arcs/enforcement-arc.md:586`); `emitted-speed/X10` adopts
+  `specialize` (`docs/arcs/emitted-speed-arc.md:335`); and
+  `lowering-and-emit/LE29` builds a closed constant once
+  (`docs/arcs/lowering-and-emit-arc.md:274`). None names a crypto module's
+  derivation as its consumer, and `records/author-calls.md:118` routes
+  precomputation through `N32`.
+- **The cached working keys.** `key-custody/KC62` holds the first key of one
+  unlock in registers (`docs/arcs/key-custody-arc.md:343`), and `KC82` derives
+  what each operation needs and shreds the whole (`:551`). No row holds a
+  working key derived once from that first key and kept across operations,
+  with its lifetime and its shred, which is the ceremony-to-registers level at
+  `.planning/CRYPTO-OPTIMIZATION.md:213`. `K44`'s snapshot is one such key in
+  another form.
+- **The reach model's §11 and §12 tables.** `.planning/REACH-MODEL.md:507-513`
+  holds no off-path class and no position for a layer opened in storage. §12's
+  budget at `:616-650` has no line for an erased field, a cache entry, a
+  batch's tag or a plaintext size class, and its hop table at `:593-597` counts
+  more per hop than `:512`, which requirement 7's ⚑ states. Widening either
+  table is outside this arc's write surface.
+- **Size-class padding on the message path.** Storage pads bundles and
+  compartments to size classes, `key-custody/KC29` and `KC59`
+  (`docs/arcs/key-custody-arc.md:310`, `:340`). On the wire §12 prices payload
+  size classes (`.planning/REACH-MODEL.md:625`, `:648`), and `K26` fixes one
+  payload size. No row pads a message's plaintext to a typed class before the
+  seal, which `K49` needs.
+- **The secrecy grade the fence needs.** `K49` types a compression context by
+  the secrecy lattice A6 (`.planning/CAPABILITY-USER-MODEL.md:77`), which lands
+  with the grade decision `GS2` (`.planning/DISPATCH-QUEUE.md:388`), and `GS2`
+  waits on `GS1`.
+- **Shamir's public precomputation.** `native-protocol/N7` owns GF(256) and the
+  join (`docs/arcs/native-protocol-arc.md:66`). GF(256) by bit operations drops
+  the log and antilog tables and the secret-indexed lookup with them
+  (`.planning/CRYPTO-TRANSLATION.md:491`), and Lagrange coefficients fixed per
+  public factor set take a join from `t²` to `t` products per byte, estimated at
+  `.planning/CRYPTO-OPTIMIZATION.md:118`, the factor set being
+  `key-custody/KC83`'s. Neither has a row.
+- **Five questions with no author-calls row.**
+  `.planning/CRYPTO-OPTIMIZATION.md` Q1 to Q5 at `:367-451` bear on these rows:
+  Q1 on `K2` and `K24`, Q2 on `K45`, Q3 on `K46`, Q4 on `K14`, and Q5 on the
+  ceiling `K14`'s representations are measured against. Registering them is
+  clerical and sits outside this file.
