@@ -33,6 +33,62 @@ principles or measurements settle goes to reconcile. A call that turns on the
 outside world gets its `research` run first, and the call is put with the
 finding behind it before the next call is raised.
 
+## Resume here, 2026-10-03
+
+A session ran wave 1 of the phase-1 baseline (§The order, below) and took the
+author's calls one at a time. Everything below is committed; a new session
+starts here, then `.planning/protocol/dispatch.md`, then the arc files.
+
+**Cadence, the author's:** one design run and one call-update or reconcile run
+may be live at once (§The order). Calls go to the author one at a time, each
+opening with a plain summary, and a ruling is written to its row the same turn.
+A prompt that hands an agent an author quote names the quote's subject.
+
+**Designed this stretch (pre-mint, wave 1):** `enforcement/N46` (`76aee00`,
+the raw-layer rule), `N47` (`d61ee39`, the prelude primitives to
+`lib/ports/prim.port`, binary byte-identical), `N35` (`b00c163`), `N48`
+(`402e982`), `N49` (`2b9fd0d`); `checker-core/CK28` (`976a8af`), `CK27`
+(`1eafe72`); `tool-authority/TA14` (`47278fe`); `surface-syntax/SY6`
+(`81269c5`).
+
+**Ruled by the author this stretch**, each in its register row or decision:
+[[decisions/decision-program-kinds]] (five kinds; the raw layer `.port` and
+`.chiral`; a port keeps the types its crossings use; the four data forms
+move out), [[decisions/decision-census-gates]], gates and mutants (an
+unmutated gate is gated-unproven; applied at `70a780b`), `:541` written casts,
+not-equal spelled `!=`, the mint classes (a capability is coded and compiled;
+installing a change runs an instance ceremony that creates and homes keys),
+`:98` D (the byte instructions check and trap), kernel rules as data (yes).
+
+**Dissolved by reconcile and checked:** `:540`
+([[decisions/decision-tal-word-top]]), `:84`
+([[decisions/decision-preserve-check-line]]), `:113`
+([[decisions/decision-fixpoint-phase]]), `:86`
+([[decisions/decision-created-def-origin]]).
+
+**Open with the author, next in order:**
+1. Who may write an `equivalent` mutant entry (`N49` Q10). Recommended: a
+   session writes it with its argument; the run counts session-written entries
+   apart until an audit run or the author reviews each.
+2. Hex and binary literals (`SY6` Q6). Recommended: decimal only now.
+3. Then the register's other enforcement calls (`:545` to `:548`, `:552`,
+   `:553`, `:556` to `:558`, `:564`), and `:119` to reconcile.
+
+**Owed, in order:**
+1. An enforcement `revisit` homing two items: the `:98` D ruling (the trap in
+   `i-bget`/`i-bput`, cost measured first) and PRB-112 (a module names
+   another's defs without importing it). Plus a `checker-core` row for the
+   kernel rules as data, after `N48`.
+2. Revisits of settled parts against the rulings: `enforcement-N15` (`:540`,
+   `:541`), `tool-authority-TA14` (the ceremony ruling), `checker-core-CK27`
+   (`!=`), `enforcement-N11` (Q6 ruled), `checker-core/CK26` against `N49`,
+   and the three texts spelling `ft-created` as a fifth arm
+   (`enforcement-arc.md:1137`, `decision-def-partition` §1, the `E184` SPEC).
+3. The rest of wave 1's designs: the reader rows `SY5`, `SY7` to `SY12`;
+   `diagnostics/L6` to `L8`; `memory-discipline/M10`; `syscall-custody/SC6`;
+   `independent-judgment/J9`; `concurrency/CC1`; `enforcement/N42`.
+4. Then wave 2: `pipeline-audit` DESIGN on each designed row, then the mint.
+
 ## Running
 
 The author gave a green light on 2026-09-29, *"dispatch next stages for all, green light"*, after three concurrent runs the same day. Two run at once: one writer over the tools and one read-only review. Writers over docs and arcs wait, because a tool fix checks the docs they would be writing.
