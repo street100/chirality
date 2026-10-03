@@ -357,5 +357,5 @@ The author, 2026-10-02 (`records/author-calls.md:610`): *"The ceremony and facto
 
 | # | run | serves | waits on |
 |---|---|---|---|
-| CF1 | `revisit` `docs/arcs/key-custody-arc.md` against `records/author-calls.md:605` and `:607` to `:610`: the ceremony as one profile-configurable whole (today split across `KC62`, `KC73` to `KC76`, `KC20`, `KC31`, `KC32`, `KC42`), its factors, and the dedication as its own row. RESCOPE expected | key custody, every root `.planning/ROOT-AUDIT.md` resolves by M-ceremony | nothing |
+| CF1 | `revisit` `docs/arcs/key-custody-arc.md` against `records/author-calls.md:605` and `:607` to `:611`: held capabilities as ceremony factors, the precedent `:611` sets; the ceremony as one profile-configurable whole (today split across `KC62`, `KC73` to `KC76`, `KC20`, `KC31`, `KC32`, `KC42`), its factors, and the dedication as its own row. RESCOPE expected | key custody, every root `.planning/ROOT-AUDIT.md` resolves by M-ceremony | nothing |
 | CF2 | `element-design` on each row CF1 opens, one run each, the ceremony first | key custody | CF1 |
