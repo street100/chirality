@@ -179,6 +179,19 @@ session's scratch directory, and the rows are merged into
 | SR8 | **Revisit done 2026-10-01, `c529153`, FT-08: RESCOPE, `K4` to `K6` and `M1` to `M3`. The split schema is `M1` and the `MAP.md` amendment is `M3`, each its own run now. Next: design `M1`.** the kind map the author outlined 2026-10-01 (`.planning/FILE-KIND-STRUCTURES.md` §Amended 2026-10-01): collect the raw split schema from `splitting-law`, `joining-law` and `MAP.md` into one; amend `MAP.md` §Extensions (`.prog` becomes the coder view, so where an entry lives reopens); `revisit` [[arcs/file-types-arc]] against the map | [[goals/readable-surface]] condition 4 | nothing |
 | SR7 | the form inventory, `.planning/FORM-INVENTORY.md`, extracted from `lib/surface/` and the loader for the author's review; dispatched 2026-10-01. It is the draft `surface-syntax/SY2`'s design adopts | [[goals/readable-surface]] condition 4 | nothing |
 
+### The order, the author's, 2026-10-03
+
+The author, verbatim: *"do you think we should schedule file types and lanuage
+beyond raw chirality for after enforcement? Im thinking full lowering and
+enforcement being fully establish with tuned raw syntax is a better baseline to
+start that from"*, and clarifying: *"i mean file types beyond .chiral .port and
+.profile"*.
+
+| phase | what |
+|---|---|
+| 1, the baseline | enforcement and full lowering; the raw layer `.chiral` and `.port` ([[decisions/decision-program-kinds]], `enforcement/N46`, `N47`, `tool-authority/TA15`); `.profile` as the typed compiler entrypoint; tuned raw syntax, the reader rows `surface-syntax/SY5` to `SY12`; the bug-fix rows; the semiring, capability and user models |
+| 2, after it | the coder view `.prog` (`surface-syntax/SY3`, `SY4`), the `.m.<facet>` family and `file-types`' view rows, and the language above raw |
+
 ### The roster pass of 2026-10-01, and what it left
 
 The author asked on 2026-10-01 to round out roster coverage before the waves.

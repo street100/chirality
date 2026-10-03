@@ -270,6 +270,11 @@ Run 2026-09-14 against the four rows, and ⚑ again 2026-10-01 against twelve.
 
 ## Resume state
 
+⚑ **2026-10-03: scheduled by the author after the enforcement baseline.** File
+types beyond `.chiral`, `.port` and `.profile`, and the language above raw, wait
+for enforcement, full lowering and tuned raw syntax (`.planning/DISPATCH-QUEUE.md`
+§The order). The reader rows `SY5` to `SY12` are raw syntax and stay in the baseline; `SY3` and `SY4` wait.
+
 ⚑ **2026-10-01: RESCOPE. The `SY1` ruling and the reader research fold in:
 `SY5` to `SY12` open, `SY1` to `SY4` re-read, requirements 6 and 7 added, and
 [[goals/enforcement]] condition 1 joins the goal line.** Trigger: the stage-4

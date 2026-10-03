@@ -142,10 +142,17 @@ further. Need to pre-mint these parts and home in enforcement"*.
 **A port keeps the types its own crossings use.** Measured 2026-10-02: 18 `data`
 forms sit in 5 of the 9 `lib/ports/*.port` files, each a shape a crossing in
 the same file takes or returns (`RecvR` and `Poll2R` in `sock.port`, `PtyReadR`
-in `pty.port`), and every port file imports. Put to the author: a `.port` may
+in `pty.port`), and every port file imports. ⚑ *Corrected 2026-10-03 by the `enforcement/N46` design (`76aee00`): 14 of the 18 are such shapes. `PtyAcqR` (`lib/ports/pty.port:19`) is returned by an ordinary function in `lib/capability/session.chiral:31`, and `Key`, `KeySeq`, `Keymap` (`lib/ports/tty.port:13-23`) are the editor's key types, used only under `prog/scriba/`. The session put the rule on a premise false for four forms.* Put to the author: a `.port` may
 hold `import` and a `data` that one of its own crossings names in its
 signature, and nothing else; a `data` no crossing in the file uses is refused.
 The author: *"you get it"*.
+
+**The four move out, and the clause reads transitively.** Put to the author on
+2026-10-03 with the four named: hold the rule and move them, admit any `data`,
+or gate the clause off. The author: *"A"*. `PtyAcqR` moves beside its producer
+in `capability/session`; `Key`, `KeySeq` and `Keymap` move to a module of their
+own. A port's `data` is one a crossing in the file names, or one named by the
+fields of such a `data` (`docs/arcs/parts/enforcement-N46.md` §2 Reading 4).
 
 | raw file | must hold | may also hold | may not hold |
 |---|---|---|---|

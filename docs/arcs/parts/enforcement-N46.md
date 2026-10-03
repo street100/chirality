@@ -5,7 +5,7 @@ title: the raw layer's content rule, refused at load, a `.port` held to its allo
 kind: law
 origin: new
 req: 1
-status: blocked
+status: draft
 updated: 2026-10-02
 ---
 
@@ -327,7 +327,7 @@ Three axes. The data clause's reading is §2 Reading 4 and §5 question 1.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 1 | The data clause: four of 18 port `data` forms are named by no crossing in their file, so the ruled rule refuses `pty.port` and `tty.port` today | NEEDS-AUTHOR | §2 Reading 4. Recommendation: hold the rule as ruled. Take the transitive reading, a `data` a crossing in the file names or a field of such a `data` names; it agrees with the direct reading on all 18 and matches the ruling's heading, *"a port keeps the types its own crossings use"*. Move the four as this element's first landing step: `PtyAcqR` beside its producer at `lib/capability/session.chiral:31`, and `Key`, `KeySeq`, `Keymap` into a module of their own, whose home the SPEC fixes from the 13 consumers |
+| 1 | The data clause: four of 18 port `data` forms are named by no crossing in their file, so the ruled rule refuses `pty.port` and `tty.port` today | ⚑ RULED 2026-10-03, (a): *"A"* | §2 Reading 4. Recommendation: hold the rule as ruled. Take the transitive reading, a `data` a crossing in the file names or a field of such a `data` names; it agrees with the direct reading on all 18 and matches the ruling's heading, *"a port keeps the types its own crossings use"*. Move the four as this element's first landing step: `PtyAcqR` beside its producer at `lib/capability/session.chiral:31`, and `Key`, `KeySeq`, `Keymap` into a module of their own, whose home the SPEC fixes from the 13 consumers |
 | 2 | How the loader learns a module's kind | RESOLVED | Shape K1. For the raw layer the kind is the extension, which the ruled table names (`docs/decisions/decision-program-kinds.md:150-153`). The general question, extension or in-file statement, stays the decision's (`:183-184`) and is unrostered |
 | 3 | Whether `.port`'s table is an allow-list | RESOLVED | The proposition the author accepted reads *"and nothing else"* (`docs/decisions/decision-program-kinds.md:146-147`). So `declare`, `module`, `target` and `profile` are refused in a `.port`. 0 of 9 sheets hold any |
 | 4 | What counts as a crossing for the data clause and for crossing presence | RESOLVED | `extern` and `porttype`, per *"only declares crossings, `extern` and `porttype`"* (`:126-127`) |
@@ -392,6 +392,8 @@ Three axes. The data clause's reading is §2 Reading 4 and §5 question 1.
   [[banks/port]], [[banks/module]].
 
 ### NEEDS-AUTHOR
+
+⚑ **Ruled 2026-10-03: (a).** The author: *"A"*. The four forms move out as this element's first landing step, and the clause takes the transitive reading. Recorded in [[decisions/decision-program-kinds]]. The question as put stands below.
 
 1. **The data clause's premise is false for four forms.** *In plain words:* the
    ruling lets a port file keep a data type when one of its own crossings uses

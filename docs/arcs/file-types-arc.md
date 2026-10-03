@@ -260,6 +260,11 @@ place is ruled, on the suffix-mapping call.
 
 ## Resume state
 
+⚑ **2026-10-03: scheduled by the author after the enforcement baseline.** File
+types beyond `.chiral`, `.port` and `.profile`, and the language above raw, wait
+for enforcement, full lowering and tuned raw syntax (`.planning/DISPATCH-QUEUE.md`
+§The order). The raw shapes are homed in `enforcement/N46` and `N47`; `K5`'s check half is `N46`'s `.port` arm.
+
 ⚑ **2026-10-01: RESCOPE. The author's kind map and surface-syntax's handoff fold
 in: `M1` to `M3` and `K4` to `K6` open, requirements 7 to 10 added, `K1` and `K2`
 re-read.** Trigger: `.planning/FILE-KIND-STRUCTURES.md:407-472`, the author's
