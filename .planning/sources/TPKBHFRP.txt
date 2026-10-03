@@ -1,0 +1,984 @@
+                                           Higher-Order Functional Reactive
+                                           Programming in Bounded Space
+     Neelakantan R. Krishnaswami                                                   Nick Benton                                     Jan Hoffmann
+                   MPI-SWS                                                      Microsoft Research                                 Yale University
+               neelk@mpi-sws.org                                               nick@microsoft.com                              jan.hoffmann@yale.edu
+
+
+
+
+Abstract                                                                                    search into domain-specific languages (DSL), libraries and analysis
+Functional reactive programming (FRP) is an elegant and success-                            techniques for reactive programming.
+ful approach to programming reactive systems declaratively. The                                 Synchronous dataflow languages, such as Esterel [3], Lustre [4],
+high levels of abstraction and expressivity that make FRP attrac-                           and Lucid Synchrone [21], implement a domain-specific compu-
+tive as a programming model do, however, often lead to programs                             tational model deriving from Kahn networks. A program corre-
+whose resource usage is excessive and hard to predict.                                      sponds to a fixed network of stream-processing nodes that commu-
+    In this paper, we address the problem of space leaks in discrete-                       nicate with one another, each consuming and producing a statically-
+time functional reactive programs. We present a functional reac-                            known number of primitive values at every clock tick. Synchronous
+tive programming language that statically bounds the size of the                            languages have precise, analysable semantics, provide strong guar-
+dataflow graph a reactive program creates, while still permitting use                       antees about bounded usage of space and time, and are widely used
+of higher-order functions and higher-type streams such as streams                           in applications such as hardware synthesis and embedded control
+of streams. We achieve this with a novel linear type theory that                            software.
+both controls allocation and ensures that all recursive definitions                             Functional reactive programming (FRP), as introduced by El-
+are well-founded.                                                                           liott and Hudak [8], also works with time-varying values (rather
+    We also give a denotational semantics for our language by                               than mutable state) as a primitive abstraction, but provides a much
+combining recent work on metric spaces for the interpretation of                            richer model than the synchronous languages: signals (behaviours)
+higher-order causal functions with length-space models of space-                            can vary continuously as well as discretely, values can be higher-
+bounded computation. The resulting category is doubly closed and                            order (including both first-class functions and signal-valued sig-
+hence forms a model of the logic of bunched implications.                                   nals), and the overall structure of the system can change dynami-
+                                                                                            cally. FRP has been applied in problem domains including robotics,
+Categories and Subject Descriptors D.3.2 [Dataflow Languages]                               animation, games, web applications and GUIs. However, the ex-
+                                                                                            pressivity and apparently simple semantics of the classic FRP
+General Terms languages, design, theory                                                     model come at a price. Firstly, the intuitively appealing idea of
+                                                                                            modelling A-valued signals as elements of the stream type Aω
+Keywords functional reactive programming, dataflow, space-                                  (or, in the continuous case, AR ) and reactive systems as stream
+bounded computation, linear logic, bunched implications                                     functions Inputω → Outputω does not rule out systems that violate
+                                                                                            causality (the output today can depend upon the input tomorrow) or
+1.     Introduction                                                                         reactivity (ill-founded feedback can lead to undefined behaviour).
+                                                                                            Secondly, as the model is highly expressive and abstracts entirely
+Reactive systems engage in an ongoing interaction with their en-                            from resource usage, the time and space behaviour of FRP pro-
+vironment, consuming input events and producing corresponding                               grams is hard to predict and, even with sophisticated implementa-
+output events. Examples of such systems range from embedded                                 tion techniques, can often be poor. It is all too easy to write FRP
+controllers and sensor networks up to complex graphical user                                programs with significant space leaks, caused by, for example, in-
+interfaces, web applications, games and simulations. Program-                               advertently accumulating the entire history of a signal.1
+ming reactive systems in a general-purpose imperative language                                  Subsequent research has attempted to reduce ‘junk’ and allevi-
+can be unpleasant, as different parts of the program interact not                           ate performance problems by imposing restrictions on the classic
+by structured control flow, but by dynamically registering state-                           FRP model. The Yale Haskell Group’s Yampa [11, 19], for exam-
+manipulating callback functions with one another. The complexity                            ple, is an embedded DSL for FRP that constructs signal process-
+of writing and reasoning about programs written in such a higher-                           ing networks using Hughes’s arrow abstraction [12]. Signals are
+order imperative style, as well as the critical nature and resource                         no longer first-class, and signal-processing functions must be built
+requirements of many reactive systems, has inspired extensive re-                           from well-behaved casual primitives by causality-preserving com-
+                                                                                            binators. Arrowized FRP allows signals to carry complex values but
+                                                                                            is essentially first-order (there is no exponential at the level of sig-
+                                                                                            nal functions), though certain forms of dynamism are allowed via
+Permission to make digital or hard copies of all or part of this work for personal or       built in ‘switching’ combinators. Yampa does not enforce reactiv-
+classroom use is granted without fee provided that copies are not made or distributed
+for profit or commercial advantage and that copies bear this notice and the full citation
+on the first page. To copy otherwise, to republish, to post on servers or to redistribute
+to lists, requires prior specific permission and/or a fee.                                  1 Closely related are ‘time leaks’, which occur when sampling a time-
+POPL ’12 January 25–27, 2012, Philadelphia, PA, USA.                                        dependent value can invoke an arbitrarily lengthy computation to ‘catch
+Copyright c 2012 ACM 978-1-4503-1083-3/12/01. . . $10.00                                    up’ with the current time.
+ity or provide resource guarantees but, empirically at least, makes     t=1        0       1        2       3       4       5       ...
+certain kinds of leaks less likely.
+    Krishnaswami and Benton [13] recently described a semantic
+model for higher-order, discrete-time functional reactive programs      t=2        0       1        2       3       4       5       ...
+based on ultrametric spaces, identifying causal functions with non-
+expansive maps and interpreting well-founded feedback via Ba-
+nach’s fixpoint theorem. They gave an associated language, fea-         t=3        0       1        2       3       4       5       ...
+turing a Nakano-style [18] temporal modality for well-founded re-
+cursion, and showed the correctness of an implementation using an
+imperatively-updated dataflow graph. This implementation is much        t=4        0       1        2       3       4       5       ...
+more efficient than directly running the functional semantics, but
+nothing prevents the dataflow graph from growing unboundedly as
+                                                                        t=5        0       1        2       3       4       5       ...
+a program executes, leading to undesirable space leaks. In this pa-
+per, we solve the problem of such leaks by extending the ultramet-
+ric approach to FRP with linearly-typed resources that represent                       Figure 1. Memory Usage of Streams
+the permission to perform heap-allocation, following the pattern of
+Hofmann’s work [9, 10] on non-size-increasing computation.                nats : N → S(N)
+    We give a denotational model for bounded higher-order reac-           nats n = cons(n, nats (n+1))
+tive programming in terms of ‘complete ultrametric length spaces’,
+which carry both an ultrametric distance measure and a size func-       denotes a parameterised infinite stream but can also be understood
+tion. Maps between such spaces must be non-expansive and non-           as a stateful process ticking out successive natural numbers as time
+size-increasing. Intuitively, the metric is used to enforce good tem-   advances. It is necessary to restrict recursive definitions to ensure
+poral behaviour (causality and productivity of recursive defini-        that signals are well-defined at all times. The recursion above is
+tions), whilst the size measure enforces good spatial behaviour,        clearly guarded: the recursive call to nats only occurs underneath
+bounding the number of cells in the dataflow graph. The category        a cons constructor, so successively unfolding the stream at each
+of complete ultrametric length spaces is doubly-closed, forming a       clock tick is productive. That is, we always discover at least one
+model of the logic of bunched implications [20] and exposing a          new cons constructor which we can examine to find the head and
+(perhaps) surprising connection between the type theory of stream       the tail of the stream at the current time.
+programming and separation logic.                                           However, simple syntactic guardedness checks (used by lan-
+    We define a term language, with a rather novel type theory, that    guages as varied as Lucid Synchrone, Agda and Coq) do not inte-
+corresponds to our model and allows us to write bounded reactive        grate well with higher-order. For example, one might want a stream
+programs. Judgements are all time-indexed, with the successor           functional that abstracts over the constructor:
+operation on times internalized in a modality •A. Terms are typed       higher order f v = f(v , higher order f (v + 1))
+in three contexts, one carrying linear (actually affine) resources of
+type ♦, giving permission to allocate; one binding pure, resource-      The guardedness of higher order now depends on the definition
+free variables; and one binding potentially resourceful variables.      of f , which is an unknown parameter. As in our earlier work [13],
+Resource-freedom is internalized via a !A modality, in the style of     we instead use a next-step modality •A to track the times at which
+linear logic. We give the language an interesting staged operational    values are available in their types.
+semantics, which separates the normalizing reduction that takes             A value of type •A is a computation that will yield a value of
+place within each time step from the transitions that take place        type A when executed on the next clock tick. The tail function has
+when the clock advances, and show that this is soundly modelled in      type tail : S(A) → •S(A), expressing that the tail of a stream
+the denotational semantics. The operational semantics uses terms        only becomes available in the future. Similarly the type of cons is
+of the language itself to encode the heap context within which          refined to cons : A × •S(A) → S(A), capturing that streams
+evaluation takes place.                                                 are constructed from a value today and a stream tomorrow. By
+    We also give a number of examples in our language that illus-       giving the fixed point combinator the type fix : (•A → A) → A,
+trate properties of the model and the applicability of our approach,    we ensure that all recursive definitions are well-founded without
+showing that one can work with recursively-defined higher-order         restricting their syntactic form.
+functions and streams in a natural way while still ensuring causal-         If we care about space usage, however, this use of types to track
+ity, productivity and bounded space usage.                              guardedness still admits too many programs. The problem is to
+    To improve readability, we invert the ‘logical’ order of presen-    limit the amount of data that must be buffered to carry it from one
+tation: Section 2 gives an informal account of the language that        time tick to the next. In the case of nats above, it is clear that the
+suffices for presenting some of the motivating examples. Section 3      current state of the counting process can always be held in a single
+formally defines the language and the type system. We then, in Sec-     natural number. But consider a similar definition at a higher type:
+tion 4, define the operational semantics and, in Section 5 and 6,       constantly leak : S(A) → S(S(A))
+present the details of the denotational model. Finally, in Section 7,   constantly leak xs = cons(xs, constantly leak xs)
+we discuss our work and relate it to existing research.
+                                                                        The call constantly leak xs yields a stream of streams which is
+                                                                        constantly xs. This is a perfectly well-founded functional definition
+2.   Programming Language                                               but, as a stateful process, requires the whole accumulated history
+The language is essentially a simply-typed λ-calculus with a type       of xs to be buffered so it can be pushed forward on each time step.
+constructor S(−) for infinite streams, extended with three non-             Figure 1 shows the evolution of a stream as time passes. The
+standard notions: delay types, resource types, and pure types. We       gray nodes denote the nodes already produced, the doubly-circled
+treat streams as much as possible as mathematical sequences, but        nodes show the current value of the head of the stream, and the
+want to ensure that we can also interpret them as the successive        white nodes mark the elements yet to be produced. At each time
+values of signals generated by implementable clocked systems.           step, one node moves into the past (becomes gray), and the current
+Thus a definition (in a generic functional syntax for now)              head advances one step farther into the stream.
+    As constantly leak xs retains a reference to its argument, it           The function nats differs from the standard definition in two ways.
+needs to buffer all of the gray nodes to correctly enumerate                First, we include an extra resource argument of type ♦, which con-
+the elements of the streams to be produced in future. Running               tains a permission used as the extra argument to the cons operator.
+ constantly leak xs for n time steps thus requires O(n) space, which        Furthermore, we require the argument of the function to be of the
+is unreasonable. To see this more clearly, consider the following           modal type !N. Since the variable n is used in both the head and
+function:                                                                   the tail of the cons-expression, we need to know that n can be used
+f : S(A) → S(S(A)) → N → N → S(A)
+                                                                            at different times without requiring additional space usage. This is
+f xs yss n m =                                                              exactly what the type !A allows: an expression let !a =a’ in . . .
+ let (x , xs ’) = (head xs, tail xs) in                                     binds the modal value a0 to a variable a which can be used at any
+ let (ys , yss ’) = (head yss, tail yss ) in                                current or future time. The introduction form !e for !A constructs a
+ if n = 0 then cons(x, f (head yss ’) yss ’ m (m+1))                        value of type A, which may only mention resource-free variables.
+           else cons(x, f xs’ yss ’ (n−1) m)                                The definition of the function fibs is similar.
+                                                                                Similarly, we give the definition of the constant function, which
+diag : S(A) → S(A)                                                          returns a constant stream of values.
+diag xs = f xs ( constantly leak xs) 0 1
+                                                                            constant : !A → ♦ ( S(!A)
+Now, diag ( nats 0) yields (0, 0, 1, 0, 1, 2, 0, 1, 2, 3, . . .), enumer-   constant = fix loop : !A → ♦ ( S(!A).
+ating the prefixes of nats 0. As each prefix appears infinitely of-                      λ a’ u. let !a = a’ in cons(u, a ’, v . loop !a v)
+ten, the whole history of the initial stream must be saved as the
+program executes. There are definitions with the same type as               The modal type !A in the typing of constant prevents one defining
+                                                                             constantly leak in terms of constant , since stream values are never
+ constantly leak that can be implemented in constant space:
+                                                                            resource-free (as cons-expressions include a resource argument).
+tails :: S(A) → S(S(A))                                                         However, we can still define functions constructing higher-order
+tails xs = cons(xs, tails ( tail xs ))                                      streams, so long as space usage is bounded. In this, we improve
+Since tails returns the successive tails of its stream argument, we         upon much previous work on efficient implementations of FRP.
+do not need to remember gray nodes (see Figure 1), and hence can            An example is the tails function that we described earlier; in our
+implement the function without any buffering. Substituting tails            language, this is programmed as follows:
+for constantly leak turns diag into the (space-efficient) identity.         tails : S(A) → ♦ ( S(S(A))
+    To account for the memory usage associated with creating and            tails =
+buffering stream data, we adapt a variant of the linear (affine)              fix tails : S(A) → ♦ ( S(S(A )).
+resource types of Hofmann’s LFPL [9, 10]. The type ♦ represents a                λ xs u.
+permission to create one new stream; the tensor product R ⊗ S                      let xs’ = tail (xs) in
+is the permission to do both R and S; and the linear function                      cons(u, xs , u ’. tails xs’ u’)
+space R ( A builds an A, consuming the resources in R. We                   Higher type streams also let us define many of the switching combi-
+further refine the construction of streams of type S(A) to take three       nators of FRP libraries, without having to build them in as primitive
+arguments using the syntactic form cons(u, e, u0 . e0 ). The term           operations. For example:
+u : ♦ is a permission to allocate a cons cell and the term e : A is
+the head of the stream. The tail, e0 : •S(A), is defined in scope of        switch : S(bool) → S(S(A)) → ♦ ( S(A)
+                                                                            switch =
+the variable u0 , which re-binds the allocation permission that will          let loop =
+be freed up on the next time step.                                               fix loop : S(bool) → S(S(A)) → S(A) → ♦ ( S(A).
+    We still permit sharing of stream values without restriction since             λ bs xss current u.
+dataflow programs gain efficiency precisely from the ability to                      let yss = tail ( xss ) in
+share. Therefore, we also support a context of unrestricted variables                let bs’ = tail (bs) in
+and an intuitionistic2 function space A → B. (Hofmann’s original                      if head(bs) then
+language featured a strictly linear type discipline.) Function clo-                     let zs = tail (head xss) in
+sures can also need buffering if they capture streams in their envi-                    cons(u, head(head xss ), u ’. loop bs’ yss zs u’)
+                                                                                     else
+ronment, so it is useful to introduce the type constructor !A, which
+                                                                                        let zs = tail ( current ) in
+classifies those A-values that need no buffering and may be freely                      cons(u, head(current ), u ’. loop bs’ yss zs u’)
+carried forward in time.                                                       in λ bs xss u. loop bs xss (head xss) u
+2.1   Examples                                                              The function switch takes a stream of boolean events and a stream
+Our language makes the intuition of bounded resource consump-               of streams. It then yields the elements of the head of the stream of
+tion explicit, while remaining close to standard functional program-        streams until the boolean stream yields true, at which point it starts
+ming style. We begin with the definition of two classic stream func-        generating the elements of the current stream from the stream of
+tions, nats and fib, in our language:                                       streams. In this way, it is easy to go beyond simple static dataflow
+                                                                            programs, without having to contort programs to fit a fixed set of
+nats : !N → ♦ ( S(!N)                                                       combinators.
+nats = fix loop : !N → ♦ ( S(!N)                                                However, with the full resources of a higher-order programming
+         λ x u. let !n = x in cons(u, !n, u ’. loop !( n+1) u’)
+                                                                            language available, it is often convenient to define programs in
+fibs : !N → !N → ♦ ( S(!N)                                                  terms of familiar stream functionals such as map.
+fibs = fix loop : !N → !N → ♦ ( S(!N).                                      map : !( A → B) → S(A) → ♦ ( S(B)
+         λ x y u.                                                           map h =
+           let !n = x in                                                      let ! f = h in
+           let !m = y in                                                      fix loop : S(A) → ♦ ( S(B).
+           cons(u, !n, u ’. loop !m !(n+m) u’)                                  λ xs u.
+                                                                                  let ys = tail xs in
+2 We do not decompose the intuitionistic function space as !A ( B.                cons(u, f (head xs ), u ’. loop ys u’)
+This function illustrates a common pattern of higher-order pro-           unflip : •S(A) → ♦ ( S(•A)
+gramming in our language. We often wish to use functional argu-           unflip =
+ments at many different times: in this case, we want to apply the           fix unflip : •S(A) → ♦ ( S(•A).
+argument to each element of the input stream. Therefore, the func-            λ xs’ u.
+tional arguments in higher-order functions often need to be under                let •ys = xs’ in
+                                                                                cons(u, •(head(ys )), u ’.
+the time-independence modality !(A → B).                                                   let ys’ = tail (ys) in
+    The unfold function provides another nice example of higher-                           unflip (• ys ’) u’)
+order programming:
+                                                                          The cokleisli function lifts a function from streams S(A) to a
+unfold : !( X → A × •X) → X → ♦ ( S(A) =                                  type B to a function from streams of A to streams of B, giving
+unfold h =                                                                a comonad structure [24] to the S(·) functor. The flip and unflip
+  let ! f = h in
+  fix loop : X → ♦ ( S(A).
+                                                                          functions define an isomorphism between streams of delayed val-
+    λ x u.                                                                ues and delayed streams of values. These operations make use of
+      let (a, d) = f(x) in                                                the ability to explicitly delay expressions e until the next tick with
+      let •x’ = d in                                                      the •e introduction form for •A.
+      cons(u, a, v . loop x’ v)                                               In our earlier work, we had general delay operators δA : A →
+                                                                          •A, which shifted values of any type forward one tick into the fu-
+Using unfold , one can directly translate deterministic state ma-         ture. However, a given piece of data may represent different val-
+chines into stream programs, passing in the state transformer func-       ues as time passes, and so we do not want delay maps of type
+tion and the initial state as the arguments. This function is also the    δA : S(A) → •S(A), since this type does not capture the addi-
+first example with the delay modality — our state transformer takes       tional storage needed to move the argument forward one step in the
+a state, and returns a value and the state to use on the next timestep.   future. However, it is possible in our system to define delay oper-
+The elimination form let •y =e in . . . takes an expression of type       ators with types such as S(!N) → ♦ ( •S(!N), which explicitly
+•A and binds it to a variable y of type A, one tick in the future.        represent the buffering in the type:
+This lets us use it in the third argument to cons, since the tail of a
+stream is also an expression one tick in the future.                      buffer : !N → S(!N) → ♦ ( S(!N)
+    Next, we illustrate the importance of being able to use streams       buffer b xs u =
+                                                                            let !y = head(xs) in          // let head of y be usable later
+intuitionistically, even as we track resources linearly.                    let ys = tail (xs) in         // ys at time 1
+zip : S(A) × S(B) → ♦ ( S(A × B)                                           cons(u, b, v . buffer !y ys v) // now call buffer at time 1
+zip =
+                                                                          The buffer function prepends a number to the front of a stream and
+   fix zip : S(A) × S(B) → ♦ ( S(A × B).
+     λ (xs , ys) u.                                                       can be used to construct a delay operator:
+       let xs’ = tail (xs) in                                             delaynats : S(!N) → ♦ ( •S(!N)
+       let ys’ = tail (ys) in                                             delaynats xs u =
+       cons(u, (head xs, head ys ), v . zip (xs ’, ys ’) v)                 let !y = head(xs) in  // let head of y be usable later
+                                                                            let ys = tail (xs) in // tail ys is at time 1
+sum : S(N) × S(N) → (♦ ⊗ ♦) ( S(N) =                                        •( buffer !y ys u)    // now call buffer at time 1 with y , ys
+  λ (xs , ys) (u, v ). map !+ ( zip (xs , ys) u) v
+                                                                          This gives a delay operator for streams, but additionally asks for
+double : S(N) → (♦ ⊗ ♦) ( S(N)                                            a resource with which to construct the delayed stream. The def-
+double ns (u, v) = sum(ns, ns) (u, v)                                     inition illustrates our design philosophy that expensive crosstime
+                                                                          operations should be programmed explicitly.
+We first define the function zip, which takes two streams and                 We conclude with a traditional example of stream program-
+returns a stream of pairs, and the function sum, which takes two          ming, the sieve of Eratosthenes:
+streams of natural numbers and pointwise sums their elements.
+These two functions are then used to define double, which takes           sieve : !( N → bool) → S(!N) → ♦ ( S (!( option N))
+a stream of numbers and returns a new stream of elements each             sieve p xs u =
+of which is twice the size of the input. Note that double works              let !n = head xs in
+                                                                             let ns = tail (xs) in
+by passing the sum function the same stream in both arguments,               let !pred = p in
+decisively violating linearity.                                              if pred n then
+    The map and zip functions (together with unzip, which we do                let q = !(λ j . pred j ∧ j mod n 6=0) in
+not define here) witness that S(·) is a Cartesian functor. We can              cons(u, !( Some n), v . sieve q ns v)
+also define maps illustrating other semantic properties of streams.         else
+                                                                               cons(u, !None, v. sieve p ns v)
+cokleisli : !( S(A) → B) → S(A) → ♦ ( S(B)
+cokleisli g =                                                             primes : ♦ ⊗ ♦ ( S(N)
+ let ! f = g in                                                           primes (u,v) = sieve !( is odd ) ( nats 2 u) v
+ fix loop : S(A) → ♦ ( S(B).
+   λ xs u.                                                                The sieve function incrementally constructs a filter predicate that
+      let ys = tail (xs) in cons(u, f xs , u ’. loop ys u’)               tests each element of the stream for divisibility by all the primes
+                                                                          seen so far. Since the number of primes is infinite, the size of
+flip : S(•A) → •(♦ ( S(A))                                                the sieve predicate’s lambda-term grows without bound, but is
+flip =
+                                                                          nevertheless accepted by our language’s type system. By design, we
+   fix flip : S(•A) → •(♦ ( S(A))
+     λ xs .                                                               allow all ordinary call-by-value functional programs (which have
+       let •x’ = head(xs) in                                              reasonable compositional cost semantics [23]), and only use typing
+       let xs’ = tail (xs) in                                             to track the unusual memory leaks of FRP. Hence our types only
+       •( let •f = flip xs’ in                                            track the size of the dataflow graph (i.e., the number of live cons
+            λ u. cons(u, x ’, u ’. f u ’))                                cells).
+3.   Syntax and Typing                                                      takes three arguments: the expression t is a permission to create a
+We give the types and syntax of the programming language in                 cons cell, the expression e is the head of the stream, and e0 is the
+Figure 2. The types include base types P , stream types S(A), the           tail of the stream. The tail subterm e0 occurs underneath a binder
+next-step modality •A, ordinary functions A → B, the purity                 for the resource variable u0 . The intuition is that each stream takes
+modality !A, and the linear function space R ( A. Resources R               up one unit of space at each successive time step, and u0 names
+include the allocation permission ♦, and the tensor product R ⊗ S.          the permission t, after one time step has elapsed. This lets us pass
+For space reasons, we do not include products A × B or sums                 the permission to use t to functions on subsequent time steps in the
+A + B here. (Since we require coproducts to define switching                body of e0 .
+combinators, we emphasise that this is purely for space reasons:                The rule SE- HEAD is straightforward: given a stream of type
+there are no technical complications associated with sum types.)            S(A), we get a value of type A, at the same time. The rule SE- TAIL
+    The typing rules are defined in Figure 3. The two type judge-           uses the form let x = tail(e) in e0 to bind the tail of e to the
+ments of our type theory are Θ ` t :i R and Θ; Π; Γ ` e :i A.               variable x in e0 . The tail of a stream at time i lives at time i + 1 and
+Both judgements are time-indexed, in the sense that the type sys-           we choose a binding elimination form to maintain the invariant that
+tem judges a term to have a type at a particular time i. Furthermore,       no term of time i contains any subterms at any earlier time.
+each hypothesis in each context is indexed by the time at which                 The rules •I and •E introduce and eliminate delay terms. The
+they can be used. (As usual, we take contexts to be unordered, and          rule •I says that if e is a term of type A at time i + 1, then •e is a
+implicitly assume alpha-renaming to ensure that all variables are           term of type •A at time i. Like the other value introduction forms,
+distinct.)                                                                  it prevents e from using any resources, so that e can be substituted
+    The judgement Θ ` t :i R states that in the context of affine           freely. The rule •E gives a binding elimination let •x = e in e0 for
+resource variables Θ, the term t has resource type R, at time i. The        the next-step modality. We use a binding elimination for the same
+resource terms are built from affine pairs of the ground type ♦ and         reason as in the rule SE- TAIL — we do not want terms of time i to
+are permissions to allocate one or more cons cells.                         contain subterms of time < i.
+    The judgement Θ; Π; Γ ` e :i A has three contexts: the affine               The rule !I introduces a term of pure type !A. It does so by
+resource context Θ contains again permissions to allocate cons              typing the body of a term !A at type A with an empty resource and
+cells; the intuitionistic context Π contains pure hypotheses (i.e.,         shared context. Since e can only refer to hypotheses in Π, which
+variables in Π bind non-state-dependent values); and the intuition-         are pure, it follows that e itself must be pure. The rule !E types the
+istic context Γ binds arbitrary value types, and permits unrestricted       elimination form let !x = e in e0 , which binds the value e to the
+sharing and reuse of variables. Under these three contexts, we judge        variable x in the pure context Π.
+a term e to be an expression of type A at time i.                               The rule ⊗E is the elimination form for the tensor. Given a term
+    There are only two rules for the affine resource term calculus          t of type R ⊗ S, the expression let hu, vi = t in e binds the
+in Figure 3. The RH YP rule allows a resource to be used at any             components to the variables u and v for the scope of e.
+time after the context says it is available. The tensor rule R⊗I                The rule L ET introduces local let-bindings. The introduced
+lets one form an affine pair ht, t0 i, dividing the resources in the        binding x = e must be at the same time i as the overall expression.
+context between the two components. Observe that these rules                    The rule F IX types fixed points fix x : A. e. The body e is typed
+allow weakening but not contraction.                                        at time i with the recursive hypothesis x :i+1 A one tick later. The
+    The rule PH YP lets us use a pure hypothesis at any time after          one-step delay ensures the guardedness of recursive definitions.
+the time index in the variable context. In contrast, the rule EH YP         Furthermore, the typing of the expression e is derived under an
+only permits using a variable x at exactly its time index in Γ. This        empty resource context and with an empty shared context. Since
+difference is one of the keys to accurately tracking space usage:           e may unfold multiple times, giving e resources would violate
+we may substitute values which require buffering for variables in           linearity. Furthermore, the unrollings can happen at different times,
+Γ, and by disallowing implicit transport of values across time,             which means that using any variables in the shared context might
+we ensure that the programmer uses explicit buffering whenever              require buffering.
+needed.                                                                         We now state the structural and substitution principles.
+    The rules →I and →E introduce and eliminate intuitionistic              Lemma 1. (Admissibility of Weakening and Contraction)
+functions. The introduction rule does not permit the body to use any
+resources, since we can call functions multiple times. (The presence        1. If Θ ` t :i R then Θ, Θ0 ` t :i R .
+of Θ in the conclusion of →I and the other value forms builds in            2. If Θ; Π; Γ ` e :i A then Θ, Θ0 ; Π, Π0 ; Γ, Γ0 ` e :i A .
+weakening, so that we do not have to give a separate structural rule.)      3. If Θ; Π; Γ, x :i A, y :i A ` e :i B then
+The elimination rule does allow expressions to use resources, since            Θ; Π; Γ, x :i A ` [x/y]e :i A .
+we will use a call-by-value evaluation strategy that will evaluate the
+                                                                            4. If Θ; Π, x :i A, y :j A; Γ ` e :i B and i ≤ j then
+two terms (using up their resource permissions) before substituting
+                                                                               Θ; Π; Γ, x :i A ` [x/y]e :i A .
+a value into a lambda-term.
+    The rules (I and (E introduce and eliminate linear functions.           Theorem 1. (Substitution) We have that:
+The introduction rule only permits the body to use the resources it
+receives in the argument, since we need to ensure that the function         1. If Θ ` t :i R and Θ0 , u :i R ` t0 :j R0 , then Θ, Θ0 ` [t/u]t0 :j
+can be safely called multiple times. As a result, our typing rules do          R0 .
+not permit currying of linear functions (R ( S ( A 6' R ⊗ S (               2. If Θ ` t :i R and Θ, u :i R; Π; Γ ` e :j A, then Θ, Θ0 ; Π; Γ `
+A), even though our underlying semantic model does permit it.                  [t/u]e :j A.
+If our type theory had the tree-structured contexts of the logic of         3. If ·; Π; · ` e :i A and Θ; Π, x :j A; Γ ` e0 :k B and i ≤ j,
+bunched implications [20], then currying linear functions would                then Θ; Π; Γ ` [e/x]e0 :k B .
+be syntactically expressible. However, type checking for bunched            4. If ·; Π; Γ ` e :i A and Θ; Π; Γ, x :i A ` e0 :j B , then
+calculi is still a difficult problem, and so in this work we restrict our      Θ; Π; Γ ` [e/x]e0 :j B .
+attention to a linear fragment.
+    The rules SI, SE- HEAD and SE- TAIL are the introduction and            Lemma 1 and Theorem 1 can be proved by structural inductions on
+elimination rules for streams. The syntactic form cons(t, e, u. e0 )        the type derivations in the respective premises.
+ Types
+ General     A     ::=    P | A → A | S(A) | • A                                   Θ ` t :i R               Θ; Π; Γ ` e :i A
+                     |    !A | R ( A
+ Resource R        ::=    ♦ | R⊗R                                                        u :i R ∈ Θ     i≤j
+                                                                                                            RH YP
+                                                                                              Θ ` u :j R
+ Terms
+ General     e     ::=    x | λx : A. e | e e0 | λu : R. e | e t
+                                                                                       Θ ` t :i R    Θ0 ` t0 :i R0
+                     |    cons(t, e, u. e0 ) | head(e)                                                             R⊗I
+                     |    let x = tail(e) in e0                                         Θ, Θ ` t, t :i R ⊗ R0
+                                                                                             0     0
+
+                     |    •e | let •x = e in e0
+                     |    !e | let !x = e in e0                           x :i A ∈ Π      i≤j                     x :i A ∈ Γ
+                                                                                              PH YP                             EH YP
+                     |    let hu, vi = t in e | fix x : A. e                Θ; Π; Γ ` x :j A                   Θ; Π; Γ ` x :i A
+                     |    let x = e in e0
+ Resource t        ::=    u | ht, t0 i                                                   ·; Π; Γ, x :i A ` e :i B
+                                                                                                                   →I
+ Values      v     ::=    λx : A. e | λu : R. e | !v | • e | x                        Θ; Π; Γ ` λx : A. e :i A → B
+
+ Contexts                                                                     Θ; Π; Γ ` e :i A → B        Θ0 ; Π; Γ ` e0 :i A
+                                                                                                                              →E
+ General Γ         ::=    · | Γ, x :i A                                                  Θ, Θ0 ; Π; Γ ` e e0 :i B
+ Pure     Π        ::=    · | Π, x :i A
+ Resource Θ        ::=    · | Θ, u :i R                                                   u :i R; Π; Γ ` e :i A
+                                                                                                                   (I
+                                                                                      Θ; Π; Γ ` λu : R. e :i R ( A
+ Evaluation Contexts C         ::=     | let x = tail(y) in C
+                                 |    let x = cons(u, v, u0 . e) in C
+                                                                                 Θ; Π; Γ ` e :i R ( A         Θ 0 ` t :i R
+                                                                                                                           (E
+                           Figure 2. Syntax                                              Θ, Θ0 ; Π; Γ ` e t :i A
+
+                                                                                                    Θ ` t :i ♦
+4.   Operational Semantics                                               Θ0 ; Π; Γ ` e :i A        Θ00 , u :i+1 ♦; Π; Γ ` e0 :i+1 S(A)
+                                                                                                                                       SI
+Theorem 1 formulates the substitution principles so that a general               Θ, Θ0 , Θ00 ; Π; Γ ` cons(t, e, u. e0 ) :i S(A)
+expression e that replaces a variables has to be typed without
+resource variables. That is, the substitution [e/x]e0 is only sound if                  Θ; Π; Γ ` e :i S(A)
+                                                                                                              SE- HEAD
+the substituted term e uses no resource variables. On the other hand,                  Θ; Π; Γ ` head(e) :i A
+the typing rule for cons cells demands the use of a resource, raising
+the question: what is the operational semantics of cons cells?                           Θ; Π; Γ ` e :i S(A)
+    A purely substitution-based operational semantics cannot be                   Θ0 ; Π; Γ, y :i+1 S(A) ` e0 :i B
+correct, because it does not account for the sharing of cons cells.                                                      SE- TAIL
+Consider the following expression that is well-typed in our system.            Θ, Θ0 ; Π; Γ ` let y = tail(e) in e0 :i B
+
+  let xs = cons(u, . . . ) in // u is the linear allocation permission                       ·; Π; Γ ` e :i+1 A
+  sum (xs , xs) v                                                                                               •I
+                                                                                             Θ; Π; Γ ` •e :i •A
+Here, we construct xs once, but use it twice in the call to sum.
+We cannot simply substitute the cons into the body of the let in our     Θ; Π; Γ ` e :i •A     Θ0 ; Π; Γ, x :i+1 A ` e0 :i B
+system, as that would duplicate the linear variable u.                                                                       •E
+                                                                                Θ, Θ ; Π; Γ ` let •x = e in e0 :i B
+                                                                                      0
+   One approach for managing permissions is to introduce a heap
+for cons cells, and refer to streams indirectly by reference. How-
+                                                                                              ·; Π; · ` e :i A
+ever, adding a heap moves us away from our functional intuitions                                                !I
+and makes it more difficult to connect to our denotational model.                            Θ; Π; Γ ` !e :i !A
+Instead, we retain the idea of referring to streams by reference, but
+use variables for the indirect reference, by defining evaluation to          Θ; Π; Γ ` e :i !A     Θ0 ; Π, x :i A; Γ ` e0 :i B
+                                                                                                                               !E
+put terms into let-normal form, such as:                                           Θ, Θ ; Π; Γ ` let !x = e in e0 :i B
+                                                                                        0
+
+  let xs = cons(u1 , e1 , v1 . e1 ’) in
+  let ys = cons(u2 , e2 , v2 . e2 ’) in                                    Θ ` t :i R ⊗ S     Θ0 , u :i R, v :i S; Π; Γ ` e :i C
+  let xs’ = tail (xs) in                                                                  0                                      ⊗E
+                                                                                     Θ, Θ ` let hu, vi = t in e :i C
+  ...
+  let zs = cons(u3 , e3 , v2 . e3 ’) in
+  let ys’ = tail (ys) in                                                                 ·; Π, x :i+1 A; · ` e :i A
+                                                                                                                    F IX
+  v                                                                                     Θ; Π; Γ ` fix x : A. e :i A
+Now, the nested let-bindings act as our heap. The value v may
+contain many references to individual streams (such as xs), but              Θ; Π; Γ ` e :i A     Θ0 ; Π; Γ, x :i A ` e0 :i B
+                                                                                                                              L ET
+since each stream is bound only once, we can respect the linearity                 Θ, Θ ; Π; Γ ` let x = e in e0 :i B
+                                                                                        0
+
+constraint on the allocation permissions ui . (Taking the tail of
+streams, as in the definition xs0 and ys0 , also needs to be in let-                        Figure 3. Typing Rules
+normal form, since we cannot cut out the tail of a cons cell until
+the next tick.) Using bindings to represent sharing will make it          normalization result for the within-step operational semantics since
+easier to continue using our denotational model to interpret the          the fixed point substitutes for a variable at a future time.
+resulting terms. The scoping rules for let-binding also restrict us to       We begin the metatheory with a type preservation proof.
+a DAG dependency structure, an invariant that imperative reactive
+                                                                          Theorem 2. (Type Preservation) If we have that
+programming implementations based on dependency graphs must
+go to some lengths to implement and maintain.                               Σ Bi · ` C a Ωi ,     Σ0 ; ·; Ωi ` e :i A,   and   C[e] ⇓ C 00 [v],
+   Let-normalizing cons cells has a second benefit: we can advance
+                                                                          then there is an Ω0i and C 0 such that
+the global clock by taking the tails of each cons cell in the context.
+                                                                          C 00 = C ◦ C 0 , Σ0 Bi Ωi ` C 0 a Ω0i , and ·; ·; Ωi , Ω0i ` v :i A.
+   let xs = [u1 /v1 ]e1 ’ in
+   let ys = [u2 /v2 ]e2 ’ in                                              This theorem follows from a routine structural induction.
+   let xs’ = xs in                                                            To show soundness, we will prove termination via a Kripke
+   ...                                                                    logical relations argument. Since we evaluate terms e in contexts
+   let zs = [u3 /v3 ]e3 ’ in                                              C, and return a value v in some larger context C 0 , we take our
+   let ys’ = ys in
+                                                                          Kripke worlds to be the closed contexts. That is, worlds are those
+   v
+                                                                          C such that Σ Bi · ` C a Ωi . We define the ordering C 0 v C on
+Since we know where all of the cons cells are, we can rewrite them        worlds so that there should be some C1 such that C 0 ≡ C ◦ C1 .
+to model the passage of time. Advancing the clock for tail expres-        Thus, a future world is one in which more bindings are available.
+sions simply drops the tail. Intuitively, yesterday they promised a           In Figure 4, we define the logical relation by induction on types.
+tail stream today, and after the step the binding they refer to con-      There is one clause VA (C) for each type A, defining a subset of
+tains that tail stream.                                                   the well-typed expressions of type A, closed save for the variables
+    Our operational semantics has two phases: the within-step oper-       bound by C. The expression relation EA (Σ; C) consists of the
+ational semantics, which puts an expression into let-normal form,         expressions that use resources in Σ and evaluate to a value in
+and the step semantics, which advances the clock by one tick by           VA (C) in the context C.
+rewriting the cons cells to be their tails.                                   The definition of the logical relation for streams states that a
+                                                                          variable x is in VS(A) (C) if x binds a cons cell with v in its head,
+4.1   Within-Step Operational Semantics                                   and v is in the A-relation. As expected, the relation for functions
+The syntax of values and evaluation contexts is given in Figure 2         consists of lambdas such that in any future world, applying a value
+and the typing and auxilliary operations are given in Figure 5. We        in the A-relation should result in a term in the expression relation at
+define the reduction relation in Figure 6, in big-step style. We write    type B. In the case of the delay modality we allow any well-typed
+Σ Bi Ωi ` C a Ω0i for the evaluation-context typing judgement.            value, since the within-step evaluation relation does not evaluate
+The context Σ is a resource context Θ that consists only of ♦             any terms at time i, and the body of a delay is at time i + 1. The !A
+hypotheses. Similar, the contexts Ωi are restricted forms of general      relation consists of values !v such that v is in the A-relation in the
+contexts Γ consisting only of stream variables at time i or i + 1.        empty world , since we want values of type !A to not depend on
+Both are defined in Figure 4. The judgement Σ Bi Ωi ` C a Ω0i             the stream values C binds. Last, the relation at R ( A consists of
+reads as “the evaluation context C creates the bindings in Ω0i , uses     those lambda-terms λu : R. e such that for any resource t of type
+the resources in Σ to do so, and may refer to the bindings in Ωi ”.       R in context Σ, the expression [t/u]e is in the expression relation
+    The context-concatenation operation C ◦ C 0 appends two eval-         for A with resources Σ.
+uation contexts C and C 0 . It is defined in Figure 5 and satisfies the       To prove the fundamental property, we define some auxilliary
+following properties.                                                     predicates in Figure 4. The predicate Good (Ωi ) picks out those
+                                                                          contexts in which all of the bindings in Ωi at time i contain true
+Lemma 2. (Context Concatenation) We have that:                            streams, according to the stream relation. The V(Γ≥i ; C) and
+ • ◦ is associative with unit  .                                         V!(Π≥i ) sets extend the value relation to substitutions rather than
+ • If Σ Bi Ωi ` C a Ω0i and Σ0 Bi Ωi , Ω0i ` C 0 a Ω00
+                                                                          single values, and Σ ` ϑ : Θ defines linear substitutions. The no-
+                                                    i , then
+                                                                          tations Π≥i and Γ≥i mean contexts where every variable is at time
+   Σ, Σ0 Bi Ω ` C ◦ C 0 a Ω0i , Ω00i .
+                                                                          i or later. In these substitutions, we only require substitutands for
+ • If Σ Bi Ωi ` C1 ◦ C2 a Ω0i , then there exist Σ1 , Σ2 and Ω1i , Ω2i
+                                                                          variables at time i to lie in the logical relation, and require only
+   such that Σ = Σ1 , Σ2 and Ω0i = Ω1i , Ω2i and Σ1 Bi Ωi ` C1 a          well-typededness for other variables, since within-step evaluation
+   Ω1i and Σ2 Bi Ωi , Ω1i ` C2 a Ω2i .                                    only affects the current tick.
+These properties all follow from routine inductions.                      Theorem 3. (Fundamental Property of Logical Relations) Suppose
+    In Figure 6, we give the context semantics, evaluating an expres-     Θ; Π≥i ; Ωi , Γ≥i ` e :i A. Furthermore, suppose that C ∈
+sion in a context into a value in a larger context. Note that the value   Good (Ω) and Σ ` ϑ : Θ and π ∈ V!(Π≥i ) and γ ∈ V(Γ≥i ; C).
+forms for streams are variables, since we need to preserve shar-          Then (ϑ ◦ π ◦ γ)(e) ∈ EA (Σ; C).
+ing for them, and we can use variable names as pointers into the
+evaluation context. For most expression forms, the context seman-         As is usual for logical relations, this theorem follows from a struc-
+tics works as expected; it evaluates each subexpression in context,       tural induction on the derivation of e : A.
+building a value in a larger context.                                         The fundamental property suffices to prove normalization, once
+    The rule C ONS E is one of the two rules that extend the context.     we observe that typing derivations satisfy the following history
+It evaluates a cons cell, creates a binding to a fresh variable, and      independence property:
+returns the fresh variable as the value for that stream. The other rule   Lemma 3. (History Independence)
+that extends the context is TAIL E. It adds a binding to the context
+naming the tail it constructs. The rule H EAD E, on the other hand,        • If Θ; Π; Γ, x :i A ` e :j B and i < j, then Θ; Π; Γ ` e :j B.
+uses the C@x ⇒ v relation that is defined in Figure 5 to find the          • If Θ; Π, x :i A; Γ ` e :j B and i < j, then Θ; Π, x :j A; Γ `
+head of the cons cell bound to the variable x.                               e :j B.
+    The rule F IX E looks entirely conventional. We simply unfold          • If Θ, u :i R; Π; Γ ` e :j B and i < j, then Θ, u :j R; Π; Γ `
+the fixed point and continue. We are nevertheless able to prove a            e :j B.
+Parameter of the logical relation: i                                    4.2   Next-Step Operational Semantics
+ Base Contexts     Σ ::= · | Σ, u :0 ♦                                  Recall that when we advance time, we want to replace the tails
+                   Ωi ::= · | Ωi , x :i S(A) | Ωi , x :i+1 S(A)         of stream variables with just the variable. We define the necessary
+                                                                        operations in Figure 7. To tick the clock, we define the relation
+         VA (Σ Bi · ` C a Ωi ) ⊆ {v | ·; ·; Ωi ` v :i A }               C[x]       e, which takes a stream in context C[x] and constructs
+                                                                        a new expression e by cutting the tails of the streams in C, and
+                                                                        sending each tail expressions tail(y) in C to y. This models the
+       EA (Σ; Σ0 Bi · ` C a Ωi ) ⊆ {e | Σ; ·; Ωi ` e :i A }             effect of advancing time by one tick, so that all the streams in the
+                                                                        expression context become their tails, and all references to tails
+VS(A) (C) = {x | ∃v. C@x ⇒ v ∧ v ∈ VA (C) }                             become references to the updated stream variable.
+VA→B (C) =                                                                  To show the type-correctness of this operation, we introduce the
+  {λx : A. e | ∀C 0 , v ∈ VA (C ◦ C 0 ). [v/x]e ∈ EB (·; C ◦ C 0 ) }    Step(Ωi ) operation, which tells us how the typing changes: it sends
+V•A (Σ Bi · ` C a Ωi ) =                                                all streams at time i to time i + 1 (and leaves streams at time i + 1
+     {•e | ·; ·; Ωi ` •e :i •A }                                        alone). Now, we can prove the following type soundness theorem.
+V!A (C) =                                                               Theorem 5. (Ticking the Clock) If Σ; ·; Ωi ` C[x] :i S(A) and
+     {!v | v ∈ VA () }                                                 C[x]   e, then Σ; ·; Step(Ωi ) ` e :i+1 S(A).
+VR(A (C) =
+                                                                            This theorem follows from a routine structural induction, and
+  {λu : R. e | ∀C 0 , Σ, t. Σ ` t :i R ⇒ [t/u]e ∈ EA (Σ; C ◦ C 0 ) }
+                                                                        establishes that our semantics is space-bounded. Since Σ is the
+EA (Σ; C) =                                                             same before and after the tick from C[x]      e, it follows that evalu-
+     {e : A | ∃C 0 , v. C[e] ⇓ (C ◦ C 0 )[v] ∧ v ∈ VA (C ◦ C 0 ) }      ating e will never construct more streams than Σ permits. Together
+                                                                        with the within-step type preservation property, our clock-ticking
+              
+Good (Ωi ) = C ∀x :i S(A) ∈ Ωi . x ∈ VS(A) (C)                          theorem gives a (purely syntactic) proof of the space-boundedness
+                                                                        of our language.
+V(·; C) = {·}                                                               However, while our definition of advancing the clock is intu-
+V(Γ, x :i A; C) =                                                       itively plausible, and even makes proving memory safety easy, it
+     {(γ, [v/x]) | γ ∈ V(Γ; C) ∧ v ∈ VA (C) }                           is still unclear in what sense it is correct. To illustrate the issues
+V(Γ, x :j>i A; Σ Bi · ` C a Ωi ) =                                      involved, observe that our language contains lambda-expressions
+     {(γ, [e/x]) | γ ∈ V(Γ; C) ∧ ·; ·; Ωi ` e :j A }                    (which may contain free variable references), and that the tick op-
+                                                                        erator essentially imperatively updates stream values. It is impor-
+                                                                        tant to prove that ticking the clock cannot change the meaning of a
+V!(·) = {·}                                                             lambda-term in a way which violates the purely functional charac-
+V!(Π, x :i A) = {(γ, [v/x]) | γ ∈ V!(Γ) ∧ v ∈ VA () }                  ter of functional reactive programming.
+V!(Π, x :j>i A) = {(γ, [e/x]) | γ ∈ V!(Γ) ∧ ·; ·; · ` e :j A }              To show this, we will first give a denotational semantics of
+                                                                        stream programs. Then we will show that if C[x]            e, then the
+                                                                        meaning of e does in fact equal the tail of the denotational meaning
+                             Σ`ϑ:Θ
+                                                                        of C[x], showing that ticking the clock really does advance the
+                                                                        clock in the way we expect. This is morally a standard adequacy
+                             Σ ` t :i R     Σ0 ` ϑ : Θ                  proof, applied to an unusual operational semantics.
+                               0
+        ·`·:·              Σ, Σ ` (ϑ, [t/u]) : (Θ, u :i R)
+                                                                        5.    Semantic Intuitions
+           Figure 4. Logical Relation for Termination                   5.1   Causality and Ultrametric Spaces
+                                                                        The intuition underpinning reactive programming is the stream
+                                                                        transformer, a function which takes a stream of inputs and gen-
+These properties are all proved by structural induction.                erates a stream of outputs. But not all functions on streams are im-
+   The syntax ensures expressions at time j > i do not depend on        plementable reactive programs — in order to be implementable at
+a variable of time i. As a result, we only need to consider contexts    all, reactive programs must respect the causality condition. That is,
+in which Π and Γ contain variables no younger than the current          the first n outputs of a stream function may depend on at most its
+time. Normalization immediately follows:                                first n inputs. Writing bxscn for the n-element prefix of the stream
+                                                                        xs, we formalize causality as follows:
+Corollary 1. (Normalization) Suppose Σ; ·; · ` e :i A. Then             Definition 1. (Causality) A stream function f : Aω → B ω is
+[e] ⇓ C[v].                                                            causal, when for all n and all streams as and as0 , we have that if
+Finally note that we are considering normalization of open terms,       bascn = bas0 cn then bf ascn = bf as0 cn .
+since we have no constants of type ♦. The non-existence of such             Furthermore, reactive programs often define streams by feed-
+constants is, of course, what ensures that the language respects        back. If a stream transformer can produce the first value of its out-
+space bounds.                                                           put without looking at its input, then we can constructing a fixed
+                                                                        point via feedback, taking the n-th output and supplying it as the
+Theorem 4. (Space Bounded Evaluation) Suppose Σ; ·; · ` e :i A          input at time n + 1. So as long as we can generate more than n out-
+and [e] ⇓ C[v]. Then the size of C — the number of cons cells it       puts from the first n inputs, we can find a fixed point. Formalizing
+binds — is bounded by the size of Σ.                                    this gives us a definition of guardedness for defining fixed points:
+Given type preservation, this theorem is straightforward. Each cons     Definition 2. (Guardedness) A function f : Aω → B ω is guarded,
+cell in the context needs a distinct resource variable, so the number   when there exists k > 0 such that for all n and all streams as and
+of cons cells in C is clearly bounded by the size of Σ.                 as0 , if bascn = bas0 cn then bf ascn+k = bf as0 cn+k .
+                        Σ Bi Ωi ` C a Ω0i                                                                 C[e] ⇓ C 0 [v]
+
+                                         E XT N IL                                                                   VAL E
+                    Σ Bi Ωi `  a Ωi                                                                   C[v] ⇓ C[v]
+
+·; ·; Ωi ` v :i A     Σ0 , u0 :i+1 ♦; ·; Ωi ` e :i+1 S(A)                                  C[e] ⇓ C 0 [λx : A. e00 ]
+              Σ Bi Ωi , x :i S(A) ` C a Ω0i                                      C [e ] ⇓ C 00 [v]
+                                                                                    0     0
+                                                                                                       C 00 [[v/x]e00 ] ⇓ C 000 [v 0 ]
+                                                          E XT C ONS                                                                   A PP E
+                  Σ, u :i ♦, Σ0 Bi Ωi `                                                         C[e e ] ⇓ C 000 [v 0 ]
+                                                                                                     0
+
+      let x = cons(u, v, u0 . e) in C a Ω0i , x :i S(A)
+                                                                              C[e] ⇓ C 0 [λu : R. e0 ]   C 0 [[t/u]e0 ] ⇓ C 00 [v]
+ y :i S(A) ∈ Ωi     Σ Bi Ωi , x :i+1 S(A) ` C a Ω0i                                                                                LA PP E
+                                                           E XT TAIL                           C[e t] ⇓ C 00 [v]
+  Σ Bi Ωi ` let x = tail(y) in C a Ω0i , x :i+1 S(A)
+                                                                                                    C[e] ⇓ C 0 [v]
+                              C ◦C   0                                    x fresh             C = C 0 ◦ let x = cons(t, v, u. e0 ) in 
+                                                                                               00
+                                                                                                                                        C ONS E
+                                                                                              C[cons(t, e, u. e0 )] ⇓ C 00 [x]
+     ◦ C0 , C0
+    (let x = tail(y) in C) ◦ C 0 , let x = tail(y) in (C ◦ C 0 )               C[e] ⇓ C 0 [x]    C 0 @x ⇒ cons(t, v, u. e)
+                                                                                                                           H EAD E
+    (let x = cons(u, v, u0 . e) in C) ◦ C 0                                                 C[head(e)] ⇓ C 0 [v]
+         , let x = cons(u, v, u0 . e) in (C ◦ C 0 )
+                                                                        C[e] ⇓ C 0 [y]    (C 0 ◦ let x = tail(y) in )[e0 ] ⇓ C 00 [v]
+                                                                                                                                       TAIL E
+                            C@x ⇒ v                                                  C[let x = tail(e) in e0 ] ⇓ C 00 [v]
+
+   C ≡ C 0 ◦ let y = tail(z) in         C 0 @x ⇒ v
+                                                      L OOKUP TAIL
+                    C@x ⇒ v                                                         C[e] ⇓ C 0 [•e1 ] C 0 [[e1 /x]e0 ] ⇓ C 00 [v 00 ]
+                                                                                                                                      •E
+                                                                                          C[let •x = e in e0 ] ⇓ C 00 [v 00 ]
+     C ≡ C 0 ◦ let y = cons(u, v 0 , u0 . e) in 
+                    C 0 @x ⇒ v                                                                 C[[fix x : A. e/x]e] ⇓ C 0 [v]
+                                                  L OOKUP N EXT                                                               F IX E
+                    C@x ⇒ v                                                                      C[fix x : A. e] ⇓ C 0 [v]
+
+     C ≡ C 0 ◦ let x = cons(u, v, u0 . e) in                                       C[e] ⇓ C 0 [v]  C 0 [[v/x]e0 ] ⇓ C 00 [v 00 ]
+                                               L OOKUP C URR                                                                      L ET E
+                    C@x ⇒ v                                                              C[let x = e in e0 ] ⇓ C 00 [v 00 ]
+
+            Figure 5. Context Typing and Operations                          C[[t1 /u, t2 /v]e0 ] ⇓ C 0 [v 0 ]                    C[e] ⇓ C 0 [v]
+                                                                                                                       ⊗E                          !I
+                                                                        C[let hu, vi = ht1 , t2 i in e0 ] ⇓ C 0 [v 0 ]            C[!e] ⇓ C 0 [!v]
+
+    However, these definitions apply only to stream functions, and                      C[e] ⇓ C 0 [!v]  C 0 [[v/x]e0 ] ⇓ C 00 [v 00 ]
+real programs need more types than just the stream type. So we                                                                         !E
+                                                                                             C[let !x = e in e0 ] ⇓ C 00 [v 00 ]
+need generalisations of causality which work at other types such as
+streams of streams and higher-order functions. To generalize these
+definitions, we follow our earlier work [13] by moving to a category                Figure 6. Within-Step Operational Semantics
+of metric spaces. A complete 1-bounded bisected ultrametric space
+A (which we will simply call “ultrametric space”) is a pair (|A|, d),
+where |A| is a set and d ∈ |A| × |A| → [0, 1] is a distance function        The category of ultrametric spaces is useful for two reasons.
+satisfying the following properties:                                    First, the causal stream functions are exactly the nonexpansive
+                                                                        maps between spaces of streams with the Cantor metric (i.e., the
+1. d(x, y) = 0 iff x = y                                                distance between two streams is 2−n , where n is the first position
+                                                                        at which they disagree). Since the category of 1-bounded complete
+2. d(x, y) = d(y, x)
+                                                                        ultrametric spaces is Cartesian closed, we have our higher-type
+3. d(x, z) ≤ max(d(x, y), d(y, z))                                      generalisation of causality — one which would be very difficult
+4. d(x, y) = 0 or 2−n for some n                                        to find from purely operational considerations. Second, nonempty
+                                                                        metric spaces satisfy Banach’s theorem, which lets us define fixed
+5. All Cauchy sequences have limits                                     points at arbitrary types:
+We take the morphisms between ultrametric spaces to be the non-         Proposition 1. (Banach’s Contraction Map Theorem) If A is a
+expansive maps f : A → B. These are the set-theoretic functions         nonempty complete metric space, and f : A → A is a strictly
+f ∈ |A| → |B| such that:                                                contractive function, then f has a unique fixed point.
+     For all a, a0 ∈ |A|, we have dB (f a, f a0 ) ≤ dA (a, a0 )         5.2   Modeling Space Bounds with Length Spaces
+That is, a morphism between A and B is a function f such that it        As noted earlier, simple casuality still allows undesirable functions.
+takes any two points in A to two points in B that are at least as       Requiring a stream function to depend only on its history does not
+close — it is a non-distance-increasing function.                       prevent it from depending on its whole history.
+                                                                        be infinite (obviously, we cannot implement such programs). We
+                               C[z]       e                             define the lattice operations as follows:
+                                                                        1. ⊥ = λk. 0
+                               [z]       x                             2. > = λk. ∞
+
+                               C[z]    e                                3. 0 = λk. 0
+               let x = tail(y) in C[z]   let x = y in e                 4. max(c, d) = λk. max(ck , dk )
+                                                                        5. min(c, d) = λk. min(ck , dk )
+                                C[z]     e                              6. c ⊕ d = λk. ck + dk
+      let x = cons(u, v, u0 . e0 ) in C[z]    let x = [u/u0 ]e0 in e
+                                                                        7. c ≤ d iff ∀k ∈ Time, we have ck ≤ dk
+                                                                        Essentially, we lift the lattice structure of the vertical natural num-
+                                                                        bers pointwise across time (with (0, +) as the monoidal structure),
+                               Step(Ωi )
+                                                                        so that a resource c ∈ R describes the number of cons cells that are
+                                                                        used at each time step.
+        Step(·)                      =    ·                                 We then turn R into an ultrametric space by equipping it with
+        Step(Ωi , x :i S(A))         =    Step(Ωi ), x :i+1 S(A)        the Cantor metric:
+        Step(Ωi , x :i+1 S(A))       =    Step(Ωi ), x :i+1 S(A)
+                                                                              dR (c, d) = 2−n where n = min {k ∈ Time | ck 6= dk }
+                 StepΩi (ω) ∈ [[Ωi ]]i → [[Step(Ωi )]]i                 6.2    The Category of Complete Ultrametric Length Spaces
+                                                                        A complete 1-bounded bisected ultrametric length space A (which
+        Step· (hi)                    =    hi                           we will gloss as “metric length space”) is a tuple (|A|, d, σ), where
+        StepΩi ,x:i S(A) (ω, vs)      =    (StepΩi (ω), tail (vs))      (|A|, d) is a complete 1-bounded bisected ultrametric space, and
+        StepΩi ,x:i+1 S(A) (ω, vs)    =    (StepΩi (ω), vs)             σA : |A| → R is a size function giving each element of |A| a size
+                                                                        drawn from R.
+                                                                            Furthermore, the size function σ : |A| → R must be a nonex-
+                  Figure 7. The Next Step Operator                      pansive map between (|A|, d) and (R, dR ). Nonexpansiveness en-
+                                                                        sures that we cannot tell if the memory usage requirements of two
+   To deal with this issue, we adapt the length spaces of Hofmann       elements of |A| differs until we know that the elements themselves
+[10], which give a model of space-bounded computation. The idea         differ. In addition to being intuitively reasonable, this requirement
+behind this model is to start with a partially ordered resource         ensures that limits of Cauchy sequences will be well-behaved with
+monoid R representing space resources (N in the original work).         respect to size, which we need to ensure the completeness of the
+One then constructs the category of length spaces as follows.           size-0 subspace of A that we use to interpret !A.
+   A length space A is a pair (|A|, σA : |A| → R), consisting of            The morphisms of this category are the nonexpansive size-
+a set of elements |A| and a size function σ which assigns a size        preserving maps f : A → B, which are the set-theoretic functions
+σA (a) to each element a ∈ |A|. A morphism of length spaces             f ∈ |A| → |B| such that:
+f : A → B is a non-size-increasing function. That is, it is a set-       • For all a, a0 ∈ |A|, we have dB (f a, f a0 ) ≤ dA (a, a0 )
+theoretic function f ∈ |A| → |B| with the property that:                 • For all a ∈ |A|, we have σB (f a) ≤ σA (a)
+                     ∀a ∈ |A|. σB (f a) ≤ σA (a)
+                                                                        That is, the morphisms we consider are the functions which are
+The programming language intuition is that a morphism A → B is          both causal and space-bounded.
+a term of type B with a free variable in A, and so a term cannot use
+more memory than it receives from its environment.                      6.3    Categorical Structure
+    To model the permission to allocate, we can define a length         Metric length spaces and nonexpansive size-preserving maps form
+space of type ♦ , (1, λhi. 1). The space ♦ is uninteresting             a category that we use to interpret our programming language. First,
+computationally (its set only has the unit in it), but it brings a      it forms an intuitionistic bicartesian BI category, which is a doubly-
+permission to allocate with it. So we can model computations            closed category with both cartesian and monoidal closed structure,
+which do allocation by giving them permission elements, thereby         as well as supporting coproduct structure. Second, this category
+controlling the allocation performed.                                   also models the resource types ♦ of Hofmann [10], as well as a
+                                                                        resource-freedom modality !A, which is comonadic in the usual
+6.     The Denotational Semantics                                       fashion of linear logic. Third, it supports a version of the delay
+                                                                        modality of our earlier work [13], which lets us interpret guarded
+6.1    The Resource Model                                               recursion via Banach’s fixed point theorem.
+In the synchronous dataflow model, there is a global, ambient               We give the definitions of all of these objects below. In Figure 9,
+notion of time. Furthermore, higher-order reactive programs can         we define the distance and size functions, and in Figure 8, we give
+create a dataflow graph dynamically, by waiting for an event before     the natural transformations associated with the objects.
+choosing to build cons cells to do some computation. So we need a        • 1 = ({∗}, d1 , σ1 )
+resource structure capable of modelling space usage over time.
+   Therefore we take resources to be the monoidal lattice R =            • A + B = (|A| + |B|, dA+B , σA+B )
+(Time → Space, ⊥, max, >, min, 0, ⊕, ≤), where Time = N,                 • A × B = (|A| × |B|, dA×B , σA×B )
+and Space = N]{∞} (the vertical natural numbers with a topmost
+                                                                         • A ⇒ B = (|A| → |B|, dA→B , σA→B )
+element). Intuitively, time is discrete, and measured in ticks. Space
+counts the number of cons cells used in the program, and may             • A + B = (|A| + |B|, dA+B , σA+B
+ • A ? B = (|A| × |B|, dA?B , σA?B )                                     1        :A→I                        =         λa. ∗
+ • A −?B = (|A| → |B|, dA−?B , σA−?B )                                   π1       :A×B →A                     =         λ(a, b). a
+                                                                         π2       :A×B →B                     =         λ(a, b). b
+ • •A = (|A|, d•A , σ•A )                                                hf, gi : A → B × C                   =         λa. (f a, g a)
+ • S(A) = (|A|ω , dS(A) , σS(A) )                                               where f : A → B, g : A → C
+                                                                         λ hf i : A → B ⇒ C                   =         λa. λb. f (a, b)
+ • !A = ({a ∈ A | σA (a) = 0 } , σ!A )
+                                                                                where f : A × B → C
+ • ♦ = ({∗}, d1 , σ♦ )                                                   eval : (A ⇒ B) × A → B               =         λ(f, a). f a
+ •  = ({∗}, d1 , σ )                                                   f ?g :A?B →C ?D                      =         λ(a, b). (f a, g b)
+                                                                                where f : A → C, g : B → D
+                                                                         α        : (A ? B) ? C → A ? (B ? C) =         λ((a, b), c). (a, (b, c))
+The construction of Cartesian and monoidal products closely fol-
+                                                                         α−1 : A ? (B ? C) → (A ? B) ? C =              λ(a, (b, c)). ((a, b), c)
+lows that of Hofmann [10]. The Cartesian product is a “sharing
+                                                                         γ        :A?B →B?A                   =         λ(a, b). (b, a)
+product”, in which the associated resources are available to both
+                                                                         ρ        :A?I →A                     =         λ(a, ∗). a
+components (this explains the use of max), and the monoidal prod-
+uct is a “disjoint product”, in which the resources are divided be-      ρ−1      :A?I →A                     =         λa. (a, ∗)
+tween the two components (explaining the use of ⊕ in the size func-      λ̂ hf i : A → B −?C                  =         λa. λb. f (a, b)
+tion). The best intuition for the closed structure comes from imple-            where f : A ? B → C
+menting first-class functions as closures: the monoidal exponential      eval −? : (A −?B) ? A → B            =         λ(f, a). f a
+A −?B takes an argument which does not share with the captured                   : !A → A                    =         λa. a
+environment, and the Cartesian exponential A ⇒ B which does.             f†       : !A →!B                    =         λa. f a
+    A difference between our work and earlier work on length                    where f :!A → B
+spaces is our heavy use of the category’s Cartesian closed structure.    !f       : !A →!B                    =         λa. f a
+Indeed, dal Lago and Hofmann [15] use a realizability model to re-              where f : A → B
+move the Cartesian closed structure from their semantics — they          δ        : !A → •!A                  =         λa. a
+wished to prevent duplicated variables in lambda-terms from en-          •f       : •A → •B                   =         λa. f a
+abling large increases in the size of a lambda-term under reduction,            where f : A → B
+since this makes establishing strict resource bounds more difficult.     η        : ! • A → •!A               =         λa. a
+As we only want to track the allocation of cells, but wish to allow      η −1     : •!A → •A                  =         λa. a
+free sharing otherwise, the CCC structure takes on a central role in     head : S(A) → A                      =         λ(x · xs). x
+our model.                                                               tail     : S(A) → •S(A)              =         λ(x · xs). xs
+    Our next-step modality’s metric d•A is the same as in Krish-         cons :  ? (A × •S(A) → S(A)         =         λ(∗, (x, xs)). x · xs
+naswami and Benton [13], but the size function σ•A (which shifts         split : ♦ →  ? •♦                   =         λ∗. (∗, ∗)
+all sizes 1 timestep into the future relative to σA ), means that        split −1 :  ? •♦ → ♦                =         λ(∗, ∗). ∗
+•(A → B) 6' •A → •B. This breaks with Krishnaswami and                   fix      : !(•!A ⇒!A) →!A            =         λf. µ(f )
+Benton [13] and Nakano [18], significantly changing the elimina-         ι        : •A × •B → •(A × B)        =         λ(a, b). (a, b)
+tion rules.                                                              ι−1      : •(A × B) → •A × •B        =         λ(a, b). (a, b)
+    As mentioned earlier, this limitation is intentional: we do not      ι?       : •A ? •B → •(A ? B)        =         λ(a, b). (a, b)
+want delay operators at types for which delay would be expen-            ι−1
+                                                                           ?      : •(A ? B) → •A ? •B        =         λ(a, b). (a, b)
+sive. Our semantics rules out such maps with the size function           ξ        :A?B →A×B                   =         λ(a, b). (a, b)
+for streams plus the requirement that morphisms are non-size-            σ        : A×!B → A?!B               =         λ(a, b). (a, b)
+increasing. The size function for streams gives a size for the stream    ψ        : !(A × B) →!A?!B           =         λ(a, b). (a, b)
+as 1 to account for the size of the stream itself, plus the maxi-        ψ −1 : !A?!B →!(A × B)               =         λ(a, b). (a, b)
+mum space usage of all the values the stream takes on. Intuitively, a
+stream can seen as taking the space for an infinitary Cartesian prod-
+uct A × •A × •2 A × . . ., plus a constant for the stream cell itself.                   Figure 8. Categorical Combinators
+This is the only place where we increment the size of a value rel-
+ative to its components, which justifies the idea that sizes measure
+the number of cons cells. Since delaying a stream shifts its time us-    6.4   Denotational Interpretation
+age by one step, we have no a priori reason to expect that a delay       We give the interpretation of types and contexts in Figure 10. The
+map will exist at all types.                                             interpretation of types offers no surprises, but the interpretation
+    However, for types such as N, !A, and ♦, there do exist maps         of contexts is relative to the current time. The interpretations of
+A → •A, which is why time subsumption is justified for the linear        Θ and ∆ keeps hypotheses at times earlier than the current time,
+and pure contexts. Furthermore, all types whose values are all of        but Γ simply drops all earlier hypotheses. This corresponds to the
+size zero have maps A →!A. As a result, we can introduce con-            difference between the type rules RH YP and PH YP on the one
+stants corresponding to such maps for these types, allowing types        hand, and the rule EH YP on the other. In all three cases, future
+such as numbers and booleans be promoted to the pure fragment.           hypotheses are interpreted with the delay modality.
+(In fact, our implementation applies these coercions implicitly, pro-         In Figure 11, we give a time-indexed interpretation function for
+viding a slightly friendlier syntax than presented here.)                expressions, [[Θ; Π; Γ ` e :i A]]i which has the type [[Θ]]i ?![[Π]]i ?
+    Our semantic model contains a space ♦ to interpret the resource      [[Γ]]i → [[A]]. The interpretation of •I makes use of the functoriality
+type ♦, which gives 1 unit of space at every time tick. Our model        of •A to interpret the body of the delay in the future, and then bring
+uses the additional metric length space , which gives 1 unit of         it back to the past, with the necessary action on contexts defined in
+space at time 0, and no units of space at any other time. This lets      Figure 10. The other rules are as expected, with the resource context
+us give a nice type to cons :  ? (A × •S(A)) → S(A). Note that          managed in a single-threaded way and the other contexts duplicated
+the type A × •S(A) lacks the space to form a stream — we need 1          freely. We can then show that this semantics is sound with respect
+unit of space at time 0, which neither the A nor the •S(A) provide.      to substitution.
+                                                                                Theorem 8. (Soundness of Within-Step Semantics) Let Σ; ·; · `
+                             dA (x, x0 ) if v = inl x ∧ v 0 = inl x0            C[e] :i A and C[e] ⇓ C 0 [v]. Then [[Σ; ·; · ` C[e] :i A]] equals
+ dA+B      =            0
+                 λ(v, v ).      dB (y, y 0 ) if v = inr y ∧ v 0 = inr y 0        [[Σ; ·; · ` C 0 [v] :i A]].
+                             1              otherwise
+ d1        =     λ(hi , hi). 0                                                   Finally, we can show that advancing the clock has the expected
+ dA×B      =     λ((a, b), (a0 , b0 )). max(dA (a, a0 ), dB (b, b0 ))            semantics:
+ dA?B      =     λ((a, b), (a0 , b0 )). max(dA (a, a0 ), dB (b, b0 ))
+ dA⇒B      =     λ(f, g). max {dB (f a, g a) | a ∈ |A| }                         Theorem 9. (Soundness of Advancing the Clock) Let Σ; ·; Ωi `
+ dA−?B     =     λ(f, g). max {dB (f a, g a) | a ∈ |A| }                         C[x] :i S(A), and σ ∈ [[Σ]]i and ω ∈ [[Ωi ]]i , and suppose
+                                                                                 C[x]   e. Then we have that
+ d•A       =     λ(a, a0 ). 21 dA (a,a0 )
+ dS(A)     =     λ(xs, ys). max 2−n · dA (xsn , ysn ) | n ∈ N                                 tail([[Σ; ·; Ωi ` C[x] :i S(A)]] (σ, hi , ω))
+ d!A       =     λ(a, a0 ). dA (a, a0 )
+ d♦        =     λ(hi , hi). 0                                                   is equal to •[[Σ; ·; Step(Ωi ) ` e :i+1 S(A)]](σ 0,hi, ω 0 )) where σ 0 =
+ d        =     λ(hi , hi). 0                                                   NextiΣ σ and ω 0 = StepΩi (ω).
+                                                                                   This theorem connects the operation of stepping the heap with
+                           σA (a)   if v = inl a                                 the denotational interpretation — each time we advance the clock,
+ σA+B       =    λv.
+                           σB (b)   if v = inr b                                 each stream in a closed context C will become its tail. So advancing
+ σ1         =    λhi. 0                                                          the clock successively enumerates the elements of the stream.
+ σA×B       =    λ(a, b). max(σA (a), σB (b))
+ σA?B       =    λ(a, b). σA (a) ⊕ σB (b)
+ σA⇒B       =    λf. min {k ∈ R | ∀a ∈ |A|. σB (f a) ≤ max(k, σA (a)) }          7.    Discussion
+ σA−?B      =    λf. min {k ∈ R | ∀a ∈ |A|. σB (f a) ≤ k ⊕ σA (a) }
+                                                                                  In this paper, we have introduced an expressive type system for
+ σ•A        =       •σA                       i                                  writing stream programs, and given an operational semantics re-
+ σS(A)      =       λxs. λk. 1 ⊕ max (• σA )(xsi ) | i ∈ Time                     specting the space-efficiency claims of the type system. Our seman-
+ σ♦         =       λhi. λk. 1                                                    tic model is one of the primary contributions of this paper, since it
+ σ         =       λhi. λk. if k = 0 then 1 else 0                               lets us reason about space usage without surrendering the sets-and-
+ σ!A        =       λa. 0                                                         functions view of FRP. Also, our model contains many operations
+                                                                                  which are not currently expressible in our language: for example,
+   •σ          = λa. λk. if k = 0 then 0 else σ(a)(k − 1)                         in the future we might want richer types in the affine context and
+                                                                                  function space, so that operations like in-place map can be typed
+                Figure 9. The Distance and Size Functions                         !(A → B) → S(A) −?S(B).
+                                                                                      Our language contains an explicit delay modality (as in logi-
+                                                                                  cal presentations of step-indexing [2, 7, 18]) and an update-based
+                                                                                  operational semantics. The reader may find it surprising that, al-
+Theorem 6. (Semantic Substitution) Suppose θ ∈ [[Θ]]i , θ0 ∈                      though our operational semantics does make use of a form of mu-
+[[Θ0 ]]i , π ∈ [[Π]]i and γ ∈ [[Γ]]i . Then                                       table higher-order store, the logical relation we give is not step-
+                                                                                  indexed. The reason this is possible is essentially that FRP is a syn-
+  1. If Θ ` t :i R and Θ0 , u :i R ` t0 :j R0 , then                              chronous model of computation, in which all the updates happen in
+     [[Θ, Θ0 ` [t/u]t0 :j R0 ]] (θ, θ0 ) is equal to                              a separate phase from ordinary functional evaluation. This explains
+     [[Θ0 , u :i R ` t0 :j R0 ]] (θ0 , [[Θ ` t :i R]] θ).                         why we were able to present a two-phase semantics, and since no
+  2. If Θ ` t :i R and Θ0 , u :i R; Π; Γ ` e :j A, then                           heap modifications take place during ticks, there is no need for step-
+     [[Θ, Θ0 ; Π; Γ ` [t/u]e :j A]] ((θ, θ0 ), π, γ) equals                       indexing.
+     [[Θ0 , u :i R; Π; Γ ` e :j A]] ((θ0 , [[Θ ` t :i R]] θ), π, γ)                   Wan et al. [25] introduced real-time FRP; a restricted subset
+  3. If ·; Π; · ` e :i A and Θ; Π, x :j A; Γ ` e0 :k B and i ≤ j,                 of FRP sharing many of the same design choices of synchronous
+     then                                                                         dataflow languages. It is essentially first-order (streams can carry
+     [[Θ; Π; Γ ` [e/x]e0 :k B]] (θ, π, γ) equals                                  general values of the host language, but these values can not them-
+     [[Θ; Π, x :j A; Γ ` e0 :k B]] (θ, (π, [[·; Π; · ` e :i A]] (hi , π, hi)), γ) selves refer to streams), and makes use of a novel continuation typ-
+  4. If ·; Π; Γ ` e :i A and Θ; Π; Γ, x :i A ` e0 :j B, then                      ing to ensure that all recursive signals are tail-recursive. As a result,
+     Θ; Π; Γ ` [e/x]e0 :j B equals                                                the language requires only constant-stack and constant-time FRP
+     [[Θ; Π; Γ, x :i A ` e0 :j B]] (θ, π, (γ, [[·; Π; Γ ` e :i A]] (hi , π, γ))) reductions. Event-driven FRP [26] is similar, but relaxes FRP’s tim-
+                                                                                  ing constraints by dropping the global clock.
+These theorems follow from structural induction on the typing                         None of our examples using higher-order functions or nested
+derivation of the term being substituted into.                                    streams can be programmed in real-time FRP, which is carefully
+     Figure 12, gives the interpretation of contexts, using the ex-               engineered to avoid exposing a first-class behaviour type, and so
+pression semantics to define the meaning of each stream bound by                  cannot express higher-order operations on streams. All productive
+the context. This interpretation is sound with respect to the “hole-              real-time FRP programs can be written in our language, since
+filling” of terms in contexts:                                                    we can define all of real-time FRP’s stream operators (switching,
+                                                                                  delays, multimodal recursion) as ordinary user-level programs.
+Theorem 7. (Context Soundness) If Σ Bi Ωi ` C a Ω0i and                               Liu et al.’s causal commutative arrows [17] are another attempt
+Σ0 ; ·; Ωi , Ω0i ` e :i A and σ ∈ [[Σ]]i and σ 0 ∈ [[Σ0 ]]i and                   to control the memory and space usage of reactive programs. This
+ω ∈ [[Ωi ]]i , then [[Σ, Σ0 ; ·; Ωi ` C[e] :i A]] ((σ, σ 0 ), ω) is equal to      work takes advantage of the fact that pure arrowized FRP (i.e.,
+[[Σ0 ; ·; Ωi , Ω0i ` e :i A]] (σ 0 , hi , (ω, [[Σ Bi Ωi ` C a Ω0i ]] (σ, ω)).     without switching) builds fixed dataflow graphs, allowing programs
+                                                                                  to be optimized into single-loop code via a transformation reminis-
+Now we can show that the within-step operational semantics is                     cent of the Bohm-Jacopini theorem. Our language does not seem
+sound with respect to the denotational model:                                     to support such an elegant normal form, because of the presence
+                      [[A → B]]    =        [[A]] ⇒ [[B]]
+                      [[S(A)]]     =        S([[A]])
+                      [[•A]]       =        •[[A]]
+                      [[!A]]       =        ![[A]]
+                      [[R ( A]]    =        [[R]] −?[[A]]                                           [[Θ ` t :i R]]i ∈ [[Θ]]i → [[R]]
+                      [[♦]]        =        ♦
+                      [[R ⊗ S]]    =        [[R]] ? [[S]]                               [[Θ; Π; Γ ` e :i A]]i ∈ [[Θ]]i ?![[Π]]i ? [[Γ]]i → [[A]]
+
+             [[Θ]]i                [[Π]]i                   [[Γ]]i         [[Θ ` u :j R]]i θ = θ(u)
+                                                                           [[Θ, Θ0 ` (t, t0 ) :j R ⊗ S]]i (θ, θ0 ) = ([[t]] θ, [[t0 ]] θ0 )
+       [[Θ]]i              ∈   Obj
+       [[·]]i              =   I                                           [[Θ; Π; Γ ` x :j A]]i (θ, π, γ) = π(x) (if x :i A ∈ Π)
+       [[Θ, x :n R]]i      =   [[Θ]]i ? •n−i [[R]]      when n ≥ i         [[Θ; Π; Γ ` x :i A]]i (θ, π, γ) = γ(x) (if x :i A ∈ Γ)
+       [[Θ, x :n R]]i      =   [[Θ]]i ? [[R]]           when n < i
+                                                                           [[Θ; Π; Γ ` λx : A. e :i A → B]]i (θ, π, γ) =
+       [[Π]]i              ∈   Obj                                              λv. [[·; Π; Γ, x :i A ` e :i B]]i (hi , π, (γ, v))
+       [[·]]i              =   I                                           [[Θ, Θ0 ; Π; Γ ` e e0 :i B]]i ((θ, θ0 ), π, γ) =
+       [[Π, x :n A]]i      =   [[Π]]i × •n−i [[A]]      when n ≥ i              let f = [[e : A → B]]i (θ, π, γ) in
+       [[Π, x :n A]]i      =   [[Π]]i × [[A]]           when n < i              let v = [[e0 : A]]i (θ0 , π, γ) in
+                                                                                eval (f, v)
+       [[Γ]]i              ∈   Obj
+       [[·]]i              =   I                                           [[Θ; Π; Γ ` !e :i !A]]i (θ, π, γ) = [[·; Π; · ` e :i A]]†i (hi , π, hi)
+       [[Γ, x :n A]]i      =   [[Γ]]i × •n−i [[A]]      when n ≥ i         [[Θ, Θ0 ; Π; Γ ` let !x = e in e0 :i B]]i (θ, π, γ) =
+       [[Γ, x :n A]]i      =   [[Γ]]i                   when n < i              [[e0 ]]i (θ0 , ψ −1 (π, [[e]]i (θ0 , π, γ)), γ)
+                                                                           [[Θ, Θ0 , Θ00 ; Π; Γ ` cons(t, e, u0. e0 ) :i S(A)]]i ((θ, θ0 , θ00 ), π, γ) =
+                                                                                let (d, r) = split([[t]]i θ) in
+ NextiΘ ∈ [[Θ]]i → •[[Θ]]i+1                 NextiΠ ∈ [[Π]]i → •[[Π]]i+1        let h = [[e]]i (θ0 , π, γ) in
+                                                                                let t = •[[e0 ]]i+1 ((NextiΘ00 θ00 , r), NextiΠ π, NextiΓ γ) in
+                        NextiΓ ∈ [[Γ]]i → •[[Γ]]i+1                             cons(d, (h, t))
+                                                                           [[Θ; Π; Γ ` head(e) :i A]]i (θ, π, γ) =
+      Nexti· hi                =    hi                                          head ([[Θ; Π; Γ ` e :i S(A)]]i (θ, π, γ))
+      NextiΘ,x:n R (θ, r)      =    (NextiΘ θ, δ(r))            if n ≤ i   [[Θ, Θ0 ; Π; Γ ` let x = tail(e) in e0 :i B]]i ((θ, θ0 ), π, γ) =
+      NextiΘ,x:n R (θ, r)      =    (NextiΘ θ, r)               if n > i        let vs = [[Θ]]i ΠΓeS(A)i in (θ, π, γ)
+                                                                                [[Θ0 ; Π; Γ, x :i+1 S(A) ` e0 :i B]]i (θ0 , π, (γ, tail (vs)))
+      Nexti· hi                =    hi
+                                                                           [[Θ; Π; Γ ` •e :i •A]]i (θ, π, γ) =
+      NextiΠ,x:n A (π, v)      =    (NextiΠ π, δ(v))            if n ≤ i
+                                                                                •[[·; Π; Γ ` e :i+1 A]]i+1 (hi , NextiΠ π, NextiΓ γ)
+      NextiΠ,x:n A (π, v)      =    (NextiΠ π, v)               if n > i
+                                                                           [[Θ, Θ0 ; Π; Γ ` let •x = e in e0 :i B]]i ((θ, θ0 ), π, γ) =
+                                                                                let v = [[Θ; Π; Γ ` e :i •A]]i (θ, π, γ) in
+      Nexti· hi                =    hi                                          [[Θ0 ; Π; Γ, x :i+1 A ` e0 :i B]]i (θ0 , π, (γ, v))
+      NextiΓ,x:n A (γ, v)      =    NextiΓ                      if n ≤ i   [[Θ; Π; Γ ` λu : R. e :i R ( A]]i (θ, π, γ) =
+      NextiΓ,x:n A (γ, v)      =    (NextiΓ γ, v)               if n > i        λr. [[u :i R; Π; Γ ` e :i A]] (r, π, γ)
+                                                                           [[Θ, Θ0 ; Π; Γ ` e t :i A]]i ((θ, θ0 ), π, γ) =
+         Figure 10. Interpretation of Types and Contexts
+                                                                                eval −? ([[e]] (θ, π, γ), [[t]] θ0 )
+                                                                           [[Θ, Θ0 ; Π; Γ ` let (u, v) = t in e :i A]]i ((θ, θ0 ), π, γ) =
+of higher-order streams and functions, but it would nonetheless be              let (r, s) = [[Θ ` t :i R ⊗ S]] θ in
+interesting to investigate related optimizations in our setting.                [[Θ0 , u :i R, v :i S; Π; Γ ` e :i A]] ((θ0 , r, s), π, γ)
+    Sculthorpe and Nilsson’s work [22] on safe functional program-
+                                                                           [[Θ; Π; Γ ` fix x :A. e :i A]]i (θ, π, γ) =
+ming uses Agda’s types to ensure productivity, by having depen-
+                                                                                                 let π 0 = ψ −1 (π, η −1 v) in
+                                                                                                                                                 
+dent types track whether signal processors have delays before per-              let f = λv.                                                        in
+mitting feedback. Our guardedness modality is simpler but less                                   [[·; Π, x :i+1 A; · ` e :i A]]i (hi , π 0 , hi)
+flexible, since it cannot depend on the values a signal produces.               fix (f )
+However, the advantage of our modality is that it works smoothly           [[Θ, Θ0 ; Π; Γ ` let x = e in e0 :i B]]i ((θ, θ0 ), π, γ) =
+at higher-order.                                                                let v = [[Θ; Π; Γ ` e :i A]]i (θ, π, γ) in
+    Cooper and Krishnamurthi [6] described the FrTime system,                   [[Θ0 ; Π; Γ, x :i A ` e0 :i B]]i (θ0 , (π, v), γ)
+which embeds FRP into the PLT Scheme (now Racket) implemen-
+tation. One commonality between FrTime and our work is that                               Figure 11. Denotational Semantics of Terms
+switching does not come from special primitives, but from or-
+dinary conditionals and case statements. Unlike our denotational
+model, Cooper’s operational semantics [5] exemplifies the “imper-
+ative FRP” tradition, in which reactivity is modelled explicitly as
+                                                                                 [4] P. Caspi, D. Pilaud, N. Halbwachs, and J. Plaice. LUSTRE: A declar-
+           [[Σ Bi Ωi ` C a Ω0i ]] ∈ [[Σ]]i ? [[Ωi ]] → [[Ω0i ]]                      ative language for real-time programming. In POPL, 1987.
+                                                                                 [5] G. Cooper. Integrating dataflow evaluation into a practical higher-
+[[Σ Bi Ωi `  a ·]] (θ, γ) = hi                                                     order call-by-value language. PhD thesis, Brown University, 2008.
+[[Σ Bi Ωi ` let y = tail(x) in C a y :i+1 S(A), Ω0i ]] (θ, γ) =                 [6] G. Cooper and S. Krishnamurthi. Embedding dynamic dataflow in a
+       let v = tail (γ(x)) in                                                       call-by-value language. Programming Languages and Systems, pages
+       let γ 0 = [[Σ Bi Ωi , y :i+1 S(A) ` C a Ω0i ]] (θ, (γ, v)) in                294–308, 2006.
+          0                                                                     [7] D. Dreyer, A. Ahmed, and L. Birkedal. Logical step-indexed logical
+       (γ , v)
+[[Σ, Σ0 , Σ00 Bi Ωi ` let x = cons(u, v, u0 . e) in C a Ω0i , x :i+1 S(A)]]         relations. In LICS, pages 71–80. IEEE, 2009.
+  ((θ, θ0 , θ00 ), γ) =                                                         [8] C. Elliott and P. Hudak. Functional reactive animation. In ICFP, 1997.
+       let (r, d) = [[Σ0 ` u :i ♦]] θ0 in                                       [9] M. Hofmann. A type system for bounded space and functional in-place
+       let h = [[·; ·; Ωi ` v :i A]] (hi , hi , γ) in                               update. Nordic Journal of Computing, 7(4), 2000.
+       let θ100 = (NextiΣ00 θ00 , d) in                                        [10] M. Hofmann. Linear types and non-size-increasing polynomial time
+       let γ1 = NextΩ   γ in
+                          i                                                         computation. Information and Computation, 183(1), 2003.
+       let t = •[[Σ00 , u0 :i+1 ♦; ·; Ωi ` e :i+1 S(A)]] (θ100 , hi , γ10 ) in [11] P. Hudak, A. Courtney, H. Nilsson, and J. Peterson. Arrows, robots
+       let vs = cons(r, (h, t)) in                                                  and functional reactive programming. In Advanced Functional Pro-
+       let γ 0 = [[Σ Bi Ωi , x :i S(A) ` C a Ω0i ]] (θ, (γ, vs)) in                 gramming, volume 2638 of LNCS. Springer, 2003.
+       (γ 0 , vs)                                                              [12] J. Hughes. Generalizing monads to arrows. Sci. Comput. Program.,
+                                                                                     37(1-3), 2000.
+               Figure 12. Interpretation of Contexts                            [13] N. Krishnaswami and N. Benton. Ultrametric semantics of reactive
+                                                                                     programs. In LICS. IEEE, 2011.
+                                                                                [14] N. Krishnaswami and N. Benton. A semantic model of graphical user
+a kind of heap update in the operational semantics. We think the                     interfaces. In ICFP, 2011.
+operational semantics in this paper, which is quasi-imperative in               [15] U. D. Lago and M. Hofmann. Realizability models and implicit
+flavour, is close enough to both a denotational model and Cooper’s                   complexity. Theor. Comput. Sci., 412(20):2029–2047, 2011.
+semantics that it makes sense to study how to reunify the pure and
+                                                                                [16] R. Ley-Wild, U. A. Acar, and M. Fluet. A cost semantics for self-
+the imperative flavours of FRP.                                                      adjusting computation. In Z. Shao and B. C. Pierce, editors, POPL,
+    Krishnaswami and Benton [14] have also presented a language                      pages 186–199. ACM, 2009. ISBN 978-1-60558-379-2.
+for writing reactive GUI programs. This language also makes use of
+                                                                                [17] H. Liu, E. Cheng, and P. Hudak. Causal commutative arrows and their
+linear types, but in this case they are used to track the allocation of              optimization. In ICFP, 2009.
+new GUI widgets. It is not yet clear to us how one might combine
+                                                                                [18] H. Nakano. A modality for recursion. In LICS, pages 255–266, 2000.
+space-boundedness with this kind of dynamism: we may need to
+add a dynamic allocation monad to our model to integrate the two                [19] H. Nilsson, A. Courtney, and J. Peterson. Functional reactive pro-
+lines of work.                                                                       gramming, continued. In ACM Haskell Workshop, pages 51–64. ACM,
+                                                                                     2002.
+    Supporting other dynamic data structures (not necessarily
+streams) suggests looking at the work of Acar et al. [1], who have              [20] P. W. O’Hearn and D. J. Pym. The logic of bunched implications.
+studied adding user-controlled incrementalization to self-adjusting                  Bulletin of Symbolic Logic, 5(2), 1999.
+computation, which shares many implementation issues with FRP.                  [21] M. Pouzet. Lucid Synchrone, version 3. Tutorial and reference man-
+Conversely, it will be worth investigating whether our denotational                  ual. Université Paris-Sud, LRI, 2006.
+semantics can be adapted to provide a useful categorical cost se-               [22] N. Sculthorpe and H. Nilsson. Safe functional reactive programming
+mantics for self-adjusting computation[16].                                          through dependent types. In ICFP, 2009.
+                                                                                [23] D. Spoonhower, G. E. Blelloch, R. Harper, and P. B. Gibbons. Space
+References                                                                           profiling for parallel functional programs. In J. Hook and P. Thiemann,
+                                                                                     editors, ICFP, pages 253–264. ACM, 2008. ISBN 978-1-59593-919-
+ [1] U. A. Acar, G. E. Blelloch, R. Ley-Wild, K. Tangwongsan, and                    7.
+     D. Türkoglu. Traceable data types for self-adjusting computation. In
+                                                                                [24] T. Uustalu and V. Vene. The essence of dataflow programming. In
+     PLDI, pages 483–496, 2010.
+                                                                                     K. Yi, editor, APLAS, volume 3780 of Lecture Notes in Computer
+ [2] A. W. Appel, P.-A. Melliès, C. D. Richards, and J. Vouillon. A very            Science, pages 2–18. Springer, 2005. ISBN 3-540-29735-9.
+     modal model of a modern, major, general type system. In M. Hofmann
+                                                                                [25] Z. Wan, W. Taha, and P. Hudak. Real-time FRP. In ICFP, pages 146–
+     and M. Felleisen, editors, POPL, pages 109–122. ACM, 2007. ISBN
+                                                                                     156, 2001.
+     1-59593-575-4.
+                                                                                [26] Z. Wan, W. Taha, and P. Hudak. Event-driven FRP. In PADL, pages
+ [3] G. Berry and L. Cosserat. The ESTEREL synchronous programming
+                                                                                     155–172, 2002.
+     language and its mathematical semantics. In Seminar on Concurrency,
+     pages 389–448. Springer, 1985.
+

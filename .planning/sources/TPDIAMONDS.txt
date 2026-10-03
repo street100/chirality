@@ -1,0 +1,1378 @@
+                                         Diamonds are not forever
+                                         Liveness in reactive programming with guarded recursion
+arXiv:2003.03170v2 [cs.PL] 20 Aug 2020
+
+
+
+
+                                         PATRICK BAHR, IT University of Copenhagen, Denmark
+                                         CHRISTIAN ULDAL GRAULUND, IT University of Copenhagen, Denmark
+                                         RASMUS EJLERS MØGELBERG, IT University of Copenhagen, Denmark
+                                         When designing languages for functional reactive programming (FRP) the main challenge is to provide the
+                                         user with a simple, ﬂexible interface for writing programs on a high level of abstraction while ensuring that
+                                         all programs can be implemented eﬃciently in a low-level language. To meet this challenge, a new family of
+                                         modal FRP languages has been proposed, in which variants of Nakano’s guarded ﬁxed point operator are used
+                                         for writing recursive programs guaranteeing properties such as causality and productivity. As an apparent
+                                         extension to this it has also been suggested to use Linear Temporal Logic (LTL) as a language for reactive
+                                         programming through the Curry-Howard isomorphism, allowing properties such as termination, liveness
+                                         and fairness to be encoded in types. However, these two ideas are in conﬂict with each other, since the ﬁxed
+                                         point operator introduces non-termination into the inductive types that are supposed to provide termination
+                                         guarantees.
+                                             In this paper we show that by regarding the modal time step operator of LTL a submodality of the one used
+                                         for guarded recursion (rather than equating them), one can obtain a modal type system capable of expressing
+                                         liveness properties while retaining the power of the guarded ﬁxed point operator. We introduce the language
+                                         Lively RaTT, a modal FRP language with a guarded ﬁxed point operator and an ‘until’ type constructor as in
+                                         LTL, and show how to program with events and fair streams. Using a step-indexed Kripke logical relation we
+                                         prove operational properties of Lively RaTT including productivity and causality as well as the termination
+                                         and liveness properties expected of types from LTL. Finally, we prove that the type system of Lively RaTT
+                                         guarantees the absence of implicit space leaks.
+                                         CCS Concepts: • Software and its engineering → Functional languages; Data ﬂow languages; Recur-
+                                         sion; • Theory of computation → Operational semantics;
+                                         Additional Key Words and Phrases: Functional reactive programming, Modal types, Linear Temporal Logic,
+                                         Synchronous data ﬂow languages, Type systems
+                                         ACM Reference Format:
+                                         Patrick Bahr, Christian Uldal Graulund, and Rasmus Ejlers Møgelberg. 2020. Diamonds are not forever: Live-
+                                         ness in reactive programming with guarded recursion. 1, 1 (August 2020), 27 pages. https://doi.org/10.1145/nnnnnnn.nnnnn
+
+                                         1    INTRODUCTION
+                                         Reactive programs such as servers and control software in cars, aircrafts and robots are tradition-
+                                         ally written in imperative languages using a wide range of complex features including call-backs
+                                         and shared state. For this reason, they are notoriously error-prone and hard to reason about. This
+                                         is unfortunate, since much of the most critical software currently in use is reactive. The goal of
+                                         Authors’ addresses: Patrick Bahr, IT University of Copenhagen, Denmark, paba@itu.dk; Christian Uldal Graulund, IT
+                                         University of Copenhagen, Denmark, cgra@itu.dk; Rasmus Ejlers Møgelberg, IT University of Copenhagen, Denmark,
+                                         mogel@itu.dk.
+
+                                         Permission to make digital or hard copies of all or part of this work for personal or classroom use is granted without fee
+                                         provided that copies are not made or distributed for proﬁt or commercial advantage and that copies bear this notice and
+                                         the full citation on the ﬁrst page. Copyrights for components of this work owned by others than ACM must be honored.
+                                         Abstracting with credit is permitted. To copy otherwise, or republish, to post on servers or to redistribute to lists, requires
+                                         prior speciﬁc permission and/or a fee. Request permissions from permissions@acm.org.
+                                         © 2020 Association for Computing Machinery.
+                                         XXXX-XXXX/2020/8-ART $15.00
+                                         https://doi.org/10.1145/nnnnnnn.nnnnnnn
+
+                                                                                                               , Vol. 1, No. 1, Article . Publication date: August 2020.
+2                                  Patrick Bahr, Christian Uldal Graulund, and Rasmus Ejlers Møgelberg
+
+functional reactive programming (FRP) is to provide the programmer with tools for writing reac-
+tive programs on a high level of abstraction in the functional paradigm. In doing so, FRP extends
+the known beneﬁts of functional programming also to reactive programming, in particular mod-
+ularity and equational reasoning for programs. The challenge for achieving this goal is to ensure
+that all programs can be implemented eﬃciently in a low-level language.
+   From the outset, the central idea of FRP [Elliott and Hudak 1997] was that reactive programming
+simply is programming with signals and events. While elegant, this idea immediately leads to the
+question of what the interface for signals and events should be. A naive approach would be to
+model signals as streams in the sense of coinductive solutions to Str(A)  A×Str(A), but this allows
+the programmer to write non-causal programs, i.e., programs where the present output depends
+on future input. Arrowised FRP [Nilsson et al. 2002], as implemented in the Yampa library for
+Haskell, solves this problem by taking signal functions as primitive rather than signals themselves.
+However, this approach forfeits some of the simplicity of the original FRP model and reduces its
+expressivity as it rules out useful types such as signals of signals.
+   More recently, a number of authors [Bahr et al. 2019; Jeﬀrey 2014; Jeltsch 2013; Krishnaswami
+2013; Krishnaswami and Benton 2011; Krishnaswami et al. 2012] have suggested a modal approach
+to FRP in which causality is ensured through the introduction of a notion of time in the form of a
+modal operator. In this approach, an element of the modal type ⊲A should be thought of as data
+of type A arriving in the next time step. Signals should be modelled as a type of streams satisfying
+the type isomorphism Str(A)  A × ⊲Str(A) capturing the idea that each pair of elements of a
+stream is separated by a time step. Events carrying data of type A can be represented by a type
+satisfying Ev(A)  A + ⊲Ev(A), stating that an event can either occur now, or at some point in the
+future. Types such as Str(A) and Ev(A) satisfying type equations in which the recursion variable is
+guarded by a ⊲ are referred to as guarded recursive types. Combining this with guarded recursion
+[Nakano 2000] in the form of a ﬁxed point operator of type (⊲A → A) → A gives a powerful
+type system for reactive programming guaranteeing not only causality, but also productivity, i.e.
+the property that for a closed stream, each of its elements can always be computed in ﬁnite time.
+In some systems [Bahr et al. 2019; Krishnaswami 2013; Krishnaswami et al. 2012] the modal types
+have also been used to guarantee the lack of implicit space leaks, i.e., the problem of programs
+holding on to memory while continually allocating until they run out of space. These leaks have
+previously been a major problem in FRP.
+   Jeﬀrey [2012] suggested taking this idea further using Linear Temporal Logic (LTL) [Pnueli
+1977] as a type system for FRP through the Curry-Howard isomorphism, a connection discovered
+independently by Jeltsch [2012]. This idea is not only conceptually appealing, but could also extend
+the expressivity of the type system considerably and have practical consequences. Indeed, LTL has
+a step modality similar to ⊲ used to express that a formula should be true one time step from
+now. It also has an operation  expressing global truth, i.e., formulas that hold now and at any time
+in the future. This operation has been used by Krishnaswami [2013] to express time-independent
+data that can be safely kept across time steps without causing space leaks. In this paper we are
+particularly interested in the until operator ϕ U ψ of LTL, which expresses that ϕ holds now and
+for some more steps, after which ψ becomes true. Using this operator, we can encode the ﬁnally
+operator ^ϕ as tt U ϕ stating that ϕ will eventually become true. In programming terms, the until
+operator is the inductive type given by constructors
+                   now : A → A U B                          wait : A →   (A U B) → A U B .
+and the fact that it is inductive should imply a termination property similarly to that of LTL: Ele-
+ments of type A U B will eventually produce a B after at most ﬁnitely many As, and similarly for
+elements of type ^B. In programming, this can be used to express the property that a program will
+
+, Vol. 1, No. 1, Article . Publication date: August 2020.
+Diamonds are not forever                                                                                       3
+
+eventually produce an output, e.g., by timeout, or one can give a type of fair schedulers [Cave et al.
+2014], see section 3.2 for details.
+   The goal of this paper is to deﬁne a language combining the expressive type system of LTL
+with the power of the guarded recursive ﬁxed point combinator. Unfortunately, equating and
+⊲ in such a system breaks the termination guarantee of the U type. For example, if a : A, the
+ﬁxed point of wait a : (A U B) → A U B will never produce a B. This is an example of a
+well-known phenomenon: The guarded ﬁxed point combinator implies uniqueness of solutions to
+guarded recursive type equations like X  B + A × ⊲X , and so inductive and coinductive solutions
+coincide. In fact, the solutions behave more like coinductive types than inductive types and can
+even be used to encode coinductive types [Atkey and McBride 2013] in some settings.
+   This observation led Cave et al. [2014] to suggest removing the guarded recursive ﬁxed point
+operator from FRP in order to distinguish between inductive and coinductive guarded types. This
+has the unfortunate eﬀect of losing the power and elegance of the guarded ﬁxed point operator
+for programming with coinductive types, which ought to be safe. Indeed it is well known that
+programming directly with coiteration is cumbersome and so most programming languages allow
+the programmer to construct elements of coinductive types using recursion. To guarantee pro-
+ductivity, one must use either the (non-modular) syntactic checks used in most proof assistants
+today, or sized types [Abel and Pientka 2013; Abel et al. 2017; Hughes et al. 1996; Sacchini 2013].
+Given that the modal operator is in the language, guarded recursion is the most obvious solution
+to guaranteeing productivity.
+
+1.1   Overview of results
+In this paper we show that by considering a submodality of ⊲, rather than equating them, we
+can use the guarded ﬁxed point operator while retaining the termination guarantees of U. Using
+⊲, the type Ev(A) of possibly occurring events of type A can be encoded as the unique solution to
+Ev(A)  A + ⊲Ev(A). Using , the type ^A of events of type A that must occur can be encoded
+as above. We will often refer to these as the types of possibly non-terminating and terminating
+events, respectively. The inclusion from      into ⊲ can be used to type an inclusion of ^A into
+Ev(A). The lack of an inclusion from ⊲ to means that there is no inclusion ⊲^A → ^A to take
+a ﬁxed point of to construct a diverging element of ^A.
+   To make these ideas concrete we deﬁne the language Lively RaTT (section 2) as an extension of
+the language Simply RaTT [Bahr et al. 2019]. Simply RaTT is an FRP language with modal oper-
+ators ⊲ and  as described above, as well as guarded recursive types and guarded ﬁxed points. It
+uses a Fitch-style approach [Clouston 2018; Clouston et al. 2018; Fitch 1952] to programming with
+modal types, which means that the typing rules for introduction and elimination for modal types
+add and remove tokens from a context. This gives a direct style for programming with modalities,
+avoiding let-expressions as traditionally used for elimination. Lively RaTT has tokens X⊲ and X
+for ⊲ and , respectively, and the inclusion of       into ⊲ is deﬁned by allowing X⊲ to eliminate
+also . We think of X and X⊲ as a separation in time in judgements: Variables to the left of X
+or X⊲ are available one time step before those to the right. The token X⊲ is a stronger time step,
+allowing also recursive deﬁnitions to be unfolded. We illustrate the expressivity of Lively RaTT
+by showing how to program with events and fair streams in section 3.
+   We deﬁne two kinds of operational semantics for Lively RaTT (section 4): An evaluation seman-
+tics reducing terms to values at each time instant, and a step semantics capturing the dynamic
+behaviour of reactive programs over time. The latter is deﬁned for streams, U-types, and fair
+streams only. We prove causality and productivity of streams, and we prove the termination prop-
+erty for U-types, i.e., that any term of type A U B eventually produces a B, also in a context of
+
+                                                        , Vol. 1, No. 1, Article . Publication date: August 2020.
+4                                  Patrick Bahr, Christian Uldal Graulund, and Rasmus Ejlers Møgelberg
+
+
+           Types        A, B ::= α | 1 | Nat | A × B | A + B | A → B | A |               A | ⊲A | Fix α .A | A U B
+                            ′                                ′       ′
+    Stable types       S, S ::= 1 | Nat | A | S × S | S + S
+     Limit types L, L ′ ::= α | 1 | Nat | ⊲A |               L | L | L × L ′ | L + L ′ | A → L | Fix α .L
+
+Fig. 1. Grammars for types, stable types and limit types. In typing rules, only closed types (no free α) are
+considered.
+
+
+
+           Γ⊢      x < dom (Γ)             Γ⊢       lock-free(Γ)          Γ⊢     ♯ ∈ Γ m ∈ { , ⊲}       tick-free(Γ)
+·⊢               Γ, x : A ⊢                         Γ, ♯ ⊢                                  Γ, Xm ⊢
+
+                                              Fig. 2. Well-formed contexts.
+
+
+a stream of external inputs. Using this, we prove that any term of the fair scheduler type can be
+unwound to a fair interleaving of streams, again also in a context of external input.
+   Finally we show that the type system of Lively RaTT guarantees the lack of implicit space
+leaks. Our results on this extend those proved for Simply RaTT by Bahr et al. [2019] which in turn
+were based on a technique developed by [Krishnaswami 2013]. More precisely, our operational
+semantics stores input as well as delayed computations in a heap, and we show that it is safe to
+garbage collect the elements in the heap after two evaluation steps.
+   These results are proved (section 5) using an interpretation of types as sets of values indexed by
+four parameters, including an ordinal β. For ﬁnite β, this index should be thought of as a form of
+step-indexing: The interpretation of A at β in this case describes the behaviour of terms up to the
+ﬁrst β evaluation steps. In our model, however, β runs all the way to ω · 2. The interpretation at
+higher β, in particular the limit ordinal ω describes global behaviour of programs.
+   The distinction between ⊲ and can be seen in the model. At successor ordinals β +1, the inter-
+pretation of ⊲A and A are both deﬁned in terms of the interpretation of A at β in a step-indexed
+fashion [Birkedal et al. 2011], but at limit ordinals β, the interpretation of ⊲A is the intersection of
+the interpretations at β ′ < β, whereas A is interpreted using the interpretation of A at β. This
+interpretation of ⊲A is needed to interpret ﬁxed points, and the interpretation of A ensures that
+the interpretation of A U B behaves globally as an inductive type.
+   The paper ends with an overview of related work (section 6) and conclusions, perspectives and
+future work (section 7). The accompanying technical appendix contains the full proofs of our re-
+sults.
+
+2 LIVELY RATT
+Lively RaTT is an extension of Simply RaTT [Bahr et al. 2019], a Fitch-style modal language for
+reactive programming. This section gives an overview of the language, referring to Figure 3 for an
+overview of the typing rules.
+   In the Fitch-style approach to modal types the introduction and elimination rules for these add
+and remove tokens from a context. For example, the modality        expresses delay of data by one
+time step and has introduction and elimination rules as follows (ignoring ⊲ for the moment).
+                                Γ, X ⊢ t : A                                 Γ⊢t:     A
+                                                                                 ′
+                             Γ ⊢ delay t :      A                        Γ, X , Γ ⊢ adv t : A
+
+, Vol. 1, No. 1, Article . Publication date: August 2020.
+Diamonds are not forever                                                                                                          5
+
+                                                Simply typed λ-calculus:
+                        ′
+       token-free(Γ ) ∨ A stable                                                   Γ, x : A ⊢ t : B        tick-free(Γ)
+                         ′
+             Γ, x : A, Γ ⊢ x : A                       Γ ⊢ hi : 1                         Γ ⊢ λx .t : A → B
+
+  Γ⊢t :A→B                   Γ ⊢ t′ : A           Γ⊢t :A              Γ ⊢ t′ : B          Γ ⊢ t : A1 × A2           i ∈ {1, 2}
+                    ′                                            ′
+             Γ ⊢tt :B                                Γ ⊢ ht, t i : A × B                              Γ ⊢ πi t : Ai
+
+Γ ⊢ t : Ai       i ∈ {1, 2}               Γ, x : Ai ⊢ ti : B           Γ ⊢ t : A1 + A2         i ∈ {1, 2}
+   Γ ⊢ ini t : A1 + A2                               Γ ⊢ case t of in1 x .t 1 ; in2 x .t 2 : B                      Γ ⊢ 0 : Nat
+
+              Γ ⊢ t : Nat                       Γ⊢s :A               Γ, x : Nat, y : A ⊢ t : A         Γ ⊢ n : Nat
+             Γ ⊢ suc t : Nat                                         Γ ⊢ recNat (s, x y.t, n) : A
+                                   Modalities, U-types, guarded recursion:
+        Γ, Xm ⊢ t : A                     Γ ⊢ t :mA             m ⩽ m ′ ∨ A limit                         Γ ⊢ t : A
+                                                            ′
+     Γ ⊢ delay t : m A                            Γ, Xm′ , Γ ⊢ adv t : A                         Γ, ♯, Γ ′ ⊢ unbox t : A
+
+          Γ, ♯ ⊢ t : A                           Γ⊢t :B                         Γ⊢s:A             Γ⊢t:        (A U B)
+        Γ ⊢ box t : A                    Γ ⊢ now t : A U B                             Γ ⊢ wait s t : A U B
+
+       Γ, ♯, x : B ⊢ s : C          Γ, ♯, x : A, y :      (A U B), z :         C ⊢ t :C          Γ, ♯, Γ ′ ⊢ u : A U B
+                                             Γ, ♯, Γ ′ ⊢ rec U (x .s, x y z.t, u) : C
+
+     Γ, x : ⊲A, ♯ ⊢ t : A                           Γ ⊢ t : Fix α .A                        Γ ⊢ t : A[⊲(Fix α .A)/α]
+        Γ ⊢ fix x .t : A                    Γ ⊢ out t : A[⊲(Fix α .A)/α]                        Γ ⊢ into t : Fix α .A
+
+Fig. 3. Typing rules. Here m,m ′ ranges over the set { , ⊲} of time modalities ordered by                        ⩽ ⊲. In all rules,
+all contexts are assumed well-formed.
+
+
+
+The token X should be thought of as a separation by a single time step between the variables to
+the left of it and the rest of the judgement to the right. Thus the premise of the introduction rule
+states that t has type A one time step after Γ, and so delay t has type A at the time of Γ. Similarly,
+in the conclusion of the elimination rule, one time step has passed since the premise, so at that time
+t can be advanced to give an element of type A. This gives a direct approach to programming with
+modalities, as opposed to the more standard let-expressions. For example, delayed application of
+functions can be typed as
+
+                            λ f .λx .delay((adv f )(adv x)) :            (A → B) →          A→        B                          (1)
+
+   Unlike Simply RaTT, Lively RaTT has two modalities for time delays: and ⊲. Both correspond
+to a time step in the execution of reactive programs, but in addition, ⊲ corresponds to a time step in
+the sense of guarded recursion. Consequently, the X⊲ token is stronger than X : Both can be used
+to advance time, but X⊲ can also be used to unfold ﬁxed points. We capture this extra strength
+in a reﬂexive ordering generated by         ⩽ ⊲ on delay modalities, and allowing Xm′ to eliminate
+
+                                                                           , Vol. 1, No. 1, Article . Publication date: August 2020.
+6                                  Patrick Bahr, Christian Uldal Graulund, and Rasmus Ejlers Møgelberg
+
+modality m if m ⩽ m ′. This induces an inclusion
+                                       embed = λx .delay(adv x) :   A → ⊲A                            (2)
+for all A. In general there is no inclusion in the opposite direction, except for a class of special types
+which we refer to as limit types, deﬁned in Figure 1. The terminology refers to the step indexed
+interpretation of types, see section 5.
+   The tokens X⊲ and X are collectively referred to as ticks and the rules in Figure 2 stipulate that
+there may be at most one tick in a context. This means that programs can refer to data from the
+present and previous time step, but not from earlier time steps. This is a crucial restriction that
+rules out implicit space leaks, and similar restrictions can be found in many other modal languages
+for FRP [Bahr et al. 2019; Cave et al. 2014; Krishnaswami 2013].
+   The second kind of token in Lively RaTT is ♯, which separates the context into static variables to
+the left of ♯ and dynamic variables to the right. Static variables are time-independent whereas the
+dynamic ones can depend on reactive data available only in the current instant. This distinction
+is only made once, so there can be at most one ♯ in a context. The notion of time step is relevant
+only for dynamic variables, and therefore tokens X and X⊲ can only appear to the right of a ♯.
+The rules for well-formed contexts can be found in Figure 2.
+   The token ♯ is associated with the modality . Data of type A should be thought of as stable
+data, i.e., data that does not depend on time-dependent dynamic data, and can thus be safely trans-
+ported into the future without causing space leaks. This is reﬂected in the introduction rule for 
+which ensures that box t can not contain free dynamic variables (i.e. variables to the right of ♯),
+and in the elimination rule allowing Γ ⊢ t : A to be eliminated in a context Γ, ♯, Γ ′ also when Γ ′
+contains a tick.
+   Stable types (Figure 1) are types whose values by nature cannot contain time-dependent data,
+and so can be used in any dynamic context. This is implemented in the language by allowing
+variables of stable types to be introduced also over tokens. Generalising this to all variables would
+lead to space leaks. Note in particular that function types are not stable since closures can contain
+time-dependent data.
+   Elements of type A can also be constructed as guarded recursive ﬁxed points. These are par-
+ticularly useful for programming with guarded recursive types, i.e., types of the form Fix α .A
+satisfying the type isomorphism Fix α .A  A[⊲(Fix α .A)/α]. Note that there is no restriction on
+A, which can in principle contain also negative occurrences of α, although we shall not be using
+that in this paper. The basic FRP types of streams and events can be encoded as guarded recursive
+types
+                                 def                                      def
+                        Str(A) = Fix α .A × α                       Ev(A) = Fix α .A + α
+   The ﬁxed point combinator as deﬁned by Nakano [2000] is simply a term of type (⊲A → A) → A.
+In FRP a few adjustments must be made to that. First of all, a ﬁxed point will be called repeatedly at
+diﬀerent dynamic times. To avoid space leaks, ﬁxed points should therefore not have free dynamic
+variables (although the recursion variable itself should be dynamic), and the type of the ﬁxed point
+should be of the form A. In Simply RaTT, the typing rule for ﬁxed points states that Γ ⊢ fix x .t :
+A if Γ, ♯, x : ⊲A ⊢ t : A. In Lively RaTT this is too restrictive, since it prohibits nesting of guarded
+ﬁxed points and recursion over elements of the until-types A U B. The premise of the rule is
+therefore Γ, x : ⊲A, ♯ ⊢ t : A, which gives a more general ﬁxed point rule.
+   As an example, mapping of functions over streams can be deﬁned using ﬁxed points as
+map :  (A → B) →  (Str A → Str B)
+map = λf . fix m . λa :: as . (unbox f ) a :: delay ((adv (unbox m)) (adv as))
+
+, Vol. 1, No. 1, Article . Publication date: August 2020.
+Diamonds are not forever                                                                                         7
+
+where :: refers to the inﬁx constructor for streams, which in the example is also used for pattern
+matching. Note that the input function f has type (A → B) since it must be called at all futures.
+   Lively RaTT features two kinds of inductive types. The ﬁrst is the natural numbers with essen-
+tially the standard typing rules for 0, suc and recursion. Note that these apply in any context Γ
+independent of which tokens are in Γ. The second is the until-type of LTL, to be thought of as
+the inductive solution to A U B  B + A × (A U B). As for the natural numbers, there is no
+restriction on the context for the introduction rules, but the elimination rule is by nature dynamic,
+since elimination of an element of A × (A U B) should recurse one time step from now on the
+advanced element of type A U B. To avoid space leaks, the recursors should be stable, i.e., not
+depend on dynamic data. Thus eliminating from A U B into a type C requires recursors of type
+(B → C) and (A → (A U B) → C → C).
+   Finally, note that Lively RaTT is a higher-order functional programming language with the
+restriction that lambda abstraction is only allowed in contexts with no X and X⊲ . This restriction
+is inherited from Simply RaTT where it is necessary to guarantee the lack of space leaks. As we
+shall see, this appears not to be a limitation in practice.
+
+3 PROGRAMMING IN LIVELY RATT
+This section gives a number of examples of programming in Lively RaTT. First, we give a series
+of examples of programming with events. Secondly, we show how to encode fairness and how to
+implement a fair scheduler.
+
+3.1   Events and diamond
+                                                                                                               def
+As described in the introduction, events that may occur can be encoded in Lively RaTT as Ev A =
+Fix α .A + α. For example, the event that loops forever can be deﬁned as
+loopEvent :  Ev A
+loopEvent = fix e . into (in2 (unbox e))
+  The type of events that must occur can be encoded as the diamond modality from LTL, namely
+      def
+^(A) = 1 U A. Below we will use the following shorthand when working with Ev and ^:
+now^ : A → ^ A                       nowEv : A → Ev A
+now^ a = now a                       nowEv a = into (in1 a)
+wait^ : ^ A → ^ A                    waitEv : ⊲Ev A → Ev A
+wait^ d = wait hi d                  waitEv e = into (in2 e)
+Here the now^ and nowEv maps are like the return map from a monad. Both Ev and ^ further admit
+a map reminiscent of the bind map of a monad. For Ev this is given by:
+bind Ev :  (A → Ev B) →  (Ev A → Ev B)
+bind Ev = λf . (fix b . λeva . case eva of nowEv a . (unbox f ) a
+                                           waitEv e . waitEv (unbox b ⊛ e))
+where ⊛ is the inﬁx notation of the delayed function call as deﬁned in Equation 1, which can be
+given the more general type m 1 (A → B) → m 2 (A) → m 3 (B) for mi ∈ { , ⊲} with m 1 , m 2 ⩽ m 3 . To
+see that bind Ev is well-typed, consider the two cases. In the ﬁrst case a : A and hence, the unboxed
+f can be applied immediately. In the second case e : ⊲Ev A and b : ⊲(Ev A → Ev B). It then follows
+that unbox b : ⊲(Ev A → Ev B) and thus, by a delayed function application, (unbox b) ⊛ e : ⊲Ev B.
+This is then wrapped in waitEv to produce an element of Ev B as needed. Note the requirement for
+the map f : A → Ev B to be stable. This is because it might be applied in the future.
+
+                                                          , Vol. 1, No. 1, Article . Publication date: August 2020.
+8                                  Patrick Bahr, Christian Uldal Graulund, and Rasmus Ejlers Møgelberg
+
+    For ^, we deﬁne the map
+bind ^ :  (A → ^ B) →  (^ A → ^ B)
+bind ^ = λf . box (λdia . rec U (a . (unbox f ) a, u w d . wait^ d, dia))
+where again f must be stable. To see that bind ^ is well typed, consider the base and recursion
+case. In the base a : A and hence, the unboxed f can be applied immediately. In the recursion case
+u : 1, w : (A U B) and d : ^B, hence also wait^ d : ^B as required.
+   We will also use sugared syntax for recursive deﬁnitions, writing e.g. the above deﬁnition of
+bind Ev as
+bind Ev :  (A → Ev B) →  (Ev A → Ev B)
+bind Ev f ♯ (nowEv a) = (unbox f ) a
+bind Ev f ♯ (waitEv e) = waitEv (unbox (bind Ev f ) ⊛ e)
+The ♯ separates the variables into those received before and after fix, and since the two cases
+deﬁne bind Ev f by guarded recursion, this should be considered an atomic subexpression with
+type ⊲(Ev A → Ev B).
+  Similarly, the deﬁnition of bind ^ can be written in the sugared syntax as
+bind ^ :  (A → ^ B) →  (^ A → ^ B)
+bind ^ f = box bind ′^
+where bind ′^ : ^ A → ^ B
+        bind ′^ (now^ a) = (unbox f ) a
+        bind ′^ (wait^ d) = wait^ (bind ′^ d)
+Here, the two cases of the recursive deﬁnition of bind ′^ are written as pattern matching syntax. In
+the second case the subterm bind ′^ d represents the recursive call and should therefore be read as
+having type ^B. To elaborate such deﬁnitions back into rec U , replace calls such as bind ′^ d with
+a fresh variable that represents the call to the recursor. We chose to use the above style to make it
+clear when delayed arguments are used and how they are passed around.
+   Since ^ represents events that must occur, and Ev represents more general, possibly occurring,
+events there is an inclusion from ^ to Ev. Using the above syntax, this can be deﬁned by U-
+recursion as
+diaInclusion :  (^ A → Ev A)
+diaInclusion = box diaInclusion′
+where diaInclusion′ : ^ A → Ev A
+       diaInclusion′ (now^ a) = nowEv a
+       diaInclusion′ (wait^ d) = waitEv (embed (diaInclusion′ d))
+This map makes crucial use of the fact that is a sub-modality of ⊲ in the call to embed, as deﬁned
+in Equation 2.
+   A further consequence of the sub-modality relation is that non-terminating events “overrule”
+terminating events. Consider Ev containing a ^:
+diamondEvent :  (Ev ^ A → Ev A)
+diamondEvent = bind Ev diaInclusion
+The converse, a function with type ^Ev A → ^ A, can not be written in the language, since the
+inner event may be non-terminating.
+
+, Vol. 1, No. 1, Article . Publication date: August 2020.
+Diamonds are not forever                                                                                      9
+
+   There is in general no inclusion the from Ev into ^ because of the requirement that elements
+of ^A terminate. One solution is to wrap the conversion in a timeout, which will handle the non-
+terminating case. We must then supply a natural number, representing how many time steps to
+wait, and let the conversion fail if we go beyond that. We deﬁne by natural number recursion
+timeout : limit A ⇒ Nat →  (Ev A → ^ (1 + A))
+timeout 0        ♯ (nowEv a) = now^ (in2 a)
+timeout 0        ♯ (waitEv e) = now^ (in1 hi))
+timeout (suc n) ♯ (nowEv a) = now^ (in2 a)
+timeout (suc n) ♯ (waitEv e) = wait^ (delay ((unbox (timeout n)) (adv e)))
+Typing of the fourth case uses the requirement A limit: The delay corresponds to a -tick in the
+context, which in general can not be used to advance e : ⊲Ev A. It can in this case since A limit
+implies ⊲Ev A limit.
+  Even though we can not give a general function ^EvA → ^A, we can use the above timeout to
+give a function ^EvA → ^(1 + A).
+eventDiamond : limit A ⇒ Nat →  (^ Ev A → ^ (1 + A))
+eventDiamond n = bind ^ (timeout n)
+  In general we cannot join two events of type ^A and ^B to an event of type ^(A × B), i.e.,
+waiting for both events to occur and pairing up the result. Doing so for arbitrary types A and B
+may lead to space leaks: If the two events occur at diﬀerent times, the result of whichever event
+occurs ﬁrst would need to be buﬀered until the second one occurs. However, if A and B are stable,
+we can explicitly buﬀer the early event occurrence, which allows us to implement the join. The
+implementation relies on two auxiliary functions that diﬀer only in which order their arguments
+are given. We give only one of them, implemented by U-recursion:
+joinAuxA : A stable ⇒  (^ B → A → ^ (A × B))
+joinAuxA = box joinAuxA′
+where joinAuxA′ (now^ b) a = now^ ha, bi
+       joinAuxA′ (wait^ d) a = wait^ ((joinAuxA′ d) ⊙ a)
+where ⊙ is the inﬁx function
+  ⊙ : A stable ⇒ m 1 (A → B) → A → m 2 B
+f ⊙ a = delay ((adv f ) a)
+where m 1 , m 2 ∈ { , ⊲} and m 1 ⩽ m 2 . With the above, we can now deﬁne the join by U-recursion:
+join : A, B stable ⇒  (^ A → ^ B → ^ (A × B))
+join = box join′
+where join′ : ^ A → ^ B → ^ (A × B)
+        join′ (now^ a) (now^ b) = now^ (a, b)
+        join′ (now^ a) (wait^ d) = (unbox joinAuxA) (wait^ d) a
+        join′ (wait^ d) (now^ b) = (unbox joinAuxB) (wait^ d) b
+        join′ (wait^ d) (wait^ d ′ ) = wait^ ((join′ d) ⊛ d ′)
+   We now give a function constructing elements of ^ by buﬀering data for a given number of
+time steps. For this we need a type of temporal natural numbers that will serve as a means to count
+time:
+                                           Nat    = ^1
+
+                                                       , Vol. 1, No. 1, Article . Publication date: August 2020.
+10                                 Patrick Bahr, Christian Uldal Graulund, and Rasmus Ejlers Møgelberg
+
+This type can be thought of as natural numbers, where the successor operation requires one time
+step to compute. The zero and successor can be encoded as:
+                                                       0 = now^ hi
+                                                    suc n = wait^ n
+     Any temporal natural number can be imported into the future by means of U-recursion.
+import : Nat → Nat
+import 0       = delay (0 )
+import (suc n) = delay (suc (adv (import n)))
+  Given a natural number, we can convert it into a temporal natural number by recursion on
+natural numbers:
+timer : Nat → Nat
+timer 0       = delay 0
+timer (suc n) = suc (import (timer n))
+Intuitively speaking, given a natural number n, timer n is a timer with n ticks.
+   The buﬀer function takes a temporal natural number and requires A to be stable, for the input
+to be buﬀered.
+buﬀer : A stable ⇒  (Nat → A → ^ A)
+buﬀer = box buﬀer ′
+where buﬀer ′ : Nat → A → ^ A
+       buﬀer ′ 0 a       = now^ a
+       buﬀer ′ (suc n) a = wait^ ((buﬀer ′ n) ⊙ a)
+  As a ﬁnal example of working with ^ we deﬁne a simple server. First oﬀ we deﬁne the type of
+servers as
+                                     Server := Fix α .α × (Req → (^Resp × α))
+where Req and Resp are the types of requests and responses, respectively. In each step, a server
+can receive at most one request, which must eventually give a response. In either case, the server
+will return a new server in the next time step, with a possibly updated internal state.
+   With the above, we can deﬁne a simple server that given a string s and a number n, returns hs, mi
+after n time steps, where m is the number of requests received. We set Req := Nat × String and
+Resp := String × Nat, and consider String to be stable. The server is deﬁned by guarded recursion:
+rServer :  (Nat → Server)
+rServer ♯ m = into hrServerFst, rServerSndi
+where rServerFst : ⊲Server
+        rServerFst = (unbox rServer) ⊙ m
+        rServerSnd : (Nat × String) → (^ (String × Nat) × ⊲Server)
+        rServerSnd hn, si = h(unbox buﬀer) (timer n) hs, mi , (unbox rServer) ⊙ (suc m)i
+     The server can be run and initialized with 0:
+rServerRun :  Server
+rServerRun = box ((unbox rServer) 0)
+
+
+, Vol. 1, No. 1, Article . Publication date: August 2020.
+Diamonds are not forever                                                                                           11
+
+3.2 Fair streams
+A stream of type Str(A + B) will in each step produce either a value of type A or of B. For example,
+we can implement a scheduler that interleaves two streams in an alternating fashion, dropping
+every other element of either stream:
+altStr :  (Str A → Str B → Str (A + B))
+altStr ♯ (a :: as) (b :: bs) = in2 b :: (unbox altStr ′ ⊛ as ⊛ bs)
+altStr ′ :  (Str A → Str B → Str (A + B))
+altStr ′ ♯ (a :: as) (b :: bs) = in1 a :: (unbox altStr ⊛ as ⊛ bs)
+altStr and altStr ′ are deﬁned by mutual guarded recursion. The former starts with taking an el-
+ement from the second stream whereas the latter starts with taking from the ﬁrst stream. This
+mutual recursive syntax translates to a single guarded ﬁxed point in the calculus via a standard
+tupling construction that constructs both functions simultaneously:
+altStrMut :  ((Str A → Str B → Str (A + B)) × (Str A → Str B → Str (A + B)))
+altStrMut = fix r . hλas . λbs . in2 (head bs) :: (π2⊲ (unbox r) ⊛ tail as ⊛ tail bs),
+                     λas . λbs . in1 (head as) :: (π1⊲ (unbox r) ⊛ tail as ⊛ tail bs)i
+In the above deﬁnition, the variable r is of type
+               ⊲((Str(A) → Str(B) → Str(A + B)) × (Str(A) → Str(B) → Str(A + B)))
+We then use the projections πi lifted to ⊲ to access the desired component from unbox r :
+                                         πi⊲ : ⊲(A1 × A2 ) → ⊲Ai
+                                         πi⊲ = λx .delay(πi (adv x))
+Given the above tupling construction, altStr is then deﬁned as box(π1 (unbox altStrMut)). From
+now on we will use the mutual guarded recursion syntax with the understanding that it can be
+turned into a single guarded ﬁxed point by tupling.
+  The following function inhabits the same type as altStr, but it only draws elements from the
+ﬁrst stream, dropping the second stream altogether:
+dropSnd :  (Str A → Str B → Str (A + B))
+dropSnd ♯ as bs = unbox (map (box in1 )) as
+  Following the work by Cave et al. [2014], we can reﬁne the type Str(A + B) to a type Fair(A, B),
+whose inhabitants will produce in each step a value of type A or of type B, in a fair manner:
+                              Fair(A, B) = Fix α .A U (B × ⊲(B U (A × α)))
+A term of type Fair(A, B) may ﬁrst produce some elements of type A, but must after ﬁnitely many
+steps produce an element of type B. It may continue to produce more elements of type B, but
+must eventually produce an element of type A and then continue in this manner indeﬁnitely.
+This required behaviour prevents us from implementing dropSnd to produce a fair stream of type
+Fair(A, B). On the other hand, we can re-implement altStr to produce a fair stream as follows:
+altFair :  (Str A → Str B → Fair (A, B))
+altFair ♯ (a :: as) (b :: bs) = into (now hb, unbox altFair ′ ⊛ as ⊛ bsi)
+altFair ′ :  (Str A → Str B → B U (A × ⊲Fair (A, B)))
+altFair ′ ♯ (a :: as) (b :: bs) = (now ha, unbox altFair ⊛ as ⊛ bsi)
+
+                                                              , Vol. 1, No. 1, Article . Publication date: August 2020.
+12                                 Patrick Bahr, Christian Uldal Graulund, and Rasmus Ejlers Møgelberg
+
+  To simplify programming with fair streams we deﬁne shortcut constructors for the type Fair(A, B).
+To this end we deﬁne the following variant of the type Fair(A, B)
+                                        Fair′ (B, A) = B U (A × ⊲Fair(A, B))
+We now have that Fair(A, B) unfolds to A U (B × ⊲Fair′(B, A)) and thus the two types Fair(A, B)
+and Fair′ (A, B) are isomorphic. Fair streams are constructed by either staying with the ﬁrst type
+A or switching to the second type B.
+stay : A → Fair (A, B) → Fair (A, B)                          stay′ : A → Fair ′ (A, B) → Fair ′ (A, B)
+stay a d = into (wait a d)                                    stay′ a d = wait a d
+switch : B → ⊲Fair ′ (B, A) → Fair (A, B)                     switch′ : B → ⊲Fair (B, A) → Fair ′ (A, B)
+switch b d = into (now hb, di)                                switch′ b d = now hb, di
+From the types above one can immediately see that we can only stay with the same type ﬁnitely
+often – indicated by the   modality – whereas we can switch arbitrarily – indicated by the ⊲
+modality. Using the above shorthands, the altFair function can thus be implemented more con-
+cisely as follows:
+altFair :  (Str A → Str B → Fair (A, B))
+altFair ♯ (a :: as) (b :: bs) = switch b (unbox altFair ′ ⊛ as ⊛ bs)
+altFair ′ :  (Str A → Str B → Fair ′ (B, A))
+altFair ′ ♯ (a :: as) (b :: bs) = switch′ a (unbox altFair ⊛ as ⊛ bs)
+   The fair stream type Fair(A, B) can be considered a special case of the stream type Str(A + B)
+with additional liveness constraints. We can always forget these constraints by converting a fair
+stream into a normal stream:
+runFair :  (Fair (A, B) → Str (A + B))
+runFair ♯ = run1
+  where run2 : Fair ′ (B, A) → Str (A + B)
+          run2 (stay′ b d) = in2 b :: embed (run2 d)
+          run2 (switch′ a d) = in1 a :: unbox runFair ⊛ d
+            run1 : Fair (A, B) → Str (A + B)
+            run1 (stay a d) = in1 a :: embed (run1 d)
+            run1 (switch b d) = in2 b :: delay (run2 (adv d))
+   The function runFair is deﬁned by guarded recursion with two nested U-recursions on the
+two nested U-types that make up the fair stream type. Note that the two recursive calls run1 d
+and run2 d produce a delayed stream of type (Str(A + B)). Therefore, we have to use embed to
+convert them to type ⊲(Str(A + B)).
+   We conclude with an example that implements a more interesting interleaving of two streams
+into a fair stream, namely the fair scheduler from Cave et al. [2014] that selects a progressively
+increasing number of elements from the ﬁrst stream for each time it selects an element from the
+second stream:
+sch : limit A, limit B ⇒  (Nat → Str A → Str B → Fair (A, B))
+sch ♯ n as bs = until (timer n) n as bs
+   where until : Nat → Nat → Str A → Str B → Fair (A, B))
+          until (suc n) m (a :: as) (b :: bs) = stay a (until n ⊙ m ⊛ as ⊛ bs))
+          until 0 m (a :: as) (b :: bs)
+
+, Vol. 1, No. 1, Article . Publication date: August 2020.
+Diamonds are not forever                                                                                         13
+
+               = switch b (unbox sch ′ ⊙ m + 1 ⊛ as ⊛ bs)
+sch ′ : limit A, limit B ⇒  (Nat → Str A → Str B → Fair ′ (B, A))
+sch ′ ♯ n (a :: as) (b :: bs) = switch′ a (unbox sch ⊙ n ⊛ as ⊛ bs)
+  In particular unbox sch 0 as bs produces a fair stream of the following form:
+           B    A A B       A A A B           A A A A B               A A A A A B...
+  The fair scheduler is implemented by guarded mutual recursion with a nested U-recursion. The
+natural number is ﬁrst turned into a timer, which is then recursed over using the until function. In
+each recursive step of until – corresponding to a tick of the timer – we select from the ﬁrst stream.
+But once the timer reaches 0 , we switch to selecting from the second stream, then immediately
+switch to selecting from the ﬁrst stream again, increment the counter m, and proceed by guarded
+recursion.
+  Note that we require A and B to be limit types so that in turn Str(A) and Str(B) are limit types.
+The latter is needed in the ﬁrst clause of the until function so that we may apply the recursive
+call until n of type (Nat → Str(A) → Str(B) → Fair(A, B)) to both as and bs, which are of type
+⊲Str(A) and ⊲Str(B), respectively.
+
+4 OPERATIONAL SEMANTICS
+The operational semantics of Lively RaTT is divided into two parts: an evaluation semantics that
+captures the computational behaviour at each time instant (section 4.1), and a step semantics that
+describes the dynamic behaviour of a Lively RaTT program over time. We introduce the latter in
+two stages. At ﬁrst we only look at programs without external input (section 4.2). Afterwards we
+extend the semantics to account for programs that react to external inputs (section 4.3), e.g., terms
+of type (Str(A) → Str(B)), which continuously read inputs of type A and produce outputs of
+type B. Along the way we give a precise account of our main technical results, namely produc-
+tivity, termination, liveness, and causality properties of the operational semantics, as well as the
+absence of implicit space leaks. To prove the latter, the evaluation semantics is formulated using a
+store on which external inputs and delayed computations are placed. At each reduction step, the
+step semantics garbage collects all elements of the store that are more than one step old, thereby
+avoiding implicit space leaks by contruction.
+
+4.1   Evaluation semantics
+The evaluation semantics is presented as a big-step operational semantics in Figure 4 and describes
+how a conﬁguration consisting of a term t and a store σ evaluates to a value v and an updated store
+τ in the current time instant, denoted ht; σ i ⇓ hv; τ i. In the machine, unlike the surface language,
+terms can contain locations l, to be thought of as locations in the store. Formally, these range
+over a given set Loc of locations divided into a countably inﬁnite collection of namespaces each
+consisting of countably inﬁnitely many locations. The grammar below describes which terms of
+the calculus are considered values:
+v, w ::= hi | 0 | suc v | λx .t | hv, wi | ini v | box t | delay t | fix x .t | l | into v | now v | waitv w
+   A store can be of one of three forms: σ ::= • | η L | η N Xη L . The null store • is used for a special
+state of the machine in which it can neither write to the store, nor read from it. In the other two
+forms η L (the ‘later’ heap) and η N (the ‘now’ heap) are heaps, i.e., pairs of a namespace and a ﬁnite
+mapping from the namespace to terms. In either of the two latter cases, the evaluation semantics
+can update all heaps present by allocating fresh locations and placing delayed computations in
+them, but it can only read from the η N heap. The notation σ , l 7→ t refers to an extension of the
+
+                                                            , Vol. 1, No. 1, Article . Publication date: August 2020.
+14                                 Patrick Bahr, Christian Uldal Graulund, and Rasmus Ejlers Møgelberg
+
+                                                   Call-by-value λ-calculus:
+                                                                 ht; σ i ⇓ hv; σ ′i             ht ′ ; σ ′i ⇓ hv ′; σ ′′ i
+                    hv; σ i ⇓ hv; σ i                                    hht, t ′ i ; σ i ⇓ hhv, v ′i ; σ ′′i
+
+              ht; σ i ⇓ hhv 1, v 2 i ; σ ′i          i ∈ {1, 2}                      ht; σ i ⇓ hv; σ ′i            i ∈ {1, 2}
+                                                    ′
+                         hπi (t); σ i ⇓ hvi ; σ i                                         hini (t); σ i ⇓ hini (v); σ ′i
+
+                       ht; σ i ⇓ hini (v); σ ′i               hti [v/x]; σ ′i ⇓ hvi ; σ ′′ i             i ∈ {1, 2}
+                                                                                                  ′′
+                                           hcase t of in1 x .t 1 ; in2 x .t 2 ; σ i ⇓ hvi ; σ i
+
+                   ht; σ i ⇓ hλx .s; σ ′i               ht ′ ; σ ′i ⇓ hv; σ ′′i          hs[v/x]; σ ′′i ⇓ hv ′; σ ′′′ i
+                                                          ht t ′ ; σ i ⇓ hv ′; σ ′′′ i
+                                      Modalities, U-types, guarded recursion:
+           l = alloc (σ )        σ ,•                          ht; η N i ⇓ l; η ′N               η ′N (l); (η ′N Xη L ) ⇓ hv; σ ′i
+        hdelay t; σ i ⇓ hl; (σ , l 7→ t)i                                      hadv t; (η N Xη L )i ⇓ hv; σ ′i
+
+          ht; •i ⇓ hbox t ′ ; •i             ht ′ ; σ i ⇓ hv; σ ′i         σ ,•                           ht; σ i ⇓ hv; σ ′i
+                            hunbox t; σ i ⇓ hv; σ ′i                                                hsuc t; σ i ⇓ hsuc v; σ ′i
+
+                                            hn; σ i ⇓ h0; σ ′i            hs; σ ′i ⇓ hv; σ ′′i
+                                                hrecNat (s, x y.t, n); σ i ⇓ hv; σ ′′i
+
+     hn; σ i ⇓ hsuc v; σ ′i           hrecNat (s, x y.t, v); σ ′ i ⇓ hv ′; σ ′′ i                ht[v/x, v ′/y]; σ ′′ i ⇓ hw; σ ′′′ i
+                                               hrecNat (s, x y.t, n); σ i ⇓ hw; σ ′′′ i
+
+                     ht; σ i ⇓ hv; σ ′i                              ht 1 ; σ i ⇓ hv 1 ; σ ′i          ht 2 ; σ ′i ⇓ hv 2 ; σ ′′i
+              hnow t; σ i ⇓ hnowv; σ ′i                                    hwait t 1 t 2 ; σ i ⇓ hwaitv 1 v 2 ; σ ′′ i
+
+                                 hu; σ i ⇓ hnow v; σ ′i                   hs[v/x]; σ ′i ⇓ hw; σ ′′i
+                                              hrec U (x .s, x y z.t, u); σ i ⇓ hw; σ ′′i
+
+                                              hu; σ i ⇓ hwait v 1 v 2 ; σ ′i
+         ht[v 1 /x, v 2 /y, l/z]; (σ , l 7→ rec U (x .s, x y z.t, adv(v 2 )))i ⇓ hv ′; σ ′′ i
+                                       ′
+                                                                                                                    l = alloc (σ ′)
+                                              hrec U (x .s, x y z.t, u); σ i ⇓ hv ′; σ ′′ i
+
+                               ht; σ i ⇓ hv; σ ′i                                        ht; σ i ⇓ hintov; σ ′i
+                         hinto t; σ i ⇓ hinto v; σ ′i                                    hout t; σ i ⇓ hv; σ ′i
+
+          ht; •i ⇓ hfix x .t ′ ; •i           ht ′ [box(delay(unbox(fix x .t ′ )))/x]; σ i ⇓ hv; σ ′i                        σ ,•
+                                                                                     ′
+                                                         hunbox t; σ i ⇓ hv; σ i
+
+                                                   Fig. 4. Evaluation semantics.
+
+
+, Vol. 1, No. 1, Article . Publication date: August 2020.
+Diamonds are not forever                                                                                             15
+
+
+  ht; ηXi ⇓ hv :: w; η N Xη L i           ht; ηXi ⇓ hwait v w; η N Xη L i          ht; ηXi ⇓ hnow v; η N Xη L i
+              v                                        v                                       v
+      ht; ηi =⇒Str hadv w; η L i             ht; ηi =⇒ U hadv w; η L i               ht; ηi =⇒ U hHALT; η L i
+
+               v                              hv,w i                                     hv,w i
+       ht; ηi =⇒ U ht ′ ; η ′i         ht; ηi =⇒ U hHALT; η ′i                   ht; ηi =⇒ U hHALT; η ′i
+              inp v                            in2 v                                   in1 v
+  ht; η; pi =⇒F ht ′ ; η ′; pi        ht; η; 1i =⇒F hadv w; η ′; 2i         ht; η; 2i =⇒F hout(adv w); η ′; 1i
+
+                          Fig. 5. Step semantics for streams, until types and fair streams.
+
+
+
+
+heap furthest to the right in σ , and alloc (−) is a function returning fresh location in the heap
+furthest to the right.
+   The fragment of Lively RaTT consisting of the lambda calculus with sums, products, and natural
+numbers is given a standard call-by-value semantics. The non-standard parts of the semantics
+involve the three modalities , , and ⊲; the recursion principle for U types; and the ﬁxed point
+combinator.
+   The constructors for the three modalities – box and delay – have a call-by-name semantics and
+produce suspended computations. Terms of the form box t are values consisting of unevaluated
+terms t, which are only evaluated once they are consumed by unbox. Terms of the form delay t
+are computations that may be executed in the next time step. These computations are suspended
+and placed on the heap, since the evaluation semantics only describes computations at the current
+time instant. In the next time instant, these can computation will be executed when adv is applied
+to their location. The safety of the step semantics shows that such delayed computations will only
+be executed in the next time step, and do not need to be stored for future steps. Note that in some
+special cases, a term delay(t) will be executed immediately, for example when evaluating a closed
+term of the form adv(delay(t)). Although such a term is not well-typed as a closed term by itself,
+it can occur in the evaluation of the step semantics.
+   The operational semantics of the guarded ﬁxed point combinator fix closely follows the intu-
+ition provided by its type: The ﬁxed point fix x .t is unfolded by delaying it into the future and
+substituting it for x in t. However, since fix x .t is of type A, it ﬁrst has to be unboxed before the
+delay and boxed again afterwards.
+   The recursion principle for U types is similar to the primitive recursion principle one would
+obtain for an inductive type µα .B +(A×α). The diﬀerence to an U type, i.e., a type µα .B +(A× α),
+is that each recursive call rec U (. . . ) is shifted one time step into the future by placing it in the heap.
+As opposed to fix, however, no additional unboxing and re-boxing is required.
+
+4.2     Step semantics
+The step semantics given in Figure 5 describes the computation performed by a Lively RaTT pro-
+                                        v
+gram over time. The notation ht; ηi =⇒Str ht ′ ; η ′i indicates the passage of one time step during
+which a conﬁguration consisting of a stream program t and a heap η transitions to the program
+t ′ and heap η ′ emitting the output v. We give three separate step semantics for stream, until, and
+fair stream types, denoted =⇒Str , =⇒ U , and =⇒F , respectively. In addition, we state our metathe-
+oretic results: =⇒Str is productive, =⇒ U is guaranteed to terminate, and =⇒F indeed produces a
+fair stream. But we defer the proofs of these results to section 5.
+
+                                                                , Vol. 1, No. 1, Article . Publication date: August 2020.
+16                                 Patrick Bahr, Christian Uldal Graulund, and Rasmus Ejlers Møgelberg
+
+   A closed term t of type Str(A) is meant to produce an inﬁnite stream v 1 , v 2, v 3, . . . of values
+of type A in a step-by-step fashion:
+                                                 v1              v2               v3
+                               hunbox t; ∅i =⇒Str ht 1 ; η 1 i =⇒Str ht 2 ; η 2 i =⇒Str · · ·
+                        vi
+Each step hti ; ηi i =⇒Str hti +1 ; ηi +1i proceeds by ﬁrst evaluating hti ; ηi Xi to vi :: w; ηi′ Xηi +1 , i.e.,
+the head vi : A and the tail w : ⊲Str(A) of the steam. Computation may then proceed in the next
+time step with the term ti +1 = adv w and heap ηi +1 The old heap ηi′ , which consists of ηi possibly
+extended during evaluation of ti , is garbage collected.
+   We can show that a term of type Str(A) indeed produces such an inﬁnite sequences of outputs.
+To state the productivity property of streams concisely, we restrict ourselves to streams over value
+types, which are described by the following grammar:
+                                           U , V ::= 1 | Nat | U × V | U + V
+
+
+Theorem 4.1 (productivity). If ⊢ t : Str(A), then there is an inﬁnite sequence of reduction steps
+                                                 v1              v2               v3
+                               hunbox t; ∅i =⇒Str ht 1 ; η 1 i =⇒Str ht 2 ; η 2 i =⇒Str · · ·
+Moreover, if A is a value type, then ⊢ vi : A for all i ≥ 1.
+   In particular, this means that the machine will never get stuck trying to access a heap location
+that has been garbage collected. In other words, the aggressive garbage collection of the heap used
+in the step semantics is safe.
+   Intuitively speaking, value types describe static, time independent data, and therefore exclude
+functions and modal types. Since A is a value type in the above theorem, we can give a concise
+characterisation of the output produced by the stream in terms of the syntactic typing ⊢ vi : A.
+   The operational semantics for until types proceeds similarly to stream types, but has an addi-
+tional case for when the computation eventually halts by evaluating to a value of the form nowv.
+   We can show that a term of type (A U B) produces a sequence of values of type A, but
+eventually halts with a value of type B:
+Theorem 4.2 (termination). If ⊢ t : (A U B), then there is a ﬁnite sequence of reduction steps
+                                     v1                    v2            v2        vn
+                   hunbox t; ∅i =⇒ U ht 1 ; η 1 i =⇒ U ht 2 ; η 2 i =⇒ U . . . =⇒ U hHALT; ηn i
+Moreover, if A and B are value types, then ⊢ vi : A for all 0 < i < n, and ⊢ vn : B.
+   The computation performed by a fair stream of type Fair(A, B) requires a bit of additional
+bookkeeping: The state of the machine is represented by a triple ht; η; pi consisting of a term t, a
+heap η and a value p ∈ {1, 2} that indicates the mode that the computation represented by t is in.
+If p = 1, then the most recent output was of type A, whereas p = 2 indicates that the most recent
+output was of type B. A fair execution thus means that the computation may not remain in the
+same mode indeﬁnitely.
+Theorem 4.3 (liveness). If ⊢ t : Fair(A, B), then there is an inﬁnite sequence of reduction steps
+                                                inp1 v 1              inp2 v 2           inp3 v 3
+                      hout (unbox t); ∅; 1i =⇒F ht 1 ; η 1 ; p1 i =⇒F ht 2 ; η 2 ; p2 i =⇒F . . .
+such that for each p ∈ {1, 2}, we have that pi = p for inﬁnitely many i ≥ 1. Moreover, if A and B
+are value types, then ⊢ inpi vi : A + B for all i ≥ 1.
+  As a special case of the fair stream type we obtain the type Live(A) = Fair(1, A). Terms of this
+type do not produce a result at every time step but they will produce inﬁnitely many results.
+
+, Vol. 1, No. 1, Article . Publication date: August 2020.
+Diamonds are not forever                                                                                                        17
+
+
+                ht; η, l 7→ v :: l ′Xl ′ 7→ hii ⇓ hv ′ :: w; η N Xη L , l ′ 7→ hii                  l ′ = alloc (ηX)
+                                                             v/v ′
+                                             ht; η; li =⇒Str hadv w; η L ; l ′i
+
+            ht; η, l 7→ v :: l ′Xl ′ 7→ hii ⇓ hwait v ′ w; η N Xη L , l 7→ hii                       l ′ = alloc (ηX)
+                                                             v/v ′
+                                             ht; η; li =⇒ U hadv w; η L ; l ′i
+
+                ht; η, l 7→ v :: l ′ Xl ′ 7→ hii ⇓ hnow v ′; η N Xη L , l ′ 7→ hii                  l ′ = alloc (ηX)
+                                                             v/v ′
+                                             ht; η; li =⇒ U hHALT; η L ; l ′i
+
+                             v/v ′                                                    v/ hv ′,w i
+                   ht; η; li =⇒ U ht ′ ; η ′; l ′i                      ht; η; li       =⇒ U        hHALT; η ′; l ′i
+                            v/inp v ′                                                  v/in2 v ′
+                ht; η; l; pi =⇒F ht ′ ; η ′; l ′; pi                   ht; η; l; 1i =⇒F hadv w; η ′; l ′; 2i
+
+                                                       v/ hv ′,w i
+                                           ht; η; li     =⇒ U        hHALT; η ′; l ′i
+                                                     v/in1 v ′
+                                        ht; η; l; 2i =⇒F hout(adv w); η ′; l ′; 1i
+
+                    Fig. 6. Reactive step semantics for streams, until types and fair streams.
+
+
+4.3   Reactive step semantics
+The step semantics in section 4.2 captures closed computations without input from an external
+environment. To capture reactive computations, we give for each step semantics =⇒M , a corre-
+sponding reactive step semantics in Figure 6. For instance, the reactive step semantics for streams
+                                                                                                                        v/v ′
+may at each step consume some input v and produce an output v ′, which we denote by =⇒Str .
+   To supply input to the computation, the machine conﬁgurations for the reactive step seman-
+tics are extended by an additional component l, which is the heap location from where the next
+input value can be retrieved. For instance, the reactive step semantics for streams takes a step
+        v/v ′
+ht; η; li =⇒Str ht ′ ; η ′; l ′i by placing the value v :: l ′ in the heap location location l, where l ′ is a
+freshly allocated heap location that serves as a stand-in for the subsequent input. Assigning l ′ the
+dummy value hi will prevent the machine from allocating l ′ during evaluation of t. The reactive
+step semantics for U-types and fair streams follow the same pattern.
+   Given a term t of type (Str(A) → Str(B)), and a sequence v 1, v 2 , . . . of values of type A, there
+is an inﬁnite sequence of reduction steps
+                                                 v 1 /v 1′                v 2 /v 2′                   v 3 /v 3′
+                   hunbox t (adv l 0 ); ∅; l 0i =⇒Str ht 1 ; η 1 ; l 1 i =⇒Str ht 2 ; η 2 ; l 2 i =⇒Str · · ·
+such that ⊢ vi : B for all i ≥ 1. The ﬁrst term of the computation sets up the initial promise of an
+input by giving the term unbox t of type Str(A) → Str(B) the argument adv l 0 . The location l 0 is
+simply the ﬁrst fresh heap location, i.e. l 0 = alloc (∅); While adv l 0 is not a well-typed term, it has
+the type Str(A) semantically, in the sense that adv l 0 is a term in the logical relation JStr(A)K that
+we construct in section 5.
+Theorem 4.4 (causality). Let v 1 , v 2, . . . be an inﬁnite sequence of values with ⊢ vi : A for all
+i ≥ 1.
+
+                                                                         , Vol. 1, No. 1, Article . Publication date: August 2020.
+18                                 Patrick Bahr, Christian Uldal Graulund, and Rasmus Ejlers Møgelberg
+
+     (i) If ⊢ t : (Str(A) → Str(B)), then there is an inﬁnite sequence of reduction steps
+                                                   v 1 /v 1′                        v 2 /v 2′                        v 3 /v 3′
+                   hunbox t (adv l 0 ); ∅; l 0i =⇒Str ht 1 ; η 1 ; l 1 i =⇒Str ht 2 ; η 2 ; l 2 i =⇒Str · · ·
+          Moreover, if B is a value type, then ⊢ vi′ : B for all i ≥ 1.
+     (ii) If ⊢ t : (Str(A) → B U C), then there is a ﬁnite sequence of reduction steps
+                                   v 1 /v 1′                    v 2 /v 2′                       v 3 /v 3′           v n /v n′
+      hunbox t (adv l 0 ); ∅; l 0i =⇒ U ht 1 ; η 1 ; l 1 i =⇒ U ht 2 ; η 2 ; l 2 i =⇒ U . . . =⇒ U hHALT; ηn ; ln i
+          Moreover, if B and C are value types, then ⊢ vi′ : B for all 0 < i < n, and ⊢ vn′ : C.
+    (iii) If ⊢ t : (Str(A) → Fair(B, C)), then there is an inﬁnite sequence of reduction steps
+                                               v 1 /inp1 v 1′                              v 2 /inp2 v 2′                              v 3 /inp3 v 3′
+       hout (unbox t (adv l 0 )); ∅; l 0; 1i       =⇒F           ht 1 ; η 1 ; l 1 ; p1 i       =⇒F          ht 2 ; η 2 ; l 2 ; p2 i        =⇒F          ...
+        such that for each p ∈ {1, 2}, we have that pi = p for inﬁnitely many i ≥ 1. Moreover, if B
+        and C are value types, then ⊢ inpi vi′ : B + C for all i ≥ 1.
+                                                                                                                     v i +1 /v i′ +1
+   Since the operational semantics is deterministic, in each step hti ; ηi ; li i =⇒Str hti +1 ; ηi +1; li +1 i
+the resulting output vi′+1 and new state of the computation hti +1 ; ηi +1; li +1 i are uniquely determined
+by the previous state hti ; ηi ; li i and the input vi +1. Thus, vi′+1 and hti +1 ; ηi +1; li +1i are independent
+of future inputs v j with j > i + 1. The same is true for the corresponding reactive step semantics
+of U-types and fair streams.
+
+5     METATHEORY
+In this section we show the soundness of the type system, which typically means that a well-typed
+term will never get stuck. However, we show a stronger, semantic type soundness property that
+will allow us to prove the operational properties detailed in section 4. To this end, we devise a
+Kripke logical relation. Essentially, such a logical relation is a family JAK(w) of sets of closed terms
+that satisfy the desired soundness property. This family of sets is indexed by w drawn from a
+suitable sets of “worlds” and deﬁned inductively on the structure of the type A and world w. The
+proof of soundness is then reduced to a proof that ⊢ t : A implies t ∈ JAK(w).
+   The full proofs of our results can be found in the accompanying technical appendix.
+
+5.1     Worlds
+To a ﬁrst approximation, the worlds in our logical relation contain two ordinals α ⩽ ω and β < ω ·2
+and a store σ . The two ordinals are used to deﬁne the logical relation for recursive types, the
+ﬁrst for (temporal) inductive types and the latter for step-indexed guarded recursive types. For
+guarded recursive types, we achieve this by deﬁning J⊲AK(σ , α, β) in terms of JAK(σ , α, β ′ ) for
+strictly smaller β ′ . Since unfolding Fix α .A introduces a ⊲, the step index decreases for the recursive
+call. For the inductive types, we deﬁne JA U BK(σ , α, β) in terms of J (A U B)K(σ , α ′, β) where
+α ′ < α. Intuitively, α gives an upper limit to the number of unfoldings of the inductive type used
+in terms.
+   While this setup is suﬃcient for proving productivity, safety of garbage collection, termination,
+and liveness properties, it is not enough to capture causality. To characterise causality, the logical
+relation also needs to account for the possible inputs a given term may receive. We do this by
+further indexing the logical relation by a sequence of future inputs. To this end, we assume an
+inﬁnite sequence of heaps η 1 ; η 2 ; . . ., denoted η, that describes the input that is received at each
+point in the future. The namespaces of all heaps in η and σ are assumed pairwise disjoint. The
+worlds in our logical relation are thus of the from (σ , η, α, β).
+
+, Vol. 1, No. 1, Article . Publication date: August 2020.
+Diamonds are not forever                                                                                         19
+
+  As is standard for Kripke logical relations, our relation will be closed under moving to a bigger
+world. Worlds are ordered as follows: (σ , η, α, β) ⩽ (σ ′, η ′, α ′, β ′ ) if σ ⊑X σ ′, η ⊑ η ′ , α = α ′
+and β ′ ⩽ β. Here η ⊑ η ′ refers to the pointwise ordering on partial maps (assuming identity of
+namespaces) and σ ⊑X σ ′ is the extension of this with the rule η L ⊑X η N Xη L to a preorder. Note
+that the null store • is only related to itself under this ordering.
+
+5.2   Support and renamings
+To prove closure of the Kripke semantics under store extensions, a similar property must be proved
+for the machine, i.e, if ht; σ i evaluates to a value and if σ ⊑X σ ′ then ht; σ ′i evaluates to the
+same value. However, this statement is not entirely true, because the machine, when run in an
+extended state, may allocate diﬀerent locations on the heap and the resulting values may diﬀer
+correspondingly. To prove that this is the only way that the values can diﬀer, we introduce notions
+of a renaming and support.
+   A renaming is a map ϕ : Loc → Loc respecting name spaces. Such a map acts on terms by
+substitution, and this extends to heaps and stores by ϕ(η, l 7→ t) = ϕ(η), ϕ(l) 7→ ϕ(t). We write
+ϕ : (t, σ , η) → (t ′, σ ′, η) if ϕ(t) = t ′, ϕ(σ ) ⊑X σ ′, ϕ(η) ⊑ η ′ . Given a term t and a pair of a store
+and a heap sequence (σ , η), we say that t is supported by (σ , η), written t ⊲⊳ (σ , η), if whenever a
+location in t occurs in the namespaces of σ or η, it must be in the domain of σ or η, respectively.
+Given (σ , η), we write (σ , η) supported if all values in the codomains of σ and η are supported by
+(σ , η). We restrict attention to Kripke worlds where (σ , η) is supported.
+
+5.3 Logical relation
+Our logical relation consists of two parts: A value relation VJAK(w) that contains all values that
+semantically inhabit type A at the world w, and a corresponding term relation T JAK(w) containing
+terms that evaluate to element in VJAK(w). The two relations are deﬁned by mutual induction
+in Figure 7. More precisely, the two relations are deﬁned by well-founded recursion by the lexico-
+graphic ordering on the tuple (β, |A| , α, e), where |A| is the size of A deﬁned below, and e = 1 for
+the term relation and e = 0 for the value relation.
+                            |α | = |⊲A| = |1| = |Nat| = 1
+                        |A × B| = |A + B| = |A U B| = |A → B| = 1 + |A| + |B|
+                           |A| = | A| = |Fix α .A| = 1 + |A|
+Note that since |⊲(Fix α .A)| = |α |, the size of A[⊲Fix α .A/α] is strictly smaller than that of Fix α .A,
+which justiﬁes the well-foundedness of recursive types. Note also that VJA U BK(σ , η, α, β) is
+deﬁned in terms of VJ (A U B)K(σ , η, α ′, β) for α ′ < α. To obtain well-foundedness, we would
+need | (A U B)| ⩽ |A U B|, which is not true. But this problem can be avoided by “inlining” the
+deﬁnition of VJ (A U B)K(σ , η, α ′, β), which is deﬁned in terms of T JA U BK(σ ′, η ′, α ′, β) where
+σ ′ and η ′ are appropriately modiﬁed. For the sake of readability, we will keep the deﬁnitions as
+given.
+   In the deﬁnition for A → B we explicitly add the closure properties for support, renaming and
+worlds. Further, we restrict the lambda abstractions to garbage collected stores. This reﬂects the
+typing rule for lambda abstractions, which requires Γ to be tick-free.
+   The deﬁnition of A captures the notion of stability. All terms must be free of locations and able
+to evaluate safely with any input sequence and hence, in any future.
+   The value relations for ⊲A and A diﬀer only in the case where β is a limit ordinal. In the suc-
+cessor case, they encapsulate the soundness of garbage collection: The set VJm aK(σ , (η; η), α, β +
+1), m ∈ { , ⊲} contains all heap locations that can be read and executed safely in the next timestep.
+
+                                                            , Vol. 1, No. 1, Article . Publication date: August 2020.
+20                                 Patrick Bahr, Christian Uldal Graulund, and Rasmus Ejlers Møgelberg
+
+
+                 VJ1K(w) = {hi} ,
+              VJNatK(w) = {sucn 0 | n ∈ N } ,
+           VJA × BK(w) = {(v 1, v 2 ) | v 1 ∈ VJAK(w) ∧ v 2 ∈ VJBK(w) } ,
+           VJA + BK(w) = {in1 v | v ∈ VJAK(w) } ∪ {in2 v | v ∈ VJBK(w) }
+VJA → BK(σ , η, α, β) = {λx .t | t ⊲⊳ (σ , η) ∧ ∀β ′ ≤ β.∀ψ : (t, σ , η) → (t ′, σ ′, η ′).
+                                      ∀v ∈ VJAK(gc (σ ′) , η ′, α, β ′ ).t ′ [v/x] ∈ T JBK(gc (σ ′) , η ′, α, β ′ )}
+                         
+   VJAK(σ , η, α, β) = t ∀η ′ .unbox t ∈ T JAK(∅, η ′, α, β) ∧ t location-free
+                         
+                          dom (gc (σ ))                                   β = 0∧σ , •
+                         
+                         
+                         
+VJ AK(σ , (η; η), α, β) = {l | adv l ∈ T JAK(gc (σ ) Xη, η, α, β ′ ) } β = β ′ + 1 ∧ σ , •
+                         
+                         
+                          {l | adv l ∈ T JAK(gc (σ ) Xη, η, α, β) } β limit ordinal ∧ σ , •
+                         
+                         
+                          dom (gc (σ ))                                   β = 0∧σ , •
+                         
+                         
+                         
+VJ⊲AK(σ , (η; η), α, β) = {l | adv l ∈ T JAK(gc (σ ) Xη, η, α, β ′ ) } β = β ′ + 1 ∧ σ , •
+                         
+                          Ñβ ′ <β VJ⊲AK(σ , (η; η), α, β ′ )
+                         
+                                                                           β limit ordinal ∧ σ , •
+                         
+         VJFix α .AK(w) = {into(v) | v ∈ VJA[⊲(Fix α .A)/α]K(w) }
+ VJA U BK(σ , η, α, β) = {nowv | v ∈ VJBK(σ , η, ω, β) } ∪
+                                 {wait v w | v ∈ VJAK(σ , η, ω, β) ∧ ∃α ′ < α .w ∈ VJ (A U B)K(σ , η, α ′ , β) }
+        T JAK(σ , η, α, β) = {t | t ⊲⊳ (σ , η) ∧ ∃σ ′, v. ht; σ i ⇓ hv; σ ′i ∧ v ∈ VJAK(σ ′, η, α, β) }
+
+              Garbage collection:                 gc (•) = •       gc (η L ) = η L   gc (η N Xη L ) = η L
+
+                                                  Fig. 7. Logical Relation.
+
+
+In particular, such terms must evaluate in the garbage collected store extended with the next set
+of external inputs. If β is a limit ordinal, A has the same interpretation except that the index β is
+ﬁxed. This is to ensure that inductive types have the correct global behaviour. On the other hand,
+⊲A is deﬁned to be the intersection of the interpretation at all smaller (β)-indices. This deﬁnition
+is needed for the interpretation of ﬁxed points.
+   In the deﬁnition of A U B we see the use of the α-index to give an upper bound on the number
+of unfoldings used in the elements of the logical relation. In particular, if α = 0, the relation
+contains only values of the form now v whereas if α > 0, the relation also contain values of the
+form waitu w deﬁned in terms of values from VJ (A U B)K(σ , η, α ′, β) where α ′ < α.
+   Our value and term interpretation is closed w.r.t the Kripke structure on σ , η and β and the value
+relation is upwards closed w.r.t α for U-types.
+Lemma 5.1 (Kripke Properties). Given A, B and worlds (σ , η, α, β), (σ ′, η ′, α ′, β ′ ) s.t σ ⊑X σ ′, η ⊑
+η ′, α ⩽ α ′ and β ′ ⩽ β we have
+    (1) VJAK(σ , η, α, β) ⊆ VJAK(σ ′, η ′, α, β ′ )
+    (2) T JAK(σ , η, α, β) ⊆ T JAK(σ ′, η ′, α, β ′ )
+    (3) VJA U BK(σ , η, α, β) ⊆ VJA U BK(σ , η, α ′, β)
+   As stated above we treat               as a sub-modality of ⊲ and this is expressed semantically in the
+following lemma:
+
+
+, Vol. 1, No. 1, Article . Publication date: August 2020.
+Diamonds are not forever                                                                                          21
+
+
+                         CJ·K(•, η, β) = {∗}
+                 CJΓ, x : AK(σ , η, β) = {γ [x 7→ v] | γ ∈ CJΓK(σ , η, β), v ∈ VJAK(σ , η, ω, β) }
+           CJΓ, X⊲ K((η N Xη L ), η, β) = CJΓK(η N , (η L ; η), β + 1)
+                                          (
+                                            CJΓK(η N , (η L ; η), β)     β limit ordinal
+           CJΓ, X K((η N Xη L ), η, β) =
+                                            CJΓK(η N , (η L ; η), β + 1) otherwise
+                                          Ø
+                     CJΓ, ♯K(σ , η, β) =     CJΓK(•, η ′, β)             σ ,•
+                                          η′
+
+
+                                          Fig. 8. Context Relation
+
+
+Lemma 5.2 (Sub-modality). Given A and world (σ , η, α, β) then
+                                 VJ AK(σ , η, α, β) ⊆ VJ⊲AK(σ , η, α, β)
+  Proof. Follows by transﬁnite induction on β.                                                                     
+  The next lemma justiﬁes the terminology ‘limit types’, by showing that the interpretation of
+these at limit ordinals is the intersection of the interpretations at the ordinals below. In category
+theoretic terms, the intersection is a limit, and such a type is a sheaf [MacLane and Moerdijk 2012].
+Lemma 5.3 (Limit Types). If A limit and β is a limit ordinal, then
+    Ù                                               Ù
+       VJAK(σ , η, α, β ′ ) = VJAK(σ , η, α, β)          T JAK(σ , η, α, β ′ ) = T JAK(σ , η, α, β)
+      β ′ <β                                              β ′ <β
+
+  Proof. In the ﬁrst equality, the inclusion from right to left follows from Lemma 5.1, and the
+other inclusion is proved by induction on A. The second equality then follows from the ﬁrst. 
+  In the special case where A is a limit type,        and ⊲ do in fact coincide:
+Corollary 5.4 (Sub-modality at limit). Given A and a world w s.t. A limit, then
+                                         VJ AK(w) = VJ⊲AK(w)
+   Proof. One inclusion always holds by Lemma 5.2, and the two sets are equal by deﬁnition ex-
+cept when β is a limit ordinal. In that case, by Lemma 5.3 it suﬃces to show that if v ∈ VJ⊲AK(σ , (η; η), α, β)
+then adv v ∈ T JAK((gc (σ ) Xη); η, α, β ′ ) for all β ′ < β, which follows from v ∈ VJ⊲AK(σ , (η; η), α, β ′ +
+1)                                                                                                      
+  Finally, we obtain the semantic soundness of the language phrased as the following fundamental
+property of the logical relation T JAK(σ , η, ω, β).
+Theorem 5.5 (Fundamental Property). If Γ ⊢ t : A and γ ∈ CJΓK(σ , η, β), then tγ ∈ T JAK(σ , η, ω, β).
+   Here CJΓK(σ , η, β) refers to the logical relation for typing contexts deﬁned in Figure 8. Note the
+cases for Γ, Xm , which captures the intuition that variables occurring before Xm arrive one time
+step before those to the right. Again         and ⊲ diﬀer only when β is a limit ordinal. Cases not
+mentioned in the ﬁgure (such as CJ·K(σ , η, β) for σ , •) are interpreted as the empty set. The
+theorem is proved by a lengthy but entirely standard induction on the typing relation Γ ⊢ t : A.
+   As an easy consequence of the fundamental property and the fact the empty substitution is an
+element of CJ·, ♯K(σ , η, β) for any store σ and input sequence η, we have the following property
+that we shall use to prove Lively RaTT’s operational properties:
+
+                                                             , Vol. 1, No. 1, Article . Publication date: August 2020.
+22                                 Patrick Bahr, Christian Uldal Graulund, and Rasmus Ejlers Møgelberg
+
+Corollary 5.6 (Fundamental Property). If ♯ ⊢ t : A, then t ∈ T JAK(σ , η, ω, β) for all σ , η and β.
+
+5.4     Productivity, termination, liveness & causality
+In this section we demonstrate how we apply the fundamental property of the logical relation to
+prove the operational properties of Lively RaTT that we presented in section 4.2 and section 4.3.
+We have formulated these operational properties in terms of value types, so that we can use the
+following correspondence between semantic and syntactic typing:
+Lemma 5.7. Given any world w, value type A, and value v, we have that v ∈ VJAK(w) iﬀ ⊢ v : A.
+     Proof. By a straightforward induction on A.                                                       
+5.4.1 Productivity. We start with the productivity property of streams of type Str(A).
+   Given a type A and ordinal β, we deﬁne the following set of machine conﬁgurations for =⇒Str
+that are safe according to the logical relation:
+                                     n                                  o
+                           S(A, β) = ht; ηi t ∈ T JStr(A)K(ηX, ∅, ω, β)
+
+where we use the notation ∅ for the sequence of empty heaps with the appropriate namespace.
+  Intuitively speaking, a machine conﬁguration c in S(A, β) will be safe to execute for the next
+β steps of =⇒Str and produces output of type A. We formulate the essence of the productivity
+property of such a stream as follows:
+Lemma 5.8 (productivity). If ht; ηi ∈ S(A, β + 1), then there are ht ′ ; η ′i ∈ S(A, β) and v ∈
+                                         v
+VJAK(η ′, ∅, ω, β + 1) such that ht; ηi =⇒Str ht ′ ; η ′i.
+  In each step of a stream computation, we count down by one on the step index β and produce
+an output v of semantic type A:
+  Proof of Theorem 4.1. By Corollary 5.6 we have that hunbox t; ∅i ∈ S(A, β) for any β. Using
+Lemma 5.8, we can thus extend any ﬁnite reduction sequence
+                                                 v1         v2      v3          vn
+                               hunbox t; ∅i =⇒Str c 1 =⇒Str c 2 =⇒Str · · · =⇒Str c n
+                                              v n+1
+by an additional reduction step c n =⇒Str c n+1 . Since =⇒Str is deterministic, this uniquely deﬁnes
+the desired inﬁnite reduction. Moreover, given that A is a value type, ⊢ vi : A follows for all i ≥ 1
+by Lemma 5.7.                                                                                      
+5.4.2 Termination. Analogously to the set of machine states S(A, β) for stream types, we deﬁne
+the following set U (A, B, α, β) for until types:
+                                          n                                o
+                        U (A, B, α, β) = ht; ηi t ∈ T JA U BK(ηX, ∅, α, β)
+   This deﬁnition allows us to state the essence of the termination property for until types as
+follows:
+Lemma 5.9 (termination). Given ht; ηi ∈ U (A, B, α, β), one of the following two statements holds:
+     (a) There are t ′ , η ′ , α ′ < α, and v ∈ VJAK(η ′, ∅, ω, β) such that
+                               v
+                      ht; ηi =⇒ U ht ′ ; η ′i and if β > 0 then ht ′ ; η ′i ∈ U (A, B, α ′, β − 1)
+         where β − 1 = β ′ if β = β ′ + 1 and otherwise β − 1 = β.
+                                                                v
+     (b) There is some v ∈ VJBK(η ′, ∅, ω, β) such that ht; ηi =⇒ U hHALT; η ′i.
+
+, Vol. 1, No. 1, Article . Publication date: August 2020.
+Diamonds are not forever                                                                                                23
+
+  Theorem 4.2 is now an easy consequence of the above lemma and the fundamental property of
+the logical relation.
+  Proof of Theorem 4.2. By Corollary 5.6 unbox t ∈ U (A, B, ω, ω), and by Lemma 5.9 we can
+construct the desired sequence of reductions. Since the index α strictly decreases each time we
+take a step of the form (a), the sequence must eventually terminate with a step of the form (b).
+Moreover, by Lemma 5.7, the output values vi have the desired type given that A and B are value
+types.                                                                                        
+5.4.3 Liveness. Recall that the step semantics of fair streams =⇒F is a machine whose conﬁgu-
+rations are tuples ht; η; pi, where p ∈ {1, 2} indicates the current mode of the computation. The
+behaviour of the diﬀerent modes is captured by the following deﬁnition of the set F (A, B, α, β) of
+such pairs:
+            F (A, B, α, β) = {ht; η; 1i | ht; ηi ∈ U (A, B × ⊲(B U (A × ⊲Fair(A, B))), α, β) }
+                             ∪ {ht; η; 2i | ht; ηi ∈ U (B, A × ⊲Fair(A, B), α, β) }
+That is, if p = 1, then t belongs semantically to an until type A U (B × ⊲Fair′ (B, A)), and otherwise
+t belongs to B U (A × ⊲Fair(A, B)).
+   With this characterisation, we can formulate the essence of the liveness property for fair streams:
+
+
+Lemma 5.10 (liveness). Given ht; η; pi ∈ F (A, B, α, β), one of the following statements is true:
+  (a) there are t ′, η ′, α ′ < α, and v ∈ VJA + BK(η ′, ∅, ω, β) such that
+                             v
+                 ht; η; pi =⇒F ht ′ ; η ′; pi and ht ′ ; η ′; pi ∈ F (A, B, α ′, β ′ ) for all β ′ < β.
+  (b) there are t ′ , η ′ and v ∈ VJA + BK(η ′, ∅, ω, β) such that
+                        v
+             ht; η; pi =⇒F ht ′ ; η ′; 3 − pi and ht ′ ; η ′; 3 − pi ∈ F (A, B, ω, β ′) for all β ′ < β.
+   The liveness result is now an easy consequence of the above lemma and the fundamental prop-
+erty:
+  Proof of Theorem 4.3. By Theorem 5.6 out (unbox t) ∈ F (A, B, ω, ω + n) for any n. Using
+Lemma 5.10, we can then show that we can extend any ﬁnite reduction sequence
+                                  inp1 v 1             inp2 v 2              inp3 v 3     inpn v n
+        hout (unbox t); η 0 ; 1i =⇒F ht 1 ; ηi ; p1 i =⇒F ht 2 ; η 0 ; p2 i =⇒F . . . =⇒F htn ; ηn ; pn i
+                   inpn+1 v n+1
+with htn ; ηn ; pn i =⇒F htn+1 ; ηn+1 ; pn+1 i so that htn+1 ; ηn+1 ; pn+1 i ∈ F (A, B, ω, ω). Since =⇒F is
+deterministic, this deﬁnes the desired inﬁnite sequence of reductions. Moreover, since hti ; ηi ; pi i ∈
+F (A, B, ω, ω) for each i, and the index α decreases for every step of the form (a), we know that only
+ﬁnitely many reduction steps after hti ; ηi ; pi i are of the form (a). Thus, there is a j ≥ i with p j , pi .
+In addition, given that A and B are value types, so is A + B, and we thus obtain by Lemma 5.7 that
+⊢ inpi vi : A + B for all i ≥ 1.                                                                           
+5.4.4 Causality. We conclude by sketching the proofs for the corresponding operational proper-
+ties for the reactive step semantics. The proof idea is the same but instead of setting heaps in η to
+the empty heap, we construct η so that it contains the input stream.
+   Recall that after each step of the (reactive) step semantics, the machine starts a new empty ‘later’
+heap. Each heap comes with its own namespace. Let li be the location that is picked as the ﬁrst
+location by the allocator after i steps of the (reactive) step semantics, i.e. alloc (ηi ) = li where
+
+                                                                   , Vol. 1, No. 1, Article . Publication date: August 2020.
+24                                 Patrick Bahr, Christian Uldal Graulund, and Rasmus Ejlers Møgelberg
+
+ηi is the empty heap after i steps. Given a value v and number i ≥ 0, we write ηvi for the heap
+li 7→ v :: li +1 . We further deﬁne the following set of heap sequences:
+                                          
+                                H (A, i) = ηvi i ; ηvi +1
+                                                       i +1
+                                                            ; . . . ∀j ≥ i. ⊢ v j : A
+The locations li are used to feed input to the reactive step semantics. The following lemma shows
+that each li has the right semantic type:
+Lemma 5.11. For all i ≥ 0, ⊢ v : A, and η ∈ H (A, i + 1), we have that li ∈ VJ⊲(Str(A))K(ηvi , η, ω, β).
+     The lemma is proved by a straightforward induction on β using Corollary 5.6.
+     We can now prove variants of Lemma 5.8, 5.9, and 5.10 for the reactive step semantics. For the re-
+                                            /
+active step semantics of streams =⇒Str , we deﬁne the corresponding set of machine conﬁgurations
+that are safe according to the logical relation as follows:
+                         
+          S R (η, B, β) = ht; η; li i η = ηvi ; ηiw+1; η ′ ∧ t ∈ T JStr(B)K((η, ηvi Xηiw+1), η ′, ω, β)
+This construction takes as additional parameter η drawn from H (A, i) which represents future
+input. We can then formulate the corresponding productivity property as follows:
+Lemma 5.12. Given ht; η; li i ∈ S R ((ηvi ; η), B, β + 1) and η ∈ H (A, i + 1), then there are ht ′ ; η ′; li +1 i ∈
+S R (η, B, β) and v ′ such that
+                                                            v/v ′
+                                        ht; η; li i =⇒Str ht ′ ; η ′; li +1 i .
+     Moreover, if B is a value type then ⊢ v ′ : B.
+                                  /             /
+   The constructions for =⇒ U and =⇒F are analogous and we can then prove the causality prop-
+erty of the reactive step semantics.
+   Proof of Theorem 4.4. We give the proof for part (i) of the theorem. Part (ii) and (iii) follow by
+a similar adaptation of the proofs of Theorems 4.2 and 4.3, respectively. By Corollary 5.6, unbox t ∈
+T JStr(A) → Str(B)K(ηv0 1 Xηv1 2 , η, ω, β) for all β and for η = ηv2 3 ; ηv3 4 ; . . . . By Lemma 5.11 adv l 0 ∈
+T JStr(A)K(ηv0 1 Xηv1 2 , η, ω, β) and thus unbox t (adv l 0 ) ∈ T JStr(B)K(ηv0 1 Xηv1 2 , η, ω, β). Hence, we
+have hunbox t (adv l 0 ); ∅; l 0i ∈ U (ηv0 1 ; ηv1 2 ; η, B, β) for any β. Similarly to the proof of Theorem 4.1,
+we can then use Lemma 5.12 to construct the desired inﬁnite sequence of reduction steps.                        
+
+6 RELATED WORK
+The work by Cave et al. [2014] mentioned in the introduction deﬁnes a language with a modal
+operator as well as inductive and coinductive types, but no guarded ﬁxed points. They deﬁne a
+family of reduction relations indexed by ordinals up to and including ω. The relations correspond-
+ing to ﬁnite ordinals describe reductions up to ﬁnitely many steps, and the one at ω describes global
+behaviour. They give an interpretation of types as predicates on values indexed by ordinals up to
+and including ω, and similarly to our interpretation of types, the interpretation of A at ω refers to
+the interpretation of A also at ω. Using this they prove strong normalisation, and sketch proofs of
+causality, productivity and liveness, but they do not prove lack of space leaks as done here. The mo-
+tivation for omitting the guarded ﬁxed point operator is exactly the observation mentioned in the
+introduction that these equate inductive and coinductive types. Instead, programming with coin-
+ductive types like streams must be done by coiteration. The present paper shows how to reﬁne the
+modal type system to combine the type system of LTL with the power of the ﬁxed point operator,
+gaining simplicity in programming and productivity checking. The language of Cave et al. [2014]
+has more general inductive and coinductive types than Lively RaTT (but not general guarded recur-
+sive types), see discussion in section 7. The idea of transﬁnite step indexing as used both here and
+
+, Vol. 1, No. 1, Article . Publication date: August 2020.
+Diamonds are not forever                                                                                     25
+
+by Cave et al. [2014], has also been used to model countable non-determinism [Bizjak et al. 2014]
+and distinguishing between logical and and concrete steps in program veriﬁcation [Svendsen et al.
+2016].
+   Jeﬀrey [2012] and Jeltsch [2012] independently discovered the connection between FRP and
+LTL. Jeltsch [2012, 2013] studied a category theoretic common notion of models of LTL and FRP.
+Jeﬀrey [2012] deﬁned a language for FRP as an abstraction of a model deﬁned in a functional
+programming language. Signals are deﬁned directly as time-dependent values and LTL types are
+deﬁned by quantifying over time. While the native function space of the language contains all
+signal functions, a type of causal functions is deﬁnable in the language. In later work, Jeﬀrey
+[2014] extends modal FRP with heterogeneous stream types, i.e., streams of elements whose types
+are given by a stream of types, and use this to encode past-time LTL. Unlike the present work,
+neither Jeltsch, nor Jeﬀrey deﬁne an operational semantics of programs, and therefore prove no
+operational metatheoretical results.
+   To our knowledge, the ﬁrst work to deﬁne a modal type theory for FRP with a guarded ﬁxed
+point operator is that of Krishnaswami and Benton [2011]. This line of work also studies type sys-
+tems for eliminating implicit space and time leaks. Krishnaswami et al. [2012] use linear types to
+statically bound the size of the dataﬂow graph generated by a reactive program, while Krishnaswami
+[2013] deﬁnes a simpler type system, but rules out space leaks using the techniques also used in
+the present paper. Bahr et al. [2019] recast this work in the setting a Simply RaTT, which unlike
+Krishnaswami [2013] uses Fitch style for programming with modal types, and extend these results
+by identifying and eliminating a type of time leaks stemming from ﬁxed points.
+   The guarded ﬁxed point operator was ﬁrst suggested by Nakano [2000] and has since received
+much attention in logics for program veriﬁcation because it be used as a synthetic approach [Appel et al.
+2007; Birkedal et al. 2011] to step-indexing [Appel and McAllester 2001]. Moreover, combining
+this with a notion of quantiﬁcation over clocks [Atkey and McBride 2013] or a constant modal-
+ity [Birkedal et al. 2017] one can use guarded recursion to encode coinduction. Guarded recursion
+forms part of the foundation of the framework Iris [Jung et al. 2015] for higher-order concurrent
+separation logic in Coq, and a number of dependent type theories with guarded recursion have
+been deﬁned [Bahr et al. 2017; Birkedal et al. 2018; Bizjak et al. 2016]. In the simply typed setting
+Guatto [2018] extends this with a notion of time warps. The combination of guarded recursion
+and higher inductive types [Univalent Foundations Program 2013] has also been used for mod-
+elling process calculi [Møgelberg and Veltri 2019; Veltri and Vezzosi 2020]. Although related to the
+modal FRP calculi, these systems are usually much more expressive, since space and time leaks are
+ignored in their design. For example, they all include an operation A → ⊲A transporting data into
+the future, a known source of space leaks.
+
+7   CONCLUSION AND FUTURE WORK
+This paper shows how guarded ﬁxed points can be combined with liveness properties in modal
+FRP. While properties such as termination, liveness and fairness are perhaps beyond the scope of
+properties traditionally expressed in simply typed programming languages, they could naturally
+occur as parts of program speciﬁcations in dependently typed languages and proof assistants. We
+therefore view Lively RaTT as a conceptual stepping stone towards a dependently typed language
+for reactive programming.
+   The results of this paper have been presented in the setting of functional reactive programming,
+but we expect that the ideas will be relevant also in the setting of guarded recursion as described in
+section 6. In these settings, the fact that inductive and coinductive types coincide means that termi-
+nation cannot be expressed directly. This leads to limitations in the setting of program veriﬁcation,
+e.g., when deﬁning notions such as weak bisimulation for programs [Møgelberg and Paviotti 2019]
+
+                                                        , Vol. 1, No. 1, Article . Publication date: August 2020.
+26                                 Patrick Bahr, Christian Uldal Graulund, and Rasmus Ejlers Møgelberg
+
+and processes. We expect that the tools developed here can be used in this respect once this work
+has been adapted to guarded recursion and extended to dependent types.
+   Future work also includes extending Lively RaTT with general classes of inductive types. Note
+that as seen here one must distinguish between ordinary inductive types such as Nat and temporal
+ones such as the U types, where the recursion involves time steps and the recursors therefore need
+to be stable. The temporal inductive types should be deﬁned as a class of strictly positive inductive
+types where the recursion variable appear under a , generalising the U types used here. One
+could likewise add a class of coinductive types in the ordinary sense, but the temporal coinductive
+types are subsumed by the guarded recursive types.
+
+REFERENCES
+Andreas Abel and Brigitte Pientka. 2013. Wellfounded Recursion with Copatterns: A Uniﬁed Approach to Termination and
+    Productivity. In Proceedings ICFP 2013. ACM, 185–196.
+Andreas Abel, Andrea Vezzosi, and Théo Winterhalter. 2017. Normalization by evaluation for sized dependent types.
+    PACMPL 1, ICFP (2017), 33:1–33:30. https://doi.org/10.1145/3110277
+Andrew W. Appel and David McAllester. 2001. An Indexed Model of Recursive Types for Foundational Proof-carrying
+    Code. ACM Trans. Program. Lang. Syst. 23, 5 (Sept. 2001), 657–683. https://doi.org/10.1145/504709.504712 00283.
+Andrew W Appel, Paul-André Mellies, Christopher D Richards, and Jérôme Vouillon. 2007. A very modal model of a
+    modern, major, general type system. In Proceedings of the 34th annual ACM SIGPLAN-SIGACT symposium on Principles
+    of programming languages. 109–122.
+Robert Atkey and Conor McBride. 2013. Productive coprogramming with guarded recursion. ACM SIGPLAN Notices 48, 9
+    (2013), 197–208.
+Patrick Bahr, Hans Bugge Grathwohl, and Rasmus Ejlers Møgelberg. 2017. The clocks are ticking: No more delays!. In
+    32nd Annual ACM/IEEE Symposium on Logic in Computer Science, LICS 2017, Reykjavik, Iceland, June 20-23, 2017. IEEE
+    Computer Society, Washington, DC, USA, 1–12. https://doi.org/10.1109/LICS.2017.8005097
+Patrick Bahr, Christian Uldal Graulund, and Rasmus Ejlers Møgelberg. 2019. Simply RaTT: a ﬁtch-style modal calculus for
+    reactive programming without space leaks. Proceedings of the ACM on Programming Languages 3, ICFP (2019), 1–27.
+Lars Birkedal, Aleš Bizjak, Ranald Clouston, Hans Bugge Grathwohl, Bas Spitters, and Andrea Vezzosi. 2018. Guarded
+    Cubical Type Theory. Journal of Automated Reasoning (Jun 2018).
+Lars Birkedal, Hans Bugge Grathwohl, Aleš Bizjak, and Ranald Clouston. 2017. The Guarded Lambda-Calculus: Program-
+    ming and Reasoning with Guarded Recursion for Coinductive Types. Logical Methods in Computer Science 12 (2017).
+Lars Birkedal, Rasmus Ejlers Møgelberg, Jan Schwinghammer, and Kristian Støvring. 2011. First steps in synthetic guarded
+    domain theory: Step-indexing in the topos of trees. In In Proc. of LICS. IEEE Computer Society, Washington, DC, USA,
+    55–64. https://doi.org/10.2168/LMCS-8(4:1)2012
+Aleš Bizjak, Lars Birkedal, and Marino Miculan. 2014. A model of countable nondeterminism in guarded type theory. In
+    Rewriting and Typed Lambda Calculi. Springer, 108–123.
+Aleš Bizjak, Hans Bugge Grathwohl, Ranald Clouston, Rasmus E Møgelberg, and Lars Birkedal. 2016. Guarded dependent
+    type theory with coinductive types. In International Conference on Foundations of Software Science and Computation
+    Structures. Springer, 20–35.
+Andrew Cave, Francisco Ferreira, Prakash Panangaden, and Brigitte Pientka. 2014. Fair Reactive Programming. In Proceed-
+    ings of the 41st ACM SIGPLAN-SIGACT Symposium on Principles of Programming Languages (POPL ’14). ACM, San Diego,
+    California, USA, 361–372. https://doi.org/10.1145/2535838.2535881
+Ranald Clouston. 2018. Fitch-style modal lambda calculi. In International Conference on Foundations of Software Science and
+    Computation Structures. Springer, 258–275.
+Ranald Clouston, Bassel Mannaa, Rasmus Ejlers Møgelberg, Andrew M. Pitts, and Bas Spitters. 2018. Modal De-
+    pendent Type Theory and Dependent Right Adjoints. CoRR abs/1804.05236 (2018), 1–21. arXiv:1804.05236
+    http://arxiv.org/abs/1804.05236
+Conal Elliott and Paul Hudak. 1997.          Functional Reactive Animation. In Proceedings of the Second ACM SIG-
+    PLAN International Conference on Functional Programming (ICFP ’97). ACM, New York, NY, USA, 263–273.
+    https://doi.org/10.1145/258948.258973
+Frederic Benton Fitch. 1952. Symbolic logic, an introduction. Ronald Press Co., New York, NY, USA.
+Adrien Guatto. 2018. A generalized modality for recursion. In Proceedings of the 33rd Annual ACM/IEEE Symposium on
+    Logic in Computer Science. ACM, 482–491.
+J. Hughes, L. Pareto, and A. Sabry. 1996. Proving the Correctness of Reactive Systems Using Sized Types. In Conference
+    Record of POPL’96: The 23rd ACM SIGPLAN-SIGACT Symposium on Principles of Programming Languages, Papers Presented
+
+
+, Vol. 1, No. 1, Article . Publication date: August 2020.
+Diamonds are not forever                                                                                                 27
+
+   at the Symposium, St. Petersburg Beach, Florida, USA, January 21-24, 1996. 410–423.
+Alan Jeﬀrey. 2012. LTL types FRP: linear-time temporal logic propositions as types, proofs as functional reactive
+   programs. In Proceedings of the sixth workshop on Programming Languages meets Program Veriﬁcation, PLPV 2012,
+   Philadelphia, PA, USA, January 24, 2012, Koen Claessen and Nikhil Swamy (Eds.). ACM, Philadelphia, PA, USA, 49–60.
+   https://doi.org/10.1145/2103776.2103783
+Alan Jeﬀrey. 2014. Functional Reactive Types. In Proceedings of the Joint Meeting of the Twenty-Third EACSL Annual Confer-
+   ence on Computer Science Logic (CSL) and the Twenty-Ninth Annual ACM/IEEE Symposium on Logic in Computer Science
+   (LICS) (CSL-LICS ’14). ACM, New York, NY, USA, Article 54, 9 pages. https://doi.org/10.1145/2603088.2603106
+Wolfgang Jeltsch. 2012. Towards a common categorical semantics for linear-time temporal logic and functional reactive
+   programming. Electronic Notes in Theoretical Computer Science 286 (2012), 229–242.
+Wolfgang Jeltsch. 2013. Temporal Logic with "Until", Functional Reactive Programming with Processes, and Concrete
+   Process Categories. In Proceedings of the 7th Workshop on Programming Languages Meets Program Veriﬁcation (PLPV
+   ’13). ACM, New York, NY, USA, 69–78. https://doi.org/10.1145/2428116.2428128
+Ralf Jung, David Swasey, Filip Sieczkowski, Kasper Svendsen, Aaron Turon, Lars Birkedal, and Derek Dreyer. 2015. Iris:
+   Monoids and invariants as an orthogonal basis for concurrent reasoning. ACM SIGPLAN Notices 50, 1 (2015), 637–650.
+Neelakantan R. Krishnaswami. 2013. Higher-order Functional Reactive Programming Without Spacetime Leaks. In Pro-
+   ceedings of the 18th ACM SIGPLAN International Conference on Functional Programming (ICFP ’13). ACM, Boston, Mas-
+   sachusetts, USA, 221–232. https://doi.org/10.1145/2500365.2500588
+Neelakantan R. Krishnaswami and Nick Benton. 2011. Ultrametric Semantics of Reactive Programs. In 2011 IEEE
+   26th Annual Symposium on Logic in Computer Science. IEEE Computer Society, Washington, DC, USA, 257–266.
+   https://doi.org/10.1109/LICS.2011.38
+Neelakantan R. Krishnaswami, Nick Benton, and Jan Hoﬀmann. 2012. Higher-order functional reactive programming in
+   bounded space. In Proceedings of the 39th ACM SIGPLAN-SIGACT Symposium on Principles of Programming Languages,
+   POPL 2012, Philadelphia, Pennsylvania, USA, January 22-28, 2012, John Field and Michael Hicks (Eds.). ACM, Philadelphia,
+   PA, USA, 45–58. https://doi.org/10.1145/2103656.2103665
+Saunders MacLane and Ieke Moerdijk. 2012. Sheaves in geometry and logic: A ﬁrst introduction to topos theory. Springer
+   Science & Business Media.
+Rasmus E Møgelberg and Marco Paviotti. 2019. Denotational semantics of recursive types in synthetic guarded domain
+   theory. Mathematical Structures in Computer Science 29, 3 (2019), 465–510.
+Rasmus Ejlers Møgelberg and Niccolò Veltri. 2019. Bisimulation as path type for guarded recursive types. Proceedings of
+   the ACM on Programming Languages 3, POPL (2019), 1–29.
+Hiroshi Nakano. 2000.          A modality for recursion. In Proceedings Fifteenth Annual IEEE Symposium on
+   Logic in Computer Science (Cat. No.99CB36332). IEEE Computer Society, Washington, DC, USA, 255–266.
+   https://doi.org/10.1109/LICS.2000.855774
+Henrik Nilsson, Antony Courtney, and John Peterson. 2002.              Functional Reactive Programming, Continued. In
+   Proceedings of the 2002 ACM SIGPLAN Workshop on Haskell (Haskell ’02). ACM, New York, NY, USA, 51–64.
+   https://doi.org/10.1145/581690.581695
+Amir Pnueli. 1977. The temporal logic of programs. In 18th Annual Symposium on Foundations of Computer Science (sfcs
+   1977). IEEE, 46–57.
+Jorge Luis Sacchini. 2013. Type-Based Productivity of Stream Deﬁnitions in the Calculus of Constructions. In 28th Annual
+   ACM/IEEE Symposium on Logic in Computer Science, LICS 2013, New Orleans, LA, USA, June 25-28, 2013. 233–242.
+Kasper Svendsen, Filip Sieczkowski, and Lars Birkedal. 2016. Transﬁnite step-indexing: Decoupling concrete and logical
+   steps. In European Symposium on Programming. Springer, 727–751.
+The Univalent Foundations Program. 2013.              Homotopy Type Theory: Univalent Foundations of Mathematics.
+   https://homotopytypetheory.org/book, Institute for Advanced Study.
+Niccolò Veltri and Andrea Vezzosi. 2020. Formalizing π -calculus in guarded cubical Agda. In Proceedings of the 9th ACM
+   SIGPLAN International Conference on Certiﬁed Programs and Proofs. 270–283.
+
+
+
+
+                                                                    , Vol. 1, No. 1, Article . Publication date: August 2020.
+
