@@ -357,5 +357,5 @@ The author, 2026-10-02 (`records/author-calls.md:610`): *"The ceremony and facto
 
 | # | run | serves | waits on |
 |---|---|---|---|
-| CF1 | `revisit` `docs/arcs/key-custody-arc.md` against `records/author-calls.md:605` and `:607` to `:611`: held capabilities as ceremony factors, the precedent `:611` sets; the ceremony as one profile-configurable whole (today split across `KC62`, `KC73` to `KC76`, `KC20`, `KC31`, `KC32`, `KC42`), its factors, and the dedication as its own row. RESCOPE expected | key custody, every root `.planning/ROOT-AUDIT.md` resolves by M-ceremony | nothing |
-| CF2 | `element-design` on each row CF1 opens, one run each, the ceremony first | key custody | CF1 |
+| CF1 | **Done 2026-10-02, KS-61: RESCOPE, `KC82` the ceremony whole, `KC83` the factor set, `KC84` the dedication; `KC32`, `KC75`, `KC76` amended. Left: `KC20`, `KC31`, `KC42` read incomplete against `:605`, a revisit each; `decision-ceremony.md` owed before `KC82`'s design.** `revisit` `docs/arcs/key-custody-arc.md` against `records/author-calls.md:605` and `:607` to `:611`: held capabilities as ceremony factors, the precedent `:611` sets; the ceremony as one profile-configurable whole (today split across `KC62`, `KC73` to `KC76`, `KC20`, `KC31`, `KC32`, `KC42`), its factors, and the dedication as its own row. RESCOPE expected | key custody, every root `.planning/ROOT-AUDIT.md` resolves by M-ceremony | nothing |
+| CF2 | `element-design` on `KC82`, then `KC83`, then `KC84`, one run each | key custody | CF1 |
