@@ -449,6 +449,33 @@ complete as the reading. Columns as in `## Classes the principles add`.
 | the checker accepts a program that crashes | the checker | none above; see the paragraph before this table | a definition's type checked equal to its earlier declaration | a `declare` and a later four-item `def` of another type both load, and the program exits 139 (PRB-107) | R | `checker-core/CK28` (`114ca90`) |
 | an error result dropped unhandled | resources | the errors-as-values arc's principle 1 | a result's error side carries quantity 1, and a written discard is the one way to drop it | no result type is declared that way; `r-usage` and `jg-nonexhaustive` are built | J | `errors-as-values/EV13` |
 
+## Classes found 2026-10-03, memory, by research
+
+Ten memory classes the table at `:47-57` did not carry, from FD-78 in
+[[records/findings]], read against the published taxonomies of memory failure
+and memory attack with cryptography left out. FD-78 names twelve. Two are rows
+already: integer overflow into a size or index is the overflow row at `:86`,
+whose wrapped size leaves a short buffer that `:54` and `:55` own; stale data on
+reuse is `:56`, whose owner cell carries the zero contract across a reset and a
+reused cell, with the secret half at `:401`. Heap exhaustion is the
+unbounded-allocation row at `:74`, so only its leak half is a row here. The
+last two rows sit below the language and are named limits. No obligation in
+`## From the principles` names these, so the obligations cell cites FD-78's
+group. Columns as in `## Classes the principles add`.
+
+| class | category | obligations | how it gets said | state | next | owner |
+|---|---|---|---|---|---|---|
+| type confusion: a value read at a type other than the one it was made at | memory | none above; FD-78 §3 | one type per definition, and an extern's declared signature checked against the primitive it names (CWE-843) | two routes check and crash. A `declare` and a later `def` of another type both load, and the program exits 139 (PRB-107, `:449`). An extern re-typed over a prim checks (`:52`, `:87`). `r-mismatch` (`lib/typing/diag.chiral:127`) can say it | R | `checker-core/CK28` for the declaration route; `enforcement/N28` for the extern route |
+| a pointer forged from an integer | memory | none above; FD-78 §3 | an address derives only from an allocation, and no `I64` becomes one (CWE-822, CWE-123) | reachable through an extern re-typed over a prim. Probed 2026-10-03: `(extern str-len (-> I64 I64))` then `(str-len 4194304)` reads the image base and exits 127, the low byte of `\x7fELF`; `(str-len 4096)` exits 139. `:402` is the same shape for a capability | R | `enforcement/N28`; the capability half is `tool-authority/TA14` (`:402`) |
+| a reference outlives its region or its frame | memory | none above; FD-78 §3 | every value's region outlives its uses, and a closure's type names the region it captures (CWE-562) | the frame half holds by construction: no core term takes an address (`lib/surface/syntax.chiral:18-34`). The region half does not. A closure over a region handle escapes its block and checks, and the caller runs it twice (`docs/arcs/parts/memory-discipline-M8.md:228-231`, S4 and S15); a bare handle cannot escape (`docs/arcs/parts/memory-discipline-M8.md:221-223`, S2). No region module reaches the shipping closure (`:53`) | R | `memory-discipline/M9` the seal and `M6` the region reached, under the ruling at `records/author-calls.md:119`; a closure crossing a return is `checker-core/CK20` |
+| a format string read from run-time data | memory | none above; FD-78 §3 | a formatter whose arguments the checker types, so no run-time string selects reads (CWE-134) | by construction today: no routine in `lib/` reads a run-time string as directives. Rendering is the pure `Doc` algebra (`lib/prelude/doc.chiral:19-21`), and `fmt-pos` prints a source position (`lib/surface/sexp.chiral:164`) | N | unrostered. Suggested `checker-core`, a fixture that pins it |
+| a release that does not match its allocation: a double free, the wrong release routine | memory | none above; FD-78 §3 | the linear rule at `:51` extended to the release site (CWE-763, CWE-415) | not reachable while nothing is reclaimed: the value-cell heap has no reclamation on any path (`docs/arcs/memory-discipline-arc.md:32-33`). The one written release, `mem-drop` on a linear `Pool` (`lib/memory/mem-linear.chiral:31-32`), sits in a module with no importer (`:53`) | J | `memory-discipline/M3`, `M6`, where reclamation first ships |
+| an access crosses a field inside one object, or code relies on layout | memory | none above; FD-78 §4 | bounds per sub-object (CWE-188) | by construction at the surface: no projection or offset form exists, a field is bound only by a `case` arm (`lib/surface/syntax.chiral:33-35`), and a byte buffer is a cell of its own, so a byte access past it is `:54`. Below the surface `ti-bget` takes a raw pointer (`lib/lowering/tal/ir.chiral:27`). Whether lowering can place a field access across a sibling was not measured | N | unrostered. Suggested `memory-discipline` beside `M8`, whose buffer is the first aggregate an index reaches into |
+| heap memory held past its last use, a leak | memory | none above; FD-78 §5 | reclamation under the discipline the profile names, with a ceiling that traps (CWE-401, CWE-770, CWE-1325) | every value cell, by design: peak RSS equals total bytes ever allocated (`docs/arcs/memory-discipline-arc.md:32-33`). The ceiling is the fixed arena's trap (`lib/lowering/x64/mach.chiral:461`), and exhaustion is the row at `:74` | R | `memory-discipline/M2`, `M3`, `M6` for reclamation; `M5` for the per-profile bound |
+| a speculated read past a bounds check | memory | none above; FD-78 §4 | an emit rule chosen per profile: a barrier after the check, or the index masked to its bound | none. `lfence` appears nowhere under `lib/lowering`, and the architectural trap a speculated load would pass is not built (`:54`). `:409` names speculation as a channel, in the authority category | R | unrostered. Suggested `lowering-and-emit`, after `:54`'s trap |
+| bits flipped by a disturbance error (Rowhammer) | memory | none above; FD-78 §6 | none a language has: a typed program's invariants hold only while its bits hold | below the language. For the data they cover, the integrity layers detect it: verification on use against a register-held anchor (`docs/definitions/secure-datum-model.md:103-107`), register-held versioning (`docs/definitions/secure-datum-model.md:108-109`), and detection then response (`docs/definitions/secure-datum-model.md:114-116`) | n-a | none, a named limit |
+| memory read after power-off (cold-boot remanence), or by DMA | memory | none above; FD-78 §6 | none a language has | below the language. For the data they cover, encryption at rest with the key in registers (`docs/definitions/secure-datum-model.md:78-80`) and short residency with derive-on-use (`docs/definitions/secure-datum-model.md:91-92`) shrink what a dump yields. FD-78 pinned no source for DMA | n-a | none, a named limit |
+
 ## The cascade
 
 Where each cell comes from. The cells restate rules the tree already held, so
@@ -493,6 +520,11 @@ The tables below count the original 28.*
 buffer overread and overwrite into two properties, *an access leaves its
 buffer*, enforced by a trap on every access path, and *a reachable call traps*,
 cell J. The tables below count the pair once, as the one class of the 28.*
+⚑ *2026-10-03: **76 classes**, with 10 memory classes found by research
+(`## Classes found 2026-10-03, memory, by research`, from FD-78). Two hold by
+construction and owe a fixture, one is not reachable while nothing is
+reclaimed, two sit below the language as named limits, and the other five sit at
+`none` or `part`. FD-78's other two categories were rows already.*
 
 The 28, by rung:
 
