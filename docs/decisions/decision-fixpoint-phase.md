@@ -52,7 +52,9 @@ step of the BUILD RULE"*, unconfirmed) in the author's words. `records/`,
   whether a check runs. Measured today, cost is no objection anyway (§3).
 - `records/author-calls.md:541`, 2026-10-03: *"We need nothing checking
   itself"*. Under (d) the one witness that the compare ran is the session that
-  changed the compiler and promotes it.
+  changed the compiler and promotes it. ⚑ *Check run 2026-10-03 (§6): the
+  author said this of the lowering's casts, each a claim `enforcement/N13`'s T1
+  verifies. Read onto (d) it is an analogy, and (d) stays out on `:106` alone.*
 - P4 (`PRINCIPLES.md:123-131`) asks that code be safe *"not because the author
   was careful"*. A step a person must remember is the careful-author path.
   [[decisions/decision-census-gates]] reaches the same place: the author would
@@ -90,7 +92,11 @@ conditions (`:25-39`) names the compare.
   building two generations from one regenerated blob and comparing them"*
   (`docs/arcs/lowering-and-emit-arc.md:185-191`). Requirement 1 is goal
   condition 4(b)'s observation over this arc's roots (`:168-170`), and
-  `prog/compiler.prog` is one.
+  `prog/compiler.prog` is one. ⚑ *Check run 2026-10-03 (§6): `1ee6990` wrote
+  requirement 3, `LE24` and its `req` cell `1, 3` in one commit and left the
+  placement open, so requirement 3 is what `LE24` serves once placed and is no
+  evidence for the placement. Requirement 1 lists nine roots at `:171-174` and
+  `prog/compiler.prog` is none of them.*
 - Phase 11 is *"resolver + build state"* (`tools/test/run-tests.sh:433`). Its
   resolver half is `E155`, rostered here as `LE17`
   (`docs/arcs/lowering-and-emit-arc.md:262`), so the slot is already this arc's.
@@ -123,6 +129,26 @@ outside source, so no research run is owed.
   after it.
 - **The 2026-09-28 reading.** If the author holds that the compare is a manual
   step, that is a veto of this note, and it reopens the 2026-09-17 ruling at
-  `records/author-calls.md:106`.
+  `records/author-calls.md:106`. ⚑ *Check run 2026-10-03 (§6): only on the
+  reading that the compare is manual and owes no phase. `:106` already ruled the
+  BUILD RULE a discipline and the compare owed a phase, so a manual step at
+  promotion sits beside the phase.*
 - `LE24` is `unminted` and owes a design. Phase 11's printed blocker at
   `tools/test/run-tests.sh:433` is wrong and is that design's to replace.
+
+## 6. Check run 2026-10-03
+
+The adversarial check `.planning/protocol/reconcile.md` §What keeps a
+dissolution honest requires, run at `eeff0a8`. Nothing revived, so the verdict
+stays `DISSOLVED`. Three corrections, marked ⚑ above.
+
+| attempt | result |
+|---|---|
+| (d) on `:541` | stretched. The words are the author's on the lowering's casts (`records/author-calls.md:541`), and a person-run compare is no check verifying itself. `:549` rules on gate mutants, and cost picking a tier reads onto whether a check runs by extension. `:106` rules *"the compare owes a phase"* in words, so (d) stays out on it and P4 (`PRINCIPLES.md:127-128`) |
+| requirement 3 as independent | fails. `git show --stat 1ee6990` writes `docs/arcs/lowering-and-emit-arc.md` whole: requirement 3 at `:185-191`, `LE24` at `:269` with `req` `1, 3`, and *"The placement is an author call"* in the same row. (a) stands without it. `:106` owes a phase, `docs/goals/README.md:27` puts its element in an arc, `docs/goals/self-hosting.md:86-90` gives conditions 1 to 3 no arc, and `:92-96` with the subject table at `:105` hands the path to ELF and the executable format to `lowering-and-emit`. The compare reads the emitted ELF's bytes, which is that subject |
+| requirement 1 | unsupported. `prog/compiler.prog` is outside requirement 1's nine roots (`docs/arcs/lowering-and-emit-arc.md:171-174`). Whether condition 4(b) over that root is this arc's, `LE24`'s design states. (a) does not rest on it |
+| unlisted (f): `baseline-alignment` | out. Its goal is [[goals/presentability]] (`docs/arcs/baseline-alignment-arc.md:11`). Requirement 1 repairs gates that pass on nothing, requirement 3 names four root documents and `working-discipline.md` is none (`:36-44`). Placing the compare there adds a requirement to an arc whose goal never claims it, (c)'s failure over again |
+| unlisted (g): a gate inside `enforcement/N36` | out. `N36` (`docs/arcs/enforcement-arc.md:590`) makes the R6 base binaries of Phases 25, 27 and 28 resolve at any checkout depth. The compare takes no base from history, both generations come from the run, so it meets `N36`'s predicate already and `N36` builds nothing it needs. It reduces to (c) |
+| the 2026-09-28 reading | the note's handling holds, narrowed by ⚑ in §5. `.planning/DISPATCH-QUEUE.md:338` came in with `ba709a9`, a session's queue, and quotes no author words. A session-written line binds nothing until it quotes the author, so the verdict is correctly not `RULED` |
+| Phase 11's slot | weak and harmless. A slot number confers no ownership. The slot is free and its resolver half is `LE17`'s, which agrees with the subject reading |
+| every citation | opened. `working-discipline.md:23-45`, `run-tests.sh:433`, `author-calls.md:106`, `:541`, `:549`, `:557`, `PRINCIPLES.md:123-131` and `:172`, `goals/README.md:27`, `enforcement.md:25-39`, `self-hosting.md:86-105`, `decision-census-gates.md:28`, `conformance-map.md:88`, `lowering-and-emit-arc.md:185-191` and `:262` say what the note quotes |
