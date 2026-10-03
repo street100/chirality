@@ -372,3 +372,10 @@ Dated 2026-10-01.
 - **The covert channels stay open.** `PRINCIPLES.md:107-110` names timing, cache
   and speculation as effects with no port. No condition here closes them, and a
   machine designed in the tree is where a later condition could.
+
+## State, 2026-10-02
+
+[[arcs/chirality-machine-arc]] holds rows `CM1` to `CM23`. Its two author forks
+are registered (`records/author-calls.md:601`, `:602`). The no-root rulings at
+`:599` and `:604` to `:606` reach `CM9` and `CM15` through `.planning/ROOT-AUDIT.md`.
+Nothing is built and no hardware simulator is installed in this sandbox.

@@ -338,3 +338,15 @@ Appended at the end so no line another file cites moves. One agent at a time.
 | GS2 | the decision that supersedes `docs/decisions/decision-grade-factors.md` and `decision-graded-kernel` point 1's freeze, ruled 2026-10-02 (`records/author-calls.md` row "How `docs/decisions/decision-grade-factors.md` stands") | `enforcement/N30` | GS1 |
 | KC-W1 | the key-custody arc's first wave: research rows `KC1` to `KC9`, then `KC11`'s consistency pass and `KC26`'s locality gate | key custody | nothing |
 | CM-W1 | the chirality machine arc's first wave: designs for `CM2` and `CM7`, research for `CM5`, `CM16` and `CM18` | the chirality machine | nothing |
+| KR-L | `revisit` `docs/arcs/crypto-primitives-arc.md` against the author's rejection of the range-of-Keccak ladder and the f[800] anchor, both quoted in the arc's "Resume, 2026-10-02" | the crypto arc | nothing |
+| RA-1 | review `.planning/ROOT-AUDIT.md`'s resolutions section with the author, then put Q4 (where authority originates) and Q5 (who may start a succession) one at a time | key custody, the chirality machine | the resolutions run |
+| RA-2 | one `doc-audit` per tracked text the resolutions list as owed an amendment, starting with `docs/definitions/secure-datum-model.md:66-71` and `:123-126` | no root | RA-1 |
+| KC-W2 | `key-custody` `KC73` to `KC81`'s designs, after KC-W1 | key custody | KC-W1 |
+
+**For a new session.** Orient from `.planning/protocol/dispatch.md`, then these
+resume points: `docs/goals/key-custody.md` and `docs/goals/chirality-machine.md`
+"State, 2026-10-02", the "Resume, 2026-10-02" sections at the ends of
+`docs/arcs/crypto-primitives-arc.md` and `docs/arcs/chirality-machine-arc.md`,
+`docs/arcs/key-custody-arc.md`'s appended roster, and the rulings appended at the
+end of `records/author-calls.md` from line 599. Every file in this tree that is
+cited by line number takes new rows at its end.

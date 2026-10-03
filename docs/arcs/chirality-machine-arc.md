@@ -326,3 +326,13 @@ and nothing is minted.
 
 The first wave that needs nothing from the author is `CM2`, `CM7` and the
 `research` runs for `CM5`, `CM16` and `CM18`.
+
+## Resume, 2026-10-02
+
+Two forks gate this arc, both registered at the end of `records/author-calls.md`:
+which object is the golden model (`:602`, `CM1`), and whether the silicon re-checks
+every rule or only the residue (`:601`, `CM9`). The author's Q3 ruling at `:606`
+replaces root logic with verification built into the structure, which bears on
+`CM9`: the silicon tag is one more distinct piece checking a distinct seam.
+`.planning/ROOT-AUDIT.md` R41 names `CM15`'s reset privilege as an authority root,
+and `key-custody/KC77` owns its resolution. The first wave is unchanged.

@@ -503,3 +503,33 @@ it: `R1` and `R24` by `K31`, `R11` by `K32`, `R12` by `K23`, and `R24` again by
 sits in, and it reads that `native-protocol/N1` picks. None is answered here.
 §16 of that file is four paragraphs of notes to cover, and `K30` is the one row
 this walk drew out of them.
+
+## Resume, 2026-10-02
+
+**The pre-wave and the ladder.** KR1 to KR4 landed as [[records/findings]]
+FD-58 to FD-61, with 30 pins committed. The test-ladder RESCOPE of 2026-09-30
+(`490038c`, [[records/crypto-primitives]] CP-07) built requirement 3's ladder
+over a range of Keccak widths, and the author rejected that reading the same
+day: *"p sure this is useless because we already specified what we want. which
+wasnt a range of keccak"*. What was specified is this arc's own machine
+(`.planning/CRYPTO-MODEL.md` §7 and §8), so mini versions are the machine at
+toy parameters. The single published anchor is Keccak-f[800], five planes of
+five 32-bit lanes, 22 rounds, `c = 512` under `T9`, confirmed by the author:
+*"5 passes of 32 b right"*. **Owed first: a `revisit` of this arc against those
+two rulings**, moving requirement 3 onto the machine's stages and `K16` and
+`K24` onto the one anchor. `K37`, the trail-search tool, stays and points at
+the configurations the cascade derives.
+
+**What moved under this arc from the key-custody work.**
+[[goals/key-custody]] and [[arcs/key-custody-arc]] now hold the custody model
+(locks, keys, stalls, factors, compartments, the register root). The
+no-root ruling (`records/author-calls.md:599`) collides with `K35`'s
+single-seed hierarchy, and `.planning/ROOT-AUDIT.md` R15 carries it.
+[[goals/chirality-machine]] holds the hardware floor.
+
+**`C2` waits.** Which instances the family starts with is
+`records/author-calls.md`'s "Which instances the permutation family starts
+with" row, with option 3 recommended.
+
+**Queue:** `.planning/DISPATCH-QUEUE.md`, the section "The key-stall session's
+queue".

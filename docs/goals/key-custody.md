@@ -392,3 +392,18 @@ governs every condition here that builds.
 - **The adversary list is a draft.** `.planning/KEY-STALL-DISCUSSION.md:66-69`
   marks X1 to X9 drafted by the session and open to the author's correction, so
   the defence each condition is checked against can still move.
+
+## State, 2026-10-02
+
+Rulings since this goal was opened, each at the end of `records/author-calls.md`:
+- **no root** (`:599`): whatever encrypts everything is a split root handled only in ceremony;
+- **the root whole only inside the ceremony, for one derivation** (`:604`);
+- **every recombination under the ceremony's handling** (`:605`): factors always required, configurable through named profiles, canonical the most hardened;
+- **root logic replaced by verification built into the structure** (`:606`), with the capability and user model on top of the type system.
+
+[[arcs/key-custody-arc]] gained `KC73` to `KC81` at its end. `KC81` is the
+author's worked example: layered compartments, navigation derived under a
+register-held key, and the owner as a position held through capabilities that
+reach structure and never another user's contents. `.planning/ROOT-AUDIT.md`
+holds 42 places the tree implies a root, with their resolutions in progress.
+Q4 (where authority originates) and Q5 (who may start a succession) stay open.
