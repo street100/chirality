@@ -160,9 +160,9 @@ decides which factors release a compartment's key and nothing else.
 | class, proposed | the key is available | holds |
 |---|---|---|
 | A, verified boot | once the measured chain checks out | a hop's routing state, the record keeper |
-| B, after first unlock | from a person's first ceremony until power-off | background work |
+| B, a manual start for the background | from a person's start of that service until it stops, its dedication expires, or power-off; the person locking does not end it (the author, 2026-10-03: *"manual start for bg run too not only manual run once"*) | the service's own compartment and the views dedicated to it at start |
 | C, while unlocked | while that person's compartment is open | a user's own data. The default |
-| D, in ceremony | inside a ceremony, for one derivation | roots, grants, succession |
+| D, one run | one ceremony, one run | roots, grants, succession, a service run once |
 
 - An autorun compartment's key is derived down the measured chain
   (`crypto-primitives/K35`), its factors all capabilities
@@ -174,3 +174,23 @@ decides which factors release a compartment's key and nothing else.
   and the genuine measurements, so class A is typed at a lower rung there.
 - Precedent, from memory, pins owed: DICE for the measured key ladder; Android's
   Direct Boot and iOS's data protection classes for availability classes.
+
+## Storage: the same chain pointed at disk (proposed 2026-10-03)
+
+| | LUKS | here |
+|---|---|---|
+| unit | the volume, one key | the compartment, its key wrapped by its parent |
+| unlock | once at boot | per compartment, on demand, sealed on close |
+| the key | in kernel RAM for the session | in the register vault while open |
+| a block | encrypted, no integrity by default | sealed with a tag bound to compartment, index and version |
+| layout | a plain filesystem under the cipher | block locations derived under the navigation key |
+| rollback | undetected | a keyed tree over the blocks, its root's version in the unlocker (`records/author-calls.md:619`) |
+| the cache | clear pages in RAM | sealed blocks, unsealed into the masked window at use |
+| the slots | one secret per slot | the split root and factor shares (`key-custody/KC31`) |
+
+- The sealed cache is the cost over LUKS: a hot read pays an unseal outside the
+  window. Unmeasured.
+- A small public area holds the shares and their commitment, so an image shows
+  whose format it is and how the factors are arranged.
+- Open: deduplication by keyed mark, within a compartment and across. Across
+  saves the most and reveals that two compartments hold one block.
