@@ -121,6 +121,35 @@ job needs, and a facet feeds only the things it is for. **The payoff is a small
 raw core:** the views carry the domain forms, so raw `.chiral` can shrink to
 what the lowering needs.
 
+## Amended 2026-10-02: the raw layer is two shapes
+
+Put to the author: `.port` is declared a port and only declares crossings,
+`extern` and `porttype`, holding no `def` or `lam`; `.chiral` is individual
+modules that use `.port` files and may hold no `extern` or `porttype`. `def`,
+`data` and `declare`, the forward signature, stay in `.chiral`. The prelude's
+primitives move to a `.port` too: a primitive is bound at link time like any
+crossing, and `enforcement/N27` keeps a `->` extern honest about issuing no
+syscall. The author: *"This is 100% the rule and makes this so much simpler
+because this can just be the whole raw layer and we can choose to offload it in
+full to parsing that verifies something higher can lower to this and lower
+further. Need to pre-mint these parts and home in enforcement"*.
+
+| raw file | must hold | may not hold |
+|---|---|---|
+| `.port` | at least one `extern` or `porttype` | any `def` or `lam` |
+| `.chiral` | a module's code, using ports by import | any `extern` or `porttype` |
+
+**The raw layer is these two shapes, and nothing more.** Every higher view is a
+parser that verifies its input lowers to this layer, and the lowering chain runs
+from here down.
+
+Measured 2026-10-02 at `cdfc3d1`: 51 externs sit in `lib/ports/*.port`; 80 sit
+in 24 files elsewhere, 35 of them the prelude's `->` primitives in
+`lib/prelude/prelude.chiral`; `porttype` appears outside `lib/ports/` in
+`lib/capability/secret.chiral`, `prog/prapanca/backend.chiral` and six samples
+and fixtures. Nothing checks either half today
+(`.planning/FORM-INVENTORY.md:840`).
+
 ## Why
 
 - **P1, express everything** (`PRINCIPLES.md:23-31`): a kind the language cannot
