@@ -1,0 +1,7 @@
+id: HXRUSTDIAG
+url: https://raw.githubusercontent.com/rust-lang/rust/main/compiler/rustc_lint/src/diagnostics.rs
+origin: raw
+pinned: 2026-10-03
+sha256: 14d7e5ca44340a27363644aec157cfd549d166f1771bf2e15bc072592d14559d
+lines: 3263
+bytes: 107361

@@ -1,0 +1,7 @@
+id: HXRUSTKECCAK
+url: https://raw.githubusercontent.com/RustCrypto/sponges/master/keccak/src/consts.rs
+origin: raw
+pinned: 2026-10-03
+sha256: 75a1cb1cd6e777eac0c9bd57a4e60e8705f1f0f50d002e094d46858cee5ba73b
+lines: 48
+bytes: 1328

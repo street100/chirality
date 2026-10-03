@@ -1,0 +1,7 @@
+id: HXGOSHA3
+url: https://raw.githubusercontent.com/golang/go/master/src/crypto/internal/fips140/sha3/keccakf.go
+origin: raw
+pinned: 2026-10-03
+sha256: 4bb1be9fa0904272790ad452bafb18d4fb8adfb14075555692a3415ca7391c4e
+lines: 431
+bytes: 10850
