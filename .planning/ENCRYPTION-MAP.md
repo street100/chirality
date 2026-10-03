@@ -386,6 +386,6 @@ What it asks of this map, the session's reading:
 - Storage is the sealed tree read as a rule: packed typed values, structural sharing by keyed name within a compartment, copy-on-write so an edit re-seals only what changed.
 - What pulls against it in the plan: cover at a standing rate (`.planning/REACH-MODEL.md:447-452`), anonymity headers on small payloads (`:630-638`), and per-object sealing overhead where an object carries its own wrapped key.
 
-Proposed on that reading: one keyed mode, the 12-round duplex, for sealing,
+⚑ Ruled 2026-10-03 (the register's keyed-round row): one keyed mode, the 12-round duplex, for sealing,
 tags, keystream and key wraps; 24 rounds for the unkeyed commitment and for
 key derivation; no Farfalle unless a measured serial path needs it.
