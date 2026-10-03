@@ -543,3 +543,22 @@ The author asked that calls go one at a time, each put with substance and worked
 | DW2 | **Done 2026-10-03, KS-62: RESCOPE. `KC85` to `KC94` opened (the service compartment, the outer layer, the classes, the measured key chain, the vault and masked window as a proposal, sharing, revocation, the user as a verifier, two research rows), ten rows amended, a resume section. One fork inside `:634` registered as its own row. Owed from it: a revisit of `docs/goals/key-custody.md`, which names no service and no outer layer (DW4).** `revisit` [[arcs/key-custody-arc]], queue row DU2's scope with `:634` to `:636`: the service compartment kind and the four classes, the outer layer, the register vault and the masked window, sharing and revocation, `:589` answered, `KC84` generalized by `:614`, `KC74` under `:612`, `KC39` and `KC47` closed by `:617`, `:619`, `:591` | key custody | DW1 |
 | DW3 | **Done 2026-10-03, KS-63: AMEND. The dedication generalized in place, an "Amended 2026-10-03" section appended (`docs/decisions/decision-ceremony.md:191-327`). DU1 and DU2 are discharged by DW2 and DW3.** `revisit` `docs/decisions/decision-ceremony.md`, queue row DU1's scope with the service classes | key custody | DW2 |
 | DW4 | `revisit` `docs/goals/key-custody.md` against `:634` to `:636` and KS-62: the goal names no service and no outer layer. Owed, left for the next session | key custody | the author's word |
+
+## The calls of 2026-10-03, pre-crypto lane, and what they leave owed (appended 2026-10-03)
+
+The author, 2026-10-03: *"Lets continue calls so we can integrate calls into docs in full afterwards"*. Every ruling is in its `records/author-calls.md` row; these are the tracked texts that do not yet carry them. Serial, one run each, after the calls.
+
+| # | run | carries | waits on |
+|---|---|---|---|
+| CI1 | `revisit` `docs/arcs/parts/enforcement-N10.md` (Q5 to Q7) and `enforcement-N11.md` (Q5); `N10` then to its design audit; [[goals/enforcement]] condition 5 counts no exception bucket | `:545` to `:548` | nothing |
+| CI2 | `revisit` `docs/arcs/parts/enforcement-N49.md` Q10 and its residue entry; the capability that gates a change to a test requirement goes to `tool-authority/TA14`'s revisit as a seam | `:625` | nothing |
+| CI3 | `revisit` `docs/arcs/parts/surface-syntax-SY6.md` against (c) and the spelled-width ruling; roster rows for the `Bits n` family (kernel, lowered by `lowering-and-emit`), shaped bit vectors, typed byte order, and a secrecy label on bits after `GS2` | `:626`, FD-76 | nothing |
+| CI4 | `revisit` [[arcs/enforcement-arc]]: requirement 7 widened to translations, `N13` Q3, `N36`, `N43`'s first precondition, a row for the promotion and commit gate | `:552`, `:553`, `:556` to `:558` | nothing |
+| CI5 | `revisit` `docs/arcs/parts/enforcement-N16.md` Q1 | `:542` | nothing |
+| CI6 | `revisit` [[arcs/checker-core-arc]]: rows for sized types and lexicographic measures beside `CK22`; the evaluator core's totality posture once ruled | `:555` | nothing |
+| CI7 | `revisit` [[arcs/memory-discipline-arc]] against the region ruling (`E22`, `E41`, `SU15`, `SU16`), the allocation gap, and FD-78's twelve categories once the author sorts them | `:74`, `:119`, FD-78 | the FD-78 call |
+| CI8 | `revisit` [[arcs/substrate-floor-arc]]: `SU17` unblocks on a stack bound per profile | `:564` | nothing |
+| CI9 | the shorthand schema's design under rules 1 and 5, then the `E154` revert row after mangling and an ambiguity refusal | `:115`, `:121` | nothing |
+| CI10 | `docs/decisions/decision-inspiration-policy.md` amended by addition; one `research` run per VERIFY caveat | `:116` | nothing |
+| CI11 | `revisit` [[arcs/file-types-arc]] rows `M3`, `K6` against the entry in the profile and the five kinds | `:561`, `:563` | nothing |
+| CI12 | a phase-2 goal's rows for dependent records (`E48`) and `F64` (`E153`); the float determinism research first | `:555` | the float research |
