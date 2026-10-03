@@ -580,22 +580,22 @@ deciding it.
 | id | decision |
 |---|---|
 | ~~T1~~ | **RULED 2026-09-07: the mathematics, realized as separated primitives.** The five step mappings are each their own primitive with its own signature. The family is the layer above them, and any fusion is a composition there that owes a proof of equality. The fork read as a fidelity philosophy and it is a factoring: separated steps reproduce the published order for free, and they are what gives requirement 3's differential gate two representations to compare |
-| T2 | the cost model of §10, item 1 |
-| T3 | what a target declares, beyond `NumProfile`'s width |
-| T4 | the admission test a representation passes |
-| T5 | whether the object and its representations are distinct types with an explicit map, or one type with the representation erased |
-| T6 | where the laws live: a `.manifest` of properties, a gate script, or types that carry them |
-| T7 | the smallest-member testing tier: whether Keccak-f[25] and its siblings are built as real modules or as test-only instances |
-| ~~T9~~ | **RULED 2026-09-07: the 64-byte mark.** 256-bit collision resistance, `c = 512`, Keccak-f[800] as the floor at 100 bytes. §3 carries the derivation and what it costs on every address |
-| T8 | whether a representation may be selected at runtime, or is fixed per moduleset. `.planning/CRYPTO-MODEL.md` §8 promises verification of any mark, and a moduleset-fixed representation narrows that to configurations the binary was built with |
-| T10 | **stateful against stateless hash-based signature**, re-opened by §11. `C3`'s option set omits XMSS, LMS and HSS, and linearity reaches the in-program half of their objection |
-| T11 | the Winternitz parameter, and whether it is fixed or a declared trade |
-| T12 | build order between the signature staircase, which needs no new mathematics, and the KEM stack, which is where new mathematics enters |
-| T13 | **robustness against bits at one address width.** A 64-byte mark is either one 512-bit digest at 256-bit collision resistance, or two 256-bit digests from different designs concatenated at about 135 bits that survives one design breaking. Joux caps the second row and §16's sources price it |
-| T14 | the chunk size and the Merkle fanout, which move aggregate mark overhead by 16x and are the largest byte lever that is ours |
-| T15 | whether the bulk path is a Farfalle over the mark's permutation, which is `C10` restated with §12's evidence attached |
-| T16 | the materialization schedule: hand-written per device class, or computed at compile time from the target's declared budget |
-| T17 | the refusal that keeps §15's loop broken, and where it is enforced |
+| T2 | the cost model of §10, item 1. ⚑ `crypto-primitives/K13`'s design |
+| T3 | what a target declares, beyond `NumProfile`'s width. ⚑ `crypto-primitives/K13`'s design, with `records/author-calls.md:632` |
+| T4 | the admission test a representation passes. ⚑ `crypto-primitives/K14`'s design |
+| T5 | whether the object and its representations are distinct types with an explicit map, or one type with the representation erased. ⚑ `crypto-primitives/K14`'s design |
+| T6 | where the laws live: a `.manifest` of properties, a gate script, or types that carry them. ⚑ `crypto-primitives/K16` and `K24`'s design; a gate is chirality (`records/author-calls.md:546`) |
+| T7 | the smallest-member testing tier: whether Keccak-f[25] and its siblings are built as real modules or as test-only instances. ⚑ `records/author-calls.md:661` |
+| ~~T9~~ | **RULED 2026-09-07: the 64-byte mark.** 256-bit collision resistance, `c = 512`, Keccak-f[800] as the floor at 100 bytes. §3 carries the derivation and what it costs on every address. ⚑ Moved 2026-10-03 by `records/author-calls.md:638`: the 64 bytes are the commitment's, once per publication, and a reference carries a 16 or 24 byte name |
+| T8 | whether a representation may be selected at runtime, or is fixed per moduleset. `.planning/CRYPTO-MODEL.md` §8 promises verification of any mark, and a moduleset-fixed representation narrows that to configurations the binary was built with. ⚑ `records/author-calls.md:632` |
+| T10 | **stateful against stateless hash-based signature**, re-opened by §11. `C3`'s option set omits XMSS, LMS and HSS, and linearity reaches the in-program half of their objection. ⚑ `records/author-calls.md:658` |
+| T11 | the Winternitz parameter, and whether it is fixed or a declared trade. ⚑ `crypto-primitives/K9`'s design |
+| T12 | build order between the signature staircase, which needs no new mathematics, and the KEM stack, which is where new mathematics enters. ⚑ The wave order decides; the PAKE is the lattice's first consumer (`records/author-calls.md:627`) |
+| T13 | **robustness against bits at one address width.** A 64-byte mark is either one 512-bit digest at 256-bit collision resistance, or two 256-bit digests from different designs concatenated at about 135 bits that survives one design breaking. Joux caps the second row and §16's sources price it. ⚑ The session's reading, for the author to veto: `records/author-calls.md:638` keeps 256-bit collision resistance on the commitment and `:639` rules one permutation, which is the first row |
+| T14 | the chunk size and the Merkle fanout, which move aggregate mark overhead by 16x and are the largest byte lever that is ours. ⚑ `crypto-primitives/K6`'s design |
+| T15 | whether the bulk path is a Farfalle over the mark's permutation, which is `C10` restated with §12's evidence attached. ⚑ Ruled 2026-10-03, `records/author-calls.md:639`: the 12-round duplex, Farfalle out unless a measured serial path needs it |
+| T16 | the materialization schedule: hand-written per device class, or computed at compile time from the target's declared budget. ⚑ `crypto-primitives/K21`'s design, with `records/author-calls.md:629` |
+| T17 | the refusal that keeps §15's loop broken, and where it is enforced. ⚑ `crypto-primitives/K17` |
 
 ## §17 · Notes to cover
 

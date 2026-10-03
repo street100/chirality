@@ -41,7 +41,7 @@ online attempt that raises an alarm, or worth less than it costs.
 
 ## The map
 
-Basis: **S** stated in the tree at the cited line, **P** proposed by the session.
+Basis: **S** stated in the tree at the cited line, **P** proposed by the session. ⚑ 2026-10-03: the keyed rows name the duplex the roster builds; until it exists the working seal and tag are the built ChaCha20-Poly1305, at 16-byte tags (`records/author-calls.md:80`, the session's reading).
 
 ### In memory and at rest, inside the domain
 
@@ -75,15 +75,15 @@ Basis: **S** stated in the tree at the cited line, **P** proposed by the session
 
 | # | what is sealed | when | with what | faces | also covered by | size, proposed |
 |---|---|---|---|---|---|---|
-| S1 | a public value's name | each public value | the unkeyed mark (S `CRYPTO-TRANSLATION.md:350`) | a publisher serving two values under one name; a second preimage | witnessed logs catch equivocation (`records/findings.md` FD-72, surface 9) | 32 B (P): a collision costs 2^128 classical work and witnesses catch it besides. `T9` ruled 64 B on 2026-09-07 |
-| S2 | a publisher's claim | each publication; verified once per fetch, then cached (`K46`) | a hash-based signature (`K8`, `K9`) | forgery of a publisher | the cache law bounds reuse | category 1 or 3, the small variant; stateful where the signer is a build system (P) |
+| S1 | a public value's name | each public value | the unkeyed mark (S `CRYPTO-TRANSLATION.md:350`) | a publisher serving two values under one name; a second preimage | witnessed logs catch equivocation (`records/findings.md` FD-72, surface 9) | ⚑ ruled 2026-10-03 (`records/author-calls.md:638`): a 24 B name on every reference, and a 64 B commitment once per publication (`crypto-primitives/K50`) |
+| S2 | a publisher's claim | each publication; verified once per fetch, then cached (`K46`) | a hash-based signature (`K8`, `K9`) | forgery of a publisher | the cache law bounds reuse | category 1 or 3, the small variant; stateful where the signer is a build system (P). ⚑ Both are calls now, `records/author-calls.md:657` and `:658` |
 | S3 | a grant shown across the wire | each presentation | a MAC token where the verifier issued it (`K31`) | replay, linking | the dedication (`:614`) | 16 to 32 B (P) |
 
 ### Boot and code
 
 | # | what is sealed | when | with what | faces | also covered by | size, proposed |
 |---|---|---|---|---|---|---|
-| B1 | a stage's measurement | each boot | an unkeyed digest | a substituted stage | DDC and a second leg (`.planning/ROOT-AUDIT.md` R31) | 32 B (P) |
+| B1 | a stage's measurement | each boot | an unkeyed digest | a substituted stage | DDC and a second leg (`.planning/ROOT-AUDIT.md` R31) | 32 B (P). ⚑ The session's question under `records/author-calls.md:638`: a measurement binds a builder to one stage, which is the commitment's job at 64 B |
 | B2 | a stage's signature | each boot, off the message path | a stateful hash-based signature, the case SP 800-208 approves it for (S `CRYPTO-TRANSLATION.md:297-320`) | a forged stage | measured boot | under 8 KB (S `:329-339`) |
 | B3 | a verdict on loaded code | each load | M8 | | | as M8 |
 
@@ -102,10 +102,10 @@ publication.
 
 - Whether this is the full list of sites.
 - Each proposed size above.
-- `T9`'s 64 B against S1's 32 B.
-- The keyed round count behind every keyed row: 6 rounds has published
-  instances over f[1600] and Xoodoo only, and no security proof
-  (`.planning/CRYPTO-OPTIMIZATION.md` §2, FD-54 and FD-61).
+- ⚑ Ruled since: the name and the commitment (`records/author-calls.md:638`), and
+  the keyed round count, one 12-round duplex (`:639`). The tag rule's per-site
+  lengths (`:637`) and B1's 32 B stand for the author's veto. Every open call is
+  listed in `.planning/CRYPTO-COVERAGE.md` §The call census.
 
 ## Memory: no clear byte in RAM (worked with the author, 2026-10-03)
 
@@ -144,11 +144,11 @@ large masked window costs one permutation call per cold cache line. The mask is
 full strength, since a snapshot is kept forever. Every figure is unmeasured here.
 
 **Limits.** A masked window is malleable, so what outlives the operation goes
-back sealed with a tag. The pattern of lines touched is visible. Code running on
-the CPU reads registers, which needs hardware
-(`docs/definitions/secure-datum-model.md:147-158`).
+back sealed with a tag. The pattern of lines touched is visible. Code on the CPU
+reads registers (`docs/definitions/secure-datum-model.md:147-158`). ⚑ An overwrite
+reuses keystream, and a writing device reaches the CPU: `records/author-calls.md:662`.
 
-**Open.** What a service on its own unlocks with when no person is present:
+**Answered** at `records/author-calls.md:634`, in the section that follows. It was:
 nothing secret until a person's first ceremony; a hardware anchor; or by
 profile, with a pre-unlock service typed at a lower rung.
 
@@ -192,8 +192,8 @@ decides which factors release a compartment's key and nothing else.
   window. Unmeasured.
 - A small public area holds the shares and their commitment, so an image shows
   whose format it is and how the factors are arranged.
-- Open: deduplication by keyed mark, within a compartment and across. Across
-  saves the most and reveals that two compartments hold one block.
+- ⚑ Ruled (`records/author-calls.md:635`): deduplication by keyed mark runs within
+  a compartment, and nothing crosses by coincidence.
 
 ## Sharing across compartments (ruled 2026-10-03)
 
@@ -214,7 +214,7 @@ re-sealed under fresh per-item keys in the background, high-value first. The
 most sensitive things are shared by dedication alone. Lazy re-sealing is a
 lighter profile's option.
 
-## Two tiers of the one machine (worked with the author, 2026-10-03)
+## Two tiers of the one machine (worked 2026-10-03, then superseded by the keyed-round ruling that closes this file)
 
 The author, on the keyed round count: *"can i ask if we have a better
 environment to implement and improve farfalle though? id imagine the guarantees

@@ -68,7 +68,7 @@ that distinction attached to it.
 | 1 permutation | §4's five step primitives, and the family over them | unscoped |
 | 2 modes | hash, XOF, MAC, KDF, all sponge modes over layer 1 | unscoped |
 | 3 tree | a Merkle construction for chunked marks | unscoped |
-| 4 AEAD | ChaCha20-Poly1305 | **built.** `C10` asks whether it survives |
+| 4 AEAD | ChaCha20-Poly1305 | **built.** `C10` asks whether it survives. ⚑ It stays and is used for a long first stretch (`records/author-calls.md:80`) |
 | 5 arithmetic | modular reduction, Barrett or Montgomery, NTT and its inverse, the Curve25519 field, `Z_q` at two moduli, GF(256) | N6 row; N7 has a pre-run for GF(256) |
 | 6 classical asymmetric | X25519, Ed25519 | X25519 specced as N1 slice 4. **Ed25519 appears nowhere** |
 | 7 PQ asymmetric | a KEM, and a signature | unscoped |
@@ -504,18 +504,18 @@ accumulation room, so **`E189` stays unneeded and no kernel owes a fixpoint**.
 
 | id | decision |
 |---|---|
-| C1 | what happens to N1's four slices, two of them built and gated against a reference class the target abandons |
-| C2 | the family's initial instances, and whether Ascon-p is one of them or a second design. §4 measures its round as dropping θ and π, so it is a composition owing an equality proof rather than the family at `planes = 1`. The family at `planes = 1` is the other candidate and §9's margin table reaches it nowhere |
-| C3 | the PQ signature: ML-DSA against SLH-DSA, with FALCON eliminated |
-| C4 | where each scheme's decompose-against-change line sits |
-| C5 | the hybrid combiner construction |
-| C6 | whether `N5` lands before the kernels, since scoping it after means writing every kernel twice |
-| C7 | vectors as a `.manifest` against shell |
-| C8 | the security target `S`, which fixes the capacity floor and therefore the whole curve |
-| C9 | the shape of the `budget` declaration a target carries, now that §4 derives `planes` from it and stands `access` beside it |
-| C10 | whether ChaCha20 and Poly1305 are retired by an AEAD mode over the same machine |
-| C11 | the limb representation for field arithmetic, and whether a limb carries its bit bound |
-| C12 | whether the sponge's absorb and squeeze state is linear |
+| C1 | what happens to N1's four slices, two of them built and gated against a reference class the target abandons. ⚑ Ruled 2026-10-03, `records/author-calls.md:80`: the two built slices stay and are used |
+| C2 | the family's initial instances, and whether Ascon-p is one of them or a second design. §4 measures its round as dropping θ and π, so it is a composition owing an equality proof rather than the family at `planes = 1`. The family at `planes = 1` is the other candidate and §9's margin table reaches it nowhere. ⚑ `records/author-calls.md:78` |
+| C3 | the PQ signature: ML-DSA against SLH-DSA, with FALCON eliminated. ⚑ `records/author-calls.md:658`, with `T10` |
+| C4 | where each scheme's decompose-against-change line sits. ⚑ Ruled 2026-10-03, `records/author-calls.md:621` |
+| C5 | the hybrid combiner construction. ⚑ `records/author-calls.md:659` |
+| C6 | whether `N5` lands before the kernels, since scoping it after means writing every kernel twice. ⚑ `records/author-calls.md:660` |
+| C7 | vectors as a `.manifest` against shell. ⚑ Declared data (`crypto-primitives/K24`), read by a chirality gate (`records/author-calls.md:546`) |
+| C8 | the security target `S`, which fixes the capacity floor and therefore the whole curve. ⚑ Ruled 2026-09-07 with `T9`: one level, 256-bit (`.planning/CRYPTO-TRANSLATION.md:115-118`) |
+| C9 | the shape of the `budget` declaration a target carries, now that §4 derives `planes` from it and stands `access` beside it. ⚑ `crypto-primitives/K13`'s design; the floor is ruled at 4 KB (`records/author-calls.md:628`) |
+| C10 | whether ChaCha20 and Poly1305 are retired by an AEAD mode over the same machine. ⚑ Ruled 2026-10-03: the keyed mode the roster builds is the 12-round duplex (`records/author-calls.md:639`), and the built pair stays in use for a long first stretch (`:80`) |
+| C11 | the limb representation for field arithmetic, and whether a limb carries its bit bound. ⚑ `crypto-primitives/K25` and `native-protocol/N6`'s design; a width is a type under `records/author-calls.md:626` |
+| C12 | whether the sponge's absorb and squeeze state is linear. ⚑ `crypto-primitives/K4` and `K19`'s design; a keyed state is key material and linear (`K44`) |
 
 ## §14 · Notes to cover
 
