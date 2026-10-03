@@ -212,6 +212,23 @@ wave, one of each live at once.
 |---|---|---|---|
 | RE1 | the last item of the phase-1 list, run once everything else on it has cleared. The author, clarifying 2026-10-03: *"we need to do that once we clear this list so it needs to be the last item on this roadmap"*. The task: `revisit` [[goals/enforcement]] and [[arcs/enforcement-arc]] against the crypto primitives as built. Every class in [[bug-classes]] is re-read for each level a primitive can add: a run-time witness beside the type (`.planning/SEMIRING-MODELS-DISCUSSION.md` §Grades with witnesses), a seal, a MAC over evidence, a register-anchored key. Each class whose enforcement a primitive strengthens gains a row or a widened row; the goal's state section is re-measured | [[goals/enforcement]] condition 1 | every other phase-1 item cleared, the crypto primitives among them |
 
+### Derived test obligations, the author's, 2026-10-03
+
+On gates and mutants: *"Gates without mutants are the first basic layer of
+verification of a program being a provable program, but none are a trust sign.
+Required focus but so is actual mutants"*, confirmed on the reading that an
+unmutated gate is reported as gated and unproven and never as enforced. Then,
+on deriving the amounts: *"Yes this earns a place in enforcement and bug fixes
+for sure if we can programmatically predetermine the tests any one feature
+requires acrost all features constantly, with the rest of this type system and
+the bug fixes arc? You'd have to be specifically absuing everything the compiler
+says the wrong way to get a broken program for like 60% of cases"*.
+
+| # | run | serves | waits on |
+|---|---|---|---|
+| DT1 | `research`: mutation adequacy and mutation score; minimal mutant sets by subsumption; equivalent-mutant detection in practice and its undecidable core; adequacy criteria for checkers and specifications (MC/DC and kin); deriving a gate set from a specification's obligations. One `FD` row, the question being how a tree computes, per element and continuously, the gates its obligations require and the mutant set its code requires | [[goals/enforcement]] conditions 1 and 4 | a free lane |
+| DT2 | `revisit` [[arcs/enforcement-arc]] against DT1's row: a row that derives each element's required gates from [[bug-classes]] and its judgment arms, and its required mutant set from fixed operators and subsumption, checked by `N11`'s witness on every run; `N21`, `N11`, `N44`, `N45` and `checker-core/CK26` read as its parts or seams. The 60% figure is the author's aim and is measured, by this row's census, before any document states it | condition 1 | DT1 |
+
 ### The roster pass of 2026-10-01, and what it left
 
 The author asked on 2026-10-01 to round out roster coverage before the waves.
