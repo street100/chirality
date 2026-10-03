@@ -556,7 +556,7 @@ The author, 2026-10-03: *"Lets continue calls so we can integrate calls into doc
 | CI4 | `revisit` [[arcs/enforcement-arc]]: requirement 7 widened to translations, `N13` Q3, `N36`, `N43`'s first precondition, a row for the promotion and commit gate | `:552`, `:553`, `:556` to `:558` | nothing |
 | CI5 | `revisit` `docs/arcs/parts/enforcement-N16.md` Q1 | `:542` | nothing |
 | CI6 | `revisit` [[arcs/checker-core-arc]]: rows for sized types and lexicographic measures beside `CK22`; the evaluator core's totality posture once ruled | `:555` | nothing |
-| CI7 | `revisit` [[arcs/memory-discipline-arc]] against the region ruling (`E22`, `E41`, `SU15`, `SU16`), the allocation gap, and FD-78's twelve categories once the author sorts them | `:74`, `:119`, FD-78 | the FD-78 call |
+| CI7 | `revisit` [[arcs/memory-discipline-arc]] against the region ruling (`E22`, `E41`, `SU15`, `SU16`), the allocation gap, and FD-78's twelve categories once the author sorts them | `:74`, `:119`, FD-78, EN-45 (the ten classes landed `996a75f`; their roster rows are owed) | nothing |
 | CI8 | `revisit` [[arcs/substrate-floor-arc]]: `SU17` unblocks on a stack bound per profile | `:564` | nothing |
 | CI9 | the shorthand schema's design under rules 1 and 5, then the `E154` revert row after mangling and an ambiguity refusal | `:115`, `:121` | nothing |
 | CI10 | `docs/decisions/decision-inspiration-policy.md` amended by addition; one `research` run per VERIFY caveat | `:116` | nothing |
