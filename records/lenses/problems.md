@@ -1570,3 +1570,17 @@
 - checked:  2026-10-01
 - owner:    `text-tools/A1` (`a87d4e2`), whose phase port repairs case 9.
 - from:     none
+
+### PRB-112 a module can name another module's definitions without importing it, whenever that module sits earlier in the blob
+
+- state:    OPEN
+- author:   unreviewed
+- note:     none
+- level:    arc
+- about:    lib/module/loader.chiral name scope
+- claim:    The module key is the root-relative path and an import is how one module reaches another (`MAP.md:54-64`); `LIM-03` reads the port floor as a naming boundary, and `docs/arcs/tool-authority-arc.md` group G1 claims the same. The loader scopes a name by blob order alone: a name is visible to every form after its declaration in the concatenated blob, whatever that form's module imports.
+- measured: **2026-10-03.** Module `lk/a` defines `secret-a`; module `lk/b` imports only `prelude/prelude` and calls `secret-a`. A root importing `lk/a` then `lk/b` resolves, compiles and exits 42. The same root importing `lk/b` then `lk/a` is refused `load: unknown name secret-a`. Found by the `enforcement/N47` design run (`d61ee39`), which also measured transitive visibility through an importer, and reproduced by hand with `chirality_blob_file "lib:prog:<scratch>"` and `bin/chirality-bin`.
+- evidence: re-runnable: the three files above under any extra search root. `bin/chirality-resolve.sh` `chirality_blob_file`; `lib/module/loader.chiral` scope by blob order.
+- checked:  2026-10-03
+- owner:    none. Suggested [[arcs/enforcement-arc]]: a load-time refusal of a name its module neither defines nor imports, beside `enforcement/N46`'s `(end-module "<key>" <kind>)` marker, which gives the loader each extent's module.
+- from:     none

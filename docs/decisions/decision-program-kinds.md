@@ -75,7 +75,7 @@ conformance check `docs/decisions/decision-profiles.md:79-85` states is unbuilt.
 |---|---|---|
 | module | `.chiral`, raw | its coordinate, its imports, its exports |
 | program | `.prog`, the coder view | a module with an entry |
-| port | `.port` | crossings only, each effectful, no bodies |
+| port | `.port` | crossings only, no bodies. ⚑ *"Each effectful" was the 2026-10-02 first-turn reading; the raw-layer ruling below puts the prelude's pure `->` primitives in a port too* |
 | profile | `.profile` | the typed compiler entrypoint: the entry def and its type, the target, the modules, the port set, the guarantees |
 | data | `<name>.m.<facet>` | a declared type and literal values; facets `conf`, `check` (brokering), `type`, `gram`, `case` (checks) |
 
