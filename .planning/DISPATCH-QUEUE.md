@@ -569,9 +569,17 @@ The author, 2026-10-03: *"first we are going with poly for quite a bit"*, then *
 
 - **Ruled.** ChaCha20 and Poly1305 stay and are used for a long first stretch (`records/author-calls.md:80`), beside the one machine of `:639`.
 - **Registered.** Ten crypto forks that lived only in `.planning`, the arcs and FD-74, at `records/author-calls.md:657` to `:666`. The carrying lane's notes sit on the rows the other lane reviewed at `47c7b1b`, and `:629` to `:633` are reviewed.
-- **Where the walk resumes.** `.planning/CRYPTO-COVERAGE.md` §The call census holds all 36 open calls in the order they go to the author, one at a time. First: `:78`, the width.
+- **Where the walk resumes.** `.planning/CRYPTO-COVERAGE.md` §The call census holds all 36 open calls in the order they go to the author, one at a time. First: `:78`, the width, ⚑ ruled 2026-10-03, f[1600] alone. Next: `:661`.
 - **Stale in this file.** §Owed to the author still lists the `CRY` band, which `records/author-calls.md:69` answers: bands are advisory and the arc mints the next free number.
 - **Research the walk waits on**, one run each on the author's pick: `KC9` for `:582`; `KC3` and `KC94` for `:589`, `:600` and `:662`; KS7 for `:659`; KS1 for `:665`.
 | CI13 | `research`, the coverage map: every [[bug-classes]] section and FD-72's authenticity surfaces mapped onto CWE-1000's ten pillars and onto STRIDE, each pillar read empty, thin or full, ending in a list of unplotted axes with their pillar. Asked for by the author 2026-10-03. The run states how full each pillar is, whatever the result | [[goals/enforcement]] condition 1 | the termination research (the `TP` run) |
 | CI14 | `research`: per-step cost, bounding and projecting it meaningfully, for `:654` part (3): static resource analysis by type (automatic amortized resource analysis, RAML), cost semantics, worst-case execution time analysis, typed time bounds in reactive languages (RT-FRP and kin, which FD-80 could not reach), and how a projected bound is checked against a measured run. The author ruled it as important as termination itself | [[goals/enforcement]] condition 1, `:55`, `:564` | CI13 |
 | CI15 | rows for `:654` parts (1) and (2): `checker-core/CK22`'s landing with its counted partial list, and a productive-process form with its stop branch, by one `revisit` of [[arcs/checker-core-arc]] after FD-80 | `:654` | nothing |
+
+## The width ruled (appended 2026-10-03)
+
+`records/author-calls.md:78`: Keccak-f[1600] alone on every target, and the author's goal that an 8-bit device run it, slower. The call walk resumes at `:661`.
+
+| # | run | serves | waits on |
+|---|---|---|---|
+| CW1 | `revisit` [[arcs/crypto-primitives-arc]] against `records/author-calls.md:78`: requirement 3's ladder at the one anchor, f[1600], where CP-10 left it at f[800] and f[1600], with `K16` and `K24` on that anchor; `K14`'s candidates gain a byte-wide form for an 8-bit target; a state updated in place, through the linear sponge state `K4` and `K19` decide; `K13` states a target whose word is narrower than the language's integer; `K2`'s draft design read against one width. One `research` question goes first or with it: published code size, RAM and cycles for Keccak-f[1600] on an 8-bit CPU, pinned | crypto | nothing |

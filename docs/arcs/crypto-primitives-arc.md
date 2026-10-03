@@ -871,10 +871,10 @@ commitment.
 
 **Open calls this arc waits on.**
 
-- Which widths the family starts with, `records/author-calls.md:78`, which also
-  sets the unkeyed count at f[800], 22 or 24. ⚑ The carrying lane's note on
-  that row, 2026-10-03, recommends Keccak-f[1600] alone, with f[800] a profile's
-  option on a measured need, where the session had recommended both.
+- ⚑ Ruled 2026-10-03, `records/author-calls.md:78`: Keccak-f[1600] alone on
+  every target, with an 8-bit device running it slower as a stated goal. The
+  f[800] anchor of §Resume, 2026-10-02 gives way, so the unkeyed count at f[800]
+  never arises. Requirement 3's ladder at the one anchor is owed, queue row `CW1`.
 - Whether f[25], f[50] and f[100] are modules or test-only instances, `T7` at
   `.planning/CRYPTO-TRANSLATION.md:588`, registered at `records/author-calls.md:661`.
 - ⚑ Ruled 2026-10-03, `records/author-calls.md:80`: ChaCha20 and Poly1305 stay
@@ -912,3 +912,8 @@ Reported here and written nowhere else.
   the commitment and reaches `.planning/REACH-MODEL.md` §3's mark record, while
   `.planning/CRYPTO-TRANSLATION.md:73-142` still states it per reference. Both
   edits sit outside this arc's write surface.
+- **The 8-bit form.** `records/author-calls.md:78` carries the author's goal
+  that Keccak-f[1600] run on an 8-bit device, slower. `K14`'s three candidates
+  stop at the 32-bit bit-interleaved form, no row holds a state updated in
+  place, and `K13` states no target whose word is narrower than the language's
+  integer. Queue row `CW1`.

@@ -21,7 +21,7 @@ first cut of this file called their retirement a clerical close, and it was a ca
 
 | # | surface | covered by | state | left |
 |---|---|---|---|---|
-| P1 | cryptanalysis of the unkeyed permutation | the published design unchanged (`:621`), 24 rounds against attacks reaching 6 (FD-54); the ladder's rungs 0 to 3 (`crypto-primitives/K15`, `K16`, `K38`) | `rostered`; `K2` holds a draft design | the width, `:78`, open; the `K1` translation unwritten; the ladder's cost unmeasured; `K2`'s draft design predates its widened cell and the anchors (queue CO4) |
+| P1 | cryptanalysis of the unkeyed permutation | the published design unchanged (`:621`), 24 rounds against attacks reaching 6 (FD-54); the ladder's rungs 0 to 3 (`crypto-primitives/K15`, `K16`, `K38`) | `rostered`; `K2` holds a draft design | the width ruled 2026-10-03, f[1600] alone on every target (`:78`); the `K1` translation unwritten; the ladder's cost unmeasured; `K2`'s draft design predates its widened cell and the anchors (queue CO4) |
 | P2 | attacks on the keyed mode | the built ChaCha20-Poly1305 for a long first stretch (`:80`); then the 12-round duplex (`:639`), deepest attack 9 rounds at 2^90 or more (FD-54) | `built` for the pair; `ruled`, `rostered` (`K19`) for the duplex | `K19`'s design; `K3`'s translation and the keyed capacity bound; the 3-round margin stated in the design; the pair's own margin holds no pin, and its key and nonce are untyped `Bytes` (`lib/crypto/poly1305.chiral:3-9`) |
 | P3 | algebraic and expansion attacks on a light construction | avoided: Farfalle left out, nothing tuned under a published count (`:639`, FD-75) | `ruled` | nothing, unless Farfalle returns as a profile option, when degree, rolling-function and cube instruments are owed and hold `no row` |
 | P4 | many keys attacked at once | 256-bit keys at every site; a context bound into every seal (FD-72 surface 2) | `ruled`, `rostered` (`K36`) | `K36`'s carrier exists nowhere in `lib/` |
@@ -78,7 +78,7 @@ An unknown attack on a published primitive: the seal and the tag have two constr
 
 | call | row |
 |---|---|
-| which widths the family starts with | `:78`; the lane's note of 2026-10-03 recommends Keccak-f[1600] alone, f[800] a profile's option on a measured need |
+| which widths the family starts with | ⚑ ruled 2026-10-03 at `:78`: Keccak-f[1600] alone on every target, an 8-bit device running it slower a stated goal |
 | the category of the KEM and the signature | `:657` |
 | the signature: stateless against stateful | `:658`, with the family (`C3`, `T10`) |
 | the hybrid combiner | `:659`, research KS7 first |
@@ -125,16 +125,16 @@ tables' own.
 
 ## The call census, crypto and key custody (2026-10-03)
 
-Every open call on this track is a row in `records/author-calls.md`. 36 stand
+Every open call on this track is a row in `records/author-calls.md`. 37 stood
 open after the sweep of 2026-10-03, which reviewed the older rows and registered
-ten that lived only in `.planning`, the arcs and FD-74. Calls go to the author
+ten that lived only in `.planning`, the arcs and FD-74. ⚑ 36 stand open since `:78` was ruled the same day. Calls go to the author
 one at a time, each with a plain summary.
 
 **To put now, evidence in hand, in this order.**
 
 | row | the call | recommended |
 |---|---|---|
-| `:78` | which Keccak width is built first | f[1600] alone |
+| `:78` | ⚑ ruled 2026-10-03: which Keccak width is built first | f[1600] alone, on every target |
 | `:661` | the small widths | test-only instances |
 | `:660` | the constant-time judgment's home and order | both seams, before the kernels |
 | `:658` | the signature family, and a signer's state | stateless hash-based |
