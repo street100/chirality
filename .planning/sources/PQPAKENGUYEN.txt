@@ -1,0 +1,886 @@
+The Relationship between
+Password-Authenticated Key Exchange and
+Other Cryptographic Primitives
+Minh-Huyen Nguyen ?
+Harvard University, Cambridge, MA
+mnguyen@eecs.harvard.edu
+
+Abstract. We consider the problem of password-authenticated key exchange (PAK) also known as session-key generation using passwords:
+constructing session-key generation protocols that are secure against active adversaries (person-in-the-middle) and only require the legitimate
+parties to share a low-entropy password (e.g. coming from a dictionary
+of size poly(n)).
+We study the relationship between PAK and other cryptographic primitives. The main result of this paper is that password-authenticated key
+exchange and public-key encryption are incomparable under black-box
+reductions. In addition, we strengthen previous results by Halevi and
+Krawczyk [14] and Boyarsky [5] and show how to build key agreement
+and semi-honest oblivious transfer from any PAK protocol that is secure
+for the Goldreich-Lindell (GL) definition [11].
+We highlight the difference between two existing definitions of PAK,
+namely the indistinguishability-based definition of Bellare, Pointcheval
+and Rogaway (BPR) [1] and the simulation-based definition of Goldreich
+and Lindell [11] by showing that there exists a PAK protocol that is
+secure for the BPR definition and only assumes the existence of one-way
+functions in the case of exponential-sized dictionaries. Hence, unlike the
+GL definition, the BPR definition does not imply semi-honest oblivious
+transfer for exponental-sized dictionaries under black-box reductions.
+
+1
+
+Introduction
+
+The problem of password-authenticated key exchange (PAK), also known as
+session-key generation using passwords, is to enable private communication between two legitimate parties over an insecure channel in the setting where the
+legitimate parties have only a small amount of shared information, i.e. a lowentropy key such as an ATM pin or a human-chosen password. In addition to
+its practical implications, the problem of session-key generation using passwords
+is quite natural as it focuses on the minimal amount of information that two
+parties must share in order to perform non-trivial cryptography. A recent series of works [1, 6, 11, 17, 8, 20, 7] has focused on our theoretical understanding of
+?
+
+Supported by NSF grants CCR-0205423, CNS-0430336, and ONR grant N00014-041-0478
+
+this PAK problem by proposing several definitions of security as well as secure
+protocols. Bellare, Pointcheval and Rogaway [1] proposed a definition based on
+the indistinguishability of the session key. Following the simulation paradigm for
+secure multi-party computation, Boyko, MacKenzie and Patel [6] and Goldreich
+and Lindell [11] gave their own simulation-based definitions. However, it is not
+clear how these existing definitions of security for PAK relate to one another.
+The first protocols for the password-authenticated key exchange problem
+were proposed in the security literature, based on informal definitions and heuristic arguments (e.g. [4, 24]). The first rigorous proofs of security were given in the
+random oracle model by [1, 6]. Only recently were rigorous solutions without
+random oracles given, in independent works by Goldreich and Lindell [11] (under the assumption that trapdoor permutations exist) and Katz, Ostrovsky, and
+Yung [17] (under number-theoretic assumptions). Subsequently, the protocol of
+[11] was simplified in [20] and the protocol of [17] was generalized in [8, 7].
+What is the minimal assumption needed to solve PAK? How does this problem relate to other basic cryptographic primitives such as key agreement and
+oblivious transfer? These are natural questions to ask when considering the problem of password-authenticated key exchange. The goal of this paper is to study
+the relationship between PAK and other cryptographic primitives as well as try
+to explain how the existing definitions of security for PAK relate to one another. Next, we informally describe the problem of password-authenticated key
+exchange.
+Password-Authenticated Key Exchange. The problem of session-key generation
+using passwords suggested by Bellovin and Merritt [3] considers the situation
+where Alice and Bob share a password, i.e. an element chosen uniformly at
+random from a small dictionary D ⊆ {0, 1}n . This dictionary can be very small,
+e.g. |D| = poly(n), and in particular it may be feasible for an adversary to
+exhaustively search it. The aim is to construct a protocol enabling Alice and Bob
+to generate a “random” session key K ∈ {0, 1}n which they can subsequently
+use for standard private-key cryptography. We consider an active adversary that
+completely controls the communication channel between Alice and Bob and in
+particular can attempt to impersonate either party through a person-in-themiddle attack.
+The goal of a PAK protocol is that, even after the adversary mounts such
+an attack, Alice and Bob will generate a session key that is indistinguishable
+from uniform even given the adversary’s view. However, our ability to achieve
+this goal is limited by two unpreventable attacks. First, the adversary can block
+all communication, so it can prevent one or both of the parties from completing
+the protocol and obtaining a session key. Second, the adversary can choose a
+password w̃ uniformly at random from D and attempt to impersonate one of
+the parties. With probability 1/|D|, the guess equals the real password (i.e.,
+w̃ = w), and the adversary will succeed in the impersonation and therefore learn
+the session key. Thus, we revise the goal to effectively limit the adversary to
+these two attacks.
+
+Our Results. Our goal in this paper is to understand the relationship between
+session-key generation using passwords and other well-known cryptographic primitives. Doing so will help us characterize the complexity of PAK and place this
+problem within our current view of cryptography. In this work we study the relationship of PAK to public-key encryption (PKE), oblivious transfer (OT) and
+key agreement (KA). We provide positive results, e.g. exhibit a reduction of KA
+to PAK, as well as negative results, e.g. prove that PAK does not imply PKE
+under black-box reductions.
+Following the oracle separation paradigm of [15], we first separate PAK and
+PKE by constructing an oracle Γ relative to which PAK exists but PKE does
+not.
+Theorem 1. There is no “black-box” construction of PKE from PAK for the
+Goldreich-Lindell (GL) definition [11].
+Loosely speaking, a black-box construction of the primitive Q from the primitive P is a construction of Q out of P which does not use the code of the implementation of P 1 . We note that similarly to most separation results, Theorem 1
+and our other separation results only apply to uniform adversaries. We actually prove Theorem 1 using a definition of PAK which is stronger than the GL
+definition in order to strengthen the result. This separation result can also be
+seen in a positive way since it provides a direction for proving implications. In
+order to prove that PAK implies PKE, one must use non-black-box techniques,
+for example by using the code of an adversary for the PKE protocol.
+We then exhibit a reduction of semi-honest OT 2 to PAK for the GL definition.
+Theorem 2. The existence of a PAK-protocol that is secure for the GL definition implies semi-honest OT (via a black-box reduction). Moreover, this reduction
+does not depend on the size of the dictionary D and holds even for dictionaries
+of exponential size such as D = {0, 1}n .
+The proof of Theorem 2 actually uses only the weaker definition of [20] where
+the security holds for a specific dictionary
+D and the probability of breaking is
+³ ´
+1
+1
+bounded by ω(log n) instead of O |D| , which strengthens the result.
+Combining Theorem 2 and the result of Gertner et al. [9] that there is no
+black-box construction of semi-honest OT from PKE, we obtain the following
+corollary:
+Corollary 1. There is no black-box construction of GL-secure PAK from PKE.
+1
+
+We refer the reader to Section 2.3 and [22] for a more formal definition of black-box
+reductions. In the taxonomy of [22], we are considering semi black-box reductions.
+2
+In the honest (but curious) or semi-honest model, the parties Alice and Bob are
+guaranteed to follow the protocol but might use their views of the interaction in
+order to compute some additional information.
+
+Putting Theorem 1 and Corollary 1 together, we obtain that PAK and PKE are
+incomparable under black-box reductions. This is similar to the result of [9] that
+OT and PKE are incomparable under black-box reductions, and thus provides
+an additional motivation to try and establish the equivalence of PAK and OT,
+as conjectured in [5]. Indeed, the protocol proposed by Goldreich and Lindell
+is actually based on the existence of oblivious transfer and one-way permutations. Theorem 2 shows that if one can bypass the use of one-way permutations
+(for example by using one-way functions instead of one-way permutations) and
+build a secure PAK protocol from oblivious transfer only, then PAK and OT are
+equivalent 3 .
+The question of the relationship between PAK to KA is particularly interesting as the PAK and KA problems are very similar in essence: both problems
+consider honest parties A and B who wish to generate a common random session
+key K. In the case of PAK, the honest parties have to withstand an active adversary and share a low-entropy password whereas in the case of KA, the honest
+parties have to withstand a passive adversary and share no prior information.
+Combining Theorem 2 and the previous result by Gertner et al. [9] that semihonest OT is strictly stronger than KA under black-box reductions, we obtain
+the following corollary:
+Corollary 2. The existence of a PAK protocol that is secure for the GL definition implies KA (via a black-box reduction). Moreover, this reduction does
+not depend on the size of the dictionary D and holds even for dictionaries of
+exponential size such as D = {0, 1}n .
+Combining Corollary 1 and the previous result by Gertner et al. [9] that PKE
+implies KA (via a black-box reduction), we obtain the following corollary:
+Corollary 3. There is no black-box construction of GL-secure PAK from KA.
+Again, Corollary 3 can be seen in a positive way: to prove that KA implies PAK,
+one must use non-black-box techniques.
+Theorem 2 also enables us to understand the relationship between existing
+definitions of security and in particular to highlight a difference between the
+simulation-based definition of [11] and the indistinguishability-based definition
+of [1]. Indeed, we have the following result:
+Theorem 3. If one-way functions exist, there exists a PAK protocol that is secure for the Bellare-Pointcheval-Rogaway (BPR) definition [1] for the dictionary
+D = {0, 1}n .
+Hence, unlike the GL definition, the BPR definition does not imply honest OT in
+the case of exponential-sized dictionaries under black-box reductions. However
+we conjecture that any PAK protocol that is secure for the BPR definition for
+polynomial-sized dictionaries implies semi-honest OT.
+3
+
+This equivalence would be non-black-box as the known construction of OT from
+honest OT is non-black-box since it uses the zero-knowledge proofs of [12] ( see [9]).
+
+Related Work. Although the relationship between PAK and other cryptographic
+primitives has not been explicitly studied before, some results are known for the
+related problem of password-based authentication, where the legitimate parties
+only want to be convinced that they are talking to one another (but not generate a common session key). Assuming the existence of one-way functions, it is
+known that one can transform a PAK protocol into a protocol for password-based
+authentication using two additional messages [2, 1, 16, 11, 17].
+Halevi and Krawczyk [14] showed that a secure protocol for password-based
+authentication4 can be used to implement KA. We see Corollary 2 as a strengthening of their result, since our result holds even for dictionaries of exponential
+size whereas their reduction only holds for polynomial-sized dictionaries.
+Boyarsky [5] states without proof that password-based authentication 5 implies OT, which is similar to Theorem 2 . However, [5] does not provide a formal
+definition of PAK for which this implication holds, and indeed, our results show
+that the relationship between PAK and OT is sensitive to the choice of definition. Moreover, our black-box construction of semi-honest OT from a secure
+PAK protocol holds even if we relax the security of the PAK protocol in two
+respects. First, it holds even if the PAK protocol is secure only for a fixed dictionary of exponential size, e.g. D = {0, 1}n . Second, we only require that the
+1
+probability of breaking the PAK protocol be bounded by ω(log
+n) (on security
+³ ´
+1
+parameter 1n ) instead of O |D|
+.
+
+2
+
+Preliminaries
+
+We denote by n the security parameter, by Un the uniform distribution over
+R
+strings of length n, by neg(n) a negligible function and write x ← S when x is
+chosen uniformly from the set S. We use the abbreviation “PPT” for probabilistic
+polynomial-time algorithms.
+Since we will prove our results for uniform adversaries, our definitions are for
+the uniform model of computation. An ensemble X = {Xn }n∈IN is (polynomialtime) samplable if there exists a PPT algorithm M such that for every n, the
+random variables M (1n ) and Xn are identically distributed.
+Let S be a set of strings. For a function γ : IN → [0, 1], we say that the probability ensembles {Xw }w∈S and {Yw }w∈S are (1 − γ)-indistinguishable (denoted
+γ
+by {Xw } ≡ {Yw }) if for every PPT algorithm D, for all sufficiently large n, for
+every w ∈ {0, 1}n ∩ S,
+| Pr [D(Xw , w) = 1] − Pr [D(Yw , w) = 1] | < γ(n) + neg(n)
+In the proofs, we will slightly abuse notation when talking about a distribution’s index w by writing “for every w ∈ S” and omitting the index w as an
+4
+
+Their result is for password-based one-way authentication where one clients tries to
+authenticate itself to a server.
+5
+This result is for password-based mutual authentication where two honest parties
+try to authenticate each other.
+
+input to the distinguisher D. We say that {Xw } and {Yw } are computationally
+c
+indistinguishable, which we denote by Xw ≡ Yw , if they are 1-indistinguishable.
+
+2.1
+
+Cryptographic Primitives
+
+Two-party Protocols The following is an informal presentation of two-party
+computation which will suffice for our purposes. Recall that we are interested in
+protocols for semi-honest oblivious transfer and key-agreement for which we are
+guaranteed that the two parties follow the protocol. We refer the reader to [10]
+for more details.
+A two-party protocol problem is defined by specifying a (possibly probabilistic) functionality f : {0, 1}? ×{0, 1}? → {0, 1}? ×{0, 1}? , (x, y) → (f1 (x, y), f2 (x, y))
+which maps pairs of inputs to pairs of outputs. A two-party protocol is a pair of
+probabilistic polynomial-time algorithms (A, B) which represent the strategies of
+the two parties, i.e. functions that map a party’s input, private randomness and
+the sequence of messages received so far to the next message to be sent. The view
+of a party consists of its input, its random-tape and the sequence of messages
+received. We measure the amount of interaction in a protocol by its number of
+rounds, where a round consists of a single message sent from one party to another. Whenever we consider a protocol for securely computing a functionality
+f , we assume that the protocol correctly computes f when both parties follow
+the protocol, i.e. the joint output distribution of the protocol played by parties
+following the protocol on input pair (x, y) equals the distribution of f (x, y).
+
+Semi-honest Oblivious Transfer In the semi-honest model, the two parties
+A and B are guaranteed to follow the protocol but might use their views of the
+interaction in order to learn some additional information. As noted in [9], in
+the semi-honest model, one can transform an OT protocol for bits into an OT
+protocol for strings without increasing the number of rounds. We will therefore
+focus on the version of OT where s0 and s1 are bits rather than strings. 1-out-of-2
+oblivious transfer (OT) is the following two-party functionality:
+– Inputs: A has the security parameter 1n and two secret bits s0 and s1 . B
+has the security parameter 1n and a selection bit c.
+– Outputs: A outputs nothing, B outputs sc .
+A protocol (A, B) for semi-honest OT is secure if there exists a pair of PPT
+(Ã, B̃) such that:
+– Receiver’s privacy: for every s0 , s1 , c, Ã(1n , s0 , s1 ) is computationally indistinguishable from A’s view of the interaction (A(1n , s0 , s1 ), B(1n , c))
+– Sender’s privacy: for every s0 , s1 , c, B̃(1n , b, sb ) is computationally indistinguishable from B’s view of the interaction (A(1n , s0 , s1 ), B(1n , c))
+
+Key Agreement Key agreement (KA) is the following two-party functionality:
+– Inputs: A and B have the security parameter 1n .
+– Outputs: A and B output the same string K of length n
+c
+
+A KA protocol is secure if we have (T, K) ≡ (T, Un ) where T is the transcript
+of the interaction (A(1n ), B(1n )) and K is the common output of A and B
+in the interaction (A(1n ), B(1n )). In other words, the session key K will be
+computationally indistinguishable from a truly random string given the view of
+a passive adversary.
+2.2
+
+Password-Authenticated Key Exchange
+
+Password-authenticated key exchange (PAK) or session-key generation using
+passwords is similar to key agreement in that two honest parties A and B want
+to generate a session key K of length n that is indistinguishable from uniform
+even given the adversary’s view. However, PAK differs from KA in two important respects. First, A and B have as input a shared password w which is chosen
+at random from a dictionary D ⊆ {0, 1}n . Second, the adversary is not passive
+but completely controls the communication channel between A and B.
+The Goldreich-Lindell Definition and its Variants The definition of PAK
+in [11] follows the standard paradigm for secure computation: define an ideal
+functionality (using a trusted third party) and require that every adversary attacking the real protocol can be simulated by an ideal adversary attacking the
+ideal functionality. In the real protocol, an active adversary can prevent one
+or both of the parties from completing the protocol. Thus, in the ideal model,
+we will allow Cideal to specify an input bit decB , which determines whether B
+obtains a session key or not 6 . We can therefore cast PAK as a three-party
+functionality which is described in the ideal model as follows.
+Ideal model
+R
+
+– Inputs: A and B receive a security parameter 1n and a joint password w ←D.
+– A and B both send w to the trusted party. Cideal sends a decision bit decB
+to the trusted party to indicate whether B’s execution is successful or not.
+R
+– Outputs: The trusted party chooses K ←{0, 1}n and sends it to A. If decB =
+1, then the trusted party sends K to B; otherwise it sends ⊥ to B.
+The ideal distribution of inputs and outputs is defined by:
+IDEALCideal (D) = (w, output(A), output(B), output(Cideal ))
+6
+
+We will adopt the convention that A always completes the protocol and accepts.
+
+Real model Let A, B be the honest parties and let C be any PPT real adversary.
+R
+In an initialization stage, A and B receive w ← D. The real protocol is executed
+by A and B communicating via C. We will augment C’s view of the protocol
+with B’s decision bit, denoted by decB , where decB = reject if output(B) = ⊥,
+and decB = accept otherwise (indeed in typical applications, the decision of B
+will be learned by the real adversary C: if B obtains a session key, then it will
+use it afterwards; otherwise, B will stop communication or try to re-initiate an
+execution of the protocol). C’s augmented view is denoted by view(C A(w),B(w) ).
+The real distribution of inputs and outputs is defined by:
+REALC (D) = (w, output(A), output(B), view(C A(w),B(w) ))
+One might want to say that a PAK protocol is secure if the above ideal
+and real distributions are computationally indistinguishable. Unfortunately as
+mentioned above, an active adversary can guess the password and successfully
+1
+. This implies that the real
+impersonate one of the parties with probability |D|
+1
+and ideal distributions are always distinguishable with probability at least |D|
+so we will only
+that the distributions be distinguishable with probability
+´
+³ require
+1
+at most O |D| . In the case of a passive adversary, we require that the real
+and ideal distributions be computationally indistinguishable (for all subsequent
+definitions, this requirement will be implicit):
+Definition 1. [11] A protocol for password-based session-key generation is secure if for every samplable dictionary D ⊆ {0, 1}n , for every real adversary C,
+there³ exists ³an ideal
+´´ adversary Cideal such that the ideal and real distributions
+1
+are 1 − O |D| -indistinguishable 7 .
+Although standard definitions of security for PAK protocols require that the
+security hold for every dictionary, we will consider two variants of the standard
+GL definition (Definition 1) where we change the security to hold for a specific
+dictionary D instead of every dictionary. Moreover, we will only require that the
+distributions be distinguishable with probability at most γ, where γ is a function
+of ³the ´dictionary size |D| and the security parameter n, and not necessarily
+1
+O |D|
+.
+Although these variants of Definition 1 are weaker, a PAK protocol which
+is secure for a specific dictionary is still interesting since it corresponds to the
+setting where the honest parties are restricted to choose their passwords from a
+specific dictionary, such as in the case of ATM pin numbers8 . Moreover, as noted
+7
+
+As pointed out by Rackoff, this basic definition is actually not completely satisfactory
+and needs to be augmented to take into account any use of the key K by one party
+while the other party has not completed the protocol. Our results will hold for
+the augmented definition as well but we will not handle the augmented definition
+explicitly.
+8
+By restricting our attention to a specific dictionary, it may be possible to obtain a
+more efficient protocol, such as the [20] simplification of [11].
+
+in [20], such a PAK protocol can be converted into one for arbitrary dictionaries
+in the common reference string model (using the common reference string as the
+seed of a randomness extractor [21]).
+Definition 2. [20] Let D ⊆ {0, 1}n be a samplable dictionary. A protocol for
+password-based session-key generation is (1 − γ)-GL-secure for the dictionary D
+(where γ is a function of the dictionary size |D| and n) if for every real adversary
+C, there exists an ideal adversary Cideal such that the ideal and real distributions
+are (1 − γ)-indistinguishable.
+³ ´
+1
+.
+Our goal is to make γ as small as possible. Ideally, we would like γ = O |D|
+Note that Definition 2 guarantees that the password w is (1−γ) indistinguishable
+R
+from a random password w̃ ← D since Cideal learns nothing about the password
+w which is explicitly in the ideal distribution.
+Security with respect to password guesses A stronger definition of security can be obtained by allowing the ideal adversary some number of password
+guesses but requiring that the ideal and real distributions be computationally indistinguishable. We will therefore modify the ideal model by adding the following
+steps after A and B receive their inputs:
+– Cideal sends its (possibly adaptive) guesses for the password w1 , · · · , wα to
+the trusted party. The trusted party answers whether the guesses are correct
+or not.
+– If the adversary Cideal guesses the password correctly, Cideal can force the
+outputs of A and B to be whatever it wants.
+The modified ideal distribution for α password guesses is defined by:
+IDEALGuess
+Cideal (D) = (w, output(A), output(B), output(Cideal ))
+Definition 3 (Security with respect to α password guesses). Let D ⊆
+{0, 1}n be a samplable dictionary. A protocol for password-based session-key generation is secure with respect to α password guesses for the dictionary D if for
+every real adversary C, there exists an ideal adversary Cideal making at most α
+password guesses such that the ideal and real distributions are computationally
+indistinguishable.
+Note that the ideal model in the definition of security with respect to password
+guesses
+can
+´ be simulated by the ideal model in Definition 2 with probability
+³
+α
+1 − |D| . Hence we obtain that the definition of security with respect to password guesses is stronger than Definition 2:
+Proposition 1. Security with respect to α password guesses implies GL-security
+α
+with γ = |D|
+.
+In Section 3, we will show that even the stronger definition of security with
+respect to password guesses does not imply PKE under black-box reductions.
+In Section 4, we will show that the weaker GL definition (Definition 2) implies
+semi-honest OT.
+
+Other Definitions Bellare, Pointcheval and Rogaway [1] introduced a definition based on the indistinguishability of the session key. In this model, there are
+not just two honest parties as in the previous definitions but rather a set of
+honest parties (called principals) that are either a client or a server. Each client
+R
+has some password w ← D and each server has the passwords of the clients.
+The interaction of the adversary with the principals is modeled using oracle
+queries. Each principal is modeled by a collection of oracles that represent all
+possible actions, such as passive eavesdropping (the adversary sees the transcript
+of a protocol execution between a client and a server), corruption of a party
+(the adversary obtains the client’s password), loss of session keys (the adversary
+learns the session key generated by a protocol execution) and person-in-themiddle attack (the adversary sends messages of its choosing to a principal). The
+adversary is allowed to make these oracle queries to any principal and there might
+be several instances of the same principal U that model concurrent executions.
+The adversary chooses a test concerning the instance i of an uncorrupted
+principal U : a bit b is chosen uniformly from {0, 1}. If b = 0, then the adversary
+is given the session key output by the instance i of the principal U . If b = 1, the
+adversary is given a truly random key. A PAK protocol is secure for the dictionary D according to the BPR definition if after mounting at ³most´ q person-inq
++ neg(n) in
+the-middle attacks, the adversary has advantage at most O |D|
+distinguishing the true session key from a random key in this test.
+Boyko, MacKenzie and Patel [6] proposed a simulation-based definition which
+allows the ideal adversary to make a constant number of password guesses to the
+trusted party. The BMP definition is similar to the definition of security with
+respect to password guesses (in fact, the definition of security with respect to
+password guesses was inspired by the BMP definition) but their model differs
+from ours in two important respects. First, there are not just two honest parties
+executing the protocol but rather a set of honest users. Each user may have
+several instances that model concurrent executions of the protocol. Second, the
+ideal and real distributions in this model do not include the passwords. Loosely
+speaking, a PAK protocol is secure according to the BMP definition if for every
+real adversary, there exists an ideal adversary such that the ideal and real distributions are computationally indistinguishable.
+Both the BPR and BMP definitions present some advantages over the GL
+definition because they handle concurrent executions easily. However, unlike the
+GL definition, these definitions do not explicitly guarantee that the password
+w remain pseudorandom after an execution. For example, the first bit of the
+password w could be revealed during an execution. This distinction is important
+as we will show that unlike the GL definition, the BPR definition does not
+imply semi-honest OT for exponential-sized dictionaries. Indeed, in Section 5 we
+exhibit a PAK protocol that is secure according to the BPR definition for the
+dictionary D = {0, 1}n but only assumes the existence of one-way functions. In
+
+particular, the password w does not remain pseudorandom after an execution of
+this protocol.
+2.3
+
+Black-box Reductions
+
+We give an informal presentation of black-box reductions that will suffice for
+our purposes. For more details, we refer the reader to [22]. The function (or
+algorithm) f : {0, 1}? → {0, 1}? is an implementation of a primitive P if it
+satisfies the structural requirements of the primitive (for example, in the case of
+one-way permutations, we require that f be a length-preserving permutation).
+We do not require that the implementation f satisfy some security requirements.
+A black-box reduction of Q to P is the construction of two PPT oracle
+machines G and S such that:
+– If f is an implementation of P (not necessarily efficient), then Gf is an
+implementation of Q.
+– For every adversary A (not necessarily efficient) that breaks the implementation Gf , S A,f breaks the implementation f .
+A black-box reduction relativizes, hence to show that there are no black-box
+reductions of Q to P , it suffices to construct an oracle relative to which P exists
+but Q does not.
+
+3
+
+There is no black-box construction of PKE from PAK
+
+3.1
+
+Overview of the result
+
+Theorem 4. There exists an oracle Γ relative to which PAK exists but PKE
+does not.
+The oracle Γ we will use is composed of the following parts:
+– f1 , f2 and f3 are three uniformly distributed length-tripling injective functions.
+– The function R is defined to satisfy R(w, s, α) = K whenever
+α = f3 (w, K, r, f2 (w, s, f1 (w, K, r))) for some |K| = |r| = |s| = |w|, ⊥
+otherwise (R is well-defined since the fi ’s are injective).
+– a PSPACE-complete oracle
+We now describe a PAK protocol using Γ :
+Protocol 1. 1. Inputs: A and B have a security parameter 1n and a joint
+password w ∈ D ⊆ {0, 1}n , where D is samplable.
+R
+def
+2. A chooses two n-bit strings KA , rA ← {0, 1}n and sends α1 = f1 (w, KA , rA ).
+B receives β1 .
+def
+R
+3. B chooses rB ← {0, 1}n and sends β2 = f2 (w, rB , β1 ). A receives α2 .
+def
+4. A sends α3 = f3 (w, KA , rA , α2 ). B receives β3 .
+
+5. Outputs: A outputs KA . B outputs R(w, rB , β3 ).
+Note that in this protocol A always accepts and B accepts iff R(w, rB , β3 ) 6= ⊥.
+We prove Theorem 4 via the following two lemmas. The first lemma establishes that relative to Γ , PAK exists.
+Lemma 1. Protocol 1 is secure with respect to 2 password guesses for the dictionary D, i.e. for every real adversary C, there exists an ideal adversary C ideal
+c
+with 2 password guesses such that REALC (D) ≡IDEALGuess
+Cideal (D), where the probabilities are also taken over the random choice of Γ .
+The proof of Lemma 1 is quite involved and can be found in the full version
+of the paper [19]. We try to give the main idea of the proof in the section below.
+It is known that PKE and 2-round KA are equivalent [9]. Thus, to prove
+Theorem 4, it suffices to prove that relative to Γ , there is no secure 2-round KA
+protocol.
+Lemma 2. For every 2-round KA protocol (A, B), for every polynomial p, there
+exists a passive adversary E such that the probability over Γ and the random
+1
+.
+tapes of A, B and E that E outputs the session key is at least 1 − n2 p(n)
+In other words, with overwhelming probability, any 2-round KA protocol is not
+secure since there exists a passive adversary E that is able to distinguish the
+session key from a truly random string. The proof of Lemma 2 is very similar
+to that of [15, 23] and can be found in the full version of the paper [19]. Using
+Lemmas 1 and 2, we show that with probability 1 over the random choice of
+Γ , Protocol 1 is secure with respect to 2 password guesses and there exists no
+secure 2-round KA protocol. This establishes Theorem 4.
+3.2
+
+Relative to Γ , PAK exists
+
+We give some intuition on how to prove that Protocol 1 is secure with respect
+to 2 password guesses. For every real adversary C, we need to exhibit an ideal
+adversary with 2 password guesses which simulates C’s view. We will follow the
+paradigm of [6] and show how to transform some of the real adversary’s queries
+to the oracle Γ into password guesses for the ideal adversary.
+The ideal adversary Cideal will run the real adversary C and simulate the
+honest parties A and B. Using the queries made by C to the oracle Γ and the
+messages sent by C, Cideal will determine if password guesses need to be made
+and if so, forward these password guesses to the trusted party. The output of
+Cideal will be C’s view of this simulated execution and we show that C’s view
+of this execution simulated by Cideal produces a view which is computationally
+indistinguishable from C’s view of a real execution with A and B.
+– As long as no password guess has been successful, Cideal will simulate the
+honest parties by sending random strings of appropriate length. Intuitively,
+in this case, the messages sent by the honest parties A and B in a real
+execution are computationally indistinguishable from random strings with
+respect to the real adversary’s view.
+
+– If a password guess has been successful, Cideal will have the password w and
+intuitively C will simulate the honest parties A and B perfectly.
+We now show how to transform some of the real adversary’s queries to Γ into
+password guesses for the ideal adversary. When C makes a query to the oracle
+Γ , Cideal makes this query to Γ and records the query/answer pair. Recall that
+an active adversary C can mount a person-in-the-middle attack that effectively
+gives two concurrent executions of the PAK protocol, one between A and C and
+one between C and B. We denote by αi the ith message in the (A, C) interaction
+and by βi the ith message in the (C, B) interaction. We define password guesses
+in a real interaction of C with A and B as follows.
+– Password guess in the (C, B) interaction: C impersonates A on input w 0 ∈ D
+by sending to B the messages β1 = f1 (w0 , KC , rC ) for some pair (KC , rC ) ∈
+{0, 1}n ×{0, 1}n and β3 = f3 (w0 , KC , rC , β2 ). C’s guess w 0 is correct if decB =
+1.
+– Password guess in the (A, C) interaction: C impersonates B on input w 00 ∈ D
+by sending to A the message α2 = f2 (w00 , rC , α1 ) for some string rC ∈
+{0, 1}n . C’s guess w 00 is correct if R(w 00 , rC , α3 ) 6= ⊥
+We can turn these cases in the real model into password guesses in the ideal
+model:
+– Password guess in the simulated (C, B) interaction:
+0
+If C sends β1 = f1 (w0 , KC , rC ) for some previous query (w 0 , KC
+, rC ) made
+0
+by C to f1 , Cideal sends its guess w to the trusted party.
+– Password guess in the simulated (A, C) interaction:
+If C sends α2 = f2 (w00 , rC , α1 ) for some previous query (w 00 , rC , α1 ) made
+by C to f2 , Cideal sends its guess w 00 to the trusted party.
+
+4
+
+GL-security for PAK implies semi-honest OT
+
+Theorem 5. Let D = {Dn }n∈IN be a samplable ensemble such that Dn ⊆
+{0, 1}poly(n) . The existence of a (1 − γ)-GL-secure PAK protocol
+for
+³
+´ the dic1
+1
+n
+tionary Dn on security parameter 1 such that γ ≤ 5f (n) 1 − t(n) for some
+function f (n) = ω(log n) and some polynomial t implies semi-honest OT (via a
+black-box reduction).
+Note that we do not require many dictionaries for a single security parameter
+1n , but rather a single fixed dictionary Dn for a given security parameter 1n .
+In order to prove Theorem 5, we consider a protocol for “Weak OR” (WOR).
+A WOR protocol (A, B) computes the functionality of the standard OR but its
+security is weak. More formally, a protocol (A, B) for weak OR is (1 − η)-secure
+if
+– B’s privacy: A’s view of (A(1n , 1), B(1n , 0)) is (1 − η)-indistinguishable from
+(A(1n , 1), B(1n , 1)).
+
+– A’s privacy: B’s view of (A(1n , 0), B(1n , 1)) is (1 − η) indistinguishable from
+(A(1n , 1), B(1n , 1)).
+As suggested by Boyarsky [5], we establish Theorem 5 in two steps:
+1. We first prove that a PAK protocol that is (1 − γ)-GL-secure can be used to
+build a WOR protocol that is (1 − 5γ)-secure.
+³
+´
+
+1
+1
+1 − t(n)
+2. We then show that a WOR protocol that is (1−η)-secure for η ≤ f (n)
+can be used to build a secure protocol for semi-honest OT. Our proof that
+WOR implies semi-honest OT is similar to the proof of Kilian [18] that OR
+implies OT but the two results are incomparable since we restrict our focus
+to the semi-honest setting but are given a weaker OR primitive.
+
+4.1
+
+GL-security for PAK implies Weak OR
+
+Given a (1 − γ)-GL-secure PAK protocol (AP , BP ) for the samplable dictionary
+D ⊆ {0, 1}n , we build the following WOR protocol.
+Protocol 2. 1. Inputs: A has a bit a, B has a bit b.
+R
+R
+2. A chooses w, w 0 ← D and sends w to B. B chooses w 00 ← D. (This is where
+we use the assumption that D is samplable.)
+3. A and B run the PAK protocol (AP , BP ) on inputs wA and wB respectively,
+where wA and wB are defined as follows:
+– If a = 0, AP sets its password wA to be w. Otherwise wA = w0 .
+– If b = 0, BP sets its password wB to be w. Otherwise wB = w00 .
+At the end of the PAK protocol, B sends its decision bit decB to A.
+4. Outputs: If a = 1 and decB = 1, then A sends a message to B to set the
+output to be 1. Similarly, if b = 1 and decB = 1, then B sends a message to
+A to set the output to be 1. Otherwise, the common output of the execution
+is set to be (1 − decB ).
+Analysis Sketch. Note that Protocol 2 computes the OR functionality correctly.
+If a = b = 0, then the passwords wA and wB are both equal to w and by
+definition of the PAK protocol, B will accept and the common output of A and
+B will be 1 − decB = 0. If a = 1 or b = 1, we know that either B rejects (and
+the common output will be 1 − decB = 1) or one of the parties will send an
+additional message and set the output to be 1.
+If a = 1, then OR(a, b) = 1 regardless of the value of b so A should not learn
+B’s input. Indeed, we will show that A’s view of the interaction (A(1), B(0))
+is (1 − 5γ)-indistinguishable from A’s view of the interaction (A(1), B(1)) (the
+reasoning for B is similar).
+We first consider A’s view of the interaction (A(1), B(b)) when the possible
+additional message sent by B in Step 4 is not included. This possibly truncated
+view of A of the interaction (A(1), B(b)) is (w, AP (w0 )BP (wB ) ) where the second
+component refers to AP ’s view of the PAK protocol and wB is either w or w 00 .
+Because w 0 is independent of wB , we can think of AP (w0 ) as a real adversary
+
+C for the PAK protocol that interacts with the honest party BP (wB ). Since
+the PAK protocol is (1 − γ)-GL-secure, we can show that even if the adversary
+C is given w, C cannot distinguish the case wB = w from the case wB = w00
+with probability greater than 2γ. This is because in the ideal model, an ideal
+adversary learns nothing about the password wB .
+If B sends an additional message after the execution of the PAK protocol,
+then we know that B’s input is b = 1, which makes A’s views of (A(1), B(0))
+and (A(1), B(1)) distinguishable. Recall that B sends an additional message iff
+R
+BP accepts in an execution of the PAK protocol where AP has input w 0 ← D
+R
+and BP has input w 00 ← D. Because w 0 is independent of w 00 , we can think of
+0
+AP (w ) as a real adversary C for the PAK protocol that interacts with the honest
+party BP (w00 ). Since the PAK protocol is (1 − γ)-GL-secure, we can show that
+an adversary C makes B accept (and B sends an additional message after the
+execution of the PAK protocol) with probability at most 3γ.
+4.2
+
+Weak OR implies semi-honest OT
+
+Lemma
+³ 3. The
+´ existence of a WOR protocol that is (1 − η)-secure for η ≤
+1
+1
+f (n) 1 − t(n) for some function f (n) = ω(log n) and some polynomial t (where
+1n is the security parameter) implies honest OT (via a black-box reduction).
+In order to prove Lemma 3, we introduce a two-party functionality called “Weak
+OT” (WOT). A protocol (A, B) for weak OT is similar to a protocol for OT
+except that
+– B does not choose which secret bit it will obtain. That is, B has no input
+except for the security parameter 1n and when interacting with A(1n , s0 , s1 ),
+B’s output is (c, sc ) for a random bit c.
+– For every s0 , s1 and a random bit c, B̃(1n , c, sc ) is (1 − ²) indistinguishable
+1
+from B’s view of the interaction (A(1n , s0 , s1 ), B(1n )), where ² ≤ 1 − t(n)
+for some polynomial t. In other words, the sender’s privacy only holds with
+probability (1 − ²).
+Kilian [18] showed how to build a protocol for OT from a secure protocol for OR
+in two steps:
+1. Using a secure protocol for OR, we first build a protocol for weak OT
+2. Using a protocol for weak OT, we then build a protocol for OT
+To prove Lemma 3, we adapt these two steps to our weak OR primitive. We
+strengthen the first step of [18] and show how to build a protocol for weak OT
+given a weak OR protocol that is (1 − η)-secure. More precisely, we first show
+how to use a weak OR protocol to build a protocol for a functionality called
+“very weak OT” and then we show how use a protocol for very weak OT to
+implement weak OT. For the second step, we can use Kilian’s result:
+Lemma 4. [18] The existence of a protocol for weak OT implies (honest) OT 9 .
+9
+
+This lemma uses the reduction of OT to weak OT given in [18], Section 2.4. The
+analysis is slightly different from the original analysis: we use the uniform version
+
+Weak OR implies very weak OT A protocol (A, B) for very weak OT is
+similar to a protocol for OT except that both the sender’s privacy and the
+receiver’s privacy hold with low probability. More formally, a protocol for very
+weak OT is (1 − η)-secure if the following conditions hold:
+– Receiver’s privacy: If s0 = s1 = 1, A’s view of (A(1n , s0 , s1 ), B(1n , 0)) is
+(1 − 2η)-indistinguishable from A’s view of (A(1n , s0 , s1 ), B(1n , 1)).
+– Sender’s privacy: For every s0 , s1 , c, B’s view of (A(1n , sc , sc̄ ), B(1n , c)) is
+(1 − η)-indistinguishable from B’s view of (A(1n , sc , sc̄ ), B(1n , c))
+Given a WOR protocol that is (1 − η)-secure, we build the following protocol
+for very weak OT.
+Protocol 3. 1. Inputs: A has the security parameter 1n and two secret bits s0
+and s1 . B has the security parameter 1n and a selection bit c.
+2. A sets a0 = s0 and a1 = s1 . B sets bc = 0 and bc̄ = 1.
+3. A and B run the WOR protocol to obtain cj = OR(aj , bj ) for j ∈ {0, 1}. 10
+4. Outputs: B computes the secret bit sc = OR(ac , bc ), A outputs nothing.
+Analysis Sketch. Note that Protocol 3 computes the OT functionality correctly:
+B obtains the secret bit ac because ac = OR(ac , bc ) = OR(ac , 0).
+Since bc̄ = 1, the security of the WOR protocol implies that B has advantage
+at most η in distinguishing the case ac̄ = 0 from the case ac̄ = 1.
+If s0 = s1 = 1, i.e. ac = ac̄ = 1, the security of the WOR protocol implies
+that A has advantage at most 2η in distinguishing the case c = 0 from the case
+c = 1 (by the security of the WOR protocol). Note that in Protocol 3 if a0 = 0
+or a1 = 0, then A learns B’s selection bit c.
+Very weak OT implies weak
+OT´ Given a (1 − η)-secure protocol for very
+³
+1
+1
+1 − t(n)
+, f (n) = ω(logn) and t is a polynomial,
+weak OT, where η ≤ f (n)
+we build a protocol for weak OT. In order to amplify the receiver’s privacy, we
+will repeat the protocol for very weak OT f (n) times and apply a secret sharing
+scheme to B’s selection bit.
+Protocol 4. 1. Inputs: A has the security parameter 1n and two secret bits s0
+and s1 . B has 1n .
+2. For 1 ≤ i ≤ f (n), A uniformly chooses ai0 , ai1 ∈ {0, 1} and B uniformly
+chooses ci ∈ {0, 1}.
+3. For 1 ≤ i ≤ f (n), A and B execute the protocol for very weak OT on
+(ai0 , ai1 , ci ).
+of Yao’s XOR lemma to guarantee the sender’s privacy and a hybrid argument to
+guarantee the receiver’s privacy.
+10
+The executions of the WOR protocol can be done in parallel. Indeed, the executions
+of the WOR protocol are independent because the parties are assumed to be honest.
+Hence the privacy condition still holds with probability 1 − η for each execution of
+the WOR protocol (otherwise an adversary could violate the privacy condition for a
+single execution of the protocol by simulating an independent execution on its own).
+
+4. A uniformly chooses z 1 , · · · , z f (n) ∈ {0, 1} and sends to B the following
+values
+– for 1 ≤ i ≤ f (n), q0i = z i ⊕ ai0
+– for 1 ≤ i ≤ f (n), q1i = z i ⊕ ai1 ⊕ (s0 ⊕ s1 )
+f (n)
+– Q = s0 ⊕ (⊕i=1 z i )
+f (n)
+5. B computes
+for every i ∈ [f (n)], v i = qci i ⊕ aici , c = ⊕i=1 ci and outputs
+L ³ f (n) i ´
+sc = Q
+⊕i=1 v .
+Analysis Sketch. By the correctness of the protocol for very weak OT, we know
+that for every i, B learns the value of aici . Thus we can show that B computes
+the secret sc correctly in Protocol 4.
+Intuitively, in order to know c, A needs to know the values of all the ci ’s.
+By the security of the protocol for very weak OT, we know that for every i, the
+probability that A distinguishes the case ci = 1 from the case ci = 0 is at most
+3/4 + 2η. Using the uniform version of Yao’s XOR Lemma [13], we can show
+that the probability that A distinguishes the case c = 0 from the case c = 1 is
+negligible.
+Intuitively, in order to know sc̄ , B needs to know the value of one of the aic¯i .
+Using a hybrid argument, we can show that the probability that B distinguishes
+1
+for some
+the case sc̄ = 0 from the case sc̄ = 1 is at most η · f (n) ≤ 1 − t(n)
+polynomial t.
+
+5
+
+On the Different Definitions of PAK
+
+We highlight the difference between the indistinguishability-based definition of
+[1] with the simulation-based definition of [11] by showing that unlike the GL
+definition, the BPR definition does not imply semi-honest OT in the case of
+exponential-sized dictionaries. Bellare, Pointcheval and Rogaway started with
+the model and definition of [2] for authenticated key exchange and modified
+them appropriately to take into account passwords instead of high-entropy keys.
+In particular, the definition of security of [1] for password-authenticated key
+exchange for the dictionary D = {0, 1}n (when we do not guarantee forward
+secrecy) is exactly the original definition of [2] for plain (=non-password-based)
+authenticated key exchange.
+Consider the following protocol that was proposed in [2]. The legitimate
+R
+parties share a password w ← D = {0, 1}n that we can see as two n/2-bit strings
+(w1 , w2 ). The first part is taken as the key to a pseudorandom function family
+F = {fw1 : {0, 1}2n → {0, 1}n }w1 ∈{0,1}n/2 . The second part is taken as the key to
+a pseudorandom permutation family G = {gw2 : {0, 1}n → {0, 1}n }w2 ∈{0,1}n/2 .
+Protocol 5. 1. Inputs: A and B have a security parameter 1n and a joint
+password w = (w1 , w2 ) ∈ D = {0, 1}n .
+R
+2. A chooses rA ← {0, 1}n and sends α1 = rA to B. B receives β1 .
+def
+R
+3. B chooses rB ← {0, 1}n and sends β2 = (rA , rB , fw1 (rA , rB )) to A. A receives
+α2 .
+
+4. If α2 6= (rA , rB , fw1 (rA , rB )) (which A can check using its password), then
+R
+
+def
+
+A chooses KA ← {0, 1}n . Otherwise, A sends α3 = (rB , fw1 (rB )) to B. B
+receives β3 .
+5. Outputs: If α2 was of the form (rA , rB , fw1 (rA , rB )), A outputs gw2 (rB );
+otherwise, it outputs KA . If β3 6= (rB , fw1 (rB )), B rejects. Otherwise, B
+outputs gw2 (rB ).
+Lemma 5. [2] If one-way functions exist, Protocol 5 is a secure authenticated
+key exchange protocol for the definition of [2]. In other words, Protocol 5 is a
+secure PAK protocol for the dictionary D = {0, 1}n for the BPR definition.
+Hence, unlike the GL definition, the BPR definition does not imply semihonest OT for dictionaries of exponential size under black-box reductions ([15,
+9]). Intuitively, the difference is that the BPR definition does not guarantee
+that the password w remain pseudorandom after an execution of a secure PAK
+protocol. Indeed, we can see that the password w will not remain pseudorandom
+even with respect to a passive adversary’s view of an execution of Protocol 5 since
+the adversary learns the pair (rB , fw1 (rB )). The pseudorandomness property
+required by the GL definition makes a secure PAK protocol a strong enough
+primitive to imply semi-honest OT, even in the case of dictionaries of exponential
+size (which corresponds to plain authenticated key exchange). The guarantee
+that the password w remain pseudorandom after an execution of a PAK protocol
+is indeed important if one intends to also use the password in a protocol other
+than the PAK protocol.
+This does not necessarily mean a PAK protocol that is secure for the BPR
+definition is not a “strong” primitive. Indeed, we conjecture that one can implement semi-honest OT using a PAK protocol that is secure for the BPR definition
+for all dictionaries (including poly-sized dictionaries which is the case of most interest). Another open question is the relationship between the simulation-based
+definition of Boyko, MacKenzie and Patel [6] and the BPR and GL definitions.
+As noted in [7], “settling on a “good” definition of security for password-based
+authentication has been difficult and remains a challenging problem”. However, a
+study of the relationship between each definition of security for PAK and other
+cryptographic primitives provides a better understanding of the tradeoffs and
+advantages offered by one definition of security over another.
+Acknowledgments. We thank Salil Vadhan for suggesting this problem and for
+many helpful discussions and detailed comments. Many thanks to Yehuda Lindell
+for his help in reconstructing [5]. We are grateful to Alex Healy and Omer Reingold for helpful conversations on this subject and to the anonymous reviewers
+for their insightful comments.
+
+References
+1. Bellare, M., Pointcheval, D., Rogaway, P.: Authenticated Key Exchange Secure
+against Dictionary Attacks. Lecture Notes in Computer Science 1807 (2000) 139–
+155
+
+2. Bellare, M., Rogaway, P.: Entity Authentication and Key Distribution. Lecture
+Notes in Computer Science 773 (1994) 232–249
+3. Bellovin, S., Merritt, M.: Encrypted Key Exchange: Password-Based Protocols Secure Against Dictionary Attacks. ACM/IEEE Symposium on Research in Security
+and Privacy (1992) 72–84
+4. Bellovin, S., Merritt, M.: Augmented Encrypted Key Exchange: A Password-Based
+Protocol Secure against Dictionary Attacks and Password File Compromise. ACM
+Conference on Computer and Communications Security (1993) 244–250
+5. Boyarsky, M.: Public-Key Cryptography and Password Protocols: The Multi-User
+Case. ACM Conference on Computer and Communications Security (1999) 63–72
+6. Boyko, V., MacKenzie, P., Patel, S.: Provably Secure Password-Authenticated Key
+Exchange Using Diffie-Hellman. Lecture Notes in Computer Science 1807 (2000)
+156–171
+7. Canetti, R., Halevi, S., Katz, J., Lindell, Y., MacKenzie, P.: Universally Composable Password-Based Key Exchange. Unpublished manuscript (2004)
+8. Gennaro, R., Lindell, Y.: A Framework for Password-Based Authenticated Key
+Exchange. Lecture Notes in Computer Science 2656 (2003) 524–543
+9. Gertner, Y., Kannan, S., Malkin, T., Reingold, O., Viswanathan, M.: The Relationship between Public-Key Encryption and Oblivious Transfer. IEEE Symposium on
+the Foundations of Computer Science (2001) 325–335
+10. Goldreich, O.: Foundations of Cryptography, Volume 2. Cambridge University
+Press (2004)
+11. Goldreich, O., Lindell, Y.: Session-Key Generation Using Human Passwords Only.
+Lecture Notes in Computer Science 2139 (2001) 408–432
+12. Goldreich, O., Micali, S., Wigderson, A.: Proofs that yield nothing but their validity
+or all languages in NP have zero-knowledge proofs. Journal of the ACM 38:3 (1991)
+691–729
+13. Goldreich, O., Nisan, N., Wigderson, A.: On Yao’s XOR Lemma. Electronic Colloquium on Computational Complexity (1995) TR95-050
+14. Halevi, S., Krawczyk, H.: Public-Key Cryptography and Password Protocols. ACM
+Conference on Computer and Communications Security (1998) 122–131
+15. Impagliazzo, R., Rudich, S.: Limits on the Provable Consequences of One-way
+Permutations. ACM Symposium on Theory of Computing (1989) 44–61
+16. Katz, J.: Efficient Cryptographic Protocols Preventing ‘Man-in-the-Middle’ Attacks. Ph.D. Thesis. Columbia University (2002)
+17. Katz, J., Ostrovsky, R., Yung, M.: Efficient Password-Authenticated Key Exchange
+Using Human-Memorable Passwords. Lecture Notes in Computer Science 2045
+(2001) 475–494
+18. Kilian, J.: A General Completeness Theorem for Two-Party Games. ACM Symposium on Theory of Computing (1991) 553–560
+19. Full version of this paper at http://www.people.fas.harvard.edu/˜ mnguyen
+20. Nguyen, M.-H., Vadhan, S.: Simpler Session-Key Generation from Short Random
+Passwords. Lecture Notes in Computer Science 2951 (2004) 428–445
+21. Nisan, N., Zuckerman, D.: Randomness is Linear in Space. Journal of Computer
+and System Sciences 52:1 (1996) 43–52
+22. Reingold, O., Trevisan, L., Vadhan, S.: Notions of Reducibility between Cryptographic Primitives. Lecture Notes in Computer Science 2951 (2004) 1–20
+23. Rudich, S.: The Use of Interaction in Public Cryptosystems. Lecture Notes in
+Computer Science 576 (1992) 242–251
+24. Steiner, M., Tsudik, G., Waidner, M.: Refinement and Extension of Encrypted Key
+Exchange. Operating Systems Review 29:3 (1995) 22–30
+
+
