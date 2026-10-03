@@ -3,7 +3,7 @@ node: decision-ceremony
 layer: decision
 related: [decisions/decision-profiles, decisions/decision-program-kinds, decisions/decision-split-checker, decisions/decision-grade-factors, decisions/decision-scope, records/author-calls, records/key-custody, arcs/key-custody-arc, goals/key-custody]
 status: settled
-updated: 2026-10-02
+updated: 2026-10-03
 ---
 
 # Decision: one ceremony carries every recombination, factors always required, its asks set by profile
@@ -80,7 +80,7 @@ system being directly used under things"*.
    succession only through an unforgeable grant issued under an unforgeable
    access manifest a ceremony configured. The dedication, the act that issues
    such a grant, is its own small core by position, a distinct piece at its own
-   seam checked by the others (`:610`). The canonical profile admits a
+   seam checked by the others (`:610`). ⚑ Generalized 2026-10-03, where this point held the dedication as succession's alone: `records/author-calls.md:614` makes a typed dedication what a user needs to use any capability it is allowed, made through a ceremony that requires a key and factors under the canonical profile, and a share (`:635`) and a service's own open (`:634`) are dedications too, so the succession grant is one case (`key-custody/KC84`). The canonical profile admits a
    successor only when every distinct check passes, and where a lighter
    instance meets a canonical one the seam carries the difference (`:609`).
    Other profiles set start and admission for their use (`:608`, `:609`).
@@ -91,8 +91,8 @@ Its uses:
 |---|---|---|
 | every recombination | `records/author-calls.md:605` | `key-custody/KC82` |
 | unlock | `:605` | `key-custody/KC20` |
-| grant | `:610` | `key-custody/KC82`; the succession grant's issuer is `KC84` |
-| succession start | `:608`, `:610` | `key-custody/KC84` for the dedication |
+| grant | `:610` | `key-custody/KC82`; the succession grant's issuer is `KC84`. ⚑ 2026-10-03: the row named the succession grant alone, and the dedication also issues a user's allowance to use a capability (`:614`, `KC92`) and a share (`:635`, `KC90`) |
+| succession start | `:608`, `:610` | `key-custody/KC84` for the dedication. ⚑ 2026-10-03: the row read `KC84` as succession's dedication, and under `:614` it is the dedication for every capability a user is allowed, a succession start one case |
 | successor admission | `:609` | unrostered |
 | clock change | `:610` | `key-custody/KC73` |
 
@@ -187,3 +187,141 @@ Each item names the row that settles it. This note fixes none of them.
 - **Nothing of the ceremony is built.** `KC82`, `KC83` and `KC84` are open and
   unminted (`docs/arcs/key-custody-arc.md:551-553`), as are the parts they
   compose.
+
+## Amended 2026-10-03
+
+Five rulings of 2026-10-03 reach this note: what a ceremony does on a broken
+record (`records/author-calls.md:612`), the user (`:614`), the service
+compartment (`:634`), sharing (`:635`) and revocation (`:636`). Decisions 1 to
+7 stand. The dedication of decision 7 widens to every capability a user is
+allowed, the uses grow, and the profile also sets the response to a broken
+record.
+
+**A ceremony whose factors are all capabilities.** A service is a kind of
+compartment, on its own under the outer layer or inside a user (`:634`).
+Autorun is set per service: an autorun service is truly verified before it
+runs, one that does not autorun requires credentials, and every service is
+sealed in full under either. No person is present at an autorun start, and
+decision 2 still requires factors, so that ceremony's factors are all
+capabilities: the stack's measurements, the service's mark, its certificate,
+its dedication (`key-custody/KC88`, under `:611`). Its key is derived down the
+measured chain, each stage's secret from its own and the next stage's
+measurement, so a changed service derives a different key. The limit: a
+measured chain protects a powered-off device only from a secret a thief cannot
+read, a hardware anchor. Without one, autorun buys tamper resistance and no
+theft resistance, the key recomputable from the disk and the genuine
+measurements, and it is typed at a lower rung. The measured chain as `:634`'s
+*"true verification"*, and its factors as all capabilities, are the session's
+reading, for the author to veto.
+
+**A start for the background.** A person starts a service by ceremony, its key
+is unwrapped once and held in custody until the service stops, its dedication
+expires, or power-off, and the person locking does not end it (`:634`,
+refined). The whole is still shredded before the ceremony ends (`:604`), and
+what stays in custody is the service's unwrapped key, what the operation
+needed (decision 1).
+
+**The dedication is the general act.** It is made through a ceremony, which
+under the canonical profile requires a key and factors (`:614`), and
+`key-custody/KC84` holds every case.
+
+| dedication | allows | ruled at | row |
+|---|---|---|---|
+| a user's allowance | a user to use a capability. The user holds nothing, an access passes only when the holder's capability and the user's allowance both verify, and which capabilities is set per profile | `:614` | `key-custody/KC92` |
+| a share | a second user to reach a thing of the first's across compartments. Nothing crosses by coincidence, a profile sets whether the second also needs a key, and the canonical profile requires both | `:635` | `key-custody/KC90` |
+| a service's | a service on its own to open, and a service acting for a user from outside to hold a view without the user's key | `:634` | `key-custody/KC85` |
+| a succession start | a person to start a succession, through an unforgeable grant under an unforgeable access manifest a ceremony configured | `:610` | `key-custody/KC84` |
+
+The session's reading of `:614`, which the author let stand for now: the key
+the ceremony requires is a held capability (`:611`), and each use checks the
+dedication's witness and runs no ceremony of its own unless the profile asks.
+The session's reading of `:635`'s two modes, for the author to veto: with a
+key, the content key is wrapped for the second user, who opens the thing
+unaided; with a dedication alone, the second user holds no key and reads
+through something of the sharer's that is running.
+
+**A broken record.** Prevention comes first (`:612`). Reaching a broken record
+is made very hard because its causes are handled before it: only
+`key-custody/KC74`'s holder appends, and the record is append-only by type. It
+is a split truth and sealed (`PRINCIPLES.md` §5). Copies held by independent
+writers disagree when one is altered or truncated, the anchor outside the
+record that `KC82`'s design asks for in its RQ2, and each entry is sealed under
+a working key, so a captured holder neither reads the chain nor writes an entry
+that verifies. The split holds only while the writers are independent, which
+one device's stall lacks (`records/key-custody.md` KS-60). The response to a
+broken record is set by profile beside the ask, and the canonical profile
+carries the full handling, more than refusal. The session's reading of the
+full handling, for the author to veto: refuse the use, raise the alarm, record
+the break, and recover only through a re-genesis ceremony at the canonical top
+ask. Under `records/author-calls.md:612` the response is profile-set where
+`KC82`'s design held the handling fixed
+(`docs/arcs/parts/key-custody-KC82.md:247`).
+
+**A revoke.** A revoke of a user who held a key re-wraps the per-item keys
+under a fresh compartment key at once and shreds the old one, so the revoked
+key opens nothing, at one small call per item with no data rewritten. The data
+is then re-sealed under fresh per-item keys in the background, high-value
+first, and the most sensitive things are shared by dedication alone
+(`records/author-calls.md:636`). The re-wrap holds the old compartment key
+beside a fresh one and ends in a shred, so it runs inside decision 1's
+handling. That a revoke is a ceremony use is this note's reading, for the
+author to veto. A share by dedication alone is revoked by dropping the
+dedication (`:635`, the session's reading). Lazy re-sealing, new writes only,
+is a lighter profile's option and no default. What was already opened or
+copied no scheme undoes (`.planning/ROOT-AUDIT.md` R7).
+
+Its uses, added:
+
+| use | ruled at | row |
+|---|---|---|
+| a dedication: a user's allowance, a share, a service's | `records/author-calls.md:614`, `:635`, `:634` | `key-custody/KC84`, with `KC92`, `KC90`, `KC85` |
+| an autorun start, its factors all capabilities, the session's reading | `:634` | `key-custody/KC88` |
+| a start for the background | `:634` | `key-custody/KC87` |
+| a revoke, this note's reading | `:636` | `key-custody/KC91` |
+| recovery from a broken record by re-genesis, the session's reading | `:612` | unrostered |
+
+Where it lands, added:
+
+| row | holds | at |
+|---|---|---|
+| `key-custody/KC85` | the service compartment, opened under its own dedication or only while its user is open | `docs/arcs/key-custody-arc.md:611` |
+| `key-custody/KC86` | the outer layer, its key recombined only in the ceremony | `docs/arcs/key-custody-arc.md:612` |
+| `key-custody/KC87` | how a compartment starts and how long its key stays; the four classes as a set are the session's proposal | `docs/arcs/key-custody-arc.md:613` |
+| `key-custody/KC88` | the measured key chain, a ceremony whose factors are all capabilities | `docs/arcs/key-custody-arc.md:614` |
+| `key-custody/KC89` | the register vault and the masked window, the session's proposal for where an operation computes | `docs/arcs/key-custody-arc.md:615` |
+| `key-custody/KC90` | sharing by dedication | `docs/arcs/key-custody-arc.md:616` |
+| `key-custody/KC91` | revocation | `docs/arcs/key-custody-arc.md:617` |
+| `key-custody/KC92` | the user as a typed verifier, its allowance a dedication | `docs/arcs/key-custody-arc.md:618` |
+
+`KC74` is restated under `records/author-calls.md:612`
+(`docs/arcs/key-custody-arc.md:498`), and `KC84` is generalized under
+`records/author-calls.md:614` (`docs/arcs/key-custody-arc.md:553`). The record
+is `records/key-custody.md` KS-63, AMEND.
+
+Still open, each where it is held:
+
+- **A background service inside a user.** `records/author-calls.md:634` seals
+  a service inside a user when the user locks, and its refinement keeps a
+  background start's key past the person's lock, so which governs is unruled.
+  The session told the author (b): the service keeps the one key it was handed
+  at start and runs on while its user seals, and re-derives nothing after a
+  stop without the user. The author has not ruled
+  (`records/author-calls.md:640`; `KC85`, `KC87`).
+- **When a use runs a ceremony of its own**, beyond checking the dedication's
+  witness, is owed a later planning pass (the author, at
+  `records/author-calls.md:614`).
+- **The outer layer between ceremonies.** Its key is whole only in the
+  ceremony, so how it serves each operation between ceremonies is `KC86`'s
+  design question, with `KC22`.
+- **The measured chain's seed.** `crypto-primitives/K35` descends from one
+  seed, and what seeds the chain under no root is `KC88`'s to settle, after the
+  research `KC93`.
+- **The session's proposals**, each a `reconcile` before its design: the four
+  availability classes as a set (`KC87`) and the register vault with the masked
+  window (`KC89`).
+- **Re-genesis**, the recovery read into `records/author-calls.md:612`'s full
+  handling, unrostered (`KC82`'s design, U4).
+- **The profile's guarantees field** now also carries the broken-record
+  response (`:612`), which capabilities a user may use (`:614`), whether a
+  share needs a key (`:635`) and lazy re-sealing (`:636`), each set per
+  profile. It stays unrostered (`docs/arcs/key-custody-arc.md:575-577`).
