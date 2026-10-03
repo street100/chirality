@@ -454,7 +454,7 @@ keeps the lighter path visible in the type.
 *Ids: `key-custody/KC39`, `KC41`; `PRINCIPLES.md:176-178`;
 `records/author-calls.md:605`.*
 
-**Q5. Which verified responses are signed, and which are tagged?**
+**Q5. Which verified responses are signed, and which are tagged?** ⚑ **Ruled 2026-10-03: canonical tags everything, signs what travels, and signs actions under a careful scheme (`records/author-calls.md:618`).**
 A tag under a shared key convinces only the piece that checks it. A signature
 convinces anyone, at far higher cost. Answers that stay on one device between two
 pieces need only the first. Answers that travel need the second.
