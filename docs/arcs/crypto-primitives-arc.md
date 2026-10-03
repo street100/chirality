@@ -350,6 +350,13 @@ none deleted.
 
 ## Resume state
 
+⚑ **2026-10-03: in the phase-1 baseline, by the author.** Crypto joins
+enforcement, full lowering and tuned raw syntax as the baseline the views wait
+on, and phase 1 closes with `RE1`, a revisit of enforcement against the
+primitives as built (`.planning/DISPATCH-QUEUE.md` §The order). The author:
+*"Crypto is shaping well and will be an absolutely massive boost to security if
+we can apply all the different levels we can"*.
+
 Opened 2026-09-07 with 25 rows and 6 requirements, none designed. 33 rows and 7
 requirements from 2026-09-21. 35 rows and 7 requirements from 2026-09-22.
 36 rows and 8 requirements from 2026-09-22. **39 rows and 8 requirements from

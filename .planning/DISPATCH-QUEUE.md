@@ -189,8 +189,17 @@ start that from"*, and clarifying: *"i mean file types beyond .chiral .port and
 
 | phase | what |
 |---|---|
-| 1, the baseline | enforcement and full lowering; the raw layer `.chiral` and `.port` ([[decisions/decision-program-kinds]], `enforcement/N46`, `N47`, `tool-authority/TA15`); `.profile` as the typed compiler entrypoint; tuned raw syntax, the reader rows `surface-syntax/SY5` to `SY12`; the bug-fix rows; the semiring, capability and user models |
+| 1, the baseline | enforcement and full lowering; the raw layer `.chiral` and `.port` ([[decisions/decision-program-kinds]], `enforcement/N46`, `N47`, `tool-authority/TA15`); `.profile` as the typed compiler entrypoint; tuned raw syntax, the reader rows `surface-syntax/SY5` to `SY12`; the bug-fix rows; the semiring, capability and user models; crypto ([[arcs/crypto-primitives-arc]]), added 2026-10-03 |
 | 2, after it | the coder view `.prog` (`surface-syntax/SY3`, `SY4`), the `.m.<facet>` family and `file-types`' view rows, and the language above raw |
+
+The author, 2026-10-03, verbatim: *"Ok yes crypto on this list and we also need
+a final reup task which is reevaluating enforcement in the light of the new
+primitives added. Crypto is shaping well and will be an absolutely massive
+boost to security if we can apply all the different levels we can"*.
+
+| # | run | serves | waits on |
+|---|---|---|---|
+| RE1 | the closing task of phase 1: `revisit` [[goals/enforcement]] and [[arcs/enforcement-arc]] against the crypto primitives as built. Every class in [[bug-classes]] is re-read for each level a primitive can add: a run-time witness beside the type (`.planning/SEMIRING-MODELS-DISCUSSION.md` §Grades with witnesses), a seal, a MAC over evidence, a register-anchored key. Each class whose enforcement a primitive strengthens gains a row or a widened row; the goal's state section is re-measured | [[goals/enforcement]] condition 1 | the crypto primitives built, `crypto-primitives/K2` to `K4` at least |
 
 ### The roster pass of 2026-10-01, and what it left
 
