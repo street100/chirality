@@ -443,7 +443,7 @@ Recommendation: (a). It is the one carrier the semiring enforces.
 *Ids: A7; `ownership-and-trust/O8`; `key-custody/KC41`; R27;
 `docs/definitions/split-role.md:74-79`.*
 
-**Q4. Which rung does the stall's split sit on?**
+**Q4. Which rung does the stall's split sit on?** ⚑ **Ruled 2026-10-03: Shamir plus each share sealed in a compartment plus encrypted navigation, so the rung bears less (`records/author-calls.md:617`).**
 Plain Shamir hides the secret and reconstructs a tampered share into a wrong
 value with no signal. Per-share commitments catch and name the tampered share.
 Options: (a) per-share commitments, T3, in every profile; (b) T3 canonical, and
