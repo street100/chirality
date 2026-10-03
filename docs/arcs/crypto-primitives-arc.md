@@ -352,8 +352,8 @@ none deleted.
 
 ⚑ **2026-10-03: in the phase-1 baseline, by the author.** Crypto joins
 enforcement, full lowering and tuned raw syntax as the baseline the views wait
-on, and phase 1 closes with `RE1`, a revisit of enforcement against the
-primitives as built (`.planning/DISPATCH-QUEUE.md` §The order). The author:
+on, and `RE1`, a revisit of enforcement against the primitives as built, is
+the last item of that list, run once everything else on it has cleared (`.planning/DISPATCH-QUEUE.md` §The order). The author:
 *"Crypto is shaping well and will be an absolutely massive boost to security if
 we can apply all the different levels we can"*.
 

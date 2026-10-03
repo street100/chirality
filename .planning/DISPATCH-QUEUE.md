@@ -199,7 +199,7 @@ boost to security if we can apply all the different levels we can"*.
 
 | # | run | serves | waits on |
 |---|---|---|---|
-| RE1 | the closing task of phase 1: `revisit` [[goals/enforcement]] and [[arcs/enforcement-arc]] against the crypto primitives as built. Every class in [[bug-classes]] is re-read for each level a primitive can add: a run-time witness beside the type (`.planning/SEMIRING-MODELS-DISCUSSION.md` §Grades with witnesses), a seal, a MAC over evidence, a register-anchored key. Each class whose enforcement a primitive strengthens gains a row or a widened row; the goal's state section is re-measured | [[goals/enforcement]] condition 1 | the crypto primitives built, `crypto-primitives/K2` to `K4` at least |
+| RE1 | the last item of the phase-1 list, run once everything else on it has cleared. The author, clarifying 2026-10-03: *"we need to do that once we clear this list so it needs to be the last item on this roadmap"*. The task: `revisit` [[goals/enforcement]] and [[arcs/enforcement-arc]] against the crypto primitives as built. Every class in [[bug-classes]] is re-read for each level a primitive can add: a run-time witness beside the type (`.planning/SEMIRING-MODELS-DISCUSSION.md` §Grades with witnesses), a seal, a MAC over evidence, a register-anchored key. Each class whose enforcement a primitive strengthens gains a row or a widened row; the goal's state section is re-measured | [[goals/enforcement]] condition 1 | every other phase-1 item cleared, the crypto primitives among them |
 
 ### The roster pass of 2026-10-01, and what it left
 
