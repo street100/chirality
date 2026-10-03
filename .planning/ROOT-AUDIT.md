@@ -139,7 +139,7 @@ handling (R20).
 Only the forks the ruling leaves open.
 
 - **Q1. After the boot ceremony, may the root stay whole in registers for the
-  session?** (a) Yes: register custody counts as the ceremony's space for as
+  session?** ⚑ **Ruled 2026-10-02: (b).** (a) Yes: register custody counts as the ceremony's space for as
   long as the session runs. (b) No: the ceremony derives each layer's working
   key, drops the whole, and each working key is a root of its layer alone.
   (c) Never whole: every use operates on shares, at the cost of threshold
