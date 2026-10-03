@@ -478,7 +478,7 @@ items 1 to 7 and 9 are type-level.
 *Ids: X5; `docs/decisions/decision-scope.md:32-34`; `records/author-calls.md:53`;
 `E40`, `E43`.*
 
-**Q7. Does a capability token name its holder?**
+**Q7. Does a capability token name its holder?** ⚑ **Dissolved 2026-10-03: a capability is the yes from a typed key match and names no holder (`records/author-calls.md:620`).**
 On one device, binding the person into the token stops one person's token
 opening another's compartment. Across the wire, `K31` asks for permission proved
 without identity, so a relay learns nothing about who holds what.
