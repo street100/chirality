@@ -906,9 +906,9 @@ Reported here and written nowhere else.
   segment, and `.planning/CRYPTO-COVERAGE.md:38` holds the window itself at
   `no row`, with rows owed beside `key-custody/KC62` (queue `DU2`).
 - **`N1`'s built slices.** Retiring or keeping `lib/crypto/chacha.chiral` and
-  `lib/crypto/poly1305.chiral` belongs to `native-protocol/N1` (`:255-256`),
+  `lib/crypto/poly1305.chiral` belongs to `native-protocol/N1` (`docs/arcs/crypto-primitives-arc.md:255-256`),
   and no row holds either outcome.
-- **`T9`'s relocation and the reach model's §3.** `:638` moves `T9`'s level to
+- **`T9`'s relocation and the reach model's §3.** `records/author-calls.md:638` moves `T9`'s level to
   the commitment and reaches `.planning/REACH-MODEL.md` §3's mark record, while
   `.planning/CRYPTO-TRANSLATION.md:73-142` still states it per reference. Both
   edits sit outside this arc's write surface.

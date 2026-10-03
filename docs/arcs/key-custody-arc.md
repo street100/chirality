@@ -640,7 +640,7 @@ Where these rows resume:
 2. **`docs/decisions/decision-ceremony.md`** settled 2026-10-02, before
    `records/author-calls.md:614`, and holds the dedication as succession's
    (`:80-83`, `:95`). `KC84` now holds it for every capability a user is allowed,
-   and a `revisit` of the decision owes that.
+   and a `revisit` of the decision owes that. ⚑ Done 2026-10-03, KS-63.
 3. **Re-genesis**, the recovery the session reads into `:612`'s full handling,
    stays unrostered, as the ruling records (`KC82`'s U4).
 4. **`crypto-primitives/K35`** (`docs/arcs/crypto-primitives-arc.md:236`) gains
