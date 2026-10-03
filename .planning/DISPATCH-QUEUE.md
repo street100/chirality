@@ -562,3 +562,13 @@ The author, 2026-10-03: *"Lets continue calls so we can integrate calls into doc
 | CI10 | `docs/decisions/decision-inspiration-policy.md` amended by addition; one `research` run per VERIFY caveat | `:116` | nothing |
 | CI11 | `revisit` [[arcs/file-types-arc]] rows `M3`, `K6` against the entry in the profile and the five kinds | `:561`, `:563` | nothing |
 | CI12 | a phase-2 goal's rows for dependent records (`E48`) and `F64` (`E153`); the float determinism research first | `:555` | the float research |
+
+## The crypto register sweep (appended 2026-10-03)
+
+The author, 2026-10-03: *"first we are going with poly for quite a bit"*, then *"We're going to continue calls and making sure we're actuallty covering all calls (crypto only)"*.
+
+- **Ruled.** ChaCha20 and Poly1305 stay and are used for a long first stretch (`records/author-calls.md:80`), beside the one machine of `:639`.
+- **Registered.** Ten crypto forks that lived only in `.planning`, the arcs and FD-74, at `records/author-calls.md:657` to `:666`. The carrying lane's notes sit on the rows the other lane reviewed at `47c7b1b`, and `:629` to `:633` are reviewed.
+- **Where the walk resumes.** `.planning/CRYPTO-COVERAGE.md` §The call census holds all 36 open calls in the order they go to the author, one at a time. First: `:78`, the width.
+- **Stale in this file.** §Owed to the author still lists the `CRY` band, which `records/author-calls.md:69` answers: bands are advisory and the arc mints the next free number.
+- **Research the walk waits on**, one run each on the author's pick: `KC9` for `:582`; `KC3` and `KC94` for `:589`, `:600` and `:662`; KS7 for `:659`; KS1 for `:665`.
