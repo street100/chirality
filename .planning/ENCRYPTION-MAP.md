@@ -299,3 +299,79 @@ The fit is partial.
 0.65, ChaCha20 1.14. Skylake-X AVX-512: Kravatte 0.41. Cortex-M3: Xoofff 8.1,
 AES-CTR 33.2. The light tier matches AES where AES has hardware, and leads on
 AVX-512 and on cores without it.
+
+## What each level costs (2026-10-03)
+
+The author: *"if its faster that might mean we get to do more can we research and document speed costs for what we want to do for different levels? We usually do less actively by doing more beforehand so having lots of things going on is actually the more performant thing here sometimes"*.
+
+Every figure is from the pin `FARFSWPERF` (the Keccak team's software
+performance page, long messages, cycles per byte) or derived from it and marked
+**d**. Skylake is AVX2 at 3.2 GHz, Skylake-X is AVX-512 at 3.5 GHz. Nothing here
+is measured on this tree's backend, which runs ChaCha20 at 178 to 194 cycles per
+byte today (`docs/benchmarks/crypto-kernel-allocation.md:196-198`).
+
+### Seal and tag, per byte
+
+| level | published instance | Skylake | Skylake-X |
+|---|---|---|---|
+| 6 rounds, Farfalle | Kravatte-SANE | 1.50 | 0.92 |
+| 12 rounds, duplex, one stream | Lake Keyak | 3.82 | 2.80 |
+| 12 rounds, duplex, four streams | Ocean Keyak | 1.63 | 1.20 |
+| 12 rounds, duplex, eight streams | Lunar Keyak | 1.66 | 0.82 |
+| 24 rounds, duplex, one stream | twice Lake Keyak, **d** | 7.6 | 5.6 |
+| 24 rounds, duplex, eight streams | twice Lunar Keyak, **d** | 3.3 | 1.6 |
+| AES-128-GCM, with AES hardware | | 1.45 | 1.55 |
+
+**Filled lanes pay for rounds.** With four to eight things to seal at once, 12
+rounds costs what 6-round Farfalle costs, and on AVX-512 even 24 rounds costs
+what hardware AES-GCM costs. The heavy levels are slow only on one serial
+stream. Several compartments, blocks or packets sealed together fill the lanes.
+
+Margins, from `records/findings.md` FD-54 and FD-75: the deepest keyed attack
+reaches 9 of 12 rounds at complexity 2^90 to 2^147, so the 12-round duplex holds
+a 3-round margin and 24 rounds holds 15. Farfalle at 6 has no margin stated in
+a common unit.
+
+### Other per-byte costs
+
+| what | instance | Skylake | Skylake-X |
+|---|---|---|---|
+| keystream alone, the masked window read in order | Kravatte | 0.63 | 0.41 |
+| a tag over data alone | Kravatte MAC | 0.64 | 0.30 |
+| a wide-block pass, the per-hop payload peel | Kravatte-WBC | 2.17 | 1.28 |
+| an unkeyed 24-round hash | SHAKE128 | 6.24 | 4.43 |
+| a 64-byte commitment at 256-bit collision | SHA3-512 | 14.83 | 11.00 |
+| a 12-round tree hash | KangarooTwelve | 1.38 | 0.51 |
+
+### Per operation, Skylake, one stream, all **d**
+
+One 24-round call is about 1,048 cycles (168 bytes at 6.24), so about 44 cycles
+a round: 82 ns for 6 rounds, 164 ns for 12, 328 ns for 24.
+
+| operation | cost |
+|---|---|
+| unwrap one layer's key, one 12-round call | 0.16 µs; five layers 0.8 µs |
+| a tag on a short answer from a keyed snapshot, a 6-round step and a 12-round final | 0.25 µs, about 4 million a second per core |
+| seal a 4 KB block | 1.9 µs at 6 rounds; 4.9 µs at 12 serial; 2.1 µs at 12 in a four-lane batch |
+| one hop on an unlinkable route: peel 2 KB, open the header slice, hash for replay | 1.5 µs, about 650,000 packets a second per core |
+| cover at a 10 ms slot | about 0.01% of a core per link |
+| open a 1 MB sealed region | 0.47 ms; 100 MB a second of churn is about 5% of a core |
+| storage at 500 MB a second | about 23% of a core at 6 rounds; about 26% at 12 rounds in four lanes |
+| a cold line of the masked window by random access | three calls, 0.25 µs; one call, 0.08 µs, with rolling state held per segment |
+
+A small core: Xoofff keystream at 8.1 cycles per byte on a Cortex-M3
+(FD-75), about 9 MB a second at 72 MHz.
+
+### Doing more beforehand: what may be banked
+
+Sealed outputs and tags may be prepared ahead and held anywhere: cover parcels,
+route headers, key wraps for an expected share, verified subtrees, cached
+verdicts, cold data re-sealed in the background. Keystream and keys are never
+banked outside custody: banked keystream in RAM opens the bytes it will cover.
+Keyed snapshots and epoch keys are prepared ahead inside the vault.
+
+### Unpinned
+
+ARM figures beyond the one Cortex-M3 number; short-message costs, where setup
+calls dominate; measured overhead of sealed memory in a published system; this
+tree's own backend (`X5`).
