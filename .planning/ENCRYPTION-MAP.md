@@ -106,3 +106,48 @@ publication.
 - The keyed round count behind every keyed row: 6 rounds has published
   instances over f[1600] and Xoodoo only, and no security proof
   (`.planning/CRYPTO-OPTIMIZATION.md` §2, FD-54 and FD-61).
+
+## Memory: no clear byte in RAM (worked with the author, 2026-10-03)
+
+The author's canonical goal: full memory, in-memory caches and storage sealed at
+several layers, *"like luks with layers but tresor style and active instead of
+one time at boot full unlock no layers"*, with a TRESOR style that *"never puts
+clear in memory and instead it outputs as it calculates into a field with
+another layer of obfuscation that shreds after use"*. Configurable, canonical
+the full form.
+
+| where clear data may live | capacity | standing |
+|---|---|---|
+| registers | about 2 KB with wide vector registers | TRESOR's place. Unreadable from the bus |
+| the CPU cache as a window | tens of KB | research precedent (Copker 2014, Mimosa 2015; from memory, pins owed). Needs CPU modes that are slow or disabled, and a device read of the window's own address is served from the cache. Set aside |
+| a masked window in RAM | unbounded | **the mechanism proposed**: working data sits in RAM under a keystream whose key lives only in registers. A load unmasks into a register, a store masks on the way out. Destroying the key erases the window in one step |
+
+**One operation.** Enter a critical section; unwrap down the chain in registers
+(outer, user or service, bundle, entry); stream sealed bytes in, compute in
+registers, and send results out sealed under the destination's key or masked
+under the operation's key; shred the key slots and the mask key; leave. The
+working vault is vector registers, wrapped on preemption under a key in the
+debug registers, which the context switch never saves.
+
+**The layers, against the tree.**
+
+| layer | in the tree |
+|---|---|
+| the outer full encryption, seen into only through register custody | `key-custody/KC81`'s restatement only (`docs/arcs/key-custody-arc.md:528`); no row designs it |
+| a user's compartment | a stall per person; `records/author-calls.md:598` open |
+| a service's compartment | new 2026-10-03: a kind of compartment that sits on its own under the outer layer or inside a user's compartment |
+| a bundle | top-level and nested bundles (`docs/goals/key-custody.md:112-113`) |
+| an entry's key | per entry |
+
+**Cost.** Sequential work runs at about the sealing speed. Random access into a
+large masked window costs one permutation call per cold cache line. The mask is
+full strength, since a snapshot is kept forever. Every figure is unmeasured here.
+
+**Limits.** A masked window is malleable, so what outlives the operation goes
+back sealed with a tag. The pattern of lines touched is visible. Code running on
+the CPU reads registers, which needs hardware
+(`docs/definitions/secure-datum-model.md:147-158`).
+
+**Open.** What a service on its own unlocks with when no person is present:
+nothing secret until a person's first ceremony; a hardware anchor; or by
+profile, with a pre-unlock service typed at a lower rung.
