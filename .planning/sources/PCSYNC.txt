@@ -1,0 +1,1394 @@
+The Synchronous Languages 12 Years Later
+ALBERT BENVENISTE, FELLOW, IEEE, PAUL CASPI, STEPHEN A. EDWARDS, MEMBER, IEEE,
+NICOLAS HALBWACHS, PAUL LE GUERNIC, AND ROBERT DE SIMONE
+
+Invited Paper
+
+
+    Twelve years ago, PROCEEDINGS OF THE IEEE devoted a special                deterministic concurrency. Section II describes successful
+section to the synchronous languages. This paper discusses the im-             uses of the languages in industry and how they have been
+provements, difficulties, and successes that have occured with the             commercialized. Section III discusses new technology that
+synchronous languages since then. Today, synchronous languages
+have been established as a technology of choice for modeling, spec-            has been developed for compiling these languages, which
+ifying, validating, and implementing real-time embedded applica-               has been substantially more difficult than first thought.
+tions. The paradigm of synchrony has emerged as an engineer-                   Section IV describes some of the major lessons learned
+friendly design method based on mathematically sound tools.                    over the last 12 years. Section V discusses some future
+  Keywords—Embedded systems, Esterel, formal methods, Lustre,                  challenges, including the limitations of synchrony. Finally,
+real-time systems, Signal, synchronous languages.                              Section VI concludes the paper with some discussion of
+                                                                               where the synchronous languages will be in the future.
+                                                                                  Throughout this paper, we take the area of embedded
+   In 1991, PROCEEDINGS OF THE IEEE devoted a special
+                                                                               control systems as the central target area of discussion,
+section to the synchronous languages [1], [2]. It included
+                                                                               since this has been the area in which synchronous lan-
+papers describing the three French synchronous languages
+                                                                               guages have best found their way today. These systems
+Esterel [3], Lustre [4], and Signal [5], which are also the
+                                                                               are typically safety critical, such as flight control systems
+subject of this paper. At the time, the three languages
+                                                                               in flight-by-wire avionics and antiskidding or anticollision
+were well defined and had seen some industrial use, but
+                                                                               equipment on automobiles.
+were still under development. In the intervening years, the
+languages have been improved, gained a much larger user
+community, and have been successfully commercialized.                          I. THE SYNCHRONOUS APPROACH
+Today, synchronous languages have been established as a                           The synchronous languages Signal, Esterel, and Lustre are
+technology of choice for modeling, specifying, validating,                     built on a common mathematical framework that combines
+and implementing real-time embedded applications. The                          synchrony (i.e., time advances in lockstep with one or more
+paradigm of synchrony has emerged as an engineer-friendly                      clocks) with deterministic concurrency. This section explores
+design method based on mathematically sound tools.                             the reasons for choosing such an approach and its ramifica-
+   This paper discusses the improvements, difficulties, and                    tions.
+successes that have occured with the synchronous languages
+since 1991. It begins with a discussion of the synchronous                     A. Fundamentals of Synchrony
+philosophy and the challenge of maintaining functional,                           The primary goal of a designer of safety-critical embedded
+deterministic system behavior when combining the syn-                          systems is convincing him- or herself, the customer, and cer-
+chronous notion of instantaneous communication with                            tification authorities that the design and its implementation is
+                                                                               correct. At the same time, he or she must keep development
+   Manuscript received December 20, 2001; revised August 31, 2002.             and maintenance costs under control and meet nonfunctional
+   A. Benveniste and P. Le Guernic are with Irisa/Inria, 35042 Rennes cedex,   constraints on the design of the system, such as cost, power,
+France (e-mail: Albert.Benveniste@inria.fr).                                   weight, or the system architecture by itself (e.g., a physi-
+   P. Caspi and N. Halbwachs are with Verimag/CNRS, F-38610 Gières,
+France (e-mail: Paul.Caspi@imag.fr).                                           cally distributed system comprising intelligent sensors and
+   S. A. Edwards is with Columbia University, New York, NY 10027 USA           actuators, supervised by a central computer). Meeting these
+(e-mail: sedwards@cs.columbia.edu).                                            objectives demands design methods and tools that integrate
+   R. de Simone is with INRIA , 06902 Sophia Antipolis, France (e-mail:
+Robert.De-Simone@inria.fr).                                                    seamlessly with existing design flows and are built on solid
+   Digital Object Identifier 10.1109/JPROC.2002.805826                         mathematical foundations.
+
+                                                             0018-9219/03$17.00 © 2003 IEEE
+
+
+64                                                                                            PROCEEDINGS OF THE IEEE, VOL. 91, NO. 1, JANUARY 2003
+   The need for integration is obvious: confidence in a design
+is paramount, and anything outside the designers’ experience
+will almost certainly reduce that confidence.
+   The key advantage of using a solid mathematical founda-
+tion is the ability to reason formally about the operation of the
+system. This facilitates certification because it reduces am-
+biguity and makes it possible to construct proofs about the
+operation of the system. This also improves the implemen-           Fig. 1 Two common synchronous execution schemes: event
+tation process because it enables the program manipulations         driven (left) and sample driven (right).
+needed to automatically construct different implementations,
+useful, for example, for meeting nonfunctional constraints.         connected to some input of block , say
+   In the 1980s, these observations led to the following deci-
+sions for the synchronous languages.                                                                    or                       (2)
+    1) Concurrency—The languages must support func-
+        tional concurrency, and they must rely on notations         where          denotes the th coordinate of vector output of
+        that express concurrency in a user-friendly manner.         block at instant . Hence, the whole reaction is simply the
+        Therefore, depending on the targeted application area,      conjunction of the reactions (1) for each block, and the con-
+        the languages should offer as a notation block dia-         nections (2) between blocks.
+        grams (also called dataflow diagrams), or hierachical          Connecting two finite state machines (FSMs) in hardware
+        automata, or some imperative type of syntax, familiar       is similar. Fig. 2(a) shows how a finite state system is
+        to the targeted engineering communities. Later, in the      typically implemented in synchronous digital logic: a block
+        early nineties, the need appeared for mixing these          of acyclic (and hence functional) logic computes outputs
+        different styles of notations. This obviously required      and the next state as a function of inputs and the current
+        that they all have the same mathematical semantics.         state. Fig. 2(b) shows the most natural way to run two such
+    2) Simplicity—The languages must have the simplest              FSMs concurrently and have them communicate, i.e., by
+        formal model possible to make formal reasoning              connecting some of the outputs of one FSM to the inputs of
+        tractable. In particular, the semantics for the parallel    the other and vice versa.
+        composition of two processes must be the cleanest              Therefore, the following natural definition for par-
+        possible.                                                   allel composition in synchronous languages was chosen:
+    3) Synchrony—The languages must support the simple                                       , where denotes conjunction. Note
+        and frequently used implementation models in Fig. 1,        that this definition for parallel composition also fits several
+        where all mentioned actions are assumed to take finite      variants of the synchronous product of automata. Hence, the
+        memory and time.                                            model of synchrony can be summarized by the following
+                                                                    two pseudoequations:
+B. Synchrony and Concurrency
+                                                                                                                                 (3)
+   Combining synchrony and concurrency while maintaining
+a simple mathematical model is not so straightforward. Here,                                                                     (4)
+we discuss the approach taken by the synchronous languages.
+                                                                    However, there is no free lunch. Definition (4) for parallel
+   Synchrony divides time into discrete instants. This model
+                                                                    composition requires forming the conjunction of the reac-
+is pervasive in mathematics and engineering. It appears in
+                                                                    tions for each component. It is well known that such a con-
+automata, in the discrete-time dynamical systems familiar to
+                                                                    junction will not in general be a function but rather a relation
+control engineers, and in synchronous digital logic familiar
+                                                                    or, equivalently, a constraint.
+to hardware designers. Hence, it was natural to decide that
+                                                                        The product of automata is a familiar example: two au-
+a synchronous program would progress according to succes-
+                                                                    tomata must synchronize when performing a shared transi-
+sive atomic reactions. We write this for convenience using
+                                                                    tion; this is a constraint. Similarly, it is well known that al-
+the “pseudomathematical” statement              , where de-
+                                                                    lowing arbitrary connections among blocks in a block dia-
+notes the set of all possible reactions and the superscript
+                                                                    gram yields implicit dynamical systems in which a reaction
+indicates nonterminating iterations.
+                                                                    relates “inputs, states, and outputs” (we put quotes to indi-
+   In the block diagrams of control engineering, the th reac-
+                                                                    cate that the distinction between input and output becomes
+tion of the whole system is the combination of the individual
+                                                                    subtle). Such implicit models (also called descriptor or be-
+  th reactions for each constitutive block. For block
+                                                                    havioral in the control community) are in fact extremely con-
+                                                                    venient for modeling systems from first principles, where
+                                                                    balance equations are naturally encountered. The same oc-
+                                                             (1)    curs in hardware: composing two systems as in Fig. 2(b) does
+                                                                    not always produce a system in the form of Fig. 2(a) because
+where         are the (vector) input, state, and output, and        it is possible to create a delay-free (i.e., cyclic) path such as
+“combination” means that some input or output of block is           the one drawn with a dashed line.
+
+BENVENISTE et al.: THE SYNCHRONOUS LANGUAGES 12 YEARS LATER                                                                        65
+                                                                        3) Unique fixpoint—This approach accepts that each re-
+                                                                           action is the solution of a fixpoint equation, but insists
+                                                                           that the system always behave functionally, i.e., that
+                                                                           each reaction is a deterministic function of the form
+
+                                                                                 state, input        next state, output           (5)
+
+                                                                           Compiling a program with these semantics becomes
+                                                                           difficult because it is necessary to prove the relations
+                                    (a)                                    implied by the program always have a unique solution
+                                                                           of the form (5). Despite these difficulties, the Esterel
+                                                                           language has adopted this approach.
+                                                                        4) Relation or constraint—This approach accepts reac-
+                                                                           tions as constraints and allows each reaction to have
+                                                                           zero solutions (“the program is blocked and has no
+                                                                           reaction”), one solution of the form (5), or multiple
+                                                                           consistent solutions that are interpreted as nondeter-
+                                                                           ministic behavior. Implementations usually demand a
+                                                                           unique solution, but the other cases may be of interest
+                                                                           for partial designs or high-level specifications. In this
+                                                                           approach, all programs have a semantics. But the issue
+                                                                           of checking whether a program is a deterministic func-
+                                                                           tion of the form (5) still remains a prior to generating
+                                                                           executable code. Signal has adopted this approach.
+                                    (b)
+Fig. 2 (a) The usual structure of an FSM implemented in              C. How the Fundamentals of Synchrony Were Instantiated
+hardware. (b) Connecting two FSMs. The dashed line shows a
+path with instantaneous feedback that arises from connecting these
+                                                                     in the Synchronous Languages
+two otherwise functional FSMs.                                          In the following sections, we give further details about how
+                                                                     the previously discussed fundamentals of synchrony have
+   This problem of functional systems not being closed under         been instantiated in the synchronous languages Lustre, Es-
+synchronous, concurrent composition can be addressed in at           terel, and Signal.
+least four different ways.                                              1) Lustre: The goal of the designers of Lustre (pro-
+                                                                     nounced LOOSE-truh in French) [13], [4] was to propose a
+   1) Microsteps—One can insist that a reaction remains
+                                                                     programming language based on the very simple dataflow
+       operational by definining it to be a sequence of ele-
+                                                                     model used by most control engineers: their usual for-
+       mentary microsteps. In this approach, primitive system
+                                                                     malisms are either systems of equations (differential,
+       components are assumed to be such a sequence of
+                                                                     finite-difference, Boolean equations) or dataflow networks
+       elementary microsteps, and the parallel composition
+                                                                     (analog diagrams, block-diagrams, gates and flip-flops).
+       of primitive components is performed by interleaving
+                                                                     In such formalisms, each variable that is not an input is
+       their evaluation in some appropriate way. This is a
+                                                                     defined exactly once in terms of other variables. One writes
+       move to an operational type of semantics that violates
+                                                                     “              ,” meaning that at each instant (or at each
+       the beautiful and simple mathematical operation of
+                                                                     step ),                    . In other words, each variable is
+       conjunction. Nevertheless, this is the approach taken in
+                                                                     a function of time, which is supposed to be discrete in a
+       the Very High Speed Integrated Circuit Hardware De-
+                                                                     digital implementation: in basic Lustre, any variable or
+       scription Language (VHDL) [6] and Verilog [7] mod-
+                                                                     expression denotes a flow, i.e., an infinite sequence of
+       eling languages, in Harel’s Statecharts [8], and in the
+                                                                     values of its type. A basic Lustre program is effectively
+       older formalism of Grafcet [9], [10] used to program
+                                                                     an infinite loop, and each variable or expression takes the
+       programmable logic controllers in control systems. It
+                                                                       th value of its sequence at the th step in the loop. All
+       also conforms to the computer science and engineering
+                                                                     the usual operators—Boolean, arithmetic, comparison,
+       view of program execution as a sequence of guarded
+                                                                     conditional—are implicitly extended to operate pointwise
+       actions. Nevertheless, microstep semantics are con-
+                                                                     on flows. For example, one writes
+       fusing and prone to many conflicting interpretations
+       [11], [12].
+   2) Acyclic—Usually, control engineers simply insist that
+       their block diagrams contain no zero-delay loops. In
+       this case, the system is guaranteed to behave function-          to express that is equal to the absolute value of in each
+       ally. This approach turns out to be well-suited to the        step. In the Lustre-based commercial Scade tool, this equa-
+       sample-driven approach of Fig. 1. The Lustre language         tion has a graphical counterpart like the block diagram of
+       adopts this view.                                             Fig. 3. Notice that constants (like ,     ) represent constant
+
+66                                                                               PROCEEDINGS OF THE IEEE, VOL. 91, NO. 1, JANUARY 2003
+flows. Any combinational function on flows can be described
+in this way. Two additional temporal operators make it pos-
+sible to describe sequential functions.
+   1. For any flow ,          is the flow whose value at each
+step is the previous value of . At the very first step,
+takes the undefined value nil that corresponds to an uninitial-
+ized variable in traditional languages.                           Fig. 3 A simple dataflow network.
+   2. The “      ” operator defines initial values: if and are
+flows of the same type,            is the flow that is equal to          and the commercial Scade tool offer record and array
+in the first step and equal to thereafter.                               types within the language.
+   More formally                                                     2) Clocks and activation conditions. It is often useful to
+                                                                         activate some parts of a program at different rates.
+                      for                                                Dataflow synchronous languages provide this facility
+                      for                                                using clocks. In Lustre, a program has a basic clock,
+                                                  for                    which is the finest notion of time (i.e., the external ac-
+                                                  for                    tivation cycle). Some flows can follow slower clocks,
+                                                                         i.e., have values only at certain steps of the basic clock:
+  These operators provide the essential descriptive power of
+                                                                         if is a flow, and is a Boolean flow, when is the
+the language. For instance,
+                                                                         flow whose sequence of values is the one of when
+                                                                         is true. This new flow is on the clock , meaning that
+                                       ;                                 it does not have value when is false.
+                            ;                                        The notion of clock has two components.
+                                                                     a) A static aspect, similar to a type mechanism: each flow
+                        ;
+                                                                         has a clock, and there are constraints about the way
+                                                                         flows can be combined. Most operators are required to
+defines         to be true whenever the Boolean flow has                 operate on flows with the same clock; e.g., adding two
+a rising edge,       to be the step counter (           ), and           flows with different clocks does not make sense and is
+             to count the number of rising edges in .                    flagged by the compiler.
+   Lustre definitions can be recursive (e.g.,      depends on        b) A dynamic aspect: according to the dataflow philos-
+         ), but the language requires that a variable can only           ophy, operators are activated only when their operands
+depend a past values of itself.                                          are present, i.e., when their (common) clock is true.
+   Lustre provides the notion of a node to help structure pro-           Clocks are the only way to control the activation of
+gram. A node is a function of flows: a node takes a number               different parts of the program.
+of typed input flows and defines a number of output flows by         The whole clock mechanism was offered in the original
+means of a system of equations that can also use local flows.     language, but it appeared that actual users mainly needed
+Each output or local flow must be defined by exactly one          its dynamic aspect and considered the clock consistency
+equation. The order of equations is irrelevant. For instance,     constraints tedious. This is why the Scade tool offers another
+a resettable event counter could be written                       mechanism called activation conditions: any operator or
+                                                                  node can be associated an activation condition that specifies
+                                                                  when the operator is activated. The outputs of such a node,
+                                                                  however, are always available; when the condition is false,
+                                                                  their values are either frozen or take default values before
+                                                                  the first activation.
+                                                                     By definition, a Lustre program may not contain syntac-
+                                                                  tically cyclic definitions. The commercial Scade tool pro-
+  .                                                               vides an option for an even stronger constraint that forbids an
+                                                                  output of a node to be fed back as an input without an inter-
+  Using this node, our previous definition of                     vening       operator. Users generally accept these constraints.
+could be replaced by                                              The first constraint ensures that there is a static dependence
+                                                                  order between flows and allows a very simple generation of
+                                                                  sequential code (the scheduling is just topological sorting).
+                                                                  The second, stronger constraint enables separate compila-
+                                                                  tion: when enforced, the execution order of equations in a
+   This concludes the presentation of the base language. Sev-     node cannot be affected by how it is called; therefore, the
+eral other features depend on the tools and compiler used.        compiler can schedule each node individually before sched-
+   1) Structured types. Real applications make use of struc-      uling a system at the node level. Otherwise, the compiler
+       tured data. This can be delegated to the host language     would have to topologically sort every equation in the pro-
+       (imported types and functions, written in C). Lustre V4    gram.
+
+BENVENISTE et al.: THE SYNCHRONOUS LANGUAGES 12 YEARS LATER                                                                       67
+   2) Esterel: While Lustre is declarative and focuses pri-           Table 1
+marily on specifying data flow, the Esterel language is imper-        Some Basic Esterel Statements
+ative and suited for describing control. Intuitively, an Esterel
+program consists of a collection of nested, concurrently run-
+ning threads described using a traditional imperative syntax
+(Table 1 is a sampling of the complete language, which has
+been described elsewhere [3], [14], [15]) whose execution is
+synchronized to a single, global clock. At the beginning of
+each reaction, each thread resumes its execution from where
+it paused (e.g., at a pause statement) in the last reaction, exe-
+cutes traditional imperative code (e.g., assigning the value of
+expressions to variables and making control decisions), and
+finally either terminates or pauses in preparation for the next
+reaction.
+   Threads communicate exclusively through signals: Es-
+terel’s main data type that represents a globally broadcast
+event. A coherence rule guarantees that an Esterel program
+behaves deterministically: all threads that check a signal in
+a particular reaction see the signal as either present (i.e., the
+event has occurred) or absent, but never both.
+   Because it is intended to represent an event, the presence of
+a signal does not persist across reactions. Precisely, a signal is
+present in a reaction if and only if it is emitted by the program
+or is made present by the environment. Thus, signals behave
+more like wires in a synchronous digital circuit than variables
+in an imperative program.
+   Preemption statements, which allow a clean, hierarchical
+description of state-machine-like behavior, are one of Es-
+terel’s novel features. Unlike a traditional if-then-else state-
+ment, which tests its predicate once before the statement is
+executed, an Esterel preemption statement (e.g.,            ) tests
+its predicate each reaction in which its body runs. Various
+preemption statements provide a choice of whether the pred-
+icate is checked immediately, whether the body is allowed
+to run when the predicate is true, whether the predicate is
+checked before or after the body runs, and so forth.
+   To illustrate how Esterel can be used to describe control
+behavior, consider the program fragment in Fig. 4 describing
+the user interface of a portable compact disc player. It has          Fig. 4 An Esterel program fragment describing the user interface
+                                                                      of a portable CD player. Play and stop inputs represent the usual
+input signals for play and stop and a lock signal that causes         pushbutton controls. The presence of the lock input causes these
+these signals to be ignored until an unlock signal is received,       commands to be ignored.
+to prevent the player from accidentally starting while stuffed
+in a bag.                                                             tionally in every possible reaction. This is a subtle point: Es-
+   Note how the first process ignores the           signal when it    terel’s semantics do allow programs such as cyclic arbiters
+is already playing, and how the              statement is used to     where a static analysis would suggest a deadlock, but dynam-
+ignore        and        signals.                                     ically the program can never reach a state where the cycle is
+   This example uses Esterel’s instantaneous execution and            active.
+communication semantics to ensure that the code for the play             Checking whether a Esterel program is deadlock-free
+operation, for example, starts exactly when the             signal    is termed causality analysis, and involves ensuring that
+arrives. Say the code for           is running. In that reaction,     causality constraints are never contradictory in any reach-
+the               statement terminates and the              signal    able state. These constraints arise from control dependencies
+is emitted. This prevents the code for              from running,     (e.g, the “ ; ” sequencing operator requires its second
+and immediately starts the code for           . Because the           instruction to start after the first has terminated, the present
+statement does not start checking its condition until the next        statment requires its predicate to be tested before either
+reaction, the code for          starts even though the                branch may run) and data dependencies (e.g.,
+signal is present.                                                    must run before                  even if they are running in
+   As mentioned earlier, Esterel regards a reaction as a fix-         parallel). Thus, a statement like
+point equation, but only permits programs that behave func-           has contradictory constraints and is considered illegal, but
+
+68                                                                                  PROCEEDINGS OF THE IEEE, VOL. 91, NO. 1, JANUARY 2003
+                                                     may be        Signal each signal has an associated clock1 and the activa-
+legal if signal is never present in a reaction in which this       tion clock of a program is the supremum of the clocks of its
+statement runs.                                                    involved signals. Signals are typed sequences (Boolean, in-
+   Formally, Esterel’s semantics are based on constructive         teger, real, … ) whose domain is augmented with the extra
+causality [15], which is discussed more in a later section         value that denotes the absence of the signal in a particular
+on Esterel compilation techniques. The understanding of            reaction. The user is not allowed to manipulate the symbol
+this problem and its clean mathematical treatment is one           to prevent him from manipulating the ambient sequence of
+of Esterel’s most significant contributions to the semantic        reactions.
+foundations of reactive synchronous systems. Incomplete               Signal has a small number of primitive constructs.2 listed
+understanding of this problem is exactly what prevented            in Table 2. In this table,      denotes the status (absence, or
+the designers of the Verilog [7], [16], VHDL [6], and Stat-        actual carried value) of signal X in an arbitrary reaction .
+echarts [8], [12] languages from having truly synchronous             In the first two statements, the involved signals are either
+semantics. Instead, they have semantics based on awkward           all present (they are      ) or all absent, in the considered re-
+delta-cycle microsteps or delayed relation notions with an         action. We say that all signals involved have the same clock,
+unclear semantic relation to the natural models of syn-            and the corresponding statements are called single-clocked.
+chronous circuits and Mealy machines. This produces a gap          In these first two statements, integer represents instants at
+between simulation behavior and hardware implementations           which signals are present, and denotes a generic operation
+that Esterel avoids.                                                          extended pointwise to sequences. Note that index
+   From Esterel’s beginnings, optimization, analysis, and            is implicit and does not appear in the syntax. The third and
+verification were considered central to the compilation            fourth statements are multiclock ones. In the third statement,
+process. Again, this was possible only because of formal              is a Boolean signal, and true denotes the value “true.” With
+semantics. The automata-based V3 compiler came with                this set of primitives, Signal supports the two synchronous
+model checkers (Auto/Graph and later Fc2Tools) based on            execution schemes of Fig. 1. The              statement is an ex-
+explicit state space reduction and bisimulation minimiza-          ample of the first scheme; it corresponds to the Esterel state-
+tion. The netlist-based V4 and V5 compilers used the logic         ment
+optimization techniques in Berkeley’s SIS environment
+[17] to optimize its intermediate representation. In the V5
+compiler, constructive causality analysis as well as symbolic
+                                                                                                                      .
+binary decision diagram (BDD)–based model checking
+(implemented in the Xeve verification tool [18]) rely on an
+implicit state space representation implemented with the              The generic statement is an example of the first scheme;
+efficient TiGeR BDD library.                                       it coincides with the Lustre statement
+   3) Signal: Signal is designed for specifying systems [5],
+[19], [20]. In contrast with programs, systems must be con-
+sidered open: a system may be upgraded by adding, deleting,
+or changing components. How can we avoid modifying the
+rest of the specification while doing this?                           More generally, Signal allows the designer to mix reactive
+   It is tempting to say any synchronous program           does    communication (offered by the environment) and proactive
+something at each reaction. In this case we say the activa-        communication (demanded by the program).
+tion clock of coincides with its successive reactions. This           The first two statements impose constraints on signals’
+is the viewpoint taken for the execution schemes of Fig. 1: in     clocks, which can be used to impose arbitrary constraints.
+an event-driven system, at least one input event is required to    Say you wish to assert that the Boolean-valued expression
+produce a reaction; in a sample-driven system, reactions are                    always holds. Define                  and write
+triggered by the clock ticks.                                                       . This statement says     must be equal to
+   However, if       is an open system, it may be embedded                    , which says is either true or absent; false is
+in some environment that gets activated when does not.             inconsistent. Therefore, the program
+So we must distinguish the activation clock of from the
+“ambient” sequence of reactions and take the viewpoint that
+each program possesses its own local activation clock. Par-
+allel composition relates the activation clocks of the different
+components, and the “ambient” sequence of reactions is im-           states that either           are all absent, or condition
+plicit (not visible to the designer). A language that supports                 is satisfied. Thus, invariant properties can be
+this approach is called a multiclock language. Signal is a mul-    included in the specification and are guaranteed to hold by
+ticlock language.
+                                                                      1Lustre also has clocks, but they have been largely supplanted by activa-
+   Signal allows systems to be specified as block diagrams.
+                                                                   tion conditions. Unlike clocks, activation conditions are operators, not types,
+Blocks represent components or subsystems and can be con-          and do not impose a consistency check.
+nected together hierarchically to form larger blocks. Blocks          2In addition to these primitive statements, the actual syntax also includes
+involve signals and relate them by means of operators. In          derived operators that can, for example, handle constraints on clocks.
+
+
+BENVENISTE et al.: THE SYNCHRONOUS LANGUAGES 12 YEARS LATER                                                                                    69
+Table 2                                                           Table 3
+Signal Operators (Left), and Their Meaning (Right)                Signal Operators (Left) and Their Abstraction (Right)
+
+
+
+
+construction. This also allows incomplete or partial designs
+to be specified.                                                  declarative dataflow style of synchronous reactive program-
+   In Signal, reactions are therefore transition relations in     ming.
+general, so executing a reaction involves solving the cor-           Imperative formalisms such as state diagrams, automata,
+responding fixpoint equation (cf. the discussion at the end       and Statecharts can and have been expanded into Signal [26],
+of Section I-B). In the current version of the compiler, this     [27].
+is achieved by applying the abstraction technique shown in           ECL (Esterel C language, designed at Cadence Berkeley
+Table 3. In this abstraction,  denotes the clock of signal ,      Labs) [28] and Jester (java-Esterel, designed at the Italian
+defined by                                                        PARADES consortium) [29] aim at providing Esterel con-
+                                                                  structs in a C or Java syntax. These appear to be increas-
+                                                                  ingly successful at attracting a wider body of programmers:
+                                                                  ECL has been integrated into the system released from Es-
+and statement “                    ” is to be interpreted as “    terel Technologies.
+causally depends on when and are present and is                      The Synchronous Eiffel language, part of the Synchronie
+true”;          stands for                        . Each Signal   Workbench developed at the German National Research
+statement is abstracted as a set of equations, and symbol         Center for Computer Science (aka GMD) [30], is an at-
+in this table refers to the union of such sets. The resulting     tempt to reconcile imperative Esterel features with the
+abstract domain involves Boolean and clock types plus             Lustre declarative style in a single object oriented frame-
+directed graphs, and equations can be solved in this abstract     work. Lucid Synchrone [31], [32]3 takes advantage of the
+domain. Benveniste et al. [21] prove that if the abstraction      (first-order) functional aspect of Lustre so as to generalize it
+of the program has a unique, functional solution, then the        to higher order constructs in an ML-like style. In particular,
+original program does as well. This clock and causality           the Lustre clock calculus is extended and inferred as an
+calculus is the basis of Signal compilation. For convenience,     ML-type system. Recently, a Scade compiler has been
+“                 ” has been added as an actual primitive         designed based on these principles.
+statement of Signal since 1995, so the clock and causality           Schneider has proposed the Quartz language [33], [34]
+calculus can be expressed using Signal itself.                    as a verifiable alternative to Esterel that adds assertions
+   Signal has an equational style. Hence, similarly to Lustre,    and very precisely prescribed forms of nondeterminisim.
+its primary visualization is in the form of hierarchical block-   Designed within the Higher Order Logic (aka HOL) theorem
+diagrams (sometimes called dataflow diagrams).                    prover, Quartz has a mechanically proven translation to
+   4) Variants: Many researchers have proposed extensions         circuits.
+and variants of the synchronous language model. We mention
+only a few.
+                                                                  II. HIGHLIGHTS OF THE LAST 12 YEARS
+   Some work has been done on developing common inter-
+mediate representations (OC, DC and DC+ [22]) for the syn-           The last 12 years have seen a number of successful indus-
+chronous languages, allowing parts of different compilation       trial uses of the synchronous languages. Here, we describe
+chains to be combined.                                            some of these engagements.
+   The SyncCharts formalism [23] originated in work by
+Charles André at the University of Nice (France), and has         A. Getting Tools to Market
+since been incorporated in the commercial system from               The Esterel compilers from Berry’s group at INRIA/CMA
+Esterel Techologies. SyncCharts attempts to provide a             have long been distributed freely in binary form.4 The com-
+Statecharts-like graphical syntax with additional constructs      mercial version of Esterel was first marketed in 1998 by the
+that allow a fully synchronous semantics.                         French software company Simulog. In 1999, this division
+   Also closely related to Statecharts, Maranichi’s Argos [24]
+and its follow-up Mode-Automata formalism [25] were de-             3http://www-spi.lip6.fr/softs/lucid-synchrone.html
+
+veloped by the Lustre team to add states and control modes to       4http://www.esterel.org/
+
+
+
+70                                                                              PROCEEDINGS OF THE IEEE, VOL. 91, NO. 1, JANUARY 2003
+was spun off to form the independent company Esterel Tech-            C. The Cooperation with Dassault Aviation
+nologies.5 Esterel Technologies recently acquired the com-               Dassault Aviation was one of the earliest supporters of the
+mercial Scade environment for Lustre programs to combine              Esterel project, and has long been one of its major users. They
+two complementary synchronous approaches.                             have conducted many large case studies, including the full
+   In the early 1990s, Signal was licensed to Techniques              specification of the control logic for an airplane landing gear
+Nouvelles pour l’Informatique (TNI),6 a French software               system and a fuel management system that handles complex
+company located in Brest, in western France. From this li-            transfers between various internal and external tanks.
+cense, TNI developed and marketed the Sildex tool in 1993.               These large-scale programs, provided in Esterel’s early
+Several versions have been issued since then, most recently
+                                                                      days, were instrumental in identifying new issues for fur-
+Sildex-V6. Sildex supports hierarchical dataflow diagrams
+                                                                      ther research, to which Dassault engineers often brought their
+and state diagrams within an integrated graphical user
+                                                                      own preliminary solutions. Here are three stories that illus-
+interface, and allows Simulink and Stateflow discrete-time
+                                                                      trate the pioneering role of this company on Esterel [35].
+models from Matlab to be imported. Globally asynchronous
+                                                                         Some of the Dassault examples did exhibit legitimate com-
+locally synchronous (GALS) modeling is supported (see
+                                                                      binational loops when parts were assembled. Compiling the
+Section V-B for details). Model checking is a built-in
+                                                                      full program therefore required constructive causality anal-
+service. The RTBuilder add-on package is dedicated to
+                                                                      ysis. This was strong motivation for tackling the causality
+real-time and timeliness assessments. TNI recently merged
+                                                                      issue seriously from the start; it was not a purely theoretical
+with Valiosys, a startup operating in the area of validation
+techniques, and Arexys, a startup developing tools for                question easily sidestepped.
+system-on-chip design. Together, they will offer tools for               Engineers found a strong need for modular or separate
+embedded system design.                                               compilation of submodules, again for simply practical rea-
+                                                                      sons. Indeed, some of the optimization techniques for re-
+B. The Cooperation with Airbus and Schneider Electric                 ducing program size would not converge on global designs
+                                                                      because they were simply too big. Some partial solutions
+   Lustre’s users pressed for its commercialization. In
+                                                                      have been found [36], but a unified treatment remains a re-
+France in the 1980s, two big industrial projects including
+                                                                      search topic.
+safety-critical software were launched independently: the
+                                                                         Object-oriented extensions were found to be desirable for
+N4 series of nuclear power plants and the Airbus A320
+                                                                      “modeling in the large” and software reuse. A proposal for an
+(the first commercial fly-by-wire aircraft). Consequently,
+                                                                      Esterel/UML coupling was drafted by Dassault [37], which
+two companies, Aerospatiale (now Airbus Industries) and
+                                                                      has since been adopted by and extended in the commercial
+Merlin-Gerin (now Schneider Electric) were faced with
+                                                                      Esterel tools.
+the challenge of designing highly safety-critical software,
+and unsuccessfully looked for suitable existing tools. Both
+decided to build their own tools: SAO at Aerospatiale and             D. The Cooperation with Snecma
+SAGA at Schneider Electric. Both of these proprietary tools              During the 1980s, Signal was developed with the contin-
+were based on synchronous dataflow formalisms. SAGA                   uing support of CNET.8 This origin explains the name. The
+used Lustre because of an ongoing cooperation between                 original aim of Signal was to serve as a development lan-
+Schneider Electric and the Lustre research group. After               guage for signal processing applications running on digital
+some years of successfully using these tools, both companies          signal processors (DSPs). This led to its dataflow and graph-
+were faced with the problem of maintaining and improving              ical style and its handling of arrays and sliding windows,
+them, and admitted that it was not their job. Eventually, the         features common to signal processing algorithms. Signal be-
+software company Verilog undertook the development of a               came a joint trademark of CNET and INRIA in 1988.
+commercial version of SAGA that would also subsume the                   Signal was licensed to TNI in the early nineties, and the
+capabilities of SAO. This is the Scade environment, and it            cooperation between Snecma and TNI started soon there-
+currently offers an editor that manipulates both graphical            after. Snecma was searching for modeling tools and methods
+and textual descriptions; two code generators, one of which           for embedded systems that closely mixed dataflow and au-
+is accepted by certification authorities for qualified software       tomaton styles with a formally sound basis. Aircraft engine
+production; a simulator; and an interface to verification             control was the target application. As an early adopter of
+tools such as Prover plug-in.7 The year 2001 brought further          Sildex, Snecma largely contributed to the philosophy and
+convergence: Esterel Technologies purchased the Scade                 style of the toolset and associated method.
+business unit.
+   Scade has been used in many industrial projects, including         E. The Cooperation with Texas Instruments
+the integrated nuclear protection system of the new French nu-          Engineers at Texas Intruments design large DSP chips tar-
+clear plants (Schneider Electric), part of the flight control soft-   geted at wireless communication systems. The circuitry is
+ware of the AirbusA340–600,and the re-engineered track con-           typically synthesized from a specification written in VHDL,
+trol system of the Hong Kong subway (CS Transport).                   and the validation process consists of confronting the VHDL
+  5http://www.esterel-technologies.com/
+                                                                         8Centre National d’Etudes des Télécommunications, the former national
+  6http://www.tni-valiosys.com
+                                                                      laboratory for research in telecommunications, now part of France Telecom
+  7http://www.prover.com                                              (FTR&D).
+
+
+BENVENISTE et al.: THE SYNCHRONOUS LANGUAGES 12 YEARS LATER                                                                                 71
+with a reference model written in C. Currently, validation is      are convenient for most applications and can be easily com-
+performed by simulating test sequences on both models and          piled into small, efficient sequential code [40]. With these
+verifying their behavior is identical. The quality of the test     iterators, arrays can be compiled into arrays, operations on
+suite therefore determines the quality of the validation.          arrays can be compiled into loops, and many implicit inter-
+   Esterel was introduced in the design flow as part of a col-     mediate arrays can be replaced with scalar variables (“ac-
+laboration with Texas Instruments’ Wireless Terminals Busi-        cumulators”) in the generated code. For example, consider
+ness Center (Villeneuve-Loubet, France) [38]. Parts of the         Fig. 5, a very simple sequential adder that obeys a classical
+C specification were rewritten in Esterel, mostly at specific      iterator structure, where is a standard full adder that sums
+safety-critical locations. The language provided formal se-        two input bits and a carry and produces a sum and carry out.
+mantics and an FSM interpretation so that tests could be auto-     If we expand this structure, all the array elements      ,    ,
+matically synthesized with the goal of attaining full coverage     and      become separate variables in the code along with all
+of the control state space. An early result from these exper-      the carries     , which are described as an auxiliary array in
+iments showed that the usual test suites based on functional       the source program. Using the iterator “map-red” (map fol-
+coverage exercised only about 30% of the full state space          lowed by reduction) to describe the structure, the need for
+of these components. With the help of dedicated algorithms         the auxiliary array vanishes and the generated code becomes
+on BDD structures, full state coverage was achieved for the        a loop
+specifications considered, and further work was conducted
+on transition coverage, i.e., making sure the test suite exer-
+cised all program behaviors. Of course, the coverage checks
+apply only to the components represented in Esterel, which
+are only a small part of a much larger C specification.
+   The work conducted in this collaboration proved highly
+beneficial, since such simulation-based validation seems to
+be prevalent in industry. With luck, the methodology estab-
+lished here can easily be applied elsewhere. Automatic test        where       and     represent code for computing and in .
+suite generation with guaranteed state/transition coverage is         The Scade tool implements these techniques, and similar
+a current marketing lead for Esterel.                              technology is provided in the Sildex tool. One typical oper-
+                                                                   ator has the form        , where is an array of integers and
+III. SOME NEW TECHNOLOGY                                              is an array of any type. This is treated as a composition of
+                                                                   maps where represents a (possibly multidimensional) iter-
+   Modeling and code generation are often required in the de-      ation over the elements of . Extensions of this basic mech-
+sign flow of embedded systems. In addition, verification and       anism are provided.
+test generation are of increasing importance due to the sky-
+rocketing complexity of embedded systems. In this section,         B. New Techniques for Compiling Esterel
+we describe synchronous-language-related efforts in these
+                                                                      The first Esterel compilers were based on the literal
+areas.
+                                                                   interpretation of its semantics written in Plotkin’s structural
+                                                                   operational style [41]. The V1 and V2 compilers [42] built
+A. Handling Arrays                                                 automata for Esterel programs using Brzozowski’s algo-
+   In a dataflow language, arrays are much more than a data        rithm for taking derivatives of regular expressions [43]. Later
+structure; they are a very powerful way of structuring pro-        work by Gonthier [44] and others produced the V3 compiler
+grams and defining parameterized regular networks. For ex-         [45], which drastically accelerated the automata-building
+ample, it is often useful to apply the same operator to all ele-   process by simulating the elegant intermediate code (aka
+ments of an array (the “map” operation). Avoiding run-time         IC) format—a concurrent control-flow graph hanging from
+array-index-out-of-bounds errors is another issue in the con-      a reconstruction tree representing the hierarchical nesting of
+text of synchronous languages. Consequently, only restricted       preemption statements. The automata techniques of the first
+primitives must be provided to manipulate arrays.                  three compilers work well for small programs, and produces
+   Arrays were first introduced in Lustre [39] for describing      very fast code, but they do not scale well to industrial-sized
+circuits (arrays are virtually mandatory when manipulating         examples because of the state explosion problem. Some
+bits). The Lustre-V4 compiles arrays by expansion: in both         authors have tried to improve the quality of automata code
+the circuit and the generated code, an array is expanded into      by merging common elements to reduce its size [46] or
+one variable per element. This is suitable for hardware, but       performing other optimizations [47]. Nevertheless, none of
+can be very inefficient in software. Because instantaneous de-     these techniques are able to compile concurrent programs
+pendencies among array elements are allowed, compiling this        longer than about 1000 lines.
+mechanism into code with arrays and loops is problematic.             The successors to the automata compilers are based on
+   The Lustre-V4 experience showed that arrays are manipu-         translating Esterel into digital logic [48]. This translation is
+lated in a few common ways in most applications, suggesting        natural because of Esterel’s synchronous, finite state seman-
+the existence of a small set of “iterators.” These iterators,      tics. In particular, unlike automata, it is nearly one-to-one
+which are well known in the functional language community,         (each source statement becomes a few logic gates), so it
+
+72                                                                             PROCEEDINGS OF THE IEEE, VOL. 91, NO. 1, JANUARY 2003
+                                                                     The compiler of Edwards [52] uses a concurrent con-
+                                                                  trol-flow graph with explicit data dependencies as its
+                                                                  intermediate representation. In addition to traditional as-
+                                                                  signment and decision nodes, the graph includes fork and
+                                                                  join nodes that start and collect parallel threads of execution.
+Fig. 5 Simple sequential adder obeying a classical iterator       Data dependencies are used to establish the relative execu-
+structure.
+                                                                  tion order of statements in concurrently running threads.
+                                                                  These are computed by adding an arc from each emission of
+scales very well to large programs. Although the executables      a signal to each present statement that tests it.
+generated by these compilers can be much smaller than                An executable C program is generated by stepping through
+those from the automata compilers, there is still much room       the control-flow graph in scheduled order and tracking which
+for improvement. For example, there are techniques for            threads are currently running. Fork and join nodes define
+reducing the number of latches in the generated circuit and       thread boundaries in the intermediate representation. Nor-
+improving both the size and speed of the generated code           mally, the code for each node is simply appended to the pro-
+[49]. Executables generated by these compilers simply             gram being generated, but when the node is in a different
+simulate the netlist after topologically sorting its gates.       thread, the compiler inserts code that simulates a context
+   The V4 compiler, the earliest based on the digital logic       switch with a statement that writes a constant into a vari-
+approach, met with resistance from users because it consid-       able that holds the program counter for the thread being sus-
+ered incorrect many programs that compiled under the V3           pended followed by a multiway branch that restores the pro-
+compiler. The problem stemmed from the V4 compiler in-            gram counter of the thread being resumed.
+sisting that the generated netlist be acyclic, effectively re-       This approach produces fast executables (consistently
+quiring control and data dependencies to be consistent in         about half the speed of automata code and as many as a
+every possible state, even those which the program cannot         hundred times faster than the netlist-based compilers) for
+possibly enter. The V3 compiler, by contrast, considers con-      large programs, but is restricted to compiling the same
+trol and data dependencies on a state-by-state basis, allowing    statically acyclic class of programs as the V4 compiler.
+them to vary, and considers only states that the program ap-      Because the approach relies heavily on the assumption the
+pears to be able to reach.                                        existence of a static schedule, it is not clear how it can be
+   The solution to the problem of the overly restrictive          extended to compile the full class of constructive programs
+acyclic constraint came from recasting Esterel’s semantics        accepted by the V5 compilers.
+in a constructive framework. Initial inspiration arose from          Another related compilation technique due to Weil et al.
+Malik’s work on cyclic combinational circuits [50]. Malik         [53] compiles Esterel programs using a technique resem-
+considers these circuits correct if three-valued simulation       bling that used by compiled-code discrete-event simulators.
+produces a two-valued result in every reachable state of          French et al. [54] describe the basic technique: the program is
+the circuit. In Esterel, this translates into allowing a cyclic   divided into short segments broken at communication bound-
+dependency when it is impossible for the program to enter         aries, and each segment becomes a separate C function in-
+a state where all the statements in the cycle can execute in      voked by a centralized scheduler. Weil et al.’s SAXO-RT
+a single reaction. These semantics turn out to be a strict        compiler works on a similar principle. It represents an Esterel
+superset of the V3 compiler’s.                                    program as an event graph: each node is a small sequence of
+   Checking whether a program is constructive—that no             instructions, and the arcs between them indicate activation in
+static cycle is ever activated—is costly. It appears to require   the current reaction or the next. The compiler schedules the
+knowledge of the program’s reachable states, and the imple-       nodes in this graph according to control and data dependen-
+mentation of the V5 compiler relies on symbolic state space       cies and generates a scheduler that dispatches them in that
+traversal, as described by Shiple et al. [51]. Slow generated     order. Instead of a traditional event queue, it uses a pair of
+code is the main drawback of the logic network-based com-         bit arrays, one representing the events to run in the current
+pilers, primarly because logic networks are a poor match to       reaction, the other representing those that will run in the next.
+imperative languages such as C or processor assembly code.        The scheduler steps through these arrays in order, executing
+The program generated by these compilers wastes time              each pending event, which may add events to either array.
+evaluating idle portions of the program, since it is resigned        Because the SAXO-RT compiler uses a fixed schedule,
+to evaluating each gate in the network in every clock cycle.      like Edwards’ approach and the V4 compiler it is limited to
+This inefficiency can produce code 100 times slower than          compiling statically acyclic programs and therefore does not
+that from an automata-based compiler [52].                        implement Esterel’s full constructive semantics. However, a
+   Two recently developed techniques for compiling Es-            more flexible, dynamic scheduler might allow the SAXO-RT
+terel attempt to combine the capacity of the netlist-based        compiler to handle all constructively valid Esterel programs.
+compilers with the efficiency of code generated by the               An advantage of these two latter approaches, which only
+automata-based compilers. Both represent an Esterel pro-          the SAXO-RT compiler has exploited [55], is the ability to
+gram as a graph of basic blocks related by control and data       impose additional constraints on the order in which state-
+dependencies. A scheduling step then orders these blocks          ments execute in each cycle, allowing some control over the
+and code is generated from the resulting scheduled graph.         order in which inputs may arrive and outputs produced within
+
+BENVENISTE et al.: THE SYNCHRONOUS LANGUAGES 12 YEARS LATER                                                                      73
+a cycle. Although this view goes beyond the idealized, zero-          Adding observers has other applications, such as auto-
+delay model of the language, it is useful from a modeling or       matic testing [65], [66]. Here, the property observer is used
+implementation standpoint where system timing does play a          as an oracle that decides whether a test passes. Even more in-
+role.                                                              teresting is the use of an assumption observer, which may be
+                                                                   used to automatically generate realistic test sequences that
+C. Observers for Verification and Testing                          satisfy some assumptions. This is often critical for the pro-
+                                                                   grams we consider, since they often control their environ-
+   Synchronous observers [56], [57] are a way of specifying        ments, at least in part. Consequently, one cannot generate in-
+properties of programs, or, more generally, to describe non-       teresting test sequences or check that the control is correct
+deterministic behaviors. A well-known technique [58] for           without assuming that the environment obeys the program’s
+verifying programs consists of specifying the desired prop-        commands.
+erty by means of a language acceptor (generally a Büchi au-
+tomaton) describing the unwanted traces of the program and
+                                                                   IV. MAJOR LESSONS
+showing that the synchronous product of this automaton with
+the program has no behaviors, meaning that no trace of the           Now that time has passed, research has produced results,
+program is accepted by the automaton.                              and usage has provided feedback, some lessons can be
+   We adopt a similar approach, restricting ourselves to           drawn. We summarize them in this section.
+safety properties for the following reasons. First, for the
+applications we address, almost all the critical properties        A. The Strength of the Mathematical Model
+are safety properties: nobody cares that a train eventually           The main lesson from the last decade has been that the
+stops, it must stop before some time or distance to avoid          fundamental model [time as a sequence of discrete instants
+an obstacle. Second, safety properties are easier to specify,      (3) and parallel composition as a conjunction of behaviors
+since a simple finite automaton is sufficient (no need for         (4)] has remained valid and was never questioned. We believe
+Büchi acceptance criterion). Finally, safety properties are        this will continue, but it is interesting to see how the model
+generally easier to verify. In particular, they are preserved by   resisted gradual shifts in requirements.
+abstraction: if an abstraction of a program is safe, it follows       In the 1980s, the major requirement was to have a clean
+that the concrete program is, too.                                 abstract notion of time in which “delay 1; delay 2” exactly
+   Verification by observers is natural for synchronous lan-       equals “delay 3” (due to G. Berry), something not guaran-
+guages because the synchronous product used to compute             teed by real-time languages (e.g., Ada) or operating systems
+trace intersection is precisely the parallel composition pro-      at that time. Simiarly, deterministic parallel composition
+vided by the languages. This means safety properies can be         was considered essential. The concept of reaction (3) an-
+specified with a special program called an observer that ob-       swered the first requirement and parallel composition as a
+serves the variables or signals of interest and at each step       conjunction (4) answered the second. These design choices
+decides if the property is fulfilled up to this step, emitting a   allowed the development of a first generation of compilers
+signal that indicates whether it was. A program satisfies the      and code generators. Conveniently, unlike the then-standard
+property if and only if the observer never complains during        asynchronous interleaving approach to concurrency, this
+any execution. This technique for specifying properties has        definition of parallel composition (4) greatly reduces the
+several advantages.                                                state-explosion problem and made program verification
+   1) The property can be wrtitten in the same language than       feasible.
+       the program. It is surely an argument to convince users        Compiling functional concurrency into embedded code
+       to write formal specifications: they do not need to learn   running under the simple schemes of Fig. 1 allowed crit-
+       another formalism.                                          ical applications to be deployed without the need for any
+   2) The observer can be executed; so testing it is a way         operating system scheduler. This was particularly attractive
+       to get convinced that it correctly expresses the user’s     to certification authorities, since it greatly reduced system
+       intention. It can also be run during the actual execution   complexity. For them, standard operating systems facilities
+       of the program, to perform autotest.                        such as interrupts were already dangerously unpredictable.
+   Several verification tools use this technique [59], [18],       The desire for simplicity in safety-critical real-time systems
+[60]–[62]: in general, such a tool takes a program, an             appears to be universal [67], so the synchronous approach
+observer of the desired property, and an observer of the           seems to be an excellent match for these systems.
+assumptions on the environment under which the property               In the late 1980s, it appeared that both imperative and
+is intended to hold. Then, it explores the set of reachable        dataflow styles were useful and that mixing them was
+states of the synchronous product of these three compo-            desirable. The common, clean underlying mathematics
+nents, checking that if the property observer complains in a       allowed multiple synchronous formalisms to be mixed
+reachable state then another state was reached before where        without compromising rigor or mathematical soundness.
+the assumption observer complained. In other words, it is          For example, the imperative Esterel language was compiled
+not possible to violate the property without first violating the   into a logic-netlist-based intermediate representation that
+assumption. Such an “assume-garantee” approach allows              enabled existing logic optimization technology to be used
+also compositional verification [63], [64].                        to optimize Esterel programs.
+
+74                                                                             PROCEEDINGS OF THE IEEE, VOL. 91, NO. 1, JANUARY 2003
+   In the early 1990s, research on program verification and           Properly handling arrays within the compilation process
+synthesis lead to the need for expressing specifications           has been a difficult challenge, and no definitive solution ex-
+in the form of invariants. Unlike programs, invariants are         ists yet.
+generally not deterministic, but fortunately nondeterminism           Compilation usually requires substantially transforming
+fits smoothly into the synchronous framework. Signal               the program, usually making it much harder to trace,
+has considered nondeterministic systems from the very              especially in the presence of optimization. Unfortunately,
+beginning but has supplied it in a disciplined forms. Unlike       designers of safety-critical systems often insist on trace-
+other formalisms in which parallel composition is nonde-           ability because of certification constraints. Some effort has
+terministic, nondeterminism in Signal is due exclusively to        been made to offer different tradeoffs between efficiency and
+a fixpoint equation having multiple solutions, a property          traceability. Separate compilation is one possible answer,
+that can be formally checked whenever needed. Similarly,           and direct solutions are also available. This has been an
+assertions were added to Lustre to impose constraints on the       important focus for the Scade/ Lustre compiler, which is
+environment for use in proofs.                                     DO178B certified.
+   Defining the behavior in a reaction as a fixpoint equa-            Overall, the developed compilation techniques can be re-
+tion resulted in subtle causality problems, mainly for Es-         garded as a deep and solid body of technologies.
+terel and Signal (Lustre solves this trivially by forbidding
+delay-free loops). For years this was seen as a drawback
+                                                                   V. FUTURE CHALLENGES
+of synchronous languages. The hunt for causality analysis
+in Esterel was like a Mary Higgins Clark novel: each time             Rather than a complete methodology, synchronous
+the right solution was reported found, a flaw in it was re-        programming is more a step in the overall system develop-
+ported soon thereafter. However, G. Berry’s constructive se-       ment process, which may include assembling components,
+mantics does appear to be the solution and has stood unchal-       defining architecture, and deploying the result. A frequently
+lenged for more than five years. A similar struggle occured        leveled complaint about the synchronous model is that not
+for Signal behind the scenes, but this mathematical difficulty     all execution architectures comply with it, yet the basic
+turned out to be a definite advantage. In 1995, dependency         paradigm of synchrony demands global specifications.
+was added as an first-class operator in both Signal and the        Exploring the frontiers of synchrony and beyond is therefore
+DC and DC+ common formats for synchronous languages.               the next challenge. In this section, we discuss three topics
+Besides encoding causality constraints, this allowed sched-        that toe this boundary: architecture modeling, deployment
+uling constraints to be specified explicitly and has proven to     on asynchronous architectures, and building systems from
+be an interesting alternative to the use of the imperative “;”.    components.
+   In the late nineties, the focus extended beyond simple pro-
+gramming to the design of systems. This calls for models           A. Architecture Modeling
+of components and interfaces with associated behavioral se-
+mantics. Although this is still research under progress, initial      As seen before, synchronous languages are excellent tools
+results indicate the synchronous model will continue to do         for the functional specification of embedded systems. As dis-
+the job.                                                           cussed in more detail in Section V-B, embedded applications
+   Everything has its limits, including the model of syn-          are frequently deployed on architectures that do not comply
+chrony. But its clean mathematics has allowed the study of         with the execution model of synchrony examplified in Fig. 1.
+synchrony intertwined with other models, e.g., asynchrony.         Typical instances are found in process industries, automo-
+                                                                   biles, or aircraft, in which the control system is often dis-
+                                                                   tributed over a communication infrastructure consisting of
+B. Compilation Has Been Surprisingly Difficult but Was             buses or serial lines. Fig. 6 shows a situation of interest. In
+Worth the Effort                                                   this figure, a distributed architecture for an embedded system
+                                                                   is shown. It consist of three computers communicating by
+   Of the three languages, Esterel has been the most chal-         means of serial lines and a bus. The computer on the left
+lenging to compile because its semantics include both control      processes data from some sensor, the computer on the right
+and data dependencies. We described the various compilation        computes controls for some actuator, and the central com-
+technologies in Section III-B, and observed that although          puter supervises the system. There are typically two sources
+many techniques are known, none is considered wholly sat-          of deviation from the synchronous execution model in this
+isfactory.                                                         architecture.
+   The principle of Signal compilation has not changed since           1) The bus and the serial lines may not comply with the
+1988; it consists of solving the abstraction of the program de-            synchronous model, unless they have been carefully
+scribed by the clock and causality calculus shown in Table 3.              designed with this objective in mind. The family of
+However, it was not until 1994 that it was proven that the                 Time-Triggered Architectures (TTAs) is such a syn-
+internal format of the compiler was a canonical form for the               chrony-compliant architecture [70]–[72]. But most are
+corresponding program [68], [69], therefore guaranteeing the               not, and still are used in embedded sytems.
+uniqueness of this format and establishing the compilation             2) The A/D and D/A converters and more generally the
+strategy on a firm basis.                                                  interfaces with the analog world of sensors and actu-
+
+BENVENISTE et al.: THE SYNCHRONOUS LANGUAGES 12 YEARS LATER                                                                     75
+                                                                     Now, what if the assumption that the three processors
+                                                                 run infinitely fast cannot be accepted? All compilers of
+                                                                 synchronous languages compute schedulings that comply
+                                                                 with the causality constraints imposed by the specification
+                                                                 (see the related discussions in Section I-C). This way, each
+                                                                 reaction decomposes into atomic actions that are partially
+                                                                 ordered; call a thread any maximal totally ordered sequence
+Fig. 6 Synchronous computers communicating through serial
+                                                                 of such atomic actions. Threads that are too long for being
+lines and a bus.                                                 considered instantaneous with respect to the time discretiza-
+                                                                 tion step, are broken into successive microthreads executed
+       ators, by definition, lie beyond the scope of the syn-    in successive discretization steps. The original synchronous
+       chronous model.                                           semantics of each          is preserved if we make sure that
+                                                                 microthreads from different reactions do not overlap. We
+   While some architectures avoid difficulty 1), difficulty 2)
+                                                                 just performed synchronous time refinement.
+cannot be avoided. Whence the following:
+                                                                     The above technique has been experimented in the SafeAir
+   Problem 1 (Architecture Modeling)—How to Assist the
+                                                                 project using the Signal language, and in the Crisys project
+Designer in Understanding How Her/His Synchronous Spec-
+                                                                 using the Lustre language [73], [74]. It is now available as a
+ification Behaves, When Faced with Difficulties 1) and/or
+                                                                 service for architecture modeling with Sildex-V6.9
+2)?: Assume that the considered synchronous specification
+                                                                     So much for problem 1. However, the alert reader must
+decomposes as                        and the three components
+                                                                 have noticed in passing that the breaking of threads into mi-
+are mapped, from left to right, onto the three processors
+                                                                 crothreads is generally subtle, and therefore calls for assis-
+shown in Fig. 6. Assume, for the moment, that each        can
+                                                                 tance. To this end, we consider the next problem:
+run “infinitely fast” on its processor. Then the difficulties
+                                                                     Problem 2 (Architecture Profiling)—How to Profile a
+are concentrated on the communications between these pro-
+                                                                 Scheduled Architecture?: Look closely at the discussions
+cessors: they cannot be considered synchronous. Now, the
+                                                                 on causality and scheduling in Section I-C, and particularly
+possible behaviors of each communication element (sensor,
+                                                                 in Section I-C3. Reactions decompose into atomic actions
+actuator, serial line, bus) can be modeled by resourcing to
+                                                                 that are partially ordered by the causality analysis of the
+the continuous real-time of analog systems. Discrete time
+                                                                 program. Additional scheduling constraints can be enforced
+approximations of these models can be considered.
+                                                                 by the designer, provided they do not contradict the causality
+   Take the example of a serial line consisting of a first-in,
+                                                                 constraints. This we call the scheduled program; note that
+first-out (FIFO) queue of length 1. Its continuous time model
+                                                                 it is only partially ordered, not totally. Scheduled programs
+says
+                                                                 can be, for instance, specified in Signal by using the state-
+                                                                 ment                      introduced in Table 3—in doing so,
+                                                                 the latter statement is used for encoding both the causality
+                                                                 constraints and the additional scheduling constraints set by
+                                                                 the designer.
+                                                                     Now, assume that                  holds in the current reac-
+where                       means that the FIFO has been         tion of the considered scheduled program, i.e.,          are the
+empty for some time interval until now. Now, the cor-            closest predecessors of in the scheduled program. Denote
+responding discrete time approximation reads exactly             by      the earliest date of availability of in the current re-
+the same. But the preceding model is just an invariant           action. We have
+synchronous system, performing a reaction at each dis-
+                                                                                                                               (6)
+cretization step—it does not, however, behave functionally.
+As explained in Section I-C3, this invariant can be specified    where       is the additional duration of the operator needed
+in Signal. It can also be specified using the mechanism of       (if any) to produce from and . Basically, the trick used
+Lustre assertions which are statements of the form assert        consists in replacing the scheduled program
+  , where is a Boolean flow—the meaning is that is
+asserted to be always true.
+   This trick can then be applied to (approximately) model all
+communication elements. The deployment of specification
+                                                                 by (6). If we regard (6) as a Signal program, the resulting
+on the architecture of Fig. 6 is then modeled as , where
+                                                                 mapping is a homomorphism of the set of Signal programs
+                                                                 into itself. Performing this systematically, from a scheduled
+                                                                 program, yields an associated profiling program, which
+                                                                 models the timing behavior of the original scheduled
+                                                                 program. This solves problem 2. This technique has been
+The resulting program can be confronted to formal verifica-
+                                                                 implemented in Signal [75].
+tions. By turning nondeterminism into additional variables,
+it can also be simulated.                                          9http://www.tni-valiosys.com
+
+
+
+76                                                                            PROCEEDINGS OF THE IEEE, VOL. 91, NO. 1, JANUARY 2003
+  A related technique has been developed at Verimag and          Table 4
+FTR&D Grenoble in the framework of the TAXYS project             From Lustre Statements (Left) to Dataflow Actors (Right).
+[76], for profiling Esterel designs.
+
+B. Beyond Synchrony
+   The execution schemes of Fig. 1 are relevant for embedded
+systems, but they do not encompass all needs. While the syn-
+chronous model is still pervasive in synchronous hardware,
+GALS architectures are now considered for hardware built
+from components, or for hardware/software hybrid architec-
+tures such as encountered in system-on-a-chip designs [77].
+Similarly, embedded control architectures, e.g., in automo-
+biles or aircraft, are distributed ones. Although some recent    black patch indicates a true value for the token, while a white
+design choices favor so-called TTAs [70] complying with our      patch indicates a false. When the Boolean guard has a true
+model of synchrony, many approaches still rely on a (par-        token, the token passes the “gate,” whereas it is lost when
+tially) asynchronous medium of communication.                    the Boolean guard holds a false token. This performs data
+   It turns out that the model (3) and (4) of synchrony was      dependent downsampling. Note that, unlike in the when op-
+clean enough to allow a formal study of its relationships with   erator of Signal (Table 2), both inputs and must have the
+some classes of asynchronous models. This allowed the de-        same clock in the Lustre            statement.
+velopment of methods for deploying synchronous designs on           The firing of an actor is interpreted as the corresponding
+asynchronous architectures. It also allowed the study of how     Lustre statement performing a reaction. It has been proved
+robust the deployment of a synchronous program can be on         [82] that a structural translation of any clock consistent10
+certain classes of asynchronous distributed real-time archi-     Lustre program using this table yields a dataflow network.
+tectures.                                                        Furthermore, in this network a single-token buffer execution
+   Synchronous programs can be deployed on GALS archi-           is possible. Therefore, any Lustre program possesses a fully
+tectures satisfying the following assumption:                    asynchronous interpretation as well. Based on a similar re-
+   Assumption 1: The architecture obeys the model of a net-      mark, Lustre programs were deployed on a distributed archi-
+work of synchronous modules interconnected by point-to-          tecture by means of the OC automaton-format [83]. Since
+point wires, one per each communicated signal; each indi-        then, it appeared that this deployment technique closely re-
+vidual wire is lossless and preserves the ordering of mes-       lates to the old-fashioned Gilles Kahn’s dataflow networks
+sages, but the different wires are not mutually synchronized.    [84].
+   An important body of theory and techniques have been de-         This was easy, since Lustre is a functional language, i.e,
+veloped to support the deployment of synchronous programs        a language in which each correct program behaves function-
+onto such GALS architectures [21], [78], [79]. We shall give     ally. The case of Signal is different, as can be expected from
+a flavor of this by explaining how Lustre and Signal programs    the fact that Signal regards reactions as relations, not func-
+can be mapped to an asynchronous network of dataflow ac-         tions.
+tors in the sense of Ptolemy [80], [81], an instance of an ar-      Referring to Table 2, a first attempt of translation of the de-
+chitecture satisfying assumption 1. In this model, each in-      fault is depicted by the top portion of Table 5. However, this
+dividual actor proceeds by successive salvos; in each salvo,     translation is incorrect, as the actor cannot tell the difference
+input tokens are consumed and output tokens are produced.        between “no token” and “late token.” This missing informa-
+Hence, each individual actor can be seen as a synchronous        tion is provided in the correct translation shown in the bottom
+machine. Then, tokens travel along the network wires asyn-       portion of Table 5. The main point here is that additional sig-
+chronously, in a way compliant with assumption 1.                naling is needed in the form of the Boolean guards            and
+                                                                     indicating the presence (value true) and absence (value
+   Table 4 shows the translation for Lustre. The aim is that
+                                                                 false) of and . These guards are not part of the original
+each Lustre statement would be replaced by its associated
+                                                                 Signal statement. This augmentation can be systematically
+dataflow actor; thus, a Lustre program would result in a token
+                                                                 performed for each Signal primitive statement. This transla-
+based dataflow network. The right side of Table 4 reads as
+                                                                 tion requires introducing additional signaling and operators.
+follows: the diagrams on the left show the enabling condi-
+                                                                 This overhead is the price to pay for the multiclock nature of
+tion of the dataflow actor; the corresponding diagrams on
+                                                                 Signal: the ambient reaction is not visible in Signal; it must
+the right depict the result of the firing. When several lines
+                                                                 be made explicit prior to the translation into dataflow actors.
+are shown for the same statement, they correspond to dif-
+                                                                    Clearly, a naive structural mapping would result in an un-
+ferent cases, depending on the enabling condition. The first
+                                                                 acceptable overhead and is not applicable. Instead, by per-
+two statements translate exactly into the actors shown in the
+                                                                 forming a powerful symbolic analysis of the clock set of this
+right column. Each actor consumes one token on each input
+                                                                 program, one can transform it into a Lustre-like program by
+and produces one token on its outputs. The delay operator
+pre is modeled by the presence of an initial token inside the      10As said at the end of Section I-C1, Lustre clocks can be used as a type
+actor. For the when statement, in the Boolean guard the          system, and corresponding type consistency can be checked.
+
+
+BENVENISTE et al.: THE SYNCHRONOUS LANGUAGES 12 YEARS LATER                                                                              77
+Table 5                                                          the added architectural features do not behave like ideal
+The Signal Default Statement and Its Associated Dataflow         synchronous communication mechanisms.
+Actors: A First and Incorrect Attempt (top), and the
+Correct Version (bottom).                                           But this is a constant situation: in many real-time systems,
+                                                                 real devices do not behave like ideal synchronous devices,
+                                                                 and some care has to be taken when extrapolating design and
+                                                                 validation results from the ideal synchronous world to the
+                                                                 real real-time world.
+                                                                    This kind of problem have been investigated within the
+                                                                 Crisys Esprit project [87]. Some identified reasons for such
+                                                                 a thorough extrapolation are as follows.
+                                                                    1) Continuity. The extrapolation of analog computation
+                                                                        techniques has played an important part in the origin of
+                                                                        synchronous programming, and continuity is clearly a
+                                                                        fundamental aspect of analog computing. Therefore, it
+                                                                        is not surprising that it also plays a part in synchronous
+                                                                        programming.
+                                                                    2) Bounded variability. Continuity is important because
+                                                                        it implies some bandwidth limitation. This can be ex-
+                                                                        tended to noncontinuous cases, provided systems do
+                                                                        not exhibit unbounded variability.
+                                                                    3) Race avoidance. However, bounded variability is not
+                                                                        enough when sequential behaviors are considered,
+                                                                        because of intrinsic phenomena like “essential haz-
+                                                                        ards.” This is why good designers take great care to
+                                                                        avoid critical races in their designs, so as to preserve
+synthesizing a minimal additional signaling. Then translation           validation results. This implies using in some cases
+into dataflow actors becomes straightforward, as seen from              asynchronous programming techniques, e.g., causality
+Table 4. For a formal theory supporting this technique, see             chains.
+[21], [78], [85], [86], where the two fundamental concepts of
+endochrony (informally discussed here) and isochrony (not        D. From Programs to Components and Systems
+discussed here) were introduced. This approach can be seen
+                                                                    Building systems from components is accepted as the
+as a way to systematically synthesize the needed protocols
+                                                                 today-and-tomorrow solution for constructing and main-
+to maintain the program semantics when a distributed imple-
+mentation is performed, using an asynchronous communica-         taining large and complex systems. This also holds for
+tion architecture. It is implemented in the Signal Inria com-    embedded systems, with the additional difficulty that com-
+piler.11                                                         ponents can be hybrid hardware/software made. Object
+   The method applies to any asynchronous communication          oriented technologies have had this as their focus for many
+infrastructure satisfying assumption 1. GALS implementa-         years. Object oriented design of systems has been sup-
+tions can be derived in this way. Extensions of this method      ported by a large variety of notations and methods, and this
+can be used in combination with separate compilation to de-      profusion eventually converged to the Universal Modeling
+sign systems by assembling components within a GALS ar-          Language (UML) 12 standard [88].
+chitecture.                                                         Synchronous languages can have a significant contribu-
+                                                                 tion for the design of embedded systems from components,
+C. Real Time and Logical Time                                    by allowing the designer to master accurately the behavioral
+                                                                 aspects of her/his application. To achieve this, synchronous
+   There is a striking difference between the two preceding
+                                                                 languages must support the following.
+approaches, which both describe some aspects of desyn-
+chronization: in the GALS situation discussed in Section            1) Genericity and inheritance. Sophisticated typing
+V-B, desynchronised programs stay functionally equivalent               mechanisms have been developed to this end in
+to their original synchronised versions; thus, any design and           object-oriented languages; however, the behavioral
+validation result that has been obtained in the synchronous             aspects are less understood. Some behavioral gener-
+world remains valid in the desynchronised one. This is not              icity is offered in synchronous languages by providing
+the case in the approach of Fig. 6; here, we have shown how             adequate polymorphic primitive operators for ex-
+to faithfully mimic the architecture within the synchronous             pressing control (see Section I-C for instances of such
+framework, but it is quite clear that the program         that          operators). Behavioral inheritance in the framework
+mimics the implementation will not, in general, behave like             of synchronous languages is far less understood and
+the synchronous specification . This is due to the fact that            is still a current topic for research.
+     11http://www.irisa.fr/espresso/welcome_english.html           12http://uml.systemhouse.mci.com/
+
+
+
+78                                                                            PROCEEDINGS OF THE IEEE, VOL. 91, NO. 1, JANUARY 2003
+   2) Interfaces and abstractions. We shall show that the               it can, for instance, be implemented by
+       synchronous approach offers powerful mechanisms to
+       handle the behavioral facet of interfaces and abstrac-
+       tions.
+   3) Implementations, separate compilation, and imports.
+       Handling separate compilation and performing im-
+       ports with finely tuning the behavioral aspects is a
+       major contribution of synchronous languages, which
+       we shall develop hereafter.
+   4) Multifaceted notations, à la UML.
+   5) Dynamicity. Dynamic creation/deletion of instances is
+       an important feature of large systems. Clearly, this is          Unfortunately, the parallel composition of the two im-
+       also a dangereous feature when critical systems are            plementations     and     is blocking, since  will starvate,
+       considered.                                                    waiting for to come from component , and symmetri-
+  In this section, we concentrate on items 2), 3), and 4), and        cally for . This problem is indeed best revealed using the
+provide some hints for 5).                                            Signal writing of the parallel composition of and
+  1) What Are the Proper Notions of Abstraction, Interface,
+and Implementation for Synchronous Components?: See
+[89] and references therein for general discussions on this
+topic. We discuss these matters in the context of Signal.             which exhibits the causality circuit
+Consider the following Signal component :
+
+
+    It consists of the parallel composition of two single-clocked
+statements                and            ; be careful that no rela-      Therefore, according to [89], cannot be considered as a
+tion is specified between the clocks of the two inputs and ,          valid implementation of for subsequent reuse as a compo-
+meaning that they can independently occur at any reaction of          nent, since composing      and     does not yield a valid im-
+  . A tentative implementation of could follow the second ex-         plementation of ! This is too bad, since a standard compila-
+ecution scheme of Fig. 1; call it                                     tion of would typically yield as an executable code. The
+                                                                      following lessons can be derived from this example about ab-
+                                                                      straction and implementations of synchronous components.
+                                                                         1) Brute force separate compilation of components can
+                                                                             result in being unable to reuse components for de-
+                                                                             signing systems.
+                                                                         2) Keeping causality and scheduling constraints explicit
+                                                                             is required when performing the abstraction of a com-
+                                                                             ponent.
+   We can equivalently represent implementation            by the        What can be valid abstractions and implementations for
+following Signal program; we call it again :                          synchronous components? Consider the following compo-
+                                                                      nent :
+
+
+   The added scheduling constraint       in   expresses
+that when both and occur in the same reaction, emission               in which   is a local signal. A valid implementation of    is
+of should occur prior the reading of . Now, consider an-
+other component
+
+
+  It can be implemented as
+
+                                                                      which is obtained by simply making the causality constraints
+                                                                      explicit.   can be rewritten as
+
+
+
+  Now, the composition                    of these two compo-
+nents is the system                                                   which is more illuminating, since it shows the structuration
+                                                                      of    into two sequential threads, which must be kept con-
+                                                                      current. Therefore, a valid implementation of component
+
+BENVENISTE et al.: THE SYNCHRONOUS LANGUAGES 12 YEARS LATER                                                                      79
+does not obey any of the execution schemes of Fig. 1, but           structuring the system description. However, lifting the mul-
+rather has the form of concurrent threads supervised by a           tifaceted modeling approach to the synchronous paradigm is
+scheduler, where each thread can be safely separately com-          still under progress. Charles André et al. [90] have proposed
+piled—for the particular case of       the scheduler is trivial,    a version of the sequence diagrams, which is fully compliant
+since the two threads can freely occur at each reaction.            with the synchronous model. Benoît Caillaud et al. [91] have
+   Next, we claim that a valid abstraction of       is obtained     proposed the formalism BDL as a semantic backbone sup-
+as follows. Start from . Abstract                 into its clock    porting the different behavioral notations of UML (scenarios
+abstraction          , and similarly for other statements. This     and state diagrams), and providing a clear semantics to sys-
+yields the program                                                  tems, not just components.
+                                                                       3) Dynamic Instantiation, Some Hints: We conclude this
+                                                                    subsection by discussing this much more prospective topic:
+                                                                    can synchronous components be dynamically instantiated? A
+                                                                    truly functional version of Lustre has been proposed by Caspi
+                                                                    and Pouzet [32], which offers certain possibilities for dynamic
+and we can hide in it the local signal . The result is a valid      instantiation of nodes. The semantics either can be strictly syn-
+abstraction for ; denote it by                                      chronous or can be derived from the asynchronous Kahn net-
+                                                                    works [84]. On the other hand, the work of Benveniste et al.
+                                                                    on endo/isochrony [21], [78] opens possibilities for the dy-
+                                                                    namic instantiation of synchronous components in a GALS ar-
+                                                                    chitecture, in which the communication between components
+                                                                    is asynchronous. But the most advanced proposal for an im-
+   Of course, less wild abstractions can be performed,              plementation is the toolset Reactive Programming and the lan-
+in which not every signal is replaced by its clock—e.g.,            guage Sugar Cubes for Java14 proposed by Frédéric Boussinot.
+Boolean signals can be kept.                                        Its core consists of a set of Java classes implementing logical
+   To summarize, a theory of synchronous components                 threadsandamechanism ofglobalreactionsrelyingonaglobal
+uses causality/scheduling constraints as a fundamental tool.               control point, shared by all objects. The corresponding
+This is definitely a novel feature, compared with usual             modelissynchronous(itisevensingle-clocked).ReactivePro-
+approaches relying on trace- or bisimulation-based refine-          gramming can also be used with a more usual but less formal
+ments (see [89] and references therein). Component-based            asynchronous interpretation, and dynamic instantiation can be
+design is supported by Signal in its latest version13 by means      used in the latter case.
+of a set of services, including abstractions, imports, and
+implementations.
+                                                                    VI. CONCLUSION AND PERSPECTIVES
+   Performing separate compilation for Esterel, based on the
+constructive causality, raises similar difficulties. In fact, the      The synchronous programming approach has found its
+current algorithm-checking constructive causality computes          way in the application area of embedded systems. We have
+a more refined result asserting the necessary preconditions         described some important features of them, mentioned
+for causal correctness; this plays a role like Signal’s causality   some applications, and discussed some recent advances and
+constraints discussed before. Research is in progress to figure     future plans. One question remains about the future of this
+how this information can be best kept and exploited for sep-        paradigm: where do we go?
+arate compilation. Also, it appears that the new compilations          For some time it was expected that synchronous tech-
+techniques developed by Edwards, or Weil et al. (see Sec-           nology would operate by hiding behind dominant methods
+tion III-B), use an internal representation of programs sim-        and notations. One example is the Matlab/Simulink/State-
+ilar to the previously discussed structures developed in the        flow tool commonly used for signal processing algorithm
+context of Signal.                                                  design. Another example is UML and the general trend
+   2) Multifaceted Notations à la UML, and Related                  toward model engineering. This has happened to some
+Work: The UML community has done a very nice job of                 extent, since Scade can import discrete time Simulink
+defining a multifaceted set of views for a system and its           diagrams and Sildex can import Simulink/Stateflow discrete
+components. The different views provide information on              time diagrams. Here, the user can ignore the synchronous
+the structure of the system (class and object diagrams),            formalisms and notations and just use the synchronous
+some high-level scenarios for use, involving different              tools. A similar situation is occuring with Esterel Studio and
+objects of the system (use cases, sequence diagrams), and           Rational Rose.
+behavioral notations to specify the behavior of components             Another way to bring synchronous technology to bear in-
+(state diagrams, Statecharts). How can the advantages of            volves blending synchronous features for control into wide-
+this multifaceted approach be combined with those of the            spread languages. An example of this is the ECL language,
+synchronous approach?                                               mentioned in Section I-C4, in which features from Esterel are
+   The Esterel Studio toolset from Esterel Technologies of-         embedded into C. Synchronous analysis techniques are cur-
+fers a coupling with the class and object diagrams to help          rently limited to the Esterel-derived portion of the language,
+     13http://www.irisa.fr/espresso/welcome_english.html              14http://www-sop.inria.fr/mimosa/rp/
+
+
+
+80                                                                                PROCEEDINGS OF THE IEEE, VOL. 91, NO. 1, JANUARY 2003
+but this could be enlarged in the future by adding more static               [20] A. Benveniste, P. L. Guernic, and C. Jacquemot, “Programming with
+analysis techniques.                                                              events and relations: The SIGNAL language and its semantics,” Sci.
+                                                                                  Comput. Program., vol. 16, pp. 103–149, 1991.
+   An often-asked question is, why several languages instead                 [21] A. Benveniste, B. Caillaud, and P. L. Guernic, “Compositionality
+of just one? The common formats OC, DC, and DC+ (see                              in dataflow synchronous languages: Specification distributed code
+Section I-C4) were attempts to achieve this quietly that have                     generation,” Inform. Comput., vol. 163, pp. 125–171, 2000.
+                                                                             [22] J.-P. Paris, G. Berry, F. Mignard, P. Couronneé, P. Caspi, N. Halb-
+not panned out. Instead, more dataflow-like constructs have                       wachs, Y. Sorel, A. Benveniste, T. Gautier, P. L. Guernic, F. Dupont,
+been merged into Esterel, such as Lustre’s “pre.” Esterel                         and C. L. Maire, “Projet Synchrone : les Formats Communs des Lan-
+                                                                                  gages Synchrones,” Irisa, Rennes, France, Rep. No. 157, 1993.
+Technologies’ recent acquisition of the Lustre-derived Scade                 [23] C. André. Representation and analysis of reactive behaviors: A
+tool paves the way for more such additions.                                       synchronous approach. presented at Comput. Eng. Syst. Applicat.
+   Today, we see with some surprise that visual notations for                     (CESA). [Online]. Available: http://www-sop.inria.fr/meije/Es-
+                                                                                  terel/syncCharts/
+synchronous languages have found their way to successful                     [24] F. Maraninchi, “The Argos language: Graphical representation of
+industrial use with the support of commercial vendors. This                       automata and description of reactive systems,” presented at the IEEE
+probably reveals that building a visual formalism on the top of                   Workshop Visual Lang., Kobe, Japan, 1991.
+                                                                             [25] F. Maraninchi and Y. Rémond, “Mode-automata: About modes and
+a mathematically sound model gives actual strength to these                       states for reactive systems,” presented at the Eur. Symp. Program.
+formalisms and makes them attractive to users. The need                           (ESOP), Lisbon, Portugal, 1998.
+                                                                             [26] Y. Wang, J. P. Talpin, A. Benveniste, and P. Le Guernic. Compilation
+toward integrating these technologies in larger design flows                      and distribution of state machines using SPOT S. presented at 16th
+remains, but is achieved by means of suitable links with other                    IFIP World Comput. Congress (WCC 2000). [Online]. Available:
+tools. And this seems to be the winning trend nowadays.                           ftp://ftil.irisa.fr/local/signal/publis/articles//WCC-00.ps.gz
+                                                                             [27] J.-R. Beauvais, E. Rutten, T. Gautier, P. Le Guernic, and Y.-M. Tang,
+                                                                                  “Modeling statecharts and activitycharts as signal equations,” ACM
+REFERENCES                                                                        Trans. Softw. Eng. Methodol., vol. 10, no. 4, 2001.
+  [1] A. Benveniste and G. Berry, “Prolog to the special section on          [28] L. Lavagno and E. Sentovich, “ECL: A specification environment for
+      another look at real-time programming,” Proc. IEEE, vol. 79, pp.            system-level design,” in Proc. 36th Design Automation Conf., 1999,
+      1268–1269, Sept. 1991.                                                      pp. 511–516.
+  [2]      , “The synchronous approach to reactive real-time systems,”       [29] M. Antoniotti and A. Ferrari. (2000) Jester, A Reactive Java
+      Proc. IEEE, vol. 79, pp. 1270–1282, Sept. 1991.                             Extension Proposal by Esterel Hosting. [Online]. Available:
+  [3] F. Boussinot and R. de Simone, “The Esterel language,” Proc. IEEE,          http://www.parades.rm.crir.it/projects/jester/jester.html
+      vol. 79, pp. 1293–1304, Sept. 1991.                                    [30] A. Poigne, M. Morley, O. Maffeis, L. Holenderski, and R. Budde,
+  [4] N. Halbwachs, P. Caspi, P. Raymond, and D. Pilaud, “The syn-                “The synchronous approach to designing reactive systems,” Formal
+      chronous data flow programming language LUSTRE,” Proc. IEEE,                Methods Syst. Design, vol. 12, no. 2, pp. 163–187, 1998.
+      vol. 79, pp. 1305–1320, Sept. 1991.                                    [31] P. Caspi and M. Pouzet, “Synchronous Kahn networks,” presented
+  [5] P. Le Guernic, T. Gautier, M. Le Borgne, and C. Le Maire, “Pro-             at the Int. Conf. Functional Program., Philadelphia, PA, 1996.
+      gramming real-time applications with SIGNAL,” Proc. IEEE, vol.         [32]       , A co-iterative characterization of synchronous stream func-
+      79, pp. 1321–1336, Sept. 1991.                                              tions. presented at Proc. Workshop Coalgebraic Methods Comput.
+  [6] IEEE Standard VHDL Language Reference Manual, IEEE Press,                   Sci.. [Online]. Available: http://www.elsevier.nl/locate/entcs
+      Piscataway, NJ, 1994, pp. 1076–1993.                                   [33] K. Schneider, “A verified hardware synthesis for Esterel programs,”
+  [7] IEEE Standard Hardware Description Language Based on the Ver-               presented at the Proc. Int. IFIP Workshop Distrib. Parallel Embedded
+      ilog Hardware Description Language, IEEE Press, New York, NY,               Syst. (DIPES) , Paderborn, Germany, 2000.
+      1996, pp. 1364–1995.                                                   [34] K. Schneider and M. Wenz, “A new method for compiling schizo-
+  [8] D. Harel, “Statecharts: A visual formalism for complex systems,”            phrenic synchronous programs,” presented at the International Con-
+      Sci. Comput. Program., vol. 8, pp. 231–274, June 1987.                      ference on Compilers, Architecture, and Synthesis for Embedded
+  [9] R. David and H. Alla, Petri Nets and Grafcet: Tools for Modeling            Systems (CASES) , Atlanta, GA, 2001.
+      of Discrete Event Systems. Englewood Cliffs, NJ: Prentice-Hall,        [35] G. Berry, A. Bouali, X. Fornari, E. Ledinot, E. Nassor, and R. De
+      1992.                                                                       Simone, “Esterel: A formal method applied to avionic software de-
+ [10] R. David, “Grafcet: A powerful tool for the specification of logic          velopment,” Sci. Comput. Program., vol. 36, pp. 5–25, Jan. 2000.
+      controllers,” IEEE Trans. Contr. Syst. Tech., vol. 3, pp. 253–268,     [36] O. Hainque, L. Pautet, Y. L. Biannic, and E. Nassor, “Cronos:
+      1995.                                                                       A separate compilation toolset for modular Esterel applica-
+ [11] M. von der Beeck, “A comparison of statecharts variants,” in Lecture        tions,” in Lecture Notes in Computer Science, FM’99—Formal
+      Notes in Computer Science, Formal Techniques in Real-Time and               Methods. Heidelberg, Germany: Springer-Verlag, 1999, vol. 1709.
+      Fault-Tolerant Systems. Heidelberg, Germany: Springer-Verlag,          [37] Y. L. Biannic, E. Nassor, E. Ledinot, and S. Dissoubray. UML object
+      1994, vol. 863.                                                             specification for real-time software. presented at RTS 2000 Show.
+ [12] D. Harel and A. Naamad, “The stalemate semantics of statecharts,”           [Online]. Available: http://www.esterel-technologies.com/v2/down-
+      ACM Trans. Softw. Eng. Methodology, vol. 5, pp. 293–333, Oct.               load/download_papers.html
+      1996.                                                                  [38] L. Arditi, A. Bouali, H. Boufaied, G. Clave, M. Hadj-Chaib, L.
+ [13] P. Caspi, D. Pilaud, N. Halbwachs, and J. A. Plaice, “LUSTRE:
+                                                                                  Leblanc, and R. de Simone, “Using Esterel and formal methods to
+      A declarative language for programming synchronous systems,” in
+      ACM Symp. Principles Program. Lang. (POPL), Munich, Germany,                increase the confidence in the functional validation of a commercial
+      1987, pp. 178–188.                                                          DSP,” presented at the ERCIM Workshop Formal Methods Ind.
+ [14] G. Berry, “The foundations of Esterel,” in Proof Language and Inter-        Crit. Syst. (FMICS) , Trento, Italy, 1999.
+      action: Essays in Honor of Robin Milner. Cambridge, MA: MIT            [39] F. Rocheteau and N. Halbwachs, “POLLUX, a lustre-based hard-
+      Press, 2000.                                                                ware design environment,” presented at the Conf. Algorithms and
+ [15]      , The Constructive Semantics of Pure Esterel, 1999.                    Parallel VLSI Archi-TecturesII, Chateau de Bonas, P. Quinton and
+ [16] D. E. Thomas and P. R. Moorby, The Verilog Hardware Description             Y. Robert, Eds., Gers, France, 1991.
+      Language, 4th ed. Norwell, MA: Kluwer, 1998.                           [40] L. Morel, Efficient Compilation of Array Iterators for Lustre, 2002,
+ [17] E. M. Sentovich, K. J. Singh, L. Lavagno, C. Moon, R. Murgai, A.            to be published.
+      Sal-danha, H. Savoj, P. R. Stephan, R. K. Brayton, and A. Sangio-      [41] G. D. Plotkin, “A structural approach to operational semantics,”
+      vanni-Vincentelli, “SIS: A System for Sequential Circuit Synthesis,”        Aarhus University, Åarhus, Denmark, DAIMI FN-19, 1981.
+      University of California, Berkeley, UCB/ERL M92/41, 1992.              [42] G. Berry and L. Cosserat, “The ESTEREL synchronous program-
+ [18] A. Bouali, “Xeve: An Esterel verification environment,” in Proc.            ming language and its mathematical semantics,” in Lecture Notes
+      10th Int. Conf. Comput.-Aided Verification (CAV ’98), vol. 1427,            in Computer Science, Seminar on Concurrency, S. D. Brookes, A.
+      LNCS, Vancouver, BC, 1998.                                                  W. Roscoe, and G. Winskel, Eds. Heidelberg, Germany: Springer-
+ [19] A. Benveniste and P. L. Guemic, “Hybrid dynamical systems theory            Verlag, 1984, vol. 197, pp. 389–448.
+      and the SIGNAL language,” IEEE Trans. Automat. Contr., vol.            [43] J. A. Brzozowski, “Derivates of regular expressions,” J. Assoc.
+      AC-35, pp. 535–546, May 1990.                                               Comput. Mach., vol. 11, pp. 481–494, Oct. 1964.
+
+
+BENVENISTE et al.: THE SYNCHRONOUS LANGUAGES 12 YEARS LATER                                                                                         81
+ [44] G. Gonthier, “Sémantiques et Modéles d’Exècution des Langages           [66] P. Raymond, D. Weber, X. Nicollin, and N. Halbwachs, “Automatic
+      Rèactifs Synchrones: Application Esterel. [Semantics and Models of           testing of reactive systems,” in Proc. 19th IEEE Real-Time Syst.
+      Execution of the Synchronous Reactive Languages: Application to              Symp., Madrid, Spain, Dec. 1998, pp. 200–209.
+      Esterel],” These d’Informatique, Universite d’Orsay, Orsay, France,     [67] N. Wirth, “Embedded systems and real-time programming,” in Lec-
+      1988.                                                                        ture Notes in Computer Science, Embedded Software. Heidelberg,
+ [45] G. Berry and G. Gonthier, “The Esterel synchronous programming               Germany: Springer-Verlag, 2001, vol. 2211.
+      language: Design, semantics, implementation,” Sci. Comput. Pro-         [68] T. Amagbegnon, L. Besnard, and P. L. Guernic, “Arborescent
+      gram., vol. 19, pp. 87–152, Nov. 1992.                                       Canonical Form of Boolean Expressions,” Irisa, Rennes, France,
+ [46] M. Chiodo, P. Giusto, A. Jurecska, L. Lavagno, H. Hsieh, K. Suzuki,          Rep. No. 2290, 1994.
+      A. Sangiovanni-Vincentelli, and E. Sentovich, “Synthesis of soft-       [69] T. Amagbegnon, L. Besnard, and P. Le Guemic, “Implementation
+      ware programs for embedded control applications,” in Proc. 32nd              of the data-flow synchronous language signal,” in Proc. ACM SIG-
+      Design Autom. Conf., June 1995, pp. 587–592.                                 PLAN ’95 Conf. Program. Lang. Design and Implementation, La
+ [47] C. Castelluccia, W. Dabbous, and S. O’Malley, “Generating efficient          Jolla, CA, 1995, pp. 163–173.
+      protocol code from an abstract specification,” IEEE/ACM Trans.          [70] H. Kopetz, Real-Time Systems, Design Principles for Distributed
+      Networking, vol. 5, pp. 514–524, Aug. 1997.                                  Embedded Applications, 3rd ed. London, U.K.: Kluwer, 1997.
+ [48] G. Berry, “Esterel on hardware,” Philos. Trans. Roy. Soc. London,       [71] H. Kopetz and G. Bauer, “The time-triggered architecture,” Proc.
+      ser. A, vol. 339, pp. 87–104, 1992.                                          IEEE, vol. 91, Jan. 2003.
+ [49] H. Toma, E. Sentovich, and G. Berry, “Latch optimization in circuits    [72] T. Henzinger, B. Horowitz, and C. M. Kirsch, “Giotto: A time-trig-
+      generated from high-level descriptions,” presented at the IEEE/ACM
+                                                                                   gered language for embedded programming,” Proc. IEEE, vol. 91,
+      Int. Conf. Comput. Aided Design (ICCAD) , San Jose, CA, 1996.
+                                                                                   Jan. 2003.
+ [50] S. Malik, “Analysis of cyclic combinational circuits,” IEEE Trans.
+      Computer-Aided Design, vol. 13, pp. 950–956, July 1994.                 [73] P. Caspi, C. Mazuet, R. Salem, and D. Weber, “Formal design of dis-
+ [51] T. R. Shiple, G. Berry, and H. Touati. Constructive analysis                 tributed control systems with lustre,” in Lecture Notes in Computer
+      of cyclic circuits. presented at Eur. Design Test Conf.. [On-                Science, Computer Safety, Reliability and Security. Heidelberg,
+      line]. Available: ftp://ic.eecs.berkeley.edu/pub/Memos_Confer-               Germany: Springer-Verlag, 1999, vol. 1698.
+      ence/edtc96.SBT.ps.Z.                                                   [74] P. Caspi, C. Mazuet, and N. Reynaud-Parigot, “About the design
+ [52] S. A. Edwards, “An Esterel compiler for large control-dominated              of distributed control systems: The quasisynchronous approach,” in
+      systems,” IEEE Trans. Computer-Aided Design, vol. 21, Feb. 2002.             Lecture Notes in Computer Science, Computer Safety, Reliability
+ [53] D. Weil, V. Berlin, E. Closse, M. Poize, P. Venier, and J. Pulou,            and Security. Heidelberg, Germany: Springer-Verlag, 2001, vol.
+      “Efficient compilation of Esterel for real-time embedded systems,”           2187.
+      in Proc. Int. Conf. Compilers, Architecture, and Synthesis for Em-      [75] A. Kountouris and P. Le Guemic, “Profiling of signal programs and
+      bedded Syst. (CASES), San Jose, CA, Nov. 2000, pp. 2–8.                      its application in the timing evaluation of design implementations,”
+ [54] R. S. French, M. S. Lam, J. R. Levitt, and K. Olukotun. A gen-               in Proc. IEE Colloq. HW-SW Cosynthesis Reconfig. Syst., 1996, pp.
+      eral method for compiling event-driven simulations. presented                6/1–6/9.
+      at 32nd Design Automation Conference. [Online]. Available:              [76] V. Bertin, E. Closse, M. Poize, J. Pulou, J. Sifakis, P. Venier, D.
+      http://suif.stanford.edu/papers/rfrench95.ps                                 Weil, and S. Yovine, “Taxys = Esterel + Kronos, A tool for verifying
+ [55] V. Berlin, M. Poize, J. Pulou, and J. Sifakis. Toward validated              real-time properties of embedded systems,” Proc. 40th IEEE Conf.
+      real-time software. presented at 12th Euromicro Conf. Real-Time              Decision Contr. (CDC 2001), pp. 137–137, Dec. 2001.
+      Syst. (ECRTS). [Online]. Available: http://ecrts00.twi.tudelft.nl/      [77] G. D. Micheli, R. Ernst, and W. Wolf, Readings in Hardware/Soft-
+ [56] N. Halbwachs, F. Lagnier, and P. Raymond, “Synchronous observers             ware Co-Design. San Francisco, CA: Morgan Kaufmann, 2002.
+      and the verification of reactive systems,” presented at the 3rd Int.    [78] A. Benveniste, B. Caillaud, and P. L. Guemic, “From syn-
+      Conf. Algebraic Methodol. and Softw. Technol., AMAST’93 , M.                 chrony to asynchrony,” in Lecture Notes in Computer Science,
+      Nivat, C. Rattray, T. Rus, and G. Scollo, Eds., Twente, Netherlands,         CONCUR’99: Concurrency Theory, J. C. M. Baeten and S. Mauw,
+      June 1993.                                                                   Eds. Heidelberg, Germany: Springer-Verlag, 1999, vol. 1664, pp.
+ [57] N. Halbwachs and P. Raymond, “Validation of synchronous re-                  162–177.
+      active systems: From formal verification to automatic testing,”         [79] A. Benveniste, “Some synchronization issues when designing em-
+      in ASIAN’99, Asian Comput. Sci. Conf., Phuket, Thailand, Dec.                bedded systems from components,” in Lecture Notes in Computer
+      1999.                                                                        Science, Embedded Software, T. A. Henzinger and C. Hirsch,
+ [58] M. Y. Vardi and P. Wolper, “An automata-theoretic approach to auto-
+                                                                                   Eds. Heidelberg, Germany: Springer-Verlag, 2001, vol. 2211, pp.
+      matic program verification,” in Proc. 1st Symp. Logic Comput. Sci,
+                                                                                   32–49.
+      Cambridge, MA, 1986, pp. 332–344.
+ [59] N. Halbwachs, F. Lagnier, and C. Ratel, “Programming and veri-          [80] J. Buck, S. Ha, E. Lee, and D. Messerschmitt, “Ptolemy: A frame-
+      fying real-time systems by means of the synchronous data-flow pro-           work for simulating and prototyping heterogeneous systems,” Int. J.
+      gramming language lustre,” IEEE Trans. Software Eng., vol. 18, pp.           Comput. Simulat., vol. 4, pp. 155–182, Apr. 1994.
+      785–793, Sept. 1992.                                                    [81] J. Janneck, E. Lee, J. Liu, S. Neuendorffer, and S. Sachs, “Taming
+ [60] H. Marchand, P. Bournai, M. Le Borgne, and P. Le Guernic,                    heterogeneity with hierarchy—The Ptolemy approach,” Proc. IEEE
+      “Synthesis of discrete-event controllers based on the signal envi-           .
+      ronment,” Discrete Event Dyn. Syst.: Theory and Applicat., vol. 10,     [82] P. Caspi, “Clocks in dataflow languages,” Theor. Comput. Sci., vol.
+      pp. 325–346, Oct. 2000.                                                      94, pp. 125–140, 1992.
+ [61] H. Marchand, E. Rutten, M. Le Borgne, and M. Samaan, “Formal            [83] P. Caspi, A. Girault, and D. Pilaud, “Automatic distribution of reac-
+      verification of programs specified with signal: Application to a             tive systems for asynchronous networks of processors,” IEEE Trans.
+      power transformer station controller,” Sci. Comput. Program., vol.           Software Eng., vol. 25, pp. 416–427, May 1999.
+      41, no. 1, pp. 85–104, Sept. 2001.                                      [84] G. Kahn, “The semantics of a simple language for parallel
+ [62] B. Jeannet, “Dynamic partitioning in linear relation analysis, appli-        programming,” in Information Processing 74, J. L. Rosenfeld,
+      cation to the verification of synchronous programs,” Formal Method           Ed. Stockholm, Sweden: North-Holland, Aug. 1974, pp. 471–475.
+      Syst. Design, 2001, to be published.                                    [85] T. Gautier and P. Le Guemic. Code generation in the sacres
+ [63] M. Westhead and S. Nadjm-Tehrani, “Verification of embedded sys-             project. presented at Safety-Critical Syst. Symp., SSS’99.
+      tems using synchronous observers,” in Lecture Notes in Computer              [Online].      Available:      ftp://ftp.irisa.tr/local/signal/publis/arti-
+      Science, Formal Techniques in Real-Time and Fault-Tolerant Sys-              cles/SSS-99:format-dist.ps.gz.
+      tems. Heidelberg, Germany: Springer-Verlag, 1996, vol. 1135.            [86] A. Benveniste and P. Caspi, “Distributing Synchronous Programs
+ [64] L. Holenderski, “Compositional verification of synchronous net-              on a Loosely Synchronous, Distributed Architecture,” Irisa, Rennes,
+      works,” in Lecture Notes in Computer Science, Formal Techniques              France, Rep. No. 1289, 1999.
+      in Real-Time and Fault-Tolerant Systems. Heidelberg, Germany:           [87] P. Caspi, “Embedded control: From asynchrony to synchrony and
+      Springer-Verlag, 2000, vol. 1926.                                            back,” in Lecture Notes in Computer Science, Embedded Software,
+ [65] L. Bousquet, F. Ouabdesselam, J.-L. Richier, and N. Zuanon,                  T. Henzinger and C. Kirsch, Eds. Heidelberg, Germany: Springer-
+      “Lutess: testing environment for synchronous software,” in Tool              Verlag, 2001, vol. 2211, pp. 80–96.
+      Support for System Specification Development and Verification, Ad-      [88] J. Rumbaugh, I. Jacobson, and G. Booch, The Unified Modeling Lan-
+      vances in Computing Science. Berlin, Germany: Springer-Verlag,               guage Reference Manual, ser. Object Technologies. Boston, MA:
+      1998.                                                                        Addison-Wesley, 1999.
+
+
+82                                                                                          PROCEEDINGS OF THE IEEE, VOL. 91, NO. 1, JANUARY 2003
+ [89] L. de Alfaro and T. Henzinger, “Interface theories for component-                                     Stephen A. Edwards (Member, IEEE) received
+      based designs,” in Lecture Notes in Computer Science, Embedded                                        the B.S. degree in electrical engineering from the
+      Software, T. Henzinger and C. Kirsch, Eds. Heidelberg, Germany:                                       California Institute of Technology, Pasadena, in
+      Springer-Verlag, 2001, vol. 2211, pp. 148–165.                                                        1992, and the M.S. and Ph.D degrees in electrical
+ [90] C. André, M. Peraldi-Frati, and J. Rigault, “Scenario and property                                    engineering from the University of California,
+      checking of real-time systems using a synchronous approach,” in                                       Berkeley, in 1994 and 1997, respectively.
+      Proc. 4th IEEE Int. Symp. Object-Oriented Real-Time Distributed                                          He was previously with Synopsys, Inc.,
+      Comput., Magdeburg, Germany, July 2001, pp. 438–444.                                                  Mountain View, CA. He is currently an Assistant
+ [91] J. Talpin, A. Benveniste, B. Caillaud, C. Jard, Z. Bouziane, and                                      Professor in the Computer Science Department
+      H. Canon. Bdl, A language of distributed reactive objects. pre-                                       of Columbia University in New York. He is
+      sented at IEEE Int. Symp. Object-Oriented Real-Time Distributed                                       the author of Languages for Digital Embedded
+      Comput.. [Online]. Available: http://www.irisa.fr/sigma2/ben-               Systems (Boston: Kluwer, 2000) as well as numerous journal and con-
+      veniste/pub/CTJBJ2000.html                                                  ference papers. His research interests include embedded system design,
+                                                                                  domain-specific languages, and compilers.
+                                                                                     Dr. Edwards is a recipient of the NSF CAREER Award.
+
+
+                           Albert Benveniste (Fellow, IEEE) received the
+                           these d’etat degree in mathematics (probability                                  Nicolas Halbwachs received the these de
+                           theory) at the University of Paris 6, Paris, France,                             troisième cycle degree in abstract interpretation
+                           in 1975.                                                                         from Grenoble University, Grenoble, France, in
+                              From 1976 to 1979, he was Associate Pro-                                      1979. He received thethese d’etat degree on a
+                           fessor in Mathematics at Université de Rennes                                    formal model of real-time system behavior at
+                           I, Rennes, France. He is currently Directeur de                                  the Institut National Polytechnique de Grenoble,
+                           Recherché at INRIA, Le Chesnay, France. From                                     Grenoble, France, in 1984.
+                           1994 to 1996, he was Directeur Scientifique (Se-                                    He joined the Centre National de la Recherché
+                           nior Chief Scientist) at INRIA, and since 1996 he                                Scientifique (CNRS), the French National
+                           has been a member of the INRIA board in charge                                   Center of Scientific Research, in 1980. From
+of planning future research directions. With M. Metivier and P. Priouret, he                                1992 to 1993, he was also an Invited Professor
+coauthored Adaptive Algorithms and Stochastic Approximations (Berlin,             at Stanford University, Stanford, CA. He is currently Research Director
+Germany: Springer-Verlag, 1990) and edited, jointly with M. Basseville, the       at CNRS, working at Verimag Laboratory, Grenoble, France. He is the
+collective monograph Detection of Abrupt Changes in Signals and Systems.          author of Synchronous Programming of Reactive Systems (Boston: Kluwer,
+He has been Associate Editor for International Journal of Adaptive Control        1993), and of many articles published in international journals. His current
+and Signal Processing and Discrete Event Dynamical Systems: Theory                research interests concern language design, compilation to software
+and Applications. His research interests include system indentification           and hardware, and verification and testing techniques for synchronous
+and change detection in signal processing and automatic control, vibration        programs. He was one of the main designers of the synchronous dataflow
+mechanics, and reactive and real-time systems design in computer science.         language Lustre. He is strongly involved in the industrial transfer of Lustre
+With Paul Le Guernic, he is co-inventor of the synchronous language               technology.
+Signal for reactive systems design.
+   From 1986 to 1990, Dr. Benveniste was Vice-Chairman of the IFAC
+committee on theory and from 1991 to 1993 was its chairman. From 1997
+                                                                                                             Paul Le Guernic graduated from Institut
+to 2001, he was chairman of the “software chapter” of the funding program
+                                                                                                             National des Sciences Appliquées de Rennes in
+of the French ministeries for research and telecommunications (Réseau Na-
+                                                                                                             1974. He received the these de troisième cycle
+tional de la Recherché en Telecommunications). In 1980, he was co-winner
+                                                                                                             degree in computer science from the Université
+of the IEEE TRANSACTIONS ON AUTOMATIC CONTROL Best Transaction
+                                                                                                             de Rennes 1, Rennes, France, in 1976.
+Paper Award for his paper on blind deconvolution in data communications.
+                                                                                                                From 1978 to 1984, he held a research posi-
+In 1990, he received the CNRS silver medal. From 1987 to 1990 he was
+                                                                                                             tion at INRIA, Le Chesnay, France. He is cur-
+Associate Editor of IEEE TRANSACTIONS ON AUTOMATIC CONTROL, and,
+                                                                                                             rently Directeur de Recherché at INRIA. He has
+from 1991 to 1995, was Associate Editor at Large for that transaction. He is
+                                                                                                             been Head of the Programming Environment for
+currently a Member of the Editorial Board of PROCEEDINGS OF THE IEEE.
+                                                                                                             Real Time Applications group, which has defined
+                                                                                                             and developed the Signal language. His current
+                                                                                  research interests include the development of theories, tools, and methods
+                                                                                  for the design of real-time embedded heterogeneous systems and SoCs.
+                                                                                     Dr. Le Guernic is currently a member of the Executive Board of the French
+                           Paul Caspi received the docteur es sciences
+                                                                                  Network in Software Technology, where he is in charge of embedded sys-
+                           degree in automatic control from Institut Na-
+                                                                                  tems.
+                           tional de Programmation de Grenoble, Grenoble,
+                           France, in 1978.
+                              He is currently Directeur de Recherché CNRS
+                           at Verimag Laboratory, Grenoble, France. He also                                   Robert de Simone received the Ph.D. degree
+                           served as a consultant for several French compa-                                   in Computer Science from Le Campus Jussieu,
+                           nies and administrations, on problems related to                                   L’Université Paris 7—Denis Diderot, Paris,
+                           safety-critical computing systems. His current re-                                 France, in 1982.
+                           search interests include computer science applied                                     He is currently heading the Tick research
+                           to automatic control. He is mainly concerned with                                  team at INRIA, Le Chesnay, France. He has
+safety problems in critical applications, from both hardware and software                                     been active in the fields of concurrency theory
+points of view. This has led him to be involved in the design of Lustre, a                                    and process algebras, and in the design of
+dataflow programming language for safety-critical automatic control appli-                                    model-checking methods and tools for dis-
+cations. His present research domain deals with synchrony and the relation-                                   tributed systems. He then turned to the study
+ships between synchrony and asynchrony. This has led him to study dis-                                        of synchronous reactive formalisms, and more
+tributed implementations of synchronous programs, from both theoretical           specifically Esterel, with a focus on the merging of verification techniques
+and practical points of view.                                                     with optimization and synthesis methods.
+
+
+
+
+BENVENISTE et al.: THE SYNCHRONOUS LANGUAGES 12 YEARS LATER                                                                                                 83
+

@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+
+<meta http-equiv="content-type" content="text/html; charset=UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="DC.Language" content="en">
+<meta name="robots" content="all">
+<meta name="author" content="webmaster@absint.com">
+<meta name="copyright" content="Copyright AbsInt Angewandte Informatik GmbH">
+
+<title>aiT WCET Analyzers: Unrivaled Precision</title>
+
+<meta name="keywords" content="aiT,worst,case,execution,time,analyzer,static,analysis,wcet,determination,precision,overestimation,rate,bound,timing,cache,pipeline,real,time,embedded">
+<meta name="page-topic" content="Static analysis with aiT: WCET overestimation rates">
+<meta name="description" content="Static analysis with aiT is extremely precise, according to numerous academic studies and independent reviews.">
+
+<link rel="canonical" href="https://www.absint.com/ait/precision.htm">
+<link rel=stylesheet type="text/css" href="/aidentt.css" media="screen">
+<link rel=stylesheet type="text/css" href="precision.css" media="all">
+<link rel=stylesheet type="text/css" href="common.css" media="all">
+<link rel=stylesheet type="text/css" href="/print.css" media="print">
+<link rel="SHORTCUT ICON" href="/ai.ico">
+
+<script src="/new.js"></script>
+<style>
+
+.logoRight {padding-top:11px}
+td, th {border:none}
+td {background:#f8fafc}
+blockquote {background:#fff}
+.nineTabs a {width:10.5%;transition:width 0.2s;text-overflow:ellipsis}
+.nineTabs a.naSelTab {width:16%;transition:width 0.2s}
+.knubbelbox {box-shadow:none;border-color:#ccc #fff #fff #ccc}
+.knubbelbox.tbl {border-left:1px solid #ccc;border-right:1px solid #fff}
+#noAjax li:last-child a {border-top-right-radius:10px}
+@media(max-width:1000px){#noAjax li a {min-width:2.5em;text-overflow:ellipsis}}
+.rStuttgart th:not(:first-child) {width:11.5%}
+.grad {background:linear-gradient(to right,#eceff4,#fff)}
+.rAlign.rStuttgart td:first-child {text-align:right}
+table.rAlign td.bm:not(:first-child),
+table.rAlign td.bm:first-child {font-family:'RobotoMono',monospace;text-align:left}
+.rAlign.ms td {font-family:'RobotoMono',monospace;}
+#page9 { 
+& .rAlign th {padding:8px 5px 0}
+& .rAlign td:not(:first-child) {font-family:'RobotoMono',monospace;}
+}
+#pageContent #noAjax li a.naTab {border-right-color:#ddd}
+
+</style>
+
+</head>
+<body>
+<nav id="rHeaders" class="en">
+<div id="rHeader">
+<ul id="rSiteMenu">
+<li id="rHome"><a></a><a aria-label="AbsInt home page" href="/index.htm"></a></li>
+<li><a href="/products.htm">Products</a></li>
+<li><a href="/news/index.htm">News</a></li>
+<li><a href="/profile.htm">About us</a></li>
+<li><div id="rSearch"><form action="/cgi-bin/search" method="POST"><input size="10" name="terms" id="rQuery" aria-label="Search" value="Search" onFocus="if(this.value=='Search')this.value='';" onBlur="if(this.value=='')this.value='Search';"></form></div></li>
+<li id="rLang"><a href="precision_de.htm">Deutsch</a><a href="precision_ru.htm">&#1055;&#1086;-&#1088;&#1091;&#1089;&#1089;&#1082;&#1080;</a></li>
+</ul>
+</div> <!-- #rHeader -->
+<div id="rSubHeader">
+<ul id="rSubMenu">
+<li><a href="/ait/index.htm">aiT</a></li><li><a href="/ait/targets.htm">Targets</a></li><li id="rSubSel"><a href="/ait/precision.htm">Precision</a></li><li><a href="/ait/scade.htm">Integration</a></li><li><a href="/ait/qualification.htm">Qualification</a></li><li><a href="/releasenotes/ait/index.htm">New in 26.04</a></li><li><a href="/ait/contact.htm"><span id="rTryNow">Free trial</span></a></li>
+</ul>
+</div> <!-- sub header -->
+</nav>
+<div id="rImage">
+<h1>The unrivaled precision of aiT</h1></div>
+
+<main id="pageContent" class="rFlush"><div id="actualPage">
+
+<ul id="noAjax" class="nineTabs naHidden" style="margin-right:-1px">
+<li><a id="tab1" class="naTab naSelTab" href="#" onClick="aiTab(1,9)">Overview</a></li>
+<li><a id="tab2" class="naTab" href="#airbus" onClick="aiTab(2,9)">Airbus</a></li>
+<li><a id="tab3" class="naTab" href="#volvo" onClick="aiTab(3,9)">Volvo</a></li>
+<li><a id="tab4" class="naTab" href="#etas" onClick="aiTab(4,9)">ETAS</a></li>
+<li><a id="tab5" class="naTab" href="#armulator" onClick="aiTab(5,9)">ARM</a></li>
+<li><a id="tab6" class="naTab" href="#challenge" onClick="aiTab(6,9)">ARTIST2</a></li>
+<li><a id="tab7" class="naTab" href="#stuttgart" onClick="aiTab(7,9)">Stuttgart</a></li>
+<li><a id="tab8" class="naTab" href="#fau" onClick="aiTab(8,9)">FAU</a></li>
+<li><a id="tab9" class="naTab" href="#mcgill" onClick="aiTab(9,9)">McGill</a></li>
+</ul>
+
+<div id="page1">
+<p>While the WCET bounds computed by aiT are safe, they are also very tight.
+Overestimation of&nbsp;the actual WCET is kept extremely&nbsp;low.
+This&nbsp;is confirmed 
+<span class="wsnw">time and again</span> 
+<span class="wsnw">by our own tests,</span> 
+customer feedback, and independent reviews&nbsp;alike.</p>
+<div id="overview" class="knubbelbox tbl">
+<table>
+<tr>
+<th rowspan="2" style="text-align:left">Experiment</th>
+<th rowspan="2" style="text-align:left">Target processor</th>
+<th colspan="2" style="text-align:right;padding-bottom:0.4ex">Average WCET overestimation</th>
+</tr><tr>
+<th style="width:16%;text-align:right;padding-top:0.4ex" class="red">Other methods</th>
+<th style="width:12%;text-align:right;padding-top:0.4ex" class="best">aiT</th>
+</tr><tr class="lgr">
+<td class="left"><a href="#airbus" onClick="aiTab(2,9)">2003 review by Airbus</a></td>
+<td class="left">MPC755</td>
+<td class="red">&ldquo;useless&rdquo;</td>
+<td class="best">&lt;25%</td>
+</tr><tr>
+<td class="left"><a href="#challenge" onClick="aiTab(6,9)">WCET Tool Challenge 2006</a></td>
+<td class="left">C16x, ARM7, MPC565</td>
+<td class="red">&gt;81%</td>
+<td class="best">7&ndash;8%</td>
+</tr><tr class="lgr">
+<td class="left">WCET Tool Challenge 2011</td>
+<td class="left">ARM7</td>
+<td class="red">6&ndash;50%</td>
+<td class="best">4%</td>
+</tr><tr>
+<td class="left">2012 study at TU Vienna</td>
+<td class="left">TriCore 1796</td>
+<td class="unknown">&mdash;</td>
+<td class="best">28%</td>
+</tr><tr class="lgr">
+<td class="left"><a href="#mcgill" onClick="aiTab(9,9)">2016 study by the Vienna University of Applied Sciences</a></td>
+<td class="left">XMC4500</td>
+<td class="red">17%</td>
+<td class="best">4%</td>
+</tr><tr>
+<td class="left"><a href="#fau" onClick="aiTab(8,9)">2017 study by the University of Erlangen&ndash;Nuremberg</a></td>
+<td class="left">Cortex-M4</td>
+<td class="red">96%</td>
+<td class="best">23%</td>
+</tr><tr class="lgr">
+<td class="left"><a href="#mcgill" onClick="aiTab(9,9)">2018 study by McGill University</a></td>
+<td class="left">XMC4500</td>
+<td class="red">33&ndash;59%</td>
+<td class="best">4&ndash;15%</td>
+</tr><tr>
+<td class="left">Uppsala University study on Hackflight drone-autopilot code</td>
+<td class="left">Cortex-M4</td>
+<td class="red">&le;48%</td>
+<td class="best">&le;49%</td>
+</tr><tr class="lgr">
+<td class="left"><a href="#volvo" onClick="aiTab(3,9)">MDH study on Volvo code</a></td>
+<td class="left">C16x</td>
+<td class="red">212%</td>
+<td class="best">16%</td>
+</tr><tr>
+<td class="left">MDH study on the Enea OSE delta kernel</td>
+<td class="left">ARM7</td>
+<td class="unknown">&mdash;</td>
+<td class="best">0.1&ndash;11%</td>
+</tr><tr class="lgr">
+<td class="left">MDH study on ESAB welding-machine control code</td>
+<td class="left">C167</td>
+<td class="unknown">&mdash;</td>
+<td class="best">3&ndash;20%</td>
+</tr><tr>
+<td class="left"><a href="#etas" onClick="aiTab(4,9)">Tests with ASCET</a></td>
+<td class="left">ST10</td>
+<td class="unknown">&mdash;</td>
+<td class="best">3%</td>
+</tr><tr class="lgr">
+<td class="left"><a href="#armulator" onClick="aiTab(5,9)">aiT vs. ARMulator</a></td>
+<td class="left">ARM7</td>
+<td class="unknown">&#119909;</td>
+<td><span class="unknown">&#119909; + </span><span class="best">5%</span></td>
+</tr><tr>
+<td class="left"><a href="#fau" onClick="aiTab(8,9)">aiT vs. llvmwcet</a></td>
+<td class="left">MPC565</td>
+<td style="white-space:nowrap"><span class="unknown">&#119910; + </span><span class="red">22%</span></td>
+<td class="unknown">&#119910;</td>
+</tr><tr class="lgr">
+<td class="left"><a href="#stuttgart" onClick="aiTab(7,9)">Comparison of WCET tools by the University of Stuttgart</a></td>
+<td class="left">ARM7</td>
+<td colspan="2" class="unknown">overestimation not explicitly tested</td>
+</tr>
+</table>
+</div>
+</div>
+
+<div id="page2">
+<h3>Review by Airbus France<br><span class="lquo">(</span>aiT for PowerPC 755)<a id="a2" name="airbus"></a></h3>
+
+<blockquote><div class="logoRight"><img src="../r_img/logo_airbus_120.png" width=120 height=25 alt="Airbus logo" title=""></div>
+<strong class="lquo">&ldquo;</strong>The
+comparison shows that the WCET [computed by aiT] typically is <strong>about&nbsp;25%
+higher than the measured time for the same task, the real but non-calculable WCET
+being in between</strong>. Another comparison is worth to mention: the one between
+aiT&rsquo;s results and those of Airbus&rsquo; traditional method. As predicted when the
+decision for using aiT was made, the figures obtained by the traditional
+approach are a lot higher than those produced by the aiT-based method.
+Actually the over&shy;estimation is such that the <strong>traditional figures are useless.&rdquo;</strong></blockquote>
+
+<ul class="linkList"><li><a href="../aiT_airbus.pdf">Download full review<span class="printOnly"> at www.absint.com/aiT_airbus.pdf</span></a> <span class="noPrint">(PDF, 190kB)</span></li></ul>
+
+<p>The review was conducted with an early prototype of aiT in 2003.<br>
+The accuracy has only kept improving with every <a href="../releasenotes/ait/">stable release</a> ever since.</p>
+</div>
+
+<div id="page3">
+<h3>Review by M&auml;lardalen University on Volvo&nbsp;code<br><span class="lquo">(</span>aiT for C16x)<a id="a3" name="volvo"></a></h3>
+
+<div class="logoRight" style="padding-bottom:15px;"><img src="../r_img/logo_volvo_36.png" width=136 height=19 alt="VOLVO logo" title=""></div>
+<p>In his master&rsquo;s thesis titled
+&ldquo;Static WCET Analysis of Task-Oriented Code for Construction Vehicles&rdquo;,
+Daniel Sehlberg found that aiT over&shy;estimated the measured WCET by an average of
+<strong>only&nbsp;16%</strong>.
+Volvo&rsquo;s traditional approach overestimated the WCET of the same tasks by an average
+of 212%.</p>
+
+<div class="knubbelbox" style="text-align:center;background-color:#fff;padding:20px;overflow-y:scroll"><img src="sehlberg.png" width=520 height=231 alt="Chart showing aiT analysis results vs. Volvo&rsquo;s traditional method vs. measured WCET" title=""></div>
+
+<ul class="linkList"><li><a href="mrtc_mdh_1037.pdf">Download full review<span class="printOnly"> at www.mrtc.mdh.se/publications/1037.pdf</span></a> <span class="noPrint">(PDF, 1.2MB)</span></li></ul>
+</div>
+
+<div id="page4">
+<h3>Tests with ETAS&rsquo; ASCET<br><span class="lquo">(</span>aiT for ST10)<a id="a4" name="etas"></a></h3>
+
+<div class="logoRight"><img src="../r_img/logo_etas_85.png" width=85 height=25 alt="ETAS logo" title=""></div>
+<p>aiT supports <a href="ascet.htm">tight integration</a> with the ASCET
+modeling tools from ETAS. The user can start aiT directly from the ASCET
+project editor menu to perform a WCET analysis of the automatically
+generated ECU code.</p>
+
+<p>The following table shows a comparison of maximal measured
+run times and WCETs predicted by aiT for a sample engine throttle control
+module. The module was specified in ASCET and compiled with the TASKING
+C compiler v7.5 for an ST10F269 microcontroller board. Run times were
+extracted from bus traces (iSYSTEMS ILA 128 logic analyzer). The experiment
+showed an average overestimation of <strong>only&nbsp;3%</strong>.</p>
+
+<div class="knubbelbox tbl">
+<table class="rAlign ms">
+<tr>
+<th>Procedure</th>
+<th>Measured WCET</th>
+<th>Computed by aiT</th>
+<th>Overestimation</th>
+</tr><tr class="lgr">
+<td style="width:25%">1</td><td style="width:25%">291</td><td style="width:25%">291</td><td class="best" style="width:25%">0.0%</td>
+</tr><tr>
+<td>2</td><td>6</td><td>6</td><td class="best">0.0%</td>
+</tr><tr class="lgr">
+<td>3</td><td>26</td><td>26</td><td class="best">0.0%</td>
+</tr><tr>
+<td>4</td><td>263</td><td>283</td><td>7.6%</td>
+</tr><tr class="lgr">
+<td>5</td><td>263</td><td>283</td><td>7.6%</td>
+</tr><tr>
+<td>6</td><td>263</td><td>283</td><td>7.6%</td>
+</tr><tr class="lgr">
+<td>7</td><td>2980</td><td>3138</td><td>5.3%</td>
+</tr><tr>
+<td>8</td><td>133</td><td>133</td><td class="best">0.0%</td>
+</tr><tr class="lgr">
+<td>9</td><td>109</td><td>110</td><td>0.9%</td>
+</tr><tr>
+<td>10</td><td>116</td><td>117</td><td>0.9%</td>
+</tr>
+</table>
+</div>
+
+<ul class="linkList" style="margin-top:15px;"><li><a href="../aiT_ASCET.pdf">Download full report<span class="printOnly"> at www.absint.com/aiT_ASCET.pdf</span></a> <span class="noPrint">(PDF, 210kB)</span></li></ul>
+</div>
+
+<div id="page5">
+<h3>aiT for ARM7 vs. ARMulator<a id="a5" name="armulator"></a></h3>
+
+<div class="logoRight"><img src="../r_img/logo_arm_79.png" width=79 height=25 alt="ARM logo" title=""></div>
+<p>The ARMulator is a processor simulator provided
+by ARM as part of the ARM development toolkit. It enables the
+developer to evaluate the behavior of a pro&shy;gram for a certain
+ARM processor without using the actual hardware.</p>
+
+<p>In an experiment performed by Daniel Sandell
+at the M&auml;lardalen University, the WCET estimates provided
+by aiT were on average <strong>only&nbsp;5%</strong> higher than
+the simulated results provided by ARMulator.</p>
+
+<blockquote><strong class="lquo">&ldquo;</strong>The
+aiT tool produced in all cases estimates that were higher than the simulated results.
+<strong>We think this is positive, because it gives an indication that the WCET estimates are
+safe.</strong> It should finally be noted that the WCET estimates have been compared against
+another hardware model and not against the real hardware.&rdquo;</blockquote>
+
+<div class="knubbelbox tbl">
+<table class="rAlign ms">
+<tr>
+<th>Program</th>
+<th style="width:20%">ARMulator</th>
+<th style="width:20%">aiT</th>
+<th>Ratio aiT/ARMulator</th>
+</tr><tr class="lgr">
+<td>Array_complex_updates</td><td>2399</td><td>2539</td><td>1.06</td>
+</tr><tr>
+<td>Array_real_updates</td><td>1263</td><td>1307</td><td class="best">1.03</td>
+</tr><tr class="lgr">
+<td>Biquad_one_section</td><td>150</td><td>167</td><td>1.11</td>
+</tr><tr>
+<td>Convolution_filter</td><td>660</td><td>703</td><td>1.07</td>
+</tr><tr class="lgr">
+<td>Complex_multiply</td><td>172</td><td>190</td><td>1.10</td>
+</tr><tr>
+<td>Complex_update</td><td>104</td><td>121</td><td>1.16</td>
+</tr><tr class="lgr">
+<td>Digital_filter</td><td>978</td><td>1022</td><td class="best">1.04</td>
+</tr><tr>
+<td>Dot_product</td><td>95</td><td>108</td><td>1.14</td>
+</tr><tr class="lgr">
+<td>Fibonacci</td><td>522</td><td>532</td><td class="best">1.02</td>
+</tr><tr>
+<td>Impulse_response</td><td>1520</td><td>1598</td><td class="best">1.05</td>
+</tr><tr class="lgr">
+<td>Matrix_convolution</td><td>7096</td><td>7401</td><td class="best">1.04</td>
+</tr><tr>
+<td>Matrix_product_1</td><td>37887</td><td>39900</td><td class="best">1.05</td>
+</tr><tr class="lgr">
+<td>Matrix_product_2</td><td>34787</td><td>36800</td><td>1.06</td>
+</tr><tr>
+<td>Matrix_product_3</td><td>317</td><td>345</td><td>1.09</td>
+</tr><tr class="lgr">
+<td>Matrix_product_4</td><td>5185</td><td>5442</td><td class="best">1.05</td>
+</tr><tr>
+<td>Real_update</td><td>55</td><td>66</td><td>1.20</td>
+</tr>
+</table>
+</div>
+
+<ul class="linkList"><li><a href="http://www.mrtc.mdh.se/publications/0738.pdf">Download full report<span class="printOnly"> at www.mrtc.mdh.se/publications/0738.pdf</span></a> <span class="noPrint">(PDF, 2.4MB)</span></li></ul>
+</div>
+
+<div id="page6">
+<h3>WCET Tool Challenge<br><span class="lquo">(</span>aiT for C16x, ARM7, and PowerPC 565)<a id="a6" name="challenge"></a></h3>
+
+<div class="logoRight"><img src="../r_img/logo_artist_112.png" width=112 height=65 alt="ARTIST2 logo" title=""></div>
+<p>In 2006, aiT participated in the first WCET Tool Challenge,
+organized by the University of&nbsp;M&auml;lardalen and sponsored by the
+ARTIST2 Network of Excel&shy;lence in&nbsp;Embedded Systems Design.
+The aim of the challenge was to in&shy;spect and compare different
+approaches in analyzing the worst-case execu&shy;tion time. All&nbsp;available
+tools and prototypes able to determine safe upper bounds for the WCET
+of&nbsp;tasks have participated.</p>
+
+<p>aiT was the only tool that started for three different
+real processor architectures. It&nbsp;was the only tool that was able to produce
+results for all test programs. Said&nbsp;results were
+in most cases exceptionally precise. The&nbsp;Challenge further noted
+that aiT allows for user-friendly WCET analysis and advises against 
+unrealistic annotations.</p>
+
+<div class="knubbelbox tbl" style="overflow-x:scroll">
+<table class="rAlign">
+<tr>
+<th>Tool</th>
+<th>Overestimation</th>
+<th>Benchmarks</th>
+<th>Automation</th>
+<th>Processor complexity</th>
+</tr>
+<tr class="lgr">
+<td>aiT</td>
+<td class="best">7&ndash;8%</td>
+<td class="best">17/17 (100%)</td>
+<td>54%</td>
+<td class="best">simple, medium, very&nbsp;complex</td>
+</tr>
+<tr>
+<td><span style="white-space:nowrap;">Bound-T</span></td>
+<td>n/a</td>
+<td>13/17 (76%)</td>
+<td>26%</td>
+<td>simple, medium</td>
+</tr>
+<tr class="lgr">
+<td>SWEET</td>
+<td>n/a</td>
+<td>15/17 (88%)</td>
+<td class="best">88%</td>
+<td>medium</td>
+</tr>
+<tr>
+<td>Chronos</td>
+<td>81&ndash;89%</td>
+<td>13/17 (76%)</td>
+<td>24%</td>
+<td>simulated&nbsp;processor</td>
+</tr>
+</table>
+</div>
+
+<blockquote><strong class="lquo">&ldquo;aiT was able to handle every kind of benchmark and every test
+program</strong> that was tested in the Challenge. aiT is able to support
+WCET analysis even for complex processors. [&hellip;] aiT dem&shy;onstrates
+its leading position through <strong>all its features, which contribute to its
+position as an industry-strength tool</strong>, satisfying the requirements from
+industry as posed by EADS Airbus and proven by the accomplishment in
+various projects.&rdquo;</blockquote>
+
+<ul class="linkList"><li><a href="WCET_Tool_Challenge_2006_Final_Report.pdf">Download full report<span class="printOnly"> at www.absint.com/ait/WCET_Tool_Challenge_2006_Final_Report.pdf</span></a> <span class="noPrint">(PDF, 570kB)</span></li></ul>
+</div>
+
+<div id="page7">
+<h3>Study by the University of Stuttgart<br><span class="lquo">(</span>aiT for ARM7)<a id="a7" name="stuttgart"></a></h3>
+<div class="logoRight" style="margin-top:-44px"><img src="../r_img/logo_uni_stuttgart_90.png" width=90 height=82 alt="University of Stuttgart logo" title=""></div>
+<p>In 2011, an extensive study at the University of Stuttgart compared notable tools for static WCET analysis,
+including commercial and academic contenders and using a wide variety of benchmarks and test criteria.</p>
+<div class="knubbelbox tbl" style="overflow-y:scroll">
+<table class="rAlign rStuttgart">
+<tr>
+<th colspan="2" style="text-align:center">Benchmark</th>
+<th>aiT</th><th style="white-space:nowrap">Bound-T</th><th>WCA</th><th>OTAWA</th><th>METAMOC</th>
+</tr><tr class="lgr">
+<td rowspan="11">PapaBench<br>with various entry points</td>
+<td>AA</td>
+<td>399</td><td>383</td><td>29054</td><td>405</td><td>&#10007;</td>
+</tr><tr>
+<td class="grad">AC</td>
+<td>1694</td><td>1637</td><td>126515</td><td>1797</td><td>&#10007;</td>
+</tr><tr class="lgr">
+<td>AL</td>
+<td>58</td><td>56</td><td>(21<span class="rbrk">)</span></td><td>56</td><td>&#10007;</td>
+</tr><tr>
+<td class="grad">AS</td>
+<td>1611</td><td>1570</td><td>156974</td><td>1693</td><td>&#10007;</td>
+</tr><tr class="lgr">
+<td>AV</td>
+<td>99</td><td>97</td><td>&#10007;</td><td>97</td><td>&#10007;</td>
+</tr><tr>
+<td class="grad">modified AV</td>
+<td>165</td><td>163</td><td>&#10007;</td><td>&#10007;</td><td>(125<span class="rbrk">)</span></td>
+</tr><tr class="lgr">
+<td>FCF</td>
+<td>1080</td><td>1597</td><td>&#10007;</td><td>2066</td><td>&#10007;</td>
+</tr><tr>
+<td class="grad">FCM</td>
+<td>1659</td><td>1640</td><td>9710</td><td>2112</td><td>&#10007;</td>
+</tr><tr class="lgr">
+<td>FSD</td>
+<td>729</td><td>705</td><td>11574</td><td>895</td><td>&#10007;</td>
+</tr><tr>
+<td class="grad">FST</td>
+<td>873</td><td>801</td><td>&#10007;</td><td>871</td><td>&#10007;</td>
+</tr><tr class="lgr">
+<td>FT</td>
+<td>3745</td><td>3691</td><td>4629</td><td>4239</td><td>&#10007;</td>
+</tr><tr>
+<td>CLOOP1</td>
+<td></td>
+<td>221</td><td>219</td><td>222</td><td>&#10007;</td><td>&#10007;</td>
+</tr><tr class="lgr">
+<td>CLOOP2</td>
+<td></td>
+<td>88</td><td>86</td><td>89</td><td>&#10007;</td><td>&#10007;</td>
+</tr><tr>
+<td>INFINITE1</td>
+<td></td>
+<td>&infin;</td><td>&infin;</td><td>(99<span class="rbrk">)</span></td><td>&#10007;</td><td>&#10007;</td>
+</tr><tr class="lgr">
+<td>INFINITE2</td>
+<td></td>
+<td>&infin;</td><td>&infin;</td><td>(99<span class="rbrk">)</span></td><td>&#10007;</td><td>&#10007;</td>
+</tr><tr>
+<td>INFINITE3</td>
+<td></td>
+<td>&infin;</td><td>&infin;</td><td>(2174129<span class="rbrk">)</span></td><td>&#10007;</td><td>&#10007;</td>
+</tr><tr class="lgr">
+<td>BRANCH1</td>
+<td></td>
+<td>41</td><td>39</td><td>129</td><td>&#10007;</td><td>&#10007;</td>
+</tr><tr>
+<td>BRANCH2</td>
+<td></td>
+<td>51</td><td>49</td><td>154</td><td>&#10007;</td><td>&#10007;</td>
+</tr><tr class="lgr">
+<td>BRANCH3</td>
+<td></td>
+<td>60</td><td>875</td><td>253</td><td>&#10007;</td><td>&#10007;</td>
+</tr><tr>
+<td>BRANCH4</td>
+<td></td>
+<td>48</td><td>46</td><td>17439</td><td>&#10007;</td><td>&#10007;</td>
+</tr><tr class="lgr">
+<td>BRANCH5</td>
+<td></td>
+<td>114</td><td>2028</td><td>35189</td><td>&#10007;</td><td>&#10007;</td>
+</tr><tr>
+<td>MLOOP1</td>
+<td></td>
+<td>686</td><td>684</td><td>61748</td><td>&#10007;</td><td>&#10007;</td>
+</tr><tr class="lgr">
+<td>MLOOP2</td>
+<td></td>
+<td>695</td><td>693</td><td>61773</td><td>&#10007;</td><td>&#10007;</td>
+</tr><tr>
+<td>JUMP1</td>
+<td></td>
+<td>5874</td><td>5840</td><td>&#10007;</td><td>&#10007;</td><td>&#10007;</td>
+</tr><tr class="lgr">
+<td>JUMP2</td>
+<td></td>
+<td>9591</td><td>9652</td><td>&#10007;</td><td>&#10007;</td><td>&#10007;</td>
+</table>
+</div>
+
+<blockquote><strong class="lquo">&ldquo;aiT is very easy and straightforward to use.</strong> 
+While it does provide a lot of configuration options, one can get to a first WCET computation 
+result very quickly. Advanced configuration through annotations can be added later.&rdquo;</strong><br><br>
+<strong class="lquo">&ldquo;A clear winner in terms of additional 
+functionality</strong> is AbsInt, which provides tools like a syntax-aware editor 
+for annotations including a wizard for easily adding annotation lines,
+and an interactive callgraph viewer. The other tools have static output 
+which may be viewed, but cannot be interacted upon.&rdquo;</strong><br><br>
+<strong class="lquo">&ldquo;</strong>AbsInt has by a wide
+margin <strong>the best capabilities to resolve dynamic calls automatically.&rdquo;</strong><br><br>
+<strong class="lquo">&ldquo;</strong>Recursion is a mostly ignored language feature 
+in the area of real-time programming, so the basic support provided by AbsInt rounded off its image
+as <strong>the most feature-complete tool in this contest.&rdquo;</strong></blockquote>
+
+<ul class="linkList"><li><a href="Comparison_of_WCET_tools.pdf">Download full study<span class="printOnly"> at www.absint.com/ait/Comparison_of_WCET_tools.pdf</span></a> <span class="noPrint">(PDF, 609kB)</span></li></ul>
+</div>
+
+<div id="page8">
+<h3>Study by the University of Erlangen&ndash;Nuremberg<br><span class="lquo">(</span>aiT for Cortex-M4)<a id="a8" name="fau"></a></h3>
+
+<div class="logoRight" style="margin-top:-44px"><img src="../r_img/seal_fau.png" width=100 height=100 alt="Seal of the Friedrich Alexander University of Erlangen–Nuremberg" title=""></div>
+<p>A 2017 study by Christian Eichler, Peter W&auml;gemann, Tobias Distler, 
+and Wolfgang Schr&ouml;der-Preikschat reported that on&nbsp;average, aiT overestimated 
+the measured execution times by&nbsp;<strong>23%</strong>. A&nbsp;competing tool
+used for&nbsp;reference showed an&nbsp;average overestimation of&nbsp;96%.</p>
+
+<ul class="linkList"><li><a href="Benchmarking_Timing_Analysis_FAU_2017.pdf">Download full report<span class="printOnly"> at www.absint.com/ait/Benchmarking_Timing_Analysis_FAU_2017.pdf</span></a> <span class="noPrint">(PDF, 2.1MB)</span></li></ul>
+
+<h3>Study on LLVM bytecode<br><span class="lquo">(</span>aiT for PowerPC MPC565)</h3>
+
+<p>In his 2008 diploma thesis &ldquo;Static WCET analysis of LLVM bytecode&rdquo;,
+Benjamin Oechslein evaluated <i>llvmwcet</i>, a method for processor-independent 
+static analysis of LLVM intermediate-representation code.</p>
+
+<p>Using a variety of benchmarks, the WCET figures calculated by llvmwcet 
+were compared to those delivered by aiT for PowerPC&nbsp;MPC565.
+aiT&rsquo;s own accuracy was not examined; rather, it&nbsp;was used 
+as baseline reference for&nbsp;examining the&nbsp;accuracy of&nbsp;llvmwcet.</p>
+
+<p>For all benchmarks but one, aiT&rsquo;s figures were notably lower. The&nbsp;study
+attributed this to aiT&rsquo;s exhaustive static analysis of processor-specific cache 
+and pipeline states. The&nbsp;estimates obtained by the processor-independent
+method were on&nbsp;average <strong>22%</strong>&nbsp;higher.</p>
+
+<div class="knubbelbox tbl" style="overflow-x:scroll">
+<table class="rAlign">
+<tr>
+<th colspan="2" style="text-align:left">Benchmark</th>
+<th class="best">aiT</th>
+<th class="red">llvmwcet</th>
+<th>&#916;</th>
+</tr><tr class="lgr">
+<td rowspan="3">Bubblesort</td><td class="bm">-O0</td><td class="best">17073</td><td class="red">18607</td><td>9%</td>
+</tr><tr class="lgr">
+<td class="bm">-O1</td><td class="best">6528</td><td class="red">8527</td><td>31%</td>
+</tr><tr class="lgr">
+<td class="bm">-Os</td><td class="best">4366</td><td class="red">6304</td><td>44%</td>
+</tr><tr>
+<td rowspan="2">Quadcopter control</td><td class="bm">-O0</td><td class="best">484</td><td class="red">637</td><td>32%</td>
+</tr><tr>
+<td class="bm">-Os</td><td class="best">189</td><td class="best">189</td><td>0%</td>
+</tr><tr class="lgr">
+<td rowspan="6">&ldquo;High striker&rdquo; finite-state machine</td><td class="bm">FSM_Step</td><td class="best">328</td><td class="red">389</td><td>19%</td>
+</tr><tr class="lgr">
+<td class="bm">FSM_Fetch</td><td class="best">199</td><td class="red">237</td><td>19%</td>
+</tr><tr class="lgr">
+<td class="bm">FSM_Up</td><td class="best">255</td><td class="red">307</td><td>20%</td>
+</tr><tr class="lgr">
+<td class="bm">FSM_Down</td><td class="best">235</td><td class="red">290</td><td>23%</td>
+</tr><tr class="lgr">
+<td class="bm">FSM_Hold</td><td class="best">236</td><td class="red">284</td><td>20%</td>
+</tr><tr class="lgr">
+<td class="bm">FSM_Release</td><td class="best">217</td><td class="red">276</td><td>27%</td>
+</tr><tr>
+<td colspan="2" style="background:#fff"></td><td colspan="2" style="background:#fff"><b>Average &#916;</b></td><td style="background:#fff"><b>22%</b></td>
+</tr><tr>
+<td colspan="5" style="background:#fff;text-align:center"><img src="llvmwcet_vs_ait.png"></td>
+</tr>
+</table>
+</div>
+
+<ul class="linkList"><li><a href="Static_WCET_analysis_of_LLVM_bytecode_FAU_2008.pdf">Download full report in German<span class="printOnly"> at www.absint.com/ait/Static_WCET_analysis_of_LLVM_bytecode_FAU_2008.pdf</span></a> <span class="noPrint">(PDF, 651kB)</span></li></ul>
+
+</div>
+
+<div id="page9">
+<h3>Study by McGill University<br><span class="lquo">(</span>aiT for Cortex-M4)<a id="a9" name="mcgill"></a></h3>
+
+<div class="logoRight" style="margin-top:-4em"><img src="../r_img/logo_mcgill_30.png" width=127 height=30 alt="McGill University logo" title=""></div>
+<p>In their 2018 study, M&aacute;rton B&uacute;r, Krist&oacute;f Marussy, 
+Brett H.&nbsp;Meyer, and D&aacute;niel Varr&oacute;
+tested aiT on four benchmark programs running&nbsp;on&nbsp;an&nbsp;Infineon
+Relax Lite Kit-V1 board with the XMC4500&nbsp;F100-K1024 microcontroller.</p>
+
+<p>The&nbsp;researchers reported that on average, aiT overestimated the measured execution times 
+by&nbsp;28% in low-precision mode and by&nbsp;<strong>9.75%</strong> 
+in high-precision mode. A&nbsp;competing tool used for reference showed
+an average overestimation of 48.58%.</p>
+
+<div class="knubbelbox tbl" style="overflow-x:scroll">
+<table class="rAlign">
+<tr>
+<th rowspan="5" style="background:#fff;border-right:1px solid #eee;text-align:center;vertical-align:middle"><img src="mcgill.png"></th>
+<th style="text-align:left;max-width:20%">Benchmark</th>
+<th style="max-width:20%;white-space:nowrap">Measured WCET</th>
+<th class="best" style="min-width:12%">aiT</th>
+<th class="red" style="min-width:12%">OTAWA</th>
+</tr><tr class="lgr">
+<td>Close trains</td><td>2652</td><td class="best">3038</td><td class="red">4210</td>
+</tr><tr>
+<td>End of siding</td><td>1395</td><td class="best">1477</td><td class="red">1860</td>
+</tr><tr class="lgr">
+<td style="white-space:nowrap">Misaligned turnout</td><td>939</td><td class="best">987</td><td class="red">1370</td>
+</tr><tr>
+<td>Train locations</td><td>489</td><td class="best">507</td><td class="red">695</td>
+</tr>
+</table>
+</div>
+
+<ul class="linkList"><li><a href="https://arxiv.org/abs/2102.03116">Full report at arxiv.org<span class="printOnly">/abs/2102.03116</span></a></li></ul>
+
+<h3>Study by the Vienna University of Applied Sciences<br><span class="lquo">(</span>aiT for Cortex-M4)</h3>
+
+<div class="logoRight" style="margin-top:-4.2em"><img src="../r_img/logo_fhtw.png" width=115 height=60 alt="FHTW logo" title=""></div>
+<p>Two years prior, in a similar experiment for a publicly funded R&amp;D project 
+managed by the Vienna City Council, Thomas&nbsp;Jerabek and Martin&nbsp;Horauer 
+likewise evaluated aiT on four benchmarks running&nbsp;on an&nbsp;Infineon 
+XMC4500&nbsp;F100-K1024 microcontroller, and likewise using OTAWA for&nbsp;reference.</p>
+
+<p>In their paper &ldquo;Static worst-case execution time analysis tool development
+for embedded systems&rdquo;, the&nbsp;researchers reported that on&nbsp;average, 
+aiT overestimated the measured execution times <span class="wsnw">by <strong>4.2%</strong>.</span>
+OTAWA&nbsp;showed an&nbsp;average overestimation <span class="wsnw">of 16.6%.</span></p>
+
+<div class="knubbelbox tbl" style="overflow-x:scroll">
+<table class="rAlign">
+<tr>
+<th rowspan="5" style="background:#fff;border-right:1px solid #eee;text-align:center;vertical-align:middle"><img src="fhtw.png"></th>
+<th style="text-align:left;max-width:20%">Benchmark</th>
+<th style="max-width:20%;white-space:nowrap">Measured WCET, &mu;s</th>
+<th style="min-width:12%">aiT</th>
+<th style="min-width:12%">OTAWA</th>
+</tr><tr class="lgr">
+<td>For-If-Add</td><td>17.98</td><td class="best">18.07</td><td class="red">18.16</td>
+</tr><tr>
+<td>Factorial</td><td>22.82</td><td class="red">23.72</td><td class="best">23.33</td>
+</tr><tr class="lgr">
+<td style="white-space:nowrap">Fibonacci</td><td>8.07</td><td class="best">8.09</td><td class="red">14.35</td>
+</tr><tr>
+<td>TCAS</td><td>6.49</td><td class="best">7.82</td><td class="red">8.71</td>
+</tr>
+</table>
+</div>
+
+<ul class="linkList"><li><a href="https://personales.upv.es/thinkmind/dl/conferences/depend/depend_2016/depend_2016_1_20_50011.pdf">Full report at upv.es<span class="printOnly">/thinkmind/dl/conferences/depend/depend_2016/depend_2016_1_20_50011.pdf</span></a></li></ul>
+</div>
+
+<script type="text/javascript">
+<!--
+document.getElementById("noAjax").className = "nineTabs noPrint";
+for(i=2;i<=9;i++){document.getElementById("a"+i).className = "naHidden";}
+if(self.location.href.indexOf('airbus')!=-1){aiTab(2,9);}
+else if(self.location.href.indexOf('volvo')!=-1){aiTab(3,9);}
+else if(self.location.href.indexOf('etas')!=-1){aiTab(4,9);}
+else if(self.location.href.indexOf('armulator')!=-1){aiTab(5,9);}
+else if(self.location.href.indexOf('challenge')!=-1){aiTab(6,9);}
+else if(self.location.href.indexOf('stuttgart')!=-1){aiTab(7,9);}
+else if(self.location.href.indexOf('fau')!=-1){aiTab(8,9);}
+else if(self.location.href.indexOf('mcgill')!=-1){aiTab(9,9);}
+else {aiTab(1,9);}
+//-->
+</script>
+
+</div> <!-- #actualPage -->
+</main>
+
+<footer id="pageFooter">
+<p id="footer_menu"><a href="/products.htm">Products</a> 
+          <a href="/services.htm">Services</a>
+          <a href="/events.htm">Events</a>
+          <a href="/contact.htm">Contact</a>
+        </p>
+<p id="footer_legal">&copy; <a href="/profile.htm">AbsInt</a>. <span id="bgImgCredit" class="noPrint">Background image: <a href="https://commons.wikimedia.org/wiki/File:Audi_at_CES_2014_%2811892825146%29.jpg">R.&nbsp;Basic, CC BY-SA 2.0</a>.</span> <span class="noPrint"><a href="/legal.htm">Legal&nbsp;notices</a>. <a href="/privacy.htm">Privacy&nbsp;policy</a>.</span>
+<span id="url"><br>URL: https://www.absint.com/ait/precision.htm</span></p>
+</footer>
+</body>
+</html>

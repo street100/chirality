@@ -1,0 +1,857 @@
+              Lightweight Semiformal Time Complexity Analysis for
+                       Purely Functional Data Structures
+                                                                        Nils Anders Danielsson
+                                                                    Chalmers University of Technology
+                                                                          nad@cs.chalmers.se
+
+
+
+
+Abstract                                                                                  Kaplan et al. 2000; Hinze and Paterson 2006). Many of these data
+Okasaki and others have demonstrated how purely functional data                           structures make essential use of laziness (non-strictness with mem-
+structures that are efficient even in the presence of persistence can                     oisation, also known as call-by-need) in order to ensure good per-
+be constructed. To achieve good time bounds essential use is often                        formance; see Section 8.1 for a detailed example. However, the re-
+made of laziness. The associated complexity analysis is frequently                        sulting complexity analysis is often subtle, with many details to
+subtle, requiring careful attention to detail, and hence formalising                      keep track of.
+it is valuable.                                                                               To address this problem the paper describes a simple library,
+     This paper describes a simple library which can be used to                           T HUNK, for semiformal verification of the time complexity of
+make the analysis of a class of purely functional data structures                         purely functional data structures. The basic idea is to annotate the
+and algorithms almost fully formal. The basic idea is to use the                          code (the actual code later to be executed, not a copy used for
+type system to annotate every function with the time required to                          verification) with ticks, representing computation steps:
+compute its result. An annotated monad is used to combine time                               X
+                                                                                                 : Thunk n a → Thunk (1 + n) a
+complexity annotations.
+     The library has been used to analyse some existing data struc-                       Time complexity is then tracked using the type system. Basically, if
+tures, for instance the deque operations of Hinze and Paterson’s                          a value has type Thunk n a, then a weak head normal form (WHNF)
+finger trees.                                                                             of type a can be obtained in n steps amortised time, no matter how
+                                                                                          the value is used. Thunk is a monad, and the monadic combinators
+Categories and Subject Descriptors F.2.m [Analysis of Algo-                               are used to combine time complexities of subexpressions.
+rithms and Problem Complexity]: Miscellaneous; F.3.1 [Logics                                  Note that the Thunk type constructor takes a value (n) as argu-
+and Meanings of Programs]: Specifying and Verifying and Rea-                              ment; it is a dependent type. The T HUNK library is implemented
+soning about Programs; D.1.1 [Programming Techniques]: Ap-                                in the dependently typed functional language Agda (Norell 2007;
+plicative (Functional) Programming; E.1 [Data Structures]                                 The Agda Team 2007), which is described in Section 2. The ap-
+                                                                                          proach described in the paper is not limited to Agda—it does not
+General Terms Languages, performance, theory, verification
+                                                                                          even need to be implemented in the form of a library—but for con-
+                                                                                          creteness Agda is used when presenting the approach.
+1.    Introduction                                                                            In order to analyse essential uses of laziness T HUNK makes
+Data structures implemented in a purely functional language auto-                         use of a simplified version of Okasaki’s banker’s method (1998).
+matically become persistent; even if a data structure is updated, the                     This version is arguably easier to explain (see Section 8), but it
+previous version can still be used. This property means that, from                        is less general, so fewer programs can be properly analysed. A
+a correctness perspective, users of the data structure have less to                       generalisation of the method, also implemented, is discussed in
+worry about, since there are no problems with aliasing. From an                           Section 11, and remaining limitations are discussed in Section 12.
+efficiency perspective the picture is less nice, though: different us-                        Despite any limitations the methods are still useful in practice.
+age patterns can lead to different time complexities. For instance, a                     The following algorithms and data structures have been analysed:
+common implementation of FIFO queues has the property that ev-                             • Linear-time minimum using insertion sort, the standard exam-
+ery operation takes constant amortised time if the queues are used                           ple for time complexity analysis of call-by-name programs (see
+single-threadedly (i.e. if the output of one operation is always the                         Section 7).
+input to the next), whereas for some usage patterns the complexity
+                                                                                           • Implicit queues (Okasaki 1998), which make essential use of
+of the tail function becomes linear (Okasaki 1998).
+    Despite this a number of purely functional data structures ex-                           laziness (see Section 8).
+hibiting good performance no matter how they are used have been                            • The deque operations of Hinze and Paterson’s finger trees
+developed (see for instance Okasaki 1998; Kaplan and Tarjan 1999;                            (2006).1
+                                                                                           • Banker’s queues (Okasaki 1998), by using the generalised
+                                                                                             method described in Section 11.1
+                                                                                             The time bounds obtained using the library are verified with
+                                                                                          respect to an operational semantics for a small, lazy language; see
+ c ACM, 2008. This is the author’s version of the work. It is posted here by permission   Section 9. To increase trust in the verification it has been checked
+of ACM for your personal use. Not for redistribution. The definitive version was
+published in the Conference record of the 35th ACM SIGPLAN-SIGACT symposium
+                                                                                          mechanically (also using Agda, which doubles as a proof assistant).
+on Principles of programming languages (2008), http://doi.acm.org/10.1145/
+1328438.1328457.                                                                              1 Using an earlier, but very similar, version of the library.
+    The source code for the library, the examples mentioned above,          data Seq (a : ?) : N → ? where
+and the mechanisation of the correctness proof are available from             nil : Seq a zero
+the author’s web page (currently http://www.cs.chalmers.se/                   (::) : {n : N} → a → Seq a n → Seq a (suc n)
+~nad/). A technical report also describes the mechanisation in
+more detail (Danielsson 2007).                                         Note how the index (the natural number introduced after the last :
+    To summarise, the contributions of this work are as follows:       in the first line) is allowed to vary between the constructors. Seq a
+                                                                       is a family of types, with one type for every index n.
+ • A simple, lightweight library for semiformal verification of the        To illustrate the kind of pattern matching Agda allows for an
+     time complexity of a useful class of purely functional data       inductive family, let us define the tail function:
+     structures.
+                                                                            tail : {a : ?} → {n : N} → Seq a (suc n) → Seq a n
+ • The library has been applied to real-world examples.
+                                                                            tail (x :: xs) = xs
+ • The library has a well-defined semantics, and the stated time
+                                                                       We can and need only pattern match on (::), since the type of nil
+     bounds have been verified with respect to this semantics.
+                                                                       does not match the type Seq a (suc n) given in the type signature
+ • The correctness proofs have been checked using a proof assis-       for tail. As another example, consider the definition of the append
+     tant.                                                             function:
+    The rest of the paper is structured as follows: Section 2 de-           (++) : Seq a n1 → Seq a n2 → Seq a (n1 + n2 )
+scribes Agda and Section 3 describes the basics of T HUNK. The              nil       + ys = ys
+                                                                                      +
+implementation of the library is discussed in Section 4, some rules         (x :: xs) +
+                                                                                      + ys = x :: (xs +
+                                                                                                      + ys)
+for how the library must be used are laid down in Section 5, and
+Sections 6–8 contain further examples on the use of T HUNK. The        In the nil case the variable n1 in the type signature is unified with
+correctness proof is outlined in Sections 9–10, Section 11 motivates   zero, transforming the result type into Seq a n2 , allowing us to give
+and discusses a generalisation of the library, and Section 12 de-      ys as the right-hand side. (This assumes that zero + n2 evaluates to
+scribes some limitations. Finally related work is discussed in Sec-    n2 .) The (::) case can be explained in a similar way.
+tion 13 and Section 14 concludes.                                          Note that the hidden arguments of (+    +) were not declared in
+                                                                       its type signature. This is not allowed by Agda, but often done in
+2.    Host language                                                    the paper to reduce notational noise. Some other minor syntactic
+                                                                       changes have also been made in order to aid readability.
+This section discusses some aspects of Agda (Norell 2007; The
+Agda Team 2007), the language used for the examples in the paper,      Run-time and compile-time code Agda evaluates code during
+in order to make it easier to follow the text. Agda is a dependently   type checking; two types match if they reduce to the same normal
+typed functional language, and for the purposes of this paper it may   form. Hence it is useful to distinguish between compile-time code
+be useful to think of it as a total variant of Haskell (Peyton Jones   (code which is only evaluated at type-checking time) and run-time
+2003) with dependent types and generalised algebraic data types,       code (code which is executed at run-time). The principal purpose of
+but no infinite values or coinduction.                                 the T HUNK library is to annotate run-time code; the compile-time
+    T HUNK is not tied to Agda, but can be implemented in any          code will not be executed at run-time anyway, so there is not much
+language which supports the type system and evaluation orders          point in annotating it.
+used, see Sections 4 and 9.                                               Unfortunately Agda has no facilities for identifying compile-
+                                                                       time or run-time code. As a crude first approximation types are not
+Hidden arguments Agda lacks (implicit) polymorphism, but has           run-time, though.
+hidden arguments, which in combination with dependent types
+compensate for this loss. For instance, the ordinary list function
+map could be given the following type signature:                       3.       Library basics
+     map : {a, b : ?} → (a → b) → List a → List b                      An example will introduce the core concepts of T HUNK. By using
+                                                                       the library combinators the append function can be proved to be
+Here ? is the type of (small) types. Arguments within {. . .} are      linear in the length of the first sequence:
+hidden, and need not be given explicitly, if the type checker can
+infer their values from the context in some way. If the hidden              (++) : Seq a m → Seq a n
+arguments cannot be inferred, then they can be given explicitly by                 → Thunk (1 + 2 ∗ m) (Seq a (m + n))
+enclosing them within {. . .}:                                              nil       + ys = Xreturn ys
+                                                                                      +
+                                                                            (x :: xs) +
+                                                                                      + ys = X
+     map {Int } {Bool} : (Int → Bool) → List Int → List Bool
+                                                                               xs ++ ys >>= λxsys → X
+The same syntax can be used to pattern match on hidden arguments:              return (x :: xsys)
+     map {a} {b} f (x :: xs) = . . .                                   The rest of this section explains this example and the library in
+                                                                       more detail.
+Inductive families Agda has inductive families (Dybjer 1994),
+also known as generalised algebraic data types or GADTs. Data          Ticks As mentioned above the user has to insert ticks manually:
+types are introduced by listing the constructors and giving their           X
+                                                                                : Thunk n a → Thunk (1 + n) a
+types. Natural numbers, for instance, can be defined as follows:
+     data N : ? where                                                  The basic unit of cost is the rewriting of the left-hand side of a
+                                                                       definition to the right-hand side. Hence, for every function clause,
+       zero : N
+                                                                       lambda abstraction etc. the user has to insert a tick. (The X func-
+       suc : N → N
+                                                                       tion is a prefix operator of low precedence, reducing the need for
+As an example of a family of types consider the type Seq a n           parentheses.)
+of sequences (sometimes called vectors) of length n containing             By design the library is lightweight: no special language support
+elements of type a:                                                    for reasoning about time complexity is needed. It would be easy to
+turn the library from being semiformal into being formal by modi-       Summary The basic version of the library consists of just the
+fying the type-checker of an existing language to ensure that ticks     Thunk monad, X, force, and the function pay, which is introduced
+were always inserted where necessary (and a few other require-          in Section 8; pay is the key to taking advantage of lazy evaluation.
+ments listed in Section 5). However, the primary intended use of        The following list summarises the primitives introduced so far:
+T HUNK is the analysis of complicated data structures; it should not
+                                                                             Thunk : N → ? → ?
+interfere with “ordinary” code. Furthermore the freedom to choose
+where to insert ticks gives the user the ability to experiment with
+                                                                             X
+                                                                                    : Thunk n a → Thunk (1 + n) a
+different cost models.                                                       return : a → Thunk 0 a
+                                                                             (>>=) : Thunk m a → (a → Thunk n b) → Thunk (m + n) b
+Thunk monad The type Thunk is an “annotated” monad, with the                 force : Thunk n a → a
+                                                             >=):
+following types for the unit (return) and the bind operator (>
+   return : a → Thunk 0 a                                               4.    Implementation
+   (>>=) : Thunk m a → (a → Thunk n b) → Thunk (m + n) b
+                                                                        In the implementation of T HUNK the type Thunk n a is just a
+The monad combinators are used to combine the time complexities         synonym for the type a; n is a “phantom type variable” (Leijen
+of subexpressions. It makes sense to call this a monad since the        and Meijer 1999). However, this equality must not be exposed to
+monoid laws for 0 and + make sure that the monad laws are still         the library user. Hence the type is made abstract:
+“type correct”.
+                                                                             abstract
+Time bounds Let us now discuss the time complexity guarantees                  Thunk : N → ? → ?
+established by the library. Assume that t has type                             Thunk n a = a
+   a ≡ Thunk n1 (Thunk n2 . . . (Thunk nk b) . . .),                    Making a type or function abstract means that its defining equations
+                                                                        are only visible to other abstract definitions in the same module.
+where b is not itself equal to Thunk something. The library then        Hence, when type checking, if x : Thunk n a, then this reduces to
+guarantees that, if t evaluates to WHNF, then it does so in at most     x : a in the right-hand sides of the library primitives below, but in
+n ≡ n1 + n2 + . . . + nk steps. Denote the number n by time a.          other modules the two types a and Thunk n a are different.
+    The precondition that t must evaluate to WHNF is not a problem          The primitive operations of the library are basically identity
+in Agda, since Agda is a total language. In partial languages one has   functions; return and (>>=) form an annotated identity monad:
+to be more careful, though. Consider the following code, written in
+some partial language:                                                       abstract
+                                                                               X
+                                                                                  : Thunk n a → Thunk (1 + n) a
+   ω:N                             ticks : Thunk ω a                           X
+                                                                                 x=x
+   ω =1+ω                          ticks = Xticks
+                                                                               return : a → Thunk 0 a
+The value ticks does not have a WHNF. Since Agda is total the                  return x = x
+precondition above will implicitly be assumed to be satisfied when
+the examples in the rest of the paper are discussed.                           (>>=) : Thunk m a → (a → Thunk n b) → Thunk (m + n) b
+    One can often extract more information than is at first obvious            x> >= f = f x
+from the given time bounds. For instance, take two sequences                   force : Thunk n a → a
+xs : Seq a 7 and ys : Seq a 3 (for some a). When evaluating xs + + ys          force x = x
+a WHNF will be obtained in time (Thunk 15 (Seq a 10)) = 15
+                                                                        This ensures minimal run-time overhead, and also that the imple-
+steps. This WHNF has to be z :: zs for some z : a, zs : Seq a 9.
+                                                                        mentation of T HUNK corresponds directly to the erasure function
+Since time (Seq a 9) = 0 this means that zs evaluates to WHNF in
+                                                                        used to prove the library correct (see Section 9.1).
+zero steps. Continuing like this we see that xs +
+                                                + ys really evaluates
+                                                                           It may be possible to implement a variant of the library in a strict
+to spine-normal form in 15 steps; even normal form if a does not
+                                                                        language with explicit support for laziness (with memoisation).
+contain embedded Thunks. This example shows that types without
+                                                                        The correctness statement and proof, and perhaps also some type
+embedded Thunks are treated as if they were strict. Section 7 shows
+                                                                        signatures, would probably need to be modified, though.
+how non-strict types can be handled.
+Run function There is a need to interface annotated code with           5.    Conventions
+“ordinary” code, which does not run in the Thunk monad. This is
+                                                                        There are some conventions about how the library must be used
+done by the force function:
+                                                                        which are not captured by the type system:
+   force : Thunk n a → a                                                 • Every run-time function clause (including those of anonymous
+This function must of course not be used in code which is analysed.          lambdas) has to start with X.
+                                                                         • The function force may not be used in run-time terms.
+Equality proofs The Agda type checker does not automatically
+prove arithmetical equalities. As a result, the definition of (+  +)     • Library functions may not be used partially applied.
+above does not type check: Agda cannot see that the tick count of       The correctness of the library has only been properly verified for
+the right-hand side of the last equation, 1+((1+2∗m)+(1+0)) (for        a simple language which enforces all these rules through syntac-
+some variable m : N), is the same as 1 + 2 ∗ (1 + m). This problem      tic restrictions (see Section 9.1); Agda does not, hence these con-
+can be solved by inserting a proof demonstrating the equality of        ventions are necessary. Further differences between Agda and the
+these expressions into the code. The problem is an artifact of Agda,    simple language are discussed in Section 10.
+though; simple arithmetical equalities such as the one above could          The rest of this section discusses and motivates the conventions.
+easily be proved automatically, and to aid readability no such proofs
+are written out in the paper, with the exception of a discussion of     Run-time vs. compile-time It would be very awkward to have
+equality proofs in Section 10.                                          to deal with thunks in the types of functions, so the rules for X
+only apply to terms that will actually be executed at run-time. The           (=<<) : (a → Thunk m b) → Thunk n a → Thunk (n + m) b
+function force may obviously not be used in run-time terms, since             f =<< c = c >
+                                                                                          >= f
+it can be used to discard annotations.
+                                                                         This function does not add any overhead to the correctness proof
+Ticks everywhere One might think that it is possible to omit X           since it is identical to bind (except for a different argument order).
+in non-recursive definitions, and still obtain asymptotically correct    Furthermore it is useful; it is used several times in the next section.
+results. This is not true in general, though. Consider the following        The following thunkified variant of if-then-else will also be
+function, noting that the last anonymous lambda is not ticked:           used:
+     build : (n : N) → Thunk (1 + 2 ∗ n) (N → Thunk 1 N)                      if then else : Bool → a → a → Thunk 1 a
+     build zero = Xreturn (λn → Xreturn n)                                    if true then x else y = Xreturn x
+     build (suc n) = X                                                        if false then x else y = Xreturn y
+       build n >>= λf → X
+       return (λn → f (suc n))
+                                                                         7.    Non-strict data types
+The function build n, when forced, returns a function f : N →
+Thunk 1 N which adds n to its input. However, f is not a constant-       Data types defined in an ordinary way are treated as strict. In order
+time function, so this is clearly wrong. The problem here is the         to get non-strict behaviour Thunk has to be used in the definition
+lambda which we have not paid for.                                       of the data type. To illustrate this a linear-time function which
+                                                                         calculates the minimum element in a non-empty list will be defined
+Partial applications The guarantees given by T HUNK are verified         by using insertion sort.
+by defining a function p·q which erases all the library primitives,         First lazy sequences are defined:
+and then showing that, for every term t whose time is n, the erased
+term ptq takes at most n steps amortised time to evaluate to WHNF             data Seq L (a : ?) (c : N) : N → ? where
+(see Section 9).                                                                nil L : Seq L a c 0
+    Now, preturn tq = ptq, so if partial applications of library func-          (:: L ) : a → Thunk c (Seq L a c n) → Seq L a c (1 + n)
+tions were allowed we would have preturnq = λx → x. However,             Seq L a c n stands for a lazy sequence of length n, containing
+an application of the identity function takes one step to evaluate,      elements of type a, where every tail takes c steps to force; note the
+whereas return has zero overhead. Hence partial applications of li-      use of Thunk in the definition of (:: L ). A variant where different
+brary functions are not allowed. (It may be useful to see them as        tails take different numbers of steps to force is also possible (see
+annotations, as opposed to first-class entities.)                        Section 11), but not needed here.
+                                                                             The function insert inserts an element into a lazy sequence in
+6.    Some utility functions                                             such a way that if the input is sorted the output will also be sorted.
+                                                                         To compare elements insert uses the function (≤) : a → a →
+Before moving on to some larger examples a couple of utility
+                                                                         Thunk 1 Bool; for simplicity it is assumed that comparisons take
+functions will be introduced.
+   When defining functions which have several cases the types            exactly one step.2
+of the different case branches have to match. For this purpose                insert : {c : N} → a → Seq L a c n
+the following functions, which increase the tick counts of their                      → Thunk 4 (Seq L a (4 + c) (1 + n))
+arguments, are often useful:                                                  insert {c} x nil L       =X
+     wait : (n : N) → Thunk m a → Thunk (1 + n + m) a                            returnw 2 (x :: L returnw (3 + c) nil L )
+     wait zero x = Xx                                                         insert {c} x (y :: L ys) = X
+     wait (suc n) x = Xwait n x                                                  x≤y>    >= λb → X
+                                                                                 if b then x :: L wait (2 + c) (wait L 2 (y :: L ys))
+     returnw : (n : N) → a → Thunk (1 + n) a
+                                                                                      else y :: L (insert x =<< ys)
+     returnw zero x = Xreturn x
+     returnw (suc n) x = Xreturnw n x                                    When x ≤ y the function wait L is used to ensure that the resulting
+                                                                         sequence has the right type:
+Note that returnw cannot be defined in terms of wait; the extra tick
+would give rise to a different type:                                          wait L : (c : N) → Seq L a c0 n
+                                                                                     → Thunk 1 (Seq L a (2 + c + c0 ) n)
+     returnw : (n : N) → a → Thunk (2 + n) a
+                                                                              wait L c nil L       = Xreturn nil L
+     returnw n x = Xwait n (return x)
+                                                                              wait L c (x :: L xs) = Xreturn (x :: L wait c (wait L c =<< xs))
+Note also that, to improve performance (as opposed to time
+bounds), it is a good idea to add these functions to the trusted         By using wait L all elements in the tail get assigned higher tick
+code base:                                                               counts than necessary. It would be possible to give insert a more
+                                                                         precise type which did not overestimate any tick counts, but this
+     abstract                                                            type would be rather complicated. The type used here is a compro-
+       wait : (n : N) → Thunk m a → Thunk (1 + n + m) a                  mise which is simple to use and still precise enough.
+       wait x = x                                                           Note that the library does not give any help with solving re-
+       returnw : (n : N) → a → Thunk (1 + n) a                           currence equations; it just checks the solution encoded by the user
+       returnw x = x                                                     through type signatures and library primitives. (The arguments to
+                                                                         functions like wait can often be inferred automatically in Agda,
+This does not increase the complexity of the main correctness            obviating the need for the user to write them. For clarity they are
+proof, since we know that the functions could be implemented in          included here, though.)
+the less efficient way above.
+   The function (=<<), bind with the arguments flipped, is also              2 Agda has parameterised modules, so (≤) does not need to be an
+included in the trusted core:                                            explicit argument to insert.
+   Insertion sort, which takes an ordinary sequence as input but          with constant-time head, snoc and tail.3 In this example using pay
+gives a lazy sequence as output, can now be defined as follows:           corresponds to paying off so-called debits in Okasaki’s banker’s
+                                                                          method (1998), hence the name.
+      sort : Seq a n → Thunk (1 + 5 ∗ n) (Seq L a (4 ∗ n) n)
+                                                                             When using the T HUNK library debits are represented explicitly
+      sort nil       = Xreturn nil L                                      using thunked arguments in data type definitions. Implicit queues
+      sort (x :: xs) = Xinsert x =<< sort xs                              are represented by the following nested data type:
+Note that the time needed to access the first element of the result is       data Q (a : ?) : ? where
+linear in the length of the input, whereas the time needed to force            empty : Q a
+the entire result is quadratic. Using sort and head the minimum
+                                                                               single : a → Q a
+function can easily be defined for non-empty sequences:
+                                                                               twoZero : a → a → Thunk 5 (Q (a × a))        →Qa
+      head : Seq L a c (1 + n) → Thunk 1 a                                     twoOne : a → a → Thunk 3 (Q (a × a)) → a → Q a
+      head (x :: L xs) = Xreturn x                                             oneZero : a →         Thunk 2 (Q (a × a))    →Qa
+      minimum : Seq a (1 + n) → Thunk (8 + 5 ∗ n) a                            oneOne : a →                   Q (a × a) → a → Q a
+      minimum xs = Xhead =<< sort xs                                      The recursive constructors take queues of pairs of elements, placed
+   As a comparison it can be instructive to see that implementing         after the first one or two elements, and before the last zero or one
+maximum using insertion sort and last can lead to quadratic be-           elements. Okasaki’s analysis puts a certain number of debits on
+haviour:                                                                  the various subqueues. These invariants are reflected in the thunks
+                                                                          above (modulo some details in the analysis).
+      last : Seq L a c (1 + n) → Thunk (1 + (1 + n) ∗ (1 + c)) a              The snoc function adds one element to the end of a queue.
+      last (x :: L xs) = Xlast0 x =<< xs                                  Okasaki’s analysis tells us that this function performs O(1) un-
+         where                                                            shared work and discharges a certain number of debits. We do not
+         last0 : a → Seq L a c n → Thunk (1 + n ∗ (1 + c)) a              need to keep these two concepts separate (even though we could),
+         last0 x nil L       = Xreturn x                                  hence the following type for snoc:
+         last0 x (y :: L ys) = Xlast0 y =<< ys                               snoc : Q a → a → Thunk 5 (Q a)
+      maximum : Seq a (1 + n) → Thunk (13 + 14 ∗ n + 4 ∗ nˆ2) a              snoc empty                    x1 = Xreturnw 3 (single x1 )
+      maximum xs = Xlast =<< sort xs                                         snoc (single x1 )             x2 = X
+Fortunately there are better ways to implement this function.                  returnw 3 (twoZero x1 x2 (returnw 4 empty))
+                                                                             snoc (twoZero x1 x2 xs3 ) x4 = X
+                                                                               pay 2 xs3 >>= λxs03 → X
+8.     Essential laziness                                                      returnw 0 (twoOne x1 x2 xs03 x4 )
+The time bound of the minimum function only requires non-                    snoc (twoOne x1 x2 xs3 x4 ) x5 = X
+strictness, not memoisation. To make use of laziness to obtain better          xs3 >>= λxs03 → X
+time bounds pay can be used:
+                                                                               return (twoZero x1 x2 (snoc xs03 (x4 , x5 )))
+      abstract                                                               snoc (oneZero x1 xs2 )        x3 = X
+        pay : (m : N) → Thunk n a → Thunk m (Thunk (n − m) a)                  xs2 >>= λxs02 → X
+        pay x = x                                                              returnw 0 (oneOne x1 xs02 x3 )
+(Here n − m = 0 whenever n < m.)                                             snoc (oneOne x1 xs2 x3 )      x4 = X
+   The correctness of pay is obvious, since                                    pay 3 (snoc xs2 (x3 , x4 )) >
+                                                                                                           >= λxs234 → X
+                                                                               return (oneZero x1 xs234 )
+      time (Thunk n a) ≤ time (Thunk m (Thunk (n − m) a)).
+                                                                          Note how the invariants encoded in the data structure, together with
+However, more intuition may be provided by the following inter-
+                                                                          the use of pay, ensure that we can show that the function takes
+pretations of pay:
+                                                                          constant amortised time even though it is recursive.
+1. When pay m t is executed (as part of a sequence of binds) the             Note also that using call-by-value or call-by-name to evaluate
+   thunk t is executed for m steps and then suspended again.              snoc leads to worse time bounds. Consider a “saturated” queue q,
+                                                                          built up by repeated application of snoc to empty:
+2. When pay m t is executed the thunk t is returned immediately,
+   but with a new type. If t is never forced, then we have paid m            q = twoOne x x (twoOne (x, x) (x, x) (. . . empty . . .) (x, x)) x
+   steps too much. If t is forced exactly once, then we have paid
+   the right amount. And finally, if t is forced several times, then it   In a strict setting it takes O(d) steps to evaluate snoc q x, where d is
+   is memoised the first time and later the memoised value is used,       the depth of the queue. If snoc q x is evaluated k times, this will take
+   so the amount paid is still a correct upper bound.                     O(kd) steps, and by choosing k high enough it can be ensured that
+                                                                          the average number of steps needed by snoc is not constant. If call-
+The first way of thinking about pay may be more intuitive. Fur-           by-name is used instead, then the lack of memoisation means that
+thermore, if it could be implemented, it would lead to worst-case,        q = snoc (snoc (. . . empty . . .) x) x will be evaluated to WHNF
+instead of amortised, time bounds (assuming a suitably strict se-         each time snoc q x is forced, leading to a similar situation.
+mantics). However, the extra bookkeeping needed by the first ap-              It remains to define the view function (view left), which gives
+proach seems to make it hard to implement without non-constant            the first element and the rest of the queue. Forcing the tail takes
+overheads; consider nested occurrences of pay.                            longer than just viewing the head, so the following data type is
+                                                                          defined to wrap up the result of view :
+8.1    Implicit queues
+The interpretations above do not explain why pay is useful. To do             3 The presentation used here is due to Ross Paterson (personal commu-
+this I will implement implicit queues (Okasaki 1998), FIFO queues         nication), with minor changes.
+      data View (a : ?) : ? where                                             well-typed. For instance, the oneOne case of snoc gives rise to
+        nil : View a                                                         the inequality 3 + d11 + (s − d10 ) ≤ s. Solve these inequalities.
+        cons : a → Thunk 4 (Q a) → View a                                    If no solution can be found, then one of the assumptions above
+                                                                               was incorrect.
+The function itself is defined as follows:
+                                                                         5. Optionally: If, for instance, a pay annotation was unnecessary,
+      view : {a : ?} → Q a → Thunk 1 (View a)                             then it may be possible to tighten the time bounds a little, since
+      view empty        = Xreturn nil                                     a tick can be removed.
+      view (single x1 ) = X
+         return (cons x1 (returnw 3 empty))
+      view (twoZero x1 x2 xs3 ) = Xreturn (cons x1
+                                                                         9.     Correctness
+         (pay 3 xs3 >>= λxs03 → X                                        The correctness of the library is established as follows:
+         return (oneZero x2 xs03 )))                                     1. Two small languages are defined: the simple one without the
+      view (twoOne x1 x2 xs3 x4 ) = Xreturn (cons x1                      Thunk type, and the thunked one with the library functions as
+         (xs3 >>= λxs03 → X                                                 primitives. An erasure function p·q converts thunked terms to
+         return (oneOne x2 xs03 x4 )))                                      simple ones.
+      view {a} (oneZero x1 xs2 ) = X                                    2. A lazy operational semantics is defined for the simple language,
+         return (cons x1 (expand =<< view =<< xs2 ))                      and another operational semantics is defined for the thunked
+         where                                                              language. It is shown that, under erasure, the thunked semantics
+         expand : View (a × a) → Thunk 1 (Q a)                             is equivalent to the simple one.
+         expand nil                    = Xreturn empty                  3. The T HUNK library guarantees (see Section 3) are established
+         expand (cons (y1 , y2 ) ys3 ) = X                                 for the thunked semantics. Since the two semantics are equiva-
+            return (twoZero y1 y2 (wait 0 ys3 ))                            lent this implies that the guarantees hold for erased terms eval-
+      view {a} (oneOne x1 xs2 x3 ) = X                                     uated using the simple semantics.
+         return (cons x1 (expand =<< view xs2 ))                           As shown in Section 4 the library is implemented by ignoring
+         where                                                           all annotations. Hence what is actually run corresponds directly to
+         expand : View (a × a) → Thunk 3 (Q a)                          the erased terms mentioned above, so the correctness guarantees
+         expand nil                    = Xreturnw 1 (single x3 )        extend also to the actual library (assuming that Agda has an oper-
+         expand (cons (y1 , y2 ) ys3 ) = X                              ational semantics corresponding to the one defined for the simple
+            pay 1 ys3 >>= λys03 → X                                      language; currently Agda does not have an operational semantics).
+            return (twoOne y1 y2 ys03 x3 )                               There are two caveats to this statement. One is the time needed to
+                                                                         evaluate the library functions. However, they all evaluate in con-
+8.2     Calculating invariants                                           stant time, and I find it reasonable to ignore these times. The other
+                                                                         is the difference between the small languages defined here and a
+It should be noted that the library does not help much with the          full-scale language like Agda. These differences are discussed fur-
+design of efficient data structures, except perhaps by providing a       ther in Section 10.
+clear model of certain aspects of lazy evaluation. It may still be           All nontrivial results discussed in this section have been proved
+instructive to see how the invariants used above can be obtained.
+                                                                         formally using Agda.4 There are some differences between the for-
+Assuming that the general structure of the code has been decided,
+                                                                         malisation presented here and the mechanised one, most notably
+that the code is expected to be constant-time, and that the number
+                                                                         that de Bruijn indices are used to represent variables in the mech-
+of debits on all the subqueues is also expected to be constant, this
+                                                                         anisation. The verification of some of the extensions discussed in
+is how it can be done:
+                                                                         Sections 10–11 have also been mechanised. For more details, see
+1. Make all the subqueues thunked, also the one in the oneOne            Danielsson (2007).
+   constructor.
+                                                                         9.1     Languages
+2. Denote the time bounds and the number of debits on the various
+   subqueues by variables. For instance:                                 Both of the two small languages are simply typed lambda calculi
+                                                                         with natural numbers and products. Using dependently typed lan-
+         oneZero : a → Thunk d10 (Q (a × a))    →Qa                      guages for the correctness proof would be possible, but this aspect
+         oneOne : a → Thunk d11 (Q (a × a)) → a → Q a                    of the type systems appears to be largely orthogonal to the correct-
+                                                                         ness result. Furthermore it would have been considerably harder to
+3. Assume a worst case scenario for how many pay annotations
+                                                                         mechanise the proofs. Hence I chose to use simply typed languages.
+   etc. are necessary. Calculate the amounts to pay using the vari-
+                                                                             The syntax of contexts, types and terms for the simple language
+   ables introduced in the previous step. For instance, the oneOne
+                                                                         is defined as follows (with x, y variables):
+   case of snoc takes the following form, if s is the time bound for
+   snoc:                                                                       0 ::=  | 0, x : τ
+         snoc (oneOne x1 xs2 x3 ) x4 =    X                                    τ ::= Nat | τ1 × τ2 | τ1 → τ2
+           xs2                                  >
+                                                >= λxs02 → X                   t ::= x | λx.t | t1 · t2
+                                                                                    | (t1 , t2 ) | uncurry (λxy.t)
+           pay (s − d10 ) (snoc xs2 (x3 , x4 )) >
+                                  0             >= λxs234 → X
+                                                                                    | z | s t | natrec t1 (λxy.t2 )
+           return? (oneZero x1 xs234 )
+                                                                         Here natrec is the primitive recursion combinator for natural num-
+      (The function return? could be either return or returnw n, for
+                                                                         bers, and uncurry is the corresponding combinator for products.
+      some n, depending on the outcome of the analysis.)
+4. The basic structure of the code now gives rise to a number of              4 Agda currently does not check that all definitions by pattern matching
+   inequalities which have to be satisfied in order for the code to be   are exhaustive. Hence care has been taken to check this manually.
+                        Common typing rules                             Erasure extends in a natural way to contexts, and term erasure can
+                                                                        easily be verified to preserve types,
+      0(x) = τ             0 ` t1 : τ1 → τ2       0 ` t2 : τ1
+                                                                                          0 ` t:τ        ⇒     p0q ` ptq : pτ q.
+      0 ` x:τ                       0 ` t1 · t2 : τ2
+                                                                           Free use of force or failure to insert ticks would invalidate all
+      0, x : τ1 ` t : τ2            0 ` t1 : τ1       0 ` t2 : τ2       time complexity guarantees, so a subset of the thunked language is
+                                                                        defined, the run-time terms:
+     0 ` λx.t : τ1 → τ2               0 ` (t1 , t2 ) : τ1 × τ2
+                                                                              e ::= x | λx.Xe | e1 · e2
+         0, x : τ1 , y : τ2 ` t : τ                                                | (e1 , e2 ) | uncurry (λxy.Xe)
+    0 ` uncurry (λxy.t) : τ1 × τ2 → τ                 0 ` z : Nat                  | z | s e | natrec (Xe1 ) (λxy.Xe2 )
+                                                                                   | Xe | return e | e1 > >= e2 | pay n e
+   0 ` t : Nat           0 ` t1 : τ   0, x : Nat, y : τ ` t2 : τ        Note that all the conventions set up in Section 5 are satisfied by the
+  0 ` s t : Nat            0 ` natrec t1 (λxy.t2 ) : Nat → τ            run-time terms: every “right-hand side” starts with a tick, force is
+                                                                        not used, and library functions cannot be used partially applied.
+           Extra typing rules for the thunked language
+                                                                        9.2     Operational semantics
+     0 ` t : Thunk n τ                         0 ` t:τ
+                                                                        Let us now define the operational semantics for the two languages.
+  0 ` Xt : Thunk (1 + n) τ              0 ` return t : Thunk 0 τ
+                                                                        The semantics, which are inspired by Launchbury’s semantics for
+                                                                        lazy evaluation (1993), define how to evaluate a term to WHNF.
+     0 ` t1 : Thunk n1 τ1     0 ` t2 : τ1 → Thunk n2 τ2
+              0 ` t1 >
+                     >= t2 : Thunk (n1 + n2 ) τ2                        Simple semantics We begin with the semantics for the simple
+                                                                        language. Terms are evaluated in heaps (or environments); lists of
+                         0 ` t : Thunk n τ                              bindings of variables to terms:
+                          0 ` force t : τ                                     6 ::= ∅ | 6, x 7→ t
+                                                                        Heaps have to be well-typed with respect to a context:
+                      0 ` t : Thunk n τ
+                                                                                                       0 ` 6       0 ` t:τ
+           0 ` pay m t : Thunk m (Thunk (n − m) τ )                                  ` ∅                                    (x fresh)
+                                                                                                        0, x : τ ` 6, x 7→ t
+Figure 1. The type systems. All freshness side conditions have          Note that these rules ensure that there are no cycles in the heap.
+been omitted.                                                           This is OK since there is no recursive let allowing the definition of
+                                                                        cyclic structures, and even if there were a recursive let the T HUNK
+                                                                        library would not be able to make use of the extra sharing anyway.
+    The thunked language extends the syntax with the library prim-          A subset of the terms are identified as being values:
+itives as follows:
+                                                                              v ::= λx.t
+   τ ::= . . . | Thunk n τ                                                         | (x1 , x2 ) | uncurry (λxy.t)
+   t ::= . . . | Xt | return t | t1 >
+                                    >= t2 | force t | pay n t                      | z | s x | natrec x1 (λxy.t2 )
+Here n stands for a natural number, not a term of type Nat.             Note that these values are all in WHNF. Several of the constructors
+    The type systems for the two languages are given in Figure 1. In    take variables as arguments; this is to increase sharing. Once again,
+the remaining text only well-typed terms are considered. No type        T HUNK cannot take advantage of this sharing, but I have tried to
+annotations are present in the syntax above, but this is just to sim-   keep the semantics close to what a real-world lazy language would
+plify the presentation. The mechanised versions of the languages        use. (Furthermore the generalised version of the library, described
+are fully annotated.                                                    in Section 11, can take advantage of some of this sharing.)
+    As noted above an erasure operation taking types and terms              The big-step operational semantics for the simple language is
+from the thunked language to the simple one is defined:                 inductively defined in Figure 2. The notation 61 | t ⇓n 62 | v
+   pNatq         = Nat                                                  means that t, when evaluated in the heap 61 , reaches the WHNF v
+   pτ1 × τ2 q    = pτ1 q × pτ2 q                                        in n steps; the resulting heap is 62 . (Here it is assumed that 61 and t
+   pτ1 → τ2 q = pτ1 q → pτ2 q                                           are well-typed with respect to the same context.) In order to reduce
+   pThunk n τ q = pτ q                                                  duplication of antecedents an auxiliary relation is used to handle
+                                                                        application: 61 | v1 • x2 ⇓n 62 | v means that the application of
+   pxq                   =x                                             the value v1 to the variable x2 evaluates to v in n steps, with initial
+   pλx.tq                = λx.ptq                                       heap 61 and final heap 62 .
+   pt1 · t2 q            = pt1 q · pt2 q                                    In the description of the semantics all variables are assumed to
+   p(t1 , t2 )q          = (pt1 q, pt2 q)                               be globally unique (by renaming, if necessary). The mechanised
+   puncurry (λxy.t)q = uncurry (λxy.ptq)                                version of the semantics uses de Bruijn indices, so name clashes
+   pzq                   =z                                             are not an issue there.
+   ps tq                 = s ptq                                            The semantics is syntax-directed, and hence deterministic. Fur-
+   pnatrec t1 (λxy.t2 )q = natrec pt1 q (λxy.pt2 q)                     thermore types are preserved,
+   pXtq                  = ptq                                                    01 ` 61 ∧ 01 ` t : τ ∧ 61 | t ⇓n 62 | v            ⇒
+   preturn tq            = ptq
+   pt1 >>= t2 q          = pt2 q · pt1 q                                                     ∃ 02 . 02 ` 62 ∧ 02 ` v : τ.
+   pforce tq             = ptq                                          In the mechanisation this is true by construction. It is easy to
+   ppay n tq             = ptq                                          make small mistakes when formalising languages, and working
+                                Values                                   The x 7→n e bindings are used to keep track of terms which have
+                                                                         already been paid off, but not yet evaluated. The credit associated
+                        6 | λx.t ⇓0 6 | λx.t                             with a heap is the total tick count of such bindings:
+                                                                               credit ∅            =0
+                                                                               credit (6, x 7→ e) = credit 6
+          6 | (t1 , t2 ) ⇓0 6, x1 7→ t1 , x2 7→ t2 | (x1 , x2 )                credit (6, x 7→n e) = credit 6 + n
+                                                                         The credit will be used to state the correctness result later.
+           6 | uncurry (λxy.t) ⇓0 6 | uncurry (λxy.t)                       The thunked semantics uses the following values, which are all
+                                                                         run-time:
+       6 | z ⇓0 6 | z               6 | s t ⇓0 6, x 7→ t | s x                 v ::= λx.Xe
+                                                                                    | (x1 , x2 ) | uncurry (λxy.Xe)
+                                                                                    | z | s x | natrec (Xx1 ) (λxy.Xe2 )
+   6 | natrec t1 (λxy.t2 ) ⇓0 6, x1 7→ t1 | natrec x1 (λxy.t2 )                     | returnn v
+                               Variables                                 Here returnn v stands for n applications of X to return v.
+                          61 | t ⇓n 62 | v                                   The thunked semantics, denoted by 61 | e n 62 | v, is
+                                                                         given in Figure 3 (and presented with the same assumptions as the
+             61 , x 7→ t, 6 0 | x ⇓n 62 , x 7→ v, 6 0 | v                previous one). The thunked semantics preserves types, analogously
+                             Application                                 to the simple one. Note that only binds (>  >=) introduce bindings
+                                                                         of the form x 7→n e, and that when a variable x bound like
+   61 | t1 ⇓n1 62 | v1         62 , x2 7→ t2 | v1 • x2 ⇓n2 63 | v        this is evaluated, it is updated with an unannotated binding; this
+                     61 | t1 · t2 ⇓n1 +n2 63 | v                         memoisation is the one tracked by the library.
+                                                                             The following small example illustrates what can be derived
+                                                                         using the thunked semantics:
+                    61 | t1 [x := x2 ] ⇓n 62 | v
+                   61 | (λx.t1 ) • x2 ⇓1+n 62 | v                               ∅, x 7→1 (λy.Xreturn y) · z | x 1 ∅, y 7→ z, x 7→ z | z.
+                                                                         Note that x : Nat and time Nat = 0, but the evaluation takes one
+                    61 | x2 ⇓n1 62 | (x3 , y3 )                          step; the change in heap credit “pays” for this step (compare with
+               62 | t1 [x := x3 , y := y3 ] ⇓n2 63 | v                   the invariant in Section 9.3).
+           61 | uncurry (λxy.t1 ) • x2 ⇓1+n1 +n2 63 | v                  Equivalence The thunked semantics is both sound,
+
+           61 | x3 ⇓n1 62 | z          62 | x1 ⇓n2 63 | v                       61 | e n 62 | v       ⇒      p61 q | peq ⇓n p62 q | pvq,
+
+          61 | natrec x1 (λxy.t2 ) • x3 ⇓1+n1 +n2 63 | v                 and complete,
+                                                                                               p61 q | peq ⇓n 62 | v       ⇒
+                      61 | x3 ⇓n1 62 | s x0                                    ∃ 620 , v0 . p620 q = 62 ∧ pv0 q = v ∧ 61 | e n 620 | v0 ,
+     62 , y 7→ natrec x1 (λxy.t2 ) · x0 | t2 [x := x0 ] ⇓n2 63 | v
+                                                                         with respect to the simple one. (Here erasure has been extended
+          61 | natrec x1 (λxy.t2 ) • x3 ⇓1+n1 +n2 63 | v                 in the obvious way to heaps.) These properties are almost trivial,
+                                                                         since the rules for the two semantics are identical up to erasure,
+Figure 2. Operational semantics for the simple language. Note that       and can be proved by induction over the structure of derivations.
+only reductions (rules with • in the left-hand side) contribute to the   Some auxiliary lemmas, such as pe[x := y]q = peq[x := y], need
+cost of a computation.                                                   to be proved as well.
+
+                                                                         9.3     Time complexity guarantees
+with well-typed syntax is nice since many mistakes are caught            Now that we know that the two semantics are equivalent the only
+early.                                                                   thing remaining is to verify the time complexity guarantees for the
+    The cost model used by the semantics is that of the T HUNK           thunked semantics. It is straightforward to prove by induction over
+library: only reductions cost something. Nothing is charged for          the structure of derivations that the following invariant holds:
+looking up variables (i.e. following pointers into the heap), for
+instance.                                                                                    0 ` e:τ      61 | e n 62 | v
+                                                                                           credit 62 + n ≤ credit 61 + time τ
+Thunked semantics Now on to the thunked semantics, which
+only applies to run-time terms. In order to be able to prove cor-        (The time function was introduced in Section 3.) Note that when a
+rectness the thunked semantics has more structure in the heap:           computation is started in an empty heap this invariant implies that
+                                                                         n ≤ time τ , i.e. the time bound given by the type is an upper bound
+                  6 ::= ∅ | 6, x 7→ e | 6, x 7→n e                       on the actual number of computation steps. In the general case the
+                                                                         inequality says that time τ is an upper bound on the actual number
+As before, only well-typed heaps are considered:
+                                                                         of steps plus the increase in heap credit (which may sometimes
+                            0 ` 6       0 ` e:τ                          be negative), i.e. time τ is an upper bound on the amortised time
+          ` ∅                                    (x fresh)              complexity with respect to the heap credit.
+                             0, x : τ ` 6, x 7→ e
+                                                                            By using completeness the invariant above can be simplified:
+             0 ` 6       0 ` e : Thunk n τ                                                0 ` e:τ     p61 q | peq ⇓n 62 | v
+                                           (x fresh)
+                 0, x : τ ` 6, x 7→n e                                                         n ≤ credit 61 + time τ
+                                                                          Values
+
+ 6 | λx.Xe 0 6 | λx.Xe                6 | (e1 , e2 ) 0 6, x1 7→ e1 , x2 7→ e2 | (x1 , x2 )        6 | uncurry (λxy.Xe) 0 6 | uncurry (λxy.Xe)
+
+
+      6 | z 0 6 | z              6 | s e 0 6, x 7→ e | s x           6 | natrec (Xe1 ) (λxy.Xe2 ) 0 6, x1 7→ e1 | natrec (Xx1 ) (λxy.Xe2 )
+                                                                         Variables
+                                 61 | e n 62 | v                                               61 | e n 62 | returnm v
+                     61 , x 7→ e, 6 0 | x n 62 , x 7→ v, 6 0 | v                      61 , x 7→m e, 6 0 | x n 62 , x 7→ v, 6 0 | v
+                                                                    Library primitives
+       61 | e n 62 | returnm v                          61 | e n 62 | v                                  61 | e n 62 | returnm1 v
+   61 | Xe n 62 | return1+m v                   61 | return e n 62 | return0 v               61 | pay m2 e n 62 | returnm2 (returnm1 −m2 v)
+
+                    61 | e2 n1 62 | v2            62 , x1 7→m1 e1 | v2 • x1 n2 63 | returnm2 v
+                                                                                                         (if 01 ` e1 : Thunk m1 τ1 )
+                                              >= e2 n1 +n2 63 | returnm1 +m2 v
+                                      61 | e1 >
+                                                                       Application
+           61 | e1 n1 62 | v1             62 , x2 7→ e2 | v1 • x2 n2 63 | v                     61 | e1 [x := x2 ] n 62 | returnm v
+                              61 | e1 · e2 n1 +n2 63 | v                                      61 | (λx.Xe1 ) • x2 1+n 62 | return1+m v
+
+                                    61 | x2 n1 62 | (x3 , y3 )       62 | e1 [x := x3 , y := y3 ] n2 63 | returnm v
+                                              61 | uncurry (λxy.Xe1 ) • x2 1+n1 +n2 63 | return1+m v
+
+                                                61 | x3 n1 62 | z          62 | x1 n2 63 | returnm v
+                                           61 | natrec (Xx1 ) (λxy.Xe2 ) • x3 1+n1 +n2 63 | return1+m v
+
+                      61 | x3 n1 62 | s x0           62 , y 7→ natrec (Xx1 ) (λxy.Xe2 ) · x0 | e2 [x := x0 ] n2 63 | returnm v
+                                           61 | natrec (Xx1 ) (λxy.Xe2 ) • x3 1+n1 +n2 63 | return1+m v
+
+Figure 3. Operational semantics for the thunked language. If the right-hand side of an antecedent is returnm v, then the only possible
+type-correct values are returnm v (for suitable m and v); this can be seen as a form of pattern matching.
+
+
+This statement does not refer to the thunked semantics, but is not                 The proofs of equivalence and correctness go through easily with
+compositional, since 62 does not carry any credit.                                 these rules.
+                                                                                      Note that nothing is charged for the applications above; only
+10.     Extensions                                                                 when all arguments have been supplied (and hence evaluation of the
+                                                                                   right-hand side can commence) is something charged. If this cost
+This section discusses some possible extensions of the simple lan-
+                                                                                   measure is too coarse for a certain application, then two-argument
+guages used to prove the library correct. These extensions are
+                                                                                   lambdas should not be used. (Note that λx.Xλy.Xe still works.)
+meant to indicate that the correctness proof also applies to a full-
+                                                                                      Partial applications of constructors can be treated similarly; in
+scale language such as Agda.
+                                                                                   the mechanised correctness proof the successor constructor s is a
+Partial applications Partial applications of library primitives                    function of type Nat → Nat.
+were disallowed in Section 5. Other partial applications are al-
+lowed, though. As an example, two-argument lambdas can be in-                      Inductive types The examples describing the use of T HUNK made
+troduced (with the obvious typing rules):                                          use of various data types. Extending the languages with strictly
+            t ::= . . . | λxy.t        v ::= . . . | λxy.t                         positive inductive data types or families (Dybjer 1994) should be
+                                                                                   straightforward, following the examples of natural numbers and
+           e ::= . . . | λxy.Xe             v ::= . . . | λxy.Xe                   products.
+The operational semantics are extended as follows:                                 Equality When T HUNK is implemented using a dependently
+                       6 | λxy.t ⇓0 6 | λxy.t                                      typed language such as Agda, one inductive family deserves further
+                                                                                   scrutiny: the equality (or identity) type. In practice it is likely that
+                                                                                   users of the T HUNK library need to prove that various equalities
+              6 | (λxy.t1 ) • x2 ⇓0 6 | λy.t1 [x := x2 ]
+                                                                                   hold. As an example, in the append example given in Section 3 the
+                                                                                   equality 1 + ((1 + 2 ∗ m) + (1 + 0)) = 1 + 2 ∗ (1 + m) must
+                     6 | λxy.Xe 0 6 | λxy.Xe                                      be established in order for the program to type check. If the host
+                                                                                   language type checker is smart enough certain such equalities may
+            6 | (λxy.Xe1 ) • x2 0 6 | λy.Xe1 [x := x2 ]                           well be handled automatically using various decision procedures,
+but in the general case the user cannot expect all equalities to be    The mechanised correctness proof also includes fixpoint operators,
+solved automatically.                                                  and they do not complicate the development at all.
+   One way to supply equality proofs to the type checker is to            There is one problem with unrestricted fixpoint operators,
+use the equality type (≡) together with the subst function, which      though: they make logical systems inconsistent. This invalidates
+expresses substitutivity of (≡):                                       the equality proof erasure optimisation discussed above, and hence
+                                                                       including an unrestricted fix may not be a good idea, at least not in
+   data (≡) (x : a) : a → ? where                                      the context of Agda.
+     refl : x ≡ x
+   subst : (P : a → ?) → x ≡ y → P x → P y                             11.    Paying for deeply embedded thunks
+   subst P refl p = p
+                                                                       T HUNK, as described above, has an important limitation: it is im-
+Assuming a proof                                                       possible to pay for thunks embedded deep in a data structure, with-
+                                                                       out a large overhead. This section describes the problem and out-
+   lemma : (m : N) → 1 + ((1 + 2 ∗ m) + (1 + 0)) ≡                     lines a solution.
+                     1 + 2 ∗ (1 + m)
+                                                                       The problem Let us generalise the lazy sequences from Section 7
+the definition of (++) can be corrected:                               by letting the cost needed to force tails vary throughout the se-
+   (++) : {a : ?} → {m, n : N}                                         quence:
+        → Seq a m → Seq a n                                               CostSeq : N → ?
+        → Thunk (1 + 2 ∗ m) (Seq a (m + n))                               CostSeq n = Seq N n
+   (++)                    nil    ys = Xreturn ys                         data Seq L (a : ?) : (n : N) → CostSeq n → ? where
+   (++) {a} {suc m} {n} (x :: xs) ys =                                      nil L : Seq L a 0 nil
+     subst (λx → Thunk x (Seq a (suc m + n))) (lemma m)                     (:: L ) : a → Thunk c (Seq L a n cs)
+     (Xxs ++ ys >>= λxsys → X                                                      → Seq L a (1 + n) (c :: cs)
+        return (x :: xsys))
+                                                                       Here Seq L a n cs stands for a lazy sequence of length n, containing
+However, now subst and lemma interfere with the evaluation of          elements of type a, where the costs needed to force the tails of the
+(++), so the stated time complexity is no longer correct.              sequence is given by the elements of cs.
+    One way to address this problem would be to let subst cost one        Now, assume that xs : Seq L a n cs, where
+tick, and also pay for the equality proofs, just as if (≡) was any
+other inductive family. However, this is not what we want to do.                      cs = 0 :: 0 :: . . . :: 0 :: 2 :: 4 :: . . . :: nil.
+We just want to use the proofs to show that the program is type        Assume further that the analysis of an algorithm requires that the
+correct, we do not want to evaluate them.                              first debit in xs is paid off, resulting in xs0 : Seq L a n cs0 where
+    A better solution is to erase all equality proofs and inline the
+identity function resulting from subst (and do the same for similar                   cs0 = 0 :: 0 :: . . . :: 0 :: 1 :: 4 :: . . . :: nil.
+functions derived from the eliminator of (≡)). This is type safe as    In order to accomplish this the type of a tail embedded deep down
+long as the underlying logical theory is consistent and only closed    in xs needs to be changed. This requires a recursive function, which
+terms are evaluated, since then the only term of type x ≡ y is refl    does not take constant time to execute, and this is likely to ruin the
+(and only if x = y). Then subst (fully applied) can be used freely     analysis of the algorithm.
+by the user of the library, without having to worry about overheads
+not tracked by the thunk monad.                                        The solution     A way around this problem is to generalise the type
+    Implementing proof erasure just for this library goes against      of pay:
+the spirit of the project, though, since modifying a compiler is          payg : (C : Ctxt) → (m : N)
+not lightweight. Fortunately proof erasure is an important, general           → C [Thunk n a] → Thunk m (C [Thunk (n − m) a])
+problem in the compilation of dependently typed languages (see
+for instance Brady et al. 2004; Paulin-Mohring 1989), so it is         Here C is a context enabling payments deep down in the data
+not unreasonable to expect a good compiler to guarantee that the       structure. These contexts have to be quite restrictive, to ensure
+erasure outlined above will always take place.                         correctness of the analysis. For instance, they should have at most
+    Functions like subst have been used in the case studies accom-     one hole, to ensure that only one thunk is paid off. Similarly one
+panying this paper.                                                    should not be allowed to pay off the codomain of a function, or the
+                                                                       element type of a list; the following types are clearly erroneous:
+Fixpoints The simple languages introduced above are most likely
+                                                                          payFun : (m : N) → (a → Thunk n b)
+terminating, since they are very similar to Gödel’s System T. How-
+ever, nothing stops us from adding a fixpoint combinator:                        → Thunk m (a → Thunk (n − m) b)
+                                                                          payList : (m : N) → List (Thunk n a)
+        t ::= . . . | fix (λx.t)       e ::= . . . | fix (λx.Xe)                 → Thunk m (List (Thunk (n − m) a))
+
+                             0, x : τ ` t : τ                          For instance, if payList were allowed one could take a list with n
+                                                                       elements, all of type Thunk 1 N, and obtain a List (Thunk 0 N) by
+                            0 ` fix t : τ → τ                          just paying for one computation step, instead of n.
+                                                                           To avoid such problems the following type of contexts is de-
+                  61 , x 7→ fix (λx.t) | t ⇓n 62 | v                   fined:
+                     61 | fix (λx.t) ⇓1+n 62 | v                          data Ctxt : ?1 where
+                                                                            •        : Ctxt
+                 61 , x 7→ fix (λx. e) | e n 62 | v
+                                   X
+                                                                            const• : ? → Ctxt
+                   61 | fix (λx.Xe) 1+n 62 | v                             Thunk• : N → Ctxt → Ctxt
+      (•×)     : Ctxt → ? → Ctxt                                          One way to work around this is by providing the library user with
+      (×•)     : ? → Ctxt → Ctxt                                          a number of axioms specifying how the library primitives evaluate.
+                                                                          This can be useful anyway, since it makes it possible to prove
+(The type ?1 is a type of large types.) These contexts can be turned
+                                                                          ordinary functional properties of annotated code inside Agda. This
+into types by instantiating the holes:
+                                                                          solution is rather complicated, though.
+    · [ · ] : Ctxt → ? → ?                                                   A better approach is perhaps to avoid the dependently typed
+   •[b]                =b                                                 bind, and this can often be achieved by using indexed types. Con-
+   (const• a) [ b ]    =a                                                 sider the following two variants of the append function:
+   (Thunk• n C) [ b ] = Thunk n (C [ b ])                                    (+
+                                                                              +) : (xs : List a) → List a
+   (C •× a) [ b ]      = C[b] × a                                               → Thunk (1 + 2 ∗ length xs) (List a)
+   (a ×• C) [ b ]      = a × C[b]                                            (+
+                                                                              +) : Seq a m → Seq a n
+   This definition of contexts may at first seem rather restrictive,            → Thunk (1 + 2 ∗ m) (Seq a (m + n))
+since no recursive type constructors are included. However, when          The result type of the first function depends on the value of the first
+using dependent types one can define new types by explicit recur-         list. This is not the case for the second function, where the result
+sion. A variant of Seq L can for instance be defined as follows:          type instead depends on the index m. Putting enough information in
+   Seq L : ? → CostSeq n → ?                                              type indices is often a good way to avoid the need for a dependent
+   Seq L a nil       = Unit                                               bind.
+   Seq L a (c :: cs) = a × Thunk c (Seq L a cs)                           Aliasing Another limitation is that the library cannot track thunk
+(Here Unit is the unit type.) By using this type and payg it is           aliases, except in the limited way captured by pay and the 7→n
+now possible to pay off any of the tails in the sequence with only        bindings of the thunked operational semantics. If x, y : Thunk n a
+constant overhead:                                                        are aliases for each other, and x is forced, then the library has no
+                                                                          way of knowing that y is also forced; the type of y does not change
+   pay L : {a : ?} → (cs1 : CostSeq n1 ) → (c0 : N)                       just because x is forced. Okasaki (1998) uses aliases in this way to
+         → Seq L a (cs1 ++ c :: cs2 )                                     eliminate amortisation, through a technique called scheduling.
+         → Thunk (1 + c0 ) (Seq L a (cs1 +
+                                         + (c − c0 ) :: cs2 ))
+   pay L {a} cs1 c0 xs = X                                                Interface stability If thunked types are exposed to external users
+                                                                          of a data structure library then another problem shows up: the
+     cast lemma2 (payg (C a cs1 ) c0 (cast lemma1 xs))
+                                                                          types of functions analysed using T HUNK are not robust against
+     where                                                                small changes in the implementation. A function such as maximum,
+     C : ? → CostSeq n → Ctxt                                             introduced in Section 7, has a rather precise type:
+     C a nil       = a ×• •
+     C a (c :: cs) = a ×• Thunk• c (C a cs)                                  maximum : Seq a (1 + n) → Thunk (13 + 14 ∗ n + 4 ∗ nˆ2) a
+                                           ?                              A type based on big O notation would be more stable:
+      lemma1 : Seq L a (cs1 + + c :: cs2 ) ≡
+               (C a cs1 ) [ Thunk c (Seq L a cs2 ) ]                         maximum : Seq a (1 + n) → Thunk O(nˆ2) a
+      lemma2 :                                                            However, expressing big O notation in a sound way without a
+                                                                 ?        dedicated type system seems to be hard. It is probably a good idea
+         Thunk c0 ((C a cs1 ) [ Thunk (c − c0 ) (Seq L a cs2 ) ]) ≡
+         Thunk c0 (Seq L a (cs1 + + (c − c0 ) :: cs2 ))                   to use force to avoid exporting thunked types.
+               ?
+The equality (≡) used above is a variant of the one introduced in         13.    Related work
+Section 10, but this one relates types:                                   Time complexity for lazy evaluation Several approaches to
+          ?                                    ?                          analysing lazy (call-by-need) time complexity have been developed
+         (≡) : ? → ? → ?              cast : a ≡ b → a → b
+                                                                          (Wadler 1988; Bjerner 1989; Bjerner and Holmström 1989; Sands
+    The generalised pay can be used to analyse banker’s queues            1995; Okasaki 1998; Moran and Sands 1999). Many of them are
+(Okasaki 1998), which exhibit the problem with deep payments              general, but have been described as complicated to use in practice
+mentioned above. Space considerations preclude further discussion         (Okasaki 1998).
+of this analysis, though. Interested readers are referred to the source       It seems to be rather uncommon to actually use these techniques
+code of the analysis for details.                                         to analyse non-trivial programs. The main technique in use is prob-
+    Finally note that payg has been proved correct, using the same        ably Okasaki’s banker’s method (1998), which is mainly used for
+(mechanised) approach as above; for details see Danielsson (2007).        analysing purely functional data structures, and which this work is
+                                                                          based on. As described in Section 12 the banker’s method is more
+12.    Limitations                                                        general than the one described here, but it can also be seen as more
+                                                                          complicated, since it distinguishes between several kinds of cost
+This section discusses some limitations of T HUNK.
+                                                                          (shared and unshared) which are collapsed in this work.
+Dependent bind One thing which may have bothered users famil-                 Ross Paterson (personal communication) has independently
+iar with dependently typed languages is that the second (function)        sketched an analysis similar to the one developed here, but without
+argument to bind is non-dependent. This could be fixed by replac-         dependent types or the annotated monad.
+ing (>>=) with a more general function:                                       The ticks used in this work are related to those used by Moran
+   bind : (f : a → N) → (b : a → ?)                                       and Sands (1999), but their theory does not require ticks to be in-
+                                                                          serted to ensure that computation steps are counted; ticks are in-
+       → (x : Thunk m a) → ((y : a) → Thunk (f y) (b y))
+                                                                          stead used to represent and prove improvements and cost equiva-
+       → Thunk (m + f (force x)) (b (force x))
+                                                                          lences, with the help of a tick algebra.
+However, this would not in itself be very useful: force is abstract           Benzinger (2004) describes a system for automated complex-
+(see Section 4), so force x would not evaluate in the type of bind.       ity analysis of higher-order functional programs. The system is
+parametrised on an annotated operational semantics, so it may be        References
+able to handle a call-by-need evaluation strategy. No such experi-      Ralph Benzinger. Automated higher-order complexity analysis. Theoretical
+ments seem to have been performed, though, so it is unclear how            Computer Science, 318:79–103, 2004.
+practical it would be.                                                  Bror Bjerner and Sören Holmström. A compositional approach to time
+Tracking resource usage using types Several frameworks for                 analysis of first order lazy functional programs. In FPCA ’89, pages
+tracking resource usage using types have been developed. Usually           157–165, 1989.
+these frameworks do not address lazy evaluation (for instance Crary     Bror Bjerner. Time Complexity of Programs in Type Theory. PhD thesis,
+and Weirich 2000; Constable and Crary 2002; Rebón Portillo et al.         Department of Computer Science, University of Göteborg, 1989.
+2003; Brady and Hammond 2006; Hofmann and Jost 2006). There             Edwin Brady and Kevin Hammond. A dependently typed framework for
+can still be similarities; for instance, the system of Hofmann and         static analysis of program execution costs. In IFL 2005, volume 4015 of
+Jost uses amortised analysis to bound heap space usage, with po-           LNCS, pages 74–90, 2006.
+tential tracked by types.                                               Edwin Brady, Conor McBride, and James McKinna. Inductive families
+    Hughes, Pareto, and Sabry (1996) have constructed a type sys-          need not store their indices. In TYPES 2003: Types for Proofs and
+tem which keeps track of bounds on the sizes of values in a lazy           Programs, volume 3085 of LNCS, pages 115–129, 2004.
+language with data and codata. This information is used to guaran-      Venanzio Capretta. General recursion via coinductive types. Logical
+tee termination or productivity of well-typed terms; more precise          Methods in Computer Science, 1(2):1–28, 2005.
+time bounds are not handled.                                            Robert L. Constable and Karl Crary. Reflections on the Foundations of
+    The use of an annotated monad to combine time complexities             Mathematics: Essays in Honor of Solomon Feferman, chapter Compu-
+of subexpressions appears to be novel. However, there is a close           tational Complexity and Induction for Partial Computable Functions in
+connection to Capretta’s partiality monad (2005), which is a coin-         Type Theory. A K Peters Ltd, 2002.
+ductive type constructor ·ν defined roughly as follows:                 Karl Crary and Stephanie Weirich. Resource bound certification. In POPL
+                                                                           ’00, pages 184–198, 2000.
+   codata ·ν (a : ?) : ? where
+                                                                        Nils Anders Danielsson. A formalisation of the correctness result from
+     return : a → aν                                                       “Lightweight semiformal time complexity analysis for purely functional
+     step : aν → aν                                                        data structures”. Technical Report 2007:16, Department of Computer
+The following definition of bind turns it into a monad:                    Science and Engineering, Chalmers University of Technology, 2007.
+                                                                        Peter Dybjer. Inductive families. Formal Aspects of Computing, 6(4):440–
+   (>>=) : aν → (a → bν ) → bν                                             465, 1994.
+   return x >>= f = f x                                                 Ralf Hinze and Ross Paterson. Finger trees: A simple general-purpose data
+   step x >>= f = step (x >>= f )                                          structure. Journal of Functional Programming, 16(2):197–217, 2006.
+Compare the definitions above to the following shallow embedding        Martin Hofmann and Steffen Jost. Type-based amortised heap-space anal-
+of the thunk monad:                                                        ysis. In ESOP 2006, volume 3924 of LNCS, pages 22–37, 2006.
+                                                                        John Hughes, Lars Pareto, and Amr Sabry. Proving the correctness of
+   data Thunk (a : ?) : N → ? where                                        reactive systems using sized types. In POPL ’96, pages 410–423, 1996.
+      return : a         → Thunk a 0
+                                                                        Haim Kaplan and Robert E. Tarjan. Purely functional, real-time deques
+      X
+             : Thunk a n → Thunk a (1 + n)                                 with catenation. Journal of the ACM, 46(5):577–603, 1999.
+   (>>=) : Thunk a m → (a → Thunk b n) → Thunk b (m + n)                Haim Kaplan, Chris Okasaki, and Robert E. Tarjan. Simple confluently
+   return x >>= f = f x                                                    persistent catenable lists. SIAM Journal on Computing, 30(3):965–977,
+   (Xx)      >>= f = Xx >>= f                                              2000.
+The only difference is that the thunk monad is inductive, and           John Launchbury. A natural semantics for lazy evaluation. In POPL ’93,
+                                                                           pages 144–154, 1993.
+annotated with the number of ticks. This indicates that it may be
+interesting to explore the consequences of making the thunk monad       Daan Leijen and Erik Meijer. Domain specific embedded compilers. In 2nd
+coinductive, annotated with the coinductive natural numbers (N             USENIX Conference on Domain-Specific Languages (DSL ’99), pages
+                                                                           109–122, 1999.
+extended with ω).
+                                                                        Andrew Moran and David Sands. Improvement in a lazy context: an
+                                                                           operational theory for call-by-need. In POPL ’99, pages 43–56, 1999.
+14.    Conclusions                                                      Ulf Norell. Towards a practical programming language based on depen-
+A simple, lightweight library for semiformal verification of the time      dent type theory. PhD thesis, Chalmers University of Technology and
+complexity of purely functional data structures has been described.        Göteborg University, 2007.
+The usefulness of the library has been demonstrated and its limita-     Chris Okasaki. Purely Functional Data Structures. Cambridge University
+tions discussed. Furthermore the semantics of the library has been         Press, 1998.
+precisely defined, the time complexity guarantees have been ver-        Christine Paulin-Mohring. Extracting Fω ’s programs from proofs in the
+ified with respect to the semantics, and the correctness proof has         calculus of constructions. In POPL ’89, pages 89–104, 1989.
+been checked using a proof assistant.                                   Simon Peyton Jones, editor. Haskell 98 Language and Libraries: The
+                                                                           Revised Report. Cambridge University Press, 2003.
+Acknowledgments                                                         Álvaro J. Rebón Portillo, Kevin Hammond, Hans-Wolfgang Loidl, and Pe-
+I would like to thank Ulf Norell, who has taught me a lot about             dro Vasconcelos. Cost analysis using automatic size and time inference.
+dependently typed programming, discussed many aspects of this               In IFL 2002, volume 2670 of LNCS, pages 232–247, 2003.
+work, and fixed many of the bugs in Agda and AgdaLight that I           David Sands. A naı̈ve time analysis and its theory of cost equivalence.
+have reported. I am also grateful to Ross Paterson, who showed              Journal of Logic and Computation, 5(4):495–541, 1995.
+me his analysis of implicit queues which turned out to yield a nice     The Agda Team. The Agda Wiki. Available at http://www.cs.
+and compact example. Other people who deserve thanks are Jeremy             chalmers.se/~ulfn/Agda/, 2007.
+Gibbons, Martin Hofmann, Patrik Jansson, Geraint Jones, David           Philip Wadler. Strictness analysis aids time analysis. In POPL ’88, pages
+Sands, Anton Setzer, and some anonymous reviewers.                          119–132, 1988.
+
