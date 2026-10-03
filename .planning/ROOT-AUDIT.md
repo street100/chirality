@@ -149,7 +149,7 @@ Only the forks the ruling leaves open.
   shares and never recombined. (c) Recombination happens at a ceremony on a
   named schedule, and opens between ceremonies use a short-lived per-bundle key
   it issues. R35, R36, and `KC38`.
-- **Q3. Does no-root reach the judgment root?** (a) No: `kernel-core`,
+- **Q3. Does no-root reach the judgment root?** ⚑ **Ruled 2026-10-02: none of the listed options. Root logic is replaced by verification built into the structure, under the hood, with the capability and user model on top of the type system deciding what can happen.** (a) No: `kernel-core`,
   `kernel-spec` and the reconciler stay a deliberate small T0 whose trust is
   assumed and named. (b) Yes: a certificate is accepted only when K of N
   independent proof-checkers agree (`docs/decisions/decision-split-checker.md:81-85`).
