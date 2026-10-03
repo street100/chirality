@@ -608,3 +608,12 @@ arc's roster. Neither section holds a finding, so neither has a row here.
 - evidence: records/author-calls.md:605, :607-611; docs/arcs/key-custody-arc.md:313, :499-500, :530-585; .planning/ROOT-AUDIT.md:212; docs/decisions/decision-profiles.md:79-82
 - checked:  2026-10-02
 - element:  `key-custody/KC82` (docs/arcs/key-custody-arc.md:551), with `KC83` and `KC84`
+
+### KS-62 revisit: services, sharing, revocation and the user, against the rulings at author-calls 634 to 636
+
+- state:    FIXED
+- claim:    The arc names no service, and the outer layer of full encryption stands only in `KC81`'s restatement. `KC84` holds the succession dedication alone, `KC74` sets detection beside prevention, `KC57` gates a view on one capability, `KC49` rotates by opening and resealing each lock, `KC20`, `KC31` and `KC42` read the unlock as factor answers over stored masks, and `KC22`, `KC39` and `KC47` wait on the author.
+- measured: RESCOPE. The trigger moved. `records/author-calls.md:634` makes a service a compartment kind on its own or inside a user, autorun truly verified or credentialed, sealed in full either way, with a manual start for the background as a class of its own; `:635` rules sharing by dedication, with a key as well under the canonical profile; `:636` rules a revoke as keys re-wrapped at once and data re-sealed in the background. Read with `:591`, `:612`, `:614`, `:617`, `:619`, `:620` and `:637`. Rows `KC85` to `KC94` appended: the service compartment, the outer layer, the availability classes, the measured key chain, the register vault and the masked window, sharing, revocation, the user as verifier, and two research rows. `KC20`, `KC22`, `KC31`, `KC39`, `KC42`, `KC47`, `KC49`, `KC57`, `KC74` and `KC84` amended in place, each marked ⚑. Three things are the session's proposals awaiting the author: the register vault and the masked window, the four classes as a set, and `KC22`'s answer. One fork found in `:634`'s own text, a background service inside a user, holds no register row.
+- evidence: records/author-calls.md:591, :612, :614, :617, :619-620, :634-637; docs/arcs/key-custody-arc.md:301, :303, :312, :320, :323, :328, :330, :338, :498, :553, :587-684; .planning/ENCRYPTION-MAP.md:110-215; .planning/CRYPTO-COVERAGE.md:33-46
+- checked:  2026-10-03
+- element:  `key-custody/KC85` to `KC94` (docs/arcs/key-custody-arc.md:611-620)
