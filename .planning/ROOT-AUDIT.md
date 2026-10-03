@@ -144,7 +144,7 @@ Only the forks the ruling leaves open.
   key, drops the whole, and each working key is a root of its layer alone.
   (c) Never whole: every use operates on shares, at the cost of threshold
   operations on every derive. R11, R12, R24, R38.
-- **Q2. Is every unlock a ceremony?** (a) Yes: each open recombines inside the
+- **Q2. Is every unlock a ceremony?** ⚑ **Ruled 2026-10-02: (a), with factors always required, the ceremony's asks configurable through legitimate means, and the canonical configuration the most hardened.** (a) Yes: each open recombines inside the
   guarded combine with the full handling. (b) No: a bundle key is used on its
   shares and never recombined. (c) Recombination happens at a ceremony on a
   named schedule, and opens between ceremonies use a short-lived per-bundle key
