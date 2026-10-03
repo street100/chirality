@@ -194,3 +194,21 @@ decides which factors release a compartment's key and nothing else.
   whose format it is and how the factors are arranged.
 - Open: deduplication by keyed mark, within a compartment and across. Across
   saves the most and reveals that two compartments hold one block.
+
+## Sharing across compartments (ruled 2026-10-03)
+
+Nothing crosses by coincidence; a dedication carries it (the register's
+cross-compartment row). Deduplication by keyed mark runs within a compartment.
+
+| | a key and a dedication, canonical | a dedication alone |
+|---|---|---|
+| the other user holds | the content key wrapped for them, and the dedication | the dedication |
+| who opens it | they do | something of the sharer's that is running |
+| while the sharer is locked | works | works only through a background service left up |
+| to forge | two things | one |
+| a revoke | re-keys | drops the dedication |
+
+Open: how much a revoke re-seals. Eager re-seals everything the revoked holder
+could open. Lazy seals new writes under the new key and re-seals old blocks as
+they are next written, leaving the revoked holder what they could already read
+(Plutus and SiRiUS chose it; from memory, pins owed).
