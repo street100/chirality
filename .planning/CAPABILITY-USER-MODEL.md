@@ -403,7 +403,7 @@ No line count is claimed. The direction's *"pretty small"* is plausible for 1,
 
 ## 8. Questions for the author
 
-**Q1. Is a person an algebra, or a holder?** ⚑ **Ruled 2026-10-03, neither: a user is its own typed access verifier, checked beside possession, allowed a capability through a typed dedication made in a ceremony (`records/author-calls.md:613`).**
+**Q1. Is a person an algebra, or a holder?** ⚑ **Ruled 2026-10-03, neither: a user is its own typed access verifier, checked beside possession, allowed a capability through a typed dedication made in a ceremony (`records/author-calls.md:614`).**
 The user model can be a grade axis of its own, with sets of principals as values
 the checker computes with. Or a person can be a holder: a principal is an index
 on the capabilities it carries, and its position is the set it holds. The first
@@ -418,7 +418,7 @@ same index twice.
 *Ids: A4, A5; `.planning/SEMIRING-MODELS-DISCUSSION.md:52`, `:67`, `:139`;
 `key-custody/KC81`, `KC25`; `records/author-calls.md:598`.*
 
-**Q2. Does the semiring accept partial algebras?** ⚑ **Ruled 2026-10-03: (a), semirings only, with partial structures handled outside by their own mechanisms (`records/author-calls.md:614`).**
+**Q2. Does the semiring accept partial algebras?** ⚑ **Ruled 2026-10-03: (a), semirings only, with partial structures handled outside by their own mechanisms (`records/author-calls.md:615`).**
 Two needed structures have no zero: fractional shares, and disjoint origins of
 authority. A semiring-only signature keeps the trusted checker small and the
 product law simple. Accepting partial algebras admits separation-logic shares
