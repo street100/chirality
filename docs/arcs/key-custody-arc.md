@@ -480,3 +480,39 @@ and nothing is minted.
 
 The first wave that needs nothing from the author is the nine `research` runs,
 `KC11`'s consistency pass, and `KC26`'s locality gate.
+
+## Roster, rows added 2026-10-02
+
+The author, on the security gaps the session listed after the root audit: *"Lets
+note them because most are trivial ngl. Full chirality system means ceremony to
+change time, audit trail is trivial, coercion is later, input and display can be
+typed at seams and we can make it impossible to use ceremony where it shouldnt be
+able to be used. Many are just little features to premint and cover"*. The rows
+are appended here so no line another file cites moves. The root logic they
+answer to is `records/author-calls.md:606`: verification built into the
+structure, with the capability and user model on top of the type system.
+
+| row | what | group | kind | origin | req | state | element |
+|---|---|---|---|---|---|---|---|
+| `key-custody/KC73` | the clock changes only through the ceremony: setting time is a crossing that requires factors and the ceremony's handling (`records/author-calls.md:605`), so neither a rolled-back clock nor one moved forward reaches the stall's expiry. It answers audit findings F32 and F10 (`records/key-custody.md` `KS-32`, `KS-10`) | expiry | law | new | 4 | open | `unminted` |
+| `key-custody/KC74` | the audit trail: an append-only record of every grant, revocation, ceremony and shred, each entry chained to the one before by a digest over the permutation and sealed in the stall, so a removed or altered entry is detected. Detection beside prevention, `PRINCIPLES.md` §5's verb honesty | model | primitive | new | 1 | open | `unminted` |
+| `key-custody/KC75` | input and display typed at their seams: a factor's input and a ceremony's prompt cross only a seam whose type names the trusted device and the stall that asked, so another process's window cannot pose as a ceremony or read its input | factor | law | new | 3 | open | `unminted` |
+| `key-custody/KC76` | the ceremony is reachable only where the types permit it: invoking the ceremony needs a capability that only the stall's own works hold, and a call from anywhere else does not typecheck | factor | law | new | 3 | open | `unminted` |
+| `key-custody/KC77` | structural verification applied to the authority roots `.planning/ROOT-AUDIT.md` names: the grade decision's root grant (R1), the component broker as each runtime's grantor (R5), and the machine's reset privilege (R41, `chirality-machine/CM15`), each split by facet with a check at every seam (`records/author-calls.md:606`) | model | decision | new | 1 | open | `unminted` |
+| `key-custody/KC78` | crypto agility for locks: each lock's entry names its seal's algorithm and version, and a primitive's retirement moves every lock through `KC49`'s rotation. `crypto-primitives/K28` covers marks only | lock | law | new | 2 | open | `unminted` |
+| `key-custody/KC79` | denial of custody: an attacker who reads nothing can still destroy shares or trigger a shred. The stall detects a missing or altered share at unlock (`KC2`'s robust decoding) and rebuilds through recovery (`KC55`), and `KC73` closes the shred triggered by the clock | reach | law | new | 4 | open | `unminted` |
+| `key-custody/KC80` | coercion, X7: duress factors, deniable compartments, time locks. Noted, and scheduled later by the author | model | decision | new | 1 | open | `unminted` |
+
+**Already named elsewhere in the tree, pointed to and left in place:**
+
+| gap | where it lives |
+|---|---|
+| the secrecy lattice and its declassification rule | `docs/definitions/open-edges.md` edge 2, the information-flow grade |
+| timing, cache and speculation channels | `PRINCIPLES.md` §3's honest limit, `native-protocol/N5` |
+| zeroing guaranteed to the typed-assembly floor | `PRINCIPLES.md` §5's honest limit, `chirality-machine/CM11` |
+| state handover across a succession | open edge 5, the reflective floor |
+| bootstrap independence | open edge 11 |
+| bridge guarantees for opaque drivers | open edges 12 and 13 |
+| live port semantics, and unowned substrate | open edges 14 and 15 |
+| a counter that survives power loss | open edge 20 |
+| cross-node alarms and ordering | open edges 17 and 19, the route layer's |
