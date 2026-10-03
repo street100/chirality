@@ -410,6 +410,6 @@ The rulings are in `records/author-calls.md:599` to `:616`. These tracked texts 
 |---|---|---|---|
 | DU1 | `revisit` `docs/decisions/decision-ceremony.md` | `:612` (prevention first, the record a sealed split truth, the broken-record response profile-set with canonical the full handling) and `:614` (a user's dedication made in ceremony) | nothing |
 | DU2 | `revisit` `docs/arcs/key-custody-arc.md` | `:614` (`KC84` generalized from succession to every capability a user is allowed; the user as its own access verifier, a row), `:612` on `KC74`, and FD-72's surfaces homed in this arc (AU1's share) | DU1 |
-| DU3 | the decision superseding `docs/decisions/decision-grade-factors.md` (GS2) carries `:607`, `:615` and `:616`, and the two senses of factor | GS1 |
+| DU3 | the decision superseding `docs/decisions/decision-grade-factors.md` (GS2) | `:607`, `:615`, `:616`, and the two senses of factor | GS1 |
 | DU4 | `docs/definitions/permission-model.md` rewritten against the capability and user model goal, once that goal opens | the goal-open after Q4 to Q7 |
 | DU5 | ledger-lint check R misreads a cell that lists four names beside four citations (`docs/arcs/parts/key-custody-KC82.md:99`: it pairs `secret-wipe` with `:21`, and the cell's `:45` is right). A tool fix | nothing |
