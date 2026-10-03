@@ -517,7 +517,7 @@ stop short of it as written, so no element owns it.
 
 ## Roster
 
-Forty-five rows. ⚑ *This read twenty-six and missed `N27`, opened 2026-09-30 from the `N26` audit; `N28` to `N38` came from [[decisions/decision-full-enforcement]] on 2026-10-01 ([[records/enforcement-arc]] EN-39), and `N39` to `N45` from the design parts' residue the same day (EN-40).* Five are the minted `E184-E188` band, four are older catalog
+Forty-seven rows. ⚑ *Forty-five until 2026-10-02: `N46` and `N47` came from the raw-layer ruling of [[decisions/decision-program-kinds]] ([[records/enforcement-arc]] EN-43).* ⚑ *This read twenty-six and missed `N27`, opened 2026-09-30 from the `N26` audit; `N28` to `N38` came from [[decisions/decision-full-enforcement]] on 2026-10-01 ([[records/enforcement-arc]] EN-39), and `N39` to `N45` from the design parts' residue the same day (EN-40).* Five are the minted `E184-E188` band, four are older catalog
 rows this arc owns, three came from the 2026-09-06 native-tests ruling, five
 came from the TAL conformance findings on 2026-09-08, four came from the
 `diagnostics/L5` design on 2026-09-10, `N22` came from `PRB-82` on
@@ -587,10 +587,12 @@ arc, and `E171`, the refusal at the call, came with it
 | `enforcement/N43` | the value checks inside every compile: `N23`'s per-rewrite check and `N13`'s T1 agreement also run on each compile, over inputs drawn from each function's type. [[records/author-calls]] ruled both placements on 2026-09-29, the gate now and the check inside every compile scheduled (`records/author-calls.md:117`); `N23` and `N13` carry the gate half, and `docs/definitions/verification-coverage.md` §8 places this half at L1. Four preconditions: the evaluators reach the compile or a checker process, against PRB-70's ruling that keeps the checker outside the closure (`records/lenses/problems.md:982`; that note's §9 question 7); a compile budget, `N33`; type-drawn inputs counted as evidence, `N13` question 3; and `lib/evidence/interp.chiral:68` made total, owed at `lowering-and-emit/LE19`. From `.planning/DISPATCH-QUEUE.md:98` | floor | tool | connect | 2, 7 | open | `unminted` |
 | `enforcement/N44` | `mutant.sh`'s matrix runs where the suite reaches it: under a phase, at promotion, or on `N11`'s witness route. PRB-55 (`records/lenses/problems.md:770`, `owner: none`) measured `tools/test/mutant.sh` as the run-the-mutant rule made mechanical and run by hand, named by no dispatch line. `docs/definitions/verification-coverage.md` §8 puts a mutant too costly for every change at L2 beside this matrix. From `docs/arcs/parts/enforcement-N11.md:310` | tooling | tool | connect | 6 | open | `unminted` |
 | `enforcement/N45` | a run falsifier for each counted gate row no mutant reddens: `profile-target.sh`'s eleven (PRB-56, `records/lenses/problems.md:784`) and `linear-mint.sh`'s 22, where GA-07 reads `FIXED` over ten of 32 (`records/gate-audit.md:174`). `N11`'s witness prints these rows `OWED`, and this row brings that count to zero. Whether cost may exempt a row is `N11` question 6, owed a register row by queue row FE10. From `docs/arcs/parts/enforcement-N11.md:311-312` | tooling | tool | new | 6 | open | `unminted` |
+| `enforcement/N46` | the raw layer's content rule, refused at load: a `.port` that holds a `def` or a `lam`, or declares no `extern` or `porttype`, is refused, and so is a `.chiral` that holds an `extern` or a `porttype` (`docs/decisions/decision-program-kinds.md:137-140`). The same judgment runs on every higher view's output before that output lowers, because every view is a parser that verifies its input lowers to this layer (`:142-144`); a `.prog` lowers by identity today, so its forms meet the `.chiral` arm. It owes a `Judg` arm the vocabulary can say, a registered gate, and a run mutant per arm. `cat-fenced` (`lib/module/loader.chiral:295-300`) is the precedent: a load-time refusal of a module whose content its coordinate forbids. Whether the rule is a refusal over read forms or a carrier per shape that cannot hold a forbidden form is the design's. Measured 2026-10-02 at `b377572` with the sexp mirror of `.planning/FORM-INVENTORY.md:28-35`: the nine `lib/ports/*.port` sheets hold 0 `def`, 0 `lam` and 51 externs, so the `.port` arm accepts every sheet today; 80 externs sit in 24 files elsewhere, 10 `.chiral` and 14 `.prog`, and 8 `porttype`s in 8 of those files; nothing checks either half (`.planning/FORM-INVENTORY.md:840`). **A question the design owes**: 18 `data` forms sit in five of the nine sheets and every sheet imports, while `:128-129` keeps `data` in `.chiral` and the table forbids only `def` and `lam`. Both arms and the views' check are one judgment over a module's toplevel forms keyed by its shape, so the splitting law makes them one row. **Blocking condition**: for the `.port` arm, none measured. The `.chiral` arm, with a `.prog` read by identity, refuses 24 files today and turns on at zero, so it waits on `enforcement/N47` for the prelude's 35 externs and on `tool-authority/TA15` for the other 45 and the 8 `porttype`s. Each view's call is its own arc's: `surface-syntax/SY3` for the coder front end, `file-types/K6` for `.prog`'s content | effect | law | new | 1 | open | `unminted` |
+| `enforcement/N47` | the prelude's primitives move into a `.port`: the 35 `->` externs at `lib/prelude/prelude.chiral:59-104` and `:130`, each bound at link time like any crossing (`docs/decisions/decision-program-kinds.md:129-132`), leave the prelude, which keeps its `data` and `def` forms and uses the port by import. Compiler source, so it owes the build rule (`docs/definitions/working-discipline.md:15-40`) and a fixpoint. It reaches every importer of `prelude/prelude`, 344 files by a toplevel-import grep at `b377572`, unless the prelude carries the port's names to them. Three things the design settles. The port's coordinate: the prelude is `(cat A)` with its crossings empty by derivation (`lib/prelude/prelude.chiral:7-11`, `:15`), and `cat-fenced` refuses a `(cat A)` module that binds a crossing. The blob order: the prelude has no imports and opens the blob (`:12`). And whether an import carries a port's names onward. `enforcement/N27` keeps each moved `->` extern honest by its name at `load-extern`, wherever it sits (`docs/elements/catalog.md:653`), so it moves with no change. Citations that move when this builds: `N20`'s `:97`, `N31`'s `:62`, and `E198`'s census. **Blocking condition**: none measured. `N46`'s `.chiral` arm waits on this row | effect | primitive | new | 1 | open | `unminted` |
 
 ### Coverage
 
-**Every requirement is served.** 1 by N1, N4, N18, N20, N21, N22, N25, N26, N27, N28, N29, N30, N31, N33 and N38; 2 by N6, N8, N9, N12,
+**Every requirement is served.** 1 by N1, N4, N18, N20, N21, N22, N25, N26, N27, N28, N29, N30, N31, N33, N38, N46 and N47; 2 by N6, N8, N9, N12,
 N13, N14, N17, N19, N41 and N43; 3 by N2, N3, N5, N13, N15, N16, N17, N19, N34 and N35; 4 by
 N7; **5 by N10** with N39 and N40, **and 6 by N11**, N36, N37, N44 and N45, the first two opened 2026-09-06 on the
 author's ruling that tests and harnesses are
@@ -626,6 +628,58 @@ wrong program (N13). `GAP-22` names N13 as its owner, and PRB-74, PRB-75 and
 PRB-76 name N15, N17 and N16.
 
 ## Resume state
+
+⚑ **2026-10-02: RESCOPE. The raw layer is two shapes, and `N46` and `N47` open.**
+Trigger: a decision, [[decisions/decision-program-kinds]] §Amended 2026-10-02:
+the raw layer is two shapes (`b377572`,
+`docs/decisions/decision-program-kinds.md:124-151`), with the author's *"Need to
+pre-mint these parts and home in enforcement"* (`:135`). A `.port` holds at
+least one `extern` or `porttype` and no `def` or `lam`; a `.chiral` holds no
+`extern` or `porttype`; the prelude's primitives move to a `.port`; every higher
+view verifies its input lowers to this layer. Re-measured at `b377572` with the
+sexp mirror, and each count the decision states at `cdfc3d1` holds: 51 externs
+in `lib/ports/*.port`, 80 in 24 files elsewhere, 35 of them the prelude's, and
+`porttype` outside `lib/ports/` in `lib/capability/secret.chiral`,
+`prog/prapanca/backend.chiral` and six samples and fixtures. The 24 split 10
+`.chiral` and 14 `.prog`. The nine sheets hold 0 `def` and 0 `lam`.
+
+The cut follows the splitting law. **`N46` is the judgment**: both content arms
+and the check each view's parser runs on its output are one function over a
+module's toplevel forms, keyed by shape, so they make one row. **`N47` is the
+prelude's move**: compiler source under the build rule, a `(cat A)` floor, and
+the blob's first module, a different type of work from the judgment and from the
+other crossings' placement. **The other crossings stay `tool-authority/TA15`'s**:
+placing a crossing in the `.port` that owns it is that row's work, and it is the
+seam `N46`'s `.chiral` arm waits on. **No row opens for the lowering contract**:
+the check is `N46`'s judgment, and calling it from a front end is each view's
+arc's. `N27` holds: `load-extern` reads an extern's name, so a moved `->`
+primitive stays honest in a `.port`. `N28` holds: the ruling leaves an extern's
+signature where `N28` reads it. No requirement's text moves; both rows serve
+requirement 1.
+
+**Owed elsewhere, one revisit per arc against this trigger.**
+- `tool-authority`: `TA15` loses its exemption branch, since the ruling leaves
+  none; its design question, crossing or primitive, is answered, and the
+  prelude's 35 leave it for `N47`; it widens to the 8 `porttype`s, which its
+  text leaves out. `TA12`'s refusal is `N46`'s `.chiral` arm keyed
+  by shape over every directory, and the exemption set it reads is empty.
+- `file-types`: `K5` read `.port` as a coder view with a translation to raw;
+  the ruling makes `.port` raw, so its check is `N46`'s `.port` arm and the
+  translation clause has nothing to state. `K4` checks `M1`'s schema on a
+  `.chiral` and names `N46`'s arm as its seam at the loader. `K6`'s `.prog`
+  content check calls `N46` on the raw parts its `.prog` lowers to.
+- `surface-syntax`: `SY3`'s coder front end is a parser that verifies its
+  output with `N46` before lowering. `SY4`'s golden raw side is the two-shape
+  layer, and its 198-file corpus counts the 10 `.chiral` files `N46` refuses
+  until `N47` and `TA15` land.
+- [[bug-classes]]: the class *a crossing declared outside its registry* names
+  `TA12` and `TA15` as owner and states the refusal by directory
+  (`docs/definitions/bug-classes.md:395`); under the ruling it is a refusal by
+  shape, and the owner cell owes `N46` beside `TA15`.
+
+[[records/enforcement-arc]] EN-43 carries the run. **Next**: `element-design`
+on `N46`, then `N47`, whose port `N46`'s `.port` arm judges. The `data`
+question in `N46`'s cell goes to the author through that design.
 
 ⚑ **2026-10-01: RESCOPE. The design residue folds in: `N39` to `N45` open and `N35` widens.**
 Trigger: the "Needed and unrostered" tables of the eleven parts that carry one
