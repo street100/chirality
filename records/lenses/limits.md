@@ -323,3 +323,17 @@ One row per entry. The schema, the states and the two axes are in `README.md`.
 - checked:  2026-09-29
 - owner:    none
 - from:     none
+
+### LIM-24 no check shows the built Keccak-f[1600] module is a bijection over every state
+
+- state:    accepted
+- author:   ruled 2026-10-03
+- note:     *"Drop and doc the rest properly"*, on the small members f[25], f[50] and f[100], said after the session stated that dropping them costs the one check that proves bijectivity over every state
+- level:    arc
+- about:    [[arcs/crypto-primitives-arc]] requirement 3
+- claim:    `docs/arcs/crypto-primitives-arc.md:107` is requirement 3, correctness checked by laws and by a differential beside the vectors, and its ladder once ran bijectivity exhaustively over the 2^25 states of Keccak-f[25]
+- measured: **2026-10-03: the tree builds one width, 1600, and no width it builds admits a whole-state check.** `records/author-calls.md:78` rules Keccak-f[1600] alone and `:661` rules the small members out. The gate at `docs/arcs/crypto-primitives-arc.md:1016` holds of the built module what its checks 2 to 7 hold: χ exhaustive over a 5-bit row, π over the 25 positions, ρ and θ on unit states with θ's linearity sampled, and the permutation against its inverse on sampled states. The published object is a bijection; that the built module is one over all 2^1600 states is shown nowhere
+- evidence: `records/author-calls.md:78`, `records/author-calls.md:661`, `docs/arcs/crypto-primitives-arc.md:107`, `docs/arcs/crypto-primitives-arc.md:1016`, `docs/arcs/crypto-primitives-arc.md:1080-1090`, `records/crypto-primitives.md:121-128`
+- checked:  2026-10-03
+- owner:    none
+- from:     none
