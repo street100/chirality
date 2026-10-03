@@ -445,3 +445,11 @@ The rulings are in `records/author-calls.md:599` to `:616`. These tracked texts 
 ## Two lanes, from 2026-10-03
 
 The author, 2026-10-03: *"Dont worry about this one in going to have one agent working on dispatching everything pre crypto while this track is going to center back on crypto itself"*. One session dispatches everything before crypto, the type-level half of the capability and user model among it (`.planning/CAPABILITY-USER-MODEL.md` Q6). This session's track centers on crypto: `crypto-primitives`, FD-72's primitive set, and the crypto side of `key-custody`. Each lane keeps one agent live at a time and commits by pathspec.
+
+## The optimization story (appended 2026-10-03)
+
+The author, 2026-10-03: *"Need to expand using crypto to verify crypto, using crypto to cache crypto faster at different levels, etc. Can i have you inspect optimization story? we should have a very high cieling. Dare i say a lot better than c just because of how we csn relayer primtives and abuse type systems and precomp"*. This opens the precomputing discussion the author held on 2026-09-29 (`.planning/DISPATCH-QUEUE.md:50`).
+
+| # | run | serves | waits on |
+|---|---|---|---|
+| CO1 | the optimization story inspected against the tree's measurements, a read-only working file `.planning/CRYPTO-OPTIMIZATION.md`: the levers by level, crypto verifying crypto, crypto caching crypto, the ceiling against C with what is measured and what is claimed, and what each lever needs to be real. Reviewed with the author in session | emitted speed, crypto | nothing |
