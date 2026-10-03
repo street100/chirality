@@ -372,3 +372,12 @@ The author, 2026-10-02 (`records/author-calls.md:610`): *"The ceremony and facto
 |---|---|---|---|
 | CF1 | **Done 2026-10-02, KS-61: RESCOPE, `KC82` the ceremony whole, `KC83` the factor set, `KC84` the dedication; `KC32`, `KC75`, `KC76` amended. Left: `KC20`, `KC31`, `KC42` read incomplete against `:605`, a revisit each; `decision-ceremony.md` owed before `KC82`'s design, ⚑ written 2026-10-02.** `revisit` `docs/arcs/key-custody-arc.md` against `records/author-calls.md:605` and `:607` to `:611`: held capabilities as ceremony factors, the precedent `:611` sets; the ceremony as one profile-configurable whole (today split across `KC62`, `KC73` to `KC76`, `KC20`, `KC31`, `KC32`, `KC42`), its factors, and the dedication as its own row. RESCOPE expected | key custody, every root `.planning/ROOT-AUDIT.md` resolves by M-ceremony | nothing |
 | CF2 | `element-design` on `KC82`, then `KC83`, then `KC84`, one run each | key custody | CF1 |
+
+Left by `KC82`'s design (`bf1cd16`) and the N1 ruling (`records/author-calls.md:612`), appended 2026-10-03:
+
+| # | run | serves | waits on |
+|---|---|---|---|
+| CF3 | `revisit` `docs/arcs/parts/key-custody-KC82.md` against `:612`: prevention first, the record a sealed split truth, the broken-record response profile-set with canonical the full handling, question 2 amended. Held by the author 2026-10-03: *"Not yet we will full cover later"* | key custody | the author |
+| CF4 | `revisit` `KC20`, `KC31`, `KC42` against `:605`, one run each (KS-61's open gap) | key custody | nothing |
+| CF5 | `KC82`'s needed-and-unrostered U1 to U5 (`docs/arcs/parts/key-custody-KC82.md:306-315`): the parser's `guarantees` clause, a canonical profile, requirement-against-provided subtyping, re-genesis, successor admission. Each to its arc by one `revisit` | key custody, profiles | CF3 for U4 |
+| CF6 | `research` RQ1 to RQ6 (`docs/arcs/parts/key-custody-KC82.md:316-326`), one per run, RQ2 (tamper-evident logs, tail truncation) first under `:612` | key custody | nothing |
