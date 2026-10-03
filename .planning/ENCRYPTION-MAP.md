@@ -32,7 +32,7 @@ into them.
 |---|---|---|
 | the key | who can record, and for how long | 256 bits everywhere. It costs nothing in the keyed regime and an offline attacker has unlimited time |
 | the tag | ⚑ ruled 2026-10-03 (the register's tag row): whether gathered pieces can be assembled into anything meaningful | 8 B only where they cannot; 16 B for anything that breaks that; a profile guarantee per kind of site. A short tag is always the keyed permutation's, never a shortened polynomial tag |
-| the name (a mark) | who can compute it | short where it is keyed, since no outsider can search for a collision; the collision level only where strangers compute it |
+| the name (a mark) | ⚑ ruled 2026-10-03 (the register's collision row): naming and collision are separate concerns with separate carriers | the name is short and rides every reference, 16 B keyed inside a domain and 24 B at the seam (proposed); the collision guard is a 64 B commitment held once per published value in the signed publication record. `T9`'s level moves there |
 
 A site is at its sweet spot when the attack its knob leaves open is one of:
 closed by another layer that fails independently
