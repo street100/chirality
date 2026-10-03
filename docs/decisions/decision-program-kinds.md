@@ -75,11 +75,19 @@ conformance check `docs/decisions/decision-profiles.md:79-85` states is unbuilt.
 | module | `.chiral`, raw | its coordinate, its imports, its exports |
 | program | `.prog`, the coder view | a module with an entry |
 | port | `.port` | crossings only, each effectful, no bodies |
-| profile | `.profile` | the typed compiler entrypoint; its fields are the next design question |
+| profile | `.profile` | the typed compiler entrypoint: the entry def and its type, the target, the modules, the port set, the guarantees |
 | data | `<name>.m.<facet>` | a declared type and literal values; facets `conf`, `check` (brokering), `type`, `gram`, `case` (checks) |
 
 The six-kind table above stands as the ruling of 2026-10-02's first turn and is
 superseded by this one.
+
+**The profile owns the entry.** Put to the author: the profile names the entry
+def and its type, the target, the modules it assembles, the port set and the
+guarantees, so a build always compiles a profile, a program is a module defining
+the def the profile points at, two programs can share a profile and one program
+can build under two. The author: *"Yes exactly the picture"*. It retires the
+entry name fixed in three places today (`prog/compiler.prog:18`,
+`bin/chirality:88-96`, the CLI help; `.planning/FORM-INVENTORY.md:146-176`).
 
 ## Why
 
