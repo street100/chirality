@@ -155,7 +155,7 @@ Only the forks the ruling leaves open.
   independent proof-checkers agree (`docs/decisions/decision-split-checker.md:81-85`).
   (c) Everyday checking stays T0, and the quorum is required only at
   succession and staging. R25, R27 to R32, R42, and `CM9`.
-- **Q4. Where does authority originate?** (a) One boot process holds the
+- **Q4. Where does authority originate?** ⚑ **Ruled 2026-10-02: (b), with every part that needs verification verified by the others, judgment core all the way up (`records/author-calls.md:607`).** (a) One boot process holds the
   whole port floor and hands it down in a first-grant ceremony, after which it
   holds nothing. (b) Several independent origins: each porttype is minted only
   by its declaring port file, into disjoint holders, so no process ever holds
