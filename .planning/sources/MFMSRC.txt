@@ -1,0 +1,446 @@
+This presentation is for informational purposes only. MICROSOFT MAKES NO WARRANTIES, EXPRESS OR IMPLIED, IN THIS SUMMARY.
+…
+We’ve been at this for a while – how has the vulnerability threat landscape evolved?
+                                                              Magic
+                                                             Happens
+                                                               ☺
+
+
+
+
+Today we’ll be focusing on Microsoft RCE, EOP, and ID vulnerabilities (CVEs) addressed via a software update
+                                 # of CVEs by patch year                                                                % of CVEs exploited within 30 days of patch
+                                                                                                      100%
+                                                                                                       95%
+                                                                                                       90%
+                                                                                                       85%
+                                                                                                       80%
+                                                                                                       75%
+                                                                                                       70%
+                                                                                                       65%
+                                                                                                                                        171
+                                                                                                       60% 106                                    178
+                                                                                                                 92     122    138                          130
+                                                                                                       55%                                                            283    297    453    406    587    588
+# of CVEs
+
+
+
+
+                                                                                                       50%
+                                                                                                       45%
+                                                                                                       40%
+                                                                                        603    600
+                                                                                                       35%
+                                                                                                       30%
+                                                                          474
+                                                                                                       25%
+                                                                                 417
+                                                                                                       20%
+                                                            305    317                                 15%
+                                                                                                                                        63
+                                 234                                                                   10% 24                                     46
+                                        224                                                                       17     19    25                           25
+                                                                                                        5%                                                            22
+                   141    163                     155                                                                                                                        20      21
+     130                                                                                                0%                                                                                  11     16     12
+            109
+                                                                                                          2006   2007   2008   2009    2010       2011      2012      2013   2014   2015   2016   2017   2018
+                                                                                                                                                         Patch Year
+   2006     2007   2008   2009   2010   2011     2012       2013   2014   2015   2016   2017   2018
+                                               Patch Year                                                                             Exploited         Not known to be exploited
+                    % of CVEs by when they were first exploited                                                              % of CVE exploited as zero day by first attack scenario
+100%                                                                                            0%            100% 0%         0%     0%     0%      0%     0%      0%      0%                          0%        0%         0%
+ 95%                                                                                                                          7%                                                             7%                            10%
+                                                                        15%                                         12%                                    14%                    12%        0%        11%
+ 90%                                                                                                   17%                                         15%                    17%
+           24%                                                                                                90%                                                                            7%
+ 85%29%                                                                                  27%                                         25%                                           0%
+                          36%                                                    33%
+ 80%                                                                                                          80%            21%            38%
+                                                     48%        45%                                                                                10%                     8%
+ 75%                                                                                                                24%
+                                            54%
+ 70%
+ 65%                               68%                                                                        70%
+ 60%              79%                                                                                                                25%
+ 55%                                                                                                          60%
+ 50%                                                                                            100%                                        19%
+ 45%                                                                                                          50%                                                 100%                                         100%
+                                                                       85%                             83%
+ 40%       76%                                                                                                                                                                    88%                  89%                 90%
+ 35% 71%                                                                                 73%                                                               86%                               86%
+                                                                                 67%                          40%
+ 30%                      64%                                                                                                                      75%                    75%
+                                                                                                                             71%
+ 25%                                                 52%        55%                                                 65%
+                                            46%                                                               30%
+ 20%
+                                   32%                                                                                               50%
+ 15%                                                                                                                                        44%
+                  21%                                                                                         20%
+ 10%
+  5%
+  0%                                                                                                          10%
+    2006   2007   2008    2009     2010     2011     2012       2013   2014      2015    2016   2017   2018
+                                                                                                               0%
+                                                   Patch Year
+                                                                                                                 2006        2007    2008   2009   2010    2011   2012    2013    2014       2015      2016     2017       2018
+
+                         Exploited as zero day       Exploited within 30 days of patch                                    Targeted Attack    Proof of Concept     Public Exploit Framework          Criminal Exploit Kit
+
+
+
+If a vulnerability is exploited, it is most likely going to be                                                 When a vulnerability is exploited as zero day, it is
+exploited as zero day                                                                                          most likely to first be used in a targeted attack
+
+It is now uncommon to see a non-zero-day exploit                                                               Older software versions are typically targeted by
+released within 30 days of a patch being available                                                             exploits
+                                                            ✓ Windows 10 is always up to date
+                                                                 •   Poor ROI for exploiting patched vulnerabilities
+                                                                 •   Rapid evolution of defensive technologies
+
+
+                                                            ✓ Mass-market exploit kits have struggled to maintain supply
+                                                                 •   Decrease in reusable & public exploits
+                                                                 •   Cost to acquire exceeds expected ROI
+✓ Probability of detection increases with zero day use
+     •   Attackers are incentivized to minimize use
+                                                            ✓ Market shifted toward social engineering
+     •   Targets that detect zero day may alert vendor
+                                                                 •   Macros, phishing, tech support scams, pw spraying, …
+
+✓ Selective use reduces downstream supply
+     •   Many actors lack means and capability to acquire
+                                                                           https://www.proofpoint.com/us/threat-insight/post/magnitude-actor-social-engineering-scheme-windows-10
+                                                                                                                 Widespread attacks via
+                                                                                                                 exploits are now uncommon
+                                                                                                                 ✓ Pervasive sandboxing
+                                                                                                                 ✓ Strong mitigations
+                                                                                                                 ✓ Regular updates
+
+
+
+
+2000   2001   2002   2003   2004   2005   2006   2007   2008   2009   2010   2011   2012   2013   2014   2015   2016   2017    2018
+                Security impact of CVEs exploited within 30 days of patch                                                    Execution domain of CVEs exploited within 30 days of patch
+100% 0      0        0     01     2                                                   0                0     100% 0
+      1     1                                      1         1                1                  1                       1              1      5
+ 95%                                     4                          2                                         95%                 2                     4         3
+                     3            7                                                                                                                                         3       3
+ 90%                                     1         3         3                                                90%
+ 85%                                                                                                          85%
+ 80%                                                                                             4            80%                                                                          9
+ 75%                                                                                  5                       75%                                                                                               6
+                                                                              10                       7                                                                                          6      9
+ 70%                                                                8                                         70%
+ 65%                                                                                                          65%
+ 60%                                                                                                          60%
+ 55%                                                                                                          55%
+ 50%                                                                                                          50% 24
+     24     16            24                                                                                             16            24     58
+ 45%                                    41                                                                    45%                17                     42       23
+                    16           54               22                                                                                                                        19      17
+ 40%                                                         18                                               40%
+ 35%                                                                                             12           35%
+ 30%                                                                                                          30%                                                                          13
+ 25%                                                                                  6                       25%
+                                                                    10        10                                                                                                                                6
+                                                                                                       5                                                                                          5      7
+ 20%                                                                                                          20%
+ 15%                                                                                                          15%
+ 10%                                                                                                          10%
+  5%                                                                                                           5%
+  0%                                                                                                           0%
+    2006   2007    2008   2009   2010   2011     2012       2013   2014     2015    2016    2017      2018       2006   2007    2008   2009   2010     2011     2012       2013    2014   2015   2016   2017   2018
+                                               Patch Year                                                                                                     Patch Year
+
+             Remote Code Execution      Elevation of Privilege          Information Disclosure                                                       UserMode         KernelMode
+
+
+
+
+   Since ~2014, we’ve seen an increase in EOP exploits in-the-wild, largely focused on kernel mode vulnerabilities
+                                % of memory safety vs. non-memory safety CVEs by patch year
+            100%
+
+            90%
+
+            80%
+
+            70%
+
+            60%
+% of CVEs
+
+
+
+
+            50%
+
+            40%
+
+            30%
+
+            20%
+
+            10%
+
+             0%
+               2006   2007   2008     2009    2010      2011           2012           2013   2014   2015   2016   2017   2018
+                                                                     Patch Year
+
+                                                     Memory safety     Not memory safety
+
+
+
+~70% of the vulnerabilities addressed through a security update each year continue to be memory safety issues
+                                                Root cause of CVEs by patch year
+                                                                                                                                           Stack corruptions are essentially
+100%
+                                                                                                                                           dead
+90%                                                                                    59
+                30                   41         59
+       44                   44                                                                    159       139     197
+                                                                                                                                    221
+80%
+                                      4
+                                                          103
+                                                                    61       120       17
+                                                                                        9
+                                                                                                                                           Use after free spiked in 2013-2015
+                 1
+70%
+     1
+                 4
+                 4
+                             2        8          9
+                                                 11                                    25                                                  due to web browser UAF, but was
+                             8
+60% 4
+     6
+                             13      30          21
+                                                                     7       13
+                                                                                                  39
+                                                                                                            76
+                                                                                                                    88                     mitigated by Mem GC
+                16                                                                                22                                55
+    12                                                               5        6
+                                                           5         7       15                   25
+50%                                                        6                                                                         61
+                             18                 44        14                                                19      82
+40%
+                                     22
+                                                                                                            36                             Heap out-of-bounds read, type
+                                                                                       186
+       36       35
+                                                          57
+                                                                    39
+                                                                             113                  183
+                                                                                                                    71               81
+                                                                                                                                           confusion, & uninitialized use
+30%                         43
+                                     45         64
+                                                                                                            87
+                                                                                                                    81
+                                                                                                                                           have generally increased
+                                                                                                                                    99
+20%
+                                                          30        36
+10% 32          24
+                             21      22         26
+                                                                             35
+                                                                                       28         61
+                                                                                                            71      104             79     Spatial safety remains the most
+                                                          13
+ 0%                                                                 4         11       4          1         3           7            8     common vulnerability category
+   2006        2007         2008    2009        2010     2011      2012     2013      2014       2015      2016    2017             2018
+                                                                                                                                           (heap out-of-bounds read/write)
+         Stack Corruption     Heap Corruption    Use After Free   Type Confusion   Uninitialized Use    Heap OOB Read       Other
+
+
+
+
+Top root causes since 2016:
+                        Root cause of CVEs exploited within 30 days of patch                                                                                      Use after free and heap
+100%             0
+                 1
+                                                                                                                                                                  corruption continue to be
+ 95% 2
+ 90% 01          1             4
+                                            4
+                                                        12            10                   4
+                                                                                                                                               4
+                                                                                                                                                                  preferably targeted
+                                                                                                                                    3                       3
+ 85% 1                                      0                                    7
+ 80%             3             0                        0                                      1
+     3                                                  3             1                                  9                                     0
+ 75%                           2            6                                                  1                        10                     1            0
+ 70%
+                               2
+                                                                      4          01            1
+                                                                                                                                    0
+                                                                                                                                               2
+                                                                                                                                                                  “Other” category consists of a few
+                                                                                                                                                                  common types of issues:
+ 65%                                                   14             3
+ 60%                                        3                                    4                                                  3
+ 55%                           2
+                                                                                                         0
+                                                                                                         1
+ 50% 10                                                 6                                                               1
+                                            4                                                                           0                                   7
+ 45%                                                                  16         4                                      1                      6
+                                                                                           11
+                                                                                                                                                                  • XSS & zone elevation issues
+                               4
+ 40%
+                 13                                                                                      5
+ 35%                                                    13
+ 30%
+ 25%
+                                                                                                                        6           4                             • DLL planting issues
+                                                                                 7
+ 20%
+ 15% 8                         7
+                                            11
+                                                                      10                                                                       5
+                                                                                                                                                            0     • File canonicalization &
+                                                                                                         5
+                                                                                                                                                                    symbolic link issues
+ 10%                                                    15                                 3
+                                                                                                                        3                                   2
+  5%                                                                             2                                                  1
+  0%                                                                  2                        1
+                                                                                                        0               0                      0
+    2006       2007           2008         2009        2010          2011      2012       2013         2014            2015        2016       2017         2018
+                                                                             Patch Year
+
+           Stack Corruption          Heap Corruption        Use After Free    Type Confusion       Uninitialized Use          Heap OOB Read        Other
+                                 Spatial safety CVEs by category                                          Adjacent spatial safety violation
+100%
+       7     6
+                                                                                                          When the initial out-of-bounds
+90%                 16                                                                                    access is always immediately
+                          20
+
+80%
+                                    28     15         14         18                                       adjacent to an allocation, e.g.
+                                                                                                          displacement is not controllable.
+70%                                                                                         126
+                                                                       35
+                                                                              70     113           108
+60%
+                                                                                                          memcpy(dst, src, n);
+50%
+       68   54
+40%                59
+                          59        78
+                                                                                                          Non-adjacent spatial safety violation
+                                           37         34         42
+30%                                                                                                       When the initial-out-of-bounds
+20%                                                                                         80
+                                                                                                          access can be beyond the immediate
+                                                                        19
+                                                                              30     43            37
+                                                                                                          bounds of an allocation, e.g.
+10%
+                                                                                                          displacement is controllable.
+ 0%
+   2006     2007   2008   2009      2010   2011       2012      2013   2014   2015   2016   2017   2018
+
+                                           adjacent    non-adjacent
+                                                                                                          dst[offset] = x; // offset is
+                                                                                                                            // controlled
+VM 1   VM 2 (VTL 0)   VTL 1
+  Prevent         Control Flow Guard (CFG)                       Shadow stack
+control-flow        Enforce control flow integrity         Use a separate stack for return
+ hijacking                 on indirect calls                         addresses
+                                                                                        Future
+                                               Shipped
+                                                                                        (CET[1])
+
+
+   Prevent       Code Integrity Guard (CIG)              Arbitrary Code Guard (ACG)
+arbitrary code   Images must be signed and arbitrary      Prevent dynamic code generation,
+  generation          images cannot be loaded                modification, and execution
+
+                                              Shipped                                   Shipped
+
+
+
+                                                         How have exploits adapted?
+                                                                                 Corrupt return
+                                                                               address
+
+
+
+                                           discover DLL
+  Place array       Modify array base or   base address        Construct ROP    Corrupt function     Execute
+ base or length     length                                  payload            pointer                ROP
+ at predictable                                                                                      payload
+    location
+                                            discover DLL
+                                           base address &
+                                            stack address                      Corrupt C++ virtual   Execute
+                                                                                table pointer        arbitrary
+                                                                                                      native
+                                                                                                       code
+
+With CFG+CIG+ACG available,
+exploits typically focus on:                                                    Corrupt state of
+                                                                                 security policy
+1. Targets that don’t enable them
+2. Corrupting return addresses                                                   Read sensitive
+3. Data-only corruption                                                             content
+Limitation                                        Example
+                                                  Corrupting a function pointer with the address of “system” or other sensitive functions is
+Calling valid functions out of context
+                                                  possible because CFG is coarse-grained today
+Modifying memory that is used to                  Corrupting data used by the loader, exception handler, unwinder, or set thread context
+create a CPU context                              can lead to setting an instruction pointer to a controlled value
+                                                  Coercing an application into making read-only pages writable and then corrupting
+Making read-only memory writable
+                                                  imported functions and other data CFG expects to be read-only
+                                                  Suspending a thread and then resuming it after the code referred to by the instruction
+Reusing stale code pointers
+                                                  pointer has changed
+                                                  Coercing an application to load a DLL that doesn’t have CFG enabled or that has a gap in
+Downgrade attacks
+                                                  CFG instrumentation/coverage
+
+                 See our talk on The Evolution of CFI Attacks and Defenses for more information
+    https://github.com/Microsoft/MSRC-Security-Research/blob/master/presentations/2018_02_OffensiveCon/The%20Evolution%20of%20CFI%20Attacks%20and%20Defenses.pdf
+These are just a few examples of the real-world challenges with mitigating data-only corruption attacks
+What can we do to get a point where we are “done” with vulnerabilities?
+ We don’t need to get to zero      Design & logic vulnerabilities are more   Individual apps & services may     This is a huge challenge, but it is a
+vulnerabilities to get to “done”    challenging & require more thought       get to “done” at different rates   goal state we need to work toward
+                                               increasing cost & difficulty                 getting to done
+
+
+
+
+Focus more on making it durably hard for developers to make mistakes while retaining good perf & dev efficiency
+                                                                                      We’ve been adopting span in key code bases (e.g. Hyper-V) and it has already
+This bug class accounted for 49 vulnerabilities reported to MSRC in 2017-2018 (~4%)
+                                                                                               helped eliminate vulnerabilities that were later identified
+We believe these focus areas will help us address many of the challenges we are currently facing
+Attack a target environment …    Threats
+
+
+                                 Supply chain
+Through asset compromise
+                                 Physical attacks
+
+
+                                 Vulnerabilities
+Without authorized credentials
+                                 Insecure configuration
+
+
+                                 Identity compromise
+With authorized credentials
+                                 Malicious insiders
+https://aka.ms/bugbounty
+
