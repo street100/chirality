@@ -160,7 +160,7 @@ Only the forks the ruling leaves open.
   holds nothing. (b) Several independent origins: each porttype is minted only
   by its declaring port file, into disjoint holders, so no process ever holds
   the whole floor. (c) Both. R1 to R4, R41.
-- **Q5. Who may start a succession?** (a) One linear capability held by the
+- **Q5. Who may start a succession?** ⚑ **Ruled 2026-10-02: set per instance by its profile. An OS-substrate instance picks (a), (c) or both, and a language instance on a host OS is configured for its use (`records/author-calls.md:608`).** (a) One linear capability held by the
   instance's person. (b) A K-of-N capability. (c) Any holder, but only inside
   the ceremony. R9, R30.
 
