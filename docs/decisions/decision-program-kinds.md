@@ -52,8 +52,9 @@ Worked further with the author the same day.
 author: *"We want raw .chiral to reflect module split and modulary perfectly
 naturally and have that set as the standard for how to make programs modular."*
 A module's key is already its root-relative path (`MAP.md` §The module key), so
-one raw file is one module. Every other kind translates to a raw module, and the
-kind is the declared type that module inhabits. The `.chiral` files that hold
+one raw file is one module. ⚑ *The session added here that every other kind
+translates to a raw module, the kind being the declared type that module
+inhabits. The author corrected it the same day; see §Each kind has its own job.* The `.chiral` files that hold
 another kind today move to it: 14 define an entry, 5 meet the profile test, 6
 hold data only (`.planning/FORM-INVENTORY.md:651` onward).
 
@@ -88,6 +89,37 @@ the def the profile points at, two programs can share a profile and one program
 can build under two. The author: *"Yes exactly the picture"*. It retires the
 entry name fixed in three places today (`prog/compiler.prog:18`,
 `bin/chirality:88-96`, the CLI help; `.planning/FORM-INVENTORY.md:146-176`).
+
+## Amended 2026-10-02: each kind has its own job
+
+The author, verbatim, correcting the session's reading that every kind
+translates into every other:
+
+> "i think its that you think everything should translate to everything ? but
+> it wouldnt be able to work that way. Like, the point of .port is that a port
+> is used by a program so you separate. .profile is a way to get a functional
+> thing out of the language by telling the compiler what to put together. .prog
+> would be the language form that uses a parser to turn a more specified
+> language into .chiral parts which become machine code. .m.whatever would be a
+> bunch of things that translate to some things and not others and the bit is
+> making them work together easy so building a program is more semantically
+> obvious. The other end of this is being able to do things like putting
+> .chiral under the hood so you can code in whatever until you have functional
+> moving parts and directly the full lowering steps happen under the hood. (we
+> can minimize the language a fucking shit ton using this stuff)"
+
+| kind | its job |
+|---|---|
+| `.chiral` | raw, under the hood. The modular parts the lowering steps run on |
+| `.prog` | the language form: a more specified language a parser turns into `.chiral` parts, which become machine code |
+| `.port` | a port, kept separate because programs use it |
+| `.profile` | tells the compiler what to put together to get a functional thing; it owns the entry |
+| `<name>.m.<facet>` | each facet translates to some things and not others; the point is that they work together easily, so building a program reads by meaning |
+
+**Translation is directed and partial.** A kind lowers into the raw parts its
+job needs, and a facet feeds only the things it is for. **The payoff is a small
+raw core:** the views carry the domain forms, so raw `.chiral` can shrink to
+what the lowering needs.
 
 ## Why
 
