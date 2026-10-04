@@ -71,6 +71,12 @@ another lane's uncommitted work on the files the stage would write.
   `git merge-base --is-ancestor <sha> HEAD` confirms it landed. A commit that
   fell off is committed again from the same paths, once the working tree is
   confirmed to match it.
+- **A partial commit of a shared file starts from HEAD.** To commit one's own
+  rows of a file another session also appends to, take HEAD's copy and append
+  one's own rows. Never take the working copy and cut the other session's rows
+  out: that session may have committed them in the meantime, and the cut then
+  deletes them from the branch. `a823540` did this to EN-50, and `0893a67`
+  restored it.
 
 ## What follows from it
 
