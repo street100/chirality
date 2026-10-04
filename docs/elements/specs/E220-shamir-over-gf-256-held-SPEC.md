@@ -3,7 +3,7 @@ element: E220
 slug: shamir-over-gf-256-held
 title: "**Shamir over GF(256), held to requirement 3: split and join by Lagrange at zero under 0x11B, coefficients as an argument, x = 0, duplicate …"
 design: arcs/parts/crypto-primitives-K59.md
-status: draft
+status: audited
 updated: 2026-10-04
 ---
 
