@@ -1,0 +1,312 @@
+---
+element: E205
+slug: keccak-p-1600-nr-five
+title: **Keccak-p[1600, nr] as five step primitives and the round over them**
+design: arcs/parts/crypto-primitives-K2.md
+status: draft
+updated: 2026-10-03
+---
+
+# E205 SPEC: **Keccak-p[1600, nr] as five step primitives and the round over them**
+
+> The build half, produced by the `design-to-spec` run. The design at
+> `docs/arcs/parts/crypto-primitives-K2.md` made the design decisions and an audit gated
+> them before this element minted. An implementation run follows THIS file.
+
+## 1. Deliverable
+
+**E205 cannot be built today.** Its lane is `Bits 64`, a member of the
+spelled-width family that `records/author-calls.md:626` rules and that no arc
+has rostered, and four of the plan's five commits wait on that family. Commit 1
+builds today and is complete by itself: the generators of ρ's offsets and ι's
+LFSR bits, with their gate rows.
+
+- **After this runs:** `lib/crypto/keccak-p.chiral` holds Keccak-p[1600, nr] as
+  a record of 25 named `Bits 64` lanes, five step defs θ, ρ, π, χ and ι each with
+  its own signature, a round applying them in the published order, and a
+  permutation whose round count admits 12 and 24 alone and runs the last `nr` of
+  the 24 rounds. `tools/test/keccak-p.sh` runs checks 1 to 8 and 10(a)(b) of the
+  arc's gate, and every mutant those checks name turns its row red.
+- **Chosen shape:** Shape A, the design's §5 call
+  (`docs/arcs/parts/crypto-primitives-K2.md:328-329`), as restated at one width
+  in §One width (`:439-478`): one state record with no width index, five
+  top-level step defs, the round count the module's one type index. ρ's offsets
+  and ι's constants come from their formulas by total functions (`:454-459`).
+- **The session's readings this SPEC rests on, for the author's veto**
+  (`records/author-calls.md:661`, `ruled` on the small members; these two
+  readings are the session's): the module carries no width index and a lane is
+  64 bits; bijectivity over every state is shown by no check, the limit
+  `records/lenses/limits.md` LIM-24 names.
+- **Non-goals:** the byte-wide form (`crypto-primitives/K51`), the state updated
+  in place (`K52`), a narrow-word target (`K53`), the representation registry
+  (`K14`), the differential gate and its bit-indexed form (`K15`), the law gate
+  (`K16`), the vector tier as declared data (`K24`), the allocation cost the
+  design measured (`K20`), a fused round (a composition owing a proof of
+  equality under `records/author-calls.md:621`), the secrecy label and grades
+  (`records/author-calls.md:626` expansion 4, `:660`), and every mode over the
+  permutation (`K4`, `K19`). No inverse step ships in the module.
+
+## 2. What the code forces
+
+Measured 2026-10-03 at `f580d31`. Every probe below is a scratch file compiled
+with `bin/chirality compile <file> -o <elf>` and run, and every scratch file is
+removed.
+
+| target | the design assumed | the file admits | verdict |
+|---|---|---|---|
+| the lane | `Bits 64` (`docs/arcs/parts/crypto-primitives-K2.md:452`) | no `Bits` type anywhere under `lib/` (`grep -rn Bits lib` returns nothing). The integer is `I64` and the `Op` sum holds sixteen operations and no rotate (`lib/prelude/prelude.chiral:36-39`). No roster row in any arc builds the family: `docs/arcs/crypto-primitives-arc.md` is the one arc naming `Bits n`, and no row there builds it | constrains: commits 2 to 5 wait on the family's row |
+| `I64` at the top bit | the design's probes used `I64` lanes and kept them out of the signature (`:452`) | measured, probe A below: logical and arithmetic right shift, left shift, XOR and a two-shift rotate are each correct on a word whose top bit is set, with runtime operands and with literal ones | agrees as a fact. The module stays on `Bits 64`, since the design rules the `I64` lane out |
+| the rotate | the module calls the rotate at `Bits 64`, its owner open (`:364`, `records/author-calls.md:668`) | no rotate constructor (`lib/prelude/prelude.chiral:36-39`). The two-shift idiom on `I64` returns its input at offset 0 with a runtime count (probe A), because the count is masked before the shift, which the design measured at `:177-190` | constrains: commit 3 waits on `:668` |
+| the state record | 25 named lanes, no array (`:450`) | the precedent is sixteen fields (`lib/crypto/chacha.chiral:42-45`). Probe C builds a 25-field record, destructures it, rebuilds it in a fixed reindexing, and lowers | agrees |
+| the round count's carrier | one type index with a runtime witness beside it, on the two-part shape of `region-open` (`:450`, `:267-272`, `lib/memory/mem-region.chiral:27-28`); the translation puts it at quantity 0 and derives the first round from it at build (`docs/translations/keccak-p.md:209-210`) | probe B: a quantity-0 index over a two-constructor sum checks, lowers and refuses a mismatched index; a body that cases on it is refused with "linear binder usage mismatch" (`lib/typing/diag.chiral:366`). So the separate witness carries no tie to the index, and a 12-round index beside a 24-round witness type-checks. A quantity-ω binder over the same sum is both index and value, with the precedent `(w n I64)` at `lib/protocol/grid.chiral:131`. No pass evaluates a body at build: `specialize` is built and unadopted (`docs/definitions/status-ledger.md:212`) | constrains: commit 4 waits on question Q1 in §5 |
+| ι's round index | ι takes the round index as published (`:454-459`) | probe D: `(refine I64 (>= 0) (< 24))` is proven under a loop guarded `(<i i 24)` and `(<=i 0 i)`, and refused with "cannot prove refinement" (`lib/typing/diag.chiral:456`) when the lower guard is dropped | constrains: the round loop carries both guards |
+| the constants' evaluation site | total functions; who evaluates them waits on `records/author-calls.md:629` (`:459`) | no pass evaluates a total function early (the row above). The module evaluates them at run time until one does | constrains: the functions are the source under either answer, and only the call site moves |
+| the build rule | no file in the compiler's closure imports `crypto/` (`:419-423`) | `chirality_blob_file "lib:prog" prog/compiler.prog \| grep -c '(module crypto/'` prints 0. The one importer of `crypto/` is `lib/crypto/poly1305.chiral:17` | agrees: no generations are owed |
+| the gate harness | a new gate beside `tools/test/crypto.sh` | the fixture prints and bash asserts (`tools/test/crypto.sh:13-16`); a mutant is a `sed` over a scratch `lib/` copy, since the compiler-rebuild harness scores a module outside the closure as inert (`:55-61`); `build_raw` at `:226-234` compiles and runs a fixture against a given `lib/`. The pin `KECCAKIV1600` is tracked, `grep -c '^After '` on it returns 240, and each `After` line is followed by the state as five lines of five 64-bit words in hex | agrees |
+| printing a lane | the gate prints lanes | `i64->str` faults on the minimum `I64` (`records/lenses/problems.md:1094`, PRB-78), and a lane takes that value. Probe A's nibble printer, `(band (shr v (* 4 i)) 15)` per digit, prints `8000000000000000` | constrains: the fixture prints lanes by nibble and never calls `i64->str` on one |
+| building a lane in the fixture | the fixture builds input states | a hex literal does not lex (`lib/crypto/chacha.chiral:18`), and `:626` admits `0x` with a `Bits` width. The `I64` views of `Bits n` are named operations under `:626` | constrains: the fixture needs a `Bits 64` literal or an `I64`-to-`Bits 64` view from the family's row |
+
+**Probe A, top bit on `I64`.** A def `rt` adds 0 to its argument so no
+operand reaches an operation as a literal; `x` is `(rt (- 0 9223372034707259384))`,
+the word `0x8000000080008008`. Output, hex by nibble:
+
+```
+x          8000000080008008
+shr x 1    4000000040004004
+sar x 1    c000000040004004
+shl x 1    0000000100010010
+bxor x 1   8000000080008009
+shr x 63   0000000000000001
+sar x 63   ffffffffffffffff
+shl 1 63   8000000000000000
+shr, sar on the literal: 4000000040004004, c000000040004004
+rotl x 1   0000000100010011
+rotl x 0   8000000080008008
+rotl x 44  0800880000000800
+rotl x 63  4000000040004004
+```
+
+`rotl` is `(bor (shl v n) (shr v (- 64 n)))` with `n` passed through `rt`.
+`fold-prim` folds `+ - * / %` alone (`lib/lowering/upper/optimize.chiral:60-67`),
+so the literal rows ran through the emitted shift as well.
+
+**Probe B, the round count's carrier.** Each file declares
+`(data Nr () (n12) (n24))` and `(data St ((k Nr)) (st (a I64)))`.
+
+| form | result |
+|---|---|
+| `(-> (0 k Nr) (=> I64 I64))`, called `(perm n12 5)` | checks, lowers, prints 6 |
+| `(-> (0 k Nr) (-> (St k) (St k)))`, called at `n24` | checks, lowers, prints 42 |
+| `(-> (St n12) (St n24))` as the identity | refused, "type mismatch" |
+| a `(St n12)` passed where `n24` is named | refused, "type mismatch" |
+| a quantity-0 `k` cased on in the body | refused, "linear binder usage mismatch" |
+| `(-> (w k Nr) (-> (St k) (St k)))`, body adds `12` for `n12` and `0` for `n24` | checks, lowers, prints 112 and 100 |
+| the quantity-ω form handed a `(St n12)` at `n24` | refused, "type mismatch" |
+| `(0 k (refine I64 (>= 12) (<= 24) (!= 13) … (!= 23)))`, called at 12 and 24 | checks, lowers |
+| the same, called at 13, at 25, or at the runtime `n` | refused, "cannot prove refinement" |
+| `(+ 1 true)`, the negative control | refused, "true checked against a non-data type" |
+
+A refinement lowers as its base (`lib/lowering/compile-front.chiral:69`), so an
+erased refinement also leaves the body nothing to read. The record-of-functions
+gap at `lib/lowering/upper/specialize-singleton.chiral:99-118` is reached by
+none of these forms, since no index sits on a record holding functions.
+
+**Probe C, the 25-lane record.** A record of 25 `I64` fields, a def rebuilding it
+with field `i` read from field `(7i + 3) mod 25`, run once and 25 times; both
+print 211003, the value the reindexing predicts.
+
+**Probe D, ι's index.** `(def at (-> (refine I64 (>= 0) (< 24)) I64) …)` called
+from a loop from 12 under both guards prints 420; with `(<=i 0 i)` removed the
+file is refused.
+
+- **Constraints carried into §3:** the module's build follows the family's row;
+  ρ and θ follow `:668`; the round count's quantity follows Q1; the round loop
+  guards its index on both sides; the fixture prints by nibble and builds lanes
+  through the family's literal or view.
+- **Refusals:** none. The live code admits Shape A and every form it names.
+
+## 3. Change plan (ordered, commit-sized)
+
+Every commit touches `lib/crypto/keccak-p.chiral`, outside the compiler's
+closure (§2), so `docs/definitions/working-discipline.md`'s generations clause
+does not reach it: no compiler is rebuilt and none is promoted. Each commit
+re-runs the closure check of §2 and expects 0. Each commit's gate rows land with
+it, and each mutant is run in the scratch `lib/` copy of `tools/test/crypto.sh:55-61`.
+Fixed sample states come from bash, `sha256sum` over a counter, written into
+the fixture, so a run is reproducible and the fixture holds no RNG.
+
+### Step 1: the public-constant generators. Waits on nothing
+- **Target:** new `lib/crypto/keccak-p.chiral`, `(module crypto/keccak-p (cat A) (alt upper))`
+  on `lib/crypto/chacha.chiral:15`'s form; new `tools/test/keccak-p.sh`; one
+  `run_phase` line in `tools/test/run-tests.sh` at the next free number (37 is
+  the last, `:389`).
+- **Change:** `rho-off`, the offset of lane `(x, y)` from the generating formula
+  KECCAKREF:176 "r : a[x][y][z] ←a[x][y][z −(t + 1)(t + 2)/2]," reduced
+  KECCAKREF:677 "modulo the lane length." at 64, returning an `I64` rotation
+  amount. `rc-bit`, the LFSR output of KECCAKREF:210 "xt mod x8 + x6 + x5 + x4 + 1",
+  returning 0 or 1. Both total over their finite domain. Gate rows: the 25
+  offsets against KECCAKIV1600:28 "+++ The rho offsets +++" through
+  KECCAKIV1600:54 "RhoOffset[4][4] = 14", and pairwise distinct; the seven bits
+  KECCAKREF:205 "RC[ir][0][0][2j −1] =rc[j + 7ir] for all0 ≤j ≤ℓ," places in
+  each of the 24 constants, against the bits of KECCAKIV1600:3 "RC[00][0][0] = 0000000000000001"
+  through KECCAKIV1600:26 "RC[23][0][0] = 8000000080008008" at those positions.
+  Mutants: one offset changed, and two offsets made equal (check 4's); the LFSR
+  read at an index shifted by one (check 5's).
+- **Size:** S, about 60 module lines and 120 gate lines.
+- **Open call it meets:** who evaluates these, `records/author-calls.md:629`.
+  The module evaluates them here, and a later answer moves the call site and
+  keeps the function.
+
+### Step 2: the state, π, χ and ι. Waits on the `Bits n` family's row
+- **Target:** `lib/crypto/keccak-p.chiral`, new `St` and defs `pi`, `chi`,
+  `iota`; the gate.
+- **Change:** `St`, 25 fields of `Bits 64` named by coordinate, no index. `pi`
+  rebuilds `St` reading each field from the lane the matrix of check 3 names
+  (`docs/arcs/crypto-primitives-arc.md:1030`), with no operation. `chi` applies
+  check 2's row formula lane-wise with XOR, AND and complement. `iota` takes
+  `St` and a round index typed `(refine I64 (>= 0) (< 24))`, assembles that
+  round's constant from `rc-bit` at the positions step 1 checked, and XORs it
+  into lane `(0, 0)`. Gate rows: checks 2, 3 and 5 as the arc runs them, with
+  their mutants.
+- **Size:** M, about 110 module lines and 150 gate lines.
+- **Waits on:** `Bits 64` with XOR, AND and complement at the width, a shift at
+  the width to place a constant's bits, and the fixture's literal or view (§2).
+  None of these has a roster row; `records/author-calls.md:626` owes them.
+
+### Step 3: θ and ρ. Waits on step 2 and on `records/author-calls.md:668`
+- **Target:** `lib/crypto/keccak-p.chiral`, defs `theta`, `rho`; the gate.
+- **Change:** `theta` by its column-parity definition (check 6,
+  `docs/arcs/crypto-primitives-arc.md:1048`), the column read at `z − 1` a
+  rotation by one. `rho` rotates each named lane by `rho-off` of its
+  coordinates. Gate rows: check 4 on the 1600 unit states and check 6, with
+  their mutants.
+- **Size:** M, about 70 module lines and 120 gate lines.
+- **Waits on:** a rotate at `Bits 64`, whose owner is open at `:668` between the
+  family, `emitted-speed/X8`, and two shifts and an OR.
+
+### Step 4: the round and the permutation. Waits on step 3 and on Q1
+- **Target:** `lib/crypto/keccak-p.chiral`, defs `round`, `keccak-p` and the
+  round-count carrier; the gate.
+- **Change:** `round` applies θ, ρ, π, χ and ι in the order of
+  KECCAKREF:166 "R = i ◦c ◦p ◦r ◦q, with" read right to left. `keccak-p` takes
+  the count and a state and runs rounds `24 − nr` to 23, the window
+  `docs/translations/keccak-p.md:273` states, so the 12-round member starts at
+  round 12. The count is the two-constructor sum at the quantity Q1 settles.
+  Gate rows: check 1 on both published examples, the second chained from the
+  first; check 8, whose round without ι is composed in the fixture from the four
+  exported steps; check 10(a) and (b). Every mutant those checks name.
+- **Size:** M, about 40 module lines and 160 gate lines.
+- **Waits on:** Q1 (§5). Under the quantity-ω form the window is a two-arm case
+  in the module. Under a quantity-0 index the window is derived at build by a
+  pass that does not exist (§2), which is `:629`'s subject.
+
+### Step 5: check 7, the round trip through the inverses. Waits on step 4 and on Q2
+- **Target:** `tools/test/keccak-p.sh` and its fixture only.
+- **Change:** the five inverses, test-side, each from the published inverse
+  check 7 cites (`docs/arcs/crypto-primitives-arc.md:1054-1058`): θ⁻¹ by
+  check 6's polynomial, ρ⁻¹ by the offsets turned the other way, π⁻¹ by the
+  inverse matrix, χ⁻¹ by check 2's 32-entry table, ι as its own inverse. Each
+  inverse is first composed with its forward step on that step's own domain, the
+  32 row values, the 25 markers and the 1600 unit states, so a wrong inverse
+  turns a row red before the round trip runs. Then `P⁻¹(P(s)) = s` and
+  `P(P⁻¹(s)) = s` on the fixed samples at 24 and at 12 rounds. Mutants: ρ⁻¹
+  rotating the forward way; the inverse adding the constants in forward order.
+- **Size:** M to L, about 200 gate lines, θ⁻¹ the largest.
+- **Waits on:** Q2 (§5), which places the inverses in this gate.
+
+## 4. Conformance gate
+
+The gate is the arc's ten checks at `docs/arcs/crypto-primitives-arc.md:1016-1078`.
+This element runs eight of them whole and one in part.
+
+| check | runs in this gate | lands at step | mutants run, each from the arc |
+|---|---|---|---|
+| 1, each step of each round (`:1018`) | yes, 240 dumps | 4 | a constant from the wrong round; ι dropped; every mutant of checks 2 to 6 |
+| 2, χ over a row (`:1024`) | yes | 2 | the complement dropped from `a[x + 1]`; χ reading a bit from a neighbouring row |
+| 3, π over 25 positions (`:1030`) | yes | 2 | a lane map splitting the 24-cycle; the inverse matrix in place of the forward one |
+| 4, ρ's offsets (`:1036`) | yes | 1 and 3 | one offset changed; every rotation the other way; two offsets equal |
+| 5, ι's constants (`:1042`) | yes | 1 and 2 | a constant from the wrong round; the LFSR index shifted by one; a constant added to another lane |
+| 6, θ (`:1048`) | yes | 3 | one column's parity in place of two; the second column read at `z`; a constant added after θ |
+| 7, the inverse round trip (`:1054`) | yes, inverses test-side | 5 | ρ⁻¹ rotating the forward way; the constants in forward order |
+| 8, symmetry without ι (`:1060`) | yes | 4 | χ applied differently at one slice; a round differing from the next by more than ι |
+| 9, each representation (`:1066`) | no | none | the bit-indexed form is `crypto-primitives/K15`'s (`docs/arcs/crypto-primitives-arc.md:216`), and every other form is `K14`'s or `K51`'s. This module is the plain form those compare against |
+| 10, the 12-round member (`:1072`) | (a) and (b) | 4 | the member on rounds 0 to 11's constants; the member run as the first twelve rounds |
+
+Check 10(c) runs TurboSHAKE128's vectors, which put the member inside a sponge,
+and `KATSHA3256`, `KATSHA3512`, `KATSHAKE128` and `KATSHAKE256` test hash and XOF
+modes. None is a check on the permutation, and §5 names their homes.
+
+- **Baseline:** no `lib/crypto/keccak-p.chiral` and no `tools/test/keccak-p.sh`.
+  Suite phase 31 runs `crypto.sh` over ChaCha20 and Poly1305
+  (`tools/test/run-tests.sh:367`) and is untouched.
+- **Expected:** after step 1, the new phase prints its offset and LFSR rows `ok`
+  and three mutants red. After step 5, every row of checks 1 to 8 and 10(a)(b)
+  prints `ok` and every mutant in the table turns at least one row red.
+- **Named phase:** "the Keccak-p[1600, nr] permutation (E205)", `keccak-p.sh`,
+  at the number step 1 registers.
+- **Mutant:** each row of the table, run by `sed` in a scratch `lib/` copy for
+  a module mutant and in a scratch fixture for an inverse mutant; a `sed` that
+  changes nothing refuses the run, as `tools/test/crypto.sh:55-61` does.
+- **Done when:** `tools/test/keccak-p.sh` exits 0 with every listed row `ok` and
+  every listed mutant red, and `tools/test/run-tests.sh` shows its phase green.
+
+**What the gate does not prove** is at `docs/arcs/crypto-primitives-arc.md:1080-1090`:
+no check shows the module a bijection over every state, the session's second
+reading at `records/author-calls.md:661` and LIM-24.
+
+## 5. Residue and links
+
+**Questions this SPEC puts, each with a recommendation.**
+
+- **Q1. The round count's quantity.** The design's two-part shape gives a
+  quantity-0 index and a separate witness, and probe B shows nothing ties them.
+  Options: (a) one quantity-ω binder over `(data Nr () (n12) (n24))`, index and
+  value at once, the window a two-arm case; (b) the two-part shape as the design
+  writes it, accepting a witness the index does not constrain; (c) a quantity-0
+  index whose window is derived at build, which waits on `:629` and on a pass
+  the lowering lacks. Recommended: (a). It is the one form measured to refuse a
+  count outside 12 and 24 and a 12-round call on rounds 0 to 11, with a built
+  precedent at `lib/protocol/grid.chiral:131`. Under (a) a `revisit` of the
+  design's sentence at `docs/arcs/parts/crypto-primitives-K2.md:450`, with this
+  SPEC as trigger, is owed before step 4.
+- **Q2. Where check 7's inverses live.** The design leaves it owed (`:465`).
+  Options: (a) test-side in this element's gate; (b) a roster row for an inverse
+  module; (c) check 7 unrun until another row builds them. Recommended: (a).
+  Nothing in the product calls an inverse, and check 7 is one of this element's
+  checks.
+
+**Open author calls the plan meets.** `records/author-calls.md:668` stands in
+front of step 3. `:629` decides who evaluates step 1's functions, and no step
+waits on it. `:660` decides where the constant-time judgment lives; no step
+waits on it, and the module's grade placement stays owed (`docs/arcs/parts/crypto-primitives-K2.md:472`).
+
+**Deliberately unbuilt, with the home that owns it.**
+- The `Bits n` family, its rotate, byte order and `I64` views: owed by
+  `records/author-calls.md:626`, with no roster row in any arc. Steps 2 to 5 wait
+  on it.
+- Check 9: `crypto-primitives/K15` for the bit-indexed form, `K14` and `K51` for
+  their representations.
+- Check 10(c) and the four hash and XOF answer files: the sponge module
+  `crypto-primitives/K4` carries hash and XOF at 24 rounds. TurboSHAKE runs the
+  12-round member inside a sponge, and no roster cell names a 12-round sponge;
+  that routing is owed to a revisit of the arc.
+- The published vectors as declared data: `crypto-primitives/K24`.
+- The law gate over the steps: `crypto-primitives/K16`.
+- Allocation per step: `crypto-primitives/K20`. The state in place: `K52`. A
+  narrow-word target: `K53`.
+- `i64->str` on the minimum `I64`: PRB-78, owner none.
+
+**Drift found.** `docs/translations/keccak-p.md:194` says a shift of 64 has never
+run here, and `:357` calls it unmeasured. The design measured it
+(`docs/arcs/parts/crypto-primitives-K2.md:177-190`) and probe A re-measures it
+with a runtime count: the two-shift rotate returns its input at offset 0 on
+`I64`. That bears on `records/author-calls.md:668`, whose stated reason against
+option (c) is a rotate from two shifts breaking at offset zero. What a shift by
+the full width ought to mean stays open as `C34`.
+
+**Follow-on:** the `Bits n` family's roster rows; `crypto-primitives/K15`,
+`K16`, `K24`, `K4`, `K19`.
+
+**Related:** [[arcs/crypto-primitives-arc]], [[arcs/parts/crypto-primitives-K2]],
+[[translations/keccak-p]], [[definitions/working-discipline]],
+[[records/author-calls]], [[records/lenses/limits]], [[records/lenses/problems]].
