@@ -271,7 +271,7 @@ byte-identical across all of them:
 - the 24 round constants, from KECCAKIV1600:3 "RC[00][0][0] = 0000000000000001" to KECCAKIV1600:26 "RC[23][0][0] = 8000000080008008";
 - the 25 offsets, from KECCAKIV1600:28 "+++ The rho offsets +++" to KECCAKIV1600:54 "RhoOffset[4][4] = 14";
 - the step order of KECCAKREF:166, and the round window of FIPS202:26 "2. For ir from 12 + 2l nr to 12 + 2l 1, let A = Rnd(A, ir).", rounds `24 − nr` to 23 at this width, so 12 rounds are rounds 12 to 23;
-- the state after each step of each round, read through FIPS202:17's map, which the 240 dumps pin. A form whose state is not the plain one, interleaved, byte-wide or updated in place, converts back to the plain state and meets every dump at each step boundary it keeps, which is check 9 (`docs/arcs/crypto-primitives-arc.md:1066-1070`). A fused step meets the dumps at its own boundaries and owes its proof of equality (`records/author-calls.md:621`).
+- the state after each step of each round, read through FIPS202:17's map, which the 240 dumps pin. A form that holds its state another way, interleaved, byte-wide or updated in place, converts back to the plain state and meets every dump at each step boundary it keeps, which is check 9 (`docs/arcs/crypto-primitives-arc.md:1066-1070`). A fused step meets the dumps at its own boundaries and owes its proof of equality (`records/author-calls.md:621`).
 
 **The published vectors apply unmodified**, which is what makes this a
 translation. The dumps pin the instance at 24 rounds on two chained inputs,
