@@ -105,7 +105,7 @@ Re-verified from the lenses:
   data-term index (Q10). Q12 adds a case the row does not state: a field whose
   index is the record's own parameter loads and lowers.
 - **GAP-28** (`records/lenses/gaps.md:383`) holds: Q6 forges an output at any
-  brand and any label.
+  brand and any label. Q6 ran in one file, where no export is crossed; the audit reran it from a module importing the head, which built `(key …)` and `(ct …)` at `kr` and `x-tag` and exited 2, so `kr` reaches every importer too.
 - **PRB-112** (`records/lenses/problems.md:1574`) holds. A scratch module `lk/b`
   importing only `prelude/prelude` built `lk/a`'s constructor `ct` and called
   its def, and the root importing `lk/a` then `lk/b` compiled and exited 44.
@@ -165,7 +165,7 @@ question 2.
 ### Shape A: a brand per opened root, and the derivation path below it
 
 - **Form:** one sum `(data KeyIx () (kr) (kd (p KeyIx) (d DeriveUse)))`, its
-  `kr` kept inside the module. A root key enters only through a callback
+  `kr` to stay inside the module once GAP-28 allows it; today every importer names it (§2). A root key enters only through a callback
   generic in its brand, Q1's `with-root`, so each opening is a fresh rigid
   term. A derived key is `(Key (kd i d))`, so its index records its parent's
   index and the derivation label. A keyed output is indexed `(… i u)`, the key
@@ -176,7 +176,7 @@ question 2.
   tag check refuses a wrong key at run time. The derivation path waits on
   GAP-29's constructor case (Q5). Callers write in continuation style at every
   root opening. Whether a callback generic in its result type lowers is
-  unmeasured: Q7 failed at load, before lowering.
+  unmeasured: Q7 failed at load, before lowering. Two roots in use together do not lower today, measured by the audit: an inner root's callback that uses an output of the outer root loads, and fails as a partial application of a def generic in the outer brand (`con: unknown data`) and as an inline closure (`lambda stays upper`). An inline closure under one root lowers (exit 4).
 - **Forbids:** an output of one opened root used under another (Q2); an output
   of a key derived under one label used under a sibling derived under another
   (Q4); an output under one use label used under another (Q3); a brand or a
@@ -220,8 +220,8 @@ bytes") and is no shape.
 
 ## 5. The call
 
-- **Chosen:** Shape A. It is the only shape that refuses by provenance at both
-  levels the row names: the binding (a brand per opening, Q2) and the domain
+- **Chosen:** Shape A. It is the only shape whose refusal reaches provenance at both
+  levels the row names, once GAP-28 and PRB-112 close (question 6): the binding (a brand per opening, Q2) and the domain
   (the label, Q3, and the derivation path, Q4). The row asks that refusal be
   over provenance (`docs/arcs/crypto-primitives-arc.md:237`), and requirement 8
   reads it as "refusal on the binding a ciphertext was produced under"
@@ -233,7 +233,7 @@ bytes") and is no shape.
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
 | 1 | The key term | RESOLVED | Shape A: `KeyIx`, the brand introduced by a callback generic in it, `kd` for each derivation. The row's provenance reading, `docs/arcs/crypto-primitives-arc.md:237` |
-| 2 | How the use label rides, `E212`'s condition (`docs/arcs/parts/crypto-primitives-K27.md:250`) | RESOLVED | the label is the domain index, the second position, a `DuplexUse` term on every duplex output: `x-seal`, `x-tag t`, `x-keystream`, `x-wrap`. It is never folded into the key term, so `E212` reads the length from one term (`duplex-bits`, `docs/elements/specs/E207-domain-separator-SPEC.md:102`) and `K4`'s table lists the label beside the key term (`docs/arcs/parts/crypto-primitives-K4.md:283`). `DeriveUse` rides inside the key term, as `kd`'s second field, which is `K23`'s "a key per use derived through `derive` under a `DeriveUse` arm, which puts the use in the key `K36` indexes" (`docs/arcs/parts/crypto-primitives-K23.md:229-231`). `DigestUse` labels unkeyed output and takes no key position: a digest or commitment is outside this row, and its type is `E206`'s and `K50`'s |
+| 2 | How the use label rides, `E212`'s condition (`docs/arcs/parts/crypto-primitives-K27.md:250`) | RESOLVED | the label is the domain index, the second position, a `DuplexUse` term on every duplex output: `x-seal`, `x-tag t`, `x-keystream`, `x-wrap`. It is never folded into the key term, so `E212` reads the length from one term (`duplex-bits`, `docs/elements/specs/E207-domain-separator-SPEC.md:102`) and `K4`'s table lists the label beside the key term (`docs/arcs/parts/crypto-primitives-K4.md:283`). `DeriveUse` rides inside the key term, as `kd`'s second field, which is `K23`'s "a key per use derived through `derive` under a `DeriveUse` arm, which puts the use in the key `K36` indexes" (`docs/arcs/parts/crypto-primitives-K23.md:229-231`). `K23` leaves that placement, against the label as the session's opening associated data, to `K19` (`:231-232`); this row indexes a derived key's label and every duplex output's label either way, and takes no side. `DigestUse` labels unkeyed output and takes no key position: a digest or commitment is outside this row, and its type is `E206`'s and `K50`'s |
 | 3 | Run-time context: a nonce, associated data, `derive`'s context bytes (`docs/arcs/parts/crypto-primitives-K4.md:251`) | RESOLVED | not indexed. They are run-time bytes absorbed by the duplex, and a mismatch fails its tag. Indexing them would be Shape B, which §4 refuses. The label is the domain, since `K23` is the domain separator |
 | 4 | The wire | RESOLVED | two named exits per keyed module: one hands an output's bytes out, one takes received bytes in at a brand and a label the receiving code names. A value that entered through the receive exit is refused at run time by the tag, since a different key or label changes it (`E207`'s label is absorbed). The static index covers values made in the program. Requirement 8 asks each module to state this (`docs/arcs/crypto-primitives-arc.md:162` onward), and the exits are counted by the check, as `secret-reveal` is the one greppable exit at `lib/capability/secret.chiral:38-41` |
 | 5 | The guarantee each module states | RESOLVED | one of four, by requirement 8's observable: `brand` (another opened root is refused), `path` (a sibling derived under another label is refused), `label` (another use is refused), and `tag` (at the receive exit, refused at run time). A duplex module states all four; a module with no derivation states three |
@@ -285,17 +285,17 @@ proves no provenance (`docs/arcs/parts/crypto-primitives-K23.md:246-249`).
 - **Waits on:** GAP-28 and PRB-112 for check 5 and for the refusal to mean
   provenance; GAP-29 for check 3's positive twin, the derivation path and every
   strict site; PRB-113 where the key carrier holds a `Secret`; `K19` for the
-  first real keyed module; `key-custody/KC17` for the root introduction.
+  first real keyed module; `key-custody/KC17` for the root introduction; `E208` for the gate's floor.
 - **Size:** M. A `lib/crypto/` module of about 60 lines (the sum, the
   introduction, the exits), by Q1's head at 20 lines plus `E207`'s module form;
-  a gate script of about 150 lines and eight fixtures of about 20 lines each,
+  a gate of about 150 lines and eight fixtures of about 20 lines each, sized
   by `K27`'s gate (`docs/arcs/parts/crypto-primitives-K27.md:272-288`); the
-  census at about 150 lines, unmeasured until the SPEC picks its carrier; one
-  `run_phase` line.
+  census at about 150 lines, unmeasured until the SPEC picks its carrier. The gate is a native judge on
+  `E208`'s floor, since no new gate is written in shell (`records/author-calls.md:546`).
 - **Rows this run would add, and did not:**
   - [[arcs/lowering-and-emit-arc]]: lowering at a constructor over an erased
     variable, `(Key (kd i d))`, and at a concrete data-term index in a
-    signature; the row `K27`'s question 7 already owes;
+    signature; the row `K27`'s question 7 already owes; and at an inner root's callback that uses an outer root's output (§4, Shape A's costs);
   - the language lane: GAP-28's export control and PRB-113's `linear-ty` call,
     both suggested there, neither rostered;
   - [[arcs/enforcement-arc]]: PRB-112's import scope, beside `enforcement/N46`;
