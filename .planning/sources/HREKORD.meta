@@ -1,0 +1,7 @@
+id: HREKORD
+url: https://raw.githubusercontent.com/sigstore/rekor/main/pkg/types/hashedrekord/v0.0.1/hashedrekord_v0_0_1_schema.json
+origin: raw
+pinned: 2026-10-04
+sha256: b8ecdc597ddb7e3289ae41e28fc3983ea25f248f531314a68dcc2361f3edada4
+lines: 54
+bytes: 2373

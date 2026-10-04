@@ -2,7 +2,7 @@
 node: translation-aead-chacha20-poly1305
 layer: reference
 related: [translations/README, definitions/working-discipline, index]
-status: draft
+status: current
 updated: 2026-10-04
 ---
 
@@ -21,8 +21,10 @@ updated: 2026-10-04
 | limits | `AEADLIMITS`, draft-irtf-cfrg-aead-limits-07, raw, 1,120 lines | run |
 | known-gaps | `LENPART`, `KCABUSE`, `BHCMT`, `ASCONCMT`, `SPONGECMT`, `CTXCAE`, all transcribed; `AEADPROPS`, raw. `records/findings.md` FD-101 | run |
 
-Binding obligations by source: 10 in `RFC8439`, 5 in `RFC9771`, 1 in
-`AEADLIMITS` which is the RFC 2119 boilerplate rather than a duty.
+Binding lines by source, as `tools/xlat/xlat.sh obligations` counts them: 10 in
+`RFC8439`, 5 in `RFC9771`, 1 in `AEADLIMITS`. One line in each is the RFC 2119
+boilerplate rather than a duty (`RFC8439:236`, `RFC9771:167`, `AEADLIMITS:204`),
+so the duties are 9, 4 and 0. §4 disposes of each.
 
 Two further sets of pins stand beside the four slots and decide no slot. The
 composed forgery bound: `POLY1305AES`, `CCPOLYSU`, `CCPOLYMU`, transcribed, read
@@ -31,7 +33,10 @@ at FD-102. The ChaCha round margin: `CHACHALATIN`, `CHACHAPUNCT`,
 
 **Transcription caveat.** Every known-gaps pin except `AEADPROPS` is a pdf.js
 extraction of a PDF. Exponents and subscripts fall onto lines of their own, so a
-span missing from a pin may still be in the paper. Len, Grubbs and Ristenpart's
+span missing from a pin may still be in the paper. The FD-102 and FD-104 pins are
+transcribed too, so the exponents §2 gives for the composed bound and for the
+7.5-round attack are read from those FD rows, not from the pin's text, where
+they stand split across lines. Len, Grubbs and Ristenpart's
 full version, which carries the Poly1305 multi-collision in detail, was not
 fetched (FD-101 item 8).
 
@@ -102,10 +107,28 @@ Precedent counts from `tools/xlat/xlat.sh carriers`, comments excluded.
 | obligation | carrier | precedent |
 |---|---|---|
 | nonce uniqueness | a linear `Nonce` yielded by a linear source, consumed by `seal` | linear binder, 142 uses. `lib/ports/pool.port:27` |
-| the one-time MAC key is unpredictable | one constructor at the zeroth block, no path from arbitrary bytes | closed sum, 6 uses |
-| no tag truncation | `Tag` as a fixed 16-byte type carrying no truncating operation | refinement, 8 uses. `lib/ports/sock.port:69` |
-| unverified plaintext never released | `OpenR` closed sum, case coverage checked | `lib/protocol/grid.chiral` `apply-one`, no default arm |
-| the kernel reads no clock and no RNG | `(cat A)`, empty effect row by derivation | 15 modules |
+| the one-time MAC key is unpredictable | one constructor at the zeroth block, no path from arbitrary bytes | closed sum, 155 uses |
+| no tag truncation | `Tag` as a fixed 16-byte type carrying no truncating operation | refinement, 9 uses. `lib/ports/sock.port:69`. **New form:** every refinement in `lib/` bounds an `I64`; none fixes a `Bytes` length. `crypto-primitives/K57` designs the same form for the 32-byte key and 12-byte nonce, not yet built |
+| unverified plaintext never released | `OpenR` closed sum, case coverage checked | built, `lib/crypto/poly1305.chiral:219`; precedent `lib/protocol/grid.chiral` `apply-one`, no default arm |
+| the kernel reads no clock and no RNG | `(cat A)`, empty effect row by derivation | 16 modules |
+
+Every binding line from `xlat obligations`, disposed. Carried means a row above.
+
+| line | duty | disposition |
+|---|---|---|
+| `RFC8439:236`, `RFC9771:167`, `AEADLIMITS:204` | the RFC 2119 boilerplate | not a duty |
+| `RFC8439:425`, `:996-997`, `RFC9771:187` | the nonce is unique per key | carried: the linear `Nonce` |
+| `RFC8439:997` | the nonce MUST NOT be randomly generated | carried: the linear source is a counter cell (`crypto-primitives/K30` Shape C), and a `(cat A)` kernel has no RNG to draw one from. `RFC8439:998` names a counter as a good way |
+| `RFC8439:772`, `:1435` | the one-time key (r,s) is unpredictable | carried: the one-constructor key at the zeroth block |
+| `RFC8439:984` | a document using Poly1305 allocates 256 bits to the integrity key | met by the object: §2.8 derives the one-time key from the 256-bit AEAD key itself, fixed in §6 |
+| `RFC8439:1478` | constant-time tag comparison | unreachable, §9 |
+| `RFC8439:1482`, `:1484` | the complete tag, no truncation | carried: `Tag` |
+| `RFC9771:380` | a restricted-setting full-commitment claim lists its restrictions | does not apply: no commitment is claimed (§8) |
+| `RFC9771:832`, `:835` | every claimed security property is analysed, in the referenced notion or an equivalent one | met: the translation claims no property the object lacks (§8). The object's own bound is analysed at `CCPOLYMU:565` (FD-102), and the one notion named, CMT-1, is the referenced one |
+
+The weaker lines: `RFC8439:598` and `:773` (MAY) bind nothing here, and
+`RFC8439:1004` (SHOULD, a constant prefix for a 64-bit nonce) does not arise,
+since the nonce is 96 bits only.
 
 ⚑ **One carrier is blocked.** Carrying a domain separator as an erased index on
 the sealed value walks into a measured lowering gap:
@@ -169,7 +192,8 @@ bytes, so it falls outside §6. The published transforms are the route: the
 padding fix, KCABUSE:201 "padding fix (Section 5.3) and prepend 2κ zeroes for κ bits of"
 security, or CTX, whose cost is CTXCAE:14 "single hash over a short string, a cost independent of the plaintext’s"
 length. Each is a different object from RFC 8439's, and none keeps its vectors.
-A tag-based scheme stays under a generic ceiling:
+A commitment that rests on the tag alone stays under a generic ceiling, stated
+for Ascon and generic in its argument:
 ASCONCMT:189 "attacker computes the decryption function offline with a fixed ciphertext while changing"
 (K, N, A) until two tags collide, 64 bits at a 128-bit tag. Which transform a
 lock seal takes is `records/author-calls.md:701`, unreviewed.
@@ -181,7 +205,7 @@ RFC8439:1478 "implementation MUST use a constant-time comparison function rather
 than an optimized library
 function, and chirality has no timing model. The form argument holds, folding
 over all sixteen bytes before one comparison. The typed claim does not.
-`crypto-primitives/K54` owns this row (`docs/arcs/crypto-primitives-arc.md`).
+`crypto-primitives/K54` owns this row (`docs/arcs/crypto-primitives-arc.md:1205`).
 
 **Live defects in the built module, against §4's carriers.** Neither is a
 property of the object. `records/lenses/problems.md` PRB-115 (OPEN) records both:
@@ -195,3 +219,12 @@ property of the object. `records/lenses/problems.md` PRB-115 (OPEN) records both
 
 `crypto-primitives/K57` owns the typed entry and the refusal of the wrap, and
 `K58` states P_MAX as this AEAD's case of it.
+
+**A live defect beneath the module.** `records/lenses/problems.md` PRB-116
+(OPEN) records that `bslice` with a negative start returns bytes from before
+its buffer instead of trapping, against `records/author-calls.md:97`. The built
+`aead-open` never reaches it: its `< 16` guard (`lib/crypto/poly1305.chiral:236`)
+returns `op-bad` before the slice. With the guard dropped the open still returns
+`op-bad`, so no AEAD row convicts the slice until the trap is built. The lens row
+names no owner. `crypto-primitives/K58` keeps the guard and records the dropped
+guard as its one surviving mutant.
