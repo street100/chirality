@@ -1193,3 +1193,13 @@ what order it lands, stays open.
 **Owed.** A revisit reading each roster row against requirement 9, and the
 Coverage table's column for it. The limit §What the gate does not prove names
 is `records/lenses/limits.md` LIM-24.
+
+## Roster, row added 2026-10-03, constant time
+
+The author ruled constant time a primitive to develop (`records/author-calls.md:660`)
+and placed it in this arc, last (`records/author-calls.md:672`): *"consider it part
+of crypto arc, at the end. because we need crypto for it to matter anyway"*.
+
+| row | what | group | kind | origin | req | state | element |
+|---|---|---|---|---|---|---|---|
+| `crypto-primitives/K54` | the constant-time primitive, built last in this arc. Three mechanisms the tree already names: removal by form, as the permutation's named lanes have no index and no branch (`.planning/CRYPTO-MODEL.md:230-247`); the secrecy label with non-interference as a proof over the assembly (`docs/definitions/open-edges.md:60-78`; `records/author-calls.md:626`, expansion 4); and the check at the typed-assembly floor (`docs/definitions/bug-classes.md:315`). `E60` and `native-protocol/N5` each hold half of it today. **Waits on** the declassification research (queue row `CW18`), the grade decision (queue row `GS2`) for the label's carrier, and every kernel of this arc, which it is read against when it lands. **Until it lands** each site that compares or selects on a secret is a named limit: the tag check, the last step of the built Poly1305 (`lib/crypto/poly1305.chiral:108-131`), Shamir's field arithmetic. What sealed memory adds is the sealing layer's and sits with `records/author-calls.md:662` (`records/findings.md` FD-88) | assurance | decision | new | 9 | open | `unminted` |
