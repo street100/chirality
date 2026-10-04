@@ -22,12 +22,12 @@ updated: 2026-10-03
   The line ratio moves as a consequence. A native twin beside a live shell gate
   moves the ratio and adopts nothing, and this design counts it as no progress.
 - **Serves:** requirement 5 of [[arcs/enforcement-arc]]
-  (`docs/arcs/enforcement-arc.md:316`), "**Chirality's own tooling is
+  (`docs/arcs/enforcement-arc.md:319`), "**Chirality's own tooling is
   chirality's.**" The row is `GAP-02`'s owner (`records/lenses/gaps.md`,
   GAP-02, `owner: enforcement/N10`), opened on the author's 2026-09-06 ruling
   *"native tests and harnesses"*, which the row's `note` field glosses as the
   gate tier becoming chirality along with the Python tools.
-- **Goal:** [[goals/enforcement]], condition 5 (`docs/goals/enforcement.md:39-42`):
+- **Goal:** [[goals/enforcement]], condition 5 (`docs/goals/enforcement.md:61-63`):
   *"Observed as the ratio of lines outside the language to native ones, and by
   reach rather than the ratio alone."* Reach is the half this design is built
   around.
@@ -43,7 +43,7 @@ Measured 2026-09-29 at `fd3fd7d`, working tree as the author left it. Every
   concept here is a harness, and its refraction is already written as a module
   with a SPEC: E168's test floor, below. This run builds no bank, because
   `lib/evidence/test-floor.chiral:1-16` states the concept and its contract
-  (`docs/definitions/testing-floors.md:161-214`) in place.
+  (`docs/definitions/testing-floors.md:267-321`; the header's `:161-214` predates the move) in place.
 
 ### Reading 1: the figures, re-measured
 
@@ -78,9 +78,9 @@ nothing: `paren-audit.prog` 244, `resolve.prog` 104, `wield.prog` 44.
 The row reads that on `prose-lint` *"the checks moved into a `.prog` and the
 shell kept only the front end"*. `tools/prose-lint/README.md:6` and
 `tools/README.md:23` say the same. **The shell tool still does the matching.**
-`tools/prose-lint/prose-lint.sh:86-113` is `_scan`, an awk program carrying all
-ten checks as `gsub` patterns, and `cmd_lines` at `:153-176` carries an eleventh
-copy of the alternation. `prose-lint.sh` never names `prose-lint.prog`
+`tools/prose-lint/prose-lint.sh:99-145` is `_scan` and `_hits` over one awk `_pass`
+carrying all ten checks as `gsub` patterns (⚑ Audit 2026-10-03: `:86-113`, with an
+eleventh copy in `cmd_lines`, until `96f40ee`). `prose-lint.sh` never names `prose-lint.prog`
 (`grep -n 'prose-lint.prog' tools/prose-lint/prose-lint.sh` returns nothing).
 The native program runs in exactly one place, `tools/test/matcher.sh:450-535`,
 G5 and G9, a differential of the native eight checks against
@@ -88,7 +88,7 @@ G5 and G9, a differential of the native eight checks against
 
 So the row's precedent is a native twin verified against the tool it would
 replace and never switched in. That is the failure
-`docs/arcs/text-tools-arc.md:238-286` §Adoption measured twice (`PRB-59`
+`docs/arcs/text-tools-arc.md:389-474` §Adoption measured twice (`PRB-59`
 `resolve.prog`, `PRB-60` `paren-audit.prog`), and `prose-lint` is its third
 instance. It is the one of the three where the differential exists, which makes
 it the nearest to adoption and still unadopted.
@@ -96,28 +96,28 @@ it the nearest to adoption and still unadopted.
 ### Reading 3: the pattern the tree actually runs
 
 The dominant idiom in the gate tier is a native probe that prints and a shell
-comparator that holds the constants. `tools/test/apply-word.sh:33-35`:
+comparator that holds the constants. `tools/test/apply-word.sh:34-36`:
 *"The probe PRINTS and asserts nothing, it always exits 0, and every comparison
 below is bash against a string constant held here."* This is deliberate, and
-`docs/goals/enforcement.md` states why: a comparator holding constants cannot be
+`docs/goals/enforcement.md:101-104` states why: a comparator holding constants cannot be
 fooled by a mutated compiler. The probe is the subject, built by the compiler
 under test; the judge is bash, built by nobody.
 
 | what exists | where | rung | reached by |
 |---|---|---|---|
-| the native test floor: `Expect` with provenance, `Gate` that cannot be built without a `MutRun`, a pure `gate-verdict` fold, `Suite` | `lib/evidence/test-floor.chiral:51-75`, `:641`, `:749`, `:774`; 1,023 lines | IMPLEMENTED | `prog/test-runner.prog:28`, Phase 2. **Its own gate, Phase 12, is unported** (`tools/test/run-tests.sh:423` prints it NOT PORTED; `lowering-and-emit/LE22`, `docs/arcs/lowering-and-emit-arc.md:222`) |
+| the native test floor: `Expect` with provenance, `Gate` that cannot be built without a `MutRun`, a pure `gate-verdict` fold, `Suite` | `lib/evidence/test-floor.chiral:51-75`, `:641`, `:749`, `:774`; 1,023 lines | IMPLEMENTED | `prog/test-runner.prog:28`, Phase 2. **Its own gate, Phase 12, is unported** (`tools/test/run-tests.sh:22` marks it NOT PORTED and the run prints it under `not ported`; `lowering-and-emit/LE22`, `docs/arcs/lowering-and-emit-arc.md:267`) |
 | observation kinds: exit code, emitted bytes, evaluator value; no text arm by rule | `test-floor.chiral:89-92`, rule at `:83-87` | IMPLEMENTED | the same |
 | build-and-run in process: `run-src` compiles with the floor's own compiled-in `compile-all` | `test-floor.chiral:223-228`; import at `:34` | IMPLEMENTED | `observe` `:601`, `mut-run` `:615` |
 | run an ELF, exit code back | `run-elf`, `test-floor.chiral:192`; lowered as `nb-run-elf`, `lib/lowering/tal/sys.chiral:441-450` | ENFORCED | Phase 2 |
-| spawn a program by argv and capture its stdout | `proc-spawn`, `lib/runtime/proc.chiral:121-129`, `Child`'s `io` at `:33`; lowered natively, `lib/lowering/tal/crossing-wraps.chiral:54` | IMPLEMENTED. Measured this run: `prog/samples/a5_proc_spawn.prog` built by `bin/chirality-bin` prints `hi` and exits 42 | Phase 7 as a compile-only root |
-| feed a child's stdin | `run-filter`, `proc.chiral:133-148`, takes `input` and never uses it | absent | nothing. `tool-authority/TA8` (`docs/arcs/tool-authority-arc.md:200`) rows a caller-supplied descriptor set |
+| spawn a program by argv and capture its stdout | `proc-spawn`, `lib/runtime/proc.chiral:121-129`, `Child`'s `io` at `:33`; lowered natively, `lib/lowering/tal/crossing-wraps.chiral:54` | IMPLEMENTED. Measured this run: `prog/samples/a5_proc_spawn.prog` built by `bin/chirality-bin` prints `hi` and exits 42 | Phase 7 as a compile-only root. ⚑ Audit 2026-10-03: also `lib/evidence/harness.chiral`, 28 lines, which spawns the evicted Python suite, judges nothing and is imported by nothing |
+| feed a child's stdin | `run-filter`, `proc.chiral:133-148`, takes `input` and never uses it | absent | nothing. `tool-authority/TA8` (`docs/arcs/tool-authority-arc.md:206`) rows a caller-supplied descriptor set |
 | read a file | `openat` plus `read-fd-all` | ENFORCED | every probe |
 | write a file | `open-create`, `lib/ports/file.port:15` | IMPLEMENTED (E105) | |
-| make a directory, unlink | no extern in `lib/ports/` | absent | |
+| make a directory, unlink | no extern in `lib/ports/`; E149, `fs-mut`, ledger `design` (`docs/elements/ledger.md:216`) | absent | |
 | directory walk | E148, `zero-python/Z2`, ledger `design` | absent | |
 | argv | E150, `zero-python/Z3`, ledger `design`; `/proc/self/cmdline` works today | SEEDED | nothing |
 | module resolution in chirality | `bundle-src`, `lib/module/resolve.chiral:395`; outside the compiler's closure (61 modules in `prog/compiler.prog`'s blob, `module/resolve` not among them, measured this run) | IMPLEMENTED | `test-floor.chiral:44`. The build path uses `bin/chirality-resolve.sh`, sourced by 28 files under `tools/` and `bin/` today (`PRB-59` read 25) |
-| a mutant compiler built by the promoted binary, then put under a phase | `tools/test/mutant.sh:87`, `:144`, `:166` via `CHIRALITY_COMPILE` | IMPLEMENTED; library half under the suite | phases 3, 4, 6 |
+| a mutant compiler built by the promoted binary, then put under a phase | `tools/test/mutant.sh:87`, `:146`, `:168` via `CHIRALITY_COMPILE` | IMPLEMENTED; library half under the suite | phases 3, 4, 6 |
 | the dispatch table and its witness | `run_phase`, `tools/test/run-tests.sh:125-143`; 22 dispatch lines; `tools/test/registration.sh` | ENFORCED | `run-tests.sh` runs the witness after the table |
 | the tally | `ok()` and `bad()` defined once per script, **24 copies** (`grep -hE '^(ok\|bad)\(\)' tools/test/*.sh`) | ENFORCED | `run_phase` parses `N passed, M failed` from each log |
 
@@ -136,7 +136,7 @@ right: the probe is the subject. For a judge it is the defect the draft
 [[decisions/decision-formulation-distinctness]] names as the building-binary
 axis (`:75`, and condition 3 at `:158-159`): *"the artifact under test compiling
 the judge that grades it"*, attestable by requiring the judge's builder to
-predate the artifact. `mutant.sh:87` and `:144` already build every mutant with
+predate the artifact. `mutant.sh:87` and `:146` already build every mutant with
 the promoted `bin/chirality-bin`, so the practice exists. Phase 2 does the
 opposite: `run-tests.sh:93-96` builds `prog/test-runner.prog` with `$CC`, so in
 a mutant run the runner is built by the mutant. Whether that is a defect or the
@@ -191,7 +191,7 @@ Items 1 and 2 constrain each other: the witness is the floor's first consumer,
 per [[decisions/decision-primitive-with-consumer]]. Items 3 and 4 wait on
 different things, item 3 on this element and item 4 on three enablers. **Proposed cut:** this
 row mints items 1 and 2 as one element; items 3 and 4 become roster rows the
-wave-1 revisit opens (residue table). The roster is unedited by this run.
+wave-1 revisit opens (residue table), open since as `N39` and `N40`. The roster is unedited by this run.
 
 ## 4. The shapes
 
@@ -268,13 +268,13 @@ wave-1 revisit opens (residue table). The roster is unedited by this run.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 1 | Who builds a native judge | **RESOLVED → the promoted `bin/chirality-bin`, never `$CC`** | the practice at `tools/test/mutant.sh:87`, `:144`; the building-binary axis is the one the draft grades attestable (`docs/decisions/decision-formulation-distinctness.md:75`). This settles the harness and the witness, whose subject is the dispatch table. It does not settle Q5 |
-| 2 | How a child's stdout is observed | **RESOLVED → as bytes, compared byte for byte against a constant carrying an `ExProv` label** | `Obs`'s refusal of a text arm (`test-floor.chiral:83-87`) is aimed at a rendering deciding a verdict. The probe idiom already decides on printed values against constants (`apply-word.sh:33-35`), and moving the comparison native changes the judge's language and leaves what is observed alone. The SPEC names the arm |
+| 1 | Who builds a native judge | **RESOLVED → the promoted `bin/chirality-bin`, never `$CC`** | the practice at `tools/test/mutant.sh:87`, `:146`, kept as a condition by the ruled row `records/author-calls.md:545`; the building-binary axis is the one the draft grades attestable (`docs/decisions/decision-formulation-distinctness.md:75`). This settles the harness and the witness, whose subject is the dispatch table. It does not settle Q5 |
+| 2 | How a child's stdout is observed | **RESOLVED → as bytes, compared byte for byte against a constant carrying an `ExProv` label** | `Obs`'s refusal of a text arm (`test-floor.chiral:83-87`) is aimed at a rendering deciding a verdict. The probe idiom already decides on printed values against constants (`apply-word.sh:34-36`), and moving the comparison native changes the judge's language and leaves what is observed alone. The SPEC names the arm |
 | 3 | Which phase number a ported gate takes | **RESOLVED → it keeps its number** | a port repoints a dispatch line. The numbering rule is ruled (`records/author-calls.md` row *"Which suite phase number a new gate takes"*, `ruled` 2026-09-06; `tools/test/run-tests.sh:348-351`) |
-| 4 | Whether this row is one element | **RESOLVED → one element now, two rows owed** | §3's cut. Opening the rows is the wave-1 revisit's (`.planning/DISPATCH-QUEUE.md` §Waves, E4) |
+| 4 | Whether this row is one element | **RESOLVED → one element now, two rows owed** | §3's cut. The two rows are open as `enforcement/N39` and `N40` (`docs/arcs/enforcement-arc.md:593-594`) |
 | 5 | May a gate's judgment of compiler output move into a native judge on the building-binary axis alone, before `independent-judgment/J1` is ruled? | **RESOLVED → yes; J1 holds no port back** | ⚑ 2026-10-03: read NEEDS-AUTHOR until the author ruled it, *"im pretty sure all gates should be chirality"* (`records/author-calls.md:545`). J1 (`docs/arcs/independent-judgment-arc.md:105`) judges a pair of distinct judgment cores and the tree has one, so it has nothing to apply to yet. Two conditions stay, against mistakes and not an adversary: a judge is built by the promoted binary (Q1), and its import closure holds no module that defines what it judges. The ports, `enforcement/N39`, start after this element, on its floor. The independence from a backdoored chirality binary that a bash judge gave is given up; the tree claims its gates against error only (`docs/definitions/status-ledger.md:179-182`) |
 | 6 | Are new gates native from now on? | **RESOLVED → yes, by the rule below** | ⚑ 2026-10-03: read NEEDS-AUTHOR with a proposal until the author ruled it by the words that ruled Q5 (`records/author-calls.md:546`): every gate is chirality, new ones and existing ones, and a new gate's judgment half is native on this element's floor from the day the floor lands |
-| 7 | How condition 5 counts the retained bucket | **RESOLVED → no bucket; every comparator ports** | ⚑ 2026-10-03: read NEEDS-AUTHOR until the author ruled option (b), *"thats fine for now as long as theyre cleanly replaceable when we're pretty proven"* (`records/author-calls.md:547`). A reference computation is written in chirality along a path that never calls what it checks (`mul-widen.sh`'s identity uses add, subtract and compare and never the multiply), held by Q5's closure condition and proven by the gate's run mutants. Where no such path exists, the expected values are constants derived once outside the compiler under an `ExProv` label naming their origin, and the deriving script is a data tool, not a gate. Each outside derivation sits behind its constant file and label alone, so a chirality derivation later replaces it by swapping the producer and the label, with no gate changed. The row reads *"they"* as those outside derivations, the session's reading, open to the author's veto |
+| 7 | How condition 5 counts the retained bucket | **RESOLVED → no bucket; every comparator ports** | ⚑ 2026-10-03: read NEEDS-AUTHOR until the author ruled it, *"thats fine for now as long as theyre cleanly replaceable when we're pretty proven"* (`records/author-calls.md:547`), read as option (b). A reference computation is written in chirality along a path that never calls what it checks (`mul-widen.sh`'s identity uses add, subtract and compare and never the multiply), held by Q5's closure condition and proven by the gate's run mutants. Where no such path exists, the expected values are constants derived once outside the compiler under an `ExProv` label naming their origin, and the deriving script is a data tool, not a gate. Each outside derivation sits behind its constant file and label alone, so a chirality derivation later replaces it by swapping the producer and the label, with no gate changed. The row reads *"that"* as option (b) and *"they"* as those outside derivations, both the session's reading, open to the author's veto (⚑ Audit 2026-10-03: `:547` marks both; this cell marked *"they"* alone) |
 
 **The new-gate rule (question 6), ruled at `records/author-calls.md:546`.** Every
 gate is chirality. With no judge floor, a native gate written now invents its
@@ -298,8 +298,8 @@ No question stands open, so `status: draft`: Q5 to Q7 are ruled at
   constrain each other: the witness is the floor's first consumer, and a floor
   whose first consumer is anything else leaves the adoption check unwritten. `enforcement/N11`'s mutant witness is its second, native with no shell witness first (`records/author-calls.md:548`).
   The reach census rides the witness because both read the dispatch table.
-  The port row and the build-half row are roster rows, listed in the residue.
-- **Band:** `E184-E189` is spent (`docs/decisions/decision-lane-split.md:31-35`).
+  The port row and the build-half row are roster rows, `N39` and `N40`, listed in the residue.
+- **Band:** `E184-E189` is spent (`docs/decisions/decision-lane-split.md:31-36`; bands advisory, `:40-49`).
   The arc takes the next free number tree-wide at mint, which `pack.py --mint`
   recomputes; `N23` and `N24` are unminted and draw on the same pool, so the
   number depends on mint order.
@@ -327,7 +327,7 @@ No question stands open, so `status: draft`: Q5 to Q7 are ruled at
   requirements 3 and 4 · [[arcs/text-tools-arc]] §Adoption ·
   [[arcs/binary-split-arc]] `B1` · [[arcs/independent-judgment-arc]] `J1` ·
   `records/lenses/problems.md` PRB-59, PRB-60, PRB-66, PRB-68 · E33, E105, E148,
-  E150, E168, E173
+  E149, E150, E168, E173
 
 Every `E#` named here is already minted.
 
@@ -346,11 +346,11 @@ Phase 12 (`lowering-and-emit/LE22`), the two resolver providers
 
 | needed | evidence | arc it belongs to |
 |---|---|---|
-| the gate ports, one per script, each under this element's protocol and each `direct` once the element is built: 22 dispatched scripts and the declared-out ones that judge | `tools/test/*.sh`, 29 scripts, 12,183 lines; `registration.sh` output, this run | enforcement, requirement 5, beside `N10` |
-| the build half moved native: blob resolution, `$CC` invocation and mutant compilers without a shell, once a candidate compiler can be fed a blob and a scratch tree can be made | `lib/runtime/proc.chiral:133-148` (`run-filter` ignores `input`); `lib/ports/file.port:15` is the only creating extern and no `mkdir` exists under `lib/ports/`; `mutant.sh:144` pipes a blob into the compiler | enforcement, requirement 5, beside `N10` |
-| `prose-lint`'s switch: `prose-lint.sh` calls the native eight checks and loses its awk `_scan`, G9 as the recorded differential | `tools/prose-lint/prose-lint.sh:99-145`, `_scan` and `_hits` over the one awk `_pass`; `tools/test/matcher.sh:450-535`. ⚑ 2026-10-01: cited `:86-113` and `:153-176`, two awk passes, until `96f40ee` merged `_scan` and `cmd_lines` into `_pass`; the switch now retires one awk | text-tools, requirement 4 (§Adoption), beside `P1` |
-| `mkdir` and `unlink` crossings, so a native harness can make and clear a scratch tree | no extern in `lib/ports/*.port` (grep this run) | zero-python, enablers, beside `Z5` |
-| `run-filter` feeds the input it takes, or drops the parameter | `lib/runtime/proc.chiral:133-148` | tool-authority, beside `TA8` |
+| the gate ports, one per script, each under this element's protocol and each `direct` once the element is built: 22 dispatched scripts and the declared-out ones that judge | `tools/test/*.sh`, 29 scripts, 12,183 lines; `registration.sh` output, this run | enforcement, requirement 5, beside `N10`. ⚑ Audit 2026-10-03: rostered as `enforcement/N39` (`docs/arcs/enforcement-arc.md:593`) |
+| the build half moved native: blob resolution, `$CC` invocation and mutant compilers without a shell, once a candidate compiler can be fed a blob and a scratch tree can be made | `lib/runtime/proc.chiral:133-148` (`run-filter` ignores `input`); `lib/ports/file.port:15` is the only creating extern and no `mkdir` exists under `lib/ports/`; `mutant.sh:146` pipes a blob into the compiler | enforcement, requirement 5, beside `N10`. ⚑ Audit 2026-10-03: rostered as `enforcement/N40` (`docs/arcs/enforcement-arc.md:594`) |
+| `prose-lint`'s switch: `prose-lint.sh` calls the native eight checks and loses its awk `_scan`, G9 as the recorded differential | `tools/prose-lint/prose-lint.sh:99-145`, `_scan` and `_hits` over the one awk `_pass`; `tools/test/matcher.sh:450-535`. ⚑ 2026-10-01: cited `:86-113` and `:153-176`, two awk passes, until `96f40ee` merged `_scan` and `cmd_lines` into `_pass`; the switch now retires one awk | text-tools, requirement 4 (§Adoption), beside `P1`. ⚑ Audit 2026-10-03: rostered as `text-tools/A2` (`docs/arcs/text-tools-arc.md:317`) |
+| `mkdir` and `unlink` crossings, so a native harness can make and clear a scratch tree | no extern in `lib/ports/*.port` (grep this run) | zero-python, enablers, beside `Z5`. ⚑ Audit 2026-10-03: already minted as E149, `fs-mut`, ledger `design` (`docs/elements/ledger.md:216`), and rostered again as `zero-python/Z10` (`docs/arcs/zero-python-arc.md:78`) |
+| `run-filter` feeds the input it takes, or drops the parameter | `lib/runtime/proc.chiral:133-148` | tool-authority, beside `TA8`. ⚑ Audit 2026-10-03: rostered as `tool-authority/TA16` (`docs/arcs/tool-authority-arc.md:214`) |
 
 ### Drift against the brief, the row and the tree
 
@@ -359,10 +359,10 @@ Phase 12 (`lowering-and-emit/LE22`), the two resolver providers
   and 2,557, Reading 1.
 - The row's precedent is false as stated, Reading 2. `tools/README.md:23` and
   `tools/prose-lint/README.md:6` carry the same claim.
-- `docs/goals/enforcement.md:41` reads *"No row serves this"* for condition 5.
-  `N10` has served it since 2026-09-06 and `GAP-02` is closed with this row as
-  owner.
-- `docs/arcs/enforcement-arc.md:183` and `:433` read the suite-phase-number call
+- `docs/goals/enforcement.md:41` read *"No row serves this"* for condition 5.
+  ⚑ Audit 2026-10-03: condition 5 now names `N10` (`:61-63`). `GAP-02` is closed
+  with this row as owner.
+- `docs/arcs/enforcement-arc.md:186` and `:449` read the suite-phase-number call
   as open. It is `ruled`, 2026-09-06.
 - `tools/test/apply-word.sh:6-16` reads `UNREGISTERED`. `run-tests.sh:361`
   dispatches it as phase 25.
