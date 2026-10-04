@@ -54,16 +54,16 @@ Measured 2026-10-03 against the working tree at `affd097`.
 | a published self-delimiting integer and string encoding | AUSP800185:433 "left_encode(x) encodes the integer x as a byte string in a way that can be unambiguously parsed", its definition at AUSP800185:458-466, AUSP800185:479 "1. Return left_encode(len(S)) || S." | pinned 2026-10-03, transcribed, `.planning/sources/AUSP800185.meta` | nothing in the tree |
 | the injective-input duty for key derivation | RFC9861:1020 "input must be an injective encoding of secret and diversification", row 13 at `docs/translations/keccak-sponge.md:269` | pinned | `K4` question 6, DEFERRED here (`docs/arcs/parts/crypto-primitives-K4.md:308`) |
 | the output length's absence from the output: two lengths over one input are prefix-related | FIPS202:33-34, the push at `docs/translations/keccak-sponge.md:403` | pinned | `K27`, `K35`, this row |
-| `K4`'s surface: `start` takes a use label, `digest` a fixed-length label, `derive` a fixed-length derivation label; label, 32 B key, context and length fit one 136 B block while label, context and length total 103 B or less | `docs/arcs/parts/crypto-primitives-K4.md:245-251`, `:145-149` | DESIGNED; its revisit is running | `E206` |
+| `K4`'s surface: `start` takes a use label, `digest` a fixed-length label, `derive` a fixed-length derivation label; label, 32 B key, context and length fit one 136 B block while label, context and length total 103 B or less | `docs/arcs/parts/crypto-primitives-K4.md:245-251`, `:145-149` | `blocked`: rerun at `b360db9`, its state carrier open at `records/author-calls.md:675` | `E206` |
 | `E206` step 3, `start` and the label, waiting on "K23's label type and encoding"; step 5, `derive`, asserting the 103 B bound | `docs/elements/specs/E206-keccak-sponge-SPEC.md:163-172`, `:184-198` | specced, `blocked` | this row |
 | the duplex's use label among sealing, tags, keystream and key wraps, its encoding passed here; whether each use keeps the published suffix, passed here | `docs/arcs/parts/crypto-primitives-K3.md:297`, `:332` | DESIGNED | this row |
 | the typed form FD-72 found for typed domain separation: `u : Use`, a closed sum, with `Key u` and `Tag u c` | `records/findings.md:2757`, FD-72 surface 6 | OPEN finding | `K23`, `K36` named in the row |
 | a closed `Use` for ceremony uses, one ask per use as a total function | `docs/arcs/parts/key-custody-KC82.md:186`, `:249` | DESIGNED | `KC82`; a sibling object, the uses of a ceremony |
 | a closed sum as the extension point, one new arm and the compiler naming every site | `.planning/REACH-MODEL.md:293`, the `Way` sum | design | the reach model's own precedent |
-| the closed-sum carrier and case coverage | closed sum, 155 uses (`docs/translations/keccak-sponge.md:258`, `lib/prelude/ord.chiral:14`); coverage refused at load, "non-exhaustive case" | built | every module |
+| the closed-sum carrier and case coverage | closed sum, 155 uses (`docs/translations/keccak-sponge.md:266`, `lib/prelude/ord.chiral:14`); coverage refused at load, "non-exhaustive case" | built | every module |
 | the byte layer an encoder needs | `bcat`, `bslice`, `pack-u16`, `blen`, `bget` at `lib/prelude/prelude.chiral:96-103` | built | `lib/crypto/chacha.chiral` |
 | a probe of the encoder shape | scratch, removed: `(data Aud () (a-hop) (a-holder) (a-asker))` and `(data DeriveUse () (d-link) (d-route) (d-slice (a Aud)))`, an encoder `(-> DeriveUse Bytes)` emitting one byte from `(bslice (pack-u16 x) 0 1)`. Compiled with `bin/chirality compile` and run: `d-link` printed `64`, `d-slice a-asker` printed `66 2`. With one `Aud` arm deleted from the encoder, the compile failed `load: non-exhaustive case` | measured 2026-10-03 | nothing |
-| a module's exports | every def and every data declaration it holds, by kind, with no form that hides one, `lib/module/loader.chiral:198-206` | built | every importer |
+| a module's exports | every def and every data declaration it holds, by kind, with no form that hides one, `lib/module/loader.chiral:198-206`; the gap is GAP-28 in `records/lenses/gaps.md`, and a hidden constructor would still reach a module later in the blob, PRB-112 at `records/lenses/problems.md:1574` | built | every importer |
 | a type indexed by a data term | none. "nothing anywhere is indexed by a data term", requirement 8's text, `docs/arcs/crypto-primitives-arc.md:162` onward | unbuilt | `K36` |
 | domain separation code in `lib/` | none. `grep -rni "domain separ" lib/` matches only string-splitting comments | absent | nothing |
 | a status-ledger row | none names this row or a label | absent | nothing |
@@ -139,22 +139,22 @@ cannot be written and `K19` has no label to absorb. Five things are missing:
 
 ## 5. The call
 
-- **Chosen: Shape B.** It is the only shape whose types keep a derived key from
-  leaving as digest bytes, and its whole label set is finite and enumerable, so
-  injectivity is a gate row over every label that exists. Shape C and Shape D
-  give up that enumeration to open the extension point, and the tree's own
-  precedent for an extension point is the closed sum where a new arm makes the
-  compiler name every site (`.planning/REACH-MODEL.md:293`). FD-72 surface 6 at
-  `records/findings.md:2757` reaches the same typed form, `u : Use`, a closed
-  sum.
+- **Chosen: Shape B.** It is the only shape whose types keep a derived key from leaving as digest
+  bytes at the entry points (§5's limit bounds the rest; a scratch probe on 2026-10-03 had a
+  function over one sum refuse another sum's arm with `load: d-link checked against a different
+  data type`), and its whole label set is finite and enumerable, so injectivity is a gate row
+  over every label that exists. Shape C and Shape D give up that enumeration to open the
+  extension point, and the tree's own precedent for an extension point is the closed sum where a
+  new arm makes the compiler name every site (`.planning/REACH-MODEL.md:293`). FD-72 surface 6 at
+  `records/findings.md:2757` reaches the same typed form, `u : Use`, a closed sum.
 
 ### The encoding
 
 `enc(u) = T(u) || left_encode(L(u)) || F(u)`
 
-- `T(u)`, one tag byte. `DigestUse` takes `0x00` to `0x3F`, `DeriveUse` `0x40`
-  to `0x7F`, `DuplexUse` `0x80` to `0xBF`. `0xC0` to `0xFF` are unassigned;
-  a sum that outgrows its 64 values takes a second tag byte behind one of them.
+- `T(u)`, one tag byte. `DigestUse` takes `0x00` to `0x3F`, `DeriveUse` `0x40` to `0x7F`, `DuplexUse`
+  `0x80` to `0xBF`. `0xC0` to `0xFF` are unassigned; a sum that outgrows its 64 values takes a second tag
+  byte behind one of them, and a byte used that way is never a tag alone, so the code stays prefix-free.
 - `L(u)`, the output length in bits, as AUSP800185:458-466's `left_encode`,
   which parses from the start (AUSP800185:433). A stream with no fixed length
   encodes `L = 0`, the convention KMACXOF uses for arbitrary length
@@ -193,18 +193,18 @@ site, and a changed value changes the bytes, which is the point of carrying it.
 
 ### The configuration rule
 
-A parameter rides in the label exactly when two of its values can run over one
-input under one construction and one key. The output length does: two lengths
-over one input are prefix-related (FIPS202:33-34, `docs/translations/keccak-sponge.md:403`),
-so it is `L`. The tag length does, and a profile that lowers it (requirement 9,
-`docs/arcs/crypto-primitives-arc.md:1168-1176`) then yields an independent tag
-where a truncation would yield a prefix. The capacity, the round count and the
-suffix do not: each is a constant of its module (`docs/arcs/parts/crypto-primitives-K4.md:283`)
-and has one value per construction. `K48`'s encoding and generator ride as a
-field of the arm that carries them when `K48` is designed, as its row's
-security condition already asks. `K28`'s `alg` field needs no byte here, since
-the label is absorbed by the construction `alg` names; a migration of this
-encoding takes fresh tags.
+A parameter rides in the label exactly when two of its values can run over one input under one construction and one key.
+The output length does: two lengths over one input are prefix-related (FIPS202:33-34,
+`docs/translations/keccak-sponge.md:403`), so it is `L`. A stream is the one case where that relation is the contract:
+its reads are prefixes of one output (`docs/arcs/parts/crypto-primitives-K4.md:248`), so it carries `L = 0`, and a caller
+who needs two independent lengths takes two fixed-length arms. The tag length does, and a profile that lowers it
+(requirement 9, `docs/arcs/crypto-primitives-arc.md:1168-1176`) then yields an independent tag where a truncation would
+yield a prefix. The capacity, the round count and the suffix do not: each is a constant of its module
+(`docs/arcs/parts/crypto-primitives-K4.md:283`) and has one value per construction. One key can reach both constructions,
+and the tag's quarter keeps their inputs apart, under either duplex placement below: the label opens the duplex's input,
+or the duplex key is itself derived under a `DeriveUse` arm. `K48`'s encoding and generator ride as a field of the arm
+that carries them when `K48` is designed, as its row's security condition already asks. `K28`'s `alg` field needs no byte
+here, since the label is absorbed by the construction `alg` names; a migration of this encoding takes fresh tags.
 
 ### The extension rule, sized
 
@@ -235,19 +235,19 @@ framing.
 
 ### The limit
 
-The partition holds only for inputs that enter through `start`, `digest`,
-`derive` and `K19`'s entry points. A module exports every data declaration with
-its constructors (`lib/module/loader.chiral:198-206`), so a caller can build a
-sponge state directly and absorb bytes that open with `0x40`, reproducing a
-derived key as plain bytes. That is `E206`'s refusal 2
-(`docs/elements/specs/E206-keccak-sponge-SPEC.md:69`), and this row inherits it.
-For the same reason a `Key u` record, once `K36` builds one, is constructible
-by any importer under any `u`, so an index over `DeriveUse` would equate terms
-and prove no provenance until a constructor can be kept inside its module.
-The label type itself needs no such guard: naming an arm is choosing a use, and
-every arm is a use the module serves. `records/lenses/problems.md:1588`,
-PRB-113, records the linearity half and does not record the export half; a row
-for it is owed.
+The partition holds only for inputs that enter through `start` where it exists, `digest`, `derive` and
+`K19`'s entry points. A module exports every data declaration with its constructors
+(`lib/module/loader.chiral:198-206`, GAP-28), so a caller holding a key's bytes can build a sponge
+state directly and absorb bytes that open with `0x40`, reproducing a derived key as plain bytes. That
+is `E206`'s refusal 2 (`docs/elements/specs/E206-keccak-sponge-SPEC.md:69`), and this row inherits it
+under either answer to `records/author-calls.md:675`, since Shape N still exports the state record
+(`docs/arcs/parts/crypto-primitives-K4.md:214`). `E205`'s exported permutation gives the same reach,
+so the guard on the bytes is custody's key type (`docs/arcs/parts/crypto-primitives-K4.md:266-270`),
+and the label type only keeps the entry points apart. For the same reason a `Key u` record, once `K36`
+builds one, is constructible by any importer under any `u`, so an index over `DeriveUse` would equate
+terms and prove no provenance until a constructor can be kept inside its module. The label type itself
+needs no such guard: naming an arm is choosing a use, and every arm is a use the module serves.
+`records/lenses/problems.md:1588`, PRB-113, records the linearity half and GAP-28 the export half.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
@@ -259,7 +259,7 @@ for it is owed.
 | 6 | Each arm's output length | DEFERRED, `K27` | `docs/arcs/crypto-primitives-arc.md:228`; the table carries the working values |
 | 7 | The duplex's placement of the label | DEFERRED, `K19` | `docs/arcs/crypto-primitives-arc.md:220`; Keyak's arrangement is unchanged under `:621` |
 | 8 | The tree's node labels, or Sakura's own coding | DEFERRED, `K6` | `docs/arcs/crypto-primitives-arc.md:207` |
-| 9 | The derivation's context encoding | DEFERRED, `K35` | `docs/arcs/crypto-primitives-arc.md:236`; the budget left to it is 98 B |
+| 9 | The fields a derivation's context holds | DEFERRED, `K35` | `docs/arcs/crypto-primitives-arc.md:236`, whose row leaves the encoding here and keeps the tree's shape; the framing of several fields is §5's rule above, and the context's length is `K35`'s (`docs/arcs/parts/crypto-primitives-K4.md:148-149`); the budget left to it is 98 B |
 | 10 | A label as an erased index on keyed output | DEFERRED, `K36` | `docs/arcs/crypto-primitives-arc.md:237`; the carrier is unbuilt and the export limit above bounds what it proves |
 | 11 | The module's position class under requirement 7 | DEFERRED, `K33` | `docs/arcs/crypto-primitives-arc.md:234`. The encoder is pure and reaches no public-key call; it runs at its caller's position, and whether a callee-only module declares one is `K33`'s |
 
@@ -282,10 +282,10 @@ No question needs the author. `status: draft`.
 - **Band:** `UNASSIGNED`. The arc holds no reserved block, so the mint takes
   the next free number tree-wide.
 - **Catalog row:**
-  `| E<NN> | **The use label: every input to the sponge and the duplex opens with a label from a closed set, SHAKE256's suffix left as published.** Three closed sums by entry kind, `DigestUse`, `DeriveUse` and `DuplexUse`, so a derivation label never reaches `digest` and a derived key leaves only through `derive`'s key type. A label encodes as one tag byte from its sum's quarter, the output length in bits as SP 800-185's `left_encode`, and one byte per field, so no encoding is a prefix of another and every input is injective in use and message (`records/author-calls.md:673`). A parameter rides in the label when two of its values can run over one input under one key; the capacity, round count and suffix stay module constants | Not built | SPONGEFUNCS §3.1.1 namespaces; NIST SP 800-185 §2.3 `left_encode` (`SPEC`) | SH |`
+  `| E<NN> | **The use label: every input to the sponge and the duplex opens with a label from a closed set, SHAKE256's suffix left as published.** Three closed sums by entry kind, `DigestUse`, `DeriveUse` and `DuplexUse`, so a derivation label never reaches `digest` and, at the entry points and for a key held in custody, a derived key leaves only through `derive`'s key type (exported constructors bound the rest, GAP-28). A label encodes as one tag byte from its sum's quarter, the output length in bits as SP 800-185's `left_encode`, and one byte per field, so no encoding is a prefix of another and every input is injective in use and message (`records/author-calls.md:673`). A parameter rides in the label when two of its values can run over one input under one key; the capacity, round count and suffix stay module constants | Not built | SPONGEFUNCS §3.1.1 namespaces; NIST SP 800-185 §2.3 `left_encode` (`SPEC`) | SH |`
 - **Ledger row:**
   `| E<NN> | domain | design | the use label: three closed sums by entry kind over one tag byte, encoded as tag, left_encode of the output length in bits, and fields, prefix-free and gated exhaustively | — | SH |`
-- **Size:** two new files and one line. `lib/crypto/domain.chiral`, about 110
+- **Size:** two new files and one line. `lib/crypto/domain.chiral`, about 100
   lines: four sums of 25 lines, three encoders of 40, the length function of 20,
   `left_encode` for lengths below 2^16 bits in 15, scaled from the probe's
   10-line encoder over five arms. `tools/test/domain.sh`, about 150 lines, on
@@ -303,13 +303,13 @@ No question needs the author. `status: draft`.
   dropped from `F`, which (3) convicts on `d-slice`; `left_encode`'s length byte
   omitted, which (2) convicts; a tag moved across a quarter, which (4)
   convicts; one arm's `L` read from another's, which (1) convicts.
-- **What it hands `E206`.** Step 3: `start` takes `DigestUse` and absorbs
-  `enc(u)`; its rows run `g-commit` and `g-seam-name` over one input, and
-  check the output equal to step 1's unlabelled sponge over `enc(u) || m`.
-  Step 2: `digest` takes `DigestUse` and reads `L(u)`. Step 4 gains a negative
-  row: `digest` handed a `DeriveUse` fails to elaborate. Step 5: `derive` takes
-  `DeriveUse` and absorbs `enc(u) || key || context`, with no trailing length,
-  and asserts `|enc(u)| + |context| ≤ 103`.
+- **What it hands `E206`.** The sums and `enc` hold under either answer to `records/author-calls.md:675`.
+  Step 3 under option L: `start` takes `DigestUse` and absorbs `enc(u)`. Under option N `start` leaves
+  the surface and `digest` absorbs `enc(u)` first inside the module. Either way the rows run `g-commit`
+  and `g-seam-name` over one input, and check the output equal to step 1's unlabelled sponge
+  over `enc(u) || m`. Step 2: `digest` takes `DigestUse` and reads `L(u)`. Step 4 gains a negative row: `digest`
+  handed a `DeriveUse` fails to elaborate. Step 5: `derive` takes `DeriveUse` and absorbs
+  `enc(u) || key || context`, with no trailing length, and asserts `|enc(u)| + |context| ≤ 103`.
 - **What it hands `K19`.** `DuplexUse` with four arms from `:639`, `x-tag`'s
   length carried in `L` per `:637`, and the placement choice of §5.
 - **Related:** [[arcs/crypto-primitives-arc]] rows `K4` (`E206`), `K19`, `K27`,
