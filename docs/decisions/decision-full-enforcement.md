@@ -3,8 +3,8 @@ node: decision-full-enforcement
 layer: decision
 status: DECIDED
 decided: 2026-10-01
-related: [goals/enforcement, bug-classes, status-ledger, arcs/enforcement-arc, goals/independent-judgment, goals/ownership-and-trust, goals/presentability, decisions/decision-scope, decisions/decision-design-before-mint, decisions/decision-dispatch-cadence, working-discipline, index]
-updated: 2026-10-01
+related: [goals/enforcement, bug-classes, status-ledger, arcs/enforcement-arc, goals/independent-judgment, goals/ownership-and-trust, goals/presentability, goals/own-web, arcs/crypto-primitives-arc, decisions/decision-scope, decisions/decision-design-before-mint, decisions/decision-dispatch-cadence, working-discipline, index]
+updated: 2026-10-03
 ---
 
 # Decision: enforcement claims what the principles oblige
@@ -50,16 +50,25 @@ the list.
 ## Where the obligations go
 
 The enforcement goal takes the obligations whose check runs in this tree's
-compiler or in its gates. Three goals already claim the rest, and they keep
+compiler or in its gates. Four goals already claim the rest, and they keep
 them.
 
 | obligations | goal | why there |
 |---|---|---|
 | distinct judgment cores, their agreement, and error told apart from adversary | [[goals/independent-judgment]] | that goal's claim and its conditions 1 to 5 |
-| split providers, the tier carrier, DDC, succession across the reflective floor, information flow, constant time | [[goals/ownership-and-trust]] | build-deferred and plan-live, per [[decisions/decision-scope]] |
+| split providers, the tier carrier, DDC, succession across the reflective floor, information flow | [[goals/ownership-and-trust]] | build-deferred and plan-live, per [[decisions/decision-scope]] |
+| constant time | [[goals/own-web]] | built as `crypto-primitives/K54`, the last row of [[arcs/crypto-primitives-arc]], read against every kernel when it lands |
 | a note's tense ahead of its build, detection filed as prevention, lint run as a gate | [[goals/presentability]] | that goal's conditions 1 and 4 |
 
-Each of those three goals is amended in its state and its limits only. Their
+⚑ *2026-10-03: constant time left the build-deferred row.* This table filed it
+under [[goals/ownership-and-trust]] with the deferred track. The author ruled it
+a primitive to build (`records/author-calls.md:660`), homed last in the crypto
+arc (`:672`). Until `K54` lands, each site that compares or selects on a secret
+is a named limit, on the session's reading at `:672`, open to the author's veto.
+`K54` waits on a declassification rule no single published source states
+(`records/findings.md` FD-92).
+
+Each of those four goals is amended in its state and its limits only. Their
 claims do not move under this decision. [[bug-classes]] still lists their
 classes, with the owning goal named in the row.
 
