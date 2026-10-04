@@ -393,3 +393,17 @@ One row per entry. The schema, the states and the two axes are in `README.md`.
 - checked:  2026-10-04
 - owner:    none
 - from:     none
+
+### LIM-29 the built Poly1305 selects its final result with a branch on a secret carry
+
+- state:    accepted
+- author:   unreviewed
+- note:     none
+- level:    arc
+- about:    `lib/crypto/poly1305.chiral:130-133`, `crypto-primitives/K56`, `K54`
+- claim:    The tag of the built Poly1305 is computed with no secret-dependent branch.
+- measured: **2026-10-04, K56 design.** The final reduction picks between the reduced and unreduced limbs with `(case (<i g4 67108864) ...)` at `:130`, a branch on a value derived from the key and message, the hazard RFC8439:1450-1466 names. It stays a named limit until the constant-time primitive `K54` lands last in the arc (`records/author-calls.md:672`); the K56 design measured that a masked select passes every vector, law and mutant of the planned gate, so the rewrite lands under that gate unchanged.
+- evidence: `lib/crypto/poly1305.chiral:130-133`; `docs/arcs/parts/crypto-primitives-K56.md` §2, §5; `.planning/sources/RFC8439.txt:1450-1466`.
+- checked:  2026-10-04
+- owner:    none
+- from:     none
