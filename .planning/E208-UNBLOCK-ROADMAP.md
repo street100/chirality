@@ -114,6 +114,19 @@ Per gap, in order:
    before a row is opened, and a second owner for one routine is the collision
    `arc-open` exists to catch.
 
+**The gaps as the inventory sorted them, 2026-10-04:**
+
+| gap | what | home | where it goes |
+|---|---|---|---|
+| deadline and kill | a fourth outcome, timed out, never exit 124 | `nb-run-cmd`, inside the closure, surfaced in `proc.chiral` | `records/author-calls.md:703`, reconcile; then 1b |
+| stderr apart | a second pipe drained with stdout, `Child` carrying it, `ob-stderr` | the same routine, landing with the deadline | `:703` |
+| digest of a pin | `sha256sum` in `keccak-p.sh:123-126` and E207 P1 | `lib/evidence/` under `crypto-primitives/K24` | already `:700`, the crypto lane's; research on FIPS 180-4 vectors goes out now so `:700` can be reconciled with its pins |
+| mutant text edits, multi-needle | a pure `gj-edit` refusing unless each needle occurs once and the text changes, and a scratch write | `lib/evidence/gate-judge.chiral` | an `E208` step, wave 2 |
+| substring of a diagnostic | `ex-contains` or a computed `ob-int` | `lib/evidence/expect.chiral` | wave 2 decides, stated |
+| hex text | `hex->bytes`; the two parsers are private to `lib/protocol/` | beside K24's pin reader or `lib/prelude/string` | wave 2 names the home |
+
+Each interim the inventory offered (a shell `timeout`, `2>file`, a `pv-external` digest) is refused under `:546` and `reconcile.md` §Proper or not at all, and none enters the SPEC. Two facts the SPEC must measure and state: whether a judge started under `ulimit -s unlimited` passes it to its child, and how `gj-read-path` handles the 2.7 MB KATSHAKE256 pin.
+
 **Wave 1b, only if a gap earned a row:** `element-design` → `pipeline-audit`
 DESIGN → mint → `design-to-spec` → `pipeline-audit` SPEC → implement, under the
 build rule. It lands before `E208`'s step 3, whose fixture judge is the first
@@ -210,7 +223,9 @@ reconcile leaves it standing:
 | wave | state |
 |---|---|
 | 0 | two of three landed and verified: FD-100 (`19875de`, 21 pins, `xlat unpinned` exit 0) and the `N10` revisit, AMEND, EN-54 (swept into `9700944` by the outside committer). The inventory failed on a provider stall at 2h28m with no file written, and goes out again |
-| 1, 1b | waiting on wave 0 |
+| 0, closed | the inventory re-ran and landed at `.scratch/E208-crypto-gate-inventory.md`; FD-103 pins the test-entry prior art EN-54 owed (swept into `6074d3e`) |
+| 1 | running. Gaps sorted below; `:703` opened for the deadline and stderr home and sent to reconcile; FD research on SHA-256 for `:700` beside it |
+| 1b | waits on `:703`'s verdict |
 | 2 | waiting on wave 1 |
 | 3 | waiting on wave 2's PASS |
 | 4 | waiting on wave 3 |
