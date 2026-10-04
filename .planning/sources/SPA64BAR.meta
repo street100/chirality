@@ -1,0 +1,7 @@
+id: SPA64BAR
+url: https://raw.githubusercontent.com/torvalds/linux/master/arch/arm64/include/asm/barrier.h
+origin: raw
+pinned: 2026-10-04
+sha256: 8a999b400d262bb182a2881f105041309ded27fa6dd3971af662f690fbc24135
+lines: 226
+bytes: 6126

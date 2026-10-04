@@ -1,0 +1,1020 @@
+                                                SoK: Hardware Defenses Against Speculative
+                                                           Execution Attacks
+                                                          Guangyuan Hu                                Zecheng He                                 Ruby B. Lee
+                                                        Princeton University                     Princeton University                        Princeton University
+                                                        gh9@princeton.edu                      zechengh@princeton.edu                        rblee@princeton.edu
+
+
+
+                                                                                                                 Defense and Overhead-reducing Feature             Conference   Year
+                                           Abstract—Speculative execution attacks leverage the specula-          InvisiSpec [14]                                   MICRO        2018
+                                        tive and out-of-order execution features in modern computer              DAWG [15]                                         MICRO        2018
+                                        processors to access secret data or execute code that should             CondSpec [16]                                     HPCA         2019
+arXiv:2301.03724v1 [cs.CR] 9 Jan 2023
+
+
+
+
+                                        not be executed. Secret information can then be leaked through           Context-sensitive fencing (CSF) [17]              ASPLOS       2019
+                                        a covert channel. While software patches can be installed for            SpectreGuard [18]                                 DAC          2019
+                                        mitigation on existing hardware, these solutions can incur big           SafeSpec [19]                                     DAC          2019
+                                        performance overhead. Hardware mitigation is being studied               EfficientSpec [20]                                ISCA         2019
+                                        extensively by the computer architecture community. It has the           SpecShield [21]                                   PACT         2019
+                                                                                                                 STT [22]                                          MICRO        2019
+                                        benefit of preserving software compatibility and the potential for
+                                                                                                                 NDA [23]                                          MICRO        2019
+                                        much smaller performance overhead than software solutions.               CleanupSpec [24]                                  MICRO        2019
+                                           This paper presents a systematization of the hardware defenses        MI6 [25]                                          MICRO        2019
+                                        against speculative execution attacks that have been proposed. We        IRONHIDE [26]                                     HPCA         2020
+                                        show that speculative execution attacks consist of 6 critical attack     ConTExT [27]                                      NDSS         2020
+                                        steps. We propose defense strategies, each of which prevents a           Predictor state encryption [28]                   ISCA         2020
+                                        critical attack step from happening, thus preventing the attack          MuonTrap [29]                                     ISCA         2020
+                                        from succeeding. We then summarize 20 hardware defenses and              Speculative Data-Oblivious Execution (SDO) [30]   ISCA         2020
+                                        overhead-reducing features that have been proposed. We show              Clearing the Shadows [31]                         PACT         2020
+                                                                                                                 InvarSpec [32]                                    MICRO        2020
+                                        that each defense proposed can be classified under one of our                                                              USENIX
+                                        defense strategies, which also explains why it can thwart the            DOLMA [33]
+                                                                                                                                                                   Security
+                                                                                                                                                                                2021
+                                        attack from succeeding. We discuss the scope of the defenses, their
+                                        performance overhead, and the security-performance trade-offs          TABLE I: Hardware defenses and overhead-reducing features
+                                        that can be made.                                                      against speculative execution attacks published in recent com-
+                                                                                                               puter architecture and security conferences.
+                                                               I. I NTRODUCTION
+                                           Speculative execution attacks, also known as transient ex-          they also cause significant performance overhead (at least
+                                        ecution attacks, are a serious security problem. They exploit          2X slower [11], sometimes up to 8X). Last but not least,
+                                        performance enhancement features in hardware to access se-             the software countermeasures are usually attack-specific. New
+                                        cret data and leak this secret out through microarchitectural          patches are required to effectively protect against the emerging
+                                        covert channels. This negates the confidentiality and integrity        attacks, which is neither efficient nor sustainable.
+                                        protections provided by software isolation, and also by hard-             In response to these attacks on hardware microarchitecture
+                                        ware isolation features such as secure enclaves [1], [2].              performance optimization features, there have been proposals
+                                           In particular, Spectre [3], Meltdown [4] and Foreshadow             of hardware defenses as well as features that reduce the
+                                        [5] bypass the isolation across processes and privilege levels.        performance overhead of defenses [14]–[33], which we show
+                                        The Spectre attack bypasses the memory protection provided             in Table I in chronological order. One key advantage is that the
+                                        by software bounds checking, while the Meltdown attack                 hardware solution can monitor the instruction execution sta-
+                                        breaches the memory isolation between the kernel and a user            tus and accurately protect against speculative vulnerabilities.
+                                        application. Foreshadow [5], and its variants Foreshadow-OS            Another advantage of some hardware solutions is their non-
+                                        and Foreshadow-VMM [6], breach the Intel SGX enclave iso-              intrusive interaction with the existing software, while inducing
+                                        lation, user-to-kernel memory isolation, and virtual-machine-          low performance overhead. These hardware defenses can read
+                                        to-hypervisor isolation, respectively.                                 the unmodified program but delay or change the execution
+                                           The severity of these attacks has resulted in many specific         of secret-leaking instructions so that the information leakage
+                                        fixes for specific attack variants implemented by the computer         through hardware states is eliminated. Some microarchitec-
+                                        industry. These include using instructions to serialize execu-         tural defenses also allow security-performance trade-offs and
+                                        tion [7], [8], to flush hardware prediction states [9], to avoid       overhead-reducing features [30]–[32].
+                                        using untrusted predictions [10], and to restrict accesses to             However, the working mechanisms and scope of different
+                                        secret information [11]–[13]. However, most of these solu-             hardware defenses have not been systematically described and
+                                        tions require changes to the existing software. Furthermore,           compared. Hence, our goal in this paper is to systematize
+the hardware defenses, to illustrate their key similarities and               An important microarchitecture structure, that we will refer
+differences, and to assist future researchers to more easily               to in discussing hardware defenses, is the Re-Order Buffer
+understand and reason about how an existing defense works.                 (ROB) shown in Fig. 1. The ROB records the instruction’s
+While the goal of this paper is not to describe all the                    or µop’s information as well as its execution status, such as
+speculative execution attacks in detail, as there are many past            whether the instruction has finished its execution (Done = “1”
+work surveying and summarizing these [34]–[37], we analyze                 in the figure) and whether the instruction should be squashed
+the critical attack steps of 23 speculative execution attacks. We          (Squash = “1”). The ROB guarantees that if an instruction
+then show how the hardware defenses mitigate the attacks by                needs to be squashed, all the subsequent instructions are also
+preventing these steps, connecting the attacks and defenses.               squashed. The ROB also acts as a FIFO queue to preserve
+   Our key contributions are:                                              the program order so an instruction can only retire when it
+   • Producing attack taxonomies based on secret access or                 reaches the head of the ROB.
+     secret leakage, covering 23 variants of speculative exe-              Speculative execution. Speculative execution is a further
+     cution attacks.                                                       performance enhancement that allows instructions to be ten-
+   • Defining new defense strategies based on preventing at                tatively (i.e., speculatively) executed, even when the control
+     least one of the critical attack steps.                               flow has not been determined, or the data from memory has
+   • Producing a new taxonomy of 4 hardware defense strate-                not arrived. For instance, when the processor fetches a branch
+     gies and lower-level categories of defenses.                          whose operand is not available, e.g., having to be read from
+   • Creating a systematized view and description of 20                    memory, the address of the next instruction is predicted and
+     representative hardware defenses and overhead-reducing                fetched so that the processor does not have to stall its pipeline.
+     features proposed to date.                                            If the prediction is found to be correct later, the speculative
+   • Presenting the performance overhead of the defenses, and              execution improves the performance by executing code on the
+     illustrating security-performance tradeoffs.                          correct path in advance. However, if the prediction is found
+                                                                           to be incorrect, the processor needs to flush the pipeline so
+    II. M ICROARCHITECTURE AND C OVERT C HANNEL                            that the results of the speculatively executed instructions are
+                    BACKGROUND                                             discarded. This is called a squash, where the processor restores
+                                                                           the architectural state, e.g., the register values visible to the
+   We first describe hardware performance optimization fea-
+                                                                           software, as if the mispredicted instructions have not executed.
+tures that can be exploited for speculative execution attacks.
+                                                                           Hardware predictors. From the microarchitecture perspec-
+Out-of-Order (OoO) execution. An Out-of-Order (OoO)
+                                                                           tive, speculative execution happens because hardware predic-
+processor is a microarchitecture performance enhancement
+                                                                           tors are present that allow tentative forward progress even
+feature used to boost the throughput of processors by allowing
+                                                                           when an instruction has unresolved dependencies. For con-
+instructions later in the program order to execute before the
+                                                                           ditional branch instructions, branch predictors predict whether
+previous instructions have completed. For example, an earlier
+                                                                           the branch will be taken or not. For indirect branches, the
+instruction may be waiting for one of its operands, or for
+                                                                           Branch Target Buffer (BTB) predicts the target address. For
+a functional unit or memory to free up, or for determining
+                                                                           return instructions, the Return Stack Buffer (RSB) or Return
+if a branch should be taken or where to branch to. Later
+                                                                           Address Stack (RAS) predicts the address to return to after a
+instructions in an in-order processor that have no dependencies
+                                                                           procedure call.
+will have to wait unnecessarily. In contrast, an Out-of-Order
+processor allows the instructions with no dependencies to                  Microarchitectural state and covert channels. Microarchi-
+execute immediately, as long as they retire in-order.                      tectural states are the states of hardware units that are not
+   Fig. 1 shows a generic Out-of-Order (OoO) processor where               directly accessible to the programmer or software. Even if
+instructions are fetched in program order but executed Out-                invisible from the software’s view, these states can impact
+of-Order. Instructions are forced to retire in-order to maintain           the execution time of certain programs and the states can be
+precise exceptions, i.e., if an instruction results in an exception,       inferred if the processor executes these programs. If one pro-
+the following instructions must be “squashed” as if they were              gram modifies a certain microarchitectural state with another
+never executed. We will use this generic OoO model to explain              monitoring it, these two programs form a microarchitectural
+the defenses in a unified way in the rest of the paper.                    covert channel in which the former is the sender and the latter
+   Instructions are fetched and decoded to microarchitecture-              is the receiver. Examples include the addresses of cache lines
+level operations (denoted µop’s) in program order, but after               in various cache levels, which we describe in detail below, and
+the µop’s are dispatched to the execution stage, the hardware              the busy status of different hardware resources.
+scheduler can schedule any ready µop’s to different functional             Cache state and covert channel. One critical microarchitec-
+units for execution. Thus, the execution of later µop’s can                tural state is the cache state. A cache has many cache lines
+complete earlier than those of previous instructions, which also           corresponding to different addresses. Since cache hits are fast,
+allows the results of these µop’s to be used earlier. The result           and cache misses are slow, cache timing attacks are possible,
+from the execution of a µop is forwarded and used by other                 leaking information through observing the cache access time.
+dependent µop’s.                                                              One example exploiting a cache covert channel is the flush-
+
+
+
+                                                                       2
+                                                                                                         Result
+                           In-order Frontend                            Out-of-order Execution         Forwarding
+              Branch
+             Prediction                                                            ALU, DIV, …                      In-order Retire
+                Unit                                                               ALU, Vect, …                  Reorder Buffer (ROB)
+                                                                                       …                   Inst Info    Done Squash
+                                                                   Scheduler       Load Buffer             𝝁op[0]       1        0
+             Instruction       Instruction                                       Store-to-load
+                                                 Decode                                                    𝝁op[1]       1        1
+                Cache             Fetch                   𝝁op’s                   Forwarding
+                                                                                   Store Buffer            …
+                                                                                                           𝝁op[N]        0      1
+                                                                          Load port
+
+                                                            Line Fill
+                                      L2 Cache                                   L1 Data Cache
+                                                             buffer
+
+
+Fig. 1: A block diagram of a typical out-of-order processor. The contents of the ROB show a sample situation where instruction µop[0]
+executed correctly, but µop[1] to µop[N] were executed speculatively and incorrectly and had to be squased.
+
+reload technique [38], where the sender is an insider and                        accessing a memory location or a protected register. For
+the receiver an outsider attacker. During the setup phase of                     speculative attacks, the speculative execution window starts
+the covert channel, certain cache lines are flushed out of the                   when the authorization is delayed.
+cache. To send a secret out, the sender accesses a secret-                       Access. When the authorization is delayed, the Access step
+dependent address, which brings back one of the flushed lines.                   in a speculative attack can read a secret from the cache, the
+The receiver will later measure the time to reload each cache                    memory, a protected register or a microarchitectural buffer that
+line and infer whether this cache line is fetched by the sender                  is otherwise not allowed.
+by observing whether it is a cache hit. The flush-reload cache                   Use. The Use step uses the secret to generate a secret-
+covert channel is used in most of the speculative execution                      dependent operation. Examples are instructions that compute
+attacks published.                                                               a memory address for a later load operation.
+   There are other techniques for covert communication
+                                                                                 Send. The Send step alters the microarchitectural state of
+through cache state. In a prime-probe [39] covert channel,
+                                                                                 the covert channel in a secret-dependent way. Even if the
+the receiver first primes the cache to fill the cache with its
+                                                                                 access, use and send operations will all be squashed after
+own cache lines. The sender then accesses certain addresses,
+                                                                                 the authorization fails, the microarchitectural state change may
+evicting some of the receiver’s cache lines. The receiver
+                                                                                 remain and can be discovered later by the receiver.
+can get to know which cache lines the sender accessed by
+loading each cache line and observing cache misses. In a flush-                  Receive. The recovery of the secret from the covert channel
+flush [40] covert channel, the receiver keeps evicting certain                   by the attacker.
+addresses by executing the flush instruction. If the sender
+                                                                                 B. A Spectre v1 Attack Example
+accesses some of these addresses and brings them into the
+cache, the time to flush will be longer, so the receiver can                        For concreteness, let us first consider a particular specu-
+infer information from timing the second flush.                                  lative attack, the Spectre v1 attack. In Fig. 2, we show the
+   Many other types of covert or side channels, not using                        pseudo-code of the Spectre v1 attack and the RISC assembly
+caches, nor timing, are also possible.                                           instructions executed during speculative execution. Lines 1-3
+                                                                                 set up the microarchitectural state. The cache lines containing
+          III. S PECULATIVE E XECUTION ATTACKS                                   the shared array pointed by SHAREDPtr are flushed from
+   We first present some critical attack steps that we have                      caches as the preparation for the flush-reload cache covert
+identified in existing speculative execution attacks.                            channel which we described in Section II. The size of the
+                                                                                 private array pointed to by arrayPtr is also flushed so that the
+A. Critical Attack Steps
+                                                                                 load on line 4 will take a long time to finish. Also, the branch
+   Although the exact workflow of an attack may vary, we                         predictor is mistrained so that the prediction of the conditional
+observe that they all consist of 6 critical steps. These are shown               branch in line 5 will be “not taken”. The conditional branch,
+in the right column of Fig. 2 and described below.                               bge, in line 5 performs the authorization for the later load byte
+Setup. The Setup step sets up the initial hardware state, e.g.,                  instruction, lbu, which accesses the secret byte in line 7. Since
+the branch predictor state for Spectre v1, so that the processor                 the conditional branch checking is delayed by the previous
+will enter speculative execution. It also sets up the initial state              load instruction in line 4, a branch predictor is invoked. Due
+for the covert channel, e.g., flushing the shared cache lines for                to the mistraining, the branch is not taken and the secret is
+a flush-reload channel.                                                          illegally accessed by the lbu instruction. In line 8 and 9, the
+Authorize. The attack starts with the Authorize step. The                        secret is then used to calculate a memory address of the next
+Authorize operation performs the authorization required for                      ld instruction in line 10. This ld instruction is a covert send
+
+
+
+                                                                             3
+                                                                                  Attack                      CVE          Description                         Date
+    Pseudo-code                                             Critical Steps        Spectre v1 [3]              2017-5753
+                                                                                                                           Speculative boundary check
+                                                                                                                                                               2018.1
+                                                                                                                           bypass for read
+    Setup microarchitectural states:                                              Spectre v1.1 [41]           2018-3693
+                                                                                                                           Speculative boundary check
+                                                                                                                                                               2018.7
+ 1 flushArray(SHAREDPtr, 256);                              Setup                                                          bypass for write
+                                                                                                                           Remote attack performing a
+ 2 flush(&array_size);                                                            NetSpectre [42]             2017-5753
+                                                                                                                           bounds check bypass
+                                                                                                                                                               2018.1
+ 3 mistrainPredictor();                                                           Spectre v2 [3]              2017-5715    Branch target misprediction         2018.1
+                                                                                  Spectre RSB [43], [44]      2018-15572   Return target misprediction         2018.8
+    Spectre v1 Sender:                                                                                                     Speculative store bypass, read
+    (r2: SHAREDPtr, r3: offset to a secret, r4: arrayPtr)                         Spectre SSB [45]            2018-3639                                        2018.5
+                                                                                                                           stale data in memory
+ 4 ld r5, 0(&array_size)                                    (long-latency)        Meltdown-Reg
+                                                                                                              2018-3640
+                                                                                                                           System register value leakage
+                                                                                                                                                               2018.5
+                                                                                  (Spectre v3a) [46]                       to unprivileged attacker
+ 5 bge r3, r5, outside --> if (x < array_size) {            Authorize             Lazy FP [47]                2018-3665    Leak of FPU state                   2018.6
+ 6 add r6, r3, r4                                                                 Meltdown
+                                                                                                              2017-5754
+                                                                                                                           Kernel content leakage to
+                                                                                                                                                               2018.1
+                                                                                  (Spectre v3) [4]                         unprivileged attacker
+ 7 lbu r7, 0(r6)        --> y = arrayPtr[x];                Access                Foreshadow (L1
+ 8 slli r7, r7, 12                                          Use                                               2018-3615    SGX enclave memory leakage          2018.8
+                                                                                  Terminal Fault) [5]
+ 9 add r8, r2, r7                                                                 Foreshadow-OS [6]           2018-3620    OS memory leakage                   2018.8
+                                                                                  Foreshadow-VMM [6]          2018-3646    VMM memory leakage                  2018.8
+ 10 ld r9, 0(r8)        --> z = SHAREDPtr[y*4096];          Send                                                           Speculative write to
+                                                                                  Spectre v1.2 [41]           N/A                                              2018.7
+                           }                                                                                               read-only memory
+    outside:                                                                      RIDL/MLPDS [48], [49]       2018-12127   MDS leakage from load port          2019.5
+                                                                                  RIDL/ZombieLoad/
+                                                                                                              2018-12130   MDS leakage from line fill buffer   2019.5
+    Receiver:                                                                     MFBDS [48]–[50]
+                                                                                  Fallout/MSBDS [49], [51]    2018-12126   MDS leakage from store buffer       2019.5
+ 11 for i from 0 to 255                                                           TAA [52]                    2019-11135   TSX Asynchronous Abort              2019.11
+ 12 t[i] = TimeToReload(SHAREDPtr[i*4096]);                 Receive                                                        MDS leakage from
+                                                                                  RIDL/MDSUM [48], [49]       2019-11091                                       2019.5
+ 13 Find the minimal t[i]                                                                                                  uncacheable memory
+                                                                                  VRS [53]                    2020-0548    Vector Register Sampling            2020.1
+Fig. 2: Spectre v1 attack (bypassing array bounds checking). The                  CacheOut/L1DES [54], [55]   2020-0549    L1D Eviction Sampling               2020.1
+                                                                                  CROSSTALK/                               Special Register Buffer
+assembly code and pseudo code of the attack bypass control flow                   SRBDS [56], [57]
+                                                                                                              2020-0543
+                                                                                                                           Data Sampling
+                                                                                                                                                               2020.6
+authorization by a conditional branch to access a secret. The attack              LVI [58]                    2020-0551
+                                                                                                                           Load Value Injection causing
+                                                                                                                                                               2020.3
+                                                                                                                           memory disclosure
+leaks an 8-bit secret through the most commonly used flush-reload                 Speculative                              Speculative interference on non-
+cache covert channel by loading in a cache line in the shared array                                           N/A                                              2020.9
+                                                                                  Interference [59]                        speculative instructions
+into the cache. The code in red is the transient execution that will             TABLE II: The Speculative (Transient) Execution Attack variants.
+be squashed. The comments after the arrows show the high-level                   Date is year.month of publication.
+language equivalents of the assembly code.
+                                                                                 a code snippet) as we show in lines 7-10 in Fig. 2 to read and
+instruction that leaks out the secret through the cache covert
+                                                                                 leak a secret. NetSpectre [42] shows that the mistraining of
+channel. In line 11-13, the receiver measures the latency to
+                                                                                 the conditional branch predictor can be performed remotely.
+access the shared array to find out which memory address in
+                                                                                    Another control-flow misprediction based attack is the Spec-
+the shared array was accessed by the sender. The memory
+                                                                                 tre v2 attack [3], which injects a malicious target into the
+address that hits in the cache leaks the secret.
+                                                                                 branch target buffer (BTB) for indirect branches. Similarly, the
+                                                                                 Spectre RSB attack [43], [44] injects wrong return addresses
+C. Other Attacks
+                                                                                 into the return stack buffer (RSB) for function returns. Both
+   Table II gives a listing of the speculative attacks pub-                      can cause information leakage by directing the control flow to
+lished to date [3]–[6], [41]–[59]. We show their Common                          an Access-Use-Send gadget.
+Vulnerabilities and Exposures (CVE) numbers, description and                        Memory disambiguation checks whether the value written
+publication date. All the attack variants in Table II, except for                by a previous store instruction, which has not yet been written
+the last speculative interference attack, introduce a new way                    back to the cache-memory system, should be forwarded to a
+to bypass authorization to access the secret. The speculative                    later load instruction that reads from the same address. In the
+interference attack introduces a new way to change the timing                    Speculative Store Bypass (Spectre SSB) attack, if the store
+of non-speculative instructions, which adds a new dimension                      address has not been computed and the processor predicts
+to the covert Send operation.                                                    that the addresses of the current load and a previous store are
+Hardware features for malicious speculative execution. In                        different, then stale data, which can be a secret, can be loaded
+Fig. 3, we show the hardware features that can be exploited                      from the memory system to the processor and get leaked out.
+to launch malicious speculative execution attacks, especially                       The second major category of hardware features exploited
+to access a secret.                                                              consists of an illegal access that reads a secret and forwards
+   The first major category of features causing misprediction                    it to dependent instructions before it is squashed. We call
+include the conditional branch prediction, the prediction for                    these ”faulty access and aggressive forwarding” attacks. The
+branch target address and the memory disambiguation. Spectre                     first type of attacks transiently bypasses permission checks of
+v1 [3] attack mistrains the conditional branch for bounds                        special registers and delays the exception handling. Meltdown-
+checking to read an out-of-bounds secret. Spectre v1.1 [41]                      Reg [46] can read the system parameter stored in a system
+also uses misprediction for conditional branch to bypass                         register while LazyFP [47] leaks the stale floating-point unit
+bounds checking but performs an out-of-bounds write during                       (FPU) state of a previous domain that is not cleared until first
+speculative execution. Even if the write to memory will not                      used in a new context.
+become visible, the write may change a jump target, e.g., the                       The second type of faulty access attacks transiently violate
+return address, and execute an Access-Use-Send gadget (i.e.,                     memory access permission checking and reads illegal data
+
+
+
+                                                                             4
+                                                            Speculative Execution Vulnerability
+
+                           Misprediction                                                     Faulty Access & Aggressive Forwarding
+
+    Conditional       Branch Target        Memory          Register Permission        Memory Permission                    Illegal Forwarding from
+     Branch             Address         Disambiguation           Bypass                   Bypass                           Microarchitectural Buffer
+
+                                                                                                             Microarchitectural Data Sampling        Value
+                                                                                                                          (MDS)                    Injection
+
+                                                                                                                  MLPDS (RIDL) [48, 49],
+                                                                                         Meltdown [4],
+                                                                                                            MFBDS (RIDL, ZombieLoad) [48-50],
+  Spectre v1 [3],     Spectre v2 [3],                                                   Foreshadow [5],
+                                                           Meltdown-Reg [46],                                    MSBDS (Fallout) [49, 51],
+ Spectre v1.1 [41],    Spectre RSB      Spectre SSB [45]                              Foreshadow-OS [6],                                               LVI [58]
+                                                              LazyFP [47]                                    TAA [52], MDSUM (RIDL) [48, 49],
+  NetSpectre [42]        [43,44]                                                     Foreshadow-VMM [6],
+                                                                                                            VRS [53], L1DES (CacheOut) [54, 55],
+                                                                                        Spectre v1.2 [41]
+                                                                                                              SRBDS (CROSSTALK) [56, 57]
+
+Fig. 3: Taxonomy of secret access (bypassed authorization and secret access steps). The third and fourth rows show the hardware mechanisms
+used to trigger the transient execution. They correspond to delayed Authorize operations that are temporarily bypassed. The last row shows
+the attacks that exploit these hardware features. These are listed in the same order as in Table I, from left to right.
+
+with a memory access instruction. Meltdown [4] reads and                             ZombieLoad [50] demonstrates more variants of the line fill
+leaks kernel data before the execution is squashed due to                            buffer leakage (MFBDS), whose secret access is triggered by
+the failed supervisor permission check of the secret access.                         a microcode assist. Fallout [51] leaks the secret stored in
+The Foreshadow (L1 terminal fault) attack variants [5], [6]                          the store buffer called Microarchitectural Store Buffer Data
+exploit loads which do not have a valid virtual address to                           Sampling (MSBDS) [49].
+physical address mapping. The address translation will abort                            A vulerability similar to MDS is the TSX Asynchronous
+prematurely by returning a partially translated address. If a                        Abort (TAA) [52] in Intel processors. If the Intel TSX atomic
+secret at this incorrect address is present in the L1 cache,                         execution is aborted, uncompleted loads in the transaction may
+it can be speculatively accessed and leaked out. The leaked                          also read a secret from the microarchitectural buffers exploited
+data can be a secret in an SGX enclave (Foreshadow), in                              by MDS and leak it through a covert channel.
+the kernel space (Foreshadow-OS) or in the virtual machine                              The MDS and TAA techniques give rise to more attacks.
+monitor space (Foreshadow-VMM). Spectre v1.2 attack [41]                             Uncacheable memory accesses [48], [49] can bring data into
+transiently bypasses the read/write permission and writes to                         the buffers mentioned above, which can be accessed using
+a read-only address. The illegal write can trigger an Access-                        MDS or TAA technqiues and cause the Microarchitectural
+Use-Send gadget to leak a secret if it is a branch target.                           Data Sampling Uncacheable Memory (MDSUM) attack. The
+   The more recent type of attacks (in 2019 and 2020) exploit                        Vector register sampling (VRS) vulnerability [53] allows part
+the hardware vulnerability that some stale data, which is                            of the previously accessed vector register values to be sent to
+stored in microarchitectural buffers can be read by a load                           the store buffer and get leaked by an MSBDS-type attacker.
+that will cause a fault or invoke a microcode assist [49].                           The CacheOut [54] or L1D eviction sampling (L1DES) vul-
+The data can belong to another security domain and can be                            nerability [55] shows that the modified data recently evicted
+at a different address from the address the faulting load is                         from the L1 data cache can be kept in the line fill buffer, which
+accessing. This type of attack is called a microarchitectural                        gives an MFBDS-type attacker the chance to read and leak it.
+data sampling (MDS) attack. In an MDS attack, the victim                             In the CrossTalk [56] or special register buffer data sampling
+program first executes and accesses a secret. The secret can                         (SRBDS) attack [57], the secret value read from certain special
+be temporarily stored in a microarchitectural buffer when it                         registers can be stored in shared buffers and later propagated
+is in-flight. However, the stale secret value can be forwarded                       to the line fill buffer. The secret can be leaked to an MFBDS-
+to a faulting or microcode-assisted load issued by the MDS                           type attacker who can even be from a different core. We refer
+attacker which then sends it out through a covert channel.                           to all the above MDS-related attacks as MDS attacks in Fig. 3.
+   Microarchitectural buffers that have been shown to store                             The other type of microarchitectural buffer related attack,
+stale secret values include the load port, the line fill buffer                      i.e., the load value injection (LVI) attacks [58], explore inject-
+and the store buffer, which we show in Fig. 1. The load                              ing values to the victim domain to trigger speculation. The
+port temporarily stores the data when it is read by a load                           attacker first places his malicious data in the microarchitectural
+operation and being written into a register. The line fill                           buffers and lets the victim access the malicious value through
+buffer stores a memory line that missed in the L1 data cache                         the MDS vulnerabilities. If the malicious value is used by the
+and is being returned from the L2 cache [49]. The store                              victim as an address to read a secret or a jump address to an
+buffer stores the data and addresses of store operations to                          Access-Use-Send gadget, the secret can be leaked.
+be written to the L1 data cache. RIDL [48] leaks the secret
+stored in the load port called Microarchitectural Load Port                          D. Covert Channels for Send Operation
+Data Sampling (MLPDS) [49] and the line fill buffer called                             Microarchitectural covert channels are used to transmit the
+Microarchitectural Fill Buffer Data Sampling (MFBDS) [49].                           secret that has been illegally accessed. In Fig. 4, we show three
+
+
+
+                                                                                 5
+                          Covert Sending                                   • No Setup (Section IV-A): Setup is prevented so that either
+                                                                               the malicious speculative execution cannot start or the
+           Speculative        Hybrid          Non-speculative                  covert channel state cannot be initialized.
+                                                                            • No Access without Authorization (Section IV-B): Access
+             Cache,
+                            Speculative        Side-channel
+                                                                               cannot execute before the authorization is completed.
+           AVX, port                                                        • No Use without Authorization (Section IV-C): Access
+                          Interference [59]       Attack
+          contention…
+                                                                               can execute but Use of a secret is blocked before the
+Fig. 4: Different ways to leak a secret through a Send operation.              authorization is completed.
+The speculative interference attack [59] achieves the final covert          • No Send without Authorization (Section IV-D): Both
+Send through a non-speculative instruction.
+                                                                               Access and Use can execute but no secret can be sent,
+                                                                               before the secret access is authorized.
+types of covert Send operations. These are through speculative
+instructions, both speculative and non-speculative instructions             The insight about No Access without Authorization is that
+(hybrid), and only non-speculative instructions. Most of the             while Authorize and Access may not have any data de-
+existing speculative execution attacks are in the first category,        pendencies, they have a security dependency [37] since an
+executing a speculative Send operation to cause a secret-                access should not be allowed until it is authorized. Hence
+dependent state change in the covert channel that can be                 the No Access without Authorization security policy prevents
+recovered later by the receiver. The cache covert channel is             the security breach. Given that Access, Use and Send are
+the most commonly used channel. Examples of other covert                 a chain of 3 data-dependent instructions, No Use without
+channels include the execution time of AVX instructions [42],            Authorization and No Send without Authorization defense
+port contention [60] and the cache way predictor [61].                   strategies can be understood as enforcing the protection at a
+                                                                         later stage to try to reduce the performance overhead.
+   The recently discovered speculative interference attack [59]
+                                                                            We will describe representative defense proposals for each
+leaks the secret through non-speculative instructions by chang-
+                                                                         of these defense strategies.
+ing the timing of non-speculative instructions with the spec-
+ulatively executed instructions. In Fig. 4, we characterize it           A. No Setup
+as doing a hybrid two-step covert sending. In the first step,               There are two ways to prevent the Setup step. A defense
+the speculative execution causes a secret-dependent hardware             can prevent either the preparation of the covert channel state
+unit usage, affecting the timing of non-speculative instructions.        or the trigger for speculative execution. Both can be achieved
+In the second step, the timing information of non-speculative            with an isolation-based method shown in Fig. 5.
+instructions can leak the secret. Examples include using the                The isolation method requires partitioning of otherwise
+speculative 1) miss status handling register (MSHR) or 2)                shared hardware resources or flushing of a hardware resource
+execution unit contention (first step) to change the timing              if it is time-multiplexed. DAWG [15] partitions the cache lines
+of a non-speculative load (second step). Essentially, the two            using the domain id’s and guarantees no interference through
+examples exploit two different covert channels in the first step,        the cache replacement state. Context-sensitive fencing [17]
+rather than the commonly used flush-reload cache channel.                implements a new micro-op to flush the branch target buffers
+   If the Send operation is purely non-speculative as shown              (BTB) or return stack buffer (RSB) state when entering a
+in the last case of Fig. 4, the attack becomes a side-channel            different protection domain. MI6 [25] partitions the shared
+attack, especially when both Access and Send operations are              DRAM and last-level cache (LLC) resources between trusted
+also non-speculative. This means the program has side-channel            enclaves and untrusted software and enables clearing any per-
+vulnerability that allows the secret access and the operation            core states such as branch predictors, L1 caches and TLBs,
+causing a secret-dependent microarchitectural state change,              with a new instruction. IRONHIDE [26] implements a similar
+which is beyond the scope of speculative execution attacks.              partitioning of LLC and memory resources and also a core-
+Takeaway from attack analysis. The important observation                 level partitioning by reserving certain cores for a security-
+we make is that the critical attack steps in Section III-A hold          critical program to reduce the cost of clearing per-core states.
+for all speculative execution attacks, not just for the Spectre             Encryption can be applied to hardware states to implement
+v1 attack. Moreover, any valid combination of delayed au-                an obfuscation-based isolation defense. Predictor state encryp-
+thorization, speculative secret access and a covert channel              tion [28] encrypts the BTB or RAS state with a context-
+can form a new attack variant. Based on this characterization            specific secret when storing a new target address and decrypts
+of speculative attacks, we propose four defense strategies that          it for usage. This prevents the attacker in another process
+prevent these speculative execution attacks from succeeding.             from injecting malicious jump/return targets, without requiring
+                                                                         the clearing of microarchitectural states. Such context-specific
+                  IV. D EFENSE S TRATEGIES                               encryption can also be considered a form of isolation.
+                                                                            However, note that these No Setup defenses usually require
+   We propose a taxonomy of defenses depending on the attack             that the victim and the attacker come from different security
+step prevented, shown in Fig. 5. We identify four defense                domains, as the isolation-based method uses the domain in-
+strategies, each based on a security policy:                             formation to allocate resources and enforce access control and
+
+
+
+                                                                     6
+                                                            Hardware Defenses of Speculative Execution Attacks
+
+
+                                        No Access w/o                     No Use w/o
+           No Setup                                                                                                               No Send w/o Authorization
+                                        Authorization                    Authorization
+
+                                                                                 No Sensitive                                                Shadow
+            Isolation                                       Basic No Use                                  Delay         Prevent                             Roll-back            Isolation
+                                                                                     Use                                                    Structure
+
+          DAWG [15],                       CSF-               NDA[23],           SpecShield-      CondSpec[16],         CSF-             InvisiSpec[14],    Cleanup-         DAWG [15],
+       CSF-clearing [17],               LFENCE[17]        SpectreGuard[18],      ERP+[21],        EfficientSpec       CFENCE[17]          SafeSpec[19],     Spec[24]      CSF-clearing [17],
+           MI6 [25],                                        ConTExT[27],          STT[22]              [20],                             MuonTrap[29]                         MI6 [25],
+        IRONHIDE[26],                                     SpecShieldERP[21]                       DOLMA [33]                                                               IRONHIDE[26]
+ Predictor state encryption [28]
+ Performance-enhancing features for hardware defenses: SDO [30], Clearing the Shadows [31], InvarSpec [32]
+
+Fig. 5: Taxonomy of hardware defenses. The second row shows the 4 defense strategies. The third row shows the child defense categories
+under each strategy. The fourth row shows the proposed hardware defenses belonging to each defense category.
+
+                                                                                                                                                              Result
+  In-order Frontend                         Out-of-order Execution             In-order                                                                     Forwarding
+                                                                                                                         Out-of-order Execution
+                              𝝁Op’s                        Load/Store           Retire
+                                                                                                                                             Load Buffer
+                                   …                         Buffer                                In-order                                                            In-order Retire
+   Inst                                                   older_access                             Frontend                                                                 ROB
+                Decode        fence                                                                                                          Store Buffer
+  Fetch                                                                                                                  Scheduler                              Inst Info Done    Squash Auth
+                                   ld                            …
+                                              Scheduler                                                                                          ALU…           𝝁op[0]
+                                                             fence                                 Inst
+                                   …                                                                         Decode
+                                                                                                  Fetch                                          ALU…           𝝁op[1]
+                                                                 ld
+                                                                                                                                                                …
+                                                             ALU…                                                                                               𝝁op[N]
+                                                                                                                                     Load port
+
+
+                                                     Cache/Mem                                                                  Cache/Memory
+
+Fig. 6: Inserting fences to stall the speculative execution of loads.                           Fig. 7: Hardware modification to support No Use without Authoriza-
+                                                                                                tion.
+the encryption-based method uses the same key for a certain
+domain. The same-domain attack, e.g., NetSpectre [42], cannot                                   but still blocks the Use step in a speculative attack. We call it
+be mitigated with these techniques.                                                             the No Use without Authorization defense strategy.
+                                                                                                   This strategy requires modifying the feed-forward logic
+B. No Access Without Authorization                                                              which forwards the result of a producer instruction to de-
+                                                                                                pendent instructions so that forwarding is allowed to later
+   To prevent a security breach, we should prevent the se-                                      operations only when the producer instruction is completed
+cret Access before the authorization is completed. Software                                     and authorized. This can be achieved when both the Done
+solutions can insert memory barriers such as the lfence in                                      and the new Auth bits are set in the ROB in Fig. 7.
+the x86 ISA to defeat speculative attacks, but they require                                        There are two subclasses of defenses in this category. The
+re-compilation or post-processing of the binary [62]. Also,                                     “Basic No Use” defenses simply prevent the data forwarding
+significant performance overhead is incurred with these soft-                                   to any dependent instructions. The “No Sensitive Use” de-
+ware fences. A hardware defense can also prevent the secret                                     fenses improve the performance by only preventing the data
+access by automatically inserting a fence micro-op. Hardware-                                   forwarding to sensitive instruction types such as memory load
+inserted fences have the advantage of non-intrusive protection                                  instructions, which can be used to send cache covert channel
+and much lower overhead.                                                                        signals, or for other known covert channels.
+   The Context-Sensitive Fencing (CSF) defense proposed
+                                                                                                Basic no use. An example of the “Basic No Use” de-
+in [17] is shown in Fig. 6. It uses customizable decoding
+                                                                                                fense strategy is the NDA (Non-speculative Data Access)
+from software instructions to hardware micro-operations to
+                                                                                                defense proposal [23]. This has many variants, based on which
+insert hardware fences after a conditional branch instruction
+                                                                                                authorization checks and Access operations are considered.
+before a subsequent load instruction. To defeat the Spectre v1
+                                                                                                NDA-Permissive checks the resolution of conditional branch
+attack, CSF-LFENCE can place a fence between these two
+                                                                                                conditions and indirect branch addresses (first 2 columns
+instructions. As no secret data is accessed in the first place,
+                                                                                                in Fig. 3). NDA-Permissive-BR (Bypass Restriction) checks
+the No Access without Authorization defense provides strong
+                                                                                                these and also checks memory address disambiguation (the
+protection that is independent of the type of covert channel
+                                                                                                third column in Fig. 3). These two NDA-Permissive variants
+used to exfiltrate the data.
+                                                                                                protect accesses from the cache and memory and from special
+                                                                                                registers like control registers.
+C. No Use without Authorization
+                                                                                                   There are also two NDA-Strict variants: NDA-Strict and
+   Hardware defenses can allow the secret access but prevent                                    NDA-Strict-BR. These are like their NDA-Permissive coun-
+its usage in subsequent execution. This improves performance                                    terparts, except that they also prevent accesses of secrets that
+
+
+
+                                                                                           7
+are already in the general-purpose registers.                         Hence, we consider specifically the memory load instructions,
+   The NDA-Load variant further adds hardware to prevent the          which change the cache state, to explain these covert channels.
+data forwarding from an Access operation until the instruction        Delay state change. The processor can delay the execution of
+is retired, i.e., the instruction is at the head of the ROB           a load when it needs to modify the cache state. An example is
+queue and has its Authorization completed. This covers the            the Conditional Speculation (CondSpec) defense [16], where
+first 5 columns in Fig. 3. Since NDA was proposed before              an unauthorized memory load that hits in the cache can read
+the last two columns in Fig. 3, it is not known if it covers          the data and complete its execution. However, a load that has
+the attacks that do illegal forwarding from microarchitectural        a cache miss is held up to be re-issued later.
+buffers. NDA-Full is the most secure variant, combining NDA-             The Efficient Invisible Speculative execution (EfficientSpec)
+Strict-BR with NDA-Load.                                              defense [20] also implements this “delay on miss” mechanism
+   SpectreGuard [18] is another example of a “Basic No                while adding a value predictor to provide a predicted value
+Use” defense. While it only discusses Spectre v1, its key             upon a cache miss. This is compared with the real value after
+contribution is providing the Linux OS interface to identify          the authorization is completed.
+sensitive memory pages and mark these as non-speculative.                The DOLMA defense [33] addresses a broader scope of
+Only data accessed from sensitive pages will not be forwarded         covert channels including not only data caches but also TLBs,
+during speculative execution, reducing the performance over-          instruction caches and hardware predictor state covert chan-
+head. ConTExT [27] implements similar software support to             nels. It delays both explicit state changes and the changes
+mark secret data, which should not be used in speculative             caused by implicit secret-dependent execution flow and by
+execution, as non-transient. In addition, ConTExT allows taint        resource contention. DOLMA considers stores as well as loads
+propagation in the processor to also taint the values derived         as the Send operation.
+from non-transient values. These tainted values cannot be used
+                                                                      Prevent state change. The hardware can allow a speculative
+in speculative execution that happens in the future.
+                                                                      load to read the data but prevent the cache state change by
+   SpecShield [21] also implements a “Basic No Use” defense.
+                                                                      making the load uncacheable.
+It protects any secret in the memory which can be read
+by load operations. SpecShieldERP prevents data forwarding               Context-sensitive fencing [17], with some variants imple-
+until the authorization of control flow, memory disambiguation        menting No Access without Authorization (Section IV-B), also
+and memory-related permission checking is completed and no            provides a new type of fence, CFENCE, to implement No Send
+violation is found.                                                   without Authorization. A load can execute before a previous
+                                                                      CFENCE but it will be converted to a non-cacheable load
+No sensitive use. Another variant in [21], SpecshieldERP+,
+                                                                      when it causes a cache miss. This allows the data to be read
+implements a “No Sensitive Use” defense policy by consid-
+                                                                      while preventing the cache state change. The defense variant
+ering the same authorization of control-flow, memory disam-
+                                                                      placing a CFENCE before every load is denoted by “CSF-
+biguation authorization and memory permission checking as
+                                                                      CFENCE” in Fig. 5.
+SpecshieldERP, but only preventing the data forwarding to
+sensitive instructions like loads and branches.                       Store speculative state in shadow structures. Visible cache
+   Speculative Taint Tracking (STT) [22] is another example           state can be changed only on a successful authorization, by
+of the “No Sensitive Use” policy. STT further considers the           adding a shadow structure to hold the speculatively accessed
+covert channels due to implicit information flows and marks           cache lines.
+loads, branches, stores and data-dependent arithmetic instruc-           InvisiSpec [14] prevents the modification of the cache state,
+tions as being sensitive. To improve the performance, STT             including the cache coherence state in the multiprocessor
+implements an efficient taint tracking mechanism to untaint           system, by extending the processor with a speculative buffer
+authorized operations. STT has two variants, STT-Spectre and          to store the speculatively accessed data. If the authorization
+STT-Future. STT-Spectre considers only the authorization of           is completed and verified, each speculative load will issue
+control flow while STT-future tries to include potential future       a second access to the same address and cause safe cache
+speculative attacks by deeming a load operation safe only             state change. If the authorization is completed but rejected,
+when it reaches the head of the ROB or cannot be squashed.            the load is squashed, and no modification is made to the
+                                                                      cache state. One InvisiSpec variant, InvisiSpec-Spectre, deems
+D. No Send without Authorization                                      a load unauthorized until all the control-flow predictions are
+   The No Send without Authorization defenses prevent send-           verified. The other variant, InvisiSpec-Futuristic, deems a load
+ing a signal on a covert channel so that the secret cannot            unauthorized until it reaches the head of the reorder buffer
+be recovered by the attacker, who is the receiver of the covert       (ROB) or it cannot be squashed.
+channel. This signal is sent by changing the microarchitectural          The SafeSpec defense [19] implements a similar shadow
+state. The defenses under this strategy are usually specific to       buffer to prevent the modification of both cache and translation
+one or multiple covert channels. Below, we describe five ways         lookaside buffer (TLB) states. The cache coherence state is not
+to achieve this goal. Although related defense proposals have         protected by SafeSpec.
+considered different sets of covert channels, the cache covert           MuonTrap [29] adds the filter caches as the shadow buffers
+channel is the main target that is addressed by all defenses.         for I-cache, D-cache and TLB. The speculatively accessed
+
+
+
+                                                                  8
+                                                                Overhead                                                                             Performance
+ Feature       Enhanced Defense   Category    Benchmark                                Strategy     Defense                 Platform
+                                                          Before         After                                                                       Overhead (%)
+ SDO [30]      STT [22]           No Use      SPEC2017    About 22%      10.05%                     DAWG [15]               Zsim [65]                0 ∼15
+ ClearShadow   Delay on miss                              9% faster than basic         No Setup &
+                                  No Send     SPEC2006                                              MI6 [25]                RiscyOO [66]             16.4
+ [31]          [20]                                       delay-on-miss                No Send
+                                                                                                                                                     -20
+                                              SPEC2006    199.3%         101.9%                                             Tilera Tile-Gx72
+               fence [14]         No Access                                                         IRONHIDE [26]                                    (Compared to an
+                                              SPEC2017    195.3%         108.2%                                             processor [67]
+                                                                                                                                                     SGX-like baseline)
+ InvarSpec     Delay on miss                  SPEC2006    46.1%          22.3%         No Access    CSF-LFENCE [17]         GEM5 [68]                48
+                                  No Send
+ [32]          [16], [20]                     SPEC2017    39.5%          24.4%                      NDA [23]                GEM5 [68]                10.7 ∼125
+                                              SPEC2006    18.0%          9.6%                       SpectreGuard [18]       GEM5 [68]                8, 20
+               InvisiSpec [14]    No Send
+                                              SPEC2017    15.4%          10.9%         No Use                               Software approximation
+                                                                                                    ConTExT [27]                                     0.1 ∼71.1
+TABLE III: The improvement in performance overhead by ap-                                                                   on Intel processor
+                                                                                                    SpecShieldERP(+) [21]   GEM5 [68]                10, 21
+plying SDO, ClearShadow and InvarSpec to existing defenses.                                         STT [22]                GEM5 [68]                8.5, 14.5, 24, 27
+                                                                                                    CondSpec [16]           GEM5 [68]                6.8, 12.8, 53.6
+                                                                                                    EfficientSpec [20]      GEM5 [68]                11 (IPC loss)
+entries are only stored in these and get cleared upon security                                      DOLMA [33]              GEM5 [68]                10.2 ∼42.2
+                                                                                                    CSF-CFENCE [17]         GEM5 [68]                7.7, 21
+domain switches. A key difference from previous work is                                No Send
+                                                                                                    InvisiSpec [14], [69]   GEM5 [68]                5, 17
+                                                                                                    SafeSpec [19]           MARSSx86 [70]            -3
+that MuonTrap allows non-sensitive modification to the cache                                        MuonTrap [29]           GEM5 [68]                -5, 4
+coherence state. In a MESI protocol, a speculative access                                           CleanupSpec [24]        GEM5 [68]                5.1
+
+can only be fetched in shared state and any sensitive action                          TABLE IV: Performance numbers reported by existing work.
+changing another cache line from M or E state to S or I state                         The numbers may not be directly comparable as they are
+is delayed until it is authorized.                                                    measured in different configurations. Numbers separated by
+Restore state change (Roll-back). The hardware can allow                              commas are for different defense variants or benchmarks.
+the cache state change during speculative execution but restore
+the old cache state if the authorization fails.                                       and memory addresses so that Authorize can finish earlier.
+   CleanupSpec [24] prevents a speculative execution attack                           ClearShadow moves the instructions that Authorize depends
+from modifying the cache state by restoring the cache state                           on to the front to shorten or remove the speculation window.
+when the speculation is found to be wrong. Before the au-                             ClearShadow has been used to improve a “delay-on-miss”
+thorization is completed, CleanupSpec allows bringing new                             defense [20].
+                                                                                         InvarSpec [32] allows some sensitive instructions to execute
+cache lines into the cache during speculative execution, but
+                                                                                      earlier without protection. InvarSpec software identifies the
+extends each memory request with its side-effect fields to track
+                                                                                      safe set (SS) of an instruction I which contains instructions
+which cache line is fetched into the cache and which cache
+                                                                                      that are older than I but do not affect I’s input and execution.
+line is evicted from the L1 data cache, due to this unauthorized
+                                                                                      InvarSpec hardware extension reads the SS and allows I to be
+request. If a memory request needs to be squashed, a request is
+                                                                                      issued even if some SS instructions are not resolved. InvarSpec
+sent to invalidate any new cache line fetched during speculative
+                                                                                      can be applied to the fence-based defense, the delay-on-miss
+execution, and bring back any cache line evicted speculatively
+                                                                                      defense and the InvisiSpec defense as we show in Table III.
+from the L1 data cache. The L2 and last-level caches in
+CleanupSpec implement address encryption [63] to prevent                              F. Software-hardware Co-design
+eviction-based information leakage.                                                      Some hardware defenses require software support. One
+Isolation of states between security domains. Assuming                                way is changing the application software as described above
+that the sender and the receiver are from different security                          for ClearShadow [31] and InvarSpec [32]. Another way is
+domains, some isolation-based defenses that prevent Setup can                         modifying the system software. DAWG [15] needs the system
+also prevent the attacker from receiving the covert signaling.                        software to assign a proper domain ID to the protected
+For example, the clearing of the branch predictor state can                           program so that the domain ID is not shared with any
+prevent mistraining in the Setup phase and also prevent the                           potential attackers. Context-sensitive fencing [17] has a set
+leakage through covert sending [64]. Hence, a defense can                             of model-specific registers (MSRs) to specify the fence type
+prevent two steps as a No Setup defense and a No Send without                         and the insertion strategy. SpectreGuard [18] and ConTExT
+Authorization defense.                                                                [27] enable marking secret data as non-transient by using a
+                                                                                      bit in the page table entry, which requires both compiler and
+E. Reducing Overhead of Defenses                                                      OS software modifications.
+   Techniques have been proposed to reduce the performance
+                                                                                           V. U NDERSTANDING P ERFORMANCE OVERHEAD
+overhead of defenses described earlier. Table III shows the
+performance improvements they achieve.                                                A. Performance Overhead Reported by Defense Papers
+   Speculative Data-Oblivious Execution (SDO) [30] allows                               TABLE IV shows the performance overhead reported by
+an instruction, which may depend on a secret, to execute. For                         some hardware defenses, listed according to the hardware
+instance, a speculative load can access certain cache levels                          defense taxonomy we presented in Fig. 5. The same gem5
+without making any state changes and the performance is                               cycle-accurate processor simulator [68] is used by most of
+improved if the data is found. SDO can be integrated with                             the hardware defense papers. The overhead of isolation-
+STT [22].                                                                             based defenses to prevent cross-domain Setup and Send is
+   Clearing the Shadows (ClearShadow) [31] improves the per-                          mainly due to the clearing of microarchitectural states and
+formance by accelerating the computation of branch conditions                         the partitioning of hardware resources. CSF-LFENCE [17]
+
+
+
+                                                                                  9
+                                                  No Use w/o Auth.                                                                           time
+                                                                                                                                                        Auth.
+  HW Defense                                                NDA                                                  Branch
+                  Permissive      Permissive+BR    Strict         Strict+BR         Load          Full                                        Short access Use    Send
+                                                                                                                 Unconstrained speculation t1
+ Perf. Overhead     10.7%                22.3%     36.1%            45%             100%         125%                                        Short access Use                  Send
+                                                                                                                 No Send without Authorization
+                                                                                                                                             Short access                       Use    Send
+                                                                                                                 No Use without Authorization
+       (a) Performance overhead with different Authorization and Access types                                                                                           Short access   Use Send
+                                                                                                                 No Access without Authorization
+                     No Send w/o Auth.                                         No Use w/o Auth.                  No speculation                                         Short access   Use Send
+  HW Defense                InvisiSpec             HW Defense                       SpecShield                                                              (a) Short access
+
+                  Spectre         Futuristic                           SpecShieldERP       SpecShieldERP+                                           Auth.
+                                                                                                                 Branch
+ Perf. Overhead     5%               17%          Perf. Overhead              21%                10%                                                   Long access
+                                                                                                                 Unconstrained speculation t1                                      Use      Send
+   (b) Different Authorization types               (c) Restricting potential covert channels                     No Send without Authorization         Long access                 Use      Send
+                                                                                                                 No Use without Authorization          Long access                 Use      Send
+                                                                                                                                                                                         Long access   Use   Send
+TABLE V: Security-performance trade-offs of different variants                                                   No Access without Authorization
+                                                                                                                                                                                         Long access   Use   Send
+                                                                                                                 No speculation
+within the same work.                                                                                                                                        (b) Long access
+
+                                                                                                                 Fig. 8: Performance analysis of different speculative execution
+inserts lfence for only kernel loads but already incurs an
+                                                                                                                 defense strategies on a fast access (a) and a slow access (b).
+overhead of 48%. The No Use without Authorization defenses
+differ a lot in their performance overhead as they may cover                                                     which may be covert Send’s. SpecShieldERP+ relaxes some
+different types of authorization (NDA), protect certain data                                                     of the security guarantees to reduce the performance impact
+region (SpectreGuard), be emulated with software (ConTExT),                                                      of SpecShieldERP from 21% to 10%.
+and prevent certain sensitive Use’s (SpecShield and STT). The
+No Send without Authorization defenses generally have lower                                                      B. Security-Performance Tradeoffs Considering Our Defense
+perfromance overhead as they only address certain covert                                                         Strategies
+channels, especially the cache covert channel.
+                                                                                                                    We now consider the theoretical performance overhead
+   We illustrate how some of the defenses trade off security
+                                                                                                                 reductions that might be expected, as we relax the secu-
+and performance. For increased security, more attacks and
+                                                                                                                 rity policy from No Access without Authorization to No
+vulnerabilities can be covered, and more covert channels
+                                                                                                                 Use without Authorization to No Send without Authorization.
+mitigated, but at increased performance overhead.
+                                                                                                                 These correspond to the three main categories in our defense
+Increased overhead for covering more attacks. Table V(a)                                                         strategies in Fig. 5. Since speculative attacks are rare, our
+shows the increase in performance overhead for the NDA [23]                                                      goal is to compare the impact of these defense strategies on
+defense variants to prevent more types of attacks. The “Per-                                                     normal (benign) speculative execution. We consider an exam-
+missive” variant considers the control flow authorization only                                                   ple benign program containing a branch instruction, a first
+(the first two columns in Fig. 3). The “Permissive+BR (Bypass                                                    load instruction, an arithmetic instruction and a second load
+Restriction)” variant further considers memory disambiguation                                                    instruction, that is data dependent on the arithmetic instruction
+authorization (the third column in Fig. 3). “Load” (NDA-Load)                                                    which is data dependent on the first load instruction. While
+considers the first five columns in Fig. 3 by not deeming an                                                     there may be an arbitrary number of instructions between
+Access operation authorized until it is retired. A fair compar-                                                  these 3 instructions, we show them as sequential (in Fig. 8),
+ison of performance overhead is from “Permissive” (10.7%),                                                       to simplify the discussion. To help correlate this code with a
+to “Permissive+BR” (22.3%), then to “Load” (100%), since                                                         speculative execution attack, e.g., Spectre v1 in Fig. 2, these
+they all protect secrets in memory and special registers.                                                        4 instructions correspond to the Authorize, Access, Use and
+   InvisiSpec [14] provides two variants: InvisiSpec-Spectre                                                     Send operations.
+defends against control-flow misprediction based attacks and                                                        We illustrate the timelines of the Authorize, Access, Use and
+InvisiSpec-Futuristic tries to defend against future attacks,                                                    Send operations in Fig. 8. We consider two scenarios: a fast
+where any speculative load may pose a threat. The latter one                                                     secret access (Fig. 8(a)), e.g., the first load has a cache hit,
+is more secure but has more performance overhead (17% vs.                                                        and a slow secret access (Fig. 8(b)), e.g., the first load has a
+InvisiSpec-Spectre’s 5% in Table V (b)) [69].                                                                    cache miss. In each scenario, we present 1) an insecure OoO
+Access type vs. Performance trade-off. TABLE V(a) also                                                           processor allowing any speculation (Unconstrained Specula-
+shows that as more types of Access are considered, the                                                           tion); 2) a No Send without Authorization defense; 3) a No
+performance overhead increases. The variant “Strict+BR” con-                                                     Use without Authorization defense; 4) a No Access without
+siders the accesses to general-purpose registers (GPRs) in                                                       Authorization defense; and 5) a processor disabling speculation
+addition to special registers and memory, which are considered                                                   (No Speculation).
+by “Permissive+BR”. The overhead increases from 22.3%                                                               The Access, Use and Send are a chain of three data-
+(Permissive+BR) to 45% (Strict+BR) due to the GPR access                                                         dependent instructions. Therefore the Access, Use and
+consideration.                                                                                                   Send operations cannot run together. In Fig. 8(a)), the No Send
+Mitigated covert channels vs. Performance trade-off. In                                                          without Authorization, the No Use without Authorization, and
+Table V (c) which compares two SpecShield [21] variants,                                                         the No Access without Authorization strategies delay the Send,
+SpecShieldERP disallows the forwarding from a speculative                                                        Use and Access operations, respectively, till after the Autho-
+load to all instructions while SpecShieldERP+ only disallows                                                     rization is resolved. Hence they have increasing performance
+the forwarding to sensitive loads and branch instructions,                                                       overhead, showing the intrinsic performance overhead in these
+
+
+
+                                                                                                            10
+defense strategies. The slowest but most rigorous security              usage are eliminated. Between these two strategies, the No Use
+policy, No Access without Authorization, is as slow as No               without Authorization has better performance as some long-
+Speculation, if the first load instruction (Access) immediately         latency loads can be performed under speculative execution,
+follows the branch instruction, and there are no other non-             reducing the performance overhead in benign situations.
+dependent instructions that can be executed in the speculation          Mitigating the aggressive forwarding of faulty access. The
+window.                                                                 faulty access attacks can read data that the current program
+   In Fig. 8(b), the slow Access (cache miss) may not be                does not have the permission to access. Some defenses pre-
+fully covered by the delay in the Authorize operation. The              vent [17], [23] these attacks by blocking the execution or
+No Speculation defense still causes the longest delay, same             completion of an Access operation until it is at the head
+as the No Access without Authorization defense strategy.                of the reorder buffer (ROB) so that any exception will be
+The No Use without Authorization and the No Send without                immediately handled. We argue that for the faulty access that
+Authorization defense strategies introduce shorter delay, and           violates the permission check of memory or special registers,
+can achieve the fastest performance like the Unconstrained              delaying the forwarding to any dependent instructions until its
+Speculation case.                                                       permission check is finished is enough, i.e., a No Use without
+Takeaway: In general, the No Speculation and Unconstrained              Authorization policy.
+Speculation cases give the upper and lower bounds, respec-                 For the illegal forwarding from microarchitectural buffers,
+tively, for the total execution time. The overheads of the three        our suggestion is to disallow the forwarding to any faulting
+defense strategies decrease from the strict security policy of          memory accesses, or return a dummy value and disallow its
+No Access without Authorization, to the more relaxed but still          usage. Simply returning a dummy value without preventing its
+secure No Use without Authorization, to the No Send without             usage is not enough. For instance, returning a dummy value
+Authorization strategies, with not much difference in overhead          of 0 may cause the leakage of the data at address 0 if the
+between the last two strategies.                                        dummy value is speculatively used as an address.
+
+           VI. P ROBLEMS FOR S OME D EFENSES                                                VIII. C ONCLUSIONS
+                                                                           In this paper, we first show how speculative execution
+Problem scenarios for isolation-based defenses The
+                                                                        attacks can be classified according to what hardware features
+isolation-based defenses can be used to either prevent the
+                                                                        are exploited to bypass security checks, that we call authoriza-
+Setup step (Section IV-A) or the covert Send step (Sec-
+                                                                        tions. We then show a new attack characterization based on
+tion IV-D). These defenses can prevent the attack when the
+                                                                        the critical attack steps common to all speculative execution
+victim and the attacker are from different security domains.
+                                                                        attacks, namely, Setup, Authorize, Access, Use, Send and Re-
+However, the mis-training can happen in the same domain
+                                                                        ceive. We observe that the root cause of the attacks succeeding
+[35], [42]. The sender and the receiver of covert channel com-
+                                                                        is the bypassing of the Authorize step during speculative
+munication can also be from the same domain. For instance,
+                                                                        execution. This attack characterization enables us to propose
+in a Meltdown attack demo [71] where the secret is in the
+                                                                        the first taxonomy of defense strategies, where each strategy
+kernel space, the sender instructions that read the secret and
+                                                                        prevents one of the critical attack steps of Setup, Access, Use
+send it out are in a user-level process, which also executes the
+                                                                        and Send. We show that the 20 defense proposals considered
+receiver’s code to reveal the secret. These special cases can
+                                                                        in this paper can be categorized under at least one of these
+make the isolation-based defenses ineffective. For instance,
+                                                                        four defense strategies, or as an overhead-reducing feature. We
+the DAWG [15] cache uses the domain ID to parition the
+                                                                        describe important features in these defenses and some of their
+cache resouces and therefore, it cannot prevent the same-
+                                                                        key hardware modifications. Security-performance tradeoffs
+domain attack where the sender and the receiver are in the
+                                                                        are also discussed for defenses that propose multiple variants.
+same process and have the same domain ID. Other No Send
+                                                                        We discuss the scope of these hardware defense strategies and
+without Authorizationdefenses may also have to be applied,
+                                                                        show their relative performance overhead.
+e.g., defenses following Delay, Prevent, Shadow Structure or
+                                                                           Future work can consider new attacks and defenses, using
+Roll-back in Section IV-D.
+                                                                        and adding to our taxonomies of attacks and defenses. New
+Problem with covert channel blocking defenses. The issue                defenses can be proposed to reduce the performance overhead
+with the No Send without Authorization defenses is that they            and/or cover more attack types. For fair comparisons, new
+only protect against one or a few covert channels. However,             defenses should compare their performance with those that
+they do not restrict how secrets are illegally accessed and can         target the same set of exploited vulnerabilities, secret accesses
+protect against new speculative execution or other attacks - but        and covert channels.
+only for the specific covert channels considered in the defense.
+                                                                        Acknowledgements. This work was supported in part by
+      VII. R ECOMMENDATIONS AND F UTURE W ORK                           NSF SaTC #1814190, SRC Hardware Security #2844 and a
+                                                                        Qualcomm Faculty Award for Prof. Lee. We thank Shuwen
+Recommendation of defense strategies. From a security                   Deng and Jakub Szefer for help with initial performance
+perspective, preventing the Access and Use of a secret is more          numbers.
+critical, since all covert channels requiring secret-dependent
+
+
+
+                                                                   11
+                              R EFERENCES                                             [21] K. Barber, A. Bacha, L. Zhou, Y. Zhang, and R. Teodorescu, “Spec-
+                                                                                           shield: Shielding speculative data from microarchitectural covert chan-
+ [1] “Intel SGX,” https://software.intel.com/content/www/us/en/develop/                    nels,” in The 28th International Conference on Parallel Architectures
+     documentation/sgx-developer-guide/top.html.                                           and Compilation Techniques (PACT), 2019.
+ [2] “Arm            tee,”        https://www.arm.com/why-arm/technologies/           [22] J. Yu, M. Yan, A. Khyzha, A. Morrison, J. Torrellas, and
+     trustzone-for-cortex-a/tee-reference-documentation.                                   C. W. Fletcher, “Speculative taint tracking (stt): A comprehensive
+ [3] P. Kocher, J. Horn, A. Fogh, D. Genkin, D. Gruss, W. Haas, M. Ham-                    protection for speculatively accessed data,” in The 52nd Annual
+     burg, M. Lipp, S. Mangard, T. Prescher et al., “Spectre attacks: Exploit-             IEEE/ACM International Symposium on Microarchitecture (MICRO),
+     ing speculative execution,” in 2019 IEEE Symposium on Security and                    2019. [Online]. Available: https://doi.org/10.1145/3352460.3358274
+     Privacy (SP), 2019.                                                              [23] O. Weisse, I. Neal, K. Loughlin, T. F. Wenisch, and B. Kasikci,
+ [4] M. Lipp, M. Schwarz, D. Gruss, T. Prescher, W. Haas, A. Fogh,                         “Nda: Preventing speculative execution attacks at their source,” in The
+     J. Horn, S. Mangard, P. Kocher, D. Genkin, Y. Yarom, and                              52nd Annual IEEE/ACM International Symposium on Microarchitecture
+     M. Hamburg, “Meltdown: Reading kernel memory from user space,”                        (MICRO), 2019. [Online]. Available: https://doi.org/10.1145/3352460.
+     in 27th USENIX Security Symposium, 2018. [Online]. Available:                         3358306
+     https://www.usenix.org/conference/usenixsecurity18/presentation/lipp             [24] G. Saileshwar and M. K. Qureshi, “Cleanupspec: An ”undo” approach
+ [5] J. Van Bulck, M. Minkin, O. Weisse, D. Genkin, B. Kasikci, F. Piessens,               to safe speculation,” in The 52nd Annual IEEE/ACM International
+     M. Silberstein, T. F. Wenisch, Y. Yarom, and R. Strackx, “Foreshadow:                 Symposium on Microarchitecture (MICRO), 2019. [Online]. Available:
+     Extracting the keys to the Intel SGX kingdom with transient out-of-order              https://doi.org/10.1145/3352460.3358314
+     execution,” in 27th USENIX Security Symposium, 2018.                             [25] T. Bourgeat, I. Lebedev, A. Wright, S. Zhang, Arvind, and S. Devadas,
+ [6] O. Weisse, J. Van Bulck, M. Minkin, D. Genkin, B. Kasikci, F. Piessens,               “Mi6: Secure enclaves in a speculative out-of-order processor,” in The
+     M. Silberstein, R. Strackx, T. F. Wenisch, and Y. Yarom, “Foreshadow-                 52nd Annual IEEE/ACM International Symposium on Microarchitecture,
+     NG: Breaking the virtual memory abstraction with transient out-of-order               2019. [Online]. Available: https://doi.org/10.1145/3352460.3358310
+     execution,” Technical report, 2018, see also USENIX Security paper               [26] H. Omar and O. Khan, “Ironhide: A secure multicore that efficiently
+     Foreshadow [5].                                                                       mitigates microarchitecture state attacks for interactive applications,” in
+ [7] “Intel analysis of speculative execution side channels,”                              2020 IEEE International Symposium on High Performance Computer
+     https://newsroom.intel.com/wp-content/uploads/sites/11/2018/01/                       Architecture (HPCA), 2020.
+     Intel-Analysis-of-Speculative-Execution-Side-Channels.pdf, 2018.                 [27] M. Schwarz, M. Lipp, C. Canella, R. Schilling, F. Kargl, and D. Gruss,
+ [8] “Arm cache speculation side-channels,” https://developer.arm.com/                     “Context: A generic approach for mitigating spectre,” in The 27th Annual
+     support/arm-security-updates/speculative-processor-vulnerability/                     Network and Distributed System Security Symposium (NDSS’20), San
+     download-the-whitepaper, 2018.                                                        Diego, CA, USA, 2020.
+ [9] “Deep dive: Indirect branch restricted speculation,” https:                      [28] B. Grayson, J. Rupley, G. Z. Zuraski, E. Quinnell, D. A. Jiménez,
+     //software.intel.com/security-software-guidance/deep-dives/                           T. Nakra, P. Kitchin, R. Hensley, E. Brekelbaum, V. Sinha, and
+     deep-dive-indirect-branch-restricted-speculation, 2018.                               A. Ghiya, “Evolution of the samsung exynos cpu microarchitecture,”
+[10] “Retpoline: A branch target injection mitigation,” https:                             in The ACM/IEEE 47th Annual International Symposium on Computer
+     //software.intel.com/security-software-guidance/api-app/sites/default/                Architecture (ISCA), 2020.
+     files/Retpoline-A-Branch-Target-Injection-Mitigation.pdf?source=                 [29] S. Ainsworth and T. M. Jones, “Muontrap: Preventing cross-domain
+     techstories.org, 2018.                                                                spectre-like attacks by capturing speculative state,” in The ACM/IEEE
+[11] “A year with spectre: a v8 perspective,” https://v8.dev/blog/spectre,                 47th Annual International Symposium on Computer Architecture (ISCA),
+     2019.                                                                                 2020.
+[12] “What spectre and meltdown mean for webkit,” https://webkit.org/blog/            [30] J. Yu, N. Mantri, J. Torrellas, A. Morrison, and C. W. Fletcher,
+     8048/what-spectre-and-meltdown-mean-for-webkit/, 2018.                                “Speculative data-oblivious execution: Mobilizing safe prediction for
+[13] “The chromium projects: Mitigating side-channel attacks,” https://www.                safe and efficient speculative execution,” in The ACM/IEEE 47th Annual
+     chromium.org/Home/chromium-security/ssca, 2018.                                       International Symposium on Computer Architecture (ISCA), 2020.
+[14] M. Yan, J. Choi, D. Skarlatos, A. Morrison, C. Fletcher, and J. Tor-             [31] K.-A. Tran, C. Sakalis, M. Själander, A. Ros, S. Kaxiras, and
+     rellas, “Invisispec: Making speculative execution invisible in the cache              A. Jimborean, “Clearing the shadows: Recovering lost performance
+     hierarchy,” in The 51st Annual IEEE/ACM International Symposium on                    for invisible speculative execution through hw/sw co-design,” in
+     Microarchitecture (MICRO), 2018.                                                      The ACM International Conference on Parallel Architectures and
+[15] V. Kiriansky, I. Lebedev, S. Amarasinghe, S. Devadas, and J. Emer,                    Compilation Techniques (PACT), 2020. [Online]. Available: https:
+     “Dawg: A defense against cache timing attacks in speculative execution                //doi.org/10.1145/3410463.3414640
+     processors,” in The 51st Annual IEEE/ACM International Symposium on              [32] Z. N. Zhao, H. Ji, M. Yan, J. Yu, C. W. Fletcher, A. Morrison, D. Mari-
+     Microarchitecture (MICRO), 2018.                                                      nov, and J. Torrellas, “Speculation invariance (invarspec): Faster safe
+[16] P. Li, L. Zhao, R. Hou, L. Zhang, and D. Meng, “Conditional spec-                     execution through program analysis,” in The 53rd Annual IEEE/ACM
+     ulation: An effective approach to safeguard out-of-order execution                    International Symposium on Microarchitecture (MICRO), 2020.
+     against spectre attacks,” in 2019 IEEE International Symposium on High           [33] K. Loughlin, I. Neal, J. Ma, E. Tsai, O. Weisse, S. Narayanasamy,
+     Performance Computer Architecture (HPCA), 2019.                                       and B. Kasikci, “DOLMA: Securing speculation with the principle
+[17] M. Taram, A. Venkat, and D. Tullsen, “Context-sensitive fencing:                      of transient non-observability,” in 30th USENIX Security Symposium
+     Securing speculative execution via microcode customization,” in The                   (USENIX Security 21), 2021. [Online]. Available: https://www.usenix.
+     International Conference on Architectural Support for Programming                     org/conference/usenixsecurity21/presentation/loughlin
+     Languages and Operating Systems, 2019. [Online]. Available: https:               [34] “Consumption            of           speculative         data          bar-
+     //doi.org/10.1145/3297858.3304060                                                     rier,”                       https://msrc-blog.microsoft.com/2018/03/15/
+[18] J. Fustos, F. Farshchi, and H. Yun, “Spectreguard: An efficient                       mitigating-speculative-execution-side-channel-hardware-vulnerabilities.
+     data-centric defense mechanism against spectre attacks,” in The 56th             [35] C. Canella, J. V. Bulck, M. Schwarz, M. Lipp, B. von Berg,
+     Design Automation Conference (DAC), 2019. [Online]. Available:                        P. Ortner, F. Piessens, D. Evtyushkin, and D. Gruss, “A systematic
+     https://doi.org/10.1145/3316781.3317914                                               evaluation of transient execution attacks and defenses,” in 28th
+[19] K. N. Khasawneh, E. M. Koruyeh, C. Song, D. Evtyushkin, D. Pono-                      USENIX Security Symposium, 2019. [Online]. Available: https:
+     marev, and N. Abu-Ghazaleh, “Safespec: Banishing the spectre of a                     //www.usenix.org/conference/usenixsecurity19/presentation/canella
+     meltdown with leakage-free speculation,” in The 56th Design Automa-              [36] W. Xiong and J. Szefer, “Survey of transient execution attacks and their
+     tion Conference (DAC), 2019.                                                          mitigations,” ACM Computing Surveys, 2021.
+[20] C. Sakalis, S. Kaxiras, A. Ros, A. Jimborean, and M. Själander,                 [37] Z. He, G. Hu, and R. Lee, “New models for understanding and rea-
+     “Efficient invisible speculative execution through selective delay                    soning about speculative execution attacks,” in 2021 IEEE International
+     and value prediction,” in The 46th International Symposium on                         Symposium on High-Performance Computer Architecture (HPCA), 2021.
+     Computer Architecture (ISCA), 2019. [Online]. Available: https:                  [38] Y. Yarom and K. Falkner, “Flush+reload: A high resolution,
+     //doi.org/10.1145/3307650.3322216                                                     low noise, l3 cache side-channel attack,” in 23rd USENIX
+
+
+
+
+                                                                                 12
+     Security Symposium, 2014. [Online]. Available: https://www.usenix.org/            [60] A. Bhattacharyya, A. Sandulescu, M. Neugschwandtner, A. Sorniotti,
+     conference/usenixsecurity14/technical-sessions/presentation/yarom                      B. Falsafi, M. Payer, and A. Kurmus, “Smotherspectre: exploiting spec-
+[39] D. A. Osvik, A. Shamir, and E. Tromer, “Cache attacks and counter-                     ulative execution through port contention,” in The 2019 ACM SIGSAC
+     measures: The case of aes,” in Topics in Cryptology – CT-RSA 2006,                     Conference on Computer and Communications Security, 2019.
+     D. Pointcheval, Ed., 2006.                                                        [61] M. Lipp, V. Hažić, M. Schwarz, A. Perais, C. Maurice, and
+[40] D. Gruss, C. Maurice, K. Wagner, and S. Mangard, “Flush+flush: A fast                  D. Gruss, “Take a way: Exploring the security implications of
+     and stealthy cache attack,” in Detection of Intrusions and Malware, and                amd’s cache way predictors,” in The 15th ACM Asia Conference on
+     Vulnerability Assessment, J. Caballero, U. Zurutuza, and R. J. Rodrı́guez,             Computer and Communications Security, 2020. [Online]. Available:
+     Eds., 2016.                                                                            https://doi.org/10.1145/3320269.3384746
+[41] V. Kiriansky and C. Waldspurger, “Speculative buffer overflows: Attacks           [62] “Speculative      execution    side     channel     mitigations,”  https:
+     and defenses,” arXiv preprint arXiv:1807.03757, 2018.                                  //software.intel.com/content/dam/develop/external/us/en/documents/
+[42] M. Schwarz, M. Schwarzl, M. Lipp, J. Masters, and D. Gruss, “Net-                      336996-speculative-execution-side-channel-mitigations.pdf, 2018.
+     spectre: Read arbitrary memory over network,” in European Symposium               [63] M. K. Qureshi, “Ceaser: Mitigating conflict-based cache attacks via
+     on Research in Computer Security, 2019.                                                encrypted-address and remapping,” in The 51st Annual IEEE/ACM
+[43] E. M. Koruyeh, K. N. Khasawneh, C. Song, and N. Abu-Ghazaleh,                          International Symposium on Microarchitecture (MICRO), 2018.
+     “Spectre returns! speculation attacks using the return stack buffer,”             [64] D. Evtyushkin, R. Riley, N. Abu-Ghazaleh, and D. Ponomarev,
+     in 12th USENIX Workshop on Offensive Technologies (WOOT 18),                           “Branchscope: A new side-channel attack on directional branch pre-
+     2018. [Online]. Available: https://www.usenix.org/conference/woot18/                   dictor,” in The Twenty-Third International Conference on Architectural
+     presentation/koruyeh                                                                   Support for Programming Languages and Operating Systems, 2018.
+[44] G. Maisuradze and C. Rossow, “Ret2spec: Speculative execution using                    [Online]. Available: https://doi.org/10.1145/3173162.3173204
+     return stack buffers,” in The 2018 ACM SIGSAC Conference on                       [65] D. Sanchez and C. Kozyrakis, “Zsim: Fast and accurate
+     Computer and Communications Security, 2018. [Online]. Available:                       microarchitectural simulation of thousand-core systems,” in The 40th
+     https://doi.org/10.1145/3243734.3243761                                                Annual International Symposium on Computer Architecture (ISCA),
+[45] J. Horn, “Speculative execution, variant 4: Speculative store                          2013. [Online]. Available: https://doi.org/10.1145/2485922.2485963
+     bypass,        2018,”     URl:       https://bugs.chromium.org/p/project-         [66] S. Zhang, A. Wright, T. Bourgeat, and A. Arvind, “Composable building
+                                                                                            blocks to open up processor design,” in The 51st Annual IEEE/ACM
+     zero/issues/detail?id=1528, 2018.
+                                                                                            International Symposium on Microarchitecture (MICRO), 2018.
+[46] “Spectre v3a (rsre),” https://www.intel.com/content/www/us/en/
+                                                                                       [67] D. Wentzlaff, P. Griffin, H. Hoffmann, L. Bao, B. Edwards, C. Ramey,
+     security-center/advisory/intel-sa-00115.html, 2018.
+                                                                                            M. Mattina, C.-C. Miao, J. F. Brown III, and A. Agarwal, “On-chip
+[47] “Lazy fp,” https://www.intel.com/content/www/us/en/security-center/                    interconnection architecture of the tile processor,” IEEE Micro, vol. 27,
+     advisory/intel-sa-00145.html, 2018.                                                    no. 5, 2007.
+[48] S. Van Schaik, A. Milburn, S. Österlund, P. Frigo, G. Maisuradze,                [68] N. Binkert, B. Beckmann, G. Black, S. K. Reinhardt, A. Saidi, A. Basu,
+     K. Razavi, H. Bos, and C. Giuffrida, “Ridl: Rogue in-flight data load,”                J. Hestness, D. R. Hower, T. Krishna, S. Sardashti, R. Sen, K. Sewell,
+     in 2019 IEEE Symposium on Security and Privacy (SP), 2019.                             M. Shoaib, N. Vaish, M. D. Hill, and D. A. Wood, “The gem5
+[49] “Microarchitectural            data           sampling,”          https://             simulator,” SIGARCH Comput. Archit. News, vol. 39, no. 2, 2011.
+     software.intel.com/content/www/us/en/develop/articles/                                 [Online]. Available: https://doi.org/10.1145/2024716.2024718
+     software-security-guidance/technical-documentation/                               [69] M. Yan, J. Choi, D. Skarlatos, A. Morrison, C. W. Fletcher, and
+     intel-analysis-microarchitectural-data-sampling.html, 2019.                            J. Torrellas, “Correction: Invisispec: Making speculative execution
+[50] M. Schwarz, M. Lipp, D. Moghimi, J. Van Bulck, J. Stecklina,                           invisible in the cache hierarchy,” 2019. [Online]. Available: https:
+     T. Prescher, and D. Gruss, “Zombieload: Cross-privilege-boundary data                  //iacoma.cs.uiuc.edu/iacoma-papers/corrected micro18.pdf
+     sampling,” in The 2019 ACM SIGSAC Conference on Computer and                      [70] A. Patel, F. Afram, and K. Ghose, “Marss-x86: A qemu-based micro-
+     Communications Security, 2019.                                                         architectural and systems simulator for x86 multicore processors,” in 1st
+[51] C. Canella, D. Genkin, L. Giner, D. Gruss, M. Lipp, M. Minkin,                         International Qemu Users’ Forum, 2011.
+     D. Moghimi, F. Piessens, M. Schwarz, B. Sunar et al., “Fallout: Leaking           [71] “Meltdown proof-of-concept,” https://github.com/IAIK/meltdown, 2019.
+     data on meltdown-resistant cpus,” in The 2019 ACM SIGSAC Conference
+     on Computer and Communications Security, 2019.
+[52] “TAA,”                     https://software.intel.com/content/www/us/en/
+     develop/articles/software-security-guidance/advisory-guidance/
+     intel-tsx-asynchronous-abort.html, 2019.
+[53] “VRS,” https://software.intel.com/content/www/us/en/develop/articles/
+     software-security-guidance/advisory-guidance/vector-register-sampling.
+     html, 2020.
+[54] S. van Schaik, M. Minkin, A. Kwong, D. Genkin, and Y. Yarom,
+     “Cacheout: Leaking data on intel cpus via cache evictions,” in 2021
+     IEEE Symposium on Security and Privacy (SP), 2021.
+[55] “L1d eviction sampling,” https://software.intel.com/content/www/
+     us/en/develop/articles/software-security-guidance/advisory-guidance/
+     l1d-eviction-sampling.html, 2020.
+[56] H. Ragab, A. Milburn, K. Razavi, H. Bos, and C. Giuffrida, “Crosstalk:
+     Speculative data leaks across cores are real,” in 2021 IEEE Symposium
+     on Security and Privacy (SP), 2021.
+[57] “Special register buffer data sampling,” https://software.intel.com/
+     content/www/us/en/develop/articles/software-security-guidance/
+     technical-documentation/special-register-buffer-data-sampling.html,
+     2020.
+[58] J. Van Bulck, D. Moghimi, M. Schwarz, M. Lippi, M. Minkin,
+     D. Genkin, Y. Yarom, B. Sunar, D. Gruss, and F. Piessens, “Lvi:
+     Hijacking transient execution through microarchitectural load value
+     injection,” in 2020 IEEE Symposium on Security and Privacy (SP), 2020.
+[59] M. Behnia, P. Sahu, R. Paccagnella, J. Yu, Z. N. Zhao, X. Zou,
+     T. Unterluggauer, J. Torrellas, C. Rozas, A. Morrison et al., “Specu-
+     lative interference attacks: Breaking invisible speculation schemes,” in
+     The 26th ACM International Conference on Architectural Support for
+     Programming Languages and Operating Systems, 2021.
+
+
+
+
+                                                                                  13
+

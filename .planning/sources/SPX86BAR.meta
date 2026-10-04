@@ -1,0 +1,7 @@
+id: SPX86BAR
+url: https://raw.githubusercontent.com/torvalds/linux/master/arch/x86/include/asm/barrier.h
+origin: raw
+pinned: 2026-10-04
+sha256: 6ecd98e6296c1131a90692a786713007bb260ede5965195638b9d9026e9015f1
+lines: 83
+bytes: 2412

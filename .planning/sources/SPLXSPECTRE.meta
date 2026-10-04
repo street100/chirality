@@ -1,0 +1,7 @@
+id: SPLXSPECTRE
+url: https://raw.githubusercontent.com/torvalds/linux/master/Documentation/admin-guide/hw-vuln/spectre.rst
+origin: raw
+pinned: 2026-10-04
+sha256: 349d5373e674ef16cafe6156d12badcc8d3210d3a3001100c0691b9a0bf1bb14
+lines: 725
+bytes: 32104

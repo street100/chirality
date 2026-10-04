@@ -1,0 +1,1883 @@
+                           RIDL: Rogue In-Flight Data Load
+                                                         (With Addenda)
+
+
+        Stephan van Schaik∗ , Alyssa Milburn∗ , Sebastian Österlund∗ , Pietro Frigo∗ , Giorgi Maisuradze†‡ ,
+                             Kaveh Razavi∗ , Herbert Bos∗ , and Cristiano Giuffrida∗
+                 ∗ Department of Computer Science                         † CISPA Helmholtz Center for Information Security
+         Vrije Universiteit Amsterdam, The Netherlands                                Saarland Informatics Campus
+    {s.j.r.van.schaik, a.a.milburn, s.osterlund, p.frigo}@vu.nl,                    giorgi.maisuradze@cispa.saarland
+               {kaveh, herbertb, giuffrida}@cs.vu.nl
+
+
+   Abstract—We present Rogue In-flight Data Load                       virtual address space. Meltdown [1] and Foreshadow [3]
+(RIDL)1 , a new class of unprivileged speculative execu-               require the target physical address to at least appear in
+tion attacks to leak arbitrary data across address spaces              the loaded address translation data structures. Such re-
+and privilege boundaries (e.g., process, kernel, SGX,                  strictions have exposed convenient anchor points to deploy
+and even CPU-internal operations). Our reverse engi-                   practical “spot” mitigations against existing attacks [6],
+neering efforts show such vulnerabilities originate from
+a variety of micro-optimizations pervasive in commod-
+                                                                       [7], [8], [9]. This shaped the common perception that—
+ity (Intel) processors, which cause the CPU to spec-                   until in-silicon mitigations are available on the next gener-
+ulatively serve loads using extraneous CPU-internal                    ation of hardware—per-variant, software-only mitigations
+in-flight data (e.g., in the line fill buffers). Contrary              are a relatively pain-free strategy to contain ever-emerging
+to other state-of-the-art speculative execution attacks,               memory disclosure attacks based on speculative execution.
+such as Spectre, Meltdown and Foreshadow, RIDL can
+leak this arbitrary in-flight data with no assumptions                     In this paper, we challenge the common perception by
+on the state of the caches or translation data structures              introducing Rogue In-flight Data Load (RIDL)1 , a new
+controlled by privileged software.                                     class of speculative execution attacks that lifts all such ad-
+                                                                       dressing restrictions entirely. While existing attacks target
+    The implications are worrisome. First, RIDL attacks                information at specific addresses, RIDL operates akin to a
+can be implemented even from linear execution with
+no invalid page faults, eliminating the need for excep-
+                                                                       passive sniffer that eavesdrops on in-flight data (e.g., data
+tion suppression mechanisms and enabling system-wide                   in the line fill buffers 3 ) flowing through CPU components.
+attacks from arbitrary unprivileged code (including                    RIDL is powerful: it can leak information across address
+JavaScript in the browser). To exemplify such attacks,                 space and privilege boundaries by solely abusing micro-
+we build a number of practical exploits that leak                      optimizations implemented in commodity Intel processors.
+sensitive information from victim processes, virtual                   Unlike existing attacks, RIDL is non-trivial to stop with
+machines, kernel, SGX and CPU-internal components.                     practical mitigations in software.
+Second, and perhaps more importantly, RIDL bypasses
+all existing “spot” mitigations in software (e.g., KPTI,               The vulnerability of existing vulnerabilities. To il-
+PTE inversion) and hardware (e.g., speculative store                   lustrate how existing speculative execution vulnerabilities
+bypass disable) and cannot easily be mitigated even                    are subject to addressing restrictions and how this provides
+by more heavyweight defenses (e.g., L1D flushing or                    defenders convenient anchor points for “spot” software
+disabling SMT). RIDL questions the sustainability of a                 mitigations, we consider their most prominent examples.
+per-variant, spot mitigation strategy and suggests more
+fundamental mitigations are needed to contain ever-                        Spectre [2] allows attackers to manipulate the state
+emerging speculative execution attacks.                                of the branch prediction unit and abuse the mispredicted
+                                                                       branch to leak arbitrary data within the accessible address
+                      I.   Introduction                                space via a side channel (e.g., cache). This primitive by
+                                                                       itself is useful in sandbox (e.g., JavaScript) escape scenar-
+    Since the original Meltdown and Spectre disclosure, the
+                                                                       ios, but needs to resort to confused-deputy attacks [10]
+family of memory disclosure attacks abusing speculative
+                                                                       to implement cross-address space (e.g., kernel) memory
+execution 2 has grown steadily [1], [2], [3], [4], [5]. While
+                                                                       disclosure. In such attacks, the attacker needs to lure
+these attacks can leak sensitive information across secu-
+                                                                       the victim component into speculatively executing specific
+rity boundaries, they are all subject to strict addressing
+                                                                       “gadgets”, disclosing data from the victim address space
+restrictions. In particular, Spectre variants [2], [4], [5] allow
+                                                                       back to the attacker. This requirement opened the door
+attacker-controlled code to only leak within the loaded
+                                                                       to a number of practical software mitigations, ranging
+  ‡ Work started during internship at Microsoft Research.              from halting speculation when accessing untrusted point-
+  1 Or “Microarchitectural Data Sampling” (MDS), as Intel calls the    ers or indices [7] to not speculating across vulnerable
+RIDL class of vulnerabilities.
+  2 Unless otherwise noted, we loosely refer to both speculative and      3 We primarily focus on fill buffers in the paper. See Appendix A for
+out-of-order execution as speculative execution in this paper.         information about other sources, such as load ports and store buffers.
+branches [6].                                                    serving arbitrary, address-agnostic data from the Line
+                                                                 Fill Buffers (LFBs), which we found to be exploitable
+    Meltdown [1] somewhat loosens the restrictions of the
+                                                                 in the practical cases of interest. We also report on the
+addresses reachable from attacker-controlled code. Rather
+                                                                 challenges to exploit RIDL in practice, targeting specific
+than restricting the code to valid addresses, an unpriv-
+                                                                 in-flight data to leak in particular. Moreover, we present
+ileged attacker can also access privileged address space
+                                                                 a number of practical exploits that leak data across many
+mappings that are normally made inaccessible by the
+                                                                 common security boundaries (JavaScript sandbox, process,
+supervisor bit in the translation data structures. The
+                                                                 kernel, VM, SGX, etc.). We show exploitation is possible
+reason is that, while any access to a privileged address
+                                                                 in both cross-thread and same-thread (no SMT) scenarios.
+will eventually trigger an error condition (i.e., invalid
+                                                                 This applies to all the existing Intel systems with the
+page fault), before properly handling it, the CPU already
+                                                                 latest (microcode) updates and all the defenses up. In
+exposes the privileged data to out-of-order execution, al-
+                                                                 particular, RIDL bypasses all the practical mitigations
+lowing disclosure. This enables cross-address space (user-
+                                                                 against existing attacks and even the more heavyweight,
+to-kernel) attacks, but only in a traditional user/kernel
+                                                                 default-off mitigations such as periodic L1 flushing. The
+unified address space design. This requirement opened the
+                                                                 lesson learned is that mitigating RIDL-like attacks with
+door to practical software mitigations such as KPTI [9],
+                                                                 practical software mitigations is non-trivial and we need
+where the operating system (OS) isolates the kernel in its
+                                                                 more fundamental mitigations to end the speculative exe-
+own address space rather than relying on the supervisor
+                                                                 cution attacks era.
+bit for isolation.
+    Foreshadow [3] further loosens the addressing restric-       Contributions. We make the following contributions:
+tions. Rather than restricting attacker-controlled code to         • We present RIDL, a new class of speculative exe-
+valid and privileged addresses, the attacker can also access         cution vulnerabilities pervasive in commodity Intel
+physical addresses mapped by invalid (e.g., non-present)             CPUs. RIDL enables unprivileged attackers to craft
+translation data structure entries. Similar to Meltdown,             address-agnostic memory disclosure primitives across
+the target physical address is accessed via the cache,               arbitrary security boundaries for the first time and
+data is then passed to out-of-order execution, and subse-            has been rewarded by the Intel Bug Bounty Program.
+quently leaked before the corresponding invalid page fault         • We investigate the root cause of our primary RIDL
+is detected. Unlike Meltdown, given the milder addressing            variant abusing Line Fill Buffers (LFBs), presenting
+restrictions, Foreshadow enables arbitrary cross-address             the first reverse engineering effort to analyze LFB
+space attacks. But this is only possible when the attacker           behavior and related micro-optimizations.
+can surgically control the physical address of some invalid        • We present a number of real-world exploits that
+translation structure entry. This requirement opened the             demonstrate an unprivileged RIDL-enabled attacker
+door to practical software mitigations such as PTE inver-            can leak data across arbitrary security boundaries,
+sion [8], where the OS simply masks the physical address             including process, kernel, VM and SGX, even with
+of any invalidated translation structure entry.                      all mitigations against existing attacks enabled. For
+A new RIDL. With RIDL, we show our faith in practi-                  example, we can leak the contents of the /etc/shadow
+cal, “spot” mitigations being able to address known and              in another VM using a RIDL attack. More information
+future speculative execution attacks was misplaced. As               and demos of our RIDL exploits can be found at
+we shall see, RIDL can leak in-flight data of a victim               https://mdsattacks.com.
+process even if that process is not speculating (e.g., due to      • We place RIDL in the context of state-of-the-art at-
+Spectre mitigations) and it does not require control over            tacks and mitigation efforts. Our analysis shows that,
+address translation data structures at all. These properties         unlike existing attacks, RIDL is ill-suited to practical
+remove all the assumptions that spot mitigations rely on.            mitigations in software and more fundamental miti-
+Translation data structures, specifically, enforce basic secu-       gations are necessary moving forward.
+rity mechanisms such as isolation, access permissions and
+privileges. Relaxing the requirement on translation data                             II.   Background
+structures allows RIDL to mount powerful cross-address
+space speculative execution attacks directly from error-free         Figure 1 shows an overview of the Intel Skylake mi-
+and branchless unprivileged execution for the first time.        croarchitecture. It consists of three stages: 1 an in-order
+In particular, by snooping on in-flight data in the CPU,         front-end that decodes instructions into µ-ops, 2 an out-
+attackers running arbitrary unprivileged code (including         -of-order execution engine, 3 and the memory pipeline.
+JavaScript in the browser) may leak information across           Since the Intel Skylake microarchitecture is quite com-
+arbitrary security boundaries. In essence, RIDL puts a           plex, we specifically focus on the cache hierarchy, out-of-
+glass to the wall that separates security domains, allowing      order/speculative execution, and in-flight data.
+attackers to listen to the babbling of CPU components.
+                                                                 A. Caches
+    To investigate the root cause of the RIDL class of
+vulnerabilities, we report on our reverse engineering efforts       To overcome the growing performance gap between pro-
+on several recent Intel microarchitectures. We show RIDL         cessors and memory, the processor contains small memory
+stems from micro-optimizations that cause the CPU to             buffers, called caches, to store frequently and recently used
+serve speculative loads with extraneous CPU-internal in-         data to hide memory latency. Modern processors have
+flight data. In the paper, we focus our analysis on instances    multiple levels of caches with the smallest and fastest
+                                                                                                                                          b) Out-of-order scheduling: To eliminate Read-after-
+                              3 Memory Pipeline
+                    L1i
+                                                                                                                                   Write (RAW) hazards, the reservation station stalls each
+
+
+
+
+                              L1i TLB
+
+                                         L2 TLB
+                                                      L2 Cache                                                                     µ-op with unavailable operands. Once all the operands
+                   Cache
+                Instruction                                                                                                        are available, the scheduler dispatches the µ-op to the
+
+
+
+                                         L1d TLB
+                   µOP                              L1d     Line Fill
+                Cache Tags
+                                                   Cache     Buffer                                                                corresponding execution unit, possibly before scheduling
+                                                                                                                                   older µ-ops. After executing the µ-op, the reservation
+       Branch                                                                                                                      station stores its result, updates the µ-ops that depend on
+      Prediction                         Load Buffer               Physical
+         Unit                                                    Register File                                                     it, and marks the corresponding ROB entry as completed.
+                                         Store Buffer                            Common Data Bus
+                                                                    Integer
+     Return Stack
+                                Branch Order Buffer                Registers
+                                                                                                                                          c) Retirement: The Retirement Unit retires com-
+
+
+
+
+                                                                                  Uniﬁed Reservation Station
+        Buffer
+        Branch                          Re-order Buffer             Vector                                      port 0   INT ALU
+     Target Buffer                                                 Registers                                    port 2   LOAD      pleted µ-ops in their original program order by committing
+
+
+
+
+                                                                                       µOP Scheduler
+                                                   Retirement Unit                                              port 3   LOAD
+                                                                                                                port 4   STORE
+                                                                                                                                   the architectural state for memory/branch operations and
+                                          Register                                                              port 7    AGU      freeing up any allocated physical registers. In case of
+                                         Alias Table                                                            port 6   INT ALU
+                                                                                                                port 5   INT ALU
+                                                                                                                                   a mispredicted branch, the Retirement Unit retires the
+                                                 Register
+                                         Allocation & Renaming
+                                                                                                                port 1   INT ALU   offending branch instruction, flushes the ROB, resets the
+                                                                                                               Execution Units
+     1 Front-end                                  2 Out-of-Order Engine                                                            reservation station, and replays the execution stream from
+                                                                                                                                   the correct branch. The Retirement Unit also detects faulty
+ Fig. 1: An overview of the Intel Skylake microarchitecture.                                                                       instructions and generates precise exceptions once the
+                                                                                                                                   offending µ-op reaches a non-speculative state.
+
+                                                                                                                                   C. Speculative Execution
+close to the processor, and the largest but slowest being
+the furthest away from the processor. The Intel Core                                                                                  To predict the target of a branch, modern proces-
+microarchitecture has three levels of CPU caches. At the                                                                           sors feature a Branch Prediction Unit (BPU). The BPU
+first level, there are two caches, L1i and L1d, to store                                                                           predicts the branch target such that the processor can
+code and data respectively, while the L2 cache unifies code                                                                        execute a stream of instructions speculatively. In case the
+and data. Where these caches are private to each core, all                                                                         predicted path is wrong, the processor reverts the state to
+cores share the L3 or last-level cache (LLC). The LLC is                                                                           the last known useful state and starts executing from the
+inclusive of the lower-level caches and set-associative, i.e.,                                                                     correct branch instead. There are several instances where
+divided into multiple cache sets where part of the physical                                                                        speculation occurs, such as: conditional branches, indirect
+address is used to index into the corresponding cache set.                                                                         branches and calls, return instructions and transactions.
+
+    Gullasch et al. [11] use clflush to evict targets to mon-                                                                          Recent Intel processors employ a Branch Order Buffer
+itor from the cache. By measuring the time to reload them                                                                          (BOB) to keep track of all in-flight branches and whether
+the attacker determines whether the victim has accessed                                                                            the branch is in retired or speculative state [19], [20].
+them—a class of attacks called Flush + Reload [12].                                                                                The BOB is also used to implement memory transactions
+Another variant is Prime + Probe [13], [14], [15], [16],                                                                           through Transactional Synchronization eXtensions (TSX).
+in which the attacker builds an eviction set of memory ad-                                                                         In particular, the xbegin instruction marks the start of a
+dresses to fill a specific cache set. By repeatedly measuring                                                                      transaction and adds an entry to the BOB as a checkpoint.
+the time it takes to refill the cache set, the attacker can                                                                        Transactions end once the processor encounters an xend
+monitor memory accesses to that cache set.                                                                                         instruction, an xabort instruction, or a fault. In case of
+                                                                                                                                   an xend instruction, the processor commits the transac-
+                                                                                                                                   tion, otherwise the processor rolls back the transaction by
+B. Out-of-Order Execution                                                                                                          reverting back to the original state before the xbegin.
+   To improve the instruction throughput, modern CPUs
+implement a superscalar out-of-order execution pipeline                                                                            D. In-flight Data
+similar to Tomasulo’s algorithm [17], [18]. Out-of-order                                                                               There are many potential sources of in-flight data in
+execution engines generally consist of three stages: 1 in-                                                                         modern CPUs such as the Re-Order Buffer (ROB), execu-
+-order register allocation & renaming, 2 out-of-order exe-                                                                         tion ports (e.g., load ports), Load and Store Buffers (LBs
+cution of instructions or µ-ops, 3 and in-order retirement.                                                                        and SBs) [21], [22], [23], [24], Line Fill Buffers (LFBs),
+                                                                                                                                   and the Super Queue (SQ) [25], [26]. We focus here on two
+       a) Register renaming: Once the decoded µ-ops leave                                                                          prominent examples: store buffers and line fill buffers.
+the front-end, they pass through the register allocation
+& renaming unit that renames the registers to eliminate                                                                                Store Buffers (SBs) are internal buffers used to track
+Write-after-Read (WAR) and Write-after-Write (WAW)                                                                                 pending stores and in-flight data involved in optimizations
+hazards. More specifically, this unit renames source/desti-                                                                        such as store-to-load forwarding [21], [24]. Some modern
+nation operands for µ-ops by allocating pointers to freely                                                                         processors enforce a strong memory ordering, where load
+available physical registers from the Physical Register File                                                                       and store instructions that refer to the same physical
+(PRF) and maintaining the corresponding mappings in the                                                                            address cannot be executed out-of-order. However, as ad-
+Register Alias Table (RAT). After renaming the µ-op, the                                                                           dress translation is a slow process, the physical address
+unit allocates an entry for the µ-op in the Re-Order Buffer                                                                        might not be available yet, and the processor performs
+(ROB) to preserve the original programming order and                                                                               memory disambiguation to predict whether load and store
+sends the µ-op to the reservation station.                                                                                         instructions refer to the same physical address [27]. This
+enables the processor to speculatively execute unambigu-                                                                    Attacker Process
+
+ous load and store instructions out-of-order. As a micro-
+                                                                                                                                Secret
+optimization, if the load and store instructions are ambigu-
+ous, the processor can speculatively store-to-load forward
+the data from the store buffer to the load buffer.                                                                          FLUSH + RELOAD
+                                                                                                                                Buffer
+                                                                                        Victim Process
+    Line Fill Buffers (LFBs) are internal buffers that the
+CPU uses to keep track of outstanding memory requests                                                                         Dependent
+                                                                                           Secret
+                                                                                                                                Load
+and perform a number of optimizations such as merging
+multiple in-flight stores. Sometimes, data may already be                                                                     Speculative
+                                                                                         Load/Store      Line Fill Buffer
+available in the LFBs and, as a micro-optimization, the                                                                          Load
+CPU can speculatively load this data (similar optimiza-
+tions are also performed on e.g. store buffers). In both                            Fig. 2: An overview of a RIDL-class attack.
+cases, modern CPUs that implement aggressive speculative
+execution may speculate without any awareness of the
+virtual or physical addresses involved. In this paper, we                 1    /* Flush flush & reload buffer entries. */
+specifically focus on LFBs, which we found particularly                   2    for (k = 0; k < 256; ++k)
+amenable to practical, real-world RIDL exploitation.                      3      flush(buffer + k * 1024);
+                                                                          4
+
+                     III.   Threat Model                                  5    /* Speculatively load the secret. */
+                                                                          6    char value = *(new_page);
+    We consider an attacker who wants to abuse speculative                7    /* Calculate the corresponding entry. */
+execution vulnerabilities to disclose some confidential in-               8    char *entry_ptr = buffer + (1024 * value);
+formation, such as private keys, passwords, or randomized                 9    /* Load that entry into the cache. */
+pointers. We assume a victim Intel-based system running                  10    *(entry_ptr);
+the latest microcode and OS version, with all the state-of-              11
+
+the-art mitigations against speculative execution attacks                12    /* Time the reload of each buffer entry to
+enabled. We also assume the victim system is protected                   13       see which entry is now cached. */
+against other classes of (e.g., software) vulnerabilities.               14    for (k = 0; k < 256; ++k) {
+Finally, we assume the attacker can only run unprivileged                15      t0 = cycles();
+code on the victim system (e.g., JavaScript sandbox, user                16      *(buffer + 1024 * k);
+process, VM, or SGX enclave), but seeks to leak informa-                 17      dt = cycles() - t0;
+tion across arbitrary privilege levels and address spaces.               18
+
+                                                                         19        if (dt < 100)
+                        IV.     Overview                                 20          ++results[k];
+                                                                         21    }
+   Figure 2 illustrates the main steps and the underlying
+mechanism enabling the RIDL leaks. First, as part of its                      Listing 1: An example of RIDL leaking in-flight data.
+normal execution, the victim code, in another security
+domain, loads or stores some secret data4 . Internally,
+the CPU performs the load or store via some internal                         When the processor eventually detects the incorrect
+buffers—for example, Line Fill Buffers (LFBs). Then,                     speculative load, it will discard any and all modifica-
+when the attacker also performs a load, the processor                    tions to registers or memory, and restart execution at
+speculatively uses in-flight data from the LFBs (with no                 Line 6 with the right value. However, since traces of
+addressing restrictions) rather than valid data. Finally, by             the speculatively executed load still exist at the micro-
+using the speculatively loaded data as an index into a                   architectural level (in the form of the corresponding cache
+Flush + Reload buffer (or any other covert channel),                     line), we can observe the leaked in-flight data using a
+attackers can extract the secret value.                                  simple (Flush + Reload) covert channel—no different
+                                                                         from that of other speculative execution attacks. In fact,
+    A simple example of our attack is shown in Listing 1.                the rest of the code snippet is all about the covert channel.
+As shown in the listing, the code is normal, straight-line               Lines 8-10 speculatively access one of the entries in the
+code without invalid accesses (or, indeed, error suppres-                buffer, using the leaked in-flight data as an index. As
+sion), which, as we will show, can also be implemented                   a result, the corresponding cache line will be present.
+in managed languages such as JavaScript. Lines 2–3 only                  Lines 12-21 then access all the entries in our buffer to see
+flush the buffer that we will later use in our covert channel            if any of them are significantly faster (indicating that the
+to leak the secret that we speculatively access in Line 6.               cache line is present)—the index of which will correspond
+Specifically, when executing Line 6, the CPU speculatively               to the leaked information. Specifically, we may expect two
+loads a value from memory in the hope it is from our newly               accesses to be fast, not just the one corresponding to the
+allocated page, while really it is in-flight data from the               leaked information. After all, when the processor discovers
+LFBs belonging to an arbitrarily different security domain.              its mistake and restarts at Line 6 with the right value, the
+                                                                         program will also access the buffer with this index.
+   4 Strictly speaking, this is not even a hard requirement, as we can
+also leak data from inactive code by forcing cache evictions.                 Our example above use demand paging for the loaded
+address, so the CPU restarts the execution only after            [41] These MSHRs free up the L1d cache to allow load
+handling the page-in event and bringing in a newly mapped        instructions that hit the L1d cache to bypass cache misses.
+page. Note that this is not an error condition, but rather
+                                                                 Load squashing. To further optimize performance, the
+a normal part of the OS’ paging functionality. We found
+                                                                 LFB squashes multiple load misses to the same physical
+many other ways to speculatively execute code using in-
+                                                                 address. If there is already an outstanding request in the
+flight data. In fact, the accessed address is not at all
+                                                                 LFB with the same physical address, the processor assigns
+important. As an extreme example, rather than accessing a
+                                                                 the same LFB entry to a load/store with the same address.
+newly mapped page, Line 6 could even dereference a NULL
+pointer and later suppress the error (e.g., using TSX). In       Write combining. For weakly-ordered memory, the pro-
+general, any run-time exception seems to be sufficient to        cessor keeps stores to the same cache line within the LFB
+induce RIDL leaks, presumably because the processor can          to perform write combining. That is, the processor merges
+more aggressively speculate on loads in case of exceptions.      multiple stores in a single LFB entry before writing out
+Clearly, one can only “speculate” here, but this behav-          the final result through the memory hierarchy.
+ior seems consistent with existing vulnerabilities [1], [3].
+                                                                 Non-temporal requests. Finally, modern processors
+Similarly, we noticed the address accessed by the attacker
+                                                                 support non-temporal memory traffic where the program-
+should be part of a page-aligned cache line to induce leaks.
+                                                                 mer already knows that caching the data is of no benefit
+    While the basic concept behind in-flight data may be         at all. In that case, the processor performs non-temporal
+intuitive, successfully implementing an attack turned out        loads and stores exclusively through the LFB.
+to be challenging. Unlike prior work that builds on well-
+documented functionality such as branch prediction, page         A. Solving a RIDL: LFB leaks on loads and stores
+tables and caches, the behavior of internal CPU buffers              Unaware of the source of our initial RIDL leaks, we
+such as LFBs is largely unknown. Moreover, different             discovered that they originate from the LFBs, rather
+microarchitectures feature different types of buffers with       than from other processor state, by conducting several
+varying behavior. Furthermore, based on publicly available       experiments on a workstation featuring an Intel Core
+documentation, it was not clear whether many of these            i7-7700K (Kaby Lake). For our experiments, we use a
+buffers even exist. For our attack to succeed, we had to         kernel module to mark memory pages in our victim thread
+resort to extensive reverse engineering to gain a better         as write-back (WB), write-through (WT), write-combine
+understanding of these buffers and their interaction with        (WC) and uncacheable (UC) [42], [43]. We use Intel TSX
+the processor pipeline. The next section discusses how we        to implement the attack for our analysis and perform
+determine exactly which in-flight data buffers are respon-       10, 000 rounds to leak the data during every run of the
+sible for the leak, how to manipulate the processor state        experiment. Furthermore, we run every experiment 100
+in such a way that we can perform a speculative load             times and report the average.
+that uses the in-flight data (so that we can use our covert
+channel to obtain the content), and how to ensure the data                                        SMT               No SMT
+we want to leak actually ends up in the buffers.                                       10000                         hit_lfb
+                                                                                                                     zeros
+                                                                                        8000                         real value
+                                                                                                                     same-thread
+   V.    Line fill buffers and how to use them                                                                       cross-thread
+                                                                           Frequency
+
+
+
+
+                                                                                        6000
+    To perform the attack described in the previous section,
+we first need to understand the core building blocks for                                4000
+the RIDL variant we focused on in this paper: the Line
+                                                                                        2000
+Fill Buffers (LFBs). Using reverse engineering and experi-
+mentation, we verify that our primary variant does indeed                                  0
+                                                                                               cross thread   no victim same thread
+leak from the LFBs and examine their interaction with the
+processor pipeline. After that, we discuss how attackers can     Fig. 3: In each pair of bars, one bar shows the LFB hit count,
+control what to leak by synchronizing with the victim.           and the other one the number of attacks. With SMT, we always
+                                                                 leak the secret. Without SMT and no victim code, RIDL only
+    In Intel processors, the LFB performs multiple roles: it     reads zeros, but with victim and attacker in the same hardware
+enables non-blocking caches, buffers non-temporal memory         thread, we still leak the secret in most cases (top/red bar), while
+traffic [28], [29], [30], [31], and performs both load squash-   occasionally finding the value the CPU should have loaded.
+ing [32], [33], [34] and write combining [35], [36], [37]. To
+help the reader understand the remainder of this paper,
+we now briefly discuss each of these functions.                      Our first experiment performs the attack discussed ear-
+                                                                 lier against a victim running in the same or other hardware
+Non-blocking cache. Cache misses have a serious im-              thread and repeatedly storing a secret to a fixed memory
+pact on performance as they block the data cache until           address. We then compare the number of hits in the LFB,
+the data is available. To allow non-blocking reads, the          measured using the lfb_hit performance counter, to the
+LFB implements multiple Miss Status Holding Registers            number of attack iterations. Consider the left-most (SMT)
+(MSHRs) to track the physical addresses of outstanding           plot of Figure 3 which shows close correspondence between
+requests until the data is available [38], [39]. For example,    the number of LFB hits and the number of attempts for
+the Haswell microarchitecture maintains 10 L1 MSHRs              leaking (and correctly obtain the secret). This strongly
+in its LFB to service outstanding L1 cache misses [40],          suggests that the source of these leaks is the LFB.
+                                                A                   data in the cache. More importantly, we observe the signal
+                      102                       noise               regardless of the memory type when flushing. Since both
+                                                                    flushing and the WT, WC and UC memory types enforce
+          Frequency   101                                           direct invalidation of writes, they must go through the
+                                                                    LFB. This third experiment again indicates that the source
+                      100
+                                                                    of our leak must be the LFB.
+                      10 1
+                                                                     Conclusion: our primary RIDL variant leaks from the
+                                                                     Line Fill Buffers (LFBs).
+                              rea B)
+                             rea T)
+
+                              rea C)
+                             flu C)
+                             flu B)
+                             flu T)
+
+                              flu C)
+                                         )
+                                     (UC
+                                      W
+
+
+
+
+                                    (W
+                                     W
+
+
+
+
+                                    (W
+                                     W
+
+                                      U
+
+
+
+
+                                    (W
+                                  d(
+                                  d(
+                                  d(
+
+
+                                  d(
+
+
+
+
+                                 sh
+                                 sh
+                                 sh
+
+
+                                 sh
+                         rea
+
+
+
+
+                                                                        To launch a RIDL attack, we still need to understand
+Fig. 4: Leaking the secret A which is read by the victim for        the interaction between loads, stores, the L1d cache and
+write-back (WB), write-through (WT), write-combine (WC)             the LFB, such that we can massage the data from the
+and uncacheable (UC) memory, with and without a cache flush.        victim into the LFB. Recall that in our read experiment
+                                                                    (Figure 4), we did not observe a signal if we do not flush
+                                                                    the address, even with multiple consecutive reads like we
+                                                                    did with writes (Figure 5). As the data is read constantly,
+    In our second experiment, a victim thread initially             all loads simply hit in the L1d cache, preventing any
+writes a known value A to a fixed memory address, and               interaction of future loads with the LFB. In contrast, when
+then reads it back in a loop where each read is followed            we do flush, the future loads miss and allocate an entry
+by an mfence instruction (serializing all loads and stores          in the LFB to await the data. In case of WC and UC
+issued prior to the mfence). We mark this address as WB,            memory, the processor avoids the L1d cache and enforces
+WT, WC and UC. Optionally, we also flush the address                the loads to always go through the LFB. Our second
+using clflush (which flushes it from the cache). Figure 4           experiment (Figure 5) shows a signal for all memory types
+shows how often a RIDL attacker reads the secret value              and especially those that bypass the L1d cache, suggesting
+correctly. Note that we do not observe the signal for WB            that memory writes go via the LFB.
+and WT memory if we do not flush the entry from the
+cache, but when we do, we observe the signal regardless              Conclusion: reads that are not served from L1d pull
+of the memory type. Both observations indicate that we               data through the LFB, while writes push data through
+are not leaking from the cache. Also, since we leak from a           the LFB to either L1d or memory.
+load, this cannot be the effect of store-to-load forwarding
+either. Furthermore, since we observe the signal from WC
+and UC memory, which have to go through the LFB, the                B. Synchronization
+source of our leak must again be the LFB.
+                                                                       To leak information, the attacker must make sure that
+                                                A
+                                                                    the right data is visible in the LFB at the right time, by
+                      103                       B                   synchronizing with the victim. We show that there are
+                                                C                   three ways to do so: serialization, contention and eviction.
+                      102                       D
+          Frequency
+
+
+
+
+                      101                       noise
+                                                                    Serialization. Intel CPUs implement a number of barriers
+                      100                                           to perform different types of serialization [45], [46], [47],
+                                                                    [48]. lfence guarantees that all loads issued before the
+                      10 1                                          lfence become globally visible, sfence guarantees the
+                      10 2                                          same for all store instructions, and mfence guarantees that
+                                                                    both load and stores before the mfence become globally
+                                   )
+                                     wr WT)
+                                     wr C)
+                                     flu UC)
+                                     flu B)
+                                     flu T)
+                                      flu C)
+                                                  )
+                                 B
+
+
+
+
+                                              (UC
+                                             (W
+                              (W
+
+
+
+
+                                             (W
+                                             (W
+
+
+
+
+                                             (W
+                                              (
+                                             (
+
+
+
+
+                                                                    visible. To enforce this behavior, the processor waits for
+                                         ite
+
+
+
+
+                                         sh
+                                   ite
+
+
+
+
+                                         sh
+                             ite
+
+
+
+
+                                         sh
+                                        ite
+
+
+
+
+                                         sh
+                               wr
+                         wr
+
+
+
+
+                                                                    these loads and stores to retire by draining the load and/or
+Fig. 5: Leaking the secrets A, B, C and D, written by the victim,   store buffers, as well as the corresponding entries in the
+for write-back (WB), write-through (WT), write-combine (WC)         LFB. The mfence instruction therefore forms a point of
+and uncacheable (UC) memory, with and without a cache flush.        synchronization that allows us to observe the last few loads
+                                                                    and stores before the buffers are completely drained.
+   To gather further evidence that we are leaking from the          Contention. Another way of synchronizing victim and
+LFB, we perform a third experiment where we run a victim            attacker is to create contention within the LFB, ultimately
+thread which, in a loop, writes four different values to four       forcing entries to be evicted. Doing so allows us to obtain
+sequential cache lines, followed by an mfence. Optionally,          some control over the entries that we leak, and should
+the victim thread again flushes the cache lines. We again           not depend on SMT. To verify this, we perform the RIDL
+rule out any leaks via store-to-load forwarding, by turning         attack without SMT by writing values in our own thread
+on Speculative Store Bypass Disable (SSBD [44]) for both            and observing the values that we leak from the same
+attacker and victim. Figure 5 shows the RIDL results. For           thread. Figure 3 shows that if we do not write the values
+WB without flushing, there is a signal only for the last            (“no victim”), we leak only zeros, but with victim and
+cache line, which suggests that the CPU performs write              attacker running in the same hardware thread (e.g., in a
+combining in a single entry of the LFB before storing the           sandbox), we leak the secret value in almost all cases.
+                         100        1:4 ratio           2:1 ratio         JavaScript in the browser, where the attacker has limited
+                                                                    A     capabilities compared to a native environment.
+                                                                    B
+                          80
+                                                                              We stress that the only requirement is the presence of
+           Percent (%)    60                                              in-flight secret data managed by the processor. In a non-
+                                                                          SMT single-core attack scenario, this is data recently read-
+                          40
+                                                                          /written by the victim before a mode switching instruction
+                          20                                              (iret, vmenter, etc.). In an SMT attack scenario, this
+                                                                          is data concurrently read/written by another hardware
+                           0                                              thread sharing the same CPU core. Once we have spec-
+                               0       50       100 0      50       100
+                                     Time                Time             ulatively leaked a value, we use the techniques discussed
+                                                                          earlier (based on Flush + Reload, or Evict + Reload
+Fig. 6: Leaking the secrets A and B written by the victim to a            when clflush is not available) to expose the desired
+series of cache lines to trigger continuous eviction. On the left,
+the victim writes A then B using a 1:4 ratio. On the right, the
+                                                                          data. The key difference with prior Meltdown/L1TF-style
+victim writes A then B using a 2:1 ratio.                                 attacks that cross privilege boundaries and address spaces
+                                                                          is that the target address used by the attacker can be per-
+                                                                          fectly valid. In other words, the attack does not necessarily
+                                                                          require a TSX transaction or an invalid page fault, but
+Eviction. Finally, we can control the values that we leak                 can also be applied to a correct, branchless execution with
+from the victim by evicting cache entries from the cache set              demand paging (i.e., a valid page fault) as we showed in
+in which we are interested. To show that we can use this                  Section V. This bypasses side-channel mitigations deployed
+for synchronization, we conducted an experiment where                     on all the major operating systems and extends the threat
+the victim writes a value to the same cache line within                   surface of prior cross-address space speculative execution
+a number of pages. After a while, these writes end up                     attacks to managed sandboxes (e.g., JavaScript). In the
+evicting the previous cache lines from the L1d cache. As                  next sections, we explore how RIDL can be used to leak
+these cache lines are dirty, the processor has to write                   sensitive information across different security boundaries.
+them back through the memory hierarchy and will do this
+through the LFB. We extend the victim thread to alternate                 Covert channel. We performed an extensive evaluation
+between two different values to write after finishing every               of RIDL over a number of microarchitectures, showing that
+loop and also vary the amount of pages to write during                    it affects all recent Intel CPUs. To verify that RIDL works
+the loop. For the first test, we write the first value 1024               across all privilege boundaries, we implemented a proof-of-
+times and the second value 256 times (ratio 1:4) and for                  concept covert channel, sending data across address space
+the second test, we write the first value 512 times and the               and privilege boundaries.
+second 1024 times (1:2 ratio). Figure 6 shows the results                     In Table I, we present the bandwidth of the covert
+of this experiment, where we observe the first value 80%                  channel. Note that our implementation is not yet opti-
+of the times and the second value 20% of the times in the                 mized for all architectures. For convenience, we utilize
+case of ratio 1:4 and the first value 33.3% of the times and              Intel TSX on the architectures where available, as this
+the second value 66.6% of the times in the case of ratio 2:1.             gives us the most reliable covert channel. Using TSX, we
+Hence, we conclude that we can control the (dirty) cache                  achieve a bandwidth of 30-115 kB/s, where the limiting
+entry to leak through eviction.                                           factor is Flush + Reload. Where TSX is not available,
+                                                                          we present numbers from an unoptimized proof-of-concept
+ Conclusion: we can use serialization, contention and                     implementation which uses either demand paging, or ex-
+ eviction to synchronize attacker and victim.                             ception suppression using speculative execution.
+                                                                          Challenges. In the previous sections, we discussed how
+                  VI.              Exploitation with RIDL                 the building blocks of RIDL are used to leak in-flight data
+                                                                          and that we can use RIDL to leak information across se-
+    The techniques described in the previous section allow                curity domains. Applying these techniques to exploit real-
+us to leak in-flight CPU data in a controlled fashion. Since              world systems—leaking confidential data—presents some
+the underlying buffers are independent of address spaces                  additional challenges that we need to overcome:
+and privilege levels, we can mount attacks across these
+security boundaries.                                                      1) Getting data in-flight. We need to find ways to get
+                                                                          restricted data that we want to leak into the LFB. There
+    We have verified that we can leak information across
+                                                                          are some obvious mechanisms for an unprivileged user to
+arbitrary address spaces and privilege boundaries, even on
+                                                                          get privileged data in-flight: interaction with the kernel
+recent Intel systems with the latest microcode updates and
+                                                                          (i.e., syscalls), and interaction with a privileged process
+latest Linux kernel with all the Spectre, Meltdown, L1TF
+                                                                          (i.e., invoking a setuid binary). There are also many other
+default mitigations up (KPTI, PTE inversion, etc.). In
+                                                                          possibilities, such as manipulating the page cache.
+particular, the exploits we discuss below exemplify leaks
+in all the relevant cases of interest: process-to-process,                2) Targeting. Due to the high amount of LFB activity,
+kernel-to-userspace, guest-to-guest, and SGX-enclave-to-                  getting the desired data out of the LFB poses a challenge.
+userspace leaks. Not to mention that such attacks can                     We describe two mechanisms for targeting the data we
+be built even from a sandboxed environment such as                        want to leak: synchronizing the victim, and aligning the
+        TABLE I: Our results for 15 different microarchitectures and the measured bandwidth across security domains.
+
+                                                                        Misaligned
+                                                          Page Fault                           TSX         SGX               Bandwidth(B/s)
+                CPU                    Year   Microcode                   Read
+                                                          ST    XT       ST       XT      ST      XT   ST    XT       XPC      SP‡        XVM    SGX
+ Intel Xeon Silver 4110 (Skylake SP)   2017   0x200004d   R/W   R/W     R/W       R/W      X      X                    45k      25k       3k
+ Intel Core i9-9900K (Coffee Lake R)   2018      0x9a      7     7      R/W       R/W      X      X    X     X         71k      48k       10k     8k
+ Intel Core i7-8700K (Coffee Lake)     2017      0x96     R/W   R/W     R/W       R/W      X      X    X     X         54k      49k       46k    65k
+ Intel Core i7-7800X (Skylake X)       2017   0x200004d   R/W   R/W     R/W       R/W      X      X                    37k      36k       31k
+ Intel Core i7-7700K (Kaby Lake)       2017      0x8e     R/W   R/W     R/W       R/W      X      X    X     X         65k      46k       63k    114k
+ Intel Core i7-6700K (Skylake)         2015      0xc6     R/W   R/W     R/W       R/W      X      X    X     X         68k      20k       76k    83k
+ Intel Core i7-5775C (Broadwell)       2015      0x1e     R/W   R/W     R/W       R/W      X      X                    21k      16k       27k
+ Intel Core i7-4790 (Haswell)          2014      0x25     R/W   R/W     R/W       R/W                                  100       50       110
+ Intel Core i7-3770K (Ivy Bridge)      2012      0x20     R/W   R/W     R/W       R/W                                   92       41        89
+ Intel Core i7-2600 (Sandy Bridge)     2011      0x2e     R/W   R/W     R/W       R/W                                  107       73       106
+ Intel Core i3-550 (Westmere)          2010      0x07     R/W   R/W     R/W       R/W                                   1k      245       1k
+ Intel Core i7-920 (Nehalem)           2008      0x12     R/W   R/W     R/W       R/W                                   79       32        70
+ AMD Ryzen 5 2500U (Raven Ridge)       2018   0x810100b    7     7       7         7
+ AMD Ryzen 7 2600X (Pinnacle Ridge)    2018   0x800820b    7     7       7         7
+ AMD Ryzen 7 1600X (Summit Ridge)      2017   0x8001137    7     7       7         7
+
+  ST = Same-Thread, XT = Cross-Thread, SP‡ = Supervisor post-KPTI, XPC = Cross-process, XVM = Cross Virtual Machines
+
+
+leaked data by repeating the attack multiple times while                      1 Load       movq (%1), %rax       1 Load       movq (%1), %rax
+filtering out the noise.                                                       0f de bc 9a 78 56 34 12            ff ff 80 7f 3a 74 01 3c
+
+Attack variants. Table I presents results for many recent                     2 Mask andq $0xffffff, %rax        2 Mask andq $0xffffff, %rax
+Intel CPUs. The ‘page fault’ column refers to standard                         00 00 00 00 00 56 34 12            00 00 00 00 00 74 01 3c
+attacks using page fault exceptions, via invalid pointers
+                                                                              3 Match subq $0x3412, %rax         3 Match subq $0x3412, %rax
+or demand paging. We found that we could also perform
+attacks using addresses which span a cache line, which can                     00 00 00 00 00 56 00 00            00 00 00 00 00 74 cd 2a
+
+leak data from load ports (rather than line fill buffers).                    4 Rotate      rorq $16, %rax       4 Rotate       rorq $16, %rax
+Finally, the ‘SGX’ column confirms that, on all processors
+                                                                               00 00 00 00 00 00 00 56            cd 2a 00 00 00 00 00 74
+where SGX is supported, we were able to use one of the
+previous primitives to leak data from SGX enclaves.                           5 Leak (in bound)                  5 Leak (out of bounds)
+
+   In the following sections, we demonstrate a number of               Fig. 7: Using mask, subtract, and rotate we can selectively
+exploits that use RIDL. We evaluated them all on a Intel               filter data in speculative execution to match prior observations,
+Core i7-7800X running Ubuntu 18.04 LTS.                                eliminating a large amount of noise.
+
+A. Cross-process attacks
+    In a typical real-world setting, synchronizing at the
+exact point when sensitive data is in-flight becomes non-              cannot modify the victim to introduce a synchronization
+trivial, as we have limited control over the victim process.           point, we repeatedly run the program and try to leak the
+Instead, by repeatedly leaking the same information and                LFB while the program reads the /etc/shadow file. By
+aligning the leaked bytes, we can retrieve the secret with-            applying our previously discussed technique, with the ad-
+out requiring a hard synchronization primitive. For this               ditional heuristic that the leaked byte must be a printable
+purpose, we show a noise-resilient mask-sub-rotate attack              ASCII character, we are able to leak the contents of the
+technique that leaks 8 bytes from a given index at a time.             file even with the induced noise from creating processes.
+
+    As shows in Figure 7, 1 suppose we already know part
+of the bytes we want to leak (either by leaking them first                  One observation is that the first line of the
+or knowing them through some other means). 2 In the                    /etc/shadow file contains the entry for the root user.
+speculative path we can mask the bytes that we do not                  Therefore we can apply our alignment technique by fixing
+know yet. 3 By subtracting the known value, 4 and                      the first five characters to the known string root: to
+then rotating by 16 bytes, values that are not consistent              filter data from /etc/shadow. This approach is especially
+with previous observations will be out of bounds in our                powerful as it does not require any additional information
+Flush + Reload buffer, meaning we do not leak them.                    about the memory layout of the system. The attacker
+This technique greatly improves the observed signal.                   simply passively listens to all LFB activity, and matches
+                                                                       the data with previous observations. As seen in Figure 8,
+     We use this technique to develop an exploit on Linux              we recover 26 characters (leaking 21 unknown bytes) from
+that is able to leak the contents of the /etc/shadow file.             the shadow file after 24 hours. The hash entry of the root
+Our approach involves repeatedly invoking the privileged               user consists of 34 characters, which leaves 8 characters
+passwd program from an unprivileged user. As a result                  (or several hours) left to leak. As this was only our initial
+the privileged process opens and reads the /etc/shadow                 attempt to utilize RIDL for real-world attacks, we already
+file, that ordinary users cannot access otherwise. Since we            know we can improve the speed significantly.
+                          25                                       kernel pointers and other data stored on the stack close to
+                          23                                       the end of a system call, by executing a syscall and then
+                          21                                       performing our attack immediately after the kernel returns
+                          19
+           Bytes leaked   17                                       control to userspace. Since the kernel writes also use the
+                          15                                       LFBs, we also implemented proof-of-concept exploits that
+                          13                passwd                 leak kernel memory writes occurring in the middle of
+                          11
+                                                                   normal execution (for example, in a /proc handler) in
+                           9                  SSH
+                           7                                       a few milliseconds. We observe the values of these writes
+                           5                                       after the kernel has already returned from the system call,
+                               0 2 4 6 8 10 12 14 16 18 20 22 24
+                                         Elapsed Time (h)          as the cache lines are written back to memory via the LFB.
+Fig. 8: Characters leaked from the /etc/shadow file using the
+                                                                   D. Leaking arbitrary kernel memory
+passwd and SSH attack over a period of 24 hours.
+                                                                       RIDL can leak secrets accessed by the victim via both
+                                                                   regular and speculative memory accesses. We demonstrate
+                                                                   this property by implementing a proof-of-concept exploit
+B. Cross-VM attacks                                                that can leak arbitrary kernel memory. In absence of
+   When two different virtual machines are executing               software bugs, unsanitized user-supplied pointers are never
+simultaneously on the same physical core, a user process           accessed by the kernel. However, speculative memory ac-
+running inside one VM can observe in-flight data from              cesses are still possible. For example, we found that the
+the other VM. We verified that RIDL works on KVM [49]              function copy_from_user() in the Linux kernel (version
+and even on Microsoft Hyper-V (on both Windows 10 and              4.18) allows speculative memory accesses to user-supplied
+Windows Server 2016) with all side-channel mitigations             pointers. It is important to note that this attack is only
+enabled (HyperClear [50]). KVM has deployed defenses               possible if Supervisor Mode Access Prevention (SMAP) is
+against L1TF which flush the L1D cache on vmenter. By              not enabled, otherwise all accesses to user memory will
+default—for performance reasons—the L1D is not flushed             be surrounded with serializing instructions (clac/stac),
+on specific (manually) audited code paths. This defense            effectively stopping speculation. Our exploit assumes that
+does not hinder RIDL. In fact, flushing the L1D might              SMAP is disabled, for example due to lack of hardware/-
+actually force sensitive data to be in-flight.                     software support.
+
+     We also implemented a cross-VM attack where a co-                 In our exploit, we use the setrlimit() system call to
+located attacker leaks the /etc/shadow file from the victim        reach the copy_from_user() function. We start by calling
+VM by repeatedly trying to authenticate through SSH,               setrlimit() multiple times with a user-land pointer to
+confirming that virtual machine isolation does not mitigate        train the directional branch predictor. After the training,
+this class of vulnerabilities. The attacker repeatedly opens       we call setrlimit() with the pointer to the kernel data
+a connection to the victim, trying to authenticate using in-       we want to leak. The speculative memory access reads the
+valid credentials. Similarly to the previous passwd attack,        data from memory, notably via the LFB, allowing us to
+this strategy causes the victim to read the /etc/shadow            leak it in our program after returning from the system
+file, allowing us to leak the contents. For our proof-of-          call. To measure the performance of our exploit, we tried
+concept exploit, we assume we have two co-located VMs              leaking the data from a kernel memory page (4,096 bytes)
+running on co-located SMTs. We are able to retrieve 16             containing ASCII text. On average, leaking the entire page
+characters from the passwd file over a period of 24 hours,         took us around 712 seconds, i.e., approximately 6 B/s.
+This is slightly slower than the previous passwd attack,
+since the execution path when SSH reads the shadow file            E. Page table disclosure
+is significantly longer than for the passwd program.                   We implemented proof-of-concept exploits to leak page
+                                                                   table entries, since the MMU uses the LFBs to read these
+C. Kernel attacks                                                  entries from memory at every page table walk. This dis-
+                                                                   closes the physical addresses of pages in our own process,
+    To verify that the privilege level does not affect our         which is important information to mount other attacks
+attack, we implement a user program that opens the                 (such as Rowhammer attacks [51], [52], [53], [54], [55], [56],
+/proc/self/maps file (or any other /proc file) and reads 0         [57], [58], [59]). This also allows us to observe page table
+bytes from that file. The read system call causes the kernel       walks and the page table entries used by a process running
+to generate the string containing the current mappings             on a sibling hardware thread. Furthermore, by performing
+of the process, but copies 0 bytes to the address space            sliding similar to the AnC attack [60], this primitive allows
+of the calling program. Using the previously mentioned             us to break ASLR in a managed sandbox.
+attacker program running on a sibling hardware thread,
+we are able to leak the first 64 bytes of the victim process       F. SGX attacks
+memory mappings without these ever having been copied
+to user space. Our proof-of-concept exploit is able to do              We also verified that SGX enclaves are vulnerable to
+this reliably in a matter of milliseconds.                         our cross-process attacks when SMT is enabled, allowing
+                                                                   an attacker on the same physical core to leak SGX-initiated
+    The kernel also provides us with a convenient target           reads and writes to memory. We built SGX enclaves in pre-
+for attacks which do not require SMT. We can easily leak           release mode (with debugging disabled), and successfully
+reproduced the cross-process experiments. Our proof-of-         measure cache evictions for our Evict + Reload channel.
+concept exploit trivially leaks reads and writes from a         While built-in high-resolution timers have been disabled
+victim enclave running on a sibling hardware thread.            as part of browser mitigations against side-channel at-
+                                                                tacks [64], [63], prior work has demonstrated a variety
+    Our exploit can also leak the values of registers used by   of techniques to craft new high-resolution timers [66],
+the enclave, since microcode reads and writes the contents      [56], [60], such as SharedArrayBuffer [60] and GPU-based
+of enclave registers to memory when the enclave is inter-       counters [56]. The SharedArrayBuffer feature was recently
+rupted. By using mprotect to cause faults when accessing        re-enabled in Google Chrome, after the introduction of Site
+enclave pages, we repeatedly interrupt the enclave (to          Isolation [67], [68]. Mozilla Firefox is currently working on
+synchronize), allowing us to leak the contents of enclave       a similar Process Isolation strategy [69].
+registers. Unlike the Foreshadow attack [3], we are able
+to perform these attacks solely from user space, with no            Despite these challenges, we successfully implemented
+need to manipulate privileged state such as page tables.        a proof-of-concept exploit on top of Firefox’ SpiderMonkey
+This means that SGX enclave secrets should be considered        JavaScript engine to reliably leak data from a victim
+compromised on any machine where SMT is enabled, even           process running on the same system. For simplicity, our
+if an attacker does not have control over the kernel or         exploit uses an old-style built-in high-resolution timer in
+hypervisor. When an attacker is able to modify the kernel,      SpiderMonkey to measure cache evictions. When targeting
+this attack can be further improved with SGX-Step [61],         a victim process repeatedly writing a string to memory, our
+using timer interrupts to single-step through enclave code      exploit running in the JavaScript sandbox on a different
+and provide a fine-grained synchronization primitive.           hardware thread is capable of leaking the victim string at
+                                                                a rate of ~1 B/s. We also implemented a high-resolution
+                                                                timer in Chrome using WebAssembly threads which pro-
+G. JavaScript attacks                                           vided sufficient accuracy for our Evict + Reload chan-
+    To further demonstrate the implications of RIDL, we         nel. At the time of writing, any site can opt into this
+show that RIDL can be exploited even within restricted          functionality using the ‘origin trials’ system. Although we
+sandboxed environments such as JavaScript. In recent            do not currently have a reliable RIDL exploit running
+years, browser vendors have been proactively working on         inside unmodified Chrome, we believe that our results
+mitigations to protect against side-channel attacks [62],       already cast doubt on the effectiveness of site isolation as
+[63], [64], [65]—speculative execution side channels, in        a mitigation against side-channel attacks.
+particular. For instance, Chrome fast-forwarded the de-
+ployment of process-per-origin [63] as a mitigation against            VII.    Speculative execution attacks
+Spectre attacks. However, these mitigation efforts assume           Since Horn [79] initially reported this new class of spec-
+that data cannot leak across privilege boundaries, and fail     ulative execution side-channel attacks, researchers started
+to prevent in-flight data from being leaked with RIDL.          digging into modern processor microarchitectures to spot
+    Building a RIDL attack from the browser requires a          the next generation of vulnerabilities. The result is a
+high level of control over the instructions executed by the     plethora of new attacks and attack vectors [1], [2], [3], [75],
+JavaScript engine. Conveniently, WebAssembly allows us          [5], [70], [4], [71].
+to generate code which meets these requirements and is              The taxonomy of these attacks is confusing (at best)
+available as a standard feature in modern browsers. We          since attacks and attack vectors oftentimes have been
+found that we can use WebAssembly in both Firefox and           reported as equivalent and frequently interchanged. In this
+Chrome to generate machine code which we can use to             section, we try to shed some light on the topic describing
+perform RIDL-based attacks. Furthermore, all the major          similarities and differences among the different classes of
+browsers try to reduce the memory footprint of the We-          attacks and categorizing them based on their nature, capa-
+bAssembly heap by relying on demand paging [60], which          bilities, and constraints. We summarize our categorization
+we can use to perform an attack along the lines of the one      in Table II. We divide the currently existing attacks based
+previously presented in Listing 1. That is, we can rely on      on the nature of their speculation: control speculation vs.
+the valid page fault generated by our memory access to          data speculation. We further introduce a subcategorization
+trigger an exception and spill the in-flight data.              of data speculation attacks, which we define as exception
+    Generating the correct machine code and triggering          deferral attacks (e.g., RDCL and L1TF).
+the page fault are relatively straightforward. However,
+constructing a reliable feedback channel for speculative        A. Control Speculation
+attacks within the browser presents some challenges. The           Control speculation can be triggered in multiple ways.
+absence of the clflush instruction forced our implemen-         In Section II, we already described Out-of-Order execution
+tation to rely on an Evict + Reload channel to leak             and Transactional Synchronization eXtensions explaining
+the in-flight data. Since the process of evicting entries       how these trigger speculative execution. Here we focus on
+from the L1D cache makes extensive use of the LFBs—             the three main forms of control instructions that can be
+due to TLB misses as well as filling cache lines—this adds      speculated upon: 1 direct branches, 2 indirect branches
+a significant source of noise. We also need to ensure that      and calls, and 3 return instruction.
+the TLB entries for our reload buffer are still present after
+the eviction process, adding another source of noise to our     Direct branches: Direct (or conditional) branches are
+attack. Finally, we need a reliable high-resolution timer to    optimized in hardware by the Branch Prediction Unit
+TABLE II: List of currently disclosed attacks categorized by nature, capabilities and constraints. A checkmark (X) under
+capabilities reports an attack demonstrated in the literature. A checkmark under the constraints represents a requirement
+to perform the attack. We report supervisor in both Intra/Cross- address space scenarios both pre- and post- KPTI [9].
+
+                                                                                     Capabilities                                Constraints
+                                                    Exception
+            Attacks            Leak cause                             Intra-address space      Cross-address space         Victim      Valid address
+                                                     deferral
+                                                                                                                         cooperation    translation
+                                                                      SB    SP†    SGX         XPC    SP‡    XVM
+     Control Speculation
+     BCB{S} [2], [5]           Direct branch                          X                                                      X               X
+     BTI [2], [70]            Indirect branch                         X              X                                       X               X
+     RSB [4], [71]             Return stack                           X              X                                       X               X
+     Data Speculation
+                                 Memory
+     SSB [72]                                                         X     X                                                X               X
+                              Disambiguation
+     RDCL [1]
+                                   L1D                   X            X     X                                                                X
+     RSRR [73]
+     LazyFP [74]                  FPU                    X                                      X                X
+     L1TF [75]                     L1D                   X            X     X        X                 X         X                           X
+                            In-flight buffers
+     RIDL                                                             X     X        X          X      X         X
+                           (LFB, Load Ports)
+
+      SB = Sandbox, SP† = Supervisor pre-KPTI, SP‡ = Supervisor post-KPTI, XPC = Cross-process, XVM = Cross Virtual
+      Machines
+
+TABLE III: List of existing mitigations against currently disclosed speculative execution attacks grouped based on the nature of
+the defense.
+
+                                                Inhibit trigger                                              Hide Secret
+                                                        7]
+
+
+
+
+                                                                                                                  0]
+                                                       4]
+
+
+
+
+                                                                                                          [6 ss
+                                                      3]
+
+
+
+
+                                                     [7
+
+
+
+
+                                                                                                                [5
+                                                   [7
+                                                   6]
+
+                                          [7 B
+
+
+
+
+                                                                                                          [7 x
+
+
+
+                                                                                                       n ce
+                                                  [7
+
+
+                                                    ]
+
+
+
+
+                                                                                                              8]
+                                                 [6
+
+
+
+
+                                                                                                             3]
+
+
+
+
+                                                                                                             8]
+                                                                                                     ng de
+                                                [7
+
+
+
+
+                                                 g
+                                      P BP
+
+
+
+
+            Attacks
+
+
+
+
+                                                                                                            ar
+                                               U
+
+
+
+
+                                                                                                    io ro
+
+
+
+
+                                                                                                           [7
+                                             lin
+
+
+
+
+                                                                                                            ]
+                                               x
+                                              6]
+
+
+
+
+                                                                                                          [7
+                                             4]
+
+
+
+
+                                              e
+
+
+
+
+                                                                                                  ki In
+                                          FP
+
+
+
+
+                                                                                                         le
+                                            E
+
+
+
+
+                                           Fi
+
+
+
+
+                                                                                                        9]
+
+
+
+
+                                                                                                 at P
+                                         lin
+                                   IB , I
+
+
+
+                                          [4
+
+
+
+
+                                                                                                        n
+                                           l
+
+
+
+
+                                                                                                      C
+                                         C
+
+
+
+
+                                                                                                     ng
+                                       Fi
+
+
+
+
+                                                                                               ol i-
+                                                                                                    I[
+
+
+
+
+                                                                                                     io
+                                                                                               as y
+                                ST BS
+
+
+
+
+                                      R
+
+
+
+
+                                                                                                   er
+                                    EN
+
+
+
+
+                                     po
+
+
+
+
+                                                                                             Is ult
+                                      D
+
+
+
+
+                                       r
+
+
+
+
+                                                                                             In E
+                                                                                             M ra
+
+
+
+
+                                                                                                  hi
+                                                                                             Fl D
+
+
+
+
+                                                                                                  rs
+                                                                                         PT
+                                    ge
+                                   SR
+
+
+
+
+                                   SB
+
+
+
+
+                                                                                                yp
+                                                                                               PT
+                                    B
+
+
+
+
+                                                                                                 r
+                                   et
+
+
+
+
+                                                                                               L1
+                                  IR
+
+
+
+
+                                                                                               us
+
+
+
+
+                                                                                               ve
+                                                                                               M
+                              LF
+
+
+
+
+                                 Ea
+
+
+
+
+                                                                                               A
+                                 SS
+
+
+
+
+                                                                                         K
+
+
+
+
+                                                                                              H
+                                 R
+                                 R
+
+                                 R
+
+
+
+
+        Control Speculation
+        BCB{S} [2], [5]        G                                                                 G          SB
+        BTI [2], [70]                 G                      G    G                                         SB
+        RSB [4], [71]                                                                                       SB
+        Data Speculation
+        SSB [72]               G                G                                                           SB
+        RDCL [1]                                                                         SP†
+        RSRR [73]                                    G                                   SP†
+        LazyFP [74]                                                     G
+                                                                                                                              SB,
+        L1TF [75]                                                                                                    G                 XVM
+                                                                                                                              SGX
+        RIDL
+
+          G = Generic, SB = Sandbox, SP† = Supervisor pre-KPTI, XPC = Cross-process, XVM = Cross Virtual Machines
+
+
+(BPU). This unit keeps track of the previous outcomes of                          bounds check bypass on stores (BCBS) [5], which shows
+a conditional branch in order to predict which code path                          the issue is not limited to speculative loads.
+will be taken, and the out-of-order execution engine then
+continues execution along the predicted path. Mistraining                         Indirect branches and calls: These branches are also
+the BPU allows attacks known as Bounds Check Bypass                               targets of speculative execution optimizations. The Branch
+(BCB) [2], [5], such as the one in Listing 2.                                     Target Buffer (BTB) is a unit embedded in modern CPUs
+                                                                                  that stores a mapping between the source of a branch
+ 1    if (x < arr_size)                                                           or call instruction and its likely destination. An attacker
+ 2        y = probeTable[arr[x] * 4096];                                          running on the same physical core of the victim can
+                                                                                  poison the BTB to perform attacks known as Branch
+        Listing 2: An example of Bounds Check Bypass.                             Target Injection (BTI). The attacker pollutes the buffer
+                                                                                  by injecting arbitrary entries in the table to divert the
+   An attacker who controls the variable x can mistrain                           victim’s indirect branches to the target of interest—within
+the conditional branch to always take the if code path.                           the victim address space. No checks are performed on
+When an out-of-bounds x is later passed to his code, the                          the pid, hence the possibility of cross-process mistraining.
+BPU will speculate on the code path to take, resulting in                         This makes it possible to build speculative code-reuse (e.g.,
+a speculative OoB access which can be leaked through a                            ROP) attacks to leak data. Branch target injection has
+cache-based covert channel. A variant of this attack targets                      been demonstrated effective to escape sandboxed environ-
+ments (e.g., JavaScript sandbox) [2], to build cross-process     speculation. However, as explained in Section II, specu-
+attacks [2] and to leak data from SGX enclaves [70].             lation represents a misleading terminology of the actual
+                                                                 issue under scrutiny. The CPU does not perform any
+Return speculation: The use of the BTB is inefficient for        type of speculation on the validity of the operation. It
+the prediction of return instructions, as functions may have     simply executes instructions speculatively out-of-order and
+many different call sites. Therefore, modern processors          eventually retires them in-order. The flaw of this design is
+employ a Return Stack Buffer (RSB), a hardware stack             that the Retirement Unit is officially in charge of handling
+buffer to which the processor pushes the return address          CPU exceptions. Thus, an attacker can perform loads that
+whenever it executes a call instruction. Whenever the            trigger exceptions (e.g., Page Faults) during the specula-
+processor stumbles upon a return instruction, it pops the        tive execution window, but such loads will not fault until
+address from the top of the RSB to predict the return            the Retirement Unit performs the compulsory checks.
+point of the function, and it executes the instructions along
+that path speculatively. The RSB misspeculates when the              Multiple attacks have exploited CPUs’ exception de-
+return address value in the RSB does not match the one           ferral in order to circumvent different security checks.
+on the software stack. Unfortunately, the RSB consists of        RDCL [1] (known as Meltdown) and RSRR [73] exploited
+a limited number of entries and employs a round robin            the deferral of a page fault (#PF) exception caused by
+replacement policy. As a result, an attacker can overflow        the presence of the supervisor bit in order to read privi-
+the RSB to overwrite the “alleged” return address of a           leged kernel memory and Model Specific Registers (MSRs).
+function and speculatively execute the code at this address.     LazyFP [74] took advantage of the deferral of the Device
+Researchers have reported RSB attacks against sandboxes          not available (#NM) exception to leak Floating Point Units
+and enclaves [4], [71].                                          (FPUs) register state and break cryptographic algorithms.
+                                                                 Foreshadow [75] disclosed how the deferral of a Terminal
+Constraints: Control speculation attacks, while powerful,        Fault (#TF) generated by a failed check on the present or
+are only effective in intra-address space attacks (e.g., sand-   reserved bits of a PTE allows leaking arbitrary contents
+boxes). Furthermore, their exploitation requires (some)          from the L1 cache. Given that Foreshadow operates on
+cooperation from the victim’s code. In situations where          physical memory addresses, it can leak information across
+the attacker can generate code inside the victim (e.g.,          privilege and address space boundaries breaking kernel,
+JIT compilation inside a browser, eBPF in the Linux              enclaves, and VM isolation. Crafting Foreshadow attacks,
+kernel) it is easy to meet this constraint. In the other         however, requires control over addresses residing in PTEs
+cases (e.g., enclaves or Linux kernel without eBPF), this        as we discuss next.
+constraint is harder to meet. The attacker needs to mount
+confused-deputy attacks that lure the victim component           Constraints: Data speculation allows attackers to operate
+into speculatively executing specific “gadgets”, making          on data they are not supposed to have access to. Further-
+exploitation more difficult. Perhaps more importantly, this      more, when combined with exception deferral, they gain
+class of attacks can be mitigated in software using either       the capability of not relying on victim code to leak data.
+compiler support for emitting safe code or manually stop-        With RDCL, for example, attackers can directly read from
+ping speculation when deemed dangerous.                          kernel memory without relying on “gadgets” in the kernel
+                                                                 code. Most of these attacks, however, are still limited by
+                                                                 the necessity of a valid address translation. That is, a valid
+B. Data Speculation                                              (and known) address to leak the data from. For instance,
+    Data speculation is the second type of speculative exe-      in the case of Foreshadow, the attacker can theoretically
+cution. This type of speculation does not divert the control     read any arbitrary cache line in the L1d cache. However,
+flow of the application, but instead speculates on the value     since L1d cache lines are physically tagged, the attacker
+to be used. As discussed in Section VII-A, manipulating          needs control over virtual-to-physical address mappings
+control flow is not enough to build effective cross-privilege    (PTEs). This constraint is easily met in situations where
+and cross-address space attacks. Attackers can overcome          the attacker controls these mappings, such as inside guest
+these constraints by taking advantage of data speculation.       VMs or SGX enclaves. In the other cases, this constraint
+                                                                 is harder to meet, such as when attacking the kernel or
+    Speculative Store Bypass (SSB) [72] takes advantage of       another user process.
+the address prediction performed by the Memory Disam-
+biguator. This unit is in charge of predicting read-after-       C. Comparing with RIDL
+write hazards. If the prediction fails, the attacker may be
+able to induce computations based on stale data previously           While RIDL still falls under the umbrella of data spec-
+stored at that address providing a speculative gadget to         ulation attacks, it presents a unique feature that makes it
+leak data. However, this attack provides a small window          stand out among the other attacks: the ability to induce
+of exploitation and works only within intra-address space        leaks that are completely agnostic to address translation.
+boundaries, making it hard to exploit in practice.               All the other attacks other than LazyFP [74] (which is
+                                                                 limited to leaking stale floating point registers) require a
+Exception deferral: To bypass this limitation and allow          valid address for performing tag checks before retrieving
+cross-boundary leaks, researchers identified a new class         the data. If this check fails, the speculation aborts. On the
+of data speculation attacks that we refer to as exception        other hand, in the case of RIDL, the attacker can access
+deferral attacks. A similar distinction was previously made      any in-flight data currently streaming through internal
+in the literature [5] under the nomenclature of exception        CPU buffers without performing any check. As a result,
+address space, privilege, and even enclave boundaries do             Finally, to protect against LazyFP, it suffices to enable
+not represent a restriction for RIDL attacks.                     Eager FPU context switching. This restores FPU register
+                                                                  state when performing a context switch, preventing spec-
+               VIII.    Existing defenses                         ulative execution on stale register contents [74].
+    In response to the plethora of attacks described in
+Section VII, hardware and software vendors have been              B. Protect the secret
+struggling to catch up with mitigations that can safeguard
+                                                                      When preventing the CPU from speculating becomes
+vulnerable systems. In this section, we perform an exhaus-
+                                                                  unfeasible, the other solution is to conceal the sensitive
+tive analysis of all the existing state-of-the-art mitigations,
+                                                                  information from the attacker. Defenses falling under this
+pinpointing the current shortcomings of such solutions
+                                                                  category are clearly context sensitive. That is, they highly
+when applied to the RIDL family of attacks.
+                                                                  depend on the environment they get deployed on since
+    These mitigations can operate at three different layers:      different environments secure different secrets. A primary
+ 1 inhibiting the trigger of the speculation, 2 protecting        example is Kernel Page Table Isolation (KPTI) [9]. KPTI
+the secret the attacker is trying to disclose, or 3 disrupt-      was effectively the first mitigation deployed against spec-
+ing the channel of the leakage. We focus on the first two         ulative execution attacks and was introduced to protect
+classes, which are specific to speculative execution attacks;     the Kernel against RDCL (i.e., Meltdown) by separating
+the third typically applies to any timing side-channels           kernel and user address spaces.
+(e.g., disabling high-precision timers in browsers [63]). We
+                                                                      A similar compartmentalization approach was then
+summarize all the currently deployed mitigations and their
+                                                                  deployed in other environments. 1 Array index masking
+effects on currently-known attacks in Table III.
+                                                                  was deployed in the kernel and in sandboxed environ-
+                                                                  ments to protect against intra-address space BCB attacks.
+A. Inhibiting the trigger                                          2 Multi-process isolation, similarly to KPTI, protects
+    To protect against control speculation attacks, vendors       sandboxed environments from cross-domain attacks (e.g.,
+have released mitigations that prevent the hardware from          JavaScript VMs) by generating a different process for every
+executing (speculatively) unsafe code paths. For instance,        origin—hence a different address space.
+Intel released a microcode update with three new ca-
+                                                                      These mitigations were considered effective until the
+pabilities: IRBS, STIBP and IBPB to prevent indirect
+                                                                  disclosure of the Foreshadow attack. Foreshadow relaxed
+branch poisoning instructions and to protect against BTI
+                                                                  the requirement of victim cooperation for cross-address
+attacks [76]. Another suggested mitigation uses the lfence
+                                                                  space attacks by leaking any data present in the L1d
+instruction to restrict control speculation. This can be
+                                                                  cache. Protecting against this new class of attacks requires
+applied as a compiler-based defense, mitigating multiple
+                                                                  stronger solutions targeting physical addresses. Two in-
+families of attacks. 1 To protect against BCB attacks, the
+                                                                  stances of such mitigations are PTE inversion and L1d
+compiler inserts an lfence instruction after conditional
+                                                                  flush [78]. PTE inversion protects kernel and enclave mem-
+branches to stop the BPU from speculating on the code
+                                                                  ory from being leaked through the L1d cache by scrambling
+path taken. 2 To protect against BTI attacks, the lfence
+                                                                  the physical address in the PTE when a page is marked
+instruction is introduced as part of the Retpoline [6] mitiga-
+                                                                  as non-present. L1d flush removes any secret information
+tion. Researchers have also suggested extending Retpoline
+                                                                  from the cache during a context switch, making it impos-
+to guard ret instructions and prevent RSB attacks [71].
+                                                                  sible to retrieve any data. The latter is part of a set of
+The Retpoline mitigation converts each indirect jump
+                                                                  mitigations intended for environments such as the cloud,
+into a direct call to a stub function, that returns to the
+                                                                  where an attacker may have control of PTE contents.
+destination of the initial indirect branch. This is achieved
+by altering the stack, replacing the return address of the            Another example of such solutions is HyperClear [50],
+function. Since return instructions also trigger speculation,     deployed by Microsoft to safeguard Hyper-V. The mit-
+an lfence loop is inserted at the expected return site of         igation consists of three units: 1 The Core Scheduler,
+the stub, to inhibit further code execution. Retpoline can        which performs safe scheduling of sibling logical processors
+also perform RSB filling [77]. This is required for Intel         by allocating resources for a single VM on the same
+architectures newer than Haswell where, in case of an             physical processor. 2 Address space isolation per virtual
+empty RSB, the BTB provides the speculation address.              processor, which limits the hypervisor access to memory
+    Software mitigations such as Retpoline do not apply           only belonging to the VMs running on the same phys-
+for data speculation attacks since there is no need to            ical core—preventing cross-VM leaks. 3 Sensitive data
+(speculatively) divert the control flow of the application.       scrubbing, which protects nested hypervisors from leaking
+As such, most defenses against data speculation have been         sensitive data. This is done by zeroing the latter before
+in the form of microcode updates, such as:                        switching VMs and avoiding the performance impact of a
+                                                                  complete L1d flush. Similar solutions have been deployed
+  • SSBD: Speculative Store Bypass Disable adds an MSR            on other hypervisors such as KVM [8].
+    which can be used to prevent loads from executing
+    before addresses of previous stores are known [44].           C. Defenses vs. RIDL
+  • RSRR fix: Intel’s mitigation for Rogue System Regis-
+    ter Reads patches rdmsr to avoid speculative L1 loads             In Section VI, we reported the results of all our proof-
+    of MSR data for unprivileged users [73].                      of-concept exploits on fully patched systems with the
+latest microcode updates. As the positive results demon-          speculation barriers are required to prevent code from
+strate, the currently deployed mitigations fail to protect        speculatively executing across security boundaries before
+against RIDL attacks. As we discussed in Section VIII-A,          the buffers are cleared. The updated microcode also flushes
+mitigations for data speculation attacks usually rely on          these buffers when flushing the L1 cache and when leav-
+microcode patches. Since the existing defenses trying to          ing/exiting SGX. Note that this cannot preclude leakage
+inhibit speculation do not account for the Line Fill Buffer,      of internal CPU data (e.g., from the MMU).
+RIDL is not impacted by any of them.
+                                                                  Moving forward. In this paper, we primarily focused on
+    On the other hand, defenses aiming at protecting the          speculation done on LFB entries. However, we have also
+secret fail at defending from RIDL attacks for a different        shown there are other sources of in-flight data and believe
+reason: they all consider a valid address a strict require-       there are likely more—especially given decades of perfor-
+ment. RIDL demonstrates that not all the sources of data          mance optimizations in the CPU pipeline. Furthermore,
+speculation rely on this assumption. Our results for the          as discussed in this section, because these optimizations
+i9-9900K show the risk of relying on “spot” mitigations           are applied deeply in the CPU pipeline, spot mitigations
+in hardware; although the address-based page faults used          will likely be complex and expensive. Moving forward,
+by Meltdown-style attacks have been mitigated in silicon,         we see two directions for mitigating these issues: 1) As
+RIDL attacks using other exceptions continue to work.             Intel could release a microcode update that mitigated SSB
+Furthermore, it demonstrates for the first time a cross-          by completely disabling speculative store forwarding, we
+address space and cross-privilege attack that relies only         believe it should make a similar mitigation possible for all
+on in-flight, CPU-internal data, demonstrating the latent         possible sources of speculation when applying micro-opti-
+danger introduced by the related microptimizations.               mizations. It will then be up to system software to decide
+                                                                  which optimizations to turn off until hardware mitigations
+                 IX.    New Mitigations                           become available. 2) Finding all instances of RIDL will
+                                                                  likely take a long time due to the complexity of these
+    The response to the disclosure of speculative execution       micro-optimizations. Hence, rather than spot mitigations
+attacks has so far been the deployment of spot mitigations        that are often ineffective against the next discovered at-
+in software before mitigations become available in hard-          tack, we need to start the development and deployment of
+ware [80]. For example, for Meltdown, the first deployed          more fundamental mitigations against the many possible
+software mitigation (i.e., KPTI) was the separation of            classes of speculative execution attacks.
+address spaces between user space and kernel space by
+the operating system. While effective, on top of increasing
+complexity in the kernel, KPTI has been shown to have                                 X.    Conclusion
+performance penalties under certain workloads [81]. We
+                                                                      We presented RIDL, a new class of speculative execu-
+now describe how this spot mitigation approach is not well-
+                                                                  tion vulnerabilities able to leak arbitrary, address-agnostic
+suited for RIDL.
+                                                                  in-flight data from normal execution (without branches
+Mitigating RIDL in software. Since sensitive infor-               or errors), including sandboxed execution (JavaScript in
+mation can be leaked from sibling hardware threads, we            the browser). We showed RIDL can be used to perform
+strongly recommend disabling SMT to mitigate RIDL.                attacks across arbitrary security boundaries and presented
+Intel suggests RIDL can also be mitigated by ensuring that        real-world process-, kernel-, VM-, and SGX-level exploits.
+only trusted code is ever executed in sibling threads. How-       State-of-the-art mitigations against speculative execution
+ever, this strategy introduces non-trivial complexity, as it      attacks (including the in-silicon mitigations in Intel’s re-
+requires scheduler modifications as well as synchronization       cent CPUs) are unable to stop RIDL, and new soft-
+at system call entry points. It is also insufficient to protect   ware mitigations are at best non-trivial. RIDL puts into
+sandboxed applications or SGX enclaves.                           question the current approach of “spot” mitigations for
+                                                                  individual speculative execution attacks. Moving forward,
+    Worse, it is still possible to leak sensitive information     we believe we should favor more fundamental “blanket”
+from another privilege level within a single thread (as           mitigations over these per-variant mitigations, not just for
+some of our exploits demonstrated), including information         RIDL, but for speculative execution attacks in general.
+from internal CPU systems such as the MMU. To protect
+sensitive information in the kernel or in a different address
+space, the kernel needs to flush the LFBs and other in-                                    Disclosure
+flight buffers before returning to userland, similarly to
+the L1 flush in the Foreshadow mitigation. Similarly, the             The authors from VU Amsterdam (VUSec) submitted
+hypervisor needs to flush the buffers before switching to         PoC exploits for the RIDL class of vulnerabilities to Intel
+VM execution. In the case of hardware-based components            on September 12, 2018. Intel immediately acknowledged
+such as SGX or the MMU, the flushing cannot be easily             the vulnerability and rewarded RIDL with the Intel Bug
+done in software.                                                 Bounty (Side Channel) Program. Since then, Intel led the
+                                                                  disclosure process, notifying all the affected software ven-
+    Intel’s published mitigation involves updated mi-             dors and other hardware vendors potentially susceptible
+crocode, which allows software to flush several types of          to similar issues (see details below). VUSec submitted the
+in-flight buffers (LFBs, load ports, and store buffers) using     end-to-end analysis presented in this paper including all
+the verw instruction. After performing this flush (e.g.,          the exploits (except the one in Section VI-D) to IEEE
+when returning from a system call), a lfence or other             Symposium on Security & Privacy on November 1, 2018.
+    Giorgi Maisuradze independently discovered the same                 [12]   Y. Yarom and K. Falkner, “FLUSH + RELOAD: A High
+class of vulnerabilities in June 2018 as an intern in a                        Resolution, Low Noise, L3 Cache Side-Channel Attack.” in
+side-channel project at Microsoft Research. The findings                       USENIX Security’14.
+were reported to Intel via the Microsoft Security Response              [13]   D. A. Osvik, A. Shamir, and E. Tromer, “Cache Attacks and
+                                                                               Countermeasures: the Case of AES,” in CryptographersâĂŹ
+Center. Section VI-D is entirely based on his findings.                        Track at the RSA Conference. Springer, 2006, pp. 1–20.
+    Updated information about other independent finders                 [14]   G. Irazoqui, T. Eisenbarth, and B. Sunar, “S$A: A Shared
+of the RIDL (or MDS) class of vulnerabilities not part of                      Cache Attack that Works Across Cores and Defies VM
+                                                                               Sandboxing–and its Application to AES,” in S&P’15.
+this research can be found at https://mdsattacks.com.
+                                                                        [15]   M. Kayaalp, D. Ponomarev, N. Abu-Ghazaleh, and A. Jaleel,
+  Statements that we received from CPU vendors about                           “A High-Resolution Side-Channel Attack on Last-Level
+RIDL are available in Appendix B.                                              Cache,” in DAC’16.
+                                                                        [16]   F. Liu, Y. Yarom, Q. Ge, G. Heiser, and R. B. Lee, “Last-Level
+                     Acknowledgements                                          Cache Side-Channel Attacks are Practical,” in S&P’15.
+                                                                        [17]   R. Tomasulo, “An Efficient Algorithm for Exploiting Multiple
+    We would like to thank our shepherd, Hovav Shacham,                        Arithmetic Units,” IBM Journal of Research and Development,
+and the anonymous reviewers for their valuable feedback.                       1967.
+This work was supported by the European Union’s Horizon                 [18]   M. E. Thomadakis, “The Architecture of the Nehalem Proces-
+2020 research and innovation programme under grant                             sor and Nehalem-EP SMP Platforms,” 2011.
+agreements No. 786669 (ReAct) and No. 825377 (UNI-                      [19]   D. W. Clift, D. D. Boggs, and D. J. Sager, “Processor with
+CORE), by the United States Office of Naval Research                           Registers Storing Committed/Speculative Data and a RAT
+                                                                               State History Recovery Mechanism with Retire Pointer,” Oct
+(ONR) under contracts N00014-17-1-2782 and N00014-                             2003, US Patent 6,633,970.
+17-S-B010 “BinRec”, by Intel Corporation through the                    [20]   D. D. Boggs, S. Weiss, and A. Kyker, “Branch Ordering Buffer,”
+Side Channel Vulnerability ISRA, and by the Netherlands                        Sep 2004, US Patent 6,799,268.
+Organisation for Scientific Research through grants NWO                 [21]   J. M. Abramson, D. B. Papworth, H. H. Akkary, A. F. Glew,
+639.023.309 VICI “Dowsing”, NWO 639.021.753 VENI                               G. J. Hinton, K. G. Konigsfeld, and P. D. Madland, “Out-
+“PantaRhei”, and NWO 016.Veni.192.262. This paper re-                          Of-Order Processor With a Memory Subsystem Which Han-
+flects only the authors’ view. The funding agencies are                        dles Speculatively Dispatched Load Operations,” Oct 1995, US
+                                                                               Patent 5,751,983.
+not responsible for any use that may be made of the
+information it contains.                                                [22]   G. N. Hammond and C. C. Scafidi, “Utilizing an Advanced
+                                                                               Load Address Table for Memory Disambiguation in an Out of
+                                                                               Order Processor,” Dec 2003, US Patent 7,441,107.
+                           References                                   [23]   H.-S. Kim, R. S. Chappell, C. Y. Soo, and S. T. Srinivasan,
+ [1]   M. Lipp, M. Schwarz, D. Gruss, T. Prescher, W. Haas, A. Fogh,           “Store Address Prediction for Memory Disambiguation in a
+       J. Horn, S. Mangard, P. Kocher, D. Genkin, Y. Yarom, and                Processing Device,” Sep 2013, US Patent 9,244,827.
+       M. Hamburg, “Meltdown: Reading Kernel Memory from User           [24]   V. Mekkat, O. Margulis, J. M. Agron, E. Schuchman,
+       Space,” in USENIX Security’18.                                          S. Winkel, Y. Wu, and G. Dankel, “Method and Apparatus for
+ [2]   P. Kocher, J. Horn, A. Fogh, , D. Genkin, D. Gruss, W. Haas,            Recovering From Bad Store-To-Load Forwarding in an Out-Of-
+       M. Hamburg, M. Lipp, S. Mangard, T. Prescher, M. Schwarz,               Order Processor,” Dec 2015, US Patent 9,996,356.
+       and Y. Yarom, “Spectre Attacks: Exploiting Speculative Exe-      [25]   T. Kurts, Z. Wayner, and T. Bojan, “Apparatus and Method for
+       cution,” in S&P’19.                                                     Bus Signal Termination Compensation During Detected Quiet
+ [3]   J. V. Bulck, M. Minkin, O. Weisse, D. Genkin, B. Kasikci,               Cycle,” Dec 2002, US Patent 6,842,035.
+       F. Piessens, M. Silberstein, T. F. Wenisch, Y. Yarom, and        [26]   A. Koker, T. A. Piazza, and M. Sundaresan, “Scatter/Gather
+       R. Strackx, “Foreshadow: Extracting the Keys to the Intel SGX           Capable System Coherent Cache,” May 2013, US Patent
+       Kingdom with Transient Out-of-Order Execution,” in USENIX               9,471,492.
+       Security’18.
+                                                                        [27]   A. Yoaz, M. Erez, R. Ronen, and S. Jourdan, “Speculation
+ [4]   E. M. Koruyeh, K. N. Khasawneh, C. Song, and N. Abu-                    Techniques for Improving Load Related Instruction Schedul-
+       Ghazaleh, “Spectre Returns! Speculation Attacks using the               ing,” in ISCA’99.
+       Return Stack Buffer,” in USENIX WOOT’18.
+                                                                        [28]   H. Akkary, J. M. Abramson, A. F. Glew, G. J. Hinton,
+ [5]   V. Kiriansky and C. Waldspurger, “Speculative buffer over-              K. G. Konigsfeld, P. D. Madland, M. S. Joshi, and B. E. Lince,
+       flows: Attacks and Defenses,” in arXiv’18.                              “Methods and Apparatus for Caching Data in a Non-Blocking
+ [6]   P. Turner, “Retpoline: a Software Construct for Preventing              Manner Using a Plurality of Fill Buffers,” Oct 1996, US Patent
+       Branch Target Injection,” https://support.google.com/faqs/              5,671,444.
+       answer/7625886, Jan 2018.                                        [29]   H. Akkary, J. M. Abramson, A. F. Glew, G. J. Hinton,
+ [7]   F.    Pizlo,   “What      Spectre    and    Meltdown     Mean           K. G. Konigsfeld, P. D. Madland, M. S. Joshi, and B. E. Lince,
+       For          WebKit,”           https://webkit.org/blog/8048/           “Cache Memory System Having Data and Tag Arrays and
+       what-spectre-and-meltdown-mean-for-webkit/, Jan 2018.                   Multi-Purpose Buffer Assembly With Multiple Line Buffers,”
+ [8]   “Linux: L1TF - L1 Terminal Fault,” https://www.                         Jul 1996, US Patent 5,680,572.
+       kernel.org/doc/html/latest/admin-guide/l1tf.html#                [30]   S. Palanca, V. Pentkovski, S. Tsai, and S. Maiyuran, “Method
+       mitigation-control-kvm Retrieved 15.10.2018.                            and Apparatus for Implementing Non-Temporal Stores,” Mar
+ [9]   “KPTI - Linux Documentation,” https://www.kernel.org/doc/               1998, US Patent 6,205,520.
+       Documentation/x86/pti.txt Retrieved 15.10.2018.                  [31]   S. Palanca, V. Pentkovski, and S. Tsai, “Method and Apparatus
+[10]   S. van Schaik, C. Giuffrida, H. Bos, and K. Razavi, “Malicious          for Implementing Non-Temporal Loads,” Mar 1998, US Patent
+       Management Unit: Why Stopping Cache Attacks in Software                 6,223,258.
+       is Harder Than You Think,” in USENIX Security’18.                [32]   J. M. Abramson, H. Akkary, A. F. Glew, G. J. Hinton, K. G.
+[11]   D. Gullasch, E. Bangerter, and S. Krenn, “Cache Games–                  Koningsfeld, and P. D. Madland, “Method and Apparatus for
+       Bringing Access-Based Cache Attacks on AES to Practice,” in             Performing Load Operations in a Computer System,” Dec 1997,
+       S&P’11.                                                                 US Patent 5,694,574.
+[33]   M. Bodas, G. J. Hinton, and A. F. Glew, “Mechanism to             [55]   M. Seaborn and T. Dullien, “Exploiting the DRAM Rowham-
+       Improved Execution of Misaligned Loads,” Dec 1998, US Patent             mer Bug to Gain Kernel Privileges,” in BHUS’15.
+       5,854,914.                                                        [56]   P. Frigo, C. Giuffrida, H. Bos, and K. Razavi, “Grand Pwning
+[34]   J. M. Abramson, H. Akkary, A. F. Glew, G. J. Hinton,                     Unit: Accelerating Microarchitectural Attacks with the GPU,”
+       K. G. Konigsfeld, and P. D. Madland, “Method and Apparatus               in S&P’18.
+       for Blocking Execution of and Storing Load Operations during      [57]   L. Cojocar, K. Razavi, C. Giuffrida, and H. Bos, “Exploit-
+       their Execution,” Mar 1999, US Patent 5,881,262.                         ing Correcting Codes: On the Effectiveness of ECC Memory
+[35]   A. Glew, N. Sarangdhar, and M. Joshi, “Method and Apparatus              Against Rowhammer Attacks,” in S&P’19.
+       for Combining Uncacheable Write Data Into Cache-Line-Sized        [58]   A. Tatar, R. K. Konoth, E. Athanasopoulos, C. Giuffrida,
+       Write Buffers,” Dec 1993, US Patent 5,561,780.                           H. Bos, and K. Razavi, “Throwhammer: Rowhammer Attacks
+[36]   M. S. Joshi, A. F. Glew, and N. V. Sarangdhar, “Write Combin-            over the Network and Defenses,” in USENIX ATC’16.
+       ing Buffer for Sequentially Addressed Partial Line Operations     [59]   A. Tatar, C. Giuffrida, H. Bos, and K. Razavi, “Defeating
+       Originating From a Single Instruction,” May 1995, US Patent              Software Mitigations against Rowhammer: A Surgical Precision
+       5,630,075.                                                               Hammer,” in RAID’18.
+[37]   S. Palanca, V. Pentkovski, N. L. Cooray, S. Maiyuran, and         [60]   B. Gras, K. Razavi, E. Bosman, H. Bos, and C. Giuffrida,
+       A. Narang, “Method and System for Optimizing Write Com-                  “ASLR on the Line: Practical Cache Attacks on the MMU,”
+       bining Performance in a Shared Buffer Structure,” Mar 1998,              in NDSS’17.
+       US Patent 6,122,715.
+                                                                         [61]   J. Van Bulck, F. Piessens, and R. Strackx, “SGX-step: A Practi-
+[38]   J. D. Dundas, “Repair of Mis-Predicted Load Values,” Mar                 cal Attack Framework for Precise Enclave Execution Control,”
+       2002, US Patent 6,883,086.                                               in SysTEX’17.
+[39]   Y.-K. Chen, C. J. Hughes, and J. M. Tuck, III, “System and        [62]   T. C. Projects, “Mitigating Side-Channel Attacks,” https://
+       Method for Cache Coherency in a Cache With Different Cache               www.chromium.org/Home/chromium-security/ssca Retrieved
+       Location Lengths,” Dec 2004, US Patent 7,454,576.                        31.12.2018.
+[40]   D. Kanter, “Intel’s Haswell CPU microarchitecture,” 2012.         [63]   M. Bynens, “Untrusted Code Mitigations,” https://v8.dev/
+[41]   Intel, “Intel 64 and IA-32 Architectures Optimization Reference          docs/untrusted-code-mitigations, Jan 2018.
+       Manual,” Jun 2016.                                                [64]   L. Wagner, “Mitigations Landing for New Class of Tim-
+[42]   Intel, “Write Combining Memory Implementation Guidelines,”               ing Attack,” Jan 2018, https://blog.mozilla.org/security/
+       1998.                                                                    2018/01/03/mitigations-landing-new-class-timing-attack/ Re-
+                                                                                trieved 31.12.2018.
+[43]   A. F. Glew and G. J. Hinton, “Method and Apparatus for Pro-
+       cessing Memory-Type Information Within a Microprocessor,”         [65]   T. Ritter, “Firefox - Fuzzy Timers Changes,” Oct 2018, https:
+       Dec 1996, US Patent 5,751,996.                                           //hg.mozilla.org/mozilla-central/rev/77626c8d6bee.
+[44]   Intel,   “Speculative    Store     Bypass     /    CVE-2018-      [66]   D. Kohlbrenner and H. Shacham, “Trusted Browsers for Un-
+       3639      /     INTEL-SA-00115,”        https://software.intel.          certain Times.” in USENIX Security’16.
+       com/security-software-guidance/software-guidance/                 [67]   “Re-enable SharedArrayBuffer + Atomics,” https://bugs.
+       speculative-store-bypass Retrieved 15.10.2018.                           chromium.org/p/chromium/issues/detail?id=821270.
+[45]   S. Palanca, V. Pentkovski, S. Maiyuran, L. Hacking, R. A. Gol-    [68]   R. Mcilroy, J. Sevcik, T. Tebbi, B. L. Titzer, and T. Verwaest,
+       liver, and S. S. Thakkar, “Synchronization of Weakly Ordered             “Spectre is Here to Stay: An Analysis of Side-Channels and
+       Write Combining Operations Using a Fencing Mechanism,”                   Speculative Execution.”
+       Mar 1998, US Patent 6,073,210.
+                                                                         [69]   “Process      Isolation    in     Firefox,”    https://mozilla.
+[46]   S. Palanca, S. A. Fischer, S. Maiyuran, and S. Qawami,                   github.io/firefox-browser-architecture/text/
+       “MFENCE and LFENCE Micro-Architectural Implementation                    0012-process-isolation-in-firefox.html.
+       Method and System,” Jul 2002, US Patent 6,651,151.
+                                                                         [70]   G. Chen, S. Chen, Y. Xiao, Y. Zhang, Z. Lin, and T. H. Lai,
+[47]   L. E. Hacking and D. Marr, “Synchronization of Load Opera-               “SGXPECTRE Attacks: Leaking Enclave Secrets via Specula-
+       tions Using Load Fence Instruction in Pre-Serialization/Post-            tive Execution.”
+       Serialization Mode,” Feb 2001, US Patent 6,862,679.
+                                                                         [71]   G. Maisuradze and C. Rossow, “ret2spec: Speculative Execu-
+[48]   L. E. Hacking and D. Marr, “Globally Observing Load Opera-               tion using Return Stack Buffers,” 2018.
+       tions Prior to Fence Instruction and Post-Serialization Modes,”   [72]   J. Horn, “Speculative Store Bypass,” https://bugs.chromium.
+       Jan 2004, US Patent 7,249,245.                                           org/p/project-zero/issues/detail?id=1528, May 2018.
+[49]   A. Kivity, Y. Kamay, D. Laor, U. Lublin, and A. Liguori,          [73]   Intel, “Rogue System Register Read / CVE-2018-
+       “KVM: the Linux Virtual Machine Monitor,” in Proceedings                 3640     /     INTEL-SA-00115,”       https://software.intel.
+       of the Linux symposium, vol. 1. Dttawa, Dntorio, Canada,                 com/security-software-guidance/software-guidance/
+       2007, pp. 225–230.                                                       rogue-system-register-read, May 2018.
+[50]   D. Hepkin, “Hyper-V HyperClear Mitigation for L1 Terminal         [74]   J. Stecklina and T. Prescher, “LazyFP: Leaking FPU Register
+       Fault,”   https://blogs.technet.microsoft.com/virtualization/            State using Microarchitectural Side-Channels,” 2018.
+       2018/08/14/hyper-v-hyperclear/, Aug 2018.
+                                                                         [75]   O. Weisse, J. Van Bulck, M. Minkin, D. Genkin, B. Kasikci,
+[51]   V. van der Veen, Y. Fratantonio, M. Lindorfer, D. Gruss,                 F. Piessens, M. Silberstein, R. Strackx, T. F. Wenisch, and
+       C. Maurice, G. Vigna, H. Bos, K. Razavi, and C. Giuffrida,               Y. Yarom, “Foreshadow-NG: Breaking the virtual memory
+       “Drammer: Deterministic Rowhammer Attacks on Mobile Plat-                abstraction with transient out-of-order execution,” Technical
+       forms,” in CCS’16.                                                       report, 2018.
+[52]   K. Razavi, B. Gras, E. Bosman, B. Preneel, C. Giuffrida, and      [76]   Intel, “Intel Analysis of Speculative Execution Side
+       H. Bos, “Flip Feng Shui: Hammering a Needle in the Software              Channels: White paper,” Jan 2018, https://newsroom.
+       Stack,” in SEC’16.                                                       intel.com/wp-content/uploads/sites/11/2018/01/
+[53]   D. Gruss, C. Maurice, and S. Mangard, “Rowhammer.js:                     Intel-Analysis-of-Speculative-Execution-Side-Channels.pdf
+       A Remote Software-Induced Fault Attack in JavaScript,” in                Retrieved 15.10.2018.
+       DIMVA’16.                                                         [77]   D. Woodhouse, “x86/retpoline: Fill RSB on Context
+[54]   E. Bosman, K. Razavi, H. Bos, and C. Giuffrida, “Dedup Est               Switch for Affected CPUs,” https://git.kernel.org/pub/
+       Machina: Memory Deduplication as an Advanced Exploitation                scm/linux/kernel/git/torvalds/linux.git/commit/?id=
+       Vector,” in SP’16.                                                       c995efd5a740d9cbafbf58bde4973e8b50b4d761, Jan 2018.
+[78]   Intel, “Deep Dive: Intel Analysis of L1 Terminal Fault,”        mitigations are available and enabled and to provide a
+       https://software.intel.com/security-software-guidance/          general overview including the installed microcode version.
+       insights/deep-dive-intel-analysis-l1-terminal-fault Retrieved   We will release this tool as open source, as well as provide
+       15.10.2018.
+                                                                       binaries of this tool for various platforms including Mi-
+[79]   J. Horn, “Reading Privileged Memory with a Side-
+       channel,”       https://googleprojectzero.blogspot.com/2018/    crosoft Windows and Linux.
+       01/reading-privileged-memory-with-side.html, Jan 2018.
+[80]   “Intel Announces 9th Generation Core CPUs, Eight-Core
+       Core     i9-9900K,”     https://www.tomshardware.com/news/
+       intel-9th-generation-coffee-lake-refresh,37898.html.
+[81]   Z. Hua, D. Du, Y. Xia, H. Chen, and B. Zang, “EPTI: Efficient
+       Defence against Meltdown Attack for Unpatched VMs,” in
+       ATC’18).
+
+                       Appendix A
+                   Vulnerability details
+    Intel has disclosed several CVEs covering different in-
+stances of RIDL-class vulnerabilities, which Intel refers to
+as “Microarchitectural Data Sampling” (MDS). As part of
+the responsible disclosure process, Intel confirmed that the
+example RIDL exploits we submitted to Intel leak in-flight
+data from both LFBs and load ports, and acknowledged us
+as the first academic finders of both relevant vulnerabili-
+ties. Specific details of the vulnerabilities and the in-flight
+data source they leak from are shown in Table IV.
+
+                      Appendix B
+             Statements from CPU Vendors
+A. Statement from Intel
+   “We have disclosed details about the issue described
+in VU Amsterdam’s paper with multiple parties in the
+computing ecosystem who have the ability to help de-
+velop mitigations. This includes operating system vendors
+such as MSFT and Redhat, hypervisor vendors such as
+VMWare and Citrix, silicon vendors or licensors such as
+AMD and ARM, select operating system providers or
+maintainers for open source projects, and others. These
+disclosures have been conducted under coordinated vulner-
+ability disclosure for purposes of architecting, validating,
+and delivering mitigations, and all parties agreed to mutual
+confidentiality and embargo until 10AM PT May 14, 2019”.
+
+B. Statement from AMD
+   “After reviewing the paper and unsuccessfully trying
+to replicate the issue, AMD believes its products are not
+vulnerable to the described issue”.
+
+C. Statement from ARM
+   “After reviewing the paper and working with archi-
+tecture licensees we are not aware of any Arm-based
+implementations which are affected by this issue. We thank
+VU Amsterdam for their research”.
+
+                         Appendix C
+                      Extended Results
+   Figure 9 shows a more complete diagram of the Intel
+Skylake microarchitecture.
+   Figure 10 shows a screenshot of our tool to test for
+existing vulnerabilities as well as RIDL, to check what
+                                                                                TABLE IV: Specific RIDL-class vulnerability instances disclosed by Intel
+
+                        Description                                                                                                                                                          CVE identifier                                               Data source                         Used in this paper?
+                        Microarchitectural Store Buffer Data Sampling                                                                                                                        CVE-2018-12126                                               Store buffers                                   7
+                        Microarchitectural Load Port Data Sampling                                                                                                                           CVE-2018-12127                                               Load ports                                      X
+                        Microarchitectural Fill Buffer Data Sampling                                                                                                                         CVE-2018-12130                                               Fill buffers                                    X
+                        Microarchitectural Data Sampling Uncacheable Memory                                                                                                                  CVE-2019-11091                                               N/A†                                            X
+†
+    This CVE refers to (uncacheable memory) attacks that exploit the other MDS vulnerabilities.
+
+
+
+
+             1 Front-end                                                                                 3 Memory Pipeline                                                                         2     Out-of-Order Engine
+                           Instruction                                                    L1i Cache       L1i TLB                         L2 Cache
+
+                                                                                                                     L2 TLB
+                        Predecode & Fetch                                                   32 kiB                                         256 kiB
+                            (16 bytes)                                                      8-way                                           4-way
+                                                                                          Instruction                                                                                                                      Execution Units
+                                             6 MOPs
+                                                                                             µOP                                L1d Cache        Line Fill                                     STORE                                                                               AGU
+                                                                                                                     L1d TLB
+
+
+                        Instruction Queue                                                 Cache Tags
+                                                                                                                                  32 kiB          Buffer
+                          (2x25 entries)                                                                                                                                                        AGU                                                                               INT ALU
+                                                                                                                                  8-way        (10 entries)                                    LOAD                                                                                Branch
+                                                             Macro
+                                                             Fusion                                                                                                                             AGU                                                                               INT ALU
+                                                                                                                                                                                                                                                                                                   CPU          CPU
+                                                                                                                                                                                               LOAD                                                                                 VEC            Core         Core
+                                    5 MOPs                                                                                                                                                                                                                                       SHUFFLE                                  System Agent
+                                                                                Branch                                                                                                         INT ALU                                                                           IVEC ALU
+       MS                        5-way Decoder                                 Prediction                                       Load Buffer               Physical                             INT DIV
+            Sequencer
+
+
+
+
+                                                                                                    loads                                                                                                                                                                           LEA                                     Display
+                                                                                                                                (72 entries)            Register File                         IVEC ALU
+              µCode
+
+
+
+
+      ROM
+                        Complex 3-4 µOPs
+
+
+
+
+                                                                                  Unit                                                                                                                                                                                                                                     Controller
+                                           Simple
+                                                    Simple
+                                                             Simple
+                                                                      Simple
+
+
+
+
+                                                                                                                                                                                              IVEC MUL                                                                             INT ALU
+                                                                               Return Stack                                                                 Integer                            FP FMA                                                                             INT MUL        LLC Slice    LLC Slice
+                                                                                                                    Store & Forward Buffer
+
+
+
+
+                                                                                                                                                                         Common Data Buses
+                                                                                  Buffer            stores                                                                                       AES                                                                             IVEC ALU
+                                                                                                                                (56 entries)               Registers                                                                                                                                                         PCIe
+                                                                                                                                                                                               VEC STR                                                                           IVEC MUL
+                                                                                  Branch                                                                 (180 entries)                                                                                                                           LLC Slice    LLC Slice
+                                                                                                                                                                                                FP DIV                                                                             FP FMA
+
+
+
+
+                                                                                                                                                                                                         port 0
+
+
+
+
+                                                                                                                                                                                                                                             port 7
+                                                                                                                                                                                                                                                      port 6
+                                                                                                                                                                                                                                                               port 5
+                                                                                                                                                                                                                                                                        port 1
+                                                                                                                                                                                                                  port 2
+                                                                                                                                                                                                                           port 3
+                                                                                                                                                                                                                                    port 4
+                                                                               Target Buffer                         Branch Order Buffer                                                        Branch                                                                             Bit Scan
+                                           µOP
+
+                                                    µOP
+
+                                                             µOP
+
+                                                                      µOP
+
+
+
+
+                                                                                                   branches                                                 Vector                                                                                                                                                          Memory
+                                                                                                                                (48 entries)
+                                                                                                                                                           Registers                                                                                                                                                       Controller
+                                                                               µOP Cache                                                                 (168 entries)
+                                                                                                                           Re-order Buffer
+                                                                               1.5K µOPs                µOPs
+                                                    5 µOPs
+
+
+
+
+                                                                4 µOPs                                                      (224 entries)                                                                                                                                                          CPU          CPU
+                 6 µOPs                                                          8-way                                                                                                                      µOP Scheduler
+                                                                                                                                        Retirement Unit                                                                                                                                            Core         Core
+                                                                                                                                                                                                 Uniﬁed Reservation Station (97 entries)
+                                           Multiplexer                                                              Register Alias Table
+                                                                                                                    Primary          Shadow
+            Stack Engine                                                                                                                       4 µOPs
+                                                                      Allocation Queue                                RAT              RAT
+                                                                        (2x64 entries)
+                                 Adders
+
+
+
+
+                                                                                   Micro          6 µOPs
+                                                                                                                                       Register
+                                                                                   Fusion                                      Allocation & Renaming
+
+
+
+
+                                                                                               Fig. 9: a full overview of the Intel Skylake microarchitecture.
+
+
+
+
+                                                Fig. 10: A screenshot of our tool to test for vulnerabilities and mitigations including RIDL.
+                                     Addendum 1 to
+                              RIDL: Rogue In-flight Data Load
+            Stephan van Schaik∗ , Alyssa Milburn∗ , Sebastian Österlund∗ , Pietro Frigo∗ , Giorgi Maisuradze†‡ ,
+                                 Kaveh Razavi∗ , Herbert Bos∗ , and Cristiano Giuffrida∗
+                      ∗ Department of Computer Science                    † CISPA Helmholtz Center for Information Security
+
+             Vrije Universiteit Amsterdam, The Netherlands                           Saarland Informatics Campus
+        {s.j.r.van.schaik, a.a.milburn, s.osterlund, p.frigo}@vu.nl,               giorgi.maisuradze@cispa.saarland
+                   {kaveh, herbertb, giuffrida}@cs.vu.nl
+
+
+    Abstract—On Nov 12, 2019, we disclose TSX Asynchronous             be leaked via the load from various internal CPU buffers—
+Abort (TAA), a “new” speculation-based vulnerability in Intel          including store buffers—using RIDL. Intel refers to this RIDL
+CPUs as well as other MDS-related issues. In reality, this is no new   variant as the TSX Asynchronous Abort (TAA) vulnerability.
+vulnerability. We disclosed TAA (and other issues) as part of our
+original RIDL submission to Intel in Sep 2018. Unfortunately, the          This vulnerability is present even on CPUs which Intel
+Intel PSIRT team missed our submitted proof-of-concept exploits        claims are not vulnerable to MDS, such as recent Cascade
+(PoCs), and as a result, the original MDS mitigations released in      Lake CPUs. Although no microcode MDS mitigations were
+May 2019 only partially addressed RIDL.                                available on these CPUs when MDS was disclosed in May,
+    At the request of Intel, and to protect their users, we redacted   Intel recently (September 2019) provided microcode updates.
+parts of the original RIDL paper and did not release the RIDL          We believe this vulnerability can be mitigated by disabling
+test suite with our PoCs on the MDS disclosure date (May 14,           TSX. Our original RIDL paper reported results for TAA for a
+2019). This addendum provides an analysis of Intel’s original          variety of CPUs in the “TSX” column in Table 1; we withheld
+(flawed) MDS mitigation and an explanation for the “Misaligned         the explanation at Intel’s request to comply with the second
+Read” and the “TSX” columns in Table I, which we redacted              embargo.
+from the original RIDL paper. Additional updated information on
+RIDL, TAA, the disclosure process, our now public test suite and
+TAA-optimized exploits can be found at https://mdsattacks.com.         C. Alignment faults
+                                                                           Alignment faults (e.g., due to the AC flag or aligned vector
+A. Flawed MDS mitigation                                               instructions) can be used to cause exceptions and perform
+                                                                       RIDL attacks. Although this vulnerability is not mitigated by
+    Intel’s original microcode update, which modifies the              the silicon fixes for Meltdown/MFBDS (page faults), it appears
+VERW instruction to clear CPU buffers and mitigate MDS,                to be mitigated on Intel’s latest CPUs. Alignment faults and
+is flawed in that it clears the buffers using stale (potentially       split loads across cache lines can be used to leak data from a
+sensitive) data on several of the CPUs we used for testing (e.g.,      variety of sources, including load ports (as originally reported
+i7-7700K). Intel states this bug is only present in Skylake client     by Intel) and (indirectly) also store and fill buffers.
+CPUs. This means that data can be leaked across privilege
+boundaries using RIDL even if SMT has been disabled and                    Our original RIDL paper reported results for both split
+the recommended VERW mitigation has been applied.                      loads and alignment faults for a variety of CPUs in the “Mis-
+                                                                       aligned read” column in Table 1. Such results showcased leaks
+    The non-microcode versions of the mitigation provided              that were not explained by Intel’s original MDS whitepaper
+in the MDS whitepaper1 appear to correctly clear the CPU               (e.g., store-to-load leaks). Since then, Intel’s whitepaper has
+buffers, but at a much higher performance cost. Our RIDL               undergone a number of updates. Again, at Intel’s request, we
+paper originally reported the intended behavior of Intel’s             withheld a full explanation of our results from the paper.
+mitigation. Unfortunately, at Intel’s request, we had to withhold
+any comment on the flawed mitigation from the paper, in
+order to comply with the second embargo. The new microcode             D. Conclusion
+recently released by Intel still does not fix the issue, as we still        This research—whose details were withheld from the pub-
+see leaks with RIDL PoCs shared with Intel in May.                     lic version of the RIDL paper due to responsible disclosure
+                                                                       considerations—further supports the arguments presented in
+B. TSX Asynchronous Abort                                              our original paper. As demonstrated by the TAA vulnerability
+                                                                       (still present in recent Intel CPUs) and the flawed MDS
+   TSX transactions can be aborted by for instance flushing a          mitigation, RIDL-class vulnerabilities are non-trivial to fix or
+cache line before the transaction, then loading from the same          mitigate, and current “spot” mitigation strategies for resolving
+cache line inside the transaction. This causes the processor to        these issues are questionable. Moreover, we question the
+abort the transaction despite execution of instructions in the         effectiveness of year-long disclosure processes and also raise
+pipeline continuing until retirement, allowing information to          concerns on their disruptive impact on the academic process.
+  1 https://software.intel.com/security-software-guidance/insights/    We continue to work with Intel to improve their coordinated
+deep-dive-intel-analysis-microarchitectural-data-sampling              disclosure process and collaboration with academia.
+                                Addendum 2 to
+                         RIDL: Rogue In-flight Data Load
+          Stephan van Schaik∗ , Alyssa Milburn∗ , Sebastian Österlund∗ , Pietro Frigo∗ , Giorgi Maisuradze†‡ ,
+                               Kaveh Razavi∗ , Herbert Bos∗ , and Cristiano Giuffrida∗
+                  ∗ Department of Computer Science                      † CISPA Helmholtz Center for Information Security
+
+           Vrije Universiteit Amsterdam, The Netherlands                             Saarland Informatics Campus
+      {s.j.r.van.schaik, a.a.milburn, s.osterlund, p.frigo}@vu.nl,                 giorgi.maisuradze@cispa.saarland
+                 {kaveh, herbertb, giuffrida}@cs.vu.nl
+
+
+    Abstract—On Jan 27, 2020, we (VUSec) disclose two “new”          shared with Intel on May 10, 2019), resulting in Intel finally
+RIDL/MDS variants at the end of another (third) embargo. We          acknowledging the L1D eviction issue and requesting another
+do not think either of these variants is particularly novel or       (L1DES) embargo. We learned that Intel had not found this
+interesting and they are simply “more RIDL” (focusing on ways        issue internally and that the only other independent finder was
+to get data into microarchitectural buffers RIDL can leak from).     the Zombieload team, which reported a PoC to Intel in May,
+                                                                     2019. Our RIDL-L1DES PoC is available on GitHub1 .
+A. Flawed MDS mitigations (encore!)
+    Intel’s original microcode update, which modifies the            C. Vector Register Sampling (VRS)
+VERW instruction to clear CPU buffers and mitigate MDS,
+was flawed in that it cleared the buffers using stale (potentially       The second issue, which Intel refers to as Vector Register
+sensitive) data on several of the CPUs we used for testing           Sampling (VRS), is a RIDL variant that leaks from vector
+(e.g., i7-7700K). This meant that data could still be leaked         registers (assigned CVE-2020-0548). This variant shows that
+across privilege boundaries using RIDL even if SMT has been          RIDL can also leak values that are never even stored in
+disabled and the recommended VERW mitigation has been                memory. In reality, this is possible with a small, 1-line of
+applied. See our first addendum (on TAA and VERW-bypass)             code variation of our ‘alignment write‘ PoC (originally leaking
+for more details.                                                    values stored in memory using alignment faults), which we
+                                                                     shared with Intel on May 11, 2019. Since then, we spent
+    Then in November 2019, Intel published another set of            months trying to convince Intel that our ‘alignment write‘ PoC
+updates to mitigate the RIDL/MDS vulnerability once and              and its variations needed to be properly addressed.
+for all. Unfortunately, they failed again, as the fix still leaves
+multiple avenues for exploitation. None of these issues is new.          On Oct 1, 2019, we reported to Intel that a 1-line modi-
+They merely support the claim in the original paper that there       fication of our ‘alignment write‘ PoC can leak vector register
+are multiple ways to and multiple buffers to leak from. One of       values, resulting in Intel requesting a new (VRS) embargo. We
+the issues (L1DES) was insisted on by us ever since we first         are not aware of other independent finders to acknowledge for
+shared the RIDL pre-final paper in January 2019. The other           VRS. Our RIDL-VRS PoC is available on GitHub1 .
+issue is a one-line of code change from one of the PoCs we
+originally submitted.                                                D. Conclusion
+                                                                         This research—some of whose details were withheld from
+B. L1D Eviction Sampling (L1DES)                                     the public version of the RIDL paper due to responsible
+    The first issue, which Intel refers to as L1D Eviction           disclosure considerations—further supports the arguments pre-
+Sampling (L1DES), is a RIDL variant that leaks from L1D              sented in our original paper. We reiterate that RIDL-class
+evictions (assigned CVE-2020-0549). It may seem that some-           vulnerabilities are non-trivial to fix or mitigate, and current
+times history does repeat itself, because this is again something    “spot” mitigation strategies for resolving these issues are
+that we had already shown in our original RIDL paper, as             questionable. Moreover, we question the effectiveness of year-
+shown in Figure 6. In the camera-ready version of the RIDL           long disclosure processes and also raise concerns on their
+paper, we also explicitly mentioned that, at every context           disruptive impact on the academic process. We continue to
+switch, ”the entire L1 cache needs to be flushed first since         work with Intel to improve their coordinated disclosure process
+the entries go through the LFBs” to properly mitigate RIDL.          and collaboration with academia.
+We removed this sentence in the original version of the RIDL
+paper released on May 14, 2019, since Intel had not yet miti-
+gated the RIDL variant based on L1D evictions (which would
+eventually become L1DES). Since then, we spent months
+trying to convince Intel that leaks from L1D evictions were
+possible and needed to be addressed.
+  On Oct 25, 2019, we reported to Intel that this variant
+would bypass their latest VERW mitigation (and so did a PoC           1 https://github.com/vusec/ridl
+

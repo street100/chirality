@@ -1,0 +1,1598 @@
+           LVI: Hijacking Transient Execution through
+            Microarchitectural Load Value Injection
+       Jo Van Bulck∗ , Daniel Moghimi† , Michael Schwarz‡ , Moritz Lipp‡ , Marina Minkin§ , Daniel Genkin§ ,
+                         Yuval Yarom¶ , Berk Sunar† , Daniel Gruss‡ , and Frank Piessens∗
+           ∗ imec-DistriNet, KU Leuven           † Worcester Polytechnic Institute        ‡ Graz University of Technology
+                                § University of Michigan         ¶ University of Adelaide and Data61
+
+
+
+   Abstract—The recent Spectre attack first showed how to inject       operations, which may encode the data before an exception
+incorrect branch targets into a victim domain by poisoning             is eventually raised. Over the past year, delayed exception
+microarchitectural branch prediction history. In this paper, we        handling and microcode assists have been shown to transiently
+generalize injection-based methodologies to the memory hierar-
+chy by directly injecting incorrect, attacker-controlled values into   expose data from various microarchitectural elements (i.e., L1D
+a victim’s transient execution. We propose Load Value Injection        cache [42, 61], FPU register file [57], line-fill buffer [42, 53,
+(LVI) as an innovative technique to reversely exploit Meltdown-        67], store buffer [9], and load ports [29, 67]). Unlike Spectre-
+type microarchitectural data leakage. LVI abuses that faulting         type attacks, a Meltdown attacker in one security domain can
+or assisted loads, executed by a legitimate victim program, may        directly exfiltrate architecturally inaccessible data belonging to
+transiently use dummy values or poisoned data from various
+microarchitectural buffers, before eventually being re-issued by       another domain (e.g., kernel memory). Consequently, existing
+the processor. We show how LVI gadgets allow to expose                 Meltdown mitigations focus on restricting the attacker’s point
+victim secrets and hijack transient control flow. We practically       of view, e.g., placing victim data out of reach [20], flushing
+demonstrate LVI in several proof-of-concept attacks against Intel      buffers after victim execution [25, 29], or zeroing unauthorized
+SGX enclaves, and we discuss implications for traditional user         data flow directly at the silicon level [28].
+process and kernel isolation.
+   State-of-the-art Meltdown and Spectre defenses, including              Given the widespread deployment of Meltdown countermea-
+widespread silicon-level and microcode mitigations, are orthog-        sures, including changes in operating systems and CPUs, we
+onal to our novel LVI techniques. LVI drastically widens the           ask the following fundamental questions in this paper:
+spectrum of incorrect transient paths. Fully mitigating our
+attacks requires serializing the processor pipeline with lfence        Can Meltdown-type effects only be used for leakage or also
+instructions after possibly every memory load. Additionally and        for injection? Would current hardware and software defenses
+even worse, due to implicit loads, certain instructions have to        suffice to fully eradicate Meltdown-type threats based on illegal
+be blacklisted, including the ubiquitous x86 ret instruction.          data flow from faulting or assisted instructions?
+Intel plans compiler and assembler-based full mitigations that
+will allow at least SGX enclave programs to remain secure          A. Our Results and Contributions
+on LVI-vulnerable systems. Depending on the application and           In this paper, we introduce an innovative class of Load
+optimization strategy, we observe extensive overheads of factor
+2 to 19 for prototype implementations of the full mitigation.      Value Injection (LVI) attack techniques. Our key contribution
+                                                                   is to recognize that, under certain adversarial conditions,
+                       I. I NTRODUCTION                            unintended microarchitectural leakage can also be inverted
+   Recent research on transient-execution attacks has been to inject incorrect data into the victim’s transient execution.
+characterized by a sharp split between on the one hand Spectre- Being essentially a “reverse Meltdown”-type attack, LVI abuses
+type misspeculation attacks, and on the other hand, Meltdown- that a faulting or assisted load instruction executed within a
+type data extraction attacks. The first category, Spectre-type victim domain does not always yield the expected result, but
+attacks [4, 23, 38, 39, 44], trick a victim into transiently may instead transiently forward dummy values or (attacker-
+diverting from its intended execution path. Particularly, by controlled) data from various microarchitectural buffers. We
+poisoning the processor’s branch predictor machinery, Spectre consider attackers that can either directly or indirectly induce
+adversaries steer the victim’s transient execution to gadget code page faults or microcode assists during victim execution. LVI
+snippets, which inadvertently expose secrets through the shared provides such attackers with a primitive to force a legitimate
+microarchitectural state. Importantly, Spectre gadgets execute victim execution to transiently compute on “poisoned” data
+entirely within the victim domain and can hence only leak (e.g., pointers, array indices) before the CPU eventually detects
+architecturally accessible data.                                   the fault condition and discards the pending architectural
+   The second category consists of Meltdown-type attacks [9, state changes. Much like in Spectre attacks, LVI relies on
+42, 53, 57, 61, 67, 70], which target architecturally inaccessible “confused deputy” code gadgets surrounding the faulting or
+data by exploiting illegal data flow from faulting or assisted assisted load in the victim to hijack transient control flow and
+instructions. Particularly, on vulnerable processors, the results disclose information. We are the first to combine Meltdown-
+of unauthorized loads are still forwarded to subsequent transient style microarchitectural data leakage with Spectre-style code
+TABLE I. Characterization of known side-channel and transient-execution      contrast to prior Spectre-type effects that are contained around
+attacks in terms of targeted microarchitectural predictor or data buffer (vertical
+                                                                             clear-cut (branch) misprediction locations.
+axis) vs. leakage- or injection-based methodology (horizontal axis). The LVI
+attack plane, first explored in this paper, is indicated on the lower right and Successfully exploiting LVI requires the ability to induce
+applies an injection-based methodology known from Spectre attacks (upper     page faults or microcode assists during victim execution. We
+right) to reversely exploit Meltdown-type data leakage (lower left).         show that this requirement can be most easily met in Intel
+                                                                             SGX environments, where we develop several proof-of-concept
+         Methodology
+                               Leakage                   Injection           attacks that abuse dangerous real-world gadgets to arbitrarily
+ µ-Arch Buffer
+                                                                             divert transient control flow in the enclave. We furthermore
+         PHT         BranchScope [15], Bluethunder [24] Spectre-PHT [38]
+ Program data Prediction
+
+
+
+
+                                                                             mount a novel transient fault attack on AES-NI to extract full
+               history
+
+
+
+
+         BTB         SBPA [1], BranchShadow [40]        Spectre-BTB [38]
+         RSB         Hyper-Channel [8]                  Spectre-RSB [39, 44] cryptographic keys from a victim enclave. While LVI attacks
+         STL         —                                  Spectre-STL [23]     in non-SGX environments are generally much harder to mount,
+         L1D         Meltdown [42]                      LVI-NULL             we consider none of the adversarial conditions for LVI to be
+         L1D         Foreshadow [61]                    LVI-L1D
+                                                                             unique to Intel SGX. We explore consequences for traditional
+         FPU         LazyFP [57]                        LVI-FPU
+         SB          Fallout [9]                        LVI-SB               process isolation by showing that, given a suitable LVI gadget
+         LFB/LP      ZombieLoad [53], RIDL [67]         LVI-LFB/LP           and a faulting or assisted load in the kernel, arbitrary supervisor
+                                                                             memory may leak to user space. We also show that the same
+                                                                             vector could be exploited in a cross-process LVI attack.
+gadget abuse to compose a novel type of transient load value                    Underlining the impact and the practical challenges arising
+injection attacks.                                                           from our findings, Intel plans to mitigate LVI by extensive
+   Table I summarizes how Spectre [38] first applied an revisions at the compiler and assembler levels to allow at
+injection-based methodology to invert prior branch prediction least compilation of SGX enclaves to remain secure on LVI-
+side-channel attacks, whereas LVI similarly shows that recent vulnerable systems. Particularly, fully mitigating LVI requires
+Meltdown-type microarchitectural data leakage can be reversely introducing lfence instructions to serialize the processor
+exploited. Looking at Table I, it becomes apparent that Spectre- pipeline after possibly every memory load operation. Addi-
+style injection attacks have so far only been applied to auxiliary tionally, certain instructions featuring implicit loads, including
+history-based branch prediction and dependency prediction the pervasive x86 ret instruction, should be blacklisted and
+buffers that accumulate program metadata to steer the victim’s emulated with equivalent serialized instruction sequences. We
+transient execution indirectly. Our techniques, on the other observe extensive performance overheads of factor 2 to 19 for
+hand, intervene much more directly in the victim’s transient our evaluation of prototype compiler mitigations, depending
+data stream by injecting erroneous load values straight from on the application and whether lfences were inserted by an
+the CPU’s memory hierarchy, i.e., intermediate load and store optimized compiler pass or through a naive post-compilation
+buffers and caches.                                                          assembler approach.
+   These fundamentally different microarchitectural behaviors                   In summary, our main contributions are as follows:
+(i.e., misprediction vs. illegal data flow) also entail that LVI
+                                                                               • We show that Meltdown-type data leakage can be inverted
+requires defenses that are orthogonal and complementary to
+                                                                                 into a Spectre-like Load Value Injection (LVI) primitive.
+existing Spectre mitigations. Indeed, we show that some of
+                                                                                 LVI transiently hijacks data flow, and thus control flow.
+our exploits can transiently redirect conditional branches, even
+                                                                               • We present an extensible taxonomy of LVI-based attacks.
+after the CPU’s speculation machinery correctly predicted the
+                                                                               • We show the insufficiency of silicon changes in the latest
+architectural branch outcome. Furthermore, since LVI attacks
+                                                                                 generation of acclaimed Meltdown-resistant Intel CPUs
+proceed entirely within the victim domain, they remain intrin-
+                                                                               • We develop practical proof-of-concept exploits against Intel
+sically immune to widely deployed software and microcode
+                                                                                 SGX enclaves, and we discuss implications for traditional
+Meltdown mitigations that flush microarchitectural resources
+                                                                                 kernel and process isolation in the presence of suitable LVI
+after victim execution [25, 29]. Disturbingly, our analysis
+                                                                                 gadgets and faulting or assisted loads.
+reveals that even state-of-the-art hardened Intel CPUs [28], with
+                                                                               • We evaluate compiler mitigations and show that a full
+silicon changes that zero out illegal data flow from faulting or
+                                                                                 mitigation incurs a runtime overhead of factor 2 to 19.
+assisted instructions, do not fully eradicate LVI-based threats.
+   Our findings challenge prior views that, unlike Spectre,
+                                                                             B. Responsible Disclosure and Impact
+Meltdown-type threats could be eradicated straightforwardly at
+the operating system or hardware levels [10, 18, 22, 45, 72].                   We responsibly disclosed LVI to Intel on April 4, 2019.
+Instead, we conclude that potentially every illegal data flow in We also described the non-Intel-specific parts to ARM and
+the microarchitecture can be inverted as an injection source IBM. To develop and deploy appropriate countermeasures, Intel
+to purposefully disrupt the victim’s transient behavior. This insisted on a long embargo period for LVI, namely, until March
+observation has profound consequences for reasoning about 10, 2020 (CVE-2020-0551, Intel-SA-00334). Intel considers
+secure code. We argue that depending on the attacker’s LVI particularly severe for SGX and provides a compiler and
+capabilities, ultimately, every load operation in the victim may assembler-based full mitigation for enclave programs, described
+potentially serve as an exploitable LVI gadget. This is in sharp and evaluated in Section IX. Intel furthermore acknowledged
+                                                                                                                                                           (10 Entries)
+    P   RW US WT UC       A    D   S    G   Physical Page Number   Rsvd.   XD               Reservation   Port 7   Execution             L2 Cache
+
+
+
+
+                                                                                                                                                             Line Fill
+                                                                                              Station                Units            (256 KiB; 4-way)
+
+
+
+
+                                                                                                                                                              Buffer
+                                                                                                          Port 6
+
+
+
+
+                                                                                                                       Store
+                                                                                                          Port 5
+Fig. 1. Overview of an x86 page-table entry and attributes that may trigger                                                           Store Buffer
+                                                                                            CPU Integer   Port 4                      (56 Entries)
+architectural page fault exceptions (red bold) or microcode assists (green italic).          Registers
+
+
+
+
+                                                                                                                               Load
+                                                                                                          Port 3
+
+
+
+
+                                                                                                                       AGU
+Attributes that are periodically cleared by some OS kernels are underlined; all               (180)
+other fields can only be modified by privileged attackers.                                                Port 2                      Load Buffer          L1D
+                                                                                            FPU Vector                                (72 Entries)        Cache
+
+
+
+
+                                                                                                                               Load
+                                                                                                                       AGU
+                                                                                             Registers    Port 1                                         (32 KiB;
+                                                                                              (168)       Port 0
+                                                                                                                                                          8-way)
+                                                                                                                                          MOB
+
+that LVI may in principle be exploited in non-SGX user-
+to-kernel or process-to-process environments and suggested                            Fig. 2. Overview of the memory hierarchy in modern x86 microarchitectures.
+addressing by manually patching any such exploitable gadgets
+upon discovery.
+                                                                         Memory hierarchy: Superscalar CPUs consist of multiple
+   We also contacted Microsoft, who acknowledged the rel-          physical cores connected through a bus interconnect to the
+evance when paging out kernel memory and continues to              memory controller. As the main memory is relatively slow,
+investigate the applicability of LVI to the Windows kernel.        the CPU uses a complex memory subsystem (cf. Figure 2),
+Microsoft likewise suggested addressing non-SGX scenarios          including various caches and buffers. On Intel CPUs, the L1
+by manually patching any exploitable gadgets upon discovery.       cache is the fastest and smallest, closest to the CPU, and split
+                                                                   into a separate unit for data (L1D) and instructions (L1I). L1D
+                        II. BACKGROUND                             is usually a 32 KB 8-way set-associative cache. It is virtually-
+                                                                   indexed and physically-tagged, such that lookups can proceed
+A. CPU Microarchitecture                                           in parallel to address translation. A cache line is 64 bytes, which
+   In a complex instruction set architecture (ISA) such as Intel also defines the granularity of memory transactions (load and
+x86 [31] instructions are decoded into RISC-like micro-ops. store) through the cache hierarchy. To handle various sized
+The CPU executes micro-ops from the reorder buffer out of memory operations, L1D is connected to a memory-order buffer
+order when their operands become available but retires micro- (MOB), which is interfaced with the CPU’s register files and
+ops in order. Modern CPUs perform history-based speculation execution units through dedicated load ports (LPs).
+to predict branches and data dependencies ahead of time.              The MOB includes a store buffer (SB) and load buffer (LB),
+While the CPU implements the most common fast-path logic plus various dependency prediction and resolution circuits to
+directly in hardware, certain corner cases are handled by safeguard correct ordering of memory operations. The SB keeps
+issuing a microcode assist [13, 17]. In such a corner case, track of outstanding store data and addresses to commit stores
+the CPU flags the corresponding micro-op to be re-issued in order, without stalling the pipeline. When a load entry in LB
+later as a microcode routine. When encountering exceptions, is predicted to not depend on any prior store, it is executed out
+misspeculations, or microcode assists, the CPU pipeline is of order. If a store-to-load (STL) dependency is detected, the
+flushed, and any outstanding micro-op results are discarded SB forwards the stored data to the dependent load. However, if
+from the reorder buffer. This rollback ensures that the results of the dependency of a load and preceding stores is not predicted
+unintended transient instructions, which were wrongly executed correctly, these optimizations may lead to situations where
+ahead of time, are never visible at the architectural level.       the load consumes either stale data from the cache or wrong
+      Address translation: Modern CPUs use virtual addresses data from the SB while the CPU reissues the load to obtain
+to isolate concurrently running tasks. A multi-level page-table the correct data. These optimizations within the MOB can
+hierarchy is set up by the operating system (OS) or hypervisor undermine security [9, 23, 35].
+to translate virtual to physical addresses. The lower 12 address      Upon on L1D cache miss, data is fetched from higher levels
+bits are the index into a 4 KB page, while higher address          in the memory hierarchy via the line-fill buffer (LFB), which
+bits index a series of page-table entries (PTEs) that ultimately   keeps   track of outstanding load and store requests without
+yield the corresponding physical page number (PPN). Figure 1 blocking the L1D cache. The LFB retrieves data from the
+overviews the layout of an Intel x86 PTE [13, 32]. Apart from next cache levels or main memory and afterward updates the
+the physical page number, PTEs also specify permission bits to corresponding cache line in L1D. An “LFB hit” occurs if the
+indicate whether the page is present, accessible to user space, CPU has a cache miss for data in a cache line that is in the
+writable, or executable.                                           LFB. Furthermore, uncacheable memory and non-temporal
+   The translation lookaside buffer (TLB) caches recent address stores bypass the cache hierarchy using the LFB.
+translations. Upon a TLB miss, the CPU’s page-miss handler
+performs a page-table walk and updates the TLB. The CPU’s B. Intel SGX
+TLB miss handler circuitry is optimized for the fast path, and        Intel Software Guard Extensions (SGX) [13] provides
+delegates more complex operations, e.g., setting of “accessed” processor-level isolation and attestation for secure “enclaves”
+and “dirty” PTE bits, using microcode assists [17]. Depending in the presence of an untrusted OS. Enclaves are contained in
+on the permission bits, a page fault (#PF) may be raised to the virtual address space of a conventional user-space process,
+abort the memory operation and redirect control to the OS.         and virtual-to-physical address mappings are left under explicit
+control of untrusted system software. To protect against active                       2 Faulting load &B                                     4 Fixup
+
+
+
+
+                                                                      Program
+address remapping attackers [13], SGX maintains a shadow                                                                     load value injection
+                                                                                1 Fill &A
+entry for every valid enclave page in the enclave page-cache                                         3    Transient gadget
+map (EPCM) containing amongst others the expected virtual
+                                                                                                          array[B] or CALL *B
+address. Valid address mappings are cached in the TLB, which
+
+
+
+
+                                                                      ISA
+                                                                                                   illegal microarchitectural serve
+is flushed upon enclave entry, and a special EPCM page fault
+
+
+
+
+                                                                      µ-Arch
+is generated when encountering an illegal virtual-to-physical                                       A                                 µ-Arch buffer
+
+mapping (cf. Appendix A).                                                               A                           B                                 Mem
+   However, previous work showed that Intel SGX root attackers
+can mount high-resolution, low-noise side-channel attacks           Fig. 3. Phases in a Load Value Injection (LVI) attack: (1) a microarchitectural
+                                                                    buffer is filled with value A; (2) the victim executes a faulting or assisted load
+through the cache [7, 46, 52], branch predictors [15, 24, 40],      to retrieve value B which is incorrectly served from the microarchitectural
+page-table accesses [63, 65, 71], or interrupt timing [64]. In      buffer; (3) the injected value A is forwarded to transient instructions following
+response to recent transient-execution attacks [11, 53, 61, 67],    the faulting or assisted load, which may now perform unintended operations
+                                                                    depending on the available gadgets; (4) the CPU flushes the faulting or assisted
+which can extract enclave secrets from side-channel resistant       load together with all other transient instructions.
+software, Intel released microcode updates which flush microar-
+chitectural buffers on every enclave entry and exit [25, 29].
+                                                                    tributed an injection-based methodology to invert prior predic-
+C. Transient-Execution Attacks                                      tion history side-channels (upper left) by abusing confused-
+   Modern processors safeguard architectural consistency by         deputy code gadgets within the victim domain. At the same
+discarding the results of any outstanding transient instructions    time, Meltdown-type attacks (lower left) demonstrated cross-
+when flushing the pipeline. However, recent research on             domain data leakage. The LVI attack plane (lower right)
+transient-execution attacks [38, 42, 61] revealed that these        remains unexplored until now. In this paper, we adopt an
+unintended transient computations may leave secret-dependent        injection-based methodology known from Spectre attacks
+traces in the CPU’s microarchitectural state, which can be          to reversely exploit Meltdown-type microarchitectural data
+subsequently recovered through side-channel analysis. Follow-       leakage. LVI brings a significant change in the threat model,
+ing a recent classification [10], we refer to attacks exploiting    similar to switching from branch history side-channels to
+misprediction [23, 37, 38, 39, 44] as Spectre-type, and attacks     Spectre-type attacks. Crucially, LVI has the potential to replace
+exploiting transient execution after a fault or microcode           the outcome of any victim load, including implicit load micro-
+assist [9, 42, 53, 57, 61, 67] as Meltdown-type.                    ops like in the x86 ret instruction, with attacker-controlled
+   Meltdown-type attacks extract unauthorized program data          data. This is in sharp contrast to Spectre-type attacks, which
+across architectural isolation boundaries. Over the past years,     can only replace the outcomes of branches and store-to-load
+faulting loads with different exception types and microcode         dependencies by poisoning execution metadata accumulated in
+assists have been demonstrated to leak secrets from intermediate    various microarchitectural predictors.
+microarchitectural buffers in the memory hierarchy: the L1 data
+cache [42, 61, 70], the line-fill buffer and load ports [53, 67],   A. Attack Overview
+the FPU register file [57], and the store buffer [9, 51].              We now outline how LVI can hijack the result of a trusted
+   A perpendicular line of Spectre-type attacks, on the other       memory load operation, under the assumption that attackers
+hand, aims to steer transient execution in the victim domain        can provoke page faults or microcode assists for (arbitrary)
+by poisoning various microarchitectural predictors. Spectre         load operations in the victim domain. The attacker’s goal is
+attacks are limited by the depth of the transient-execution         to force a victim to transiently compute on unintended data,
+window, which is ultimately bounded by the size of the reorder      other than the expected value in trusted memory. Injecting such
+buffer [68]. Most Spectre variants [38, 39, 44] hijack the          unexpected load values forces a victim to transiently execute
+victim’s transient control flow by mistraining shared branch        gadget code immediately following the faulting or assisted load
+prediction history buffers prior to entering the victim domain.     instruction with unintended operands.
+Yet, not all Spectre attacks depend on branch history, e.g.,           Figure 3 overviews how LVI exploitation can be abstractly
+in Spectre-STL [23] the processor’s memory disambiguation           broken down into four phases.
+predictor incorrectly speculates that a load does not depend on      1) In the first phase, the microarchitecture is optionally
+a prior store, allowing the load to transiently execute with a          prepared in the desired state by filling a hidden buffer
+stale outdated value. Spectre-STL has for instance been abused          with an (attacker-controlled) value A.
+to hijack the victim’s transient control flow in case the stale      2) The victim then executes a load micro-op to fetch a trusted
+value is a function pointer or indirect branch target controlled        value B. However, in case this instruction suffers a page
+by a previous attacker input [68].                                      fault or microcode assist, the CPU may erroneously serve
+                                                                        the load request from the microarchitectural buffer. This
+                III. L OAD VALUE I NJECTION                             results in incorrect forwarding of value A to dependent
+   Table I summarizes the existing transient-execution attack           transient micro-ops following the faulting or assisted load.
+landscape. The Spectre family of attacks (upper right) con-             At this point, the attacker has succeeded in tricking the
+   victim into transiently computing on the injected value A
+                                                                                     600
+
+
+
+
+                                                                       Access time
+   instead of the trusted value B.
+
+
+
+
+                                                                        [cycles]
+3) These unintended transient computations may subsequently                          400
+   expose victim secrets through microarchitectural state                            200
+   changes. Depending on the specific “gadget” code sur-                              0
+                                                                                           0   50         100           150        200          250
+   rounding the original load operation, LVI may either encode
+                                                                                                                 Page
+   secrets directly or serve as a transient control or data flow
+   redirection primitive to facilitate second-stage gadget abuse,     Fig. 4. Access times to the probing array after the execution of Listing 1.
+                                                                      The dip at 68 (‘D’) is the transmission specified by the victim’s architectural
+   e.g., when B is a trusted code or data pointer.                    program semantics. The dip at 83 (‘S’) is the victim secret at the address
+4) The architectural results of gadget computations are even-         untrusted_arg injected by the attacker.
+   tually discarded at the retirement of the faulting or assisted
+   load instruction. However, secret-dependent traces may have            1    void call_victim(size_t untrusted_arg) {
+   been left in the CPU’s microarchitectural state, which can             2        *arg_copy = untrusted_arg;
+                                                                          3        array[**trusted_ptr * 4096];
+   be subsequently recovered through side-channel analysis.               4    }
+
+B. A Toy Example
+                                                                      Listing 1: An LVI toy gadget for leaking arbitrary data from a victim domain.
+   Listing 1 provides a toy LVI gadget to illustrate how faulting
+loads in a victim domain may trigger incorrect transient
+forwarding. Our example gadget bears a high resemblance the architecturally intended value that was processed after the
+to known Spectre gadgets but notably does not rely on branch faulting load got successfully re-issued, while the second dip
+misprediction or memory disambiguation. Furthermore, our corresponds to the victim secret at the address chosen by the
+gadget executes entirely within the victim domain and is hence attacker. This toy example hence serves as a clear illustration
+not affected by widely deployed microcode mitigations that of the danger of incorrect transient forwarding following a
+flush microarchitectural buffers on context switch. Regardless faulting load in a victim domain. We elaborate further on
+of the prevalence of this specific toy gadget, it serves as an attacker assumptions and gadget requirements for different LVI
+initial example which is easy to understand and illustrates the variants in Sections IV and VI respectively.
+power of LVI as a generic attack primitive.
+   Following the general outline of Figure 3, the gadget code C. Difference with Spectre-type Attacks
+in Listing 1 first copies a 64-bit value untrusted_arg
+provided by the attacker into trusted memory (e.g., onto the            While LVI adopts a gadget-based exploitation methodology
+stack) at line 2. In the example, the argument copy is further       known   from Spectre-type attacks, both attack families exploit
+not used, and this store operation merely serves to bring some       fundamentally    different microarchitectural behaviors (i.e., incor-
+attacker-controlled value into some microarchitectural buffer.       rect transient  forwarding  vs. misprediction). We explain below
+Subsequently, in the second phase of the attack, a pointer-          how   LVI  is different from  and requires orthogonal mitigations
+to-pointer trusted_ptr (e.g., a pointer in a dynamically             to known    Spectre  variants.
+allocated struct) is dereferenced at line 3. We assume that, upon          a) LVI vs. branch prediction: Most Spectre variants [10,
+the first-level pointer dereference, the victim suffers a page fault 38, 39, 44] transiently hijack branch outcomes in a victim pro-
+or microcode assist. The faulting load causes the processor to cess by poisoning various microarchitectural branch prediction
+incorrectly forward the attacker’s value untrusted_arg that history buffers. On recent and updated systems, these buffers
+was previously brought into the store buffer by the completely are typically not simultaneously shared anymore and flushed
+unrelated store at line 2, like in a Meltdown-type attack [9]. on context switch. Furthermore, to foil mistraining strategies
+At this point, the attacker has succeeded in replacing the within a victim domain, hardened compilers insert explicit
+architecturally intended value at address *trusted_ptr with lfence barriers after potentially mispredicted branches.
+her own chosen value. In the third phase of the attack, the             In contrast, LVI allows to hijack the result of any victim load
+gadget code transiently uses untrusted_arg as the base micro-op, not just branch targets. By directly injecting incorrect
+address for a second-level pointer dereference and uses the values from the memory hierarchy, LVI allows data-only attacks
+result as an index in a lookup table. Similar to a Spectre as well as control-flow redirection in the transient domain.
+gadget [38], the lookup in array serves as the sending end Essentially, LVI and Spectre exploit different subsequent phases
+of a cache-based side-channel, allowing to encode arbitrary of the victim’s transient execution: while Spectre hijacks control
+memory locations within the victim’s address space.                  flow before the architectural branch outcome is known, LVI-
+   Figure 4 illustrates how in the final phase of the attack, based control-flow redirection manifests only after the victim
+after the fault has been handled and the load has been re- attempts to fetch the branch-target address from application
+issued allowing the victim to complete, adversaries can abuse memory. LVI does not rely on mistraining of any (branch)
+access timings to the probing array to reconstruct secrets predictor, and hence, applies even to CPUs without exploitable
+from the victim’s transient execution. Notably, the timing prediction elements, and to systems protected with up-to-date
+diagram showcases two clear drops: one dip corresponds to microcode and compiler mitigations.
+     b) LVI vs. speculative store bypass: Spectre-STL [23]         induce demand paging non-present faults by abusing the
+exploits the memory disambiguation predictor, which may            OS interface to unmap targeted victim pages through legacy
+speculatively issue a load even before all prior store addresses   interfaces or contention of the shared page cache [19]. Finally,
+are known. That is, in case a load is mispredicted to not depend   more recent works showed that Meltdown-type effects are not
+on a prior store, the store is incorrectly not forwarded and the   limited to architectural exceptions, but also exist for assisted
+load transiently executes with a stale outdated value.             loads [9, 53, 67]. In case a microcode assist is required, the
+   Crucially, while Spectre-STL is strictly limited to injecting   load micro-op does not architecturally commit, but may still
+stale values for loads that closely follow a store to the exact    transiently forward incorrect values before being re-issued as
+same address, LVI has the potential to replace the result of       a microcode routine. Microcode assists occur in a wide variety
+any victim load with unrelated and possibly attacker-controlled    of conditions, including subnormal floating point numbers and
+data. LVI therefore drastically widens the spectrum of incorrect   setting of “accessed” and “dirty” PTE bits [13, 29].
+transient paths. As an example, the code in Listing 1 is                 c) Code gadgets: A final yet crucial requirement for LVI
+not in any way exposed to Spectre-STL since the store and          is the presence of a suitable code gadget that allows to hijack the
+load operations are to different addresses, but this gadget        victim’s transient execution and encode unintended secrets in
+can still be exploited with LVI in case the load suffers a         the microarchitectural state. In practice, this requirement comes
+page fault or microcode assist. Consequently, LVI is also not      down to identifying a load operation in the victim code that
+affected by Spectre-STL mitigations, which disable the memory      can be faulting or assisted, followed by an instruction sequence
+disambiguation predictor in microcode or hardware.                 that redirects control or data flow based on the loaded value
+     c) LVI vs. value prediction: While value prediction has       (e.g., a pointer, or array index). We find that there are many
+already been proposed more than two decades ago [41, 69],          different types of gadgets which mostly consist of only a few
+commercial CPUs do not implement it yet due to complexity          ubiquitously used instructions. We provide practical instances
+concerns [49]. As long as no commercial CPU supports value         of such exploitable gadgets in Section VI.
+speculation, Spectre-type value misprediction attacks are purely
+theoretical. In LVI, there is no mistraining of any (value)                   V. B UILDING B LOCKS OF THE ATTACK
+predictor, and hence, it applies to today’s CPUs already.            We compose transient fault-injection attacks using the three
+                                                                   building blocks described in the previous section and Figure 3.
+        IV. ATTACKER M ODEL AND A SSUMPTIONS
+   We focus on software adversaries who want to disclose A. Phase P1: Microarchitectural Poisoning
+secrets from an isolated victim domain, e.g., the OS kernel,         The main challenge in the first phase is to prepare the
+another process, or an SGX enclave. For SGX, we assume CPU’s microarchitectural state such that a (controlled) incorrect
+an attacker with root privileges, i.e., the OS is under control transient forwarding happens for the faulting load in the
+of the attacker [13]. Successful LVI attacks require carefully second stage. We later classify LVI variants based on the
+crafted adversarial conditions. In particular, we identify the microarchitectural buffer that forwards the incorrect data.
+following three requirements for LVI exploitability:              Depending on the variant, it suffices in this phase to fill a
+      a) Incorrect transient forwarding: As with any fault particular buffer (cf. Section II-A: L1D, LFB, SB, LP) with
+injection attack, LVI requires some form of exploitable incorrect a chosen value at a chosen location. This is not always a
+behavior. We exploit that faulting or assisted loads do not al- requirement, as we also consider a special LVI-NULL variant
+ways yield the expected architectural result, but may transiently that abuses incorrect forwarding of 0x00 dummy values which
+serve dummy values or poisoned data from various microarchi- are often returned when faulting loads miss the cache, or on
+tectural buffers. There are many instances of incorrect transient Meltdown-resistant microarchitectures [28]. Such null values
+forwarding in modern CPUs [9, 10, 42, 53, 57, 61, 67]. In are “hard wired” in the CPU, and the poisoning phase can
+this work, we show that such incorrect transient forwarding is hence be entirely omitted for LVI-NULL attacks.
+not limited to cross-domain data leakage. We are the first to        In a straightforward scenario, the shared microarchitectural
+show cross-domain data injection and identify dummy 0x00 buffer can be poisoned directly from within the attacker context.
+values as an exploitable incorrect transient forwarding source, This scenario assumes, however, that said buffer is not explicitly
+thereby widening the scope of LVI even to microarchitectures overwritten or flushed when switching from the attacker to the
+that were previously considered Meltdown-resistant.               victim domain, which is often not anymore the case with recent
+      b) Faulting or assisted loads: LVI requires firstly the software and microcode mitigations [25, 29]. Alternatively,
+ability to (directly or indirectly) provoke architectural excep- for buffers competitively shared among logical CPUs, LVI
+tions or microcode assists for legitimate loads executed by attackers can resort to concurrent poisoning from a co-resident
+the victim. This includes implicit load micro-ops as part of hyperthread running in parallel to the victim [53, 61, 67].
+larger ISA instructions, e.g., popping the return address from       Finally, in the most versatile LVI scenario, the attack
+the stack in the x86 ret instruction. Privileged SGX attackers runs entirely within the victim domain without placing any
+can straightforwardly provoke page faults for enclave memory assumptions on prior attacker execution or co-residence. We
+loads by modifying untrusted page tables, as demonstrated abuse appropriate “fill gadgets” preceding the faulting load
+by prior research [65, 71]. Even unprivileged attackers can within the victim execution. As explored in Section VI, LVI
+variants may impose more or fewer restrictions on suitable fill            a) Disclosure gadget: A first type of gadget, akin Spectre-
+gadget candidates. The most generically exploitable fill gadget      PHT-style information disclosure, encodes victim secrets in
+loads or stores attacker-controlled data from or to an attacker-     the instructions immediately following the faulting load (cf.
+chosen location, without introducing any architectural security      Listing 1). The gadget encodes secrets in conditional control
+problem. This is a common case if attacker and victim share          flow or data accesses. Importantly, however, this gadget does
+an address space (enclave, user-kernel boundary, sandbox) and        not need to be secret-dependent. Hence, LVI can even target
+exchange arguments or return values via pointer passing.             side-channel resistant constant-time code [16]. That is, at the
+B. Phase P2: Provoking Faulting or Assisted Loads                    architectural level, the victim code only dereferences known,
+                                                                     non-confidential values when evaluating branch conditions or
+   In the second and principal LVI phase, the victim executes a      array indices. At the microarchitectural level, however, the
+faulting or assisted load micro-op triggering incorrect transient    faulting load in the second LVI phase causes the known value to
+forwarding. The crucial challenge here is to provoke a fault or      be transiently replaced. As a result of this “transient remapping”
+assist for a legitimate and trusted load executed by the victim.     primitive, the gadget instructions may now inadvertently leak
+      a) Intel SGX: When targeting Intel SGX enclaves,
+                                                                     secret values that were brought into the targeted microarchi-
+privileged adversaries can straightforwardly manipulate PTEs
+                                                                     tectural buffer during prior victim execution.
+in the untrusted OS to provoke page-fault exceptions [71]
+                                                                           b) Control-flow hijack gadget: A second and more
+or microcode assists [9, 53]. Even user-space SGX attackers
+                                                                     powerful type of LVI gadgets, mirroring Spectre-BTB-style
+can indirectly revoke permissions for enclave code and data
+                                                                     branch-target injection, exploits indirect branches in the victim
+pages through the unprivileged mprotect system call [61].
+                                                                     code. In this case, the attacker’s goal is not to disclose
+Alternatively, if the targeted LVI gadget requires a more precise
+                                                                     forwarded values, but instead to abuse them as a transient
+temporal granularity, privileged SGX attackers can leverage a
+                                                                     control-flow hijacking primitive. That is, when dereferencing
+single-stepping interrupt attack framework like SGX-Step [63]
+                                                                     a function pointer (call, jmp) or loading a return address
+to manipulate PTEs and revoke enclave-page permissions
+                                                                     from the stack (ret), the faulting load micro-op in the victim
+precisely at instruction-level granularity.
+                                                                     code may incorrectly pick up attacker-controlled values from
+      b) Generalization to other environments.: In the more
+                                                                     the poisoned microarchitectural buffer. This essentially enables
+general case of unprivileged cross-process, cross-VM, or
+                                                                     the attacker to arbitrarily redirect the victim’s transient control
+sandboxed attackers, we investigated exploitation via memory
+                                                                     flow to selected second-stage code gadgets found in the victim
+contention. Depending on the underlying OS or hypervisor
+                                                                     address space. Adopting established techniques from jump-
+implementation and configuration, an attacker can forcefully
+                                                                     oriented [5] and return-oriented programming (ROP) [56],
+evict selected virtual memory pages belonging to the victim
+                                                                     second-stage gadgets can further be chained together to com-
+via legacy interfaces or by increasing physical memory utiliza-
+                                                                     pose arbitrary transient instruction sequences. Akin traditional
+tion [19]. The “present” bit of the associated PTE is cleared (cf.
+                                                                     memory-safety exploits, attackers may also leverage “stack
+Figure 1), and the next victim access faults. On Windows, this
+                                                                     pivoting” techniques to transiently point the victim stack to an
+can even affect the kernel heap due to demand paging [50].
+   Furthermore, prior research has shown that the page-              attacker-controlled memory region.
+replacement algorithm on Windows periodically clears “ac-               Although they share similar goals and exploitation method-
+cessed” and “dirty” PTE bits [53]. Hence, unprivileged attackers     ologies, LVI-based control-flow hijacking should be regarded as
+can simply wait until the OS clears the accessed bit on the          a complementary threat compared to Spectre-style branch-target
+victim PTE. Upon the next access to that page, the CPU’s             injection. Indeed, LVI only manifests after the victim attempts
+page-miss handler circuitry prematurely aborts the victim’s          to fetch the architectural branch target, whereas Spectre abuses
+load micro-op to issue a microcode assist for re-setting the         speculative execution before the actual branch outcome is
+accessed bit on the victim PTE [13, 53]. Finally, even without       determined. Hence, the CPU may first (correctly or incorrectly)
+any OS intervention, a victim program may expose certain             predict transient control flow based on the history accumulated
+load gadget instructions that always require a microcode assist      in the BTB and RSB, until the victim execution later attempts
+(e.g., split-cacheline accesses which have been abused to leak       to verify the speculation by comparing the actual branch-target
+data from load ports [66, 67]).                                      address loaded from application memory. At this point, LVI
+                                                                     kicks in since the faulting load micro-op yields an incorrect
+C. Phase P3: Gadget-Based Secret Transmission                        attacker-controlled value and erroneously redirects the transient
+   The key challenge in the third LVI phase is to identify an ex-    instruction stream to a poisoned branch-target address.
+ploitable code “gadget” exhibiting incorrect transient behavior         LVI-based control-flow hijack gadgets can be as little as a
+over poisoned data forwarded from a faulting load micro-             single x86 ret instruction, making this case extremely danger-
+op in the previous phase. In contrast to all prior Meltdown-         ous. As explained in Section IX, fully mitigating LVI requires
+type attacks, LVI attackers do not control the instructions          blacklisting all indirect branch instructions and emulating them
+surrounding the faulting load as the load runs entirely in           with equivalent serialized instruction sequences.
+the victim domain. We, therefore, propose a gadget-oriented                c) Widening the transient window: A final challenge
+exploitation methodology closely mirroring the classification        is that, unlike traditional fault-injection attacks that cause
+from the Spectre world [10, 38].                                     persistent bit flips at the architectural level [36, 47, 59], LVI
+attackers can only disturb victim computations for a limited                                                                P1_gadget:
+
+
+
+
+                                                                                         L1D cache
+                                                                                                                                                         2
+                                                                                                        RAX                  mov (%rdi), %r12
+time interval before the CPU eventually catches up, detects                                          P3 address              mov -8(%rdi), %r13
+the fault, and aborts transient execution. This implies that
+
+
+
+
+                                                                                                                                                              Enclave code
+                                                                                                                        3   P2_gadget:
+there is only a limited “transient window” in which the victim                                                               pop %rax
+                                                                                                                  LVI        retq
+inadvertently computes on the poisoned load values, and all                                                                 P3_gadget:
+                                                                                                                        4
+required gadget instructions need to complete within this          1 Page table entry stack
+                                                                                                                            movb (%rax), %al
+                                                                                                                            mov (%rdi,%al), %rcx
+window to transmit secrets. The transient window is ultimately
+bounded by the size of the processor’s reorder buffer [68].
+
+
+
+
+                                                                                                                                                             User page
+                                                                                                                                         RAX
+   Naturally, widening the transient window is a requirement                                                %rdi                P3 gadget address
+common to all transient-execution attacks. Therefore, we can                                                                       virtual page offset
+
+leverage techniques known from prior Spectre attacks [11, 39,
+                                                                  Fig. 5. Transient control-flow hijacking using LVI-L1D: (1) the enclave’s stack
+44]. Common techniques include, e.g., flushing selected victim    PTE is remapped to a user page outside the enclave; (2) a P1 gadget inside the
+addresses or PTEs from the CPU cache.                             enclave loads attacker-controlled data into L1D; (3) a P2 gadget pops trusted
+     d) Summary: To summarize, we construct LVI attacks           data (return address) from the enclave stack, leading to faulting loads which
+                                                                  are transiently served with poisoned data from L1D; (4) the enclave’s transient
+with the three phases P1 (poisoning), P2 (provoking injection),   execution continues at an attacker-chosen P3 gadget encoding arbitrary secrets
+P3 (transmission). For each of the phases, we have different      in the microarchitectural CPU state.
+instantiations, based on the specific environment, hardware,
+and attacker capabilities. We now discuss gadgets in Section VI
+and, subsequently, practical LVI attacks on SGX in Section VII.         b) Gadget requirements: LVI-L1D works on processors
+                                                                   vulnerable to Foreshadow, but with patched microcode, i.e., not
+     VI. LVI TAXONOMY AND G ADGET E XPLOITATION                    on more recent silicon-resistant CPUs [25]. The P1 gadget, a
+   We want to emphasize that LVI represents an entirely new load or store, brings secrets or attacker-controlled data into the
+class of attack techniques. Building on the (extended) transient- L1D cache. The P2 gadget is a faulting or assisted memory
+execution attack taxonomy by Canella et al. [10], we propose an load. The P3 gadget creates a side-channel from the transient
+unambiguous naming scheme and multi-level classification tree domain, or it redirects control flow based on the injected
+to reason about and distinguish LVI variants in Appendix B. data (e.g., x86 call or ret), ultimately also leading to the
+   In the following, we overview the leaves of our classification execution of an attacker-chosen P3 gadget. The addresses in
+tree by introducing the main LVI variants exploiting different both memory operations must have the same page offset (i.e.,
+microarchitectural injection sources (cf. Table I). Given the lowest 12 virtual address bits). This is not a limiting factor
+particular relevance of LVI to Intel SGX, we especially focus since L1D can hold 32 KiB of data, allowing the three gadgets
+on enclave adversaries but also include a discussion on gadget (P1, P2, P3) to be far apart in the enclaved execution. Similar
+requirements and potential applicability to other environments. to architectural memory-safety SGX attacks [62], we found
+                                                                   that high degrees of attacker control are often provided by
+A. LVI-L1D: L1 Data Cache Injection                                enclave entry and exit code gadgets copying user data to or
+   In this section, we contribute an innovative “reverse Fore- from chosen addresses outside the enclave.
+shadow” injection-based exploitation methodology for SGX             Current microcode flushes L1D on enclave entry and exit,
+attackers. Essentially, LVI-L1D can best be regarded as a and hyperthreading is recommended to be disabled [25]. We
+transient page-remapping primitive allowing to arbitrarily empirically confirmed that if hyperthreading is enabled, no P1
+replace the outcome of any legitimate enclave load value (e.g., gadget is required and that on outdated microcode, L1D can
+a return address on the stack) with any data currently residing trivially be poisoned before enclave entry.
+in the L1D cache and sharing the same virtual page offset.              c) Gadget exploitation: Figure 5 illustrates LVI-L1D
+      a) Microarchitectural poisoning: An “L1 terminal fault” hijacking return control flow in a minimal enclave. First, the
+(L1TF) occurs when the CPU prematurely early-outs address attacker uses a page fault controlled-channel [71] or SGX-
+translation when a PTE has the present bit cleared or a reserved Step [63] to precisely advance the enclaved execution to right
+bit set [61, 70]. A special type of L1TF may also occur for before the desired P1 gadget. Next, the attacker sets up the
+SGX EPCM page faults (cf. Appendix A) if the untrusted malicious memory mapping 1 by changing the PPN of the
+PTE contains a rogue physical page number [25, 61]. In our enclave stack page to a user-controlled page. The enclave then
+LVI-L1D attack, the root attacker replaces the PPN field in executes a P1 gadget 2 accessing the user page and loading
+the targeted untrusted PTE, before entering or resuming the attacker-controlled data into the L1D cache (e.g., when invoking
+victim enclave. If the enclave dereferences the targeted location, memcpy to copy parameters into the enclave). Next, the enclave
+SGX raises an EPCM page fault. However, before the fault executes the P2 gadget 3 which pops some data plus a return
+is architecturally raised, the poisoned PPN is sent to the L1D address from the enclave stack. For address resolution, the CPU
+cache. If a cache hit occurs at the rogue physical address first walks the untrusted page tables leading to the rogue PPN
+(composed of the poisoned PPN and the page offset specified to be forwarded to L1D. Since the prior P1 gadget ensured
+by the load operation), illegal values are “injected” into the that data is indeed present in L1D at the required address, a
+victim’s transient data stream.                                    cache hit occurs, and the poisoned data (including the return
+address) is served to the dependent transient micro-ops. Now,         1   ; %rbx: user-controlled argument ptr (outside enclave)
+                                                                      2   sgx_my_sum_bridge:
+execution transiently continues at the attacker-chosen P3 gadget      3    ...
+ 4 residing at an arbitrary location inside the enclave. The          4    call my_sum         ; compute 0x10(%rbx) + 0x8(%rbx)
+                                                                      5    mov %rax,(%rbx)     ; P1: store sum to user address
+P3 gadget encodes arbitrary secrets into the microarchitectural       6    xor %eax,%eax
+state before the CPU resolves the EPCM memory accesses,               7    pop %rbx
+                                                                      8    ret                 ; P2: load from trusted stack
+unrolls transient execution, and raises a page fault.
+   Note that for clarity, we focused on hijacking ret con-
+                                                                      Listing 2: Intel edger8r-generated code snippet with LVI-SB gadget.
+trol flow in the above example, but we also demonstrated
+successful LVI attacks for jmp and call indirect control-
+flow instructions. We observe that large or repeated P1 loads       code is responsible for transparently verifying and copying
+enable attackers to setup a fake “transient stack” in L1D to        user arguments to and from enclave memory. The omitted code
+repeatedly inject illegal values for consecutive enclave stack      verifies that the untrusted argument pointer, which is also used
+loads (pop-ret sequences). Much like in architectural ROP           to pass the result, lies outside the enclave [62].
+code re-use attacks [56], we experimentally confirmed that             An attacker can interrupt the enclave after line 4, clear the
+attackers may chain together multiple P3 gadgets to compose         supervisor or accessed bit for the enclave stack, and resume
+arbitrary transient computations. LVI attackers are only limited    the enclave. As the edger8r bridge code solely verifies that
+by the size of the transient window (cf. Section V-C).              the attacker-provided argument pointer lies outside the enclave,
+      d) Applicability to non-SGX environments: We care-            it provides the attacker with full control over the lower 12 bits
+fully considered whether cross-process or virtual machine           of the store address (P1). When the enclave code returns at
+Foreshadow variants [70] may also be reversely exploited            line 8, the control flow is redirected to the attacker-injected
+through an injection-based LVI methodology. However, we             location, as the faulting or assisted ret (P2) incorrectly picks
+concluded that these variants are already properly prevented by     up the value from the SB (which in this case is the sum of two
+the recommended PTE inversion [12] countermeasure, which            attacker-provided arguments). Similar to LVI-L1D (Figure 5),
+has been widely deployed in all major OSs (cf. Appendix B).         an attacker can encode arbitrary enclave secrets by chaining
+                                                                    together one or more P3 gadgets in the victim enclave code.
+B. LVI-SB, LVI-LFB, and LVI-LP: Buffer and Port Injection
+                                                                       Finally, note that LVI is not limited to control flow redirection
+   LVI-SB applies an injection-based methodology to reversely       as secrets may also be encoded directly in the data flow through
+exploit store buffer leakage. The recent Fallout [9] attack         a combined P2-P3 gadget (e.g., by means of a double-pointer
+revealed how faulting or assisted loads can pick up SB data if      dereference as illustrated in the toy example of Listing 1).
+the page offset of the load (least-significant 12 virtual address         c) Applicability to non-SGX environments: Importantly,
+bits) matches with that of a recent outstanding store. Similarly,   in contrast to LVI-L1D above, SB, LFB, and LP leakage does
+LVI-LFB and LVI-LP inject from the line-fill buffer and load        not necessarily require adversarial manipulation of PTEs, or
+ports, respectively, which were exploited for data leakage in       rely on microarchitectural conditions that are specific to Intel
+the recent RIDL [67] and ZombieLoad [53] attacks.                   SGX. Hence, given a suitable fault or assist primitive plus the
+      a) Gadget requirements: In response to Fallout, RIDL,         required victim code gadgets, LVI-SB, LVI-LFB, and LVI-LP
+and ZombieLoad, recent Intel microcode updates now overwrite        may be relevant for other contexts as well (cf. Section VIII).
+SB, LFB, and LP entries on every enclave and process context
+switch [29]. Hence, to reversely exploit SB, LFP, or LP leakage,    C. LVI-NULL: 0x00 Dummy Injection
+we first require a P1 gadget to bring interesting data (e.g.,          A highly interesting special case is LVI-NULL, which
+secrets or attacker-controlled addresses) into the appropriate      is based on the observation that known Meltdown-type at-
+buffer. Next, we need a P2 gadget consisting of a trusted load      tacks [42, 61] commonly report a strong bias to the value
+operation which can be faulted or assisted, followed by a P3        zero for faulting loads. We experimentally confirmed that the
+gadget creating a side-channel for data transmission or control     latest generation of acclaimed Meltdown-resistant Intel CPUs
+flow redirection. For LVI-SB, we further require that the store     (RDCL_NO [28] from Whiskey Lake onwards) merely zero-out
+and load addresses in P1 and P2 share the same page offset          the results of faulting load micro-ops while still passing a
+and are sufficiently close, such that the injected data in P1       dummy 0x00 value to dependent transient instructions. While
+has not yet been drained from the store buffer. Alternatively,      this nulling strategy indeed suffices to prevent Meltdown-type
+for LVI-LFB and LVI-LP, attackers may resort to injecting           data leakage, we show that the ability to inject zero values in the
+poisoned data from a sibling logical core, as LFB and LP are        victim’s transient data stream can be dangerously exploitable.
+competitively shared between hyperthreads [29, 53].                 Hence, LVI-NULL reveals a fundamental shortcoming in
+      b) Gadget exploitation: We found that LVI-SB can be a         current silicon-level mitigations, and ultimately requires more
+particularly powerful primitive, given the prevalence of store      extensive changes in the way the CPU pipeline is organized.
+operations closely followed by a return or indirect call. We              a) Gadget requirements: Unlike the other LVI variants,
+illustrate this point in Listing 2 with trusted proxy bridge code   LVI-NULL does not rely on any microarchitectural buffer to
+that is automatically generated by Intel’s edger8r tool of          inject poisoned data, but instead directly abuses dummy 0x00
+the official SGX-SDK [30]. The edger8r-generated bridge             values injected from the CPU’s silicon circuitry in the P1 phase.
+  NULL                                                            %rbx=NULL         1   asm_oret: ; (linux-sgx/sdk/trts/linux/trts_pic.S#L454)
+                               &P3_gadget                                           2     ...
+     2                                                                              3     mov    0x58(%rsp),%rbp        ; %rbp <- NULL
+                                                                                    4     ...
+                                              %rax                                        mov    %rbp,%rsp              ; %rsp <- NULL
+                P2_gadget:       1
+                                                                                    5
+
+                mov (%rax), %rbx            &trusted_func_pt                        6     pop    %rbp                   ; %rbp <- *(NULL)
+                                                                                    7     ret                           ; %rip <- *(NULL+8)
+                call (%rbx)
+                                             &trusted_func
+
+                                                                                         Listing 3: LVI-NULL stack hijack gadget in Intel SGX-SDK.
+Fig. 6. Transient control-flow hijacking using LVI-NULL: (1) a P2 gadget
+inside the enclave dereferences a function pointer-to-pointer, leading to a
+faulting load which forwards the dummy value null; (2) the following indirect
+                                                                   restore the enclave execution context when returning from an
+call transiently dereferences the attacker-controlled null page outside the
+                                                                   untrusted function.1 An attacker can interrupt the victim code
+enclave, causing execution to continue at an attacker-chosen P3 gadget address.
+                                                                   right before line 3, and revoke access rights on the trusted
+                                                                   stack page used by the enclave entry code. After resuming the
+The P2 gadget consists of a trusted load operation that can enclave, the victim then page faults at line 3. However, the
+be faulted or assisted, followed by a P3 gadget which, when transient execution first continues with a zeroed %rbp register,
+operating on the unexpected value null, creates a side-channel which eventually gets written to the %rsp stack pointer register
+for secret transmission or control-flow redirection.               at line 5. Crucially, at this point, all subsequent pop and
+   In some scenarios, transiently replacing a trusted load micro- ret transient instructions dereference the attacker-controlled
+op with the unexpected value zero may directly lead to memory page mapped at virtual address null. This stack pointer
+information disclosure, as explored in the AES-NI case study of zeroing primitive essentially allows LVI-NULL attackers to
+Section VII-B. Moreover, LVI-NULL is especially dangerous setup an arbitrary fake transient “shadow stack” at address null.
+in the common case of indirect pointer dereferences.               We experimentally validated that this technique can furthermore
+      b) Gadget exploitation: While transiently computing on be abused to mount a full transient ROP [56] attack by chaining
+zero values might at first seem rather innocent, we make the together multiple subsequent pop-ret gadgets.
+key insight that zero can be regarded as a valid virtual address        c) Applicability to non-SGX environments: LVI-NULL
+and that SGX root attackers can trivially map an arbitrary does not exploit any microarchitectural properties that are
+memory page at virtual address null. Using this technique, specific to Intel SGX, and may apply to other environments as
+we contribute an innovative transient null-pointer dereference well. However, we note that exploitation may be hindered by
+primitive that allows to hijack the result of any indirect pointer various architectural and software-level defensive measures that
+dereference in the victim enclave’s transient domain.              are in place to harden against well-known architectural null
+   We first consider the case of a data pointer stored in trusted pointer dereference bugs. Some Linux distributions do not allow
+memory, e.g., as a local variable on the stack. After revoking to map virtual address zero in user space. Furthermore, recent
+access rights on the respective enclave memory page, loading x86 SMAP and SMEP architectural features further prohibit
+the pointer forces its value to zero, causing any following respectively user-space data and code pointer dereferences in
+dereferences in the transient domain to read attacker-controlled kernel mode. SMAP and SMEP have been shown to also hold
+data via the null page. This serves as a powerful “transient in the microarchitectural transient domain [10, 26].
+pointer-value hijacking” primitive to inject arbitrary data in a              VII. LVI C ASE S TUDIES ON I NTEL SGX
+victim enclaved execution, which can be subsequently used in
+                                                                   A. Gadget in Intel’s Quoting Enclave
+a P3 gadget to disclose secrets or redirect control flow.
+   Figure 6 illustrates how the above technique can furthermore       In this section, we show that exploitable LVI gadgets may
+be exploited to arbitrarily hijack transient control flow in       occur  in real-world software. We analyze Intel’s trusted quoting
+the case of function pointer-to-pointer dereferences, e.g., a      enclave   (QE), which has been widely studied in previous
+function pointer in a heap object. The first dereference yields    transient-execution    research [11, 53, 61] to dismantle remote
+zero, and the actual function address is thereafter retrieved      attestation   guarantees   in the Intel SGX ecosystem. As a
+via the attacker-controlled null page. For the simpler case of     result, the  QE   trusted  codebase    has been thoroughly vetted
+single-level function pointers, we experimentally found that       and  hardened    against  all  known  Meltdown-type    and Spectre-
+transient control flow cannot be directly redirected to the zero type attacks by manually inserting lfence instructions after
+address outside the enclave, which is in line with architectural potentially mispredicted branches, as well as flushing leaky
+restrictions imposed by Intel SGX [13]. However, adversaries microarchitectural buffers on every enclave entry and exit.
+might load the relocatable enclave image at virtual address             a) Gadget description: We started from the observation
+null. We, therefore, recommend that the first page is marked as    that most    LVI variants first require a P1 load-store gadget
+non-executable or that a short infinite loop is included at the    with  an  attacker-controlled    address and data, followed by a
+base of every enclave image to effectively “trap” any transient    faulting  or  assisted  P2  load  that picks up the poisoned data.
+control flow redirections to virtual address null.                 Similar  to the edger8r       gadget discussed in Section VI-B, we
+  Finally, a special case is loading a stack pointer. Listing 3                     1 Note that we also found similar, potentially exploitable gadgets in the
+shows a trusted code snippet from the Intel SGX-SDK [30] to                       rsp-rbp function epilogues emitted by popular compilers such as gcc.
+  1   __intel_avx_rep_memcpy: ; libirc_2.4/efi2/libirc.a              victim enclave using a controlled-channel attack [71]. Before
+  2      ...                  ; P1: store to user address
+  3      vmovups %xmm0,-0x10(%rdi,%rcx,1)                             resuming the victim, we clear the user-accessible bit for the
+  4      ...                                                          enclave stack. Additionally, to extend the transient window, we
+  5      pop     %r12         ; P2: load from trusted stack
+  6      ret                                                          inserted a memory access which misses the cache before line 3.
+                                                                          In the first experiment, we disable stack randomization in
+ Listing 4: LVI gadget in SGX-SDK intel_fast_memcpy used in QE.       the victim enclave to reliably quantify the success rate of the
+                                                                      attack in the ideal case. LVI works very reliably, picking up
+                                                                      the injected values 99 453 times out of 100 000 runs. With
+therefore focused our manual code review on pointer arguments         on average 9090 tries per second, we achieve an error-free
+which are passed to copy input and output data via untrusted          transmission rate of 9.04 kB/s for our disclosure gadget.
+memory outside the enclave [62]. Particularly, we found that              In the second experiment, we simulate the full attack
+QE securely verifies that the output pointer to hold the resulting    environment including stack randomization. As expected, the
+quote falls outside the enclave while leaving the base address        success rate drops by an average factor of 128. The injected
+in unprotected memory under attacker control. An Intel SGX            return address is picked up 776 times out of 100 000 runs,
+quote is composed of various metadata fields, followed by the         leading to a transmission rate of 70.54 B/s. We did not
+asymmetric signature (cf. Appendix C). After computing the            reproduce this attack against Intel’s officially signed quoting
+signature, but before erasing the EPID private key from enclave       enclave, as we found it especially challenging to debug the
+memory, QE invokes memcpy to copy the corresponding quote             attack for production QE binaries and to locate P3 gadgets that
+metadata fields from trusted stack memory to the output buffer        fit within the limited transient window without excessive TLB
+outside the enclave. Crucially, we found that as part of the last     misses. However, we believe that our experiments showcased all
+metadata fields, a 64-byte attacker-controlled report_data            the required primitives to break Intel SGX’s remote attestation
+value is written to the attacker-provided output pointer.             guarantees, as demonstrated before by SGXPectre [11] and
+   We reverse engineered the proprietary intel_fast_me                Foreshadow [61]. In response to our findings, Intel will harden
+mcpy function used in QE and found that in this case, the             all architectural enclaves with full LVI software mitigations (cf.
+quote is outputted using 128-bit vector instructions. Listing 4       Section IX) so as to restore trust and initiate TCB recovery
+provides the corresponding assembly code snippet, where the           for the SGX ecosystem [27].
+final 128-bit store at line 3 (including 12 bytes of attacker data)
+is closely followed by a pop and ret instruction sequence at          B. Transient Fault Attack on AES-NI
+lines 5-6 when returning from the memcpy invocation. This                In this case study, we show that LVI-NULL can be exploited
+forms an exploitable LVI-SB transient control-flow hijacking          to perform a cryptographic fault attack [47, 59] on Intel’s
+gadget: the vmovups instruction (P1) first fills the store buffer     constant-time AES-NI hardware extension. We exploit that a
+with user data at a user-controlled page offset aligned with the      privileged SGX attacker can induce faulty all-zero round keys
+return address on the enclave stack, and closely afterwards the       into the transient data stream of a minimal AES-NI enclave.
+faulting or assisted ret instruction (P2) incorrectly picks up        After the fault, the output of the decryption carries a faulty
+the poisoned user data. The attacker now succeeded to redirect        plaintext in the transient domain. To simplify the attack, we
+transient control flow to an arbitrary P3 gadget address in           consider a known-ciphertext scenario and we assume a side-
+the enclave code, which may subsequently lead to QE private           channel in the post-processing which allows to recover the
+key disclosure [11]. Note that when transiently executing the         faulty decryption output from the transient domain. Note that
+P3 gadget, the attacker also controls the value of the %r12           prior research [68] on Spectre-type attacks has shown that
+register popped at line 5 (which can be injected via the prior        transient execution may fit a significant number of AES-NI
+stores similarly to the return address). We further remark that       decryptions (over 100 rounds on modern Intel processors).
+Listing 4 is not limited to LVI-SB, since the store data may             Intel AES-NI [21] is implemented as an x86 vector extension.
+also have been committed from the store buffer to the L1 cache        The aesdec and aesdeclast instructions perform one
+and subsequently picked up using LVI-L1D.                             round of AES on a 128-bit register using the round key provided
+   The Intel SGX-SDK [30] randomizes the 11 least significant         in the first register operand. Round keys are stored in trusted
+bits of the stack pointer on enclave entry. However, as return        memory and, depending on the available registers and the
+addresses are aligned, the entropy is only 7 bits, resulting on       AES-NI software implementation, the key schedule is either
+average in a correct alignment in 1 out of every 128 enclave          preloaded or consulted at the start of each round. In our case
+entries when fixing the store address in P1.                          study, we assume that round keys are securely fetched from
+      b) Experimental results: We validate the exploitability         trusted enclave memory before each aesdec instruction.
+and success rate of the above assembly code using a benchmark               a) Attack outline: Figure 7 illustrates the different phases
+enclave on an i7-8650U with the latest microcode 0xb4. We             in our transient fault injection attack on AES-NI:
+inject both the return address and the value popped into %r12          1) We use SGX-Step [63] to precisely interrupt the victim
+via the store buffer. For P3, we can use the poisoned value in            enclave after executing only the initial round of AES.
+%r12 to transmit data over an address outside the enclave. We          2) The root attacker clears the user-accessible bit on the
+ensure that the code in Listing 4 is page aligned to interrupt the        memory page containing the round keys.
+         Architectural
+ 1
+          Execution      movdqu       (%rdx), %xmm0              Input                         2
+                                                                                                    Change Page
+                                                                                                     Permission
+                                                                                                                    address, as in this case the user already architecturally controls
+                         movdqu       (%rcx), %xmm4
+                         add           $0x10, %rdx                  Load RK0                                        the value read by the kernel.
+                         pxor         %xmm4, %xmm0
+         Single Step
+                         movdqu       0x10(%rcx
+                                            2 ), %xmm4
+                                                                                                                          a) Experimental setup: We focus on exploiting LVI-SB
+
+
+
+
+                                                                                  Repeated 9
+                                                                     Load RK1
+                         aesdec       %xmm4, %xmm0                                                                  via microcode assists for setting the accessed bit in supervisor
+
+
+
+
+                                                                                    times
+                         movdqu       0x20(%rcx), %xmm4
+                                                                     Load RK2
+                         aesdec
+                         ...
+                                       %xmm4, %xmm0                                                                 PTEs. In our case study, we execute the P1 poisoning phase
+          Transient      movdqu       0xa0(%rcx), %xmm4              Load RK10
+     3
+          Execution      aesdeclast   %xmm4, %xmm0
+                                                                                                                    directly in user space by abusing that current microcode
+                         movdqu       %xmm0, -0x10(%r8,%rdx,1)           Output
+                                                                                               4
+                                                                                                   Recover Faulty   mitigations only flush the store buffer on kernel exit to prevent
+                                                               4                                      Output
+                         access oracle[output[byte_index] * 4096];
+                                                                                                                    leakage [9, 29]. As the store buffer is not drained on kernel
+                                                                                                                    entry, it can be filled with attacker-chosen values by writing
+Fig. 7. Overview of the AES-NI fault attack: (1) the victim architecturally
+executes the initial AES round, which xors the input with round key 0; (2)                                          to arbitrary user-accessible addresses before performing the
+access rights on the memory page holding the key schedule are revoked; (3)                                          system call. Note that, alternatively, the store buffer could also
+upon the next key access (P2), the enclave suffers a page fault, causing the                                        be filled during kernel execution by abusing a selected P1
+CPU to transiently execute the next 10 AES rounds with zeroed round keys; (4)
+finally the faulty output is encoded (P3) through a cache-based side-channel.                                       gadget, similar to our SGX attacks.
+                                                                                                                       In the P2 phase, the attacker needs to trigger a faulting or
+                                                                                                                    assisted load micro-op in the kernel. In our proof-of-concept,
+ 3) The attacker resumes the enclave, leading to a page fault                                                       we assume that the targeted supervisor page is swappable, as
+    when loading the next round keys from trusted memory. We                                                        is the case for Windows kernel heap objects [50], but to the
+    abuse theses faulting load as P2 gadgets which transiently                                                      best of our knowledge not for the Linux kernel. In order to
+    forward dummy (all-zero) round keys to the remaining                                                            repeatedly execute the same experiment and assess the overall
+    aesdec instructions. Note that we do not need a P1                                                              success rate, we simulate the workings of the page-replacement
+    gadget, as the CPU itself is responsible for zero-injection.                                                    algorithm by means of a small kernel module, which artificially
+ 4) Finally, we use a P3 disclosure gadget after the decryption.                                                    clears the accessed bit on the targeted kernel page.
+   By forcing all but the first AES round key to zero, our                                                             As we only want to demonstrate the building blocks of the
+attack essentially causes the victim enclave to compute a round-                                                    attack, we did not actively look for real-world gadgets in the
+reduced AES in the transient domain. To recover the first round                                                     kernel. For our evaluation, we manually added a simple P3
+key, and hence the full AES key, the attacker can simply feed                                                       disclosure gadget, which, similar to a Spectre gadget, indexes
+the faulty output plaintext recovered from the transient domain                                                     a shared memory region based on a previously loaded value
+to an inverse AES function with all keys set to zero. This                                                          as follows: array[(*kernel_pt) * 4096]. In case the
+results in an output that holds the secret AES first round key,                                                     trusted load on kernel_pt requires a microcode assist, the
+xor-ed with the (known) ciphertext.                                                                                 value written by the user-space attacker will be transiently
+      b) Experimental results: We run the attack for 100                                                            injected from the store buffer and subsequently encoded into
+different AES keys on a Core i9-9900K with RDCL_NO and                                                              the CPU cache.
+the latest microcode 0xae. For each experiment, we run the                                                                b) Experimental results: We evaluated LVI-SB on an
+attack to recover 10 candidates for each byte of the faulty                                                         Intel Core i7-8650U with Linux kernel 5.0. On average, 1
+output. On average, each recovered key candidate matches the                                                        out of every 7739 (n = 100 000) assisted loads in the kernel
+expected faulty output 83 % of the time. Using majority vote                                                        use the injected value from the store buffer instead of the
+for the 10 candidates, we recover the correct output for an                                                         architecturally correct value. For our non-optimized proof-of-
+average of 15.61 out of 16 bytes of the AES block, indicating                                                       concept, this results on average in a successfully injected value
+that the output matches the attack model with 97 % accuracy.                                                        into the kernel execution every 6.5 s. One of the reasons for
+The attack takes on average 25.94 s (including enclave creation                                                     this low success rate is the context switch between P1 and
+time) and requires 246 707 executions of the AES function.                                                          P2, which reduces the probability that the attacker’s value is
+   For post-processing, we modified an AES implementation to                                                        still outstanding in the store buffer [9]. We verified this by
+zero out the round keys after the first round. We successfully                                                      evaluating the injection rate without a context switch, i.e., if
+recovered the secret round-zero key using any of the recovered                                                      the store buffer is poisoned via a suitable P1 gadget in the
+faulty plaintext outputs to the inverse encryption function.                                                        kernel. In this case, on average, 1 out of every 8 (n = 100 000)
+                             VIII. LVI IN OTHER C ONTEXTS                                                           assisted loads in the kernel use the injected value.
+
+A. User-to-Kernel                                                                                                   B. Cross-Process
+   The main challenge in a user-to-kernel LVI attack scenario                                                          We now demonstrate how LVI-LFB may inject poisoned
+is to provoke faulting or assisted loads during kernel execution.                                                   data from a concurrently running attacker process.
+As any application, the kernel may encounter page faults or                                                              a) Experimental setup: For the poisoning phase P1, we
+microcode assists, e.g., due to demand paging via the extended                                                      assume that the attacker and the victim are co-located on the
+page tables setup by the hypervisor, or when swapping out                                                           same physical CPU core [53, 61, 67]. The attacker directly
+supervisor heap memory pages in the Windows kernel [50].                                                            poisons the line-fill buffer by writing or reading values to or
+We do not investigate the more straightforward scenario where                                                       from the memory subsystem. To ensure that the values travel
+the kernel encounters a page fault when accessing a user-space                                                      through the fill buffer, the attacker simply flushes the accessed
+values using the unprivileged cflflush instruction. In case TABLE II. Indirect branch instruction emulations needed to prevent LVI and
+hyperthreading is disabled, the adversary would have to find a whether or not they require a scratch register which can be clobbered.
+suitable P1 gadget that processes untrusted, attacker-controlled
+                                                                      Instruction   Possible Emulation                            Clobber
+arguments in the victim code, similar to our SGX attacks.
+                                                                      ret           pop %reg; lfence; jmp *%reg                       3
+   In our proof-of-concept, the victim application loads a value      ret           not (%rsp); not (%rsp); lfence; ret               7
+from a trusted shared-memory location, e.g., a shared library.        jmp (mem)     mov (mem),%reg; lfence; jmp *%reg                 3
+                                                                      call (mem) mov (mem),%reg; lfence; call *%reg                   3
+As shown by Schwarz et al. [53], Windows periodically clears
+the PTE accessed bit, which may cause microcode assists
+for trusted loads in the victim process. The attacker flushes
+the targeted shared-memory location from the cache, again potentially faulting or assisted load micro-op guarantees that
+using clflush, to ensure that the victim’s assisted load P2 the value forwarded from the load operation is not an injected
+forwards incorrect values from the line-fill buffer [53, 67] value but the architecturally correct one. Relating to the general
+instead of the trusted shared-memory content.                       attack scheme of Figure 3, we introduce an lfence instruction
+      b) Experimental results: We evaluated the success rate in between phases P2 and P3 to inhibit any incorrect transient
+of the attack on an Intel i7-8650U with Linux kernel 5.0. We forwarding by the processor. Crucially, in contrast to existing
+used the same software construct as in the kernel attack for the Spectre-PHT compiler mitigations [10, 28] which only insert
+transmission phase P3. Both attacker and victim run on the lfence barriers after potentially mispredicted conditional
+same physical core but different logical cores. On average, 1 jump instructions, fully mitigating LVI requires stalling the
+out of 101 (n = 100 000) assisted loads uses the value injected processor pipeline after potentially every explicit as well as
+by the attacker, resulting in an injection probability of nearly implicit memory-load operation.
+1 %. With on average 1122 tries per second, we achieve a               Explicit memory loads, i.e., instructions with a memory
+transmission rate of 11.11 B/s for our disclosure gadget.           address as input parameter, can be protected straightforwardly.
+                                                                    A compiler, or even a binary rewriter [14], can add an lfence
+             IX. D ISCUSSION AND M ITIGATIONS                       instruction to ensure that any dependent operations can only
+   In this section, we discuss both long-term silicon mitigations be executed after the load instruction has successfully retired.
+to rule out LVI at the processor design level, as well as compiler- However, some x86 instructions also include implicit memory
+based software workarounds that need to be deployed on the load micro-ops which cannot be mitigated in this way. For
+short-term to mitigate LVI on existing systems.                     instance, indirect branches and the ret instruction load an
+                                                                    address from the stack and immediately redirect control flow to
+A. Eradicating LVI at the Hardware Design Level                     the loaded, possibly injected value. As the faulting or assisted
+   The root cause of LVI needs to be ultimately addressed load micro-op in this case forms part of a larger ISA-level
+through silicon-level design changes in future processors. instruction, there is no possibility to add an lfence barrier
+Particularly, to rule out LVI, the hardware has to ensure that between the memory load (P2) and the control-flow redirection
+no illegal data flows from faulting or assisted load micro- (P3). Table II shows how indirect branch instructions have to be
+ops exist at the microarchitectural level. That is, no transient blacklisted and emulated through an equivalent sequence of two
+computations depending on a faulting or assisted instruction are or more instructions, including an lfence after the formerly
+allowed. We believe this is already the behavior in certain ARM implicit memory load. Notably, as some of these emulation
+and AMD processors, where a faulting load does not forward sequences clobber scratch registers, LVI mitigations for indirect
+any data [2]. Notably, we showed in Section VI-C that it does branches cannot be trivially implemented using binary rewriting
+not suffice to merely zero out the forwarded value, as is the techniques and should preferably be implemented in the
+case in the latest generation of acclaimed Meltdown-resistant compiler back-end, before the register allocation stage.
+Intel processors enumerating RDCL_NO [28].                                a) Evaluation of our prototype solution: We initially im-
+                                                                    plemented a prototypical compiler mitigation using LLVM [43]
+B. A Generic Software Workaround                                    (8.3.0) and applied it to a recent OpenSSL [48] version
+   Silicon-level design changes take considerable time, and (1.1.1d) with default configuration. We chose OpenSSL as
+at least for SGX enclaves a short-term solution is needed it serves as the base of the official Intel SGX-SSL library [33]
+to mitigate LVI on current, widely deployed systems. In allowing to approximate the expected performance impact of
+contrast to previous Meltdown-type attacks, merely flushing the proposed mitigations. Our proof-of-concept mitigation tool
+microarchitectural buffers before or after victim execution allows to augment the building process of arbitrary C code by
+is not sufficient to defend against our novel, gadget-based first instrumenting the compiler to emit LLVM intermediate
+LVI attack techniques. Instead, we propose a software-based code, adding the necessary lfence instructions after every
+mitigation approach which inserts explicit lfence speculation explicit memory load, and finally proceeding to compile the
+barriers to serialize the processor pipeline after every vulnerable modified file to an executable. Our prototype tool cannot
+load instruction. The lfence instruction is guaranteed by mitigate loads which are not visible at the LLVM intermediate
+Intel to halt transient execution until all prior instructions representation, e.g., the x86 back-end may introduce loads
+have completed [28]. Hence, inserting an lfence after every for registers spilled onto the stack after register allocation.
+ Overhead [%]
+
+
+
+
+                        1868.15
+                4,000
+
+
+
+
+                                                                    1372.27
+                                                                              1365.48
+
+
+
+
+                                                                                                       1287.05
+                                                                                                                                                                                                                                                                     gcc-lfence                             clang-full                                 clang-ret                                  own-full                               own-ret
+
+
+
+
+                                                                                                                 1214.73
+                3,000
+
+
+
+
+                                                   978.13
+
+
+
+
+                                                                                                                                                                                                                                                                                                  820.94
+                                                                                              782.29
+
+
+
+
+                                                                                                                                                 758.61
+
+
+
+
+                                                                                                                                                                                                                                                757.21
+                                                                                                                                                                                           715.22
+                                                                                                                                                          712.75
+                                                                                                                                 703.36
+
+
+
+
+                                                                                                                                                                                                                                                            699.04
+
+
+
+
+                                                                                                                                                                                                                                                                                                                                  650.53
+                                                                                                                                                                                                    638.22
+                                                                                                                                                                          568.87
+
+
+
+
+                                                                                                                                                                                                                                                                                543.81
+                                                                                                                                                                                                                           492.88
+
+
+
+
+                                                                                                                                                                                                                                                                                                            439.01
+
+
+
+
+                                                                                                                                                                                                                                                                                                                                                                                                                                430.15
+                                                                                                                                                                                                                                                                                                                                                     379.25
+
+
+
+
+                                                                                                                                                                                                                                                                                                                                                                                                       352.51
+                                                                                                                                                                                                                                                                                                                                                                                                                298.89
+                2,000
+
+
+
+
+                                                                                                                                                                                                                                                                                                                                                              326.5
+
+
+                                                                                                                                                                                                                                                                                                                                                                               247.1
+                                   98.94
+
+
+
+
+                                                                                                                                                                                                                                                                                                                         82.56
+                                                                                                                                                                                                                   16.48
+                                           15.45
+
+
+                                                            15.39
+
+
+
+
+                                                                                                                                                                                                                                    12.42
+
+
+
+
+                                                                                                                                                                                                                                                                                                                                           85.2
+
+
+
+
+                                                                                                                                                                                                                                                                                                                                                                      8.25
+
+
+                                                                                                                                                                                                                                                                                                                                                                                       5.59
+
+
+
+
+                                                                                                                                                                                                                                                                                                                                                                                                                         5.44
+
+
+                                                                                                                                                                                                                                                                                                                                                                                                                                         5.02
+                                                                                                                                                                                                                                                                       3.91
+
+
+                                                                                                                                                                                                                                                                                         2.74
+                                                                                                                                          1.62
+
+
+
+
+                                                                                                                                                                   0.76
+
+
+                                                                                                                                                                                   0.91
+                1,000
+
+
+
+
+                                                                                                                           2.8
+                                                                                        0.6
+                    0
+                                  aes-128 cbc                          rsa 4096 (sign)                 rsa 4096 (verify)                             ecdh nistp256                        ecdsa nistp256 (sign) ecdsa nistp256 (verify)                                                                          ghash                                           sha256                                            sha512
+
+Fig. 8. Performance overhead of our LLVM-based prototype (fence loads + ret vs. ret-only) and Intel’s mitigations for non-optimized assembler gcc (fence
+loads + ret) and optimized clang (fence loads + indirect branch + ret vs. ret-only) for OpenSSL on an Intel i7-6700K CPU.
+
+
+
+To deal with assembly source files, our tool introduces an
+
+
+
+
+                                                                                                                                                                                                                                                         1081.26
+                                                                                                                                                                                                                                                                                                                                             gcc-lfence                                clang-full                               clang-ret
+lfence after every mov operating on memory addresses. Our                                                                                                                                                                  1,500
+
+
+
+
+                                                                                                                                                                                                    Overhead [%]
+
+
+
+
+                                                                                                                                                                                                                                                                                                  830.13
+prototype does not mitigate all types of indirect branches, but
+
+
+
+
+                                                                                                                                                                                                                                                                                                                                                                                                    673.83
+                                                                                                                                                                                                                                                                                                                                                                      661.3
+
+
+
+
+                                                                                                                                                                                                                                                                                                                                                                                                                      502.24
+                                                                                                                                                                                                                           1,000
+
+
+
+
+                                                                                                                                                                                                                                                                       404.58
+
+
+
+
+                                                                                                                                                                                                                                                                                                                                    367.15
+can optionally replace ret instructions with the proposed
+
+
+
+
+                                                                                                                                                                                                                                                                                                                                                         592
+
+
+
+
+                                                                                                                                                                                                                                                                                                                                                                                                                                              380.4
+                                                                                                                                                                                                                                                                                     264.31
+
+
+
+                                                                                                                                                                                                                                                                                                             261.05
+
+
+
+
+                                                                                                                                                                                                                                                                                                                                                                                                                   230.39
+                                                                                                                                                                                                                                                                                                                                  215.82
+                                                                                                                                                                                                                                                                                    207.55
+
+
+
+
+                                                                                                                                                                                                                                                                                                                                                                                               189.71
+                                                                                                                                                                                                                                                                                                                                                    188.78
+                                                                                                                                                                                                                                                                                     281.6
+emulation code, where %r11 is used as a caller-save register
+
+
+
+
+                                                                                                                                                                                                                                                                                                           86.23
+
+
+
+
+                                                                                                                                                                                                                                                                                                                                                                                                                                          84.11
+                                                                                                                                                                                                                                                                                                                                                                                              82.66
+                                                                                                                                                                                                                                                                   80.16
+
+
+
+
+                                                                                                                                                                                                                                                                                                                                 75.06
+
+
+
+
+                                                                                                                                                                                                                                                                                                                                                                              67.09
+                                                                                                                                                                                                                                    500
+
+
+
+
+                                                                                                                                                                                                                                                                                                                                                                              30.81
+                                                                                                                                                                                                                                                                                                                                                  23.99
+
+
+
+
+                                                                                                                                                                                                                                                                                                                                                                                                                 76.9
+
+
+
+                                                                                                                                                                                                                                                                                                                                                                                                                                         2.52
+that can be clobbered.
+                                                                                                                                                                                                                                            0
+   To measure the performance impact of the introduced                                                                                                                                                                                                                          ch                                                              p           k                    ng
+                                                                                                                                                                                                                                                                lben                       .gcc             .mc
+                                                                                                                                                                                                                                                                                                                     f                     netp         ncbm 5.x264         psje      .leela                                                    .xz
+lfence instructions and the ret emulation, we recorded                                                                                                                                                                                                      .per                     602          605                     620
+                                                                                                                                                                                                                                                                                                                                  .om             .xala     62         .dee        641                                                    657
+                                                                                                                                                                                                                                                600                                                                                           623                  631
+
+the average throughput (n = 10) of various cryptographic                                                                                                                                        Fig. 9. Performance overhead of Intel’s mitigations for non-optimized
+primitives using OpenSSL’s speed tool on an isolated core                                                                                                                                       assembler gcc (fence loads + ret) and optimized clang (fence loads +
+on an Intel i7-6700K. As shown in Figure 8, the performance                                                                                                                                     indirect branch + ret vs. ret-only) for SPEC2017 on an Intel i9-9900K CPU.
+overhead reaches from a minimum of 0.91 % for a partial
+mitigation which only rewrites ret instructions to a maximum
+of 978.13 % for the full mitigation including ret emulation                                                                                                                                     virtual address null can be mitigated by marking the first
+and load serialization. Note that for real-world deployment,                                                                                                                                    enclave page as non-executable (cf. Section VI-C).
+the placement of lfence instructions should be evaluated                                                                                                                                           Intel furthermore developed an optimized LVI mitigation pass
+for completeness and more optimized than in our prototype                                                                                                                                       for LLVM-based compilers. The pass operates at the LLVM
+implementation. Still, our evaluation serves as an approximation                                                                                                                                intermediate representation and uses a constraint solver from
+of the expected performance impact of the proposed mitigations.                                                                                                                                 integer programming to optimally insert lfence instructions
+      b) Evaluation of Intel’s proposed mitigations: To further                                                                                                                                 along all paths in the control-flow graph from a load (P2) to
+evaluate the overheads of more mature, production-quality                                                                                                                                       a transmission (P3) gadget [3, 34]. As the pass operates at
+implementations, we were provided with access to Intel’s                                                                                                                                        the LLVM intermediate representation, any additional loads
+current compiler-based mitigation infrastructure. Hardening of                                                                                                                                  introduced by the x86 back-end are not mitigated. We expect
+existing code bases is facilitated by a generic post-compilation                                                                                                                                such implicit loads from e.g., registers that were previously
+script that uses regular expressions to insert an lfence after                                                                                                                                  spilled onto the stack to be difficult to exploit in practice,
+every x86 instruction that has a load micro-op. Working                                                                                                                                         but we leave further security evaluation of the mitigations as
+exclusively at the assembly level, the script is inherently                                                                                                                                     future work. The pass also replaces indirect branches, and ret
+compiler-agnostic and can hence only make use of indirect                                                                                                                                       instructions are eliminated in an additional machine pass using
+branch emulation instruction sequences that do not clobber                                                                                                                                      a caller-save clobber register.
+registers. In general, it is therefore recommended to first                                                                                                                                        Figure 8 provides the OpenSSL evaluation for the Intel
+decompose indirect branches from memory using existing                                                                                                                                          mitigations (n = 10). The unoptimized gcc post-compilation
+Spectre-BTB mitigations [60]. As not all code respects calling                                                                                                                                  full mitigation assembly script for fencing all loads and ret
+conventions, ret instructions are by default replaced with a                                                                                                                                    instructions clearly incurs the highest overheads from 352.51 %
+clobber-free emulation sequence which first tests the return                                                                                                                                    to 1868.15 %, which is slightly worse than our own (incom-
+address, before serializing the processor pipeline and issuing                                                                                                                                  plete) LLVM-based prototype. For the OpenSSL experiments,
+the ret (cf. Table II). We want to note that this emulation                                                                                                                                     Intel’s optimized clang LLVM mitigation pass for fencing
+sequence still allows privileged LVI adversaries to provoke a                                                                                                                                   loads, conditional branches, and ret instructions generally
+fault or assist on the return address when leveraging a single-                                                                                                                                 reduces overheads within the same order of magnitude, but
+stepping framework like SGX-Step [63] to precisely interrupt                                                                                                                                    more significantly in the AES case. Lastly, in line with our
+and resume the victim enclave after the lfence and before the                                                                                                                                   own prototype evaluation, smaller overheads from 2.52 % to
+final ret. However, we expect that in such a case the length of                                                                                                                                 86.23 % are expected for a partial mitigation strategy which
+the transient window would be severely restricted as eresume                                                                                                                                    patches only ret instructions while leaving other loads and
+appears to be a serializing instruction itself [32]. Furthermore,                                                                                                                               indirect branches potentially exposed to LVI attackers.
+as recent microcode flushes microarchitectural buffers on                                                                                                                                          Finally, to assess expected overheads in larger and more
+enclave entry, the poisoning phase would be limited to LVI-                                                                                                                                     varied applications, we evaluated Intel’s mitigations on the
+NULL. Any inadvertent transient control-flow redirections to                                                                                                                                    SPEC2017 intspeed benchmark suite. Figure 9 provides
+the results as executed on an isolated core on a i9-9900K           e.g., eager FPU switching [57] and PTE inversion [12]. LVI
+CPU, running Linux 4.18.0 with Ubuntu 18.10 (n = 3).2 One           can also be inhibited by preventing victim loads from triggering
+clear trend is that Intel’s optimized LLVM mitigation pass          exceptions and microcode assists. However, this may come with
+outperforms the naive post-compilation assembly script.             significant changes in system software, as e.g., PTE accessed
+                                                                    and dirty bits must not be cleared anymore, and kernel pages
+              X. O UTLOOK AND F UTURE W ORK
+                                                                    must not be swapped anymore. Although such changes are
+   We believe that our work presents interesting opportunities possible for the OS, they are not possible for SGX, as the
+for developing more efficient compiler mitigations and software attacker is in control of the page tables.
+hardening techniques for current, widely deployed systems.             As described in Section IX-B, Intel SGX enclaves require
+                                                                    extensive compiler mitigations to fully defend against LVI.
+A. Implications for Transient-Execution Attacks and Defenses
+                                                                    However, we also advocate architectural changes in the SGX
+   LVI again illustrates the constant race between attackers and design which may further help raising the bar for LVI
+defenders. With LVI, we introduced an advanced attack tech- exploitation. LVI is for instance facilitated by the fact that SGX
+nique that bypasses existing software and hardware defenses. enclaves share certain microarchitectural elements, such as the
+While potentially harder to exploit than previous Meltdown- cache, with their host application [13, 46, 52]. Furthermore,
+type attacks, LVI shows that Meltdown-type incorrect transient enclaves can directly operate on untrusted memory locations
+forwarding effects are not as easy to fix as expected [10, 42, 72]. passed as pointers in the shared address space [55, 62]. As a
+The main insight with LVI is that transient-execution attacks, generic software hardening measure, we suggest that pointer
+as well as side-channel attacks, have to be considered from two sanitization logic [62] further restricts the attacker’s control over
+viewpoints: observing and injecting data. It is not sufficient page offset address bits for unprotected input and output buffers.
+to only mitigate data leakage direction, as it was done so far, To inhibit transient null-pointer dereferences in LVI-NULL
+and the injection angle also needs to be considered. Hence, exploits, we propose that microcode marks the memory page
+in addition to flushing microarchitectural buffers on context at virtual address zero as uncacheable [6, 54, 58]. Similarly,
+switch [25, 29], additional mitigations are required. We believe LVI-L1D could be somewhat restricted by terminating the
+that our work has a substantial influence on future transient- enclave or disabling SGX altogether upon detecting a rogue
+execution attacks as new discoveries of Meltdown-type effects PPN in the EPCM microcode checks, which can only indicate
+now need to be studied in both directions.                          a malicious or buggy OS.
+   Although the most realistic LVI attack scenarios are secure
+enclaves such as Intel SGX, we demonstrated that none of the                               XI. C ONCLUSION
+ingredients for LVI are unique to SGX and other environments           We presented Load Value Injection (LVI), a novel class
+can possibly be attacked similarly. We encourage future attack of attack techniques allowing the direct injection of attacker
+research to further investigate improved LVI gadget discovery data into a victim’s transient data stream. LVI complements
+and exploitation techniques in non-SGX settings, e.g., cross- the transient-execution research landscape by turning around
+process and sandboxed environments [38, 44].                        Meltdown-type data leakage into data injection. Our findings
+   An important insight for silicon mitigations is that merely challenge prior views that, unlike Spectre, Meltdown threats
+zeroing out unintended data flow is insufficient to protect could be eradicated straightforwardly at the operating system or
+against LVI adversaries. At the compiler level, we expect that hardware levels and ultimately show that future Meltdown-type
+advanced static analysis techniques may further improve the attack research must also consider the injection angle.
+extensive performance overheads of current lfence-based                Our proof-of-concept attacks against Intel SGX enclaves
+mitigations (cf. Section IX-B). Particularly, for non-control- and other environments show that LVI gadgets exist and may
+flow hijacking gadgets, it would be desirable to serialize only be exploited. Existing Meltdown and Spectre defenses are
+those loads that are closely followed by an exploitable P3 orthogonal to and do not impede our novel attack techniques,
+gadget for side-channel transmission.                               such that LVI necessitates drastic changes at the compiler
+B. Raising the Bar for LVI Exploitation                                        level. Fully mitigating LVI requires including lfences after
+                                                                               possibly every memory load, as well as blacklisting indirect
+   While not completely eliminated, our analysis in Section VI
+                                                                               jumps, including the ubiquitous x86 ret instruction. We
+and Appendix B revealed that the LVI attack surface may be
+                                                                               observe extensive slowdowns of factor 2 to 19 for our prototype
+greatly reduced by certain system-level software measures in
+                                                                               evaluation of this countermeasure. LVI demands research on
+non-SGX environments. For instance, the correct sanitization
+                                                                               more efficient and forward-looking mitigations on both the
+of user-space pointers and the use of x86 SMAP and SMEP fea-
+                                                                               hardware and software levels.
+tures in commodity OS kernels may greatly reduce the possible
+LVI gadget space. Furthermore, we found that certain software                                     ACKNOWLEDGEMENTS
+mitigations, which were deployed to prevent Meltdown-type
+                                                                                 We thank the anonymous reviewers and our shepherd,
+data leakages, also unintentionally thwart their LVI counterparts,
+                                                                               Weidong Cui, for helpful comments that helped improving
+  2 Note that we had to exclude the 648.exchange2_s benchmark program          the paper. We also thank Intel PSIRT for providing us with
+as it is written in Fortran and hence not supported by the mitigation tools.   early access to mitigation prototypes.
+   This research is partially funded by the Research Fund KU                    [19] D. Gruss, E. Kraft, T. Tiwari, M. Schwarz, A. Trachtenberg, J. Hennessey,
+Leuven, and by the Agency for Innovation and Entrepreneurship                        A. Ionescu, and A. Fogh, “Page Cache Attacks,” in CCS, 2019.
+                                                                                [20] D. Gruss, M. Lipp, M. Schwarz, R. Fellner, C. Maurice, and S. Mangard,
+(Flanders). Jo Van Bulck is supported by a grant of the                              “KASLR is Dead: Long Live KASLR,” in ESSoS, 2017.
+Research Foundation – Flanders (FWO). Daniel Moghimi                            [21] S. Gueron, “Intel Advanced Encryption Standard (Intel AES) Instructions
+was supported by the National Science Foundation under                               Set – Rev 3.01,” 2012.
+                                                                                [22] M. D. Hill, J. Masters, P. Ranganathan, P. Turner, and J. L. Hennessy,
+grants no. CNS-1814406. This work was also supported by                              “On the Spectre and Meltdown Processor Security Vulnerabilities,” IEEE
+the Austrian Research Promotion Agency (FFG) via the K-                              Micro, vol. 39, no. 2, pp. 9–19, 2019.
+project DeSSnet, which is funded in the context of COMET –                      [23] J. Horn, “speculative execution, variant 4: speculative store bypass,” 2018.
+                                                                                [24] T. Huo, X. Meng, W. Wang, C. Hao, P. Zhao, J. Zhai, and M. Li,
+Competence Centers for Excellent Technologies by BMVIT,                              “Bluethunder: A 2-level directional predictor based side-channel attack
+BMWFW, Styria and Carinthia. It has also received funding                            against sgx,” IACR Transactions on Cryptographic Hardware and
+from the European Research Council (ERC) under the European                          Embedded Systems, pp. 321–347, 2020.
+                                                                                [25] Intel, “Deep Dive: Intel Analysis of L1 Terminal Fault,” 2018.
+Union’s Horizon 2020 research and innovation programme                          [26] ——, “Intel Analysis of Speculative Execution Side Channels ,” 2018,
+(grant agreement No 681402). Additional funding was provided                         revision 4.0.
+by generous gifts from Intel, as well as by gifts from ARM and                  [27] ——, “Intel SGX Trusted Computing Base (TCB) Recovery,” 2018.
+                                                                                     [Online]. Available: https://software.intel.com/sites/default/files/managed/
+AMD. It was also supported in part by an Australian Research                         01/7b/Intel-SGX-Trusted-Computing-Base-Recovery.pdf
+Council Discovery Early Career Researcher Award (project                        [28] ——, “Speculative Execution Side Channel Mitigations,” 2018, revision
+number DE200101577) and by the Defense Advanced Research                             3.0.
+                                                                                [29] ——, “Deep Dive: Intel Analysis of Microarchitectural Data Sampling,”
+Projects Agency (DARPA) under contract FA8750-19-C-0531.                             2019.
+                                                                                [30] ——, “Get Started with the SDK,” 2019. [Online]. Available:
+                             R EFERENCES                                             https://software.intel.com/en-us/sgx/sdk
+ [1] O. Acıiçmez, c. K. Koç, and J.-p. Seifert, “On the Power of Simple       [31] Intel, “Intel 64 and IA-32 Architectures Optimization Reference Manual,”
+     Branch Prediction Analysis,” in AsiaCCS, 2007.                                  2019.
+ [2] AMD, “Speculation Behavior in AMD Micro-Architectures,” 2019.              [32] Intel, “Intel 64 and IA-32 Architectures Software Developer’s Manual,
+ [3] J. Bender, M. Lesani, and J. Palsberg, “Declarative fence insertion,” in        Volume 3 (3A, 3B & 3C): System Programming Guide,” 2019.
+     ACM SIGPLAN Notices, vol. 50, no. 10. ACM, 2015, pp. 367–385.              [33] ——, “Intel R Software Guard Extensions SSL,” 2019. [Online].
+ [4] A. Bhattacharyya, A. Sandulescu, M. Neugschwandtner, A. Sorniotti,              Available: https://github.com/intel/intel-sgx-ssl
+     B. Falsafi, M. Payer, and A. Kurmus, “SMoTherSpectre: exploiting           [34] ——, “Load Value Injection,” 2020, white paper accompanying
+     speculative execution through port contention,” in CCS, 2019.                   Intel-SA-00334. [Online]. Available: https://software.intel.com/security-
+ [5] T. K. Bletsch, X. Jiang, V. W. Freeh, and Z. Liang, “Jump-oriented              software-guidance/
+     programming: a new class of code-reuse attack,” in AsiaCCS, 2011.          [35] S. Islam, A. Moghimi, I. Bruhns, M. Krebbel, B. Gulmezoglu, T. Eisen-
+ [6] D. D. Boggs, R. Segelken, M. Cornaby, N. Fortino, S. Chaudhry,                  barth, and B. Sunar, “SPOILER: Speculative load hazards boost rowham-
+     D. Khartikov, A. Mooley, N. Tuck, and G. Vreugdenhil, “Memory type              mer and cache attacks,” in USENIX Security Symposium, 2019.
+     which is cacheable yet inaccessible by speculative instructions,” 2019,    [36] Y. Kim, R. Daly, J. Kim, C. Fallin, J. H. Lee, D. Lee, C. Wilkerson,
+     uS Patent App. 16/022,274.                                                      K. Lai, and O. Mutlu, “Flipping bits in memory without accessing them:
+ [7] F. Brasser, U. Müller, A. Dmitrienko, K. Kostiainen, S. Capkun, and            An experimental study of DRAM disturbance errors,” in ISCA, 2014.
+     A.-R. Sadeghi, “Software Grand Exposure: SGX Cache Attacks Are             [37] V. Kiriansky and C. Waldspurger, “Speculative Buffer Overflows: Attacks
+     Practical,” in WOOT, 2017.                                                      and Defenses,” arXiv:1807.03757, 2018.
+ [8] Y. Bulygin, “Cpu side-channels vs. virtualization malware: The good,       [38] P. Kocher, J. Horn, A. Fogh, D. Genkin, D. Gruss, W. Haas, M. Hamburg,
+     the bad, or the ugly,” ToorCon, 2008.                                           M. Lipp, S. Mangard, T. Prescher, M. Schwarz, and Y. Yarom, “Spectre
+ [9] C. Canella, D. Genkin, L. Giner, D. Gruss, M. Lipp, M. Minkin,                  Attacks: Exploiting Speculative Execution,” in S&P, 2019.
+     D. Moghimi, F. Piessens, M. Schwarz, B. Sunar, J. Van Bulck, and           [39] E. M. Koruyeh, K. Khasawneh, C. Song, and N. Abu-Ghazaleh, “Spectre
+     Y. Yarom, “Fallout: Leaking Data on Meltdown-resistant CPUs,” in CCS,           Returns! Speculation Attacks using the Return Stack Buffer,” in WOOT,
+     2019.                                                                           2018.
+[10] C. Canella, J. Van Bulck, M. Schwarz, M. Lipp, B. von Berg, P. Ortner,     [40] S. Lee, M. Shih, P. Gera, T. Kim, H. Kim, and M. Peinado, “Inferring
+     F. Piessens, D. Evtyushkin, and D. Gruss, “A Systematic Evaluation              Fine-grained Control Flow Inside SGX Enclaves with Branch Shadowing,”
+     of Transient Execution Attacks and Defenses,” in USENIX Security                in USENIX Security Symposium, 2017.
+     Symposium, 2019.                                                           [41] M. H. Lipasti, C. B. Wilkerson, and J. P. Shen, “Value locality and load
+[11] G. Chen, S. Chen, Y. Xiao, Y. Zhang, Z. Lin, and T. H. Lai, “SgxPectre          value prediction,” ACM SIGPLAN Notices, vol. 31, no. 9, pp. 138–147,
+     Attacks: Stealing Intel Secrets from SGX Enclaves via Speculative               1996.
+     Execution,” in EuroS&P, 2019.                                              [42] M. Lipp, M. Schwarz, D. Gruss, T. Prescher, W. Haas, A. Fogh,
+[12] J. Corbet, “Meltdown strikes back: the L1 terminal fault vulnerability,”        J. Horn, S. Mangard, P. Kocher, D. Genkin, Y. Yarom, and M. Hamburg,
+     2018. [Online]. Available: https://lwn.net/Articles/762570/                     “Meltdown: Reading Kernel Memory from User Space,” in USENIX
+[13] V. Costan and S. Devadas, “Intel SGX Explained,” Cryptology ePrint              Security Symposium, 2018.
+     Archive, Report 2016/086, 2016.                                            [43] LLVM, “The LLVM Compiler Infrastructure,” 2019. [Online]. Available:
+[14] S. Dinesh, N. Burow, D. Xu, and M. Payer, “RetroWrite: Statically               https://llvm.org
+     Instrumenting COTS Binaries for Fuzzing and Sanitization,” in S&P,         [44] G. Maisuradze and C. Rossow, “ret2spec: Speculative Execution Using
+     2020.                                                                           Return Stack Buffers,” in CCS, 2018.
+[15] D. Evtyushkin, R. Riley, N. C. Abu-Ghazaleh, ECE, and D. Ponomarev,        [45] J. Masters, “Thoughts on NetSpectre,” 2018. [Online]. Available:
+     “BranchScope: A New Side-Channel Attack on Directional Branch                   https://www.redhat.com/en/blog/thoughts-netspectre
+     Predictor,” in ASPLOS, 2018.                                               [46] A. Moghimi, G. Irazoqui, and T. Eisenbarth, “Cachezoom: How SGX
+[16] Q. Ge, Y. Yarom, D. Cock, and G. Heiser, “A Survey of Microarchitectural        amplifies the power of cache attacks,” in CHES, 2017.
+     Timing Attacks and Countermeasures on Contemporary Hardware,”              [47] K. Murdock, D. Oswald, F. D. Garcia, J. Van Bulck, D. Gruss, and
+     Journal of Cryptographic Engineering, 2016.                                     F. Piessens, “Plundervolt: Software-based Fault Injection Attacks against
+[17] A. Glew, G. Hinton, and H. Akkary, “Method and apparatus for                    Intel SGX,” in S&P, 2020.
+     performing page table walks in a microprocessor capable of processing      [48] OpenSSL, “OpenSSL: The Open Source toolkit for SSL/TLS,” 2019.
+     speculative instructions,” 1997, uS Patent 5,680,565.                           [Online]. Available: http://www.openssl.org
+[18] D. Gruss, D. Hansen, and B. Gregg, “Kernel Isolation: From an Academic     [49] L. Orosa, R. Azevedo, and O. Mutlu, “AVPP: Address-first value-next
+     Idea to an Efficient Patch for Every Computer,” USENIX ;login, 2018.            predictor with value prefetching for improving the efficiency of load value
+     prediction,” ACM Transactions on Architecture and Code Optimization
+     (TACO), vol. 15, no. 4, p. 49, 2018.                                                         Page           ok         Enclave   no       padrs in      no
+[50] M.      Russinovich,      “Pushing      the     Limits     of     Windows:                                                                                    Allow
+                                                                                                  walk?                     mode?               PRM?
+     Paged      and     Nonpaged       Pool,”      2009.     [Online].     Avail-
+     able: https://blogs.technet.microsoft.com/markrussinovich/2009/03/10/
+                                                                                                                                yes
+     pushing-the-limits-of-windows-paged-and-nonpaged-pool/                                                                                            yes
+                                                                                                        fail
+[51] M. Schwarz, C. Canella, L. Giner, and D. Gruss, “Store-to-Leak For-
+     warding: Leaking Data on Meltdown-resistant CPUs,” arXiv:1905.05725,                                                 vadrs in
+                                                                                                 Page fault                                  Abort page
+     2019.                                                                                                                enclave? no
+[52] M. Schwarz, D. Gruss, S. Weiser, C. Maurice, and S. Mangard, “Malware
+     Guard Extension: Using SGX to Conceal Cache Attacks,” in DIMVA,                                                            yes
+     2017.
+[53] M. Schwarz, M. Lipp, D. Moghimi, J. Van Bulck, J. Stecklina, T. Prescher,                                                        yes
+                                                                                                                          padrs in                 EPCM       ok
+     and D. Gruss, “ZombieLoad: Cross-Privilege-Boundary Data Sampling,”                         fail
+     in CCS, 2019.                                                                                                         EPC?                    checks?
+[54] M. Schwarz, R. Schilling, F. Kargl, M. Lipp, C. Canella, and D. Gruss,
+     “ConTExT: Leakage-Free Transient Execution,” arXiv:1905.09100, 2019.
+[55] M. Schwarz, S. Weiser, and D. Gruss, “Practical Enclave Malware with
+     Intel SGX,” in DIMVA, 2019.                                                    Fig. 10. Access control checks (page faults) in the SGX page table walk for
+[56] H. Shacham, “The geometry of innocent flesh on the bone: Return-into-          a virtual address vadrs that maps to a physical address padrs.
+     libc without function calls (on the x86),” in CCS, 2007.
+[57] J. Stecklina and T. Prescher, “LazyFP: Leaking FPU Register State using                                                                                       LVI-US-NULL
+     Microarchitectural Side-Channels,” arXiv:1806.07480, 2018.                                                                                                    LVI-US-LFB
+[58] K. Sun, R. Branco, and K. Hu, “A New Memory Type Against Speculative                                                               LVI-US
+                                                                                                                                                                    LVI-US-SB
+     Side Channel Attacks,” 2019.                                                                                                                                   LVI-US-LP
+[59] A. Tang, S. Sethumadhavan, and S. Stolfo, “CLKSCREW: Exposing the
+     perils of security-oblivious energy management,” in USENIX Security                                       LVI-NM-FPU                                         LVI-PPN-NULL
+                                                                                                                                        LVI-PPN
+     Symposium, 2017.                                                                                            LVI-PF                                            LVI-PPN-L1D
+[60] P. Turner, “Retpoline: a software construct for preventing branch-target-
+     injection,” 2018.                                                                                                                                             LVI-P-NULL
+[61] J. Van Bulck, M. Minkin, O. Weisse, D. Genkin, B. Kasikci, F. Piessens,                                                                                        LVI-P-L1D
+     M. Silberstein, T. F. Wenisch, Y. Yarom, and R. Strackx, “Foreshadow:            LVI-type                                             LVI-P                    LVI-P-LFB
+     Extracting the Keys to the Intel SGX Kingdom with Transient Out-of-                                                                                            LVI-P-SB
+     Order Execution,” in USENIX Security Symposium, 2018.                                                                                                          LVI-P-LP
+[62] J. Van Bulck, D. Oswald, E. Marin, A. Aldoseri, F. Garcia, and F. Piessens,
+     “A tale of two worlds: Assessing the vulnerability of enclave shielding                                                                                       LVI-AD-LFB
+     runtimes,” in CCS, 2019.                                                                                   LVI-MCA                 LVI-AD                      LVI-AD-SB
+[63] J. Van Bulck, F. Piessens, and R. Strackx, “SGX-Step: A Practical                                                                                              LVI-AD-LP
+     Attack Framework for Precise Enclave Execution Control,” in Workshop
+     on System Software for Trusted Execution, 2017.                                Fig. 11. Extensible LVI classification tree (generated using https://transient.
+[64] ——, “Nemesis: Studying Microarchitectural Timing Leaks in Rudimen-             fail/) with possible attack variants (red, bold), and neutralized variants that
+     tary CPU Interrupt Logic,” in CCS, 2018.                                       are already prevented by current software and microcode mitigations (green,
+[65] J. Van Bulck, N. Weichbrodt, R. Kapitza, F. Piessens, and R. Strackx,          dashed).
+     “Telling your secrets without page faults: Stealthy page table-based attacks
+     on enclaved execution,” in USENIX Security Symposium, 2017.
+[66] S. van Schaik, A. Milburn, S. Österlund, P. Frigo, G. Maisuradze,
+     K. Razavi, H. Bos, and C. Giuffrida, “Addendum to RIDL: Rogue                                                      A PPENDIX B
+     in-flight data load,” 2019.                                                                                 LVI C LASSIFICATION T REE
+[67] ——, “RIDL: Rogue in-flight data load,” in S&P, 2019.
+[68] J. Wampler, I. Martiny, and E. Wustrow, “Exspectre: Hiding malware in             In this appendix, we propose an unambiguous naming
+     speculative execution.” in NDSS, 2019.
+[69] K. Wang and M. Franklin, “Highly accurate data value prediction using          scheme to reason about and distinguish LVI variants, following
+     hybrid predictors,” in MICRO, 1997.                                            the (extended) transient-execution attack classification tree by
+[70] O. Weisse, J. Van Bulck, M. Minkin, D. Genkin, B. Kasikci, F. Piessens,        Canella et al. [10]. Particularly, in a first level, we distinguish
+     M. Silberstein, R. Strackx, T. F. Wenisch, and Y. Yarom, “Foreshadow-
+     NG: Breaking the Virtual Memory Abstraction with Transient Out-of-             the fault or assist type triggering the transient execution, and at
+     Order Execution,” 2018.                                                        a second level we specify the microarchitectural buffer which
+[71] Y. Xu, W. Cui, and M. Peinado, “Controlled-channel attacks: Determin-          is used as the injection source. Figure 11 shows the resulting
+     istic side channels for untrusted operating systems,” in S&P, 2015.
+[72] M. Yan, J. Choi, D. Skarlatos, A. Morrison, C. W. Fletcher, and                two-level LVI classification tree. Note that, much like in the
+     J. Torrellas, “InvisiSpec: Making Speculative Execution Invisible in           perpendicular Spectre class of attacks [10], not all CPUs from
+     the Cache Hierarchy,” in MICRO, 2018.                                          all vendors might be susceptible to all of these variants.
+                                                                                          a) Applicability to Intel SGX: We remark that some of
+                                                                                    the fault types that may trigger LVI in Figure 11 are specific to
+                                                                                    Intel SGX’s root attacker model. Particularly, LVI-US generates
+                          A PPENDIX A
+                                                                                    supervisor-mode page faults by clearing the user-accessible bit
+                 I NTEL SGX PAGE TABLE WALKS
+                                                                                    in the untrusted page table entry mapping a trusted enclave
+                                                                                    memory location. The user-accessible bit can only be modified
+  For completeness, Figure 10 summarizes the additional                             by root attackers that control the untrusted OS, and hence
+access control checks enforced by Intel SGX to verify the                           does not apply in a user-to-kernel or user-to-user LVI scenario.
+outcome of the untrusted address translation process [13, 65].                      Furthermore, LVI-PPN generates SGX-specific EPCM page
+faults by supplying a rogue physical page number in a page-             1   typedef struct _sgx_report_data_t {
+                                                                        2       uint8_t                 d[64];
+table entry mapping trusted enclave memory (cf. Section VI-A).          3   } sgx_report_data_t;
+This variant is specific to Intel SGX’s EPCM memory access              4
+                                                                        5   typedef struct _report_body_t {
+control model.                                                          6       ...
+   Finally, as explored in Section VIII, LVI-P and LVI-AD are           7       /* (320) Data provided by the user */
+                                                                        8       sgx_report_data_t       report_data;
+not specific to Intel SGX, and might apply to traditional kernel        9   } sgx_report_body_t;
+and process isolation as well.                                         10
+                                                                       11   typedef struct _quote_t {
+      b) Neutralized variants: Interestingly, as part of our           12       uint16_t            version;                 /* 0   */
+analysis, we found that some LVI variants are in principle             13       uint16_t            sign_type;               /* 2   */
+                                                                       14       sgx_epid_group_id_t epid_group_id;           /* 4   */
+feasible on unpatched systems, but are already properly                15       sgx_isv_svn_t       qe_svn;                  /* 8   */
+prevented as an unintended side-effect of software mitigations         16       sgx_isv_svn_t       pce_svn;                 /* 10 */
+                                                                       17       uint32_t            xeid;                    /* 12 */
+that have been widely deployed in response to Meltdown-type            18       sgx_basename_t      basename;                /* 16 */
+cross-domain leakage attacks.                                          19       sgx_report_body_t   report_body;             /* 48 */
+                                                                       20       uint32_t            signature_len;           /* 432 */
+   We considered whether virtual machine or OS process                 21       uint8_t             signature[];             /* 436 */
+Foreshadow variants [70] may also be reversely exploited               22   } sgx_quote_t;
+through an injection-based LVI methodology, but we concluded
+that no additional mitigations are required. In the case of virtual   Listing 5: https://github.com/intel/linux-sgx/blob/master/common/inc/sgx
+                                                                      quote.h#L87
+machines, the untrusted kernel can only provoke non-present
+page faults (and hence LVI-P-L1D injection) for less-privileged
+applications, and never for more privileged hypervisor software.
+                                                                        1   /* emp_quote: Untrusted pointer to quote output
+Alternatively, we find that cross-process LVI-P-L1D is possible         2    *            buffer outside enclave.
+in demand-paging scenarios when the kernel does not properly            3    * quote_body: sgx_quote_t holding quote metadata
+                                                                        4    *            (without the actual signature).
+invalidate the PPN field when unmapping a victim page and               5    */
+assigning the underlying physical memory to another process.            6   ret = qe_epid_sign(...
+                                                                        7                      emp_quote,   /* fill in signature */
+The next page dereference in the victim process provokes a              8                      &quote_body, /* fill in metadata */
+page fault leading to the L1TF condition and causing the L1D            9                      (uint32_t)sign_size);
+                                                                       10   ...
+cache to inject potentially poisoned data from the attacker            11
+
+process into the victim’s transient data stream. However, while        12   /* now copy sgx_quote_t metadata (including user-
+                                                                       13      provided report_data) into untrusted output buffer*/
+this attack is indeed feasible on unpatched systems, we found          14   memcpy(emp_quote, &quote_body, sizeof(sgx_quote_t));
+that it is already properly prevented by the recommended PTE           15
+                                                                       16   /* now erase enclave secrets (EPID private key) */
+inversion [12] countermeasure which has been widely deployed           17   CLEANUP:
+in all major operating systems in response to Foreshadow.              18     if(p_epid_context)
+                                                                       19         epid_member_delete(&p_epid_context);
+   Secondly, we considered that some processors transiently            20     return ret;
+compute on unauthorized values from the FPU register file              21   }
+
+before delivering a device-not-available exception (#NM) [57].
+This may be abused in a “reverse LazyFP” LVI-NM-FPU attack            Listing 6: https://github.com/intel/linux-sgx/blob/master/psw/ae/qe/quoting
+                                                                      enclave.cpp#L1139
+to inject attacker-controlled FPU register contents into a victim
+application’s transient data stream. However, we concluded
+that no additional mitigations are required for this variant as
+all major operating systems inhibit the #NM trigger completely        provided as part of the QE invocation. The only requirement on
+by unconditionally applying the recommended eager FPU                 this data is that it needs to have a valid SGX report checksum,
+switching mitigation. Likewise, Intel confirmed that for every        and hence needs to be filled in by a genuine enclave running
+enclave (re-)entry SGX catches and signals the #NM exception          on the target system (but this can also be for instance an
+before any enclave code can run.                                      attacker-controlled debug enclave).
+   Finally, we concluded that the original Meltdown [42] attack
+to read (cached) kernel memory from user space cannot be                 Furthermore, Listing 7 provides the get_quote entry
+inverted into an LVI-L1D equivalent. The reasoning here is that       point in Intel SGX-SDK Enclave Definition Language (EDL)
+the user-accessible page-table entry attribute is only enforced       specification. Note that the quote data structure holding the
+in privilege ring 3, and a benign victim process would never          asymmetric cryptographic signature is relatively big, and hence
+dereference kernel memory.                                            is not transparently cloned into enclave memory. Instead this
+                                                                      pointer is declared as user_check and explicitly verified to
+                         A PPENDIX C                                  lie outside the enclave in the QE implementation, allowing to
+                 I NTEL SGX Q UOTE L AYOUT                            directly read from and write to this pointer from the trusted
+  We first provide the C data structure layout representing           enclave code.
+a quote in Listing 5. Note that the report_data field in                Listing 6 finally provides the C code fragment including the
+the sgx_report_body_t; is part of the (untrusted) input               memcpy invocation discussed in Section VII-A.
+TABLE III. Number of lfences inserted by different compiler and assembler mitigations for the OpenSSL and SPEC benchmarks (cf. Figures 8 and 9).
+
+  Benchmark                    Unoptimized assembler (Intel)                  Optimized compiler (Intel)            Unoptimized LLVM intermediate (ours)
+                                                            e                  in                  l
+                                         ain            enc             g-p
+                                                                            la                 ful            ret            et          ly
+                                   c -pl          c -lf                n                   ng-            ng-             d+r        -on
+                               g c            g c                cla                 c l a            cla           loa           ret
+  OpenSSL (libcrypto.a)        0               73 998           0                    24 710          5608           39 368        5119
+  OpenSSL (libssl.a)           0               15 034           0                    5248            1615           10 228        1415
+  600.perlbench                0               104 475          0                    32 764          2584           -             -
+  602.gcc                      10              458 799          1                    148 069         17 198         -             -
+  605.mcf                      0               1191             0                    266             44             -             -
+  620.omnetpp                  0               78 968           0                    36 940          5578           -             -
+  623.xalancbmk                2               252 080          0                    110 353         10 750         -             -
+  625.x264                     0               31 748           0                    5582            528            -             -
+  631.deepsjeng                0               4315             0                    545             118            -             -
+  641.leela                    0               8997             0                    1669            340            -             -
+  657.xz                       0               7820             0                    1534            419            -             -
+
+
+
+  1   public uint32_t get_quote(
+  2     [size = blob_size, in, out] uint8_t *p_blob,
+  3     uint32_t blob_size,
+  4     [in] const sgx_report_t *p_report,
+  5     sgx_quote_sign_type_t quote_type,
+  6     [in] const sgx_spid_t *p_spid,
+  7     [in] const sgx_quote_nonce_t *p_nonce,
+  8     // SigRL is big, so we cannot copy it into EPC
+  9     [user_check] const uint8_t *p_sig_rl,
+ 10     uint32_t sig_rl_size,
+ 11     [out] sgx_report_t *qe_report,
+ 12     // Quote is big, we should output it in piece meal.
+ 13     [user_check] uint8_t *p_quote,
+ 14     uint32_t quote_size, sgx_isv_svn_t pce_isvnsvn);
+
+
+Listing 7: https://github.com/intel/linux-sgx/blob/master/psw/ae/qe/quoting
+enclave.edl#L43
+
+
+
+                       A PPENDIX D
+        L FENCE C OUNTS FOR C OMPILER M ITIGATIONS
+   Table III additionally provides the number of lfence
+instructions inserted by the various compiler and assembler
+mitigations introduced in Section IX-B for the OpenSSL and
+SPEC2017 benchmarks.
+

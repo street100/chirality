@@ -1,0 +1,7 @@
+id: SPNOSPEC
+url: https://raw.githubusercontent.com/torvalds/linux/master/include/linux/nospec.h
+origin: raw
+pinned: 2026-10-04
+sha256: 4b1c3e8df068c08e39270af094be697d8d7471ca7f7ebbcf94ce7f2d281b1c8d
+lines: 74
+bytes: 2290
