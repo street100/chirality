@@ -1,0 +1,202 @@
+# E208 unblock roadmap
+
+The enforcement lane's session roadmap, opened 2026-10-04. One blocker, worked
+end to end: `E208`, the gate judge floor, built whole, so the crypto lane can
+write its gates natively. The author, 2026-10-04, verbatim: *"No we need all
+parts fleshed out no cutting corners"*, *"the gates and requirements are a big
+priority to unlock crypto"*, and *"make this specific sessions roadmap to fully
+cover this blocker"*.
+
+This file is a session's plan and lives in the agent tier
+(`.planning/protocol/placement.md:60`). It holds order and gates. Every rule it
+leans on lives in the protocol documents it cites. The element's own facts
+live in its SPEC. When a wave lands, its row here moves and the commit says so.
+
+## What done means
+
+1. `E208` reads `built` in `docs/elements/ledger.md`, its roster row
+   `enforcement/N10` reads `built`, and `docs/definitions/status-ledger.md`
+   carries its rung, every step of the SPEC landed: the pure core, the floor,
+   the builder library and the floor phase, the dispatch-table reader, the
+   witness switched under the port protocol, the closure rows, the reach census,
+   and the dead orchestrator deleted.
+2. `bash tools/test/run-tests.sh` ends `gate PASSED`, with every mutant the
+   SPEC's §4 names killed and the compiler blob byte-identical across each step
+   that claims no closure change.
+3. The floor carries every observation the crypto lane's gates make. The
+   inventory of wave 0 lists them, and each row reads covered by a named
+   primitive. A crypto judgment the floor cannot make is a gap this roadmap
+   closes, inside `E208` or under a roster row that lands before step 3.
+4. The crypto lane holds the native gate form, written into
+   `.planning/DISPATCH-QUEUE.md`'s crypto block, and its hold on the suite is
+   released there.
+
+Out of this roadmap, named so nothing reads as dropped: the crypto SPECs' gate
+rewrites (`E205`, `E206`, `E207`) are the crypto lane's own revisits
+(`.planning/DISPATCH-QUEUE.md:764`); the SPECs of `E209`, `E210`, `E211` and
+`E213` follow `E208` on the enforcement queue; every other gate port is
+`enforcement/N39`.
+
+## The rules each wave runs under
+
+| rule | where it lives |
+|---|---|
+| at most three agents live, one stage of one unit each, one writer per file, one agent on the gate | `docs/decisions/decision-dispatch-cadence.md`, `.planning/protocol/dispatch.md` §The two standing rules |
+| what a stage prompt carries, its `FD` rows included | `.planning/protocol/dispatch.md` §What a stage prompt carries |
+| every stage states prior art; research goes out before the stage it feeds | `.planning/protocol/workflow.md` §Every stage looks outward |
+| a call the tree settles goes to reconcile; proper, not at all, or proper and smaller | `.planning/protocol/reconcile.md` |
+| a return is a claim, checked at the thing itself | `.planning/protocol/dispatch.md` §Verifying a return |
+| compiler source owes the build rule up to `C4` | `docs/definitions/working-discipline.md` §The build rule |
+| commits by pathspec | `docs/definitions/working-discipline.md` §Commits |
+| the suite's verdict read against the saved baseline | `.claude/skills/gate-check/SKILL.md` |
+
+The crypto lane works in the same tree. It writes `records/findings.md`,
+`records/author-calls.md` and `.planning/DISPATCH-QUEUE.md` too, so a row in any
+of the three is appended at the end and its id re-read just before writing.
+
+## Wave 0: the facts the SPEC still lacks. Running
+
+Dispatched 2026-10-04 as `deleg_5cacba40`, three agents, none on the suite.
+
+| unit | stage | writes | returns |
+|---|---|---|---|
+| child run with a deadline, stdout and stderr apart | `research` | one `FD` row, pins under `.planning/sources/` | the Linux primitive set (pidfd, poll, wait4, kill, two-pipe drain) and how lit, Go, nextest, Python and coreutils `timeout` use it |
+| `enforcement/N10`'s design against `:546` and `:698` | `revisit` | `docs/arcs/parts/enforcement-N10.md`, one `EN` row | the verdict, and what the SPEC must change |
+| crypto's gate judgments against the floor | read-only inventory | `.scratch/E208-crypto-gate-inventory.md` | one row per judgment, covered or GAP |
+
+**Verify on return:** open every pin and the row's quotes
+(`tools/xlat/xlat.sh unpinned` exit 0); read the revisit's amendments at their
+lines; spot-check the inventory's citations, every GAP row in full. Commit the
+first two by pathspec. The inventory stays in `.scratch/` and is cited by path.
+
+## Wave 1: settle each gap's home
+
+Input: the inventory's GAPS section and the wave 0 `FD` row. Expected gaps,
+from the reading at `lib/runtime/proc.chiral:32-34` and `:117`: a deadline with
+a kill, stderr captured apart, and possibly a digest comparator for pinned
+sources (`tools/test/keccak-p.sh:123-124` compares sha256 in shell) and
+multi-needle mutant edits (`.planning/DISPATCH-QUEUE.md:764`).
+
+Per gap, in order:
+
+1. **Prior art first.** A gap the wave 0 row does not cover gets its own
+   `research` run before anything else touches it. A digest comparator owes
+   one on whether a judge may lean on `lib/crypto/` it may later judge, which
+   is `records/author-calls.md:545`'s closure condition turned on the floor.
+2. **Where it lives.** Three homes, each with a cost the decision states:
+   `lib/evidence/` (outside the compiler closure, no build rule), a `.port`
+   plus `lib/runtime/proc.chiral` (outside the closure, but `raw-proc-spawn`
+   lowers through `nb-run-cmd` at `lib/lowering/tal/sys.chiral:1142`), or
+   `nb-run-cmd` itself (inside the closure, the full rebuild and fixpoint).
+3. **Reconcile, then the author.** Each fork runs `reconcile.md`'s method. A
+   `DISSOLVED` verdict gets its adversarial check as the next serial dispatch.
+   A fork left `NARROWED` or `STANDS` goes to the author one call at a time,
+   plain summary first, and the ruling is written to its row the same turn.
+4. **The row.** A gap inside `E208`'s reach becomes a SPEC step in wave 2. A
+   gap that is its own unit (a spawn primitive in the compiler closure is the
+   likely one) gets a roster row by a `revisit` of its arc, then the full
+   pipeline in wave 1b. `concurrency/CC6` (`docs/arcs/concurrency-arc.md:152`)
+   already gates the spawn's drain order under a timeout, so its arc is read
+   before a row is opened, and a second owner for one routine is the collision
+   `arc-open` exists to catch.
+
+**Wave 1b, only if a gap earned a row:** `element-design` → `pipeline-audit`
+DESIGN → mint → `design-to-spec` → `pipeline-audit` SPEC → implement, under the
+build rule. It lands before `E208`'s step 3, whose fixture judge is the first
+caller of `gj-run`.
+
+## Wave 2: the SPEC, complete
+
+One `revisit` of `docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md`,
+then its audit. Serial, one writer on the SPEC.
+
+1. **Revisit**, trigger `:698` with the wave 0 and wave 1 results. It carries:
+   - judges as raw `.chiral` plus `.port`: `prog/gate-registration.prog` and
+     `tools/test/samples/e208_floor_judge.prog` become `.chiral` modules with
+     an entry def named by `chirality compile FILE --entry NAME`
+     (`bin/chirality:91-97`), the judge marker and the witness's scan set
+     (SPEC `:83-85`) rewritten to match, and the FLAG at `:132-141` replaced by
+     the ruling;
+   - `gate-judge.chiral` declares no extern: `openat`, `close` and every
+     crossing come from a `.port`, so the SPEC's `:165` row and step 2 change,
+     and whether that needs `tool-authority/TA1`'s `openat` in
+     `lib/ports/file.port` first is measured and stated;
+   - every primitive wave 1 placed in `E208`, as a step with its own rows and a
+     run mutant each;
+   - the re-measured fixes from the stopped audit
+     (`/root/.claude/projects/-workspace-chirality/wip-2026-10-04/E208-SPEC-audit-partial.patch`,
+     re-checked, never applied blind);
+   - the N10 revisit's owed items;
+   - prior art stated per step, citing the wave 0 `FD` row and any later one.
+2. **Audit**, `pipeline-audit` SPEC level over `pack.py E208 --audit spec`. On
+   PASS the orchestrator runs `pack.py E208 --mark audited`. On BLOCKED the
+   FLAGs go to the author verbatim and the audit re-runs on the answers.
+
+**Also checked before implement:** the N10 design asks that
+`lowering-and-emit/LE22` land first (`docs/arcs/parts/enforcement-N10.md:323-324`),
+and the SPEC reads nothing depending on it (SPEC `:583-587`). The audit rules on
+which holds, with the reason in the SPEC. If `LE22` is owed first, it runs its
+own pipeline here before wave 3.
+
+## Wave 3: implement, step by step
+
+One agent, serial, holding the suite. No other agent in this session runs it.
+The crypto lane is already off it.
+
+Per step:
+
+1. **Baseline**: `gate-check` before the first step, its table refreshed after
+   each verified commit.
+2. **The step**, as the SPEC writes it, one commit. The closure check at every
+   step: resolve `prog/compiler.prog`'s blob before and after, non-empty guard,
+   `cmp`. A differing blob owes the full recipe to `C4`
+   (`docs/definitions/working-discipline.md:23-50`).
+3. **Its rows and mutants**, run, each mutant shown red on its pinned line.
+4. **Verify**: the orchestrator runs `gate-check` and reads every new and moved
+   line; the ledger, the roster and the status-ledger rows move with the step,
+   as the SPEC's §Owed alongside lists.
+5. **Commit** by pathspec, the measured counts in the message.
+
+Order: steps 1, 2 and 3 first. Once step 3 is green the floor is buildable, and
+the native gate form goes to the crypto lane early as a heads-up, marked as
+the form and not yet the release of the hold. Then 4, 5 (the port protocol's
+32-tree differential, its record row), 6, 7 (census seeded against `b1567cb`,
+its first `CR-reach-1` row by `--record`), and 8.
+
+A step that comes back failing is re-dispatched with what the attempt learned,
+until it is solved (`dispatch.md` §The two standing rules).
+
+## Wave 4: hand over
+
+1. `gate-check` in full against the baseline; `ledger-lint` and the lens check
+   beside it.
+2. `E208` → `built` in the ledger and the roster; the status-ledger rung; the
+   enforcement arc's resume state; `docs/goals/enforcement.md`'s condition-5
+   figures cited to the census row (SPEC §Owed alongside).
+3. In `.planning/DISPATCH-QUEUE.md`, appended: the native gate form (how a gate
+   is laid out, a worked example from the floor's own phase, the deadline and
+   stderr primitives), and the release of the crypto lane's hold on the suite.
+4. Then the queue resumes at `E209`, `E210`, `E211` and `E213`'s SPECs on the
+   floor's `lib/evidence/` homes.
+
+## Author calls this roadmap may raise
+
+Each goes to the author one at a time, plain summary first, only after
+reconcile leaves it standing:
+
+- where the deadline and stderr capture live, if wave 1 narrows and does not
+  dissolve it;
+- whether a judge may compare a digest through `lib/crypto/`, if that wave's
+  research finds the closure condition bites;
+- whether `LE22` lands before `E208`'s implement, if the audit cannot settle it
+  from the tree.
+
+## State
+
+| wave | state |
+|---|---|
+| 0 | running, `deleg_5cacba40` |
+| 1, 1b | waiting on wave 0 |
+| 2 | waiting on wave 1 |
+| 3 | waiting on wave 2's PASS |
+| 4 | waiting on wave 3 |

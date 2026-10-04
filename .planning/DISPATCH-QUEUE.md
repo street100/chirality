@@ -771,3 +771,7 @@ Supersedes §Crypto track, resume here of 2026-10-03 above. A new session reads 
 
 **Stale passages framing ChaCha20 and Poly1305 as retiring or a stand-in, to correct with ⚑ lines:** `.planning/CRYPTO-TRANSLATION.md:404-405`; `.planning/CRYPTO-OPTIMIZATION.md:89`; `.planning/ROUTE-ATTACK-AXES.md:90`, `:375`; `.planning/ENCRYPTION-MAP.md:44`; `.planning/CRYPTO-COVERAGE.md:27`, `:31`, `:54`; `.planning/CRYPTO-MODEL.md:35-36`, `:57-61`, borderline `:71`, `:516`; `docs/arcs/native-protocol-arc.md:59`, `:67`, `:82` (the other lane's file, N1 and N10). The register's `:639` and `:80` stand as rulings; their tension is `:696`.
 
+
+## Enforcement lane, E208 first (appended 2026-10-04)
+
+The enforcement lane works one blocker end to end: `E208` built whole, so the crypto lane writes its gates natively. `.planning/E208-UNBLOCK-ROADMAP.md` holds the waves, their gates and their state, and a session on this lane resumes there. It supersedes the order in §Enforcement calls track of 2026-10-04 for `E208`; that block's other items wait until the roadmap's wave 4 hands over.
