@@ -775,3 +775,17 @@ Supersedes §Crypto track, resume here of 2026-10-03 above. A new session reads 
 ## Enforcement lane, E208 first (appended 2026-10-04)
 
 The enforcement lane works one blocker end to end: `E208` built whole, so the crypto lane writes its gates natively. `.planning/E208-UNBLOCK-ROADMAP.md` holds the waves, their gates and their state, and a session on this lane resumes there. It supersedes the order in §Enforcement calls track of 2026-10-04 for `E208`; that block's other items wait until the roadmap's wave 4 hands over.
+
+## Crypto track, resume here (written 2026-10-04, third session)
+
+Supersedes §Crypto track, resume here of 2026-10-04 (second session) for what moved; its rules stand. Dispatch ran research and pre-mint design while the enforcement lane builds E208. No run touched `tools/test/run-tests.sh`. Python through `terminal` heredocs or `-c`, and `execute_code`, were held at approval prompts repeatedly and killed four runs; dispatch prompts now forbid both, probes run as `bin/chirality run <file>` with a `compile-main` def (no `--entry`).
+
+**Minted:** E219 (`K17`, user-naming refusal; LIM-28), E220 (`K59`, Shamir over GF(256)), E221 (`K62`, share refresh). **Closed into E205:** `K16`, `K38`. **Translations current:** `shamir-gf256`, `aead-chacha20-poly1305` (known-gaps filled). **Rostered:** `K60` to `K65` by CP-33.
+
+**Designed and blocked on calls:** `K12` (`:657`, `:706`), `K15` (`:702`), `K20` (`:715`), `K24` (`:700`), `K28` (`:716`, closes into E217 once ruled), `K42` (`:705`), `K55` (`:704`), `K56` (`:707`), `K57` (`:708`), `K58` (`:708`, `:702`/`:707`, `:714`), `K60` (`:710`, `:711`), `K61` (`:709`), `K63` (`:684`), `K64` (`:712`), `K65` (`:713`, and K50 on `:685`). Each design's audit, where not yet run, follows its ruling.
+
+**Findings:** FD-99 (fixed nonce per key), FD-101 (no key commitment), FD-102 (Poly1305 bound), FD-104 (ChaCha attacks), FD-106 (Shamir), FD-107 (guessing oracle at unlock), FD-108 (tamper-evident logs), FD-109 (VSS without DL), FD-110 (proactive refresh), FD-111 (storage seals and rollback), FD-112 (reproducible builds). **Lenses:** PRB-115 (ChaCha20 short-key read and counter wrap, live), PRB-116 (`bslice` negative start reads before buffer, live), LIM-28, LIM-29.
+
+**Calls registered this session, none ruled:** `:699` to `:716`. Rulings that unblock most: `:702`+`:707` (second form: K15, K56, K58); `:675`/`:687`/`:704` (carrier fork); `:708` (ChaCha20 entry, fixes PRB-115); `:684`; `:710`-`:711`; `:712`; `:713`.
+
+**Next, needing no author:** SPECs of E219, E220, E221 (E220/E221 translation current; all gates wait on E208); research `KS1`-`KS4`, `KS6`, `KS7`, `KO1`-`KO7`, `KM1`, `KG3`; designs of open rows not gated (e.g. `K21`, `K22`, `K29`, `K34` after KG3); arc clerical edits each design reported (K56/K57 cells' mutant and "form K16/K38" drift, LIM-24 owed lines, "smallest member" wording, K61/K54 cell drift); E205 SPEC revisit against `:546`/`:698` with the survivor guard (after E208).
