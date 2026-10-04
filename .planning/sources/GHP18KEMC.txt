@@ -1,0 +1,2465 @@
+©c IACR 2018. This article is a minor revision of the version published by Springer-Verlag in the proceedings of PKC 2018.
+This is the full version. Always consult the IACR eprint archive for the most recent version.
+KEM Combiners
+1 1 2
+Federico Giacon , Felix Heuer , and Bertram Poettering
+1
+Ruhr University Bochum
+{federico.giacon,felix.heuer}@rub.de
+2
+Royal Holloway, University of London
+bertram poettering @ rhul ac uk
+Abstract. Key-encapsulation mechanisms (KEMs) are a common stepping stone for constructing
+public-key encryption. Secure KEMs can be built from diverse assumptions, including ones related
+to integer factorization, discrete logarithms, error correcting codes, or lattices. In light of the recent
+NIST call for post-quantum secure PKE, the zoo of KEMs that are believed to be secure continues
+to grow. Yet, on the question of which is the most secure KEM opinions are divided. While using
+the best candidate might actually not seem necessary to survive everyday life situations, placing
+a wrong bet can actually be devastating, should the employed KEM eventually turn out to be
+vulnerable.
+We introduce KEM combiners as a way to garner trust from different KEM constructions, rather
+than relying on a single one: We present efficient black-box constructions that, given any set of
+‘ingredient’ KEMs, yield a new KEM that is (CCA) secure as long as at least one of the ingredient
+KEMs is.
+As building blocks our constructions use cryptographic hash functions and blockciphers. Some
+corresponding security proofs require idealized models for these primitives, others get along on
+standard assumptions.
+Keywords: secure combiners, CCA security, practical constructions
+1 Introduction
+Motivation for PKE combiners. Out of the public-key encryption schemes RSA-OAEP, Cramer–Shoup,
+ECIES, and a scheme based on the LWE hardness assumption, which one is, security-wise, the best?
+This question has no clear answer, as all schemes have advantages and disadvantages. For instance,
+RSA-OAEP is based on the arguably best studied hardness assumption but requires a random ora-
+cle. Cramer–Shoup encryption does not require a random oracle but its security reduces ‘only’ to a
+decisional assumption (DDH). While one can give a security reduction for ECIES to a computational
+assumption (CDH), this reduction comes with a tightness gap much bigger than that of RSA-OAEP. On
+the other hand, the ‘security-per-bit ratio’ for elliptic curve groups is assumed to be much better than
+for RSA based schemes. Finally, the LWE scheme is the only quantum-resistant candidate, although the
+assumption is relatively new and arguably not yet well understood. All in all, the challenge of picking the
+most secure PKE scheme is arguably impossible to solve. Fortunately, the challenge can be side-stepped
+by using a ‘PKE combiner’: Instead of using only one scheme to encrypt a message, one uses all four of
+them, combining them in a way such that security of any implies security of their combination. Thus,
+when using a combiner, placing wrong bets is impossible. PKE combiners have been studied in [6,21]
+and we give some details on encryption combiners below.
+Combiners for other cryptographic primitives. In principle, secure combiners can be studied for any
+cryptographic primitive. For some primitives they are easily constructed and known for quite some
+time. For instance, sequentially composing multiple independently keyed blockciphers to a single keyed
+permutation can be seen as implementing a (S)PRP combiner. PRFs can be combined by XORing their
+outputs into a single value. More intriguing is studying hash function combiners: Parallelly composing
+hash functions is a good approach if the goal is collision resistance, but pre-image resistance suffers from
+this. A sequential composition would be better with respect to the latter, but this again harms collision
+resistance. Hash function combiners that preserve both properties simultaneously exist and can be based
+on Feistel structures [9]. If indifferentiability from a random oracle is an additional goal, pure Feistel
+[page 1]
+systems become insecure and more involved combiners are required [10,11]. Recently, also combiners for
+indistinguishability obfuscation have been proposed [1,8]. For an overview of combiners in cryptography
+we refer to [14,13].
+Our target: KEM combiners. Following the contemporary KEM/DEM design principle of public-key
+encryption [4], in this work we study combiners for key-encapsulation mechanisms (KEMs). That is,
+given a set of KEMs, an unknown subset of which might be arbitrarily insecure, we investigate how
+they can be combined to form a single KEM that is secure if at least one ingredient KEM is. How
+such a combiner is constructed certainly depends on the specifics of the security goal. For instance,
+if CPA security shall be reached then it can be expected that combining a set of KEMs by running
+the encapsulation algorithms in parallel and XORing the established session keys together is sufficient.
+However, if CCA security is intended this construction is obviously weak.
+The focus of this paper is on constructing combiners for CCA security. We propose several candidates
+3
+and analyze them. We stress that our focus is on practicality, i.e., the combiners we propose do not
+introduce much overhead and are designed such that system engineers can easily adopt them. Besides the
+ingredient KEMs, our combiners also mix in further cryptographic primitives like blockciphers, PRFs, or
+hash functions. We consider this an acceptable compromise, since they make secure constructions very
+efficient and arguably are not exposed to the threats we want to hedge against. For instance, the damage
+that quantum computers do on AES and SHA256 are generally assumed to be limited and controllable,
+tightness gaps can effectively and cheaply be closed by increasing key lengths and block sizes, and their
+security is often easier to assume than that of number-theoretic assumptions. While, admittedly, for
+some of our combiners we do require strong properties of the symmetric building blocks (random oracle
+model, ideal cipher model, etc.), we also construct a KEM combiner that is, at a higher computational
+cost, secure in the standard model. In the end we offer a selection of combiners, all with specific security
+and efficiency features, so that for every need there is a suitable one.
+1.1 Our results
+The KEM combiners treated in this paper have a parallel structure: If the number of KEMs to be
+combined is n, a public key of the resulting KEM consists of a vector of n public keys, one for each
+ingredient; likewise for secret keys. The encapsulation procedure performs n independent encapsulations,
+one for each combined KEM. The ciphertext of the resulting KEM is simply the concatenation of all
+generated ciphertexts. The session key is obtained as a function W of keys and ciphertexts (which is
+arguably the core function of the KEM combiner). A first proposal for a KEM combiner would be to use
+as session key the value
+K = H(k1, . . . , kn, c1, . . . , cn) ,
+where H is a hash function modeled as a random oracle and the pair (k , c ) is the result of encapsulation
+i i
+under the ith ingredient KEM. A slightly more efficient combiner would be
+K = H(k ⊕ . . . ⊕ k , c , . . . , c ) ,
+1 n 1 n
+where the input session keys are XOR-combined before being fed into the random oracle. On the one
+hand these constructions are secure, as we prove, but somewhat unfortunate is that they depend so
+strongly on H behaving like a random oracle: Indeed, if the second construction were to be reinterpreted
+as
+K = F (k1 ⊕ . . . ⊕ kn, c1 ‖ . . . ‖ cn) ,
+where now F is a (standard model) PRF, then the construction would be insecure (more precisely,
+we prove that there exists a PRF such that when it is used in the construction the resulting KEM is
+insecure). The reason for the last construction not working is that the linearity of the XOR operation
+allows for conducting related-key attacks on the PRF, and PRFs in general are not immune against such
+attacks.
+Our next proposal towards a KEM combiner that is provably secure in the standard model involves
+thus a stronger “key-mixing component”, i.e., one that is stronger than XOR. Concretely, we study the
+3
+Obviously, showing feasibility is not a concern for KEM combiners as combiners for PKE have already been
+studied (see Section 1.2) and the step from PKE to KEMs is minimal.
+2
+[page 2]
+design that derives the PRF key from a chain of blockcipher invocations, each with individual key, on
+input the fixed value 0. We obtain
+K = F (π ◦ . . . ◦ π (0), c ‖ . . . ‖ c ) ,
+kn k1 1 n
+where πk represents a blockcipher π keyed with key k. Unfortunately, also this construction is generally
+not secure in the standard model. Yet it is—overall—our favorite construction, for the following reason:
+In practice, one could instantiate F with a construction based on SHA256 (prepend the key to the
+message before hashing it, or use NMAC or HMAC), and π with AES. Arguably, SHA256 and AES
+likely behave well as PRFs and PRPs, respectively; further, in principle, SHA256 is a good candidate for
+a random oracle and AES is a good candidate for an ideal cipher. Our results on above combiner are as
+follows: While the combiner is not secure if F and π are a standard model PRF and PRP, respectively,
+two sufficient conditions for the KEM combiner being secure are that F is a random oracle and π a PRP
+or F is a PRF and π an ideal cipher. That is, who uses the named combiner can afford that one of
+the two primitives, SHA256 or AES, fails to behave like an ideal primitive. Observe that this is a clear
+advantage over our first two (random oracle based) combiners for which security is likely gone in the
+moment hash function H fails to be a random oracle.
+The attentive reader might have noticed that, so far, we did not propose a KEM combiner secure in
+the standard model. This is not because we did not find a corresponding design but, rather, because we
+decided to save it for a climax at the end of the paper. In fact, by following a new approach we propose
+two standard-model secure KEM combiners, where the one optimizes the efficiency of the other at the
+price of requiring an ad hoc proof. Concretely, if below we write c = c ‖ . . . ‖ c for the ciphertext vector,
+1 n
+our first standard model KEM combiner is
+K = F (k , c) ⊕ . . . ⊕ F (k , c) .
+1 n
+While being provably secure if F is a (standard model) PRF, the disadvantage over the earlier designs
+that are secure in idealized models is that this construction is less efficient, requiring n full passes over
+the ciphertext vector. Whether this is affordable or not depends on the particular application and the
+size of the KEM ciphertexts (which might be large for post-quantum KEMs).
+The promised optimized variant has n PRF invocations as well, but the amount of PRF-processed
+data is slightly smaller. Exploiting that the ciphertexts of CCA secure KEMs are non-malleable (in
+the sense of: If a single ciphertext bit flips the session key to which this ciphertext decapsulates is
+independent of the original one) we observe that the PRF invocation associated with the ith session
+key actually does not need to process the ith ciphertext component. More precisely, if for all i we write
+i
+c = c ‖ . . . ‖ c ‖ c ‖ . . . ‖ c , then also
+1 i−1 i+1 n
+1 n
+K = F (k , c ) ⊕ . . . ⊕ F (k , c )
+1 n
+is a secure KEM combiner.
+split-key pseudorandom functions Note that in all our constructions the session keys output by
+the KEM combiner are derived via a function of the form
+K = W (k1, . . . , kn, c) ,
+where k denotes the key output by the encapsulation algorithm of KEM K and c = c ‖ . . . ‖ c .
+i i 1 n
+We refer to W as core function. We can pinpoint a sufficient condition of the core function such that
+the respective KEM combiner retains CCA security of any of its ingredient KEMs: Intuitively, split-
+key pseudorandomness captures pseudorandom behavior of W as long as any of the keys k , . . . , k is
+1 n
+uniformly distributed (and the other keys known to or controlled by the adversary).
+All KEM combiners studied in this work that retain CCA security may be found in Figure 1.
+1.2 Related work
+To the best of our knowledge KEM combiners have not been studied in the literature before. However,
+closely related, encryption combiners were considered. The idea of encrypting multiple times to strengthen
+security guarantees dates back to the seminal work of Shannon [20].
+3
+[page 3]
+Parallel KEM combiner, with core function:
+Thm. 3 Thm. 1
+i
+⊕iF (ki, c ) an skPRF, defined as:
+Lem. 8 Lem. 6
+⊕iF (ki, c) H(g(k1, . . . , kn), c), where g is: F (g(k1, . . . , kn), c), where g is:
+Ex. 3 Ex. 1 Ex. 2 Lem. 5
+n n
+⊕k π (0) E (0)
+id i k k
+Fig. 1. Overview of our CCA-preserving KEM combiners for n KEMs. F denotes a PRF, H a random oracle, π a
+i
+keyed permutation, and E an ideal cipher. Moreover, we assume c = c1 .. cn, c = c1 .. ci−1ci+1 .. cn, k = k1 .. kn
+n n
+and write ⊕ for ⊕ . For x ∈ {π, E} we write x (·) to denote x (. . . x (·) . . .). Constructions that are secure
+i i=1 k kn k1
+in the standard model (resp. idealized models) are on the left (resp. right) side of the dashed line.
+An immediate and well-studied solution (e.g. [5,18]) to combine various symmetric encryption schemes
+is to apply them in a cascade fashion where the message is encrypted using the first scheme, the resulting
+ciphertext then being encrypted with the second scheme, and so on. Even and Goldreich [7] showed that
+such a chain is at least as secure as its weakest link.
+Focusing on combining PKE schemes and improving on prior work (see [22]) Dodis and Katz [6] gave
+means to employ various PKE schemes that retain CCA security of any ‘ingredient’ scheme.
+More recently, the work of [21] gave another way to combine PKE schemes ensuring that CCA
+security of any ingredient PKE is passed on to the combined PKE scheme. As a first step, their approach
+4
+constructs a combiner achieving merely detectable CCA (DCCA) security if any ingredient PKE scheme
+is CCA secure. Secondly, a transformation from DCCA to CCA security (see [16]) is applied to strengthen
+the PKE combiner.
+Conceptually interesting in the context of this paper is the work of [2] where the authors propose an
+LWE-based key exchange and integrate it into the TLS protocol suite. The goal is to make TLS future
+proof (against quantum computers). Thereby, they define not only two LWE-based cipher suites, but
+also two hybrid ones that, conservatively with respect to the security assumptions, combine the LWE
+techniques with better-studied cyclic group based Diffie–Hellman key exchange.
+2 Preliminaries
+Notation We use the following operators for assigning values to variables: The symbol ‘←’ is used to
+assign to a variable (on the left-hand side) a constant value (on the right-hand side), for example the
+output of a deterministic algorithm. Similarly, we use ‘← ’ to assign to a variable either a uniformly
+$
+sampled value from a set or the output of a randomized algorithm. If f : A → B is a function or a
+deterministic algorithm we let [f ] := f (A) ⊆ B denote the image of A under f ; if f : A → B is a
+randomized algorithm with randomness space R we correspondingly let [f ] := f (A × R) ⊆ B denote the
+set of all its possible outputs.
+Let T be an associative array (also called array, or table), and b any element. Writing ‘T [·] ← b’ we
+set T [a] to b for all a. We let [T ] denote the space of all elements the form T [a] for some a, excluding the
+′ ′
+rejection symbol ⊥. Moreover, [T [a, ·]] is the set of all the elements assigned to T [a, a ] for any value a .
+Games. Our security definitions are given in terms of games written in pseudocode. Within a game
+a (possibly) stateful adversary is explicitly invoked. Depending on the game, the adversary may have
+O
+oracle access to specific procedures. We write A , to indicate that algorithm A has oracle access to O.
+Within an oracle, command ‘Return X’ returns X to the algorithm that called the oracle.
+4
+A confidentiality notion that interpolates between CPA and CCA security. Here, an adversary is given a crippled
+decryption oracle that refuses to decrypt a specified set of efficiently recognizable ciphertexts. See [16].
+4
+[page 4]
+A game terminates when a ‘Stop with X’ command is executed; X then serves as the output of
+the game. We write ‘Abort’ as an abbreviation for ‘Stop with 0’. With ‘G ⇒ 1’ we denote the random
+variable (with randomness space specified by the specifics of the game G) that returns true if the output
+of the game is 1 and false otherwise.
+In proofs that employ game hopping, lines of code that end with a comment of the form ‘|G -G ’
+i j
+(resp. ‘|G ,G ’, ‘|G ’) are only executed when a game in G –G (resp. G and G , G ) is run.
+i j i i j i j i
+Key encapsulation. A key-encapsulation mechanism (KEM) K = (K.gen, K.enc, K.dec) for a finite session-
+key space K is a triple of algorithms together with a public-key space PK, a secret-key space SK, and a
+ciphertext space C. The randomized key-generation algorithm K.gen returns a public key pk ∈ PK and
+a secret key sk ∈ SK. The randomized encapsulation algorithm K.enc takes a public key pk ∈ PK and
+produces a session key k ∈ K and a ciphertext c ∈ C. Finally, the deterministic decapsulation algorithm
+K.dec takes a secret key sk ∈ SK and a ciphertext c ∈ C, and outputs either a session key k ∈ K or the
+special symbol ⊥ ∈ K/ to indicate rejection. For correctness we require that for all (pk, sk) ∈ [K.gen] and
+(k, c) ∈ [K.enc(pk)] we have K.dec(sk, c) = k.
+We now give a security definition for KEMs that formalizes session-key indistinguishability. For a
+kind
+KEM K, associate with any adversary A = (A , A ) its distinguishing advantage Adv (A) defined
+1 2
+K
+0 1
+as |Pr[KIND (A) ⇒ 1] − Pr[KIND (A) ⇒ 1]|, where the games are in Figure 2. We sometimes refer
+to adversaries that refrain from posing queries to the Dec oracle as passive or CPA, while we refer to
+adversaries that pose such queries as active or CCA. Intuitively, a KEM is CPA secure (respectively,
+CCA secure) if all practical CPA (resp., CCA) adversaries achieve a negligible distinguishing advantage.
+b
+Game KIND (A) Oracle Dec(c)
+∗ ∗
+00 C ← ∅ 08 If c ∈ C : Abort
+01 (pk, sk) ← K.gen 09 k ← K.dec(sk, c)
+$
+Dec
+02 st ←$ A (pk) 10 Return k
+1
+∗ ∗
+03 (k , c ) ← K.enc(pk)
+$
+0 ∗ 1
+04 k ← k ; k ←$ K
+∗ ∗ ∗
+05 C ← C ∪ {c }
+′ Dec ∗ b
+06 b ←$ A (st, c , k )
+2
+′
+07 Stop with b
+b
+Fig. 2. Security experiments KIND , b ∈ {0, 1}, modeling the session-key indistinguishability of KEM K. With
+st we denote internal state information of the adversary.
+Pseudorandom functions. Fix a finite key space K, an input space X , a finite output space Y, and a
+function F : K × X → Y. Towards defining what it means for F to behave pseudorandomly, associate
+pr
+0 1
+with any adversary A its advantage Adv (A) := |Pr[PR (A) ⇒ 1] − Pr[PR (A) ⇒ 1]|, where the games
+F
+are in Figure 3. Intuitively, F is a pseudorandom function (PRF) if all practical adversaries achieve a
+negligible advantage.
+b
+Game PR (A) Oracle Eval(x)
+00 X ← ∅ 04 If x ∈ X: Abort
+01 k ←$ K 05 X ← X ∪ {x}
+′ Eval
+02 b ←$ A 06 y ← F (k, x)
+′ 0 1
+03 Stop with b 07 y ← y; y ← Y
+$
+b
+08 Return y
+b
+Fig. 3. Security experiments PR , b ∈ {0, 1}, modeling the pseudorandomness of function F . Line 04 and 05
+implement the requirement that Eval not be queried on the same input twice.
+5
+[page 5]
+Pseudorandom permutations. Intuitively, a pseudorandom permutation (PRP) is a bijective PRF. More
+precisely, if K is a finite key space and D a finite domain, then function π : K × D → D is a PRP if for all
+k ∈ K the partial function π(k, ·) : D → D is bijective and if π(k, ·) behaves like a random permutation
+D → D once k ∈ K is assigned uniformly at random. A formalization of this concept would be in the
+spirit of Figure 3. In practice, PRPs are often implemented with blockciphers.
+Random oracle model, ideal cipher model. We consider a cryptographic scheme defined with respect to a
+hash function H : X → Y in the random oracle model for H by replacing the scheme’s internal invocations
+of H by calls to an oracle H that implements a uniform mapping X → Y. In security analyses of the
+scheme, also the adversary gets access to this oracle. Similarly, a scheme defined with respect to a keyed
+permutation π : K × D → D is considered in the ideal cipher model for π if all computations of π(·, ·)
+in the scheme algorithms are replaced by calls to an oracle E(·, ·) that implements a uniform mapping
+−1
+K × D → D such that E(k, ·) is a bijection for all k, and all computations of π (·, ·) are replaced
+by calls to an oracle D(·, ·) that implements a uniform mapping K × D → D such that D(k, ·) is a
+bijection for all k, and the partial oracles E(k, ·) and D(k, ·) are inverses of each other (again for all k).
+In corresponding security analyses the adversary gets access to both E and D. We write E (resp. D) to
+−1
+denote π (resp. π ) every time that we want to remark that π will be considered in the ideal cipher
+model.
+3 KEM combiners
+A KEM combiner is a template that specifies how a set of existing KEMs can be joined together, possibly
+with the aid of further cryptographic primitives, to obtain a new KEM. In this paper we are exclusively
+interested in combiners that are security preserving: The resulting KEM shall be at least as secure as any
+of its ingredient KEMs (assuming all further primitives introduced by the combiner are secure). While for
+public-key encryption a serial combination process is possible and plausible (encrypt the message with the
+first PKE scheme, the resulting ciphertext with the second PKE scheme, and so on, for KEMs a parallel
+approach, where the ciphertext consists of a set of independently generated ciphertext components (one
+component per ingredient KEM), seems more natural. We formalize a general family of parallel combiners
+that are parameterized by a core function that derives a combined session key from a vector of session
+keys and a vector of ciphertexts.
+Parallel KEM combiner. Let K1, . . . , Kn be (ingredient) key-encapsulation mechanism such that each
+KEM Ki = (K.gen , K.enci, K.deci) has session-key space Ki, public-key space PKi, secret-key space SKi,
+i
+and ciphertext space Ci. Let K∗ = K1 × . . . × Kn and PK = PK1 × . . . × PKn and SK = SK1 × . . . × SKn
+and C = C1 × . . . × Cn. Let further K be an auxiliary finite session-key space. For any core function
+:=
+W : K∗ × C → K, the parallel combination K K1 ‖ . . . ‖ Kn with respect to W is a KEM with session-
+key space K that consists of the algorithms K.gen, K.enc, K.dec specified in Figure 4. The combined
+KEM K has public-key space PK, secret-key space SK, and ciphertext space C. A quick inspection of
+the algorithms shows that if all ingredient KEMs Ki are correct, then so is K.
+Algo K.gen Algo K.enc(pk) Algo K.dec(sk, c)
+00 For i ← 1 to n: 05 (pk , . . . , pk ) ← pk 11 (sk , . . . , sk ) ← sk
+1 n 1 n
+01 (pk , ski) ←$ K.gen 06 For i ← 1 to n: 12 c1 .. cn ← c
+i i
+02 pk ← (pk , . . . , pk ) 07 (ki, ci) ←$ K.enci(pk ) 13 For i ← 1 to n:
+1 n i
+03 sk ← (sk , . . . , sk ) 08 c ← c .. c 14 k ← K.dec (sk , c )
+1 n 1 n i i i i
+04 Return (pk, sk) 09 k ← W (k1, . . . , kn, c) 15 If ki = ⊥: Return ⊥
+10 Return (k, c) 16 k ← W (k , . . . , k , c)
+1 n
+17 Return k
+Fig. 4. Parallel KEM combiner, defined with respect to some core function W .
+The security properties of the parallel combiner depend crucially on the choice of the core function W .
+¯
+For instance, if W maps all inputs to one fixed session key k ∈ K, the obtained KEM does not inherit
+any security from the ingredient KEMs. We are thus left with finding good core functions W .
+6
+[page 6]
+3.1 The XOR combiner
+k
+Assume ingredient KEMs that share a common binary-string session-key space: K1 = . . . = Kn = {0, 1}
+for some k. Consider the XOR core function that, disregarding its ciphertext inputs, outputs the binary
+k n
+sum of the key inputs. Formally, after letting K = {0, 1} this means K∗ = K and
+W : K∗ × C → K ; (k1, . . . , kn, c1 .. cn) 7→ k1 ⊕ . . . ⊕ kn .
+On W we prove two statements: If the overall goal is to obtain a CPA-secure KEM, then W is useful,
+in the sense that the parallel combination of KEMs with respect to W is CPA secure if at least one of
+the ingredient KEMs is. However, if the overall goal is CCA security, then one weak ingredient KEM is
+sufficient to break any parallel combination with respect to W .
+Lemma 1 (XOR combiner retains CPA security). Let K , . . . , K be KEMs and let W be the XOR
+1 n
+core function. Consider the parallel combination K = K ‖ . . . ‖ K with respect to W . If at least one K is
+1 n i
+CPA secure, then also K is CPA secure. Formally, for all indices i ∈ [1 .. n] and every adversary A that
+poses no queries to the decapsulation oracle there exists an adversary B such that
+kind kind
+Adv (A) = Adv (B) ,
+K K
+i
+where also B poses no decapsulation query and its running time is about that of A.
+Proof. From any adversary A = (A , A ) against K we construct an adversary B = (B , B ) against K
+1 2 1 2 i
+as follows. Algorithm B , on input pk ∈ PK , first generates the n − 1 public keys pk , . . . , pk ,
+1 i i 1 i−1
+pk , . . . , pk as per (pk , sk ) ← K.gen . Then it sets pk ← (pk , . . . , pk ), invokes st ← A (pk),
+i+1 n j j $ j 1 n $ 1
+′ ′ ∗ ∗
+and outputs st ← (st, pk , . . . , pk , pk , . . . , pk ). Algorithm B , on input (st , c , k ), first invokes
+1 i−1 i+1 n 2 i i
+∗ ∗ ∗ ∗ ∗ ∗ ∗ ∗ ∗ ∗
+(k , c ) ← K.enc (pk ) for all j 6= i, and then sets c ← c .. c .. c and k ← k ⊕ . . . ⊕ k ⊕ . . . ⊕ k .
+j j $ j j 1 i n 1 i n
+′ ∗ ∗ ′
+Finally it invokes b ← A (st, c , k ) and outputs b . It is easy to see that the advantages of A and B
+$ 2
+coincide. tu
+Remark. Consider a CCA secure KEM (for instance from the many submissions to NIST’s recent Post-
+Quantum initiative [19]) that is constructed by, first, taking a CPA secure KEM and then applying a
+Fujisaki–Okamoto-like transformation [12,15,17] to it in order to obtain a CCA secure KEM.
+To combine multiple KEMs that follow the above design principle, Lemma 1 already provides a highly
+efficient solution that retains CCA security: To this end, one would strip away the FO-like transformation
+of the KEMs to be combined and apply the XOR-combiner to the various CPA secure KEMs. Eventually
+one would apply an FO-like transformation to the XOR-combiner.
+However, besides results shedding doubts on the instantiability of FO in the presence of indistin-
+guishability obfuscation [3], we pursue generic KEM combiners that retain CCA security independently
+of how the ingredient KEMs achieve their security.
+While it is rather obvious that the XOR-combiner is incapable of retaining CCA security of an
+ingredient KEM, we formally state and prove it next.
+Lemma 2 (XOR combiner does not retain CCA security). In general, the result of parallelly
+combining a CCA-secure KEM with other KEMs using the XOR core function is not CCA secure.
+Formally, if n ∈ N and W is the XOR core function, then for all 1 ≤ i ≤ n there exists a KEM K
+i
+such that for any set of n − 1 KEMs K , . . . , K , K , . . . , K (e.g., all of them CCA secure) there
+1 i−1 i+1 n
+exists an efficient adversary A that poses a single decapsulation query and achieves an advantage of
+kind
+Adv (A) = 1 − 1/|K|, where K = K ‖ . . . ‖ K is the parallel combination of K , . . . , K with respect
+1 n 1 n
+K
+to W .
+Proof. We construct KEM K such that public and secret keys play no role, it has only two ciphertexts,
+i
+¯
+and it establishes always the same session key: Fix any k ∈ K, let C = {0, 1}, and let K.enc and K.dec
+i i i
+¯ ¯
+always output (k, 0) ∈ K × C and k ∈ K, respectively. Define adversary A = (A , A ) such that A does
+i 1 2 1
+∗ ∗ ∗ ∗ ∗ ∗ ∗
+nothing and A , on input of c and k , parses c as c .. c .. c (where c = 0), poses a decapsulation
+2 1 i n i
+∗∗ ∗∗ ∗∗ ∗ ∗ ∗ ∗ ∗ ∗∗
+query k ← Dec(c ) on ciphertext c = c .. c 1c .. c , and outputs 1 iff k = k . It is easy to see
+1 i−1 i+1 n
+that A achieves the claimed advantage. tu
+7
+[page 7]
+3.2 The XOR-then-PRF combiner
+We saw that the KEM combiner that uses the core function that simply outputs the XOR sum of the
+session keys fails miserably to provide security against active adversaries. The main reason is that it
+completely ignores the ciphertext inputs, so that the latter can be altered by an adversary without
+affecting the corresponding session key. As an attempt to remedy this, we next consider a core function
+that, using a PRF, mixes all ciphertext bits into the session key that it outputs. The PRF is keyed with
+the XOR sum of the input session keys and shall serve as an integrity protection on the ciphertexts.
+Formally, under the same constraints on K, K , . . . , K , K as in Section 3.1, and assuming a (pseu-
+1 n ∗
+dorandom) function F : K × C → K, the XOR-then-PRF core function W is defined as per
+F
+W : K × C → K ; (k , . . . , k , c .. c ) 7→ F (k ⊕ . . . ⊕ k , c .. c ) .
+F ∗ 1 n 1 n 1 n 1 n
+Of course, to leverage on the pseudorandomness of the function F its key has to be uniform. The hope,
+based on the intuition that at least one of the ingredient KEMs is assumed secure and thus the cor-
+responding session key uniform, is that the XOR sum of all session keys works fine as a PRF key.
+Unfortunately, as we prove next, this is not the case in general. The key insight is that the pseudoran-
+domness definition does not capture robustness against related-key attacks: We present a KEM/PRF
+5
+combination where manipulating KEM ciphertexts allows to exploit a particular structure of the PRF.
+Lemma 3 (XOR-then-PRF combiner does not retain CCA security). There exist KEM/PRF
+configurations such that if the KEM is parallelly combined with other KEMs using the XOR-then-PRF
+core function, then the resulting KEM is weak against active attacks. More precisely, for all n ∈ N and
+i ∈ [1 .. n] there exists a KEM K and a (pseudorandom) function F such that for any set of n − 1
+i
+(arbitrarily secure) KEMs K , . . . , K , K , . . . , K there exists an efficient adversary A that poses a
+1 i−1 i+1 n
+kind
+single decapsulation query and achieves advantage Adv (A) = 1 − 1/|K|, where K = K ‖ . . . ‖ K is the
+1 n
+K
+parallel combination of K , . . . , K with respect to the XOR-then-PRF core function W . Function F is
+1 n F
+′ ′
+constructed from a function F such that if F is pseudorandom then so is F .
+′ ′ k−1
+Proof. In the following we write K = {0, 1} × K (where K = {0, 1} ). We construct K such that
+i
+public and secret keys play no role, there are only two ciphertexts, and the two ciphertexts decapsulate
+¯ ′ ¯
+to different session keys: Fix any k ∈ K , let C = {0, 1}, let K.enc always output ((0, k), 0) ∈ K × C ,
+i i i
+¯
+and let K.dec , on input ciphertext B ∈ C , output session key (B, k) ∈ K.
+i i
+We next construct a specific function F and argue that it is pseudorandom. Consider the involution
+π : C → C that flips the bit value of the ith ciphertext component, i.e.,
+π(c .. c B c .. c ) = c .. c (1 − B) c .. c ,
+1 i−1 i+1 n 1 i−1 i+1 n
+′ ′ ′
+and let F : K × C → K be a (pseudorandom) function. Construct F : K × C → K from π and F as per
+{
+′ ′
+F (k , c) if D = 0
+′
+F ((D, k ), c) = (1)
+′ ′
+F (k , π(c)) if D = 1 .
+′
+It is not difficult to see that if F is pseudorandom then so is F . For completeness, we give a formal
+statement and proof immediately after this proof.
+Consider now the following adversary A = (A1, A2): Let algorithm A1 do nothing, and let algorithm
+∗ ∗ ∗ ∗ ∗ ∗ ∗
+A2, on input of c and k , parse the ciphertext as c = c .. c .. c (where c = 0), pose a decapsulation
+1 i n i
+∗∗ ∗∗ ∗∗ ∗ ∗ ∗ ∗ ∗ ∗∗
+query k ← Dec(c ) on ciphertext c = c .. c 1c .. c , and output 1 iff k = k .
+1 i−1 i+1 n
+′
+Let us analyze the advantage of A. For all 1 ≤ j ≤ n, let (d , k ) ∈ K be the session keys to
+j j
+∗ ∗
+which ciphertext components c decapsulate. That is, the session key k to which c decapsulates can be
+j
+′ ′ ∗
+computed as k = F ((d1, k ) ⊕ . . . ⊕ (dn, k ), c ), by specification of WF . By setting D = d1 ⊕ . . . ⊕ dn
+1 n
+′
+and expanding F into F and π we obtain
+′ ′ ′ ∗ ∗ ∗ ∗
+k = F (k ⊕ . . . ⊕ k , c .. c Dc .. c ) .
+1 n 1 i−1 i+1 n
+5
+Note that in Lemma 6 we prove that if F behaves like a random oracle and is thus free of related-key conditions,
+the XOR-then-PRF core function actually does yield a secure CCA combiner.
+8
+[page 8]
+∗∗
+Consider next the key k that is returned by the Dec oracle. Internally, the oracle recovers the same
+′ ′ ∗∗
+keys (d , k ), . . . , (d , k ) as above, with exception of d which is inverted. Let D = d ⊕ . . . ⊕ d be
+1 1 n n i 1 n
+the corresponding (updated) sum. We obtain
+∗∗ ′ ′ ′ ∗ ∗ ∗∗ ∗ ∗
+k = F (k ⊕ . . . ⊕ k , c .. c (1 − D )c .. c ) .
+1 n 1 i−1 i+1 n
+∗∗ ∗∗
+Thus, as D is the inverse of D, we have k = k and adversary A achieves the claimed advantage. tu
+′
+We now give the formal statement that, if F is a PRF then the same holds for F as defined in (1).
+′ ′ ′ ′
+Lemma 4. Let K , X , Y be sets such that K , Y are finite. Let F : K × X → Y be a function, and let
+6 ′
+π : X → X be any (efficient) bijection. Let K = {0, 1} × K and define function F : K × X → Y such
+that
+{
+′ ′
+F (k , x) if D = 0
+′
+F ((D, k ), x) = (2)
+′ ′
+F (k , π(x)) if D = 1 .
+′
+Then if F is a PRF, the same holds for F . More precisely, for every adversary A there is an adversary B
+such that
+pr pr
+Adv (A) = Adv ′ (B) ,
+F F
+the running times of A and B are roughly the same, and if A queries its evaluation oracle q times then B
+e
+queries its own evaluation oracle q times.
+e
+Proof. Let A be an adversary against the pseudorandomness of F . We build an adversary B against
+′
+the pseudorandomness of F as follows. B generates a bit D and runs A. For every Eval query of A on
+input x, adversary B queries its own evaluation oracle on input x if D = 0, or π(x) if D = 1. The output
+of this query is returned to A. At the end of A’s execution its output is returned by B.
+We argue that B provides a correct simulation of the pseudorandomness games to A. First we notice
+that if the input values to Eval by A are unique, so are the input values to Eval by B, since π is a
+bijection and D is constant during each run of the simulation. Conversely, any input repetition by A
+leads to an input repetition by B, thus aborting the pseudorandomness game. If B is playing against the
+0
+′
+real game PR for F then it correctly computes the function F for A and the distribution of the output
+0
+to A is the same as that in game PR for F . Otherwise B receives uniform independent elements from
+1
+its oracle Eval, and hence correctly simulates the game PR for F to A. This proves our statement. tu
+3.3 KEM combiners from split-key PRFs
+The two core functions for the parallel KEM combiner that we studied so far did not achieve security
+against active attacks. We next identify a sufficient condition that guarantees satisfactory results: If the
+core function is split-key pseudorandom, and at least one of the ingredient KEMs of the parallel combiner
+from Figure 4 is CCA secure, then the resulting KEM is CCA secure as well.
+Split-key pseudorandom functions. We say a symmetric key primitive (syntactically) uses split keys if its
+key space K is the Cartesian product of a finite number of (sub)key spaces K1, . . . , Kn. In the following
+we study the corresponding notion of split-key pseudorandom function. In principle, such functions are
+just a special variant of PRFs, so that the security notion of pseudorandomness (see Figure 3) remains
+meaningful. However, we introduce split-key pseudorandomness as a dedicated, refined property. In brief,
+a split-key function has this property if it behaves like a random function if at least one component of
+its key is picked uniformly at random (while the other components may be known or even chosen by the
+adversary).
+For formalizing this, fix finite key spaces K , . . . , K , an input space X , and a finite output space Y.
+1 n
+Let K = K × . . . × K and consider a function F : K × X → Y. For each index i ∈ [1 .. n], associate
+1 n
+pr
+0 1
+with an adversary A its advantage Adv (A) := |Pr[PR (A) ⇒ 1] − Pr[PR (A) ⇒ 1]|, where the game
+F,i i i
+b
+is given in Figure 5. Observe that, for any index i, in the game PR , b ∈ {0, 1}, the ith key component
+i
+of F is assigned at random (in line 01), while the adversary contributes the remaining n − 1 components
+9
+[page 9]
+b ′
+Games PR (A) Oracle Eval(k , x)
+i
+00 X ← ∅ 04 If x ∈ X: Abort
+01 ki ←$ Ki 05 X ← X ∪ {x}
+′ Eval ′
+02 b ← A 06 k .. k k .. k ← k
+$ 1 i−1 i+1 n
+′
+03 Stop with b 07 y ← F (k1 .. ki .. kn, x)
+0 1
+08 y ← y; y ← Y
+$
+b
+09 Return y
+b
+Fig. 5. Security game PR , b ∈ {0, 1}, 1 ≤ i ≤ n, modeling the split-key pseudorandomness of function F .
+i
+Lines 04 and 05 implement the requirement that Eval not be queried on the same input twice.
+on a per-query basis (see line 06). We say that F is a split-key pseudorandom function (skPRF) if the
+pr
+advantages Adv for all key indices are negligible for all practical adversaries.
+F,i
+With lines 04 and 05 we require that the oracle Eval be executed at most once on an input value x,
+′
+independently on the input value k . One could imagine a relaxed version of this requirement, where Eval
+′
+accepts any non-repeating input pair (k , x), thus permitting repeated values of x in distinct queries
+to Eval. Most of the following proofs are however not straightforward to be adapted to the relaxed
+definition, and in many case this would directly lead to an insecure construction. Notice, however, that
+our current definition of split-key pseudorandomness for a function F still suffices to prove that F is a
+standard PRF.
+Theorem 1. If the core function used in the parallel composition is split-key pseudorandom, the parallel
+combiner yields a CCA-secure KEM if at least one of the ingredient KEMs is CCA secure.
+More precisely, for all n, K , . . . , K , if K = K ‖ . . . ‖ K with core function W then for all indices i
+1 n 1 n
+and all adversaries A against the key indistinguishability of K there exist adversaries B against the key
+indistinguishability of K and C against the split-key pseudorandomness of W such that
+i
+( )
+pr
+kind kind
+Adv (A) ≤ 2 · Adv (B) + Adv (C) .
+K Ki W,i
+Moreover, if adversary A calls at most q times the oracle Dec, then B calls at most q times the
+d d
+oracle Dec, and C calls at most q + 1 times the oracle Eval. The running times of B and C are roughly
+d
+the same as that of A.
+Proof sketch. The proof constitutes of a sequence of games interpolating between games G and G .
+0 4
+Noting that the KEMs we consider are perfectly correct, those two games correspond respectively to
+0 1
+games KIND and KIND for the KEM K = K ‖ . . . ‖ K . Code detailing the games involved is in
+1 n
+Figure 7 and the main differences between consecutive games are explained in Figure 6. In a nutshell, we
+∗ ∗ ∗
+proceed as follows: In game G we replace the key k output by (k , c ) ← K.enc (pk ) by a uniform key.
+1 i i i $ i i
+As K is CCA secure this modification is oblivious to A. As a second step, we replace the real challenge
+i
+∗ ∗ ∗ ∗ ∗ ∗
+session key k as obtained via k ← W (k , . . . , k , c .. c ) with a uniform session key in game G . Since
+1 n 1 n 2
+∗
+the core function W is split-key pseudorandom and k is uniform, this step is oblivious to A as well.
+i
+However—for technical reasons within the reduction—replacing the challenge session key will introduce
+∗
+an artifact to the decapsulation procedure: queries of the form Dec(. . . , c , . . .) will not be processed
+i
+using W but answered with uniform session keys. In the transition to game G we employ the split-key
+3
+pseudorandomness of W again to remove the artifact from the decapsulation oracle. Eventually, in game
+∗
+G4 we undo our first modification and replace the currently uniform key k with the actual key obtained
+i
+∗
+by running K.enci(pk ). Still, the challenge session key k remains uniform. Again, the CCA security of
+i
+Ki ensures that A will not detect the modification.
+We proceed with a detailed proof.
+Proof (Theorem 1). Let A denote an adversary attacking the CCA security of the KEM K that issues
+at most qd queries to the decapsulation oracle. We proceed with detailed descriptions of the games (see
+Figure 7) used in our proof.
+6
+No cryptographic property is required of π, just that it can be efficiently computed. An easy example is the
+flip-the-first-bit function.
+10
+[page 10]
+∗ ∗ ∗
+Game k k Dec(. . . , c , . . .) ∆
+i i
+0
+G0 (≡ KIND ) real real real
+kind
+Adv
+K
+i
+G random real real
+1 pr
+Adv
+W,i
+G random random random
+2 pr
+Adv
+W,i
+G3 random random real
+kind
+Adv
+1 Ki
+G4 (≡ KIND ) real random real
+∗ ∗
+Fig. 6. Outline of games used in the proof of Theorem 1. We have (k , c ) ←$ K.enci(pk ). Furthermore,
+i i i
+∗ ∗ ∗ ∗ ∗ ∗ ∗
+k ← W (k , . . . , k , c .. c ) denotes the challenge session key given to A along with c .. c .
+1 n 1 n 2 1 n
+Games G to G Oracle Dec(c)
+0 4
+∗ ∗ ∗
+00 C , C ← ∅; L[·] ← ⊥ 14 If c ∈ C : Abort
+i
+01 For j ← 1 to n: 15 If L[c] 6= ⊥: Return L[c]
+02 (pk , skj ) ←$ K.gen 16 c1 .. cn ← c
+j j
+03 pk ← (pk , . . . , pk ) 17 For j ∈ [1 .. n] \ {i}:
+1 n
+Dec
+04 st ←$ A (pk) 18 kj ← K.decj (skj , cj )
+1
+05 For j ← 1 to n: 19 If k = ⊥: Return ⊥
+j
+∗ ∗ ∗
+06 (k , c ) ←$ K.encj (pk ) 20 If ci ∈ C :
+j j j i
+∗ ∗
+07 k ← K | G -G 21 k ← k
+i $ i 1 3 i i
+∗ ∗ ∗
+08 c ← c .. c 22 Else:
+1 n
+∗ ∗ ∗ ∗
+09 k ← W (k , . . . , k , c ) 23 k ← K.dec (sk , c )
+1 n i i i i
+∗
+10 k ←$ K | G2-G4 24 If ki = ⊥: Return ⊥
+∗ ∗ ∗ ∗ ∗ ∗
+11 C ← C ∪ {c }; C ← C ∪ {c } 25 L[c] ← W (k , . . . , k , c)
+i i i 1 n
+′ Dec ∗ ∗ ∗
+12 b ←$ A (st, c , k ) 26 If ci ∈ C : L[c] ←$ K | G2
+2 i
+′
+13 Stop with b 27 Return L[c]
+Fig. 7. Games G0–G4 as used in the proof of Theorem 1. Note that i is implicitly a parameter of all games above.
+0
+Game G The KIND game instantiated with the KEM K as given in Figure 4. Beyond that we made
+0
+∗
+merely syntactical changes: In line 00 a set C and an array L are initialized as empty. In line 15 we
+i
+check if the adversary has already queried the oracle for the same input and we return the same output.
+∗ ∗
+Lines 20 and 21 are added such that, instead of using sk to decapsulate c , the key k is used. Note that
+i i i
+∗ ∗
+if line 21 is executed then key k is already defined, since C 6= ∅.
+i i
+0
+Claim 1. Pr[KIND ⇒ 1] = Pr[G ⇒ 1].
+0
+This follows immediately from the correctness of K and the fact that the decapsulation algorithm is
+i
+deterministic.
+∗
+Game G Line 07 is added to replace the key k with a uniform key from K .
+1 i i
+Claim 2. There is an adversary B = (B1, B2) against session-key indistinguishability of Ki (see Figure 8)
+that issues at most qd decapsulation queries such that
+kind
+|Pr[G0 ⇒ 1] − Pr[G1 ⇒ 1]| ≤ Adv (B) ,
+Ki
+and the running time of B is roughly the running time of A.
+Proof. We construct B = (B , B ) as given in Figure 8: Adversary B gets pk as input, and runs
+1 2 1 i
+(pk , sk ) ← K.gen for all j ∈ [1 .. n] \ {i} to instantiate the other KEMs (see lines 01–03). To answer
+j j $ j
+the decapsulation queries of A , B decapsulates all c for j 6= i using sk (lines 16–18) and queries its
+1 1 i j
+own decapsulation oracle to decapsulate c (lines 21–23).
+i
+∗ ∗ ∗ ∗
+Adversary B , run on the challenge (c , k ), executes (k , c ) ← K.enc for j 6= i on its own
+2 i i j j $ j
+∗ ∗ ∗ ∗ ∗
+(lines 07, 08). Then it computes the challenge session key k ← W (k , . . . , k , c , . . . , c ) (line 10) and
+1 n 1 n
+∗ ∗ ∗
+runs A on (c , . . . , c , k ) (line 12). Decryption queries are answered as in phase one unless B has to
+2 1 n 2
+∗ ∗
+decapsulate c where it uses k instead (lines 19, 20). At the end B relays A ’s output and halts (line
+i i 2 2
+13).
+11
+[page 11]
+Dec
+Adversary B (pk ) If A calls Dec(c):
+1 i
+∗ ∗ ∗
+00 C , C ← ∅ 14 If c ∈ C : Abort
+i
+01 For j ∈ [1 .. n] \ {i}: 15 c1 .. cn ← c
+02 (pk , sk ) ← K.gen 16 For j ∈ [1 .. n] \ {i}:
+j j $ j
+03 pk ← (pk , . . . , pk ) 17 kj ← K.decj (skj , cj )
+1 n
+Dec
+04 st ← A (pk) 18 If k = ⊥: Return ⊥
+$ 1 j
+′ ∗
+05 st ← (st, pk, sk1, . . . , ski−1, ski+1, . . . , skn) 19 If ci ∈ Ci :
+′ ∗
+06 Return st 20 k ← k
+i i
+Dec ′ ∗ ∗ 21 Else:
+Adversary B (st , c , k )
+2 i i
+22 k ← Dec(c )
+i i
+07 For j ∈ [1 .. n] \ {i}:
+∗ ∗ 23 If ki = ⊥: Return ⊥
+08 (k , c ) ← K.enc (pk )
+j j $ j
+j
+∗ ∗ ∗ 24 k ← W (k1, . . . , kn, c)
+09 c ← c .. c
+1 n
+∗ ∗ ∗ ∗ 25 Return k
+10 k ← W (k , . . . , k , c )
+1 n
+∗ ∗ ∗ ∗ ∗ ∗
+11 C ← C ∪ {c }; C ← C ∪ {c }
+i i i
+′ Dec ∗ ∗
+12 b ← A (st, c , k )
+$ 2
+′
+13 Stop with b
+Fig. 8. Adversary B = (B , B ) against session-key indistinguishability of K from adversary (A , A ) against
+1 2 i 1 2
+session-key indistinguishability of K.
+∗ ∗
+Analysis Games G and G only differ on the key k used to compute k for A , and, consequently,
+0 1 2
+i
+∗ 0 ∗
+when answering A ’s decapsulation queries involving c . If B is run by the game KIND , that is, key k
+2
+i i
+is a real key output of K.enc , then B perfectly emulates game G . Otherwise, if B is run by the game
+i 0
+1 ∗
+KIND , and thus the key k is uniform, then B emulates G . Hence
+1
+i
+0
+Pr[G ⇒ 1] = Pr[KIND ⇒ 1]
+0
+and
+1
+Pr[G ⇒ 1] = Pr[KIND ⇒ 1] .
+1
+Lastly we observe that B issues at most as many decapsulation queries as A. Our claim follows. tu
+Game G We add line 10 and line 26. Thus, whenever W is evaluated on a ciphertext whose ith compo-
+2
+∗ ∗
+nent is c (that is, either when computing the challenge session key k or when answering decapsulation
+i
+∗
+queries involving c as the ith ciphertext component) the output is overwritten with a uniform value
+i
+from Y.
+Claim 3. There exists an adversary C against the split-key pseudorandomness security of W that issues
+at most q + 1 evaluation queries such that
+d
+pr
+|Pr[G1 ⇒ 1] − Pr[G2 ⇒ 1]| ≤ Adv (C) ,
+W,i
+and the running time of C is roughly the running time of A.
+Proof. We construct an adversary C that breaks the split-key pseudorandomness of W on the ith key if
+A distinguishes between games G1 and G2.
+Adversary C runs K.gen for all j ∈ [1 .. n] to instantiate all KEMs (see lines 01–03). Then for
+j
+∗ ∗
+each KEM K it generates a pair key-ciphertext (k , c ) (lines 05 and 06). All ciphertexts, and all the
+j j j
+∗
+keys k for j 6= i, are collected and used as input for a call to Eval to generate A ’s challenge (lines
+j 2
+07–09). To answer the decapsulation queries of A on input c .. c , the adversary keeps track of previous
+1 n
+decapsulation queries and returns the same result for two queries with the same input (line 14). C uses
+the secret keys it generated to decapsulate all ciphertext components cj for j 6= i (lines 16–18). The
+∗
+same procedure is used to decapsulate ci if ci 6= c ; otherwise it queries its own decapsulation oracle
+i
+(lines 19–25).
+b
+Analysis First we note that by the conditions in lines 13 and 14 in Figure 9 all calls to Eval by C
+have different input and thus we can always use Eval to simulate W .
+12
+[page 12]
+Eval
+Adversary C If A calls Dec(c):
+∗ ∗ ∗
+00 C , C ← ∅; L[·] ← ⊥ 13 If c ∈ C : Abort
+i
+01 For j ← 1 to n: 14 If L[c] 6= ⊥: Return L[c]
+02 (pk , sk ) ← K.gen 15 (c , . . . , c ) ← c
+j j $ j 1 n
+03 pk ← (pk , . . . , pk ) 16 For j ∈ [1 .. n] \ {i}:
+1 n
+Dec
+04 st ← A (pk) 17 k ← K.dec (sk , c )
+$ 1 j j j j
+05 For j ← 1 to n: 18 If kj = ⊥: Return ⊥
+∗ ∗ ∗
+06 (k , c ) ← K.enc (pk ) 19 If c ∈ C :
+j j $ j j i i
+′∗ ∗ ∗ ∗ ∗ ′
+07 k ← k1 .. ki−1ki+1 .. kn 20 k ← k1 .. ki−1ki+1 .. kn
+∗ ∗ ∗ ′
+08 c ← (c , . . . , c ) 21 L[c] ← Eval(k , c)
+1 n
+∗ ′∗ ∗
+09 k ← Eval(k , c ) 22 Else:
+∗ ∗ ∗ ∗ ∗ ∗
+10 C ← C ∪ {c }; C ← C ∪ {c } 23 ki ← K.deci(ski, ci)
+i i i
+′ Dec ∗ ∗
+11 b ← A (st, c , k ) 24 If k = ⊥: Return ⊥
+$ 2 i
+′
+12 Stop with b 25 L[c] ← W (k1 .. ki .. kn, c)
+26 Return L[c]
+Fig. 9. Adversary C against multi-key pseudorandomness of F .
+0 ∗
+Observe that when C plays against PR we are implicitly setting k as the key internally generated
+i i
+0 1
+by PR . Hence C correctly simulates game G to A. Otherwise when C plays against PR the oracle Eval
+i 1 i
+consistently outputs random elements in K. Thus C correctly simulates game G to A. Therefore
+2
+0
+Pr[G ⇒ 1] = Pr[PR ⇒ 1]
+1
+i
+and
+1
+Pr[G ⇒ 1] = Pr[PR ⇒ 1]| .
+2 i
+Thus
+pr
+|Pr[G ⇒ 1] − Pr[G ⇒ 1]| ≤ Adv (C) .
+1 2 W,i
+We count the number of Eval queries by C. From the definition of C we see that the oracle Eval is
+called once to generate the challenge. Further, for each Dec query by A, C queries Eval at most once. tu
+Game G We remove lines 26 to undo the modifications of the Dec oracle introduced in game G . Thus,
+3 2
+∗
+during decapsulation, whenever W is evaluated on a ciphertext whose ith component is c the output is
+i
+computed evaluating the function W on the decapsulated keys instead of returning a uniform input.
+′
+Claim 4. There exists an adversary C against the split-key pseudorandomness security of W that issues
+at most q evaluation queries such that
+d
+pr ′
+|Pr[G ⇒ 1] − Pr[G ⇒ 1]| ≤ Adv (C ) ,
+2 3
+W,i
+′
+and the running time of C is roughly the running time of A.
+′
+Proof. Adversary C is essentially the same as adversary C in Figure 9, with the exception that we replace
+∗
+line 09 with the generation of a uniform session key (k ← K). The proof analysis is the same as in
+$
+′
+Claim 3. Notice that since this time the challenge session key is uniform, C calls Eval just q times
+d
+instead of q + 1. tu
+d
+Note that, currently, the only difference from game G is the addition of line 10, i.e., the challenge
+1
+∗
+session key k is uniform.
+Game G4 Line 07 is removed to undo the modification introduced in game G1. That is, we replace the
+∗
+uniform key k with a real key output by K.enci(pk ).
+i i
+′ ′ ′
+Claim 5. There exists an adversary B = (B , B ) against the session-key indistinguishability of K that
+1 2 i
+issues at most qd decapsulation queries such that
+kind ′
+|Pr[G ⇒ 1] − Pr[G ⇒ 1]| ≤ Adv (B ) ,
+3 4
+Ki
+′
+and the running time of B is roughly the running time of A.
+13
+[page 13]
+′
+Proof. Adversary B is the same as adversary B in Figure 8, with the exception that we replace line 10
+∗
+with the generation of a uniform session key (k ← K). The proof analysis is the same as in Claim 2. tu
+$
+1
+Claim 6. Pr[G ⇒ 1] = Pr[KIND ⇒ 1].
+4
+This follows immediately from the correctness of Ki and the fact that the decapsulation algorithm is
+deterministic.
+The proof of the main statement follows from collecting the statements from Claims 1 to 6. tu
+4 Split-key PRFs in idealized models
+In the previous section we have shown that if the core function of the parallel combiner is split-key
+pseudorandom, then said combiner preserves CCA security of any of its ingredient KEMs. It remains to
+present explicit, practical constructions of skPRFs.
+In our first approach we proceed as follows: Given some keys k1, . . . , kn and some input x, we mingle
+together the keys to build a new key k for some (single-key) pseudorandom function F . The output of our
+candidate skPRF is obtained evaluating F (k, x). In this section we consider variations on how to compute
+the PRF key k, along with formal proofs for the security of the corresponding candidate skPRFs.
+Considering our parallel combiner with such skPRF, evaluating a session key becomes relatively
+efficient compared to the unavoidable cost of running n distinct encapsulations. Alas, the security of the
+constructions in this section necessitates some idealized building block, that is, a random oracle or an
+ideal cipher.
+We attempt to abate this drawback by analyzing the following construction form different angles:
+W (k1, . . . , kn, x) := F (π(kn, π(. . . π(k1, 0) . . .)), x) , (3)
+where F is a pseudorandom function and π is a pseudorandom permutation. Specifically, we show that W
+is an skPRF if π is modeled as an ideal cipher (Lemma 5) or F is modeled as a random oracle (Lemma 6
+in combination with Example 2).
+This statement might be interesting in practice: When implementing such construction the real world,
+F could reasonably be fixed to SHA-2 (prepending the key), while AES could reasonably be chosen as π.
+Both primitives are believed to possess good cryptographic properties, arguably so to behave as idealized
+primitives. Moreover, there is no indication to assume that if one primitive failed to behave ‘ideally’,
+then the other would be confronted with the same problem.
+In Section 4.1 we prove that the construction above is secure in the ideal cipher model. In Section 4.2
+we give some secure constructions in the case that F is modeled as a random oracle.
+4.1 Split-key PRFs in the ideal cipher model
+Here we consider constructions of skPRFs where the key-mixing step is conducted in the ideal cipher
+model followed by a (standard model) PRF evaluation.
+Before stating the main result of this section we introduce two additional security notions for keyed
+functions. The first one is a natural extension of pseudorandomness, whereby an adversary is given access
+to multiple instances of a keyed function (under uniform keys) or truly random functions.
+Multi-instance pseudorandomness The security game to define multi-instance pseudorandomness of F
+is given in Figure 10. To any adversary A and any number of instances n we associate its advan-
+mipr 0 1
+tage Adv (A) := |Pr[MIPR (A) ⇒ 1] − Pr[MIPR (A) ⇒ 1]|. Intuitively, F is multi-instance pseudo-
+F,n
+random if all practical adversary achieve a negligible advantage.
+While one usually considers indistinguishability between outputs of a pseudorandom functions and
+uniform elements, key inextractability requires instead that the PRF key be hidden from any efficient
+adversary. We give a formalization of the latter property in the multi-instance setting next.
+14
+[page 14]
+b
+Game MIPR (A) Oracle Eval(i, x)
+00 X , . . . , X ← ∅ 04 If x ∈ X : Abort
+1 n i
+01 k1, . . . , kn ←$ K 05 Xi ← Xi ∪ {x}
+′ Eval
+02 b ← A 06 y ← F (k , x)
+$ i
+′ 0 1
+03 Stop with b 07 y ← y; y ←$ Y
+b
+08 Return y
+b
+Fig. 10. Security experiments MIPR , b ∈ {0, 1}, modeling multi-instance pseudorandomness of F for n instances.
+Game MIKI(A) Oracle Eval(i, x) Oracle Check(k)
+00 k1, . . . , kn ←$ K 03 y ← F (ki, x) 05 If k ∈ {k1, . . . , kn}:
+Eval,Check
+01 Run A 04 Return y 06 Stop with 1
+02 Stop with 0
+Fig. 11. Security experiment MIKI modeling multi-instance key inextractability of F for n instances.
+Multi-instance key inextractability Next we introduce multi-instance key inextractability for a keyed
+function F . To this end, consider the game MIKI given in Figure 11. To any adversary A and any
+miki
+number of instances n we associate its advantage Adv (A) := Pr[MIKI(A) ⇒ 1]. Intuitively, F satisfies
+F,n
+multi-instance key inextractability if all practical adversaries achieve a negligible advantage.
+Lemma 5. Let K, H and Y be finite sets, X be a set and n a positive integer. Let F : H × X → Y,
+E : K × H → H, and D : K × H → H be functions such that for all k ∈ K the function E(k, ·) is invertible
+with inverse D(k, ·). Consider the function W defined by:
+n
+W : K × X → Y , W (k , . . . , k , x) := F (E(k , E(. . . E(k , 0) . . .)), x) .
+1 n n 1
+If F is pseudorandom then W is split-key pseudorandom in the ideal cipher model.
+More precisely, suppose that E is modeled as an ideal cipher with inverse D. Then for any i ∈ [1 .. n]
+and for any adversary A against the split-key pseudorandomness of W there exists an adversary B against
+the multi-instance key inextractability of F and an adversary C against the multi-instance pseudoran-
+domness of F such that:
+2
+Q + nq (Q + 2nq )
+pr e e miki mipr
+Adv (A) ≤ + 6 · + Adv (B) + Adv (C) ,
+W,i F,qe F,q
+e
+|K| − n |H| − 2Q − 2nq
+e
+where q (resp. Q) is the maximum number of calls by A to the oracle Eval (resp. to the ideal cipher or
+e
+its inverse). Moreover, B calls at most q (resp. 2Q + nq ) times the oracle Eval (resp. Check), and C
+e e
+calls at most q times the oracle Eval. The running times of B and C are roughly the same as that of A.
+e
+0
+Proof sketch. The proof consists of a sequence of games interpolating between the games PR
+i
+1
+and PR for any i ∈ [1 .. n]. Our final goal is to make the PRF keys used in Eval as input to F uniform,
+i
+and then employ the PRF security of F . To achieve this we show that, except with a small probability,
+the adversary cannot manipulate the game to use anything but independent, uniformly generated values
+as key input to F .
+The PRF keys are sequences of the form h = E(k , E(. . . E(k , 0) . . .)) for some keys k .. k . We fix
+n 1 1 n
+an index i: The key k is uniformly generated by the pseudorandomness game, and the remaining keys
+i
+are chosen by the adversary on each query to Eval. The proof can be conceptually divided into two parts.
+′
+Initially (games G –G ) we work on the first part of the sequence, namely h = E(k , E(. . . E(k , 0) . . .)).
+0 3 i 1
+′
+Here we build towards a game in which all elements h that are generated from different key vec-
+tors k .. k are independent uniform values. In the next games (games G –G ) we work on the second
+1 i−1 4 9
+′
+part of the sequence, namely h = E(k , E(. . . E(k , h ) . . .)). Again, we show that all elements h are
+n i+1
+′
+independent and uniform, assuming independent uniform values h .
+0
+We describe now each single game hop. We start from game G , equivalent to the real game PR ,
+0 i
+and we proceed as follows. Game G aborts if the key k is directly used as input by the adversary in one
+1 i
+of its oracle queries. In game G the output of E under the uniform key k is precomputed and stored in
+2 i
+a list R, which is then used by Eval. Game G aborts when, in a query to Eval, the adversary triggers
+3
+15
+[page 15]
+an evaluation of E(k , E(. . . E(k , 0) . . .)) that gives the same output as one of a previous evaluations
+i−1 1
+using a different key vector. At this point we want to argue that an adversary sequentially evaluating n−i
+times the ideal cipher under know keys but uniform initial input still cannot obtain anything but a(n
+almost) uniform output. This will be achieved by uniformly pre-generating the enciphering output used
+′
+to evaluate the sequences E(k , E(. . . E(k , h ) . . .)). These elements are precomputed in game G and
+n i+1 4
+stored in a list R, but not yet used. In game G the elements stored in R are removed from the range
+5
+of the ideal cipher. In game G , the oracle Eval uses the values in R to sample the ideal cipher. Since
+6
+this might not always be possible, the oracle Eval resumes standard sampling if any value to be sampled
+has already been set in E or D. The next game makes a step forward to guarantee that the previous
+condition does not occur: If the two oracles E and D have never been queried with input any value that
+is used as key to the PRF F , then the game aborts if any element stored in R (but not used as a PRF
+key) is queried to E or D. All previous steps have only involved information-theoretical arguments. In
+game G we disjoin our simulated ideal cipher from the PRF keys. This requires many small changes to
+8
+the game structure, but eventually the price paid to switch from game G7 is the advantage in breaking
+multi-instance key inextractability of the PRF, i.e., to recover one of the PRF keys from the PRF output.
+′
+At this point, for any fixed input k = k1 .. ki−1ki+1 .. kn to Eval we are sampling independent, uniformly
+generated elements to be used as the PRF keys. Finally endowed with uniform keys, in G9 the PRF
+output is replaced with uniform values. If no abort condition is triggered, then the output distributions
+1
+of G9 and PR are identical.
+i
+We proceed now with the full proof.
+Proof (Lemma 5). The description of games G -G is in Figure 12.
+0 3
+′
+Games G to G Oracle Eval(k , x)
+0 3
+00 T [·], L[·], R[·], V [·] ← ⊥ 16 If x ∈ X: Abort
+01 l ← 0 17 X ← X ∪ {x}
+′
+02 X ← ∅ 18 k1 .. ki−1ki+1 .. kn ← k
+03 For j ← 1 to q : | G ,G 19 If ∃j ∈ [1 .. n] \ {i}, k = k : Abort | G -G
+e 2 3 j i 1 3
+04 R[j] ←$ H r [R] | G2,G3 20 h ← 0
+05 k ← H 21 For j ← 1 to i − 1:
+i $
+′ Eval,E,D
+06 b ←$ A 22 If T [kj , h] = ⊥:
+′
+07 Stop with b 23 T [k , h] ← H \ [T [k , ·]]
+j $ j
+24 h ← T [kj , h]
+Oracle E(k, h)
+25 If V [h] ∈ {⊥/ , k .. k }: Abort | G
+1 i−1 3
+08 If k = ki: Abort | G1-G3
+26 V [h] ← k1 .. ki−1 | G3
+09 If T [k, h] = ⊥:
+27 If L[h] = ⊥: | G ,G
+2 3
+10 T [k, h] ←$ H \ [T [k, ·]]
+28 l ← l + 1 | G ,G
+2 3
+11 Return T [k, h]
+29 L[h] ← l | G2,G3
+Oracle D(k, h)
+30 If T [k , h] = ⊥:
+i
+12 If k = k : Abort | G -G
+i 1 3
+31 T [ki, h] ←$ H \ [T [ki, ·]]
+−1
+13 If T [k, h] = ⊥:
+32 h ← T [k , h]
+i
+−1 −1
+14 T [k, h] ← H\[T [k, ·]]
+$
+33 h ← R[L[h]] | G2,G3
+−1
+15 Return T [k, h]
+34 For j ← i + 1 to n:
+35 If T [kj , h] = ⊥:
+36 T [k , h] ← H \ [T [k , ·]]
+j $ j
+37 h ← T [kj , h]
+38 y ← F (h, x)
+39 Return y
+Fig. 12. Games G0–G3 as used in the proof of Lemma 5. Note that i is implicitly a parameter of all games above.
+′ −1 ′
+Implicitly, if T [k, h] = h then T [k, h ] = h, and vice versa.
+0
+Game G Game G is equivalent to game PR . The ideal cipher is correctly simulated each time the
+0 0 i
+oracle E and D are queried, as well as internally to simulate Eval.
+Game G Game G differs from G by the addition of three abort conditions. Namely, every time that
+1 1 0
+the key k is used as key input to E, D, or Eval the game aborts. The key k is randomly generated and
+i i
+16
+[page 16]
+hidden from the adversary; hence the adversary can only try to guess it. The probability to guess k in
+i
+all Q queries to E or D is Q/ |K|. The probability to guess the correct key in all q to Eval is smaller
+e
+than nq /(|K| − n). Summing up over all queries to the oracles we get:
+e
+Q nq
+e
+|Pr[G ⇒ 1] − Pr[G ⇒ 1]| ≤ + . (4)
+0 1
+|K| |K| − n
+Game G2 Game G2 differs from G1 by the addition of the map R and its use to simulate the ideal cipher
+under key ki in Eval. Since by the abort conditions added in G1 the ideal cipher is never queried under
+key ki and all elements in the list R are distinct, we are correctly simulating the ideal cipher. Hence:
+Pr[G ⇒ 1] = Pr[G ⇒ 1] . (5)
+1 2
+Game G Game G differs from G by the use of the map V to check if values E(k , E(. . . E(k , 0) . . .))
+3 3 2 i−1 1
+implicitly computed by the oracle Eval under distinct keys k .. k collide; in case, G aborts.
+1 i−1 3
+To compute the abort probability we study a restricted choice of ideal ciphers: That in which the ideal
+cipher always samples inputs that have not been seen in previous enciphering and deciphering queries.
+With such a cipher we are guaranteed that the abort condition added in game G does not trigger.
+3
+We compute the probability of a random cipher to always sample fresh elements. Assume that the
+enciphering and deciphering oracles are called at most q times in total. Consider any query to the enci-
+phering or deciphering oracles. If all previous enciphering/deciphering queries yielded unseen elements,
+then at most 2q elements have been seen to this point. The probability to sample any of the at most 2q
+2
+previously seen elements for each of the q oracle queries is then upper bounded by 2q /(|H| − 2q).
+Since in game G we encipher/decipher at most Q + nq times we can write:
+3 e
+2
+(Q + nq )
+e
+|Pr[G2 ⇒ 1] − Pr[G3 ⇒ 1]| ≤ . (6)
+|H| − Q − nq
+e
+The description of games G -G is in Figure 13.
+4 9
+Game G Game G is a rewriting of G . Hence:
+4 4 3
+Pr[G3 ⇒ 1] = Pr[G4 ⇒ 1] . (7)
+Most importantly, from now on we assume that before each Eval query under the keys k .. k k .. k
+1 i−1 i+1 n
+the adversary queries E to fill the table T with the values needed to run line 38. This is possible since the
+adversary knows in advance all required input to the block cipher (the chains of block cipher evaluations
+start with input 0).
+In this game we repurpose the lists R and L used in game G , as well as the index l, which itself
+3
+becomes a list of indices. The old and new lists are related as follow. The list R[i, ·] in G is equivalent
+4
+to the list R[·] in G , the list L[·] with a single input element in G is equivalent to the list L[·] in G ,
+3 4 3
+and the index l[i] in G is equivalent to the index l in G .
+4 3
+We defined two new procedures, Sample.E and Sample.D, that cannot be called by the adversary and
+are used to sample new elements for the ideal cipher.
+E D
+Moreover, in game G we introduce the set S (resp. S ), which keeps track of the input values to
+4 in in
+the oracle E (resp. D).
+Game G5 Game G5 differs from G4 by the output distribution of the ideal cipher. In the following
+we compute the difference in the output distributions. For this we analyze a single call to Sample.E
+or Sample.D in game G4 such that all previously sampled elements (by both functions) do not belong
+to [R]. If the newly sampled element does not belong to [R], then the simulation is correct for both G4
+and G5. Note that the space from which an output value is sampled has at least size |H| − (Q + nqe).
+The probability to sample an element in [R] for all the at most Q + nqe sampling queries is bounded
+by (Q + nqe) |[R]| /(|H| − Q − nqe). Since |[R]| ≤ nqe, we can compute the difference in probability of
+the two games as:
+(Q + nqe)nqe
+|Pr[G ⇒ 1] − Pr[G ⇒ 1]| ≤ . (8)
+4 5
+|H| − Q − nq
+e
+17
+[page 17]
+′
+Games G to G Oracle Eval(k , x)
+4 9
+00 T [·], L[·], R[·], V [·] ← ⊥ 32 If x ∈ X: Abort
+01 l[·] ← 0 33 X ← X ∪ {x}
+E D ′
+02 X, S , S ← ∅ 34 k1 .. ki−1ki+1 .. kn ← k
+in in
+03 revealed ← false 35 If ∃j ∈ [1 .. n] \ {i}, k = k : Abort
+j i
+04 For m ← i to n: 36 h ← 0
+05 For j ← 1 to q : 37 For j ← 1 to i − 1:
+e
+06 R[m, j] ←$ H \ [R] 38 h ← T [kj , h]
+07 For j ← 1 to q : | G ,G 39 If V [h] ∈ {⊥/ , k .. k }: Abort
+e 8 9 1 i−1
+08 R[n, j] ←$ H | G8,G9 40 V [h] ← k1 .. ki−1
+09 k ← H 41 If L[h] = ⊥:
+i $
+′ Eval,E,D
+10 b ←$ A 42 l[i] ← l[i] + 1
+′
+11 Stop with b 43 L[h] ← l[i]
+44 h ← R[i, L[h]]
+Oracle E(k, h)
+′
+45 h ← h
+12 If k = ki: Abort
+E D
+E D 46 If [R] ∩ (Sin ∪ Sin ) 6= ∅: | G6-G9
+13 If [R[n, ·]] ∩ (S ∪ S ) = ∅: | G
+in in 7
+47 If true: | G4,G5
+14 If h ∈ [R] \ [R[n, ·]]: Abort | G7
+48 For j ← i + 1 to n:
+15 If h ∈ [R] \ [R[n, ·]]: Abort | G ,G
+8 9
+E E 49 h ←$ Sample.E(kj , h)
+16 S ← S ∪ {h}
+in in
+′ 50 Else: | G -G
+6 9
+17 h ← Sample.E(k, h)
+$
+′ 51 For j ← i + 1 to n: | G6-G9
+18 Return h
+′
+52 If L[h , k , . . . , k ] = ⊥: | G -G
+i+1 j 6 9
+Oracle D(k, h)
+53 l[j] ← l[j] + 1 | G6-G9
+′
+19 If k = ki: Abort
+54 L[h , k , . . . , k ] ← l[j] | G -G
+i+1 j 6 9
+E D
+20 If [R[n, ·]] ∩ (S ∪ S ) = ∅: | G ′
+in in 7
+55 T [kj , h] ← R[j, L[h , ki+1, . . . , kj ]] | G6,G7
+′
+21 If h ∈ [R] \ [R[n, ·]]: Abort | G7
+56 h ← R[j, L[h , k , . . . , k ]] | G -G
+i+1 j 6 9
+22 If h ∈ [R] \ [R[n, ·]]: Abort | G ,G
+8 9
+57 y ← F (h, x)
+D D
+23 Sin ← Sin ∪ {h}
+58 y ← Y | G
+$ 9
+′
+24 h ← Sample.D(k, h)
+$
+59 Return y
+′
+25 Return h
+Proc Sample.D(k, h)
+Proc Sample.E(k, h) −1
+60 If T [k, h] = ⊥:
+26 If T [k, h] = ⊥: −1
+61 U ← [T [k, ·]] | G
+4
+27 U ← [T [k, ·]] | G4 −1
+62 U ← [T [k, ·]] ∪ [R] | G5-G7
+28 U ← [T [k, ·]] ∪ [R] | G -G −1
+5 7
+63 U ← [T [k, ·]] ∪ ([R] \ [R[n, ·]) | G ,G
+8 9
+29 U ← [T [k, ·]] ∪ ([R] \ [R[n, ·]) | G8,G9 −1
+64 T [k, h] ←$ H \ U
+30 T [k, h] ← H \ U −1
+$
+65 Return T [k, h]
+31 Return T [k, h]
+Fig. 13. Games G –G as used in the proof of Lemma 5. Note that i is implicitly a parameter of all games above.
+4 9
+′ −1 ′
+Moreover, if T [k, h] = h then T [k, h ] = h, and vice versa. We assume that the adversary has already queried
+the first i − 1 ideal cipher queries of each Eval query.
+Game G In game G , if the condition in line 46 is not fulfilled the game uses the list R to sample the
+6 6
+ideal cipher while simulating Eval.
+We describe first the roles of the lists R, L, and l. Intuitively, R stores all the random elements used
+to sample the ideal cipher output for any keys k .. k in each evaluation of Eval (note that at least
+i+1 n
+(n − i) · q new elements are needed). In the following we fix a specific key position j > i and we explain
+e
+the role of the lists. The values R[j, ·] will be used to sample the cipher under the key in the jth position
+′
+of k for the input that has been computed with the previous evaluation of the ideal cipher. We want
+the randomness to be fresh each time we use different keys or input values, but the same when they are
+reused. The lists L and l are employed for this role. The list L memorizes the position of the randomness
+′
+associated with the specific input h and the keys k .. k . Note that the input of L has variable length,
+1 j
+depending on j. The random values in R are assigned in order from R[j, 1] to R[j, q ]. Every time that
+e
+a new value in R is assigned, the index l[j] is incremented. This procedure is carried out in lines 52–54.
+Now we argue that the change is syntactically possible, that is, sampling can be done while keeping
+−1
+the maps T and T consistent with each other and without remapping any existing value. Notice that,
+because of the changes in G , neither map gets to a value in R as output of Sample.E or Sample.E.
+5
+18
+[page 18]
+Moreover, by the condition in line 46 the game resorts to sampling using R only if no elements of [R]
+−1
+were input to E or D. This shows that the two maps T and T allow such alternative sampling.
+Finally we compute the difference of the two output distribution. Let us consider a single query to Eval
+that uses the modified sampling. Note that we only need to consider fresh sampling: If some previously
+sampled values are used again, then we return the same value in both game G5 and G6. Thus we only
+need to consider fresh values r of R. Notice that since r was hidden from the adversary we can assume
+the sampling of r to be done concurrently with the call to Eval. This creates two differences in sampling.
+Namely, in G6 the value r is sampled uniformly in H \ [R] but in G5 it is sample uniformly in H \ [T [k, ·]]
+for some key k instead. In the worst case the two sets [T [k, ·]] and [R] are disjoint. The size of the two
+sets are at most Q + nqe and nqe respectively. We can bound the probability of distinguishing the two
+games in the worst-case scenario with the bound (Q + 2 · nqe)/|H| − Q − nqe. A similar argument to
+include all Q + nqe times in which we sample r, which allows us to write:
+(Q + 2nq )nq
+e e
+|Pr[G ⇒ 1] − Pr[G ⇒ 1]| ≤ . (9)
+5 6
+|H| − Q − nq
+e
+Game G7 Game G7 differs from G6 by two additional abort conditions on the oracles E and D. Precisely,
+if any of the two oracles is queried on any input that belongs to [R]\[R[n, ·]] then, unless the decapsulation
+oracle was queried with one of the PRF keys in [R[n, ·]] as input, the game aborts.
+Take any query to E or D. Then we know that the adversary has no information on the values
+in [R[n, ·]]. In fact they were never queried as input to the oracles E and D, otherwise the game would
+have aborted, no information is released by Eval that is not in [R[n, ·]], and by our added condition the
+oracle D was never queried under any element in [R[n, ·]]. Hence the adversary can do no better than to
+guess the value. Repeating the argument for all Q queries yields:
+Qnq
+e
+|Pr[G ⇒ 1] − Pr[G ⇒ 1]| ≤ . (10)
+6 7
+|H|
+Game G Game G differs from G most importantly in line 54: The values in [R] are not linked to
+8 8 7
+the map T anymore, and hence they are uniform and hidden to the adversary (except as PRF keys, use
+to evaluate the PRF). Other modifications involve the sampling procedures (now the sampling includes
+output values in [R[n, ·]]), the oracles E and D (the check if the values in [R[n, ·]] have been queried as
+input of D are dropped) and the generation of the elements in [R[n, ·]] admits now repetitions.
+We prove that for every adversary A that distinguishes between games G and G we can build an
+7 8
+adversary B that breaks the multi-instance key inextractability security game (MIKI) for the PRF F
+described in Figure 11. The code for B is in Figure 14.
+¯
+Note that in the reduction the list R has the same role of R in games G7 and G7 with the exception
+¯
+that the nth column is not defined. In particular, implicitly [R] \ [R[n, ·]] = [ R].
+We observe that since game G generates distinct PRF keys the simulation of B is not perfect.
+7
+However, the security game with distinct keys and that with perfectly uniform keys are identical up to
+2
+a term of q / |H|.
+e
+¯
+Next we discuss part of the behavior of adversary B. In line 06 we make sure that the elements of R
+and the PRF keys are all distinct. With lines 11 and 16 we are guaranteed that no PRF keys are ever
+¯
+input to E or D. Because of lines 12 and 17 we know that no element in [ R] is ever input to E or D; for
+this reasons the procedure Sample.E is not needed to simulate calls to Eval by A. The output sampling
+in lines 21 and 49 is correct, unless A breaks key inextractability.
+To sum up or conclusion we write that for every adversary A that distinguishes between games G
+7
+and G there exists an adversary B against game MIKI such that:
+8
+2
+q
+miki e
+|Pr[G ⇒ 1] − Pr[G ⇒ 1]| ≤ Adv (B) + . (11)
+7 8 F,qe
+|H|
+Moreover, if adversary A calls at most q (resp. Q) times the oracle Eval (resp. E or D) then B calls at
+e
+most q (resp. 2Q + nq ) times the oracle Eval (resp. Check).
+e e
+19
+[page 19]
+Eval,Check ′
+Adversary B If A calls Eval(k , x):
+¯
+00 T [·], L[·], R[·], V [·] ← ⊥ 24 If x ∈ X: Abort
+01 l[·] ← 0 25 X ← X ∪ {x}
+′
+02 X ← ∅ 26 k .. k k .. k ← k
+1 i−1 i+1 n
+03 For m ← i to n − 1: 27 If ∃j ∈ [1 .. n] \ {i}, kj = ki: Abort
+04 For j ← 1 to q : 28 h ← 0
+e
+¯ ¯
+05 R[m, j] ←$ H \ [ R] 29 For j ← 1 to i − 1:
+¯
+06 bad ← Check( R[m, j]); If bad: Abort 30 h ← T [k , h]
+j
+07 ki ←$ H 31 If V [h] ∈ {⊥/ , k1 .. ki−1}:
+′ Eval,E,D
+08 b ← A 32 V [h] ← k .. k
+$ 1 i−1
+′
+09 Stop with b 33 If L[h] = ⊥:
+34 l[i] ← l[i] + 1
+If A calls E(k, h):
+35 L[h] ← l[i]
+10 If k = k : Abort
+i
+¯
+36 h ← R[i, L[h]]
+11 bad ← Check(h); If bad: Abort
+′
+37 h ← h
+¯
+12 If h ∈ [ R]: Abort
+′ 38 For j ← i + 1 to n − 1:
+13 h ←$ Sample.E(k, h)
+′
+′ 39 If L[h , k , . . . , k ] = ⊥:
+i+1 j
+14 Return h
+40 l[j] ← l[j] + 1
+′
+If A calls D(k, h):
+41 L[h , k , . . . , k ] ← l[j]
+i+1 j
+15 If k = k : Abort ′
+i ¯
+42 h ← R[j, L[h , ki+1, . . . , kj ]]
+′
+16 bad ← Check(h); If bad: Abort
+43 If L[h , k , . . . , k ] = ⊥:
+i+1 n
+¯
+17 If h ∈ [ R]: Abort
+44 l[n] ← l[n] + 1
+′
+′
+18 h ←$ Sample.D(k, h)
+45 L[h , k , . . . , k ] ← l[n]
+i+1 n
+′
+19 Return h ′
+46 y ← Eval(L[h , ki+1, . . . , kn], x)
+47 Return y
+Proc Sample.E(k, h)
+20 If T [k, h] = ⊥:
+Proc Sample.D(k, h)
+¯
+21 T [k, h] ← H \ ([T [k, ·]] ∪ [ R]) −1
+$
+48 If T [k, h] = ⊥:
+22 bad ← Check(T [k, h]); If bad: Abort −1 −1 ¯
+49 T [k, h] ←$ H \ ([T [k, ·]] ∪ [ R])
+23 Return T [k, h] −1
+50 bad ← Check(T [k, h]); If bad: Abort
+−1
+51 Return T [k, h]
+′
+Fig. 14. Adversary B against multi-instance key inextractability of F . Implicitly, if T [k, h] = h then we
+−1 ′
+have T [k, h ] = h, and vice versa.
+Game G Game G differs from G by using uniform elements as output of Eval instead of real evaluations
+9 9 8
+of F .
+We prove that for every adversary A that distinguishes between games G and G we can build
+8 9
+an adversary C that breaks the multi-instance pseudorandomness (MIPR) of the PRF F described in
+Figure 10. The code for C is in Figure 15.
+Since the PRF keys are now uniform and hidden, the reduction is straightforward.
+To sum up or conclusion we write that for every adversary A that distinguishes between games G
+8
+0 1
+and G there exists an adversary C that distinguishes between games MIPR and MIPR such that:
+9
+mipr
+|Pr[G ⇒ 1] − Pr[G ⇒ 1]| ≤ Adv (C) . (12)
+8 9 F,q
+e
+Moreover, if adversary A calls at most q (resp. Q) times the oracle Eval then C calls at most q times
+e e
+the oracle Eval.
+The bound in our statement follows from combining equations (4) to (12) and some generous bounds.
+tu
+4.2 Split-key PRFs in the random oracle model
+Next, we consider constructions of skPRFs where the key-mixing step employs standard model primi-
+tives. However, to achieve security we idealize the PRF that is employed afterwards. Here we identify
+a sufficient condition on the key-mixing function such that the overall construction achieves split-key
+pseudorandomness. We begin by giving the aforementioned property for the key-mixing function.
+20
+[page 20]
+Eval ′
+Adversary C If A calls Eval(k , x): If A calls D(k, h):
+¯
+00 T [·], L[·], R[·], V [·] ← ⊥ 17 If x ∈ X: Abort 41 If k = k : Abort
+i
+¯
+01 l[·] ← 0 18 X ← X ∪ {x} 42 If h ∈ [ R]: Abort
+′ ′
+02 X ← ∅ 19 k .. k k .. k ← k 43 h ← Sample.D(k, h)
+1 i−1 i+1 n $
+′
+03 For m ← i to n: 20 If ∃j ∈ [1 .. n] \ {i}, kj = ki: Abort 44 Return h
+04 For j ← 1 to q − 1: 21 h ← 0
+e
+Proc Sample.D(k, h)
+¯ ¯
+05 R[m, j] ←$ H \ [ R] 22 For j ← 1 to i − 1: −1
+45 If T [k, h] = ⊥:
+06 k ← H 23 h ← T [k , h] −1
+i $ j ¯
+46 U ← [T [k, ·]] ∪ [ R]
+′ Eval,E,D
+07 b ←$ A 24 If V [h] ∈ {⊥/ , k1 .. ki−1}: −1
+47 T [k, h] ← H \ U
+$
+′
+08 Stop with b 25 V [h] ← k .. k −1
+1 i−1
+48 Return T [k, h]
+26 If L[h] = ⊥:
+If A calls E(k, h):
+27 l[i] ← l[i] + 1
+09 If k = ki: Abort
+28 L[h] ← l[i]
+¯
+10 If h ∈ [ R]: Abort
+¯
+′ 29 h ← R[i, L[h]]
+11 h ←$ Sample.E(k, h)
+′
+′ 30 h ← h
+12 Return h
+31 For j ← i + 1 to n − 1:
+′
+Proc Sample.E(k, h)
+32 If L[h , k , . . . , k ] = ⊥:
+i+1 j
+13 If T [k, h] = ⊥:
+33 l[j] ← l[j] + 1
+¯ ′
+14 U ← [T [k, ·]] ∪ [ R]
+34 L[h , k , . . . , k ] ← l[j]
+i+1 j
+15 T [k, h] ← H \ U ′
+$ ¯
+35 h ← R[j, L[h , ki+1, . . . , kj ]]
+′
+16 Return T [k, h]
+36 If L[h , k , . . . , k ] = ⊥:
+i+1 n
+37 l[n] ← l[n] + 1
+′
+38 L[h , k , . . . , k ] ← l[n]
+i+1 n
+′
+39 y ← Eval(L[h , ki+1, . . . , kn], x)
+40 Return y
+′
+Fig. 15. Adversary C against multi-instance pseudorandomness of F . Implicitly, if T [k, h] = h then we
+−1 ′
+have T [k, h ] = h, and vice versa.
+Almost uniformity of a key-mixing function. For all i ∈ [1 .. n] let K be a finite key space and K any key
+i
+space. Consider a function
+g : K × . . . × K → K .
+1 n
+We say that g is -almost uniform w.r.t. the ith key if for all k ∈ K and all k ∈ K for j ∈ [1 .. n] \ {i}
+j j
+we have:
+Pr [g(k .. k ) = k] ≤  .
+1 n
+ki←$Ki
+We say that g is -almost uniform if it is -almost uniform w.r.t. the ith key for all i ∈ [1 .. n].
+We give three standard model instantiations of key-mixing functions that enjoy almost uniformity.
+k
+Example 1. Let K = . . . = K = K = {0, 1} for some k ∈ N and define
+1 n
+n
+⊕
+g (k .. k ) := k .
+⊕ 1 n j
+j=1
+Then g is 1/ |K|-almost uniform.
+⊕
+The proof follows from observing that for any i ∈ [1 .. n] and any fixed k .. k k .. k , the function
+1 i−1 i+1 n
+g (k .. k · k .. k ) is a permutation.
+⊕ 1 i−1 i+1 n
+Example 2. Let K, H be finite and π : K × H → H such that for all k ∈ K we have that π(k, ·) is a
+permutation on H. Let
+g(k .. k ) := π(k , . . . π(k , 0) . . .) ,
+1 n n 1
+for some 0 ∈ K.
+If for all k ∈ K, π(k, ·) is a pseudorandom permutation (i.e., π is a blockcipher) then for all i and
+all k .. k k .. k there exists an adversary A against the pseudorandomness of π such that g is
+1 i−1 i+1 n
+prp prp
+Adv (A) + 1/ |K|-almost uniform. Here Adv (A) is the advantage of A in distinguishing π under a
+π π
+uniform key from a uniform permutation.
+21
+[page 21]
+We sketch a proof of Example 2. First, observe that, since k for all j 6= i is known by A, all
+j
+permutations π(k , ·) can be disregarded. Secondly, we replace the permutation π(k , ·) with a uniform
+j i
+prp
+permutation, losing the term Adv (A). The claim follows.
+π
+Example 3. Let K , . . . , K , K be finite. Let
+1 n
+g(k1 .. kn) := k1 ‖ . . . ‖ kn ,
+then g is 1/ |K|-almost uniform.
+The proof uses the same argument as in Example 1.
+We now show that we can generically construct a pseudorandom skPRF from any almost-uniform key-
+mixing function in the random oracle model.
+′ ′
+Lemma 6. Let g : K → K be a function. Let H : K × X → Y be a (hash) function. Let
+∗
+H  g : K∗ × X → Y, (H  g)(k1, . . . , kn, x) := H(g(k1 .. kn), x) .
+If H is modeled as a random oracle then for any adversary A such that g is -almost uniform and A
+makes at most q H queries and q Eval queries and all i we have
+H e
+pr
+Adv (A) ≤ q ·  .
+H
+i
+Proof sketch. Note that any adversary against the pseudorandomness of H  g is given access to
+Eval and H, the latter implementing a random oracle. Now, intuitively, A is unlikely to predict the output
+of the g invocation within an Eval query as g is almost uniform. Hence, A will not query H on the same
+input as done within Eval. Thus, even in the real game, the output of Eval is likely to be uniform.
+We give a refined analysis next.
+0
+Proof (Lemma 6). We bound the distance between the probabilities of A outputting 1 in game PR and
+i
+b ′ ′′
+Games PR Oracle Eval(k , x) Oracle H(k , x)
+i
+′′
+00 X ← ∅ 07 If x ∈ X: Abort 17 SH ← SH ∪ {(k , x)}
+′′
+01 S , S ← ∅ 08 X ← X ∪ {x} 18 If H[k , x] = ⊥:
+E H
+′ ′′ ′
+02 ki ←$ Ki 09 k1 .. ki−1ki+1 .. kn ← k 19 H[k , x] ←$ K
+′ Eval,H ′′ ′′
+03 b ← A 10 k ← g(k .. k .. k ) 20 Return H[k , x]
+$ 1 i n
+′′
+04 If SH ∩ SE 6= ∅: 11 SE ← SE ∪ {(k , x)}
+′′
+05 bad ← true 12 If H[k , x] = ⊥:
+′ ′′ ′
+06 Stop with b 13 H[k , x] ←$ K
+′′
+14 y ← H[k , x]
+0 1
+15 y ← y; y ← Y
+$
+b
+16 Return y
+b
+Fig. 16. Game PR for i ∈ [1 .. n] instantiated with H  g.
+i
+1 b b
+PR . The PR game is given in Figure 16. For game PR we performed merely syntactical changes: A is
+i i i
+given access to H via oracle H. Note that we record the queries to H made by A. Two sets SE , SH are
+initialized as empty and updated in lines 01, 11, 17 and used to define an event in line 05.
+0 1
+Observe that for all i the PR and PR games are identical if bad does not happen: As S ∩ S
+i i H E
+remains empty, adversary A did not query H on an input that H was evaluated on during an Eval query
+′′ 0 1
+(see line 14). Hence, y ← H(k , x) is uniform and thus, y ← y and y ← Y are identically distributed.
+1 ′′
+We bound Pr[bad] in PR . To this end, let (k , x ) for j ∈ [1 .. q ] denote the H queries made by A.
+i j j H
+We have
+q
+H
+∑
+′′
+Pr[bad] = Pr[S ∩ S 6= ∅] ≤ Pr[(k , x ) ∈ S ] .
+H E j E
+j
+j=1
+22
+[page 22]
+Recall from line 07 that for every x ∈ X there is at most one query Eval(·, x) by A. Hence, for each
+′′ 7 ′′
+(k , x ) in S there is at most one element of the form (·, x ) in S . Assume it exists and let k be
+j j H j E x
+j
+′′
+such that (k , x ) ∈ S denotes that element. Then
+x j E
+j
+q q q
+H H H
+∑ ∑ ∑
+′′ ′′ ′′ ′′ ′ ′
+Pr[(k , x ) ∈ S ] ≤ Pr[k = k ] = Pr [k = g(k .. k k k .. k )]
+j j E j x j 1 i−1 i,xj i+1 n
+j
+k ←K
+i,xj i
+j=1 j=1 j=1
+′ ′ ′ ′ ′ ′ ′′
+for k , . . . , k , k , . . . , k chosen by A and uniform k that satisfies g(k .. k k k .. k ) = k .
+1 i−1 i+1 n i,xj 1 i−1 i,xj i+1 n x
+j
+Eventually, we can employ the -almost uniformity of g to conclude that
+q q
+H H
+∑ ∑
+′′ ′ ′
+Pr [k = g(k .. ki−1ki,x ki+1 .. k )] ≤  ≤ qH ·  .
+j 1 j n
+ki,x ←Ki
+j
+j=1 j=1
+tu
+Next, we show that, generally, the construction from Lemma 6 does not yield a split-key pseudorandom
+function in the standard model.
+Lemma 7. Let g be with syntax as in Lemma 6 and let F be with syntax as H in Lemma 6. There exists
+an instantiation of g and F such that g is almost uniform and F is pseudorandom but
+F  g : K × X → Y , (F  g)(k , . . . , k , x) := F (g(k .. k ), x)
+∗ 1 n 1 n
+is not a pseudorandom skPRF.
+Proof. We saw in Example 1 that g is almost uniform. Further, we saw in Lemma 3 that, when using
+⊕
+F  g as a core function, there exists a pseudorandom function F such that the combined KEM is not
+⊕
+CCA secure. If F g (with such F ) were split-key pseudorandom, then this would contradict Theorem 1.
+⊕
+tu
+5 KEM combiners in the standard model
+Our approach was hitherto to mix the keys k , . . . , k to obtain a key for a PRF, which was then
+1 n
+evaluated on the ciphertext vector. The drawback of this is that to show security we had to turn to
+idealized primitives. In the following we embark on a different approach, with the goal to obtain a
+standard model construction.
+5.1 The PRF-then-XOR split-key PRF
+Here we abstain from mixing the keys together, but use each key k in a PRF evaluation. The security of
+i
+the model is offset by its price in terms of efficiency: When employed in a parallel combiner, the skPRF
+requires n PRF calls, whereas for our constructions secure in idealized models in Section 4.2 a single call
+to a PRF suffices. We give our construction next.
+As before we want to allow possibly different session-key spaces of the ingredient KEMs. Thus, as the
+keys ki in Construction 2 come from an encapsulation of Ki, we allow the construction to use distinct
+PRFs. Yet, one may choose Fi = Fj for all i, j, if supported by the ingredient KEM’s syntax.
+Construction 2. For all i ∈ [1 .. n] let F : K × X → Y be a function and let K = K × . . . × K . We
+i i 1 n
+define the PRF-then-XOR composition of F , . . . , F :
+1 n
+n
+⊕
+[F .. F ] : K × X → Y , [F .. F ](k , . . . , k , x) := F (k , x) .
+1 n 1 n 1 n i i
+i=1
+7
+If such an element does not exist the following bounds would only become tighter.
+23
+[page 23]
+Lemma 8. For all i ∈ [1 .. n] let F be as in Construction 2. If all F are pseudorandom then [F .. F ]
+i i 1 n
+is split-key pseudorandom.
+More precisely, for all n, F , . . . , F , for all indices i and all adversaries A there exist an adversary
+1 n
+B such that
+pr pr
+Adv (A) ≤ Adv (B) .
+[F1 .. Fn],i Fi
+Suppose that A poses at most q queries to its evaluation oracle. Then adversary B poses at most q queries
+to its own encapsulation oracle. The running times of B is roughly the same as of A.
+Proof. We fix an index i ∈ [1 .. n] and we build an adversary B against the PRF Fi from an adversary A
+against the skPRF [F1 .. Fn].
+Adversary B works as follows. It starts by running adversary A. Each time that A queries the
+′
+oracle Eval on input (k , x) it queries its own evaluation oracle on input x, obtaining the output y ∈ Y.
+⊕
+:=
+Then it computes the key k y ⊕ Fj (kj , x), and returns the key to A. Finally, B returns the
+j 6=i
+output of A.
+0
+We observe that if B is playing against game PR then it receives a real evaluation of Fi from the
+0
+oracle Eval. Hence B returns to A a real key and A is playing against game PR . If B is playing against
+i
+1
+game PR instead, then B receives independent, uniformly distributed values from the oracle Eval (note
+1
+that, by the restrictions of game PR , adversary A queries its oracle on distinct input each time). If we
+i
+add any constant value to y ←$ Y the result remains uniformly distributed. Hence, on each query to Eval
+1
+adversary B returns to A independent uniformly distributed keys and A is playing against game PR . tu
+i
+5.2 Improving the PRF-then-XOR combiner
+⊕
+In Section 5.1 we studied the PRF-then-XOR split-key PRF [F .. F ](k .. k , x) = F (k , x) that
+1 n 1 n i i
+outputs the XOR sum of (pseudorandom) function evaluations, the latter being on a common input but
+with individual keys. As it holds for all split-key PRFs, also this construction induces a KEM combiner
+that preserves CCA security. Fine.
+In the following we study the core function JF .. F K that is closely related to the above: There are
+1 n
+still n individually keyed PRF evaluations, but each evaluation has an associated input that is shorter
+than in the PRF-then-XOR construction. The advantage is that processing shorter inputs generally takes
+less time, i.e., the construction is more efficient. The reason for stating it as a core function and not as a
+split-key PRF is that, as we will show, the construction is secure when used as the former but insecure
+8
+when used as the latter.
+In the following we define the notation that will be used throughout the section. Let K be a finite
+session-key space. Consider some KEMs K , . . . , K . For all i ∈ [1 .. n], let K and C be the session-key
+1 n i i
+i
+space and the ciphertext space, respectively, of K , and let C = C × . . . × C × C × . . . × C and
+i 1 i−1 i+1 n
+i i
+K = K × . . . × K × K × . . . × K . Further, for all i let F : K × C → K be a (pseudorandom)
+1 i−1 i+1 n i i
+function. Finally, let C = C × . . . × C , K = K × . . . × K , and define
+1 n ∗ 1 n
+n
+⊕
+JF .. F K : K × C → K; (k , . . . , k , c .. c ) 7→ F (k , c .. c c .. c ) .
+1 n ∗ 1 n 1 n i i 1 i−1 i+1 n
+i=1
+That is, the input to the ith PRF is the ciphertext vector with its ith component removed.
+We conclude by proving two statements on the choice of JF .. F K as a core function in the parallel
+1 n
+combiner: First, JF .. F K does not possess split-key pseudorandomness but, secondly, still yields a KEM
+1 n
+combiner retaining CCA security. For the latter we crucially rely on the fact that ciphertexts of the CCA
+secure ingredient KEM are non-malleable as described before.
+Lemma 9. For n ≥ 2 there exists an adversary A that makes 2 queries to Eval and has an advantage
+of 1 − 1/ |K| in breaking the split-key pseudorandomness of JF .. F K.
+1 n
+Proof. Let i ∈ [1 .. n] be any value. We arbitrarily fix some ciphertexts c ∈ C for j ∈ [1 .. n] \ {i},
+j j
+′ i
+c , c¯ ∈ C such that c 6= ¯c , and a list of keys k = k .. k k .. k ∈ K . In the following we also
+i i i i i 1 i−1 i+1 n
+8
+This makes evident that being split-key pseudorandom is a sufficient but not a necessary condition for a core
+function to induce a CCA combiner.
+24
+[page 24]
+j j j j
+define c = c .. c c .. c ∈ C for j ∈ [1 .. n] and c¯ as c with the ciphertext component c replaced
+1 j−1 j+1 n i
+i i
+by c¯. In particular, c = ¯c . Moreover we define c = c .. c .. c ∈ C and c¯ = c .. c¯ .. c ∈ C.
+i 1 i n 1 i n
+b
+We build an adversary A to distinguish the games PR , b ∈ {0, 1}, as follows. The adversary queries
+i
+′ ′ ¯
+the oracle Eval on input (k , c) and (k , c¯) obtaining respectively k and k as output. Then the adversary
+⊕ ⊕
+j ¯ j
+returns 1 if and only if k ⊕ Fj (kj , c ) = k ⊕ Fj (kj , c¯ ). Note that all values in the expression
+j 6=i j 6=i
+above are known to the adversary.
+¯
+We compute the success probability of A. We know that the keys k, k are either random, and thus the
+probability that the adversary outputs 1 is 1/ |K|, or real. In the latter case, calling k the key implicitly
+i
+b
+used by the games PR , b ∈ {0, 1}, we know that:
+i
+⊕ ⊕
+j j
+¯
+k = F (k , c ) ; k = F (k , c¯ ) .
+j j j j
+j∈[1 .. n] j∈[1 .. n]
+i i
+From the equality F (k , c ) = F (k , c¯ ) follows that A always outputs 1. tu
+i i i i
+Theorem 3. Using JF .. F K as the core function in the parallel KEM combiner yields a CCA-secure
+1 n
+KEM if at least one of the ingredient KEMs is CCA secure and F , . . . , F are pseudorandom.
+1 n
+More precisely, for all n, K , . . . , K , if K = K ‖ . . . ‖ K with core function JF .. F K then for all
+1 n 1 n 1 n
+indices i and all adversaries A there exist adversaries B and C such that
+( )
+kind kind pr
+Adv (A) ≤ 2 · Adv (B) + Adv (C) .
+K Ki Fi
+Moreover, if adversary A calls at most qd times the oracle Dec, then B calls at most qd times the
+oracle Dec, and C calls at most qd + 1 times the oracle Eval. The running times of B and C are roughly
+the same as that of A.
+The proof of this statement follows very closely that of Theorem 1, with the PRF security games
+b
+of F replacing the games PR of the skPRF. For completeness we provide a formal proof below.
+i
+i
+Proof (Theorem 3). Let A denote an adversary attacking the CCA security of KEM K that issues at
+most q queries to the decapsulation oracle. We proceed with detailed descriptions of the games (see
+d
+Figure 17) used in our proof.
+Games G0 to G4 Oracle Dec(c)
+∗ ∗ ∗
+00 C , C ← ∅; L[·] ← ⊥ 16 If c ∈ C : Abort
+i
+01 For j ← 1 to n: 17 If L[c] 6= ⊥: Return L[c]
+02 (pk , skj ) ←$ K.gen 18 c1 .. cn ← c
+j j
+03 pk ← (pk , . . . , pk ) 19 For j ∈ [1 .. n] \ {i}:
+1 n
+Dec
+04 st ←$ A (pk) 20 kj ← K.decj (skj , cj )
+1
+05 For j ← 1 to n: 21 If k = ⊥: Return ⊥
+j
+∗ ∗
+06 (k , c ) ←$ K.encj (pk ) 22 yj ← Fj (kj , c1 .. cj−1cj+1 .. cn)
+j j j
+∗
+07 k ← K | G -G 23 If c ∈ C :
+i $ i 1 3 i i
+∗
+08 For j ← 1 to n: 24 ki ← k
+i
+∗ ∗ ∗ ∗ ∗
+09 y ← F (k , c .. c c .. c ) 25 Else:
+j j j 1 j−1 j+1 n
+10 yi ←$ K | G2-G4 26 ki ← K.deci(ski, ci)
+∗
+11 k ← y ⊕ . . . ⊕ y 27 If k = ⊥: Return ⊥
+1 n i
+∗ ∗ ∗ ∗ ∗ ∗
+12 C ← C ∪ {c }; C ← C ∪ {c } 28 yi ← Fi(ki, c1 .. ci−1ci+1 .. cn)
+i i i
+∗ ∗ ∗
+13 c ← c .. c 29 If c ∈ C : y ← K | G
+1 n i i i $ 2
+′ Dec ∗ ∗
+14 b ←$ A (st, c , k ) 30 L[c] ← y1 ⊕ . . . ⊕ yn
+2
+′
+15 Stop with b 31 Return L[c]
+Fig. 17. Games G0–G4 as used in the proof of Theorem 3. Note that i is implicitly a parameter of all games
+above.
+25
+[page 25]
+0
+Game G The KIND game instantiated with the KEM K as given in Figure 4. Beyond that we made
+0
+∗
+merely syntactical changes: In line 00 a set C and an array L are initialized as empty. In line 17 we
+i
+check if the adversary has already queried the oracle for the same input and we return the same output.
+∗ ∗
+Lines 23 and 24 are added such that instead of using sk to decapsulate c the key k is used. Note that
+i i i
+∗ ∗
+if line 24 is executed then key k is already defined, since C 6= ∅.
+i i
+0
+Claim 7. Pr[KIND ⇒ 1] = Pr[G0 ⇒ 1].
+This follows immediately from the correctness of K and the fact that the decapsulation algorithm is
+i
+deterministic.
+∗
+Game G Line 07 is added to replace the key k with a uniform key from K .
+1 i
+i
+Claim 8. There exists an adversary B = (B , B ) against the session-key indistinguishability of K (see
+1 2 i
+Figure 18) that issues at most q decapsulation queries such that
+d
+kind
+|Pr[G ⇒ 1] − Pr[G ⇒ 1]| ≤ Adv (B) ,
+0 1 K
+i
+and the running time of B is roughly the running time of A.
+Proof. We construct B = (B1, B2) as given in Figure 18: Adversary B1 gets pk as input, and runs
+i
+(pk , skj ) ←$ K.gen for all j ∈ [1 .. n] \ {i} to instantiate the other KEMs (see lines 01–03). To answer
+j j
+the decapsulation queries of A1, B1 decapsulates all ci for j 6= i using skj (lines 18–20) and queries its
+own decapsulation oracle to decapsulate ci (lines 24–26).
+∗ ∗ ∗ ∗
+Adversary B2, run on the challenge (c , k ), executes (k , c ) ←$ K.encj for j 6= i on its own
+i i j j
+∗
+(lines 07, 08). Then it computes the challenge session key k by, for all j ∈ [1 .. n], evaluating the
+∗ ∗ ∗
+function Fj under the key kj (lines 09–11) and runs A2 on (c , . . . , c , k ) (line 14). Decryption queries
+1 n
+∗ ∗
+are answered as in phase one unless B2 has to decapsulate c where it uses k instead (lines 22, 23). At
+i i
+the end B relays A ’s output and halts (line 15).
+2 2
+Dec
+Adversary B (pk ) If A calls Dec(c):
+1 i
+∗ ∗ ∗
+00 C , C ← ∅ 16 If c ∈ C : Abort
+i
+01 For j ∈ [1 .. n] \ {i}: 17 c .. c ← c
+1 n
+02 (pk , skj ) ←$ K.gen 18 For j ∈ [1 .. n] \ {i}:
+j j
+03 pk ← (pk , . . . , pk ) 19 k ← K.dec (sk , c )
+1 n j j j j
+Dec
+04 st ←$ A (pk) 20 If kj = ⊥: Return ⊥
+1
+′
+05 st ← (st, pk, sk , . . . , sk , sk , . . . , sk ) 21 y ← F (k , c .. c c .. c )
+1 i−1 i+1 n j j j 1 j−1 j+1 n
+′ ∗
+06 Return st 22 If ci ∈ C :
+i
+∗
+Dec ′ ∗ ∗ 23 k ← k
+i i
+Adversary B (st , c , k )
+2 i i
+24 Else:
+07 For j ∈ [1 .. n] \ {i}:
+∗ ∗ 25 k ← Dec(c )
+i i
+08 (k , c ) ← K.enc (pk )
+j j $ j j
+26 If ki = ⊥: Return ⊥
+09 For j ← 1 to n:
+∗ ∗ ∗ ∗ ∗ 27 y ← F (k , c .. c c .. c )
+i i i 1 i−1 i+1 n
+10 y ← F (k , c .. c c .. c )
+j j j 1 j−1 j+1 n
+∗
+∗ 28 k ← y1 ⊕ . . . ⊕ yn
+11 k ← y1 ⊕ . . . ⊕ yn
+∗ ∗ ∗ ∗ ∗ ∗ 29 Return k
+12 C ← C ∪ {c }; C ← C ∪ {c }
+i i i
+∗ ∗ ∗
+13 c ← c .. c
+1 n
+′ Dec ∗ ∗
+14 b ←$ A (st, c , k )
+2
+′
+15 Stop with b
+Fig. 18. Adversary B = (B1, B2) against session-key indistinguishability of Ki from adversary (A1, A2) against
+session-key indistinguishability of K.
+∗ ∗
+Analysis Games G and G only differ on the key k used to compute k for A , and, consequently,
+0 1 i 2
+∗ 0 ∗
+when answering A ’s decapsulation queries involving c . If B is run by the game KIND , that is, key k
+2 i i
+is a real key output of K.enc , then B perfectly emulates game G . Otherwise, if B is run by the game
+i 0
+1 ∗
+KIND , and thus the key k is uniform, then B emulates G . Hence
+i 1
+0
+Pr[G ⇒ 1] = Pr[KIND ⇒ 1]
+0
+26
+[page 26]
+and
+1
+Pr[G ⇒ 1] = Pr[KIND ⇒ 1] .
+1
+Lastly we observe that B issues at most as many decapsulation queries as A. Our claim follows. tu
+Game G We add line 10 and line 29. Thus if F is evaluated as a result of the challenge generation or a
+2 i
+∗
+decapsulation query whose ith component is c , then the output y is overwritten with a uniform value
+i
+i
+from K.
+Claim 9. There exists an adversary C against the pseudorandomness of Fi that issues at most qd + 1
+evaluation queries such that
+pr
+|Pr[G ⇒ 1] − Pr[G ⇒ 1]| ≤ Adv (C) ,
+1 2 F
+i
+and the running time of C is roughly the running time of A.
+Proof. We construct an adversary C that breaks the pseudorandomness of F if A distinguishes between
+i
+games G and G .
+1 2
+Adversary C runs K.gen for all j ∈ [1 .. n] to instantiate all KEMs (see lines 01–03). Then for each
+j
+∗ ∗
+KEM K it generates a pair key-ciphertext (k , c ) (lines 05 and 06). To generate the challenge the
+j j j
+adversary evaluates normally each function F under the key k (lines 07 and 08) and then calls its
+j j
+own evaluation oracle to implicitly compute the function F (line 09). The results are then summed
+i
+∗
+up to generate the challenge session key k (line 10). To answer the decapsulation queries of A on
+input c .. c , the adversary keeps track of previous decapsulation queries and returns the same result for
+1 n
+two queries with the same input (line 16). C uses the secret keys it generated to decapsulate all ciphertext
+∗
+components c for j 6= i (lines 18–20). The same procedure is used to decapsulate c if c 6= c ; otherwise
+j i i i
+it queries its own decapsulation oracle (lines 21–26).
+Eval
+Adversary C If A calls Dec(c):
+∗ ∗ ∗
+00 C , C ← ∅; L[·] ← ⊥ 15 If c ∈ C : Abort
+i
+01 For j ← 1 to n: 16 If L[c] 6= ⊥: Return L[c]
+02 (pk , skj ) ←$ K.gen 17 c1 .. cn ← c
+j j
+03 pk ← (pk , . . . , pk ) 18 For j ∈ [1 .. n] \ {i}:
+1 n
+Dec
+04 st ←$ A (pk) 19 kj ← K.decj (skj , cj )
+1
+05 For j ← 1 to n: 20 If k = ⊥: Return ⊥
+j
+∗ ∗ ∗
+06 (k , c ) ←$ K.encj (pk ) 21 If ci ∈ C :
+j j j i
+07 For j ∈ [1 .. n] \ {i}: 22 y ← Eval(c .. c c .. c )
+i 1 i−1 i+1 n
+∗ ∗ ∗ ∗ ∗
+08 yj ← Fj (k , c .. c c .. c ) 23 Else:
+j 1 j−1 j+1 n
+∗ ∗ ∗ ∗
+09 y ← Eval(c .. c c .. c ) 24 k ← K.dec (sk , c )
+i 1 i−1 i+1 n i i i i
+∗
+10 k ← y1 ⊕ . . . ⊕ yn 25 If ki = ⊥: Return ⊥
+∗ ∗ ∗ ∗ ∗ ∗
+11 C ← C ∪ {c }; C ← C ∪ {c } 26 y ← F (k , c .. c c .. c )
+i i i i i i 1 i−1 i+1 n
+∗ ∗ ∗
+12 c ← c .. c 27 L[c] ← y1 ⊕ . . . ⊕ yn
+1 n
+′ Dec ∗ ∗
+13 b ← A (st, c , k ) 28 Return L[c]
+$ 2
+′
+14 Stop with b
+Fig. 19. Adversary C against pseudorandomness of Fi. At the start of the experiment the list L returns ⊥ on
+any input.
+b
+Analysis First we note that by the conditions in lines 15 and 16 in Figure 19 all calls to Eval by C
+have different input and thus we can always use Eval to simulate F .
+i
+0 ∗
+Observe that when C plays against PR we are implicitly setting k as the key internally generated
+i
+0 1 1
+by PR . Hence C correctly simulates game G to A. Otherwise, when C plays against PR the oracle Eval
+consistently outputs random elements in K. Since y in line 22 is uniformly generated, so is y ⊕ . . . ⊕ y .
+i 1 n
+Thus C correctly simulates game G to A. Therefore
+2
+0
+Pr[G ⇒ 1] = Pr[PR ⇒ 1]
+1
+27
+[page 27]
+and
+1
+Pr[G ⇒ 1] = Pr[PR ⇒ 1]| .
+2
+Thus
+pr
+|Pr[G1 ⇒ 1] − Pr[G2 ⇒ 1]| ≤ Adv (C) .
+F
+i
+We count the number of Eval queries by C. From the definition of C we see that the oracle Eval is
+called once to generate the challenge. Further, for each Dec query by A, C queries Eval at most once. tu
+Game G We remove lines 29 to undo the modifications of the Dec oracle introduced in game G . Thus
+3 2
+∗
+if the adversary asks for a decapsulation query on a ciphertext whose ith component is c , then the
+i
+value y is computed by evaluating the function F instead of returning a uniform input.
+i i
+′
+Claim 10. There exists an adversary C against the pseudorandomness security of F that issues at
+i
+most q evaluation queries such that
+d
+pr ′
+|Pr[G ⇒ 1] − Pr[G ⇒ 1]| ≤ Adv (C ) ,
+2 3
+Fi
+′
+and the running time of C is roughly the running time of A.
+′
+Proof. Adversary C is essentially the same as adversary C in Figure 19, with the exception that we
+∗
+replace line 10 with the generation of a uniform session key (k ← K). The proof analysis is the same as
+$
+′
+in Claim 9. Notice that since the challenge session key is uniform, this time C calls Eval just q times. tu
+d
+Note that, currently, the only difference from game G1 is the addition of line 10, i.e., the challenge
+∗
+session key k is uniform.
+Game G4 Line 07 is removed to undo the modification introduced in game G1. That is, we replace the
+∗
+uniform key k with a real key output by K.enci(pk ).
+i i
+′ ′ ′
+Claim 11. There exists an adversary B = (B , B ) against the session-key indistinguishability of K that
+1 2 i
+issues at most qd decapsulation queries such that
+kind ′
+|Pr[G3 ⇒ 1] − Pr[G4 ⇒ 1]| ≤ Adv (B ) ,
+Ki
+′
+and the running time of B is roughly the running time of A.
+′
+Proof. Adversary B is the same as adversary B in Figure 18, with the exception that we replace line 11
+∗
+with the generation of a uniform session key (k ← K). The proof analysis is the same as in Claim 8. tu
+$
+1
+Claim 12. Pr[G ⇒ 1] = Pr[KIND ⇒ 1].
+4
+This follows immediately from the correctness of K , the fact that the decapsulation algorithm is deter-
+i
+∗
+ministic, and observing that since y is uniformly generated then so is k .
+i
+The proof of the main statement follows from collecting the statements from Claims 7 to 12. tu
+Note that the gain of evaluating any F on n − 1 rather than n ciphertexts disappears for large n.
+i
+However, in practice, where only a few KEMs shall be combined it might pose as a significant improve-
+ment.
+Acknowledgments
+We are grateful to the anonymous PKC reviewers for their valuable comments. Federico Giacon was
+supported by ERC Project ERCC (FP7/615074). Felix Heuer was supported by Mercator Research Cen-
+ter Ruhr project “LPN-Krypt: Das LPN-Problem in der Kryptographie”. Bertram Poettering conducted
+part of this work at Ruhr University Bochum, supported by ERC Project ERCC (FP7/615074).
+28
+[page 28]
+References
+1. Ananth, P., Jain, A., Naor, M., Sahai, A., Yogev, E.: Universal constructions and robust combiners for
+indistinguishability obfuscation and witness encryption. In: Robshaw, M., Katz, J. (eds.) CRYPTO 2016,
+Part II. LNCS, vol. 9815, pp. 491–520. Springer, Heidelberg, Germany, Santa Barbara, CA, USA (Aug 14–
+18, 2016)
+2. Bos, J.W., Costello, C., Naehrig, M., Stebila, D.: Post-quantum key exchange for the TLS protocol from the
+ring learning with errors problem. In: 2015 IEEE Symposium on Security and Privacy. pp. 553–570. IEEE
+Computer Society Press, San Jose, CA, USA (May 17–21, 2015)
+3. Brzuska, C., Farshim, P., Mittelbach, A.: Random-oracle uninstantiability from indistinguishability obfusca-
+tion. In: Dodis, Y., Nielsen, J.B. (eds.) TCC 2015, Part II. LNCS, vol. 9015, pp. 428–455. Springer, Heidelberg,
+Germany, Warsaw, Poland (Mar 23–25, 2015)
+4. Cramer, R., Shoup, V.: Design and analysis of practical public-key encryption schemes secure against
+adaptive chosen ciphertext attack. SIAM J. Comput. 33(1), 167–226 (2003), https://doi.org/10.1137/
+S0097539702403773
+5. Diffie, W., Hellman, M.E.: Special feature exhaustive cryptanalysis of the NBS Data Encryption Standard.
+Computer 10(6), 74–84 (Jun 1977), http://dx.doi.org/10.1109/C-M.1977.217750
+6. Dodis, Y., Katz, J.: Chosen-ciphertext security of multiple encryption. In: Kilian, J. (ed.) TCC 2005. LNCS,
+vol. 3378, pp. 188–209. Springer, Heidelberg, Germany, Cambridge, MA, USA (Feb 10–12, 2005)
+7. Even, S., Goldreich, O.: On the power of cascade ciphers. ACM Trans. Comput. Syst. 3(2), 108–116 (1985),
+http://doi.acm.org/10.1145/214438.214442
+8. Fischlin, M., Herzberg, A., Noon, H.B., Shulman, H.: Obfuscation combiners. In: Robshaw, M., Katz, J. (eds.)
+CRYPTO 2016, Part II. LNCS, vol. 9815, pp. 521–550. Springer, Heidelberg, Germany, Santa Barbara, CA,
+USA (Aug 14–18, 2016)
+9. Fischlin, M., Lehmann, A.: Security-amplifying combiners for collision-resistant hash functions. In: Menezes,
+A. (ed.) CRYPTO 2007. LNCS, vol. 4622, pp. 224–243. Springer, Heidelberg, Germany, Santa Barbara, CA,
+USA (Aug 19–23, 2007)
+10. Fischlin, M., Lehmann, A.: Multi-property preserving combiners for hash functions. In: Canetti, R. (ed.)
+TCC 2008. LNCS, vol. 4948, pp. 375–392. Springer, Heidelberg, Germany, San Francisco, CA, USA (Mar 19–
+21, 2008)
+11. Fischlin, M., Lehmann, A., Pietrzak, K.: Robust multi-property combiners for hash functions revisited. In:
+Aceto, L., Damgård, I., Goldberg, L.A., Halldórsson, M.M., Ingólfsdóttir, A., Walukiewicz, I. (eds.) ICALP
+2008, Part II. LNCS, vol. 5126, pp. 655–666. Springer, Heidelberg, Germany, Reykjavik, Iceland (Jul 7–11,
+2008)
+12. Fujisaki, E., Okamoto, T.: Secure integration of asymmetric and symmetric encryption schemes. Journal of
+Cryptology 26(1), 80–101 (Jan 2013)
+13. Harnik, D., Kilian, J., Naor, M., Reingold, O., Rosen, A.: On robust combiners for oblivious transfer and
+other primitives. In: Cramer, R. (ed.) EUROCRYPT 2005. LNCS, vol. 3494, pp. 96–113. Springer, Heidelberg,
+Germany, Aarhus, Denmark (May 22–26, 2005)
+14. Herzberg, A.: On tolerant cryptographic constructions. In: Menezes, A. (ed.) CT-RSA 2005. LNCS, vol. 3376,
+pp. 172–190. Springer, Heidelberg, Germany, San Francisco, CA, USA (Feb 14–18, 2005)
+15. Hofheinz, D., Hövelmanns, K., Kiltz, E.: A modular analysis of the Fujisaki-Okamoto transformation. In:
+Kalai, Y., Reyzin, L. (eds.) TCC 2017, Part I. LNCS, vol. 10677, pp. 341–371. Springer, Heidelberg, Germany,
+Baltimore, MD, USA (Nov 12–15, 2017)
+16. Hohenberger, S., Lewko, A.B., Waters, B.: Detecting dangerous queries: A new approach for chosen cipher-
+text security. In: Pointcheval, D., Johansson, T. (eds.) EUROCRYPT 2012. LNCS, vol. 7237, pp. 663–681.
+Springer, Heidelberg, Germany, Cambridge, UK (Apr 15–19, 2012)
+17. Manulis, M., Poettering, B., Stebila, D.: Plaintext awareness in identity-based key encapsulation. Int. J. Inf.
+Sec. 13(1), 25–49 (2014), https://doi.org/10.1007/s10207-013-0218-5
+18. Merkle, R.C., Hellman, M.E.: On the security of multiple encryption. Commun. ACM 24(7), 465–467 (Jul
+1981), http://doi.acm.org/10.1145/358699.358718
+19. NIST: Post-Quantum Cryptography Standardization project. https://csrc.nist.gov/Projects/
+Post-Quantum-Cryptography (2017)
+20. Shannon, C.: Communication theory of secrecy systems. Bell System Technical Journal, Vol 28, pp. 656–715
+(Oct 1949)
+21. Zhang, C., Cash, D., Wang, X., Yu, X., Chow, S.S.M.: Combiners for chosen-ciphertext security. In: Dinh,
+T.N., Thai, M.T. (eds.) Computing and Combinatorics — 22nd International Conference, COCOON 2016,
+Ho Chi Minh City, Vietnam, August 2-4, 2016, Proceedings. Lecture Notes in Computer Science, vol. 9797,
+pp. 257–268. Springer (2016), https://doi.org/10.1007/978-3-319-42634-1_21
+22. Zhang, R., Hanaoka, G., Shikata, J., Imai, H.: On the security of multiple encryption or CCA-security+CCA-
+security=CCA-security? In: Bao, F., Deng, R., Zhou, J. (eds.) PKC 2004. LNCS, vol. 2947, pp. 360–374.
+Springer, Heidelberg, Germany, Singapore (Mar 1–4, 2004)
+29
+[page 29]

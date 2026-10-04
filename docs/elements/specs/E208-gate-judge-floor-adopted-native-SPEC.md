@@ -42,19 +42,37 @@ updated: 2026-10-04
     `ob-bytes`. It is a separate arm because `ob-bytes` reads *"the emitter
     produced these bytes"* (`lib/evidence/test-floor.chiral:91`) and a child's
     stdout is a different observation.
+  - **The stderr arm:** `(ob-stderr (b Bytes))` on `Obs`, compared by
+    `bytes=?` like `ob-stdout`, for the same reason: a child's stderr is a
+    third observation, and E207's rows read a diagnostic there
+    (`.scratch/E208-crypto-gate-inventory.md` GAP-STDERR). The stream is
+    captured apart by the spawn row (`records/author-calls.md:703`).
   - **`lib/evidence/gate-judge.chiral`**, new, every top-level name prefixed
     `gj-`. It imports `evidence/expect`, `runtime/proc`, `ports/ports` and the
     preludes, and gives a judge five things: a file read (`gj-read-path`, the
     read-only `openat` crossing imported from `lib/ports/file.port` once
     `tool-authority/TA1` places it there, a 64K loop over `read`, and the
     descriptor released by `adopt-fd` then `fd-close`), the stdin line list
-    (`gj-stdin-lines`), a run of a pre-built ELF by path (`gj-run`, over
-    `proc-spawn` and `wait`, returning a sum `gj-ran (exit Obs) (out Obs)`,
-    `gj-signaled (sig I64) (out Bytes)` or `gj-spawn-err (e SpawnErr)`, with no
-    sentinel exit code), a row check (`gj-row`, an `Expect` against an `Obs`,
+    (`gj-stdin-lines`), a run of a pre-built ELF by path under a deadline
+    (`gj-run`, over the spawn row's bounded run, returning a sum
+    `gj-ran (exit Obs) (out Obs) (err Obs)`,
+    `gj-signaled (sig I64) (out Bytes) (err Bytes)`,
+    `gj-timed-out (out Bytes) (err Bytes)` or `gj-spawn-err (e SpawnErr)`, with
+    no sentinel exit code; `out` is an `ob-stdout` and `err` an `ob-stderr`),
+    ⚑ *read "over `proc-spawn` and `wait`" with three arms and no stderr until
+    2026-10-04; the spawn row (`records/author-calls.md:703`, NARROWED,
+    [[decisions/decision-child-run-deadline]] §8, §9) settles that a child
+    runs under a deadline, its group killed when it passes, timed out its own
+    outcome, and stdout and stderr returned apart, with `gj-run` a named
+    consumer. Prior art: FD-100 (six runners hold the deadline in the parent,
+    kill the group, and drain both pipes together) and FD-114 (what a group
+    kill reaches)*, a row check (`gj-row`, an `Expect` against an `Obs`,
     printing the suite's `  ok    ` and `  FAIL  ` forms), and the residue
     accounting of [[decisions/decision-census-gates]] (`gj-residue`: sites
-    against entries, giving unlisted, stale, and unreasoned or unowned). It
+    against entries, giving unlisted, stale, and unreasoned or unowned). A
+    sixth is a mutant's text edit (`gj-edit`, step 2b), and it applies the
+    edit to text and writes the result to a scratch path, while the scratch
+    copy and its compile stay in the build half. It
     ends in `gj-tally`, which prints `<name>: <p> passed, <f> failed` and
     returns the exit code.
   - **`lib/evidence/dispatch-table.chiral`**, new, every top-level name
@@ -296,12 +314,39 @@ step 7 are where they bind.
   `lowering/`, `typing/`, `surface/`, `module/` or `memory/`. It declares no
   `extern` and no `porttype`. `gj-read-path` opens with the read-only
   `openat` from `lib/ports/file.port`, reads with `read`
-  (`lib/ports/fd.port:34`), and releases the descriptor with `adopt-fd` then
-  `fd-close` (`:32`, `:22`). The census write uses `open-create`
+  (`lib/ports/fd.port:34`) in 64K chunks, and releases the descriptor with `adopt-fd` then
+  `fd-close` (`:32`, `:22`). The chunks are collected in a list and joined
+  once by a pairwise fold, the shape of `bcat-all`
+  (`lib/lowering/mach/asm-reloc.chiral:138-154`, written under a `gj-` name
+  since that module is inside the compiler's closure).
+  ⚑ *Read "a 64K loop over `read`" with no join stated until 2026-10-04.
+  The loop it is modelled on, `read-fd-go`
+  (`lib/lowering/compile-all.chiral:47-52`, the `read-fd-all` of
+  `prog/prose-lint.prog:42`, `:249-251`), appends each chunk with `bcat`,
+  which allocates the sum and copies both sides
+  (`lib/lowering/tal/bytes.chiral:117-126`). Over
+  `.planning/sources/KATSHAKE256.txt`, 2,685,438 B, that is 41 reads and 41
+  copies totalling 56,424,958 B allocated for a 2.7 MB result, quadratic in
+  the chunk count, where the pairwise join copies about 2.7 MB per level over
+  six levels, about 16 MB. The compiler's own stdin, a blob of 857,342 B
+  measured at HEAD, is 14 chunks through the same loop on every build.*
+  The census write uses `open-create`
   (`lib/ports/file.port:15`). It defines no `nul-byte`, using
-  `lib/runtime/proc.chiral:91`'s. `gj-run`'s result is the three-armed sum, so
-  a signal or a failed spawn is a failing row with its reason and never an
-  exit code. ⚑ *Read "It declares `openat` and `close`" until 2026-10-04; a
+  `lib/runtime/proc.chiral:91`'s. `gj-run`'s result is the four-armed sum, so
+  a signal, a passed deadline or a failed spawn is a failing row with its
+  reason and never an exit code. Add `(ob-stderr (b Bytes))` to `Obs` beside
+  `ob-stdout`, with its arms in `obs-cmp` and `obs-show`. The sum's shape is
+  written here; `gj-run`'s body and its first caller wait on the spawn row
+  (step 3). Add a second `Expect` constructor, `(ex-has (what ObsKey)
+  (needle Bytes) (src ExProv))`, the substring expectation E207's N1 and N2
+  pin on a diagnostic (`.scratch/E208-crypto-gate-inventory.md` §3
+  GAP-CONTAINS): `ex-check` passes it when the observation is an
+  `ob-stdout`, `ob-stderr` or `ob-bytes` holding the needle, and fails it with
+  the observed bytes otherwise, so a failure shows the text it searched. Its
+  home is `lib/evidence/expect.chiral`, beside `ex`, because it is an
+  expectation, and an `ob-int 1` computed by `str-contains`
+  (`lib/prelude/string.chiral:32`) would drop the searched text from the
+  failing row. ⚑ *Read "It declares `openat` and `close`" until 2026-10-04; a
   `.chiral` holds no `extern` under `records/author-calls.md:698`.*
   - **FLAG, for the orchestrator: step 2 waits on `tool-authority/TA1`.** The
     judge's reads need an `O_RDONLY` open, and `open-rw` is refused on a
@@ -319,10 +364,63 @@ step 7 are where they bind.
   which lands in the same session.
 - **Size:** M. About 180 to 260 lines.
 
-### Step 3: the builder library and the floor's own phase. Waits on step 2
+### Step 2b: a mutant's text edit. Waits on step 2
 
+- **Target:** `lib/evidence/gate-judge.chiral` (`EditR`, `gj-edit`,
+  `gj-write-path`).
+- **Why here:** the crypto gates edit their mutants' text in shell
+  (`sed -i` at `tools/test/crypto.sh:298` and `:381`, an `awk` replace at
+  `tools/test/keccak-p.sh:202`), and E207's M7 and M8 need several
+  needles at once (`.scratch/E208-crypto-gate-inventory.md` §3 GAP-EDIT). A
+  ported gate's refusal rule for a bad edit is a judgment, so it is a value
+  on the floor.
+- **Change:**
+  - `(data EditR () (ed-ok (text Str)) (ed-missing (needle Str))
+    (ed-repeated (needle Str) (count I64)) (ed-unchanged))`.
+  - `gj-edit : Str -> (List (Pair Str Str)) -> EditR`, pure. For each
+    `(needle, replacement)` pair in order, it counts the needle in the
+    current text with `str-find-from` (`lib/prelude/prelude.chiral:85`), refuses with
+    `ed-missing` at zero and `ed-repeated` above one, and replaces it with
+    `str-replace` (`lib/prelude/string.chiral:186`). When every pair has
+    applied and the text equals the input, it refuses with `ed-unchanged`.
+    An empty needle is `ed-missing`, since `str-replace` returns the text
+    unchanged on one (`:188-189`).
+  - `gj-write-path : Str -> Str -> I64` writes the text whole to a path the
+    front end handed in, through `open-create` (`lib/ports/file.port:15`),
+    then `write-fd` (`lib/ports/fd.port:35`), and `adopt-fd` then `fd-close`.
+    It returns 0 or the negative errno. It writes only a path given on stdin
+    as `scratch <path>`, the same crossing the census write uses (§1).
+  - The scratch copy of the tree and the mutant's compile stay in the build
+    half, `enforcement/N40` (`docs/arcs/enforcement-arc.md:594`). The front
+    end makes the copy, hands the judge the scratch path, and builds what the
+    judge wrote.
+- **Rows,** in the fixture judge with step 3's commit, each a constant under
+  a `pv-meaning` label:
+  - E1: one needle found once gives `ed-ok` with the replaced text.
+  - E2: a needle found twice gives `ed-repeated` with count 2.
+  - E3: a missing needle gives `ed-missing`.
+  - E4: a replacement equal to its needle gives `ed-unchanged`.
+  - E5: two needles applied in order give `ed-ok`, and a second needle that
+    only the first replacement created reads as found once, so the order is
+    pinned.
+  - E6: `gj-write-path` to a scratch path the front end handed in, read back
+    with `gj-read-path`, gives the same bytes.
+  - Mutant M-E: a scratch `lib/` in which `gj-edit` accepts a count above
+    zero. E2 must go red.
+- **Check:** compiler blob identical. Phase 2 green.
+- **Size:** S. About 50 to 70 chirality lines.
+
+### Step 3: the builder library and the floor's own phase. Waits on step 2 and the spawn row
+
+- **Waits on:** step 2, and the spawn row (`records/author-calls.md:703`).
+  This step holds `gj-run`'s first caller, and `gj-run` runs a child under a
+  deadline with stderr apart, which only that row builds. The row's arc seat
+  is the author's (B `enforcement/N52` or C2 a `concurrency` row,
+  [[decisions/decision-child-run-deadline]] §9). Nothing on the floor stands
+  in for it: no shell `timeout` around the ELF and no `2>file`.
 - **Target:** `tools/test/judge.sh` (new), `tools/test/gate-judge.sh` (new),
-  `tools/test/samples/e208_probe.prog` (new),
+  `tools/test/samples/e208_probe.prog`, `e208_probe_hang.prog` and
+  `e208_probe_streams.prog` (new),
   `tools/test/samples/e208_floor_judge.chiral` (new), and one `run_phase` line in
   `tools/test/run-tests.sh`.
 - **Change:**
@@ -342,6 +440,41 @@ step 7 are where they bind.
     - F4: a mutant probe with a different exit code is F1 red, with F2 still
       green.
     - F5: a nonexistent path is `gj-spawn-err` and reads red.
+    - F6: `e208_probe_hang.prog`, a probe that never exits (a tail call to
+      itself), run under the fixture's deadline, reads `gj-timed-out`.
+    - F7: `e208_probe_streams.prog` writes one byte string to fd 1 and a
+      different one to fd 2 (`write-fd`, `lib/ports/fd.port:35`). Its
+      `ob-stdout` and `ob-stderr` each match their own constant, and neither
+      matches the other's.
+    - F8: an `ex-has` on F7's `ob-stderr` with a needle inside it passes, and
+      one with a needle absent from it fails. Mutant M-H, a scratch `lib/` in
+      which `ex-has` always passes, turns F8's second half green.
+  - Mutant M-T removes the deadline from F6's `gj-run` call: a scratch copy
+    of the fixture judge whose F6 deadline is longer than the outer one below
+    (or the unbounded form, if the spawn row keeps one,
+    [[decisions/decision-child-run-deadline]] §8). The mutant judge is never
+    run bare. The fixture judge runs it through `gj-run` under an outer
+    deadline, so the mutant's hang ends as the outer `gj-timed-out`, the
+    group kill reaching the probe it started (FD-114: a group kill reaches
+    every member that has not called `setsid`), and the row pins that arm.
+    The suite cannot hang on it. Both deadlines' unit and form are the spawn
+    row's to fix; the fixture states its two values beside F6 and M-T, the
+    outer one larger.
+  - **The stack limit reaches the child.** `gate-judge.sh` starts the
+    fixture judge under `ulimit -s unlimited`, and the probes it spawns run
+    with the same limit. `RLIMIT_STACK` is inherited across `fork` and kept
+    across `execve` unless the process resets it, measured 2026-10-04 by a
+    shell probe: a parent at `ulimit -s unlimited` (outer default 8192) gave
+    `unlimited` to a forked child and to a grandchild after `exec`, and
+    `/proc/self/limits` read `Max stack size unlimited`. The spawn path sets
+    none: `nb-cmd-child` (`lib/lowering/tal/sys.chiral:1221-1232`) calls only
+    `dup2`, `close` and `execve`, and `grep -n 'rlimit'` over `sys.chiral`,
+    `lib/runtime/proc.chiral` and `target-linux.manifest` finds nothing. The
+    spawn row edits that path, and its design states whether the inherited
+    limit is kept.
+  - Mutant M-S builds the fixture judge from a scratch `lib/` in which
+    `gj-run` hands the stderr bytes to `out` and the stdout bytes to `err`.
+    F7 must go red.
   - `gate-judge.sh` also carries the poison row G-P. It runs `judge_build`
     with `CHIRALITY_COMPILE`, `CHIRALITY_MUTANT_BASE` and `CC` all set to
     `/bin/false`, and the fixture judge is still built and still prints its
@@ -625,8 +758,8 @@ step 7 are where they bind.
     C1 and C2, mutants M1 to M16 and MC1 to MC2 each killed on its pinned
     line, the leak row, the census tree, and `registration: <p> passed, 0
     failed`.
-  - The floor phase prints F1 to F5, D1 to D5, G-P, M-P, M-F, M-D and M-D2,
-    and
+  - The floor phase prints F1 to F8, E1 to E6, D1 to D5, G-P, M-P, M-F, M-T,
+    M-S, M-H, M-E, M-D and M-D2, and
     `gate-judge: <p> passed, 0 failed`.
   - `registration.sh` holds no verdict code.
 - **Named phase:** the registration block, which has no number and is run
@@ -655,10 +788,17 @@ step 7 are where they bind.
     neither consumer's.
   - **M-F** breaks the floor's comparison itself. With the `ob-stdout` arm
     always passing, F3 goes green, and the row must see it.
+  - **M-T** drops the deadline from a run of a child that never exits. The
+    fixture judge runs the mutant judge under its own outer deadline, so the
+    mutant reads `gj-timed-out` at the outer level and the suite never hangs.
+    **M-S** swaps the two streams in `gj-run`, and F7 must catch it.
+    **M-H** makes `ex-has` always pass, and F8 must catch it.
+  - **M-E** makes `gj-edit` accept a needle found twice, and E2 must catch
+    it.
 - **Done when:** `bash tools/test/run-tests.sh` ends `gate PASSED`, with
   `registration.sh` reduced to a front end and its tally coming from the
   native judge with every M and MC row killed, the floor phase green with M-F,
-  M-P, M-D and M-D2 killed, `pretty.sh` G8(e) green unedited, and a compiler blob
+  M-P, M-T, M-S, M-H, M-E, M-D and M-D2 killed, `pretty.sh` G8(e) green unedited, and a compiler blob
   byte-identical to `bbb4fb8`'s.
 
 ## 5. Residue and links
@@ -672,14 +812,46 @@ step 7 are where they bind.
   - `prose-lint`'s switch is `text-tools/A2`.
   - Phase 12 and a `MutRun` per gate row are `lowering-and-emit/LE22`
     (`docs/arcs/lowering-and-emit-arc.md:267`). The design asks that it land
-    before this implement stage (`enforcement-N10.md:333-336`). Nothing this SPEC builds depends
-    on it, and step 1's check stands in for the floor's unrun gate only over
-    the move.
+    before this implement stage (`enforcement-N10.md:333-336`), *"the floor
+    this builds beside has its own gate unported"*. The SPEC's reading holds,
+    for this reason: E208 touches the floor in two places, the move (step 1)
+    and the new arms and constructor in `expect.chiral` (step 2), and each is
+    gated by its own steps. The move is checked byte for byte against Phase 2
+    and the `e168_*` and `e170_*` fixtures, and every added arm has a floor
+    row and a killing mutant in phase 41 (F2, F3, F7, F8 with M-F, M-S,
+    M-H). What Phase 12 gates and nothing else does is the floor's `Gate`
+    and `MutRun` claims (`lib/evidence/test-floor.chiral` section 4 on),
+    which E208 neither changes nor relies on. So no step waits on `LE22`, and
+    the design's ordering is a preference whose reason E208's own rows meet.
+    ⚑ *Read "Nothing this SPEC builds depends on it" with no reason until
+    2026-10-04.*
   - One read loop for the tree is `binary-split/B1`
     (`docs/arcs/binary-split-arc.md:111`).
   - `openat` in the ports floor is `tool-authority/TA1`
     (`docs/arcs/tool-authority-arc.md:199`). Step 2 waits on it (the FLAG
     there).
+  - **The digest is the crypto lane's seam.** A judge authenticating a
+    pinned source is `crypto-primitives/K24`'s, under
+    [[decisions/decision-pin-digest]] (`settled`): a SHA-256 in `lib/evidence/`
+    and the pin reader built as one `pair` element. E208 builds no hash and
+    no pin check, and no shell `sha256sum` stands in.
+  - **Hex text has its home in `K24`'s pin reader.** Every hex reading the
+    crypto gates need reads a pin: `KECCAKIV1600`'s 16-hex constants, RFC
+    8439's hexdump rows, `KATSHAKE256`'s hex
+    (`.scratch/E208-crypto-gate-inventory.md` §3 GAP-HEX). `K24`'s Shape B
+    gives one parser per pin format (`docs/arcs/parts/crypto-primitives-K24.md:138-146`),
+    and [[decisions/decision-pin-digest]] `:164-166` puts the reader's
+    parsers in a module that imports no hash. So E208 builds no hex parser.
+    `lib/prelude/string` would be the wrong home: `prelude/*` is inside the
+    compiler's closure, so a parser added there owes the generation cycle
+    §3's blob check stops on. The two private copies
+    (`lib/protocol/json.chiral:149`, `:178`; `lib/protocol/apc.chiral:132-137`)
+    stay as they are.
+  - A child run under a deadline, its group killed, timed out its own
+    outcome, and stderr captured apart is the spawn row
+    (`records/author-calls.md:703`, [[decisions/decision-child-run-deadline]]).
+    Step 3, `gj-run`'s first caller, waits on it. The row's arc seat is open
+    with the author, and no shell `timeout` or `2>file` stands in.
   - An owner for `prog/wield.prog` is unrostered and is handed to the implement
     run (step 7).
 - **Follow-on:**
