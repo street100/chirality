@@ -3,7 +3,7 @@ element: E205
 slug: keccak-p-1600-nr-five
 title: **Keccak-p[1600, nr] as five step primitives and the round over them**
 design: arcs/parts/crypto-primitives-K2.md
-status: draft
+status: audited
 updated: 2026-10-03
 ---
 
@@ -58,7 +58,7 @@ removed.
 | `I64` at the top bit | the design's probes used `I64` lanes and kept them out of the signature (`:452`) | measured, probe A below: logical and arithmetic right shift, left shift, XOR and a two-shift rotate are each correct on a word whose top bit is set, with runtime operands and with literal ones | agrees as a fact. The module stays on `Bits 64`, since the design rules the `I64` lane out |
 | the rotate | the module calls the rotate at `Bits 64`, its owner open (`:364`, `records/author-calls.md:668`) | no rotate constructor (`lib/prelude/prelude.chiral:36-39`). The two-shift idiom on `I64` returns its input at offset 0 with a runtime count (probe A), because the count is masked before the shift, which the design measured at `:177-190` | constrains: commit 3 waits on `:668` |
 | the state record | 25 named lanes, no array (`:450`) | the precedent is sixteen fields (`lib/crypto/chacha.chiral:42-45`). Probe C builds a 25-field record, destructures it, rebuilds it in a fixed reindexing, and lowers | agrees |
-| the round count's carrier | one type index with a runtime witness beside it, on the two-part shape of `region-open` (`:450`, `:267-272`, `lib/memory/mem-region.chiral:27-28`); the translation puts it at quantity 0 and derives the first round from it at build (`docs/translations/keccak-p.md:209-210`) | probe B: a quantity-0 index over a two-constructor sum checks, lowers and refuses a mismatched index; a body that cases on it is refused with "linear binder usage mismatch" (`lib/typing/diag.chiral:366`). So the separate witness carries no tie to the index, and a 12-round index beside a 24-round witness type-checks. A quantity-ω binder over the same sum is both index and value, with the precedent `(w n I64)` at `lib/protocol/grid.chiral:131`. No pass evaluates a body at build: `specialize` is built and unadopted (`docs/definitions/status-ledger.md:212`) | constrains: commit 4 waits on question Q1 in §5 |
+| the round count's carrier | as amended under `records/author-calls.md:671` (CP-15): one binder that is both index and value, `(w k Nr)` over `(data Nr () (n12) (n24))`, the round window a two-arm case on it (`:450`, `:471`). Drafted against the earlier text, one type index with a runtime witness beside it on the two-part shape of `region-open` (`:267-272`, `lib/memory/mem-region.chiral:27-28`); the translation still puts it at quantity 0 and derives the first round from it at build (`docs/translations/keccak-p.md:209-210`) | probe B: a quantity-0 index over a two-constructor sum checks, lowers and refuses a mismatched index; a body that cases on it is refused with "linear binder usage mismatch" (`lib/typing/diag.chiral:366`). So the separate witness carries no tie to the index, and a 12-round index beside a 24-round witness type-checks. A quantity-ω binder over the same sum is both index and value, with the precedent `(w n I64)` at `lib/protocol/grid.chiral:131`. No pass evaluates a body at build: `specialize` is built and unadopted (`docs/definitions/status-ledger.md:212`) | agrees with the amended design: the quantity-ω binder is the form `records/author-calls.md:671` rules, and commit 4 writes the window as a two-arm case on it |
 | ι's round index | ι takes the round index as published (`:454-459`) | probe D: `(refine I64 (>= 0) (< 24))` is proven under a loop guarded `(<i i 24)` and `(<=i 0 i)`, and refused with "cannot prove refinement" (`lib/typing/diag.chiral:456`) when the lower guard is dropped | constrains: the round loop carries both guards |
 | the constants' evaluation site | total functions; who evaluates them waits on `records/author-calls.md:629` (`:459`) | no pass evaluates a total function early (the row above). The module evaluates them at run time until one does | constrains: the functions are the source under either answer, and only the call site moves |
 | the build rule | no file in the compiler's closure imports `crypto/` (`:419-423`) | `chirality_blob_file "lib:prog" prog/compiler.prog \| grep -c '(module crypto/'` prints 0. The one importer of `crypto/` is `lib/crypto/poly1305.chiral:17` | agrees: no generations are owed |
@@ -120,7 +120,7 @@ from a loop from 12 under both guards prints 420; with `(<=i 0 i)` removed the
 file is refused.
 
 - **Constraints carried into §3:** the module's build follows the family's row;
-  ρ and θ follow `:668`; the round count's quantity follows Q1; the round loop
+  ρ and θ follow `:668`; the round count is the binder `:671` rules; the round loop
   guards its index on both sides; the fixture prints by nibble and builds lanes
   through the family's literal or view.
 - **Refusals:** none. The live code admits Shape A and every form it names.
@@ -138,10 +138,14 @@ the fixture, so a run is reproducible and the fixture holds no RNG.
 ### Step 1: the public-constant generators. Waits on nothing
 - **Target:** new `lib/crypto/keccak-p.chiral`, `(module crypto/keccak-p (cat A) (alt upper))`
   on `lib/crypto/chacha.chiral:15`'s form; new `tools/test/keccak-p.sh`; one
-  `run_phase` line in `tools/test/run-tests.sh` at the next free number (37 is
-  the last, `:389`).
+  `run_phase 38` line in `tools/test/run-tests.sh`: 37 is the last registered
+  (`:389`), 34 is claimed by `tools/test/shape-census.sh:2-3` and 35 by
+  `docs/elements/specs/E202-result-one-carrier-polymorphic-payload-SPEC.md:154`.
 - **Change:** `rho-off`, the offset of lane `(x, y)` from the generating formula
-  KECCAKREF:176 "r : a[x][y][z] ←a[x][y][z −(t + 1)(t + 2)/2]," reduced
+  KECCAKREF:176 "r : a[x][y][z] ←a[x][y][z −(t + 1)(t + 2)/2]," with
+  KECCAKREF:177 "with t satisfying 0 ≤t < 24 and" `(x, y)` the image of `(1, 0)`
+  under the matrix of rows `(0 1)` and `(2 3)` over GF(5) applied `t` times, and
+  the origin's KECCAKREF:188 "or t = −1 if x = y = 0,", reduced
   KECCAKREF:677 "modulo the lane length." at 64, returning an `I64` rotation
   amount. `rc-bit`, the LFSR output of KECCAKREF:210 "xt mod x8 + x6 + x5 + x4 + 1",
   returning 0 or 1. Both total over their finite domain. Gate rows: the 25
@@ -184,21 +188,21 @@ the fixture, so a run is reproducible and the fixture holds no RNG.
 - **Waits on:** a rotate at `Bits 64`, whose owner is open at `:668` between the
   family, `emitted-speed/X8`, and two shifts and an OR.
 
-### Step 4: the round and the permutation. Waits on step 3 and on Q1
+### Step 4: the round and the permutation. Waits on step 3
 - **Target:** `lib/crypto/keccak-p.chiral`, defs `round`, `keccak-p` and the
   round-count carrier; the gate.
 - **Change:** `round` applies θ, ρ, π, χ and ι in the order of
   KECCAKREF:166 "R = i ◦c ◦p ◦r ◦q, with" read right to left. `keccak-p` takes
   the count and a state and runs rounds `24 − nr` to 23, the window
   `docs/translations/keccak-p.md:273` states, so the 12-round member starts at
-  round 12. The count is the two-constructor sum at the quantity Q1 settles.
+  round 12. The count is one binder `(w k Nr)` over `(data Nr () (n12) (n24))`,
+  index and value at once (`records/author-calls.md:671`), and the window is a
+  two-arm case on it: `n12` starts at round 12 and `n24` at round 0.
   Gate rows: check 1 on both published examples, the second chained from the
   first; check 8, whose round without ι is composed in the fixture from the four
   exported steps; check 10(a) and (b). Every mutant those checks name.
 - **Size:** M, about 40 module lines and 160 gate lines.
-- **Waits on:** Q1 (§5). Under the quantity-ω form the window is a two-arm case
-  in the module. Under a quantity-0 index the window is derived at build by a
-  pass that does not exist (§2), which is `:629`'s subject.
+- **Waits on:** step 3 alone. Q1 is ruled, so the window needs no build-time pass.
 
 ### Step 5: check 7, the round trip through the inverses. Waits on step 4 and on Q2
 - **Target:** `tools/test/keccak-p.sh` and its fixture only.
@@ -256,19 +260,19 @@ reading at `records/author-calls.md:661` and LIM-24.
 
 ## 5. Residue and links
 
-**Questions this SPEC puts, each with a recommendation.**
+**Questions this SPEC put, one ruled and one open.**
 
-- **Q1. The round count's quantity.** The design's two-part shape gives a
-  quantity-0 index and a separate witness, and probe B shows nothing ties them.
-  Options: (a) one quantity-ω binder over `(data Nr () (n12) (n24))`, index and
-  value at once, the window a two-arm case; (b) the two-part shape as the design
-  writes it, accepting a witness the index does not constrain; (c) a quantity-0
-  index whose window is derived at build, which waits on `:629` and on a pass
-  the lowering lacks. Recommended: (a). It is the one form measured to refuse a
-  count outside 12 and 24 and a 12-round call on rounds 0 to 11, with a built
-  precedent at `lib/protocol/grid.chiral:131`. Under (a) a `revisit` of the
-  design's sentence at `docs/arcs/parts/crypto-primitives-K2.md:450`, with this
-  SPEC as trigger, is owed before step 4.
+- **Q1. The round count's quantity. Ruled (a) on 2026-10-03,
+  `records/author-calls.md:671`.** One quantity-ω binder over
+  `(data Nr () (n12) (n24))`, index and value at once, the window a two-arm
+  case. Probe B measured it the one form that refuses a count outside 12 and 24
+  and a 12-round call on rounds 0 to 11, with a built precedent at
+  `lib/protocol/grid.chiral:131`. The options it set aside were (b) the design's
+  two-part shape, whose witness the index does not constrain, and (c) a
+  quantity-0 index whose window is derived at build, which waits on `:629` and
+  on a pass the lowering lacks. The revisit the ruling owed is done:
+  `records/crypto-primitives.md` CP-15 amended
+  `docs/arcs/parts/crypto-primitives-K2.md:272`, `:450` and `:471`.
 - **Q2. Where check 7's inverses live.** The design leaves it owed (`:465`).
   Options: (a) test-side in this element's gate; (b) a roster row for an inverse
   module; (c) check 7 unrun until another row builds them. Recommended: (a).
@@ -297,12 +301,14 @@ waits on it, and the module's grade placement stays owed (`docs/arcs/parts/crypt
 - `i64->str` on the minimum `I64`: PRB-78, owner none.
 
 **Drift found.** `docs/translations/keccak-p.md:194` says a shift of 64 has never
-run here, and `:357` calls it unmeasured. The design measured it
+run here; `:357` now cites this SPEC's measurement. The design measured it
 (`docs/arcs/parts/crypto-primitives-K2.md:177-190`) and probe A re-measures it
 with a runtime count: the two-shift rotate returns its input at offset 0 on
-`I64`. That bears on `records/author-calls.md:668`, whose stated reason against
-option (c) is a rotate from two shifts breaking at offset zero. What a shift by
-the full width ought to mean stays open as `C34`.
+`I64`. `records/author-calls.md:668` carries the correction to its reason
+against option (c). `docs/translations/keccak-p.md:209-210` still puts the
+round count at quantity 0 with the first round derived at build, which
+`records/author-calls.md:671` replaced. What a shift by the full width ought
+to mean stays open as `C34`.
 
 **Follow-on:** the `Bits n` family's roster rows; `crypto-primitives/K15`,
 `K16`, `K24`, `K4`, `K19`.
