@@ -5,7 +5,7 @@ title: Shamir over GF(256). **The problem it solves**: a secret split so any k o
 kind: tool
 origin: new
 req: 1, 3, 4, 8
-status: draft
+status: audited
 updated: 2026-10-04
 ---
 
@@ -58,14 +58,14 @@ sum of shards, each in its own home, usually mostly built.
 | the worked example: field ops in `crypto/prim` (N6), `sh-split` with coefficients as an argument, `sh-join` by Lagrange at zero, `sh-agree` for surplus-share disagreement, refusals for short sets, duplicate x and x = 0 | `docs/examples/N07-shamir-gf256.md:137-296`; EXAMPLE audit PASS `0bd65dd` (`docs/arcs/native-protocol-arc.md:66`, `:97-99`) | DESIGNED. The SPEC is not written | nothing |
 | its field form: the peasant loop, eight steps that branch on secret bits (`:172-182`), chosen over log/exp tables (`:118-125`); the branches *"are N5's workload"* (`:171`) | `docs/examples/N07-shamir-gf256.md:121-125` | example only | — |
 | its planned gate: G7 to G11 and mutant M3 (283 → 27) as rows in `tools/test/crypto.sh` | `:342-354` | planned in shell, which `records/author-calls.md:546` has since barred | — |
-| the field polynomial 0x11B (283) | `:161-163`; FD-106 item 3 to 5 (`records/findings.md:3838`): TSSDRAFT, SLIP-0039, Vault and ssss all use it | example only | — |
+| the field polynomial 0x11B (283) | `:161-163`; FD-106 items 3 to 5 (`records/findings.md:3842-3846`): TSSDRAFT, SLIP-0039, Vault and ssss all use it | example only | — |
 | the build row | `native-protocol/N7`, `open`, `unminted`, whose scope includes *"quorum agreement, corrupted-share detection"* | roster | — |
 | the coefficients as a draw: `k − 1` per secret byte, secret | `docs/arcs/parts/crypto-primitives-K18.md:262`; E215's consumer table (`docs/elements/ledger.md:486`) | E215 minted, `design` | — |
 | the one-time carrier coefficients would ride | `crypto-primitives/K55` (`docs/arcs/crypto-primitives-arc.md:1220`) | designed, blocked on `records/author-calls.md:704` | — |
-| the index a share is branded by | `E214` (`docs/elements/catalog.md:663`); the arc names *"a Shamir share under the split it came from"* at `K36`'s cell (`docs/arcs/crypto-primitives-arc.md:237`) | minted, `design`; lowering at a concrete index waits on GAP-29 (`:162`) | — |
+| the index a share is branded by | `E214` (`docs/elements/catalog.md:663`); the arc names *"a Shamir share under the split it came from"* at `K36`'s cell (`docs/arcs/crypto-primitives-arc.md:237`) | minted, `design`; lowering at a concrete index waits on GAP-29 (`records/lenses/gaps.md:397`) | — |
 | the constant-time judgment, with Shamir's field arithmetic a named site | `crypto-primitives/K54` (`:1205`), last in the arc by `records/author-calls.md:672` | open | — |
-| the Lagrange coefficients fixed per public factor set | `.planning/CRYPTO-OPTIMIZATION.md:118`: `t` products per byte in place of `t²`, 72 iterations to 24 at `t = 3` | estimate, *"no row"* | — |
-| the table that goes | `.planning/CRYPTO-TRANSLATION.md:491`: GF(256) log and antilog, 512 B, become bit operations, *"the table goes, and the secret-indexed lookup with it"* | reading | — |
+| the Lagrange coefficients fixed per public factor set | `docs/arcs/crypto-primitives-arc.md:825-831`, Shamir's public precomputation: fixed per `key-custody/KC83`'s factor set, a join goes from `t²` to `t` products per byte. Supporting only, agent tier: `.planning/CRYPTO-OPTIMIZATION.md:118` (72 iterations to 24 at `t = 3`) | estimate, *"Neither has a row"* | — |
+| the table that goes | `docs/arcs/crypto-primitives-arc.md:826-828`: GF(256) by bit operations *"drops the log and antilog tables and the secret-indexed lookup with them"*. Supporting only, agent tier: `.planning/CRYPTO-TRANSLATION.md:491` | reading | — |
 | the custody composition | `records/author-calls.md:617`: Shamir shares, each sealed in its own compartment, navigation encrypted; `key-custody/KC39` (`docs/arcs/key-custody-arc.md:320`) | ruled | — |
 | a translation | `docs/translations/` holds `README.md`, `aead-chacha20-poly1305.md`, `keccak-p.md` and `keccak-sponge.md`, and no Shamir artifact | absent | — |
 | the pins | `.planning/sources/SHAMIR79`, `TSSDRAFT`, `SLIP39`, `SLIP39VEC`, `VAULTSHAMIR`, `VAULTSHAMIRT`, `SSSSC` (FD-106 evidence) | pinned 2026-10-04 | — |
@@ -117,6 +117,16 @@ when the check holds:
 The exhaustive compile and run of all eight checks at 0x11B took 0.129 s of wall
 time on this machine.
 
+**Audit note, 2026-10-04.** The design-gate audit did not reproduce these runs.
+They were not refuted either: one re-run failed to compile because the entry
+was misnamed, and the corrected re-run was held unrun. Only one row is
+confirmed, and it is confirmed by reading the source and not by running it:
+the masked-27 row. `mulm-go` reduces by `band p 255` (`gf.prog:23-25`), and
+283 & 255 = 27, so a polynomial of 27 computes exactly what 283 does. The
+other rows stand on this design's own run. The mathematics agrees with them.
+0x11D is irreducible, so every law holds under it. 0x101 = (x + 1)^8, so the
+quotient ring has zero divisors and no inverse for some elements.
+
 - **Secrecy at k = 2, exhaustive per byte.** For every index x in 1..255 the map
   a1 ↦ s ⊕ x·a1 is a bijection (`sec1`: 0 failures). One share therefore leaves
   every s equally likely, which is SHAMIR79:97-99 checked over GF(256) at k = 2.
@@ -144,9 +154,10 @@ time on this machine.
    branches on secret bits (N07:176-178). The masked form computes the same
    product on all 65,536 pairs with no branch on data. Its loop counter and the
    exponent 254 are public, and the Lagrange weights read only the public x
-   values (`.planning/CRYPTO-OPTIMIZATION.md:118`). The table form is the one
-   `K54` refuses (`.planning/CRYPTO-TRANSLATION.md:491`). Which form `N7` takes
-   decides whether Shamir stays a named limit under `K54`.
+   values (`docs/arcs/crypto-primitives-arc.md:825-831`). The table form is
+   the one `K54` refuses (`K54`'s cell, `:1205`; the arc at `:826-828`). Which
+   form this element's SPEC fixes, for `N7` to build, decides whether Shamir
+   stays a named limit under `K54`.
 3. **No gate exists, and the planned one is in the barred tier.** G7 to G11 and
    M3 are shell rows (N07:342-354), against `records/author-calls.md:546` and
    `:698`. Measured, the gate's three instruments reach different mutants:
@@ -253,16 +264,17 @@ what the gate's reference is.
 ## 5. The call
 
 - **Chosen:** Shape A. The gate and the module constrain each other (§3 item 1,
-  measured on M3), and the skill's rule that one element covers both parts then
-  applies. E205's form puts the gate in that element's SPEC. B adds a seam
+  measured on M3), and parts that constrain each other mint as one element, as
+  the K56 and K57 designs apply it (`docs/arcs/parts/crypto-primitives-K56.md:356`,
+  `docs/arcs/parts/crypto-primitives-K57.md:374`). E205's form puts the gate in that element's SPEC. B adds a seam
   around a module nobody has specced. C hands the row to a SPEC this run cannot
   write, in an arc that does not read these requirements. D's vectors rank
   below the laws they repeat. Build ownership stays `N7`'s, as the cell states.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 1 | One element or two, and who builds it | RESOLVED: one element, minted here; `N7` builds it | the gate's mutant set depends on the module's form (§2, M3 red in the peasant form and equivalent in the masked form), and two parts that constrain each other are one element (`.claude/skills/element-design/SKILL.md`, §6). The cell keeps the build with `N7` (`docs/arcs/crypto-primitives-arc.md:1224`). `N7`'s row taking the number is owed outside this file |
-| 2 | The field's form: peasant, masked or table | DEFERRED(`native-protocol/N7`'s SPEC), with the measured lean: **masked** | the table is refused (`.planning/CRYPTO-TRANSLATION.md:491`; `K54`'s cell, `:1205`). Masked and peasant agree on all 65,536 pairs (§2), and only the masked form has no branch on data, the removal-by-form mechanism of `K54`. The example chose peasant before `K54` existed (N07:121-125). The gate passes either form, and only the M3 row changes |
+| 1 | One element or two, and who builds it | RESOLVED: one element, minted here; `N7` builds it | the gate's mutant set depends on the module's form (§2, M3 red in the peasant form and equivalent in the masked form), and two parts that constrain each other are one element: the mint packet decides one element or several (`docs/decisions/decision-design-before-mint.md:83`), and the K56 and K57 designs mint gate and kernel together on that ground (`docs/arcs/parts/crypto-primitives-K56.md:356`, `docs/arcs/parts/crypto-primitives-K57.md:374`). Supporting only, agent tier: `.claude/skills/element-design/SKILL.md:134`. The cell keeps the build with `N7` (`docs/arcs/crypto-primitives-arc.md:1224`). `N7`'s row taking the number is owed outside this file |
+| 2 | The field's form: peasant, masked or table | DEFERRED(this element's SPEC, written by `design-to-spec` after the mint and built by `native-protocol/N7`), with the measured lean: **masked** | the table is refused (`K54`'s cell, `:1205`; the arc at `docs/arcs/crypto-primitives-arc.md:826-828`. Supporting only: `.planning/CRYPTO-TRANSLATION.md:491`). Masked and peasant agree on all 65,536 pairs (§2), and only the masked form has no branch on data, the removal-by-form mechanism of `K54`. The example chose peasant before `K54` existed (N07:121-125). The gate passes either form, and only the M3 row changes |
 | 3 | The differential's reference | RESOLVED: TSSDRAFT's EXP and LOG tables, read in place, in the gate only | they are a published reference (`pv-fixed`, Shard 7) that holds 0x11B independently of the module, so the comparison is not common-mode (`docs/definitions/testing-floors.md:108`). This is the cell's "table form against a carry-less form". A secret-indexed lookup in the gate is no `K54` site, because the gate's inputs are public |
 | 4 | The field polynomial | RESOLVED: 0x11B | N07:161-163, and every published GF(256) sharing read uses it (FD-106 items 3 to 5) |
 | 5 | Which vectors | RESOLVED: TSSDRAFT §9, reconstruction and the split with a1 read back; no own KAT table (Shape D rejected) | FD-106 item 3 and item 6. The split row is measured to hold (§2, bit 7) |
@@ -271,10 +283,10 @@ what the gate's reference is.
 | 8 | The judge's floor and file kind | DEFERRED(`E208`) | raw `.chiral` plus `.port`, `records/author-calls.md:698`, and native, `:546` |
 | 9 | Whether a differential is worth building, as `:702` and `:707` ask at Keccak and Poly1305 | not this row's question to put. This row's evidence: here it convicts what the laws miss | the reference is published data, not a second program, so Rule 2's ratio (`testing-floors.md:115-124`) is near zero code against the field. It alone among the laws convicts 0x11D. Cited for those rulings, not answering them |
 | 10 | Coefficients as one-time material (requirement 4) | DEFERRED(`crypto-primitives/K55`; `E215`) | `K55` is blocked on `records/author-calls.md:704`. Until its carrier lands, `sh-split` takes coefficients as `Bytes`, the example's shape (N07:106-110, :228-231), and stays pure. The reuse leak is measured (§2, `ru`) and the carrier refuses it. No gate row of this element tests reuse |
-| 11 | A share indexed by its split (requirement 8) | DEFERRED(`E214`) | the arc widened `K36` to Shamir shares (`:237`). The type-level refusal lowers on GAP-29 (`:162`). A runtime split identifier on the wire, TSSDRAFT's 16 octets (TSSDRAFT:540-546) or SLIP-0039's 15-bit id (SLIP39:100), is serialization: `native-protocol/N8` and `K61`, under `records/author-calls.md:617`'s per-share seal |
+| 11 | A share indexed by its split (requirement 8) | DEFERRED(`E214`) | the arc widened `K36` to Shamir shares (`:237`). The type-level refusal lowers on GAP-29 (`records/lenses/gaps.md:397`). A runtime split identifier on the wire, TSSDRAFT's 16 octets (TSSDRAFT:540-546) or SLIP-0039's 15-bit id (SLIP39:100), is serialization: `native-protocol/N8` and `K61`, under `records/author-calls.md:617`'s per-share seal |
 | 12 | The translation (requirement 1) | owed: a `translate` run writing `docs/translations/shamir-gf256.md` before the module | quoting SHAMIR79, TSSDRAFT and SLIP39. Its known-gaps slot carries GF(256) as the tree's reading of a Z/p paper, and the derived reuse leak (FD-106 items 1 and 2) |
 | 13 | Constant time | DEFERRED(`crypto-primitives/K54`) | last by `records/author-calls.md:672`. Under Q2's lean the field has no secret branch. Under the peasant form it stays a named limit, and no `LIM` row records it yet |
-| 14 | Lagrange weights fixed per public factor set (`KC83`) | DEFERRED(`native-protocol/N7`'s SPEC) | `.planning/CRYPTO-OPTIMIZATION.md:118`, which names *"no row"*. The weights read only public x, so the SPEC may precompute them. The gate's round trip covers both forms |
+| 14 | Lagrange weights fixed per public factor set (`KC83`) | DEFERRED(this element's SPEC, built by `native-protocol/N7`) | `docs/arcs/crypto-primitives-arc.md:825-831`, which says *"Neither has a row"*. Supporting only: `.planning/CRYPTO-OPTIMIZATION.md:118`. The weights read only public x, so the SPEC may precompute them. The gate's round trip covers both forms |
 | 15 | Surplus-share agreement (`sh-agree`, N07:267-295) | DEFERRED(`native-protocol/N7`) | the cell holds *"no defence against a bad share"*, so `ag-off` stays out of this element. `N7`'s scope keeps it, beside `K61` |
 | 16 | A bad share, robust decoding, VSS; refresh | not this row's: `K61`, `K62` | FD-107 (Feldman a per-share oracle, Pedersen not) is `K61`'s. Both consume this element's field and index |
 | 17 | Position (requirement 7) | not claimed | the cell's requirements are 1, 3, 4 and 8. Shamir runs per ceremony (`KC82`) and declares there under `K33` |
@@ -304,7 +316,7 @@ or a measurement made in this run.
 - **Band:** `UNASSIGNED`. The arc holds no reserved block (bundle, *"reserved
   element block: **none**"*), so the mint takes the next free number tree-wide.
 - **Catalog row:**
-  `| E<NN> | **Shamir over GF(256), held to requirement 3: split and join by Lagrange at zero under 0x11B, coefficients as an argument, x = 0, duplicate x and short sets refused as values; its native gate compares the multiply with TSSDRAFT's published EXP and LOG tables on all 65,536 pairs, checks the field's laws and k = 2 secrecy exhaustively, reproduces TSSDRAFT §9's reconstruction and split, and turns red under every named mutant.** Mutants: polynomial 0x11D, polynomial 0x101, a share at x = 0, a join from k − 1, the duplicate-x refusal skipped, and 283 → 27 under the peasant form only | tool | Shamir 1979 (SHAMIR79:97-99, :143-145); draft-mcgrew-tss-03 §3.1 and §9 (TSSDRAFT:290-371, :1093-1099) | SPEC | No module and no gate exist. The laws convict no wrong irreducible polynomial (measured), so the differential against the published tables carries it. N7 builds it; the field's form is N7's SPEC call, with the masked form measured as branch-free and equal | SH |`
+  `| E<NN> | **Shamir over GF(256), held to requirement 3: split and join by Lagrange at zero under 0x11B, coefficients as an argument, x = 0, duplicate x and short sets refused as values; its native gate compares the multiply with TSSDRAFT's published EXP and LOG tables on all 65,536 pairs, checks the field's laws and k = 2 secrecy exhaustively, reproduces TSSDRAFT §9's reconstruction and split, and turns red under every named mutant.** Mutants: polynomial 0x11D, polynomial 0x101, a share at x = 0, a join from k − 1, the duplicate-x refusal skipped, and 283 → 27 under any form that reads bit 8 of the polynomial (equivalent under a form that drops it, as the masked form's `band p 255` does) | tool | Shamir 1979 (SHAMIR79:97-99, :143-145); draft-mcgrew-tss-03 §3.1 and §9 (TSSDRAFT:290-371, :1093-1099) | SPEC | No module and no gate exist. The laws convict no wrong irreducible polynomial (measured), so the differential against the published tables carries it. N7 builds it; the field's form is this element's SPEC call, with the masked form measured as branch-free and equal | SH |`
 - **Ledger row:**
   `| E<NN> | shamir-gf256 | design | Shamir over GF(256): field, split, join and refusals, built by native-protocol/N7; its native gate holds the table differential, the exhaustive laws and k = 2 secrecy, TSSDRAFT §9 read in place, and five named mutants; coefficients K55's, the share's brand E214's, constant time K54's | N7, E208, E214, E215, K24, K54, K55 | SH |`
 - **Size:** the module is about 160 lines, from the example's spine (N07:137-296,
@@ -318,13 +330,14 @@ or a measurement made in this run.
   `translate` run); `K24`'s reader (`records/author-calls.md:700`); E208's
   floor. `K55` (`:704`) and GAP-29 gate only the carrier and the brand, not the
   module or its gate.
-- **Owed outside this file:** `N7`'s row cites the minted number and its SPEC
-  takes Q2 and Q14. There is a drift note for `K61`'s and `K54`'s cells. A `LIM`
+- **Owed outside this file:** `N7`'s row cites the minted number, and this
+  element's SPEC, which `N7` builds, takes Q2 and Q14. There is a drift note for `K61`'s and `K54`'s cells. A `LIM`
   row is owed for the peasant form's branches if `N7` keeps them. None is
   written here, since this run's write surface is this artifact alone.
-- **Research owed:** none blocks the mint. Unpinned: FIPS-197, for the anchors
+- **Research owed:** none blocks the mint. Unpinned, owed a `research` run
+  before the SPEC ranks the anchors `pv-fixed`: FIPS-197, for the anchors
   87 · 131 = 193 and 83 · 202 = 1 the example cites (`.planning/sources/` holds
-  no FIPS197 pin); any published statement of the coefficient-reuse leak (FD-106
+  no FIPS197 pin; until pinned they are the example's reading, not a pin); any published statement of the coefficient-reuse leak (FD-106
   item 6, not found); and later threshold-sharing standards (NIST's threshold
   work, not consulted).
 - **Related:** [[arcs/crypto-primitives-arc]], [[arcs/native-protocol-arc]],
