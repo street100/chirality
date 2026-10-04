@@ -130,7 +130,7 @@ For a byte-aligned message the suffix and the padding meet in the last bytes, FI
 | the collision commitment | SHAKE256 read to 64 bytes | 24 | 512 | 1088 bits, 136 B | 512 bits | `records/author-calls.md:670`, `:639`, `:638` |
 | key derivation | the sponge keyed by its input | 24 | `K4`'s | `K4`'s | `K27`'s per site | `:639`; the module, `docs/arcs/crypto-primitives-arc.md:205` |
 
-The commitment's rate is KATSHAKE256:1 "# Keccak(SakuraSequential|11)[r=1088, c=512], or SHAKE256 as in FIPS 202 standard". Whether each use keeps the published suffix is `K23`'s (the design's question 6), and §6 states the consequence.
+The commitment's rate is KATSHAKE256:1 "# Keccak(SakuraSequential|11)[r=1088, c=512], or SHAKE256 as in FIPS 202 standard". Each use keeps its published suffix, and `K23` separates uses by a prefix inside the message (`records/author-calls.md:673`). ⚑ 2026-10-03, CP-18: this said whether each use keeps the published suffix is `K23`'s (the design's question 6), which `:673` settled.
 
 **Strength.** FIPS202:32 "SHAKE256 d min(d/2, 256) min(d, 256) min(d, 256)" gives collision, preimage and second preimage strength in bits.
 The generic floor beneath it: FIPS202:33 "A random function whose output length is d bits cannot provide more than d/2 bits of security against collision attacks" and d bits against preimages.
@@ -338,13 +338,13 @@ from the same input, capacity, suffix and length, and these stay byte-identical:
 - the squeeze, the first rate block read before any further permutation, FIPS202:28, and its bytes leaving the lanes in the order `docs/translations/keccak-p.md` §6 gives an output block;
 - the output's first `d` bits, so the commitment is the first 64 bytes of SHAKE256's output, FIPS202:28.
 
-**The published vectors apply unmodified when each use keeps the published
+**The published vectors apply unmodified, since each use keeps the published
 suffix.** SHAKE256's suffix `1111` gives KATSHAKE256's 2,048 answers, and §7
-names which entries a gate reads. Whether the commitment keeps it is `K23`'s
-(the design's question 6). With a separator of this tree's own in its place,
-the core above holds except the suffix, the commitment's bytes leave the
-published vectors, and the vectors pin the module run under the published
-suffix alone. A form that computes the same output another way is conforming,
+names which entries a gate reads. The commitment is exactly SHAKE256, suffix
+included, with its use label inside the message, so those answers check the
+bytes it ships (`records/author-calls.md:673`). ⚑ 2026-10-03, CP-18: this said
+the suffix was `K23`'s to keep or replace, and that a separator of this tree's
+own would take the commitment off the vectors. A form that computes the same output another way is conforming,
 FIPS202:31's equivalent-steps sentence, and owes the list above. The formulas
 stay as published, and a change of arrangement owes its own evidence
 (`records/author-calls.md:621`).
@@ -360,7 +360,7 @@ instruments and invents no check.
 | incremental squeeze is a prefix of the longer squeeze | law: the first `d` bytes of a 512-byte answer equal the `d`-byte answer for every `d` read | §3's second row; FIPS202:28 and FIPS202:33 |
 | padding is between 2 bits and a block plus one, and the padded length a multiple of the rate | law on every message length modulo 136 bytes | §2 rows 1 and 2 |
 | padding is injective | law on message pairs differing in length by one byte across the block boundary | §2 row 1 |
-| the commitment is SHAKE256 read to 64 bytes | pin, below, while the commitment keeps the published suffix (§6) | the whole object at `c = 512` |
+| the commitment is SHAKE256 read to 64 bytes | pin, below; the commitment keeps the published suffix (`records/author-calls.md:673`). ⚑ 2026-10-03, CP-18: was "while the commitment keeps the published suffix (§6)", a condition `:673` settled | the whole object at `c = 512` |
 | a refused capacity or length does not construct | a negative compile row | §5 |
 
 **Which entries a gate reads.** `KATSHAKE256` holds 2,048 entries, message
@@ -428,7 +428,7 @@ its encoding is `K23`'s.
 | `K50`, the commitment (`:848`) | Keccak[512] read to 64 bytes, the strength of FIPS202:32 at d = 512, §6's vectors | the type, the record, the witnesses |
 | `K5`, the mark, and `K22`, the regime split (`:206`, `:223`) | the unkeyed sponge, the output-length floor, the prefix relation above | the name's length and its type |
 | `K35`, key derivation (`:236`) | the sponge keyed by its input, §2 rows 18 to 20 and 47, FIPS202:34 | the hierarchy and its inputs |
-| `K23`, the domain separator, and `K28`, the `alg` field (`:224`, `:229`) | the published suffixes, SPONGEFUNCS:584's namespace form, the instance table of §2 | the encoding, whether the published suffix stays, the closed sum |
+| `K23`, the domain separator, and `K28`, the `alg` field (`:224`, `:229`) | the published suffixes, SPONGEFUNCS:584's namespace form, the instance table of §2 | the encoding and the closed sum; the published suffix stays (`records/author-calls.md:673`). ⚑ 2026-10-03, CP-18: this listed whether the published suffix stays among `K23`'s designs |
 | `K6`, the tree mode (`:207`) | the Sakura compatibility of FIPS202:30 "The italicized suffix (i.e., 11) provides compatibility for RawSHAKE128 and RawSHAKE256 with the Sakura coding scheme [6]." and `RFC9861:369`, passed on in §9 | the tree mode |
 
 ## 9. Limits
