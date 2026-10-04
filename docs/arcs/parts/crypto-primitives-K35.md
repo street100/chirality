@@ -29,7 +29,7 @@ updated: 2026-10-04
   principal or permission type" (`:142` onward), for what an edge may name.
 - **Goal:** [[goals/own-web]], condition 4 (`docs/goals/own-web.md:46`).
 - **The boundary.** `K18` (`E215`) owns the root's draw and which draw a derivation replaces; its
-  design states no min-entropy, so the 256-bit floor is this row's (question 8). `K23` (`E207`) owns the label's byte encoding and the
+  design fixes a root at 32 B and states the kernel conditions for its 256 bits (`docs/arcs/parts/crypto-primitives-K18.md:294`; ⚑ **2026-10-04, against FD-98:** this said that design states no min-entropy), and the 256-bit floor is this row's (question 8). `K23` (`E207`) owns the label's byte encoding and the
   framing of several context fields (`docs/arcs/parts/crypto-primitives-K23.md:170-175`).
   `K36` (`E214`) owns the index's carrier. This row owns the property, the
   edges, which fields an edge's context holds (`K23`'s question 9,
@@ -196,7 +196,7 @@ key, and the sponge absorbs a secret of sufficient min-entropy as it is
 
 ### The law
 
-For a root `r` of at least 256 bits of min-entropy, a node at path `p` holds
+For a root `r` of at least 256 bits of min-entropy, under C1's conditions, a node at path `p` holds
 `k(p)`, and `k(p · (u, x)) = SHAKE256(enc(u) || k(p) || x)` read to `L(u)`
 bits, with `u` a `DeriveUse` label and `x` the framed context. Then an attacker
 holding any set of nodes learns nothing about a node outside the union of the
@@ -204,7 +204,7 @@ held nodes' subtrees beyond a bound of the form
 `Σ (internal nodes) × (q2^−256 + N²2^−513)`, under five conditions:
 
 1. **C1, the root.** `r` has sufficient min-entropy (RFC9861:1022-1025); its
-   draw is `K18`'s.
+   draw is `K18`'s. ⚑ **AMENDED 2026-10-04 against FD-98 (`records/findings.md:3680`), as `E215`'s law 4 applies it (`docs/arcs/parts/crypto-primitives-K18.md:294`).** This condition and the law (`:199`) took the root at 256 bits of min-entropy and named no conditions. A seeded 32 B draw carries 256 bits under the canonical profile's kernel conditions, which `E215`'s law 4 states and the target declares to `K13`, on BSI's measurement (KEBSIRNG:4134, :4138-4141, :4385-4396). A profile that relaxes them takes the 256 bits on trust in the CPU, the bootloader or a hardware RNG (KERANDOMC:813-814, KEHWRNGC:46), each credit meant as a bit of min-entropy (KELINMIN:31). LIM-26 (`records/lenses/limits.md:355`) holds what neither profile refuses: another process's early read of the kernel generator lowers the root to 136 bits (KEBSIRNG:3205, :3210), the root's term in the bound reads `q2^−136`, and every node lies below it. RFC9861:1022-1025 still carries the absorption: the sponge takes the root as it is, at whatever min-entropy it has.
 2. **C2, one call per edge.** Each edge is one call of `E206`'s `derive` at 24
    rounds and capacity 512, so the flat sponge claim covers it
    (KECCAKREF:256-261).
@@ -269,7 +269,7 @@ or an epoch. No edge's context holds a peer's or a holder's identity.
 | 5 | The new labels | RESOLVED in rule, written by `E207` | `d-stage s` and `d-epoch`, by `K23`'s extension rule (`docs/arcs/parts/crypto-primitives-K23.md:211-213`, `:220`). Each stays at 5 B or less: one `T` byte in `0x40` to `0x7F`, three bytes of `left_encode(256)`, and for `d-stage s` one `F` byte, so the stage set holds at most 256 values; the code stays prefix-free (`docs/arcs/parts/crypto-primitives-K23.md:164-166`) and the context keeps its 98 B (`:173-174`). `d-epoch` lands only if `K30`'s R2 (`records/author-calls.md:682`, open) is ruled |
 | 6 | The stage field's closed set | owed, unrostered | the boot chain's stages; no row of this arc holds them |
 | 7 | The epoch edge | DEFERRED(`K30`) | `K30`'s question 2, NEEDS-AUTHOR at `docs/arcs/parts/crypto-primitives-K30.md:275`. This row places the edge under either answer and leans on neither |
-| 8 | The root's min-entropy and draw | the draw DEFERRED(`E215`, `docs/arcs/crypto-primitives-arc.md:219`); the floor stated here | the law's 256 bits is this row's statement. `E215`'s design (`docs/arcs/parts/crypto-primitives-K18.md`) states no min-entropy and no root length, measured by grep on 2026-10-04, so a draw meeting the floor is owed by a revisit of `E215` |
+| 8 | The root's min-entropy and draw | the draw DEFERRED(`E215`, `docs/arcs/crypto-primitives-arc.md:219`); the floor stated here | the law's 256 bits is this row's statement. `E215`'s design (`docs/arcs/parts/crypto-primitives-K18.md`) states no min-entropy and no root length, measured by grep on 2026-10-04, so a draw meeting the floor is owed by a revisit of `E215`. ⚑ **AMENDED 2026-10-04 against FD-98.** That revisit is CP-27 and CP-30: `E215`'s law 4 (`docs/arcs/parts/crypto-primitives-K18.md:294`) fixes the root at 32 B and states the kernel conditions under which it meets the floor, and the target declares them to `K13`. C1 cites them, and LIM-26 bounds the root at 136 bits under another process's early read |
 | 9 | Where a root opens, and as which record | DEFERRED(`key-custody/KC17`) | `E214`'s question 8 already puts it there (`docs/arcs/parts/crypto-primitives-K36.md:242`); this row adds that it opens as a `Node` |
 | 10 | Serial edges, for forward security | question for the author, open at `records/author-calls.md:684` | Shape C. Forward security is a property no row asks for, and the tree derives stage keys in parallel (`.planning/RUNG2-MICROVM-MAP.md:263`). Adding it later is a fresh root per step and changes neither the law nor `KeyIx`, so this row ships complete without it |
 | 11 | Requirement 7's per-layer cost | finding, for a revisit | `docs/arcs/crypto-primitives-arc.md:161` prices deriving the key below "at the keyed round count", against 24 rounds for key derivation at `records/author-calls.md:639` and `docs/translations/keccak-sponge.md:131`. A derivation at 12 rounds breaks C2 |
