@@ -64,6 +64,20 @@ Dispatched 2026-10-04 as `deleg_5cacba40`, three agents, none on the suite.
 | `enforcement/N10`'s design against `:546` and `:698` | `revisit` | `docs/arcs/parts/enforcement-N10.md`, one `EN` row | the verdict, and what the SPEC must change |
 | crypto's gate judgments against the floor | read-only inventory | `.scratch/E208-crypto-gate-inventory.md` | one row per judgment, covered or GAP |
 
+**What wave 0 returned, for wave 2.** FD-100: every pinned runner holds the
+deadline in the parent, kills the process group, keeps exited apart from
+signaled, and drains both pipes at once; on Linux that is `poll` with a timeout
+over stdout, stderr and a `pidfd_open` descriptor, reaped by `waitid(P_PIDFD)`,
+killed by `kill(-pgid)`. Measured against the tree: `nb-cmd-child` redirects fd 1
+only (`lib/lowering/tal/sys.chiral:1224`), `nb-sys-wait4` passes options 0
+(`:437`), and `nb-sys-poll` exists (`:302`) and `nb-run-cmd` never calls it. So
+the deadline and stderr gap lands in `nb-run-cmd`, inside the compiler closure.
+EN-54 adds two SPEC obligations: `bin/chirality:56` honours `CHIRALITY_COMPILE`,
+so `judge_build` calls `bin/chirality-bin` directly; and a judge declares no
+extern, so the floor uses `open-rw` and `fd-close` (`lib/ports/fd.port:22`, a
+linear `Fd`), whether a read-write open suits a judge's inputs unmeasured. Owed
+research: pins for `go test`'s generated main and dune's test stanza (EN-54).
+
 **Verify on return:** open every pin and the row's quotes
 (`tools/xlat/xlat.sh unpinned` exit 0); read the revisit's amendments at their
 lines; spot-check the inventory's citations, every GAP row in full. Commit the
@@ -195,7 +209,7 @@ reconcile leaves it standing:
 
 | wave | state |
 |---|---|
-| 0 | running, `deleg_5cacba40` |
+| 0 | two of three landed and verified: FD-100 (`19875de`, 21 pins, `xlat unpinned` exit 0) and the `N10` revisit, AMEND, EN-54 (swept into `9700944` by the outside committer). The inventory failed on a provider stall at 2h28m with no file written, and goes out again |
 | 1, 1b | waiting on wave 0 |
 | 2 | waiting on wave 1 |
 | 3 | waiting on wave 2's PASS |
