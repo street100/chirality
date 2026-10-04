@@ -1,0 +1,444 @@
+Technical Note R. Stockton Gaines*
+Editor
+Operating Systems
+Timestamps in Key
+Distribution Protocols
+Dorothy E. Denning and Giovanni Maria Sacco
+Purdue University
+The distribution of keys in a computer network using
+single key or public key encryption is discussed. We
+consider the possibility that communication keys may be
+compromised, and show that key distribution protocols
+with timestamps prevent replays of compromised keys.
+The timestamps have the additional benefit of replacing
+a two-step handshake.
+Key Words and Phrases: encryption, encryption keys,
+key distribution, communications, security, timestamps.
+CR Categories: 3.81, 4.39
+I. Introduction
+Secure communication between two users on a com-
+puter network is possible using either single key (con-
+ventional) encryption or public key encryption. In both
+systems, key distribution protocols are needed so the
+users can acquire keys to establish a secure channel. In
+single key systems, the users must acquire a shared
+communication key; in public-key systems [2], the users
+must acquire each others' public keys.
+Needham and Schroeder propose key distribution
+protocols for both single key and public key systems
+based on a centralized key distribution facility called an
+Authentication Server (AS) [6]. Their protocol for a
+single key system assumes that the AS is responsible for
+generating and distributing all communication keys, and
+that each user has registered a private (secret) key with
+the AS. The AS uses the private keys to protect ( b y
+encryption) the communication keys transmitted to the
+users. If communication keys and private keys are never
+compromised (as Needham and Schroeder assume), the
+Permission to copy without fee all or part of this material is
+granted provided that the copies are not made or distributed for direct
+commercial advantage, the ACM copyright notice and the title of the
+publication and its date appear, and notice is given that copying is by
+permission of the Association for Computing Machinery. To copy
+otherwise, or to republish, requires a fee and/or specificpermission.
+* Former editor of Operating Systemsdepartment, of which Anita
+K. Jones is the current editor.
+This research was supported in part by NSF Grant MCS77-04835.
+Authors' present address: Computer SciencesDept., Purdue Univ.,
+W. Lafayette, IN 47907.
+© 1981ACM 0001-0782/81/0800-0533 $00.75
+533
+protocol is secure (i.e., can be used to establish a secure
+channel).
+We will show that the protocol is not secure when
+communication keys are compromised, and propose a
+solution Using timestamps. Although the likelihood of
+such a compromise may be small, the timestamps are
+useful for another reason: they can replace a two-step
+handshake designed to prevent replays of (noncomprom-
+ised) keys.
+We also show that timestamps can replace the hand-
+shake in the Needham and Schroeder protocol for public
+key systems. Here the AS is responsible for distributing
+users' public keys; it does not require access to their
+private keys. Because there are no secret communication
+keys, their compromise is not an issue. However, time-
+stamps are valuable in public key systems to ensure the
+integrity of keys.
+Public key systems also provide an alternate method
+of exchanging communication keys for single-key data
+encryption. As before, timestamps protect against replays
+of previously compromised communication keys.
+No protocol is secure if users' private keys are com-
+promised. We conclude with a brief discussion of the
+threats to private keys in both types of systems.
+II. Single Key Systems
+A. Distribution of Communication Keys
+Needham and Schroeder assume that each user A
+has a private (secret) key KA which is known only to A
+and AS. If two users wish secure communication, one of
+them obtains a secret communication key CK from AS
+and gives a copy to the other. If a new key is obtained
+for each conversation, a user need not keep a list of
+secret communication keys for all his correspondents.
+The key distribution protocol is as follows. Let (x} r
+denote the message x enciphered under key K. For a
+user A to acquire a key CK to share with another user B,
+these steps are taken:
+A ~ AS: A, B, IA (1)
+AS ~ A : {Ia, B, CK, Y} KA (2)
+where Ia is an identifier chosen by A and used only once,
+and Y = {CK, A} KR. Because Ia is returned by AS,
+enciphered under A's secret key, A can be sure that the
+response (2) is not a replay of a previous response. A
+then sends to B the message Y, which contains a copy of
+CK enciphered under B's private key:
+A ~ B: Y. (3)
+B. The Handshake
+After step (3), A can be sure that the key CK is safe
+to use. However, B cannot be sure that the enciphered
+message Y and subsequent messages supposedly sent
+from A are not replays of previous messages. To protect
+against replays, a handshake between B and A follows:
+Communications August.
+of Volume 24
+the ACM Number 8
+[page 1]
+B --* A: {IB} cr (4)
+.4 .-, B: ( f ( I B ) ) c r (5)
+where In is an identifier chosen by B. A signals his
+intention to use CK by returning an agreed f u n c t i o n f of
+IB; f could be something simple like f ( I ) = I - 1. The
+complete sequence of steps 0)-(5) establishes a secure
+channel between A and B as long as previous commu-
+nication keys and private keys have not been compro-
+mised.
+C. Compromises of Communication Keys
+If the encryption algorithms are strong and keys
+random, it is unlikely that communication keys will be
+compromised by cryptanalysis. We are more concerned
+with the communication key's direct exposure due to
+negligence or a design flaw in the system, i.e., an intruder
+may be able to break into the AS or into A's or B's
+computer and steal a key.
+Let us suppose that a third party C has intercepted
+and recorded all the messages between A and B in steps
+(3)-(5), and that C has obtained a copy of the commu-
+nication key CK. C can then later trick B into using the
+CK as follows: First C replays the message Y to B:
+C - * B: (CK, A} KB.
+Thinking that A has initiated a new conversation, B
+requests a handshake from A :
+B-.-* A: {I'n) oK.
+C intercepts the message, deciphers it, and impersonates
+A's response:
+A .-~ B: (f(I'n)} cK.
+Thereafter, C can send bogus messages to B that appear
+to be from A, intercepting and deciphering B's replies.
+Note, however, that A can still communicate safely with
+B by initiating a new conversation (assuming A's at-
+tempts are not blocked by C), and that B can commu-
+nicate safely with other users.
+Of course, C cannot impersonate A's response to B
+in the handshake without knowing the handshake func-
+tion f. But the problem of securing secret handshake
+functions is as difficult as the problem of securing com-
+munication keys. Users must either privately exchange
+and remember permanent handshake functions, or they
+must obtain them from the AS. If the former approach
+is taken, then users may as well exchange directly their
+communication keys and dispense with the handshake
+functions. If the latter approach is taken, the problem of
+distributing handshake functions is identical to the prob-
+lem of distributing keys.
+D. Timestamps
+If private keys are secure, we can solve the above
+problem and eliminate the handshake by adding a time-
+stamp T to steps (2) and (3). The new protocol is thus:
+534
+A ~ AS: A, B (1)
+AS ~ A : { B, CK, T, Y) K~ (2)
+A ~ B: Y (3)
+where Y = {,4, CK, T)r~.
+A and B can verify that their messages are not replays
+by checking that
+IClock - TI < Atl + At2
+where Clock gives the local time, Atl is an interval
+representing the normal discrepancy between the server's
+clock and the local clock, and A t2 is an interval repre-
+senting the expected network delay time. If each node
+sets its clock manually by reference to a standard source,
+a value of about one or two minutes for A tl would
+suffice. As long as A t I + A t2 is less than the interval
+since the last use of the protocol, this method will protect
+against replays. Since the timestamp T is enciphered
+under the private keys KA and KB, impersonation of the
+AS is impossible.
+Needham and Schroeder suggested caching old com-
+munication keys to reduce the number of steps required
+to initiate a conversation. Caching is not recommended
+here, because the timestamps would become obsolete.
+Needham and Schroeder suggested timestamps as a
+way to validate the time integrity of one way communi-
+cations such as computer mail. They rejected timestamps
+in their key distribution protocol because there might
+not be a network-wide reliable source of time. As we
+have argued, timestamps can be used reliably even if the
+settings of local clocks are not completely reliable. How-
+ever, this approach may not be suitable for all types of
+connections--e.g., connections to terminals without local
+day-date clocks.
+III. Public Key Systems
+A. Distribution of Public Keys
+Timestamps can also be added to Needham's and
+Schroeder's protocols for public key systems. Here the
+AS stores and distributes users' public keys; it does not
+necessarily have access to their private (secret) keys. As
+in single key systems, the handshake is no longer needed.
+Furthermore, if the AS distributes public keys inside
+"certificates" [3], the entire protocol can be reduced to
+three steps (from the original seven). Letting PA and SA
+denote A's public key and secret (signature) key, respec-
+tively, the complete protocol is
+A ~ A S : A , B (I)
+AS --* A : CA, CB (2)
+A -..* B: CA, CB (3)
+where
+CA = (A, Pa, T) SAs and CB = ( B, PB, T} Sas
+are certificates containing, respectively, A's and B's pub-
+Communications August
+of Volume 24
+the ACM Number 8
+[page 2]
+lic keys. The certificates are signed by the AS using its
+secret key SAs to prevent forgery. Both A and B are
+given copies of their own certificates, so they can validate
+their own public keys.
+Because public keys are readily available to all users,
+their exposure is not an issue. However, their integrity is
+essential, so they still require a high level of protection.
+The use of timestamps as well as signed certificates helps
+protect against replays of old keys or substitution
+bogus keys. Popek and Kline included both in
+public key distribution protocols [7].
+B. Distribution of Communication Keys
+Public key distribution protocols can also be used to
+distribute communication keys for single-key data en-
+cryption [2, 5]. The above protocol becomes
+A ---* AS: A, B
+AS ~ A: CA, CB
+A ~ B: CA, CB, {{CK, T} sA} PA
+The key CK is then used for encrypting messages trans-
+mitted between A and B. Because the CK is chosen and
+encrypted by A, there is no risk of its exposure by the
+AS; however, it is still vulnerable to compromise in A's
+or B's computer. Here again, timestamps protect against
+replays of compromised keys.
+IV. Compromises of Private Keys
+The exposure of users' private keys poses a much
+more serious threat which is not eliminated by the time-
+stamp protocols. In a single key system, private keys are
+used by the AS to encipher all communication
+transmitted to the user. (Private keys may be used for
+other purposes as well, but this is not pertinent to the
+present discussion.) If an intruder compromises a user's
+private key, he can decipher any communication
+sent to the user; he can also impersonate the AS and
+trick the user into accepting and using a false commu-
+nication key. All information transmitted to or from the
+user is thus vulnerable to attack. Indeed, the intruder can
+even impersonate the user.
+There are several methods by which a user's private
+key may be compromised:
+(a) An intruder may record messages enciphered with
+the key and compromise it by cryptanalysis.
+(b) The AS may be untrustworthy and leak the key.
+(c) An intruder may exploit a design flaw in the system
+and steal the key.
+As with communication keys, the first method is unlikely
+to succeed if the encryption algorithm is strong and keys
+are random--especially if the private keys are used only
+to encipher random communication keys. The second
+method is also unlikely to succeed if the AS is verified
+for correctness and security. We are primarily concerned
+535
+about the third method of attack. An intruder, for ex-
+ample, might be able to break into the AS, or discover
+the user's password and log directly onto his computer.
+In this sense, private keys are more vulnerable than
+communication keys, because the AS must keep a list of
+all private keys, and they have a longer lifetime than
+communication keys. Although the keys can be en-
+crypted under a master key at the AS and stored in
+of special hardware (e.g., see [4]), they are never absolutely
+their safe. Because of these vulnerabilities, a mechanism is
+needed to generate and distribute new private keys.
+Exposure of private keys in public key systems poses
+an equally serious threat. There are two possibilities:
+exposure of user's private keys, and exposure of the
+private key used by the AS to sign certificates.
+If a user's private key is exposed, all messages sent to
+him enciphered under his corresponding public key may
+(1)
+be compromised, and his signature may be forged on
+(2) other messages. Moreover, he may be able to disavow
+his signature on a previously signed message, claiming
+(3)
+that his private key was lost or stolen before the message
+was signed [8]. (Merkle solves the problems with digital
+signatures by having a timekeeper affLXa timestamp and
+its own signature to a signed message [5].) If compromises
+are reported to the AS and public keys are obtained
+from the AS immediately prior to use, timestamps are
+useful for validating the time integrity of keys.
+Because the AS does not have access to users' private
+keys, these keys cannot be leaked or stolen from the AS,
+eliminating one of the threats of single key systems.
+Moreover, users' private keys need not be stored in the
+system at all; they could be recorded in ROM or mag-
+netic stripe cards, and inserted into a special reader
+attached to the users terminal, greatly reducing the threat
+keys of any type of attack on the system[l]. The only remain-
+ing threats are cryptanalysis and intentional leaks on the
+part of the user.
+There is still the problem of protecting the AS's
+key
+private signature key, which may be leaked or stolen
+from the AS. Again, this key need not be stored inside
+an accessible location of the system. Merkle has sug-
+gested a method for producing certificates that does not
+require a digital signature from the AS[5].
+V. Conclusions
+We have shown that key distribution protocols with
+timestamps prevent replays of previously compromised
+communication keys. Even if the likelihood of compro-
+mise is small, the timestamps have the benefit of replac-
+ing a two=step handshake. We recommended their inclu-
+sion in all key distribution protocols.
+Acknowledgments. We wish to thank P. Denning,
+A. Jones, S. Kent, C. Kline, G. Popek, and the referees
+for many helpful suggestions, and J. Gray, R. Needham,
+and M. Schroeder for helpful discussions.
+Communications August
+of Volume24
+the ACM Number 8
+[page 3]
+5.
+Received 11/79; revised 1/81; accepted 3/81
+Syrup. on Security and Privacy,
+References
+(April 1980) 122-133.
+i. Denning, D. E. Secure personal computing in an insecure
+6.
+network. Comm. A C M 22, 8 (Aug. 1979) 476-482.
+authentication in large networks of computers.
+2. Diffie, W., and Hellman, M., New directions in cryptography.
+(Dec. 1978)
+IEEE Trans. on Info. Theory IT-22, 6 (Nov. 1976) 644--654.
+7.
+3. Konfelder, L. M., A method for certification. Lab. for Computer
+networks.
+Science, MIT, Cambridge, Mass. (May 1978).
+8.
+4. Matyas, S. M., and Meyer, C. H. Generation, distribution, and
+installation of cryptographic keys. I B M Syst. J. 17, 2 (1978) 126-137. 1978) 12-14.
+t e c h n i c a l .
+c o r r e s p o n a e n c e
+s y n c h r o n i z a t i o n o f the
+File Updating-Still Once More
+files i n v o l v e d b u t c o n s i d e r e d
+p r o b l e m f r o m different
+[] I r e a d w i t h great interest B a r r y
+D w y e r ' s article on h o w to u p d a t e a
+PROCEDURE DIVISION.
+m a s t e r file in the J a n u a r y issue o f
+UPDATE-SEQUENTIAL-FILES.
+C o m m u n i c a t i o n s [1]. M y interest was
+OPEN INPUT OLD-FILE, TRANSACTION-FILE,
+b a s e d on some w o r k I h a v e d o n e in
+OUTPUT MASTER-FILE.
+the past. A l t h o u g h I h a v e not b e e n
+PERFORM READ-OLD-RECORD.
+a b l e to see all the r e f e r e n c e d litera-
+PERFORM READ-A-TRANSACTION.
+ture ( I do not h a v e a v a i l a b l e M c -
+PERFORM CLEAR-MASTER-RECORD.
+C r a c k e n ' s [2] or J a c k s o n ' s [3] work),
+PERFORM CHOOSE-NEXT-FILE-KEY
+D i j k s t r a ' s [4] e x a m p l e stresses that PERFORM PROCESS-ONE-FILE-KEY
+UNTIL CURRENT-KEY=SENTINEL.
+the k e y to a n e a t solution is the
+CLOSE OLD-FILE, TRANSACTION-FILE, MASTER-FILE.
+b u i l d u p o f " t h e m e r g e d s e q u e n c e " o f
+STOP RUN.
+all the different records with the
+s a m e key. T h e processing o f the se-
+PROCESS-ONE-FILE-KEY.
+IF OLD-KEY=CURRENT-KEY
+quence, once a l r e a d y built, d e p e n d s
+on the specific case: types o f records,
+their origin a n d m e a n i n g , a n d the
+ELSE IF TRANSACTION-KEY=CURRENT-KEY
+a n s w e r to special cases a n d se-
+quences. Y o u can t h i n k o f a r e c o r d
+ELSE IF MASTER-KEY=CURRENT-KEY
+in the old file as e q u i v a l e n t to an
+a d d i t i o n r e c o r d in the t r a n s a c t i o n s
+file.
+PERFORM CHOOSE-NEXT-FILE-KEY
+So, a p a r t f r o m the r e q u i r e d prec-
+INITIAL-STATUS.
+e d e n c e for those records, the total
+MOVE OLD TO MASTER
+" m e r g e d s e q u e n c e " is the basis for
+MOVE CURRENT-KEY TO MASTER-KEY.
+the answer: h o w to b u i l d it a n d h o w
+to process it.
+CLEAR-MASTER-RECORD
+T h e w o r k I referred to initially, MOVE ZEROS TO MASTER
+MOVE SENTINEL TO MASTER-KEY.
+" N o t a s sobre la p r o g r a m a c i 6 n es-
+t r u c t u r a d a y la t a r r a cotidiana: A c -
+READ-OLD-RECORD.
+t u a l i z a c i 6 n de a r c h i v o s " [5], (which
+READ OLD-FILE
+I a s s u m e a l m o s t n o b o d y has r e a d AT END MOVE SENTINEL TO TRANSACTION-KEY.
+a b r o a d ) , h a d a d i d a c t i c o b j e c t i v e - -
+READ-A-TRANSACTION.
+to i n t r o d u c e S t r u c t u r e d P r o g r a m -
+READ TRANSACTION-FILE
+m i n g in e v e r y d a y activities. In it, I AT END MOVE SENTINEL TO TRANSACTION-KEY.
+s h o w e d h o w a p r o b l e m w h i c h was
+CHOOSE-NEXT-FILE-KEY.
+faced e v e r y d a y a n d w h i c h u s u a l l y
+IF TRANSACTION-KEY<OLD-KEY
+led to intricate answers c o u l d be seen
+RENT-KEY
+in fresh n e w w a y s a n d be n e a t l y ELSE MOVE OLD-KEY TO CURRENT-KEY.
+IF MASTER-KEY<CURRENT-KEY MOVE MASTER-KEY TO CURRENT-KEY
+solved. I also gave i m p o r t a n c e to the
+536 Communications
+of
+the ACM
+Merkle, R. C. Protocols for public key cryptosystems. Proc. 1980
+IEEE Catalog No. 80 CH 1522-2
+Needham, R. M., and Schroeder, M. Using encryption for
+Comm. A CM 21, 12
+993-999.
+Popek, G. J., and Kline, C. S. Encryption and secure computer
+Comput. Surv. 11, 4 (Dec. 1979) 331-356.
+Saltzer, J. On digital signatures Oper. Syst. Rev. 12, 2 (April
+(sequential) the old file, the t r a n s a c t i o n s file, o r
+the even the u p d a t e d file. A n y o f t h e m
+viewpoints: c o u l d be privileged.
+PERFORM INITIAL-STATUS
+PERFORM READ-OLD-RECORD
+PERFORM APPLY-TRANSACTION-TO-MASTER
+PERFORM READ-A-TRANSACTION
+WRITE MASTER
+PERFORM CLEAR-MASTER-RECORD.
+MOVE TRANSACTION-KEY TO CUR-
+August 1981
+Volume 24
+Number 8
+[page 4]
