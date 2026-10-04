@@ -49,7 +49,7 @@ habit is carried by the loop:
 | when nothing outside matches | the agent | says so with the queries it ran. An empty search is a finding, and an unstated one reads as a search never made |
 | implement | the agent | a syscall, a format or a published algorithm the code relies on is checked against its pinned specification, cited beside the code's claim |
 
-Reach is measured, never assumed: on 2026-10-04 `web_search` answered and
+Reach is a measurement. On 2026-10-04 `web_search` answered and
 `curl` from the sandbox read `https://www.rfc-editor.org/rfc/rfc8439.txt` at
 HTTP 200. `research/SKILL.md` Step 2 carries the check.
 
