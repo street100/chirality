@@ -3,7 +3,7 @@ element: E219
 slug: user-naming-refusal-no-crypto
 title: "**The user-naming refusal: no crypto module names a type from above custody, and a census over each resolved blob refuses one that does**"
 design: arcs/parts/crypto-primitives-K17.md
-status: draft
+status: audited
 updated: 2026-10-04
 ---
 
