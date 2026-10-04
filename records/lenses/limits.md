@@ -365,3 +365,17 @@ One row per entry. The schema, the states and the two axes are in `README.md`.
 - checked:  2026-10-04
 - owner:    none. The target declaration (`crypto-primitives/K13`) could state that no early reader runs on the canonical target; whether that is a declaration or a refusal is open.
 - from:     none
+
+### LIM-27 the syntactic call graph misses a call made through a function parameter
+
+- state:    accepted
+- author:   unreviewed
+- note:     none
+- level:    arc
+- about:    lib/module/sig-derive.chiral:100 `scan-calls`, lib/typing/row-infer.chiral:111, :135
+- claim:    K33's census (`docs/arcs/parts/crypto-primitives-K33.md`, `186b18d`) checks that no def in a frequent position reaches a module declared rarer, by the closure of `scan-calls` over the resolved blob.
+- measured: **2026-10-04, K33 probe P6.** The full parse, scan and closure pipeline runs natively and finds a reach through a helper (P1), and it misses a call made through a function parameter. The design closes the gap with an escape rule: a closure that applies a parameter also reaches every def the blob names as a value. That over-approximates, so a false refusal is the cost.
+- evidence: `docs/arcs/parts/crypto-primitives-K33.md` §2 probes P1, P5, P6; `lib/module/sig-derive.chiral:100`; `lib/typing/row-infer.chiral:111`, `:135`.
+- checked:  2026-10-04
+- owner:    none
+- from:     none
