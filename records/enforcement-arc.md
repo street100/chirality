@@ -509,3 +509,12 @@ narrowed rather than cleared.
 - evidence: docs/definitions/bug-classes.md:452-478 (the section), :523 (the count); records/findings.md FD-78; docs/definitions/secure-datum-model.md:78-80, :91-92, :103-109, :114-116. Owed and left: roster rows for a format-string fixture (`checker-core`), a sub-object bound beside `memory-discipline/M8`, and the speculation emit rule, a barrier or an index mask chosen per profile (`lowering-and-emit`); `bug-classes.md:52` and `:87` still read `E75` as held by no arc, which `enforcement/N28` now holds; `:74` cites `x64/mach.chiral:459`, now a comment, the trap at `:461`.
 - checked:  2026-10-03
 - element:  none. No arc, roster or code changed.
+
+### EN-46 the list carries a crypto half on every row and the coverage map's axes, 76 classes to 101
+
+- state:    FIXED
+- claim:    [[bug-classes]] held 76 classes with the type half of each (cells J to M) and no record of the cryptographic half the author's two-axis rule asks for (`.planning/DISPATCH-QUEUE.md`, RE1's ⚑), and it held none of the 24 axes FD-81 found unplotted against CWE-1000 and STRIDE.
+- measured: **AMEND.** Trigger: a finding, [[records/findings]] FD-81 (`4b4f5c3`), with the author's rulings of 2026-10-03 on queue row CI16: the crypto column added now, the axes in the same run, and maintainability kept out as methodology with two classes in its place, error feedback that fails its reader and the failures a git-replacing tool must refuse. Every class row gained a crypto cell (primitive, level, state, encryption-map site): of 101, 33 read owed and 68 none needed, none designed or built. Twenty-five rows entered in `## Classes found 2026-10-03, by the coverage map`; one holds by construction (regex step cost, an Antimirov matcher), three are partial, twenty-one read none. Stale text fixed: `:52` and `:87` name `enforcement/N28`, `:74` cites `x64/mach.chiral:461`, and five owner cells that read unrostered now name the enforcement rows holding them (`:86` `N31`, `:411` `N32`, `:415` `N33`, `:420` `N35`, `:425` `N34`). Residue for the crypto lane: classes with crypto owed and no map site (`:87`, `:402`'s memory half, `:449`, `:468`, `:469`, the git-replacement row; partly `:416` and the randomness half of the weak-algorithm row), and map sites serving no class (M5, W3, W7).
+- evidence: docs/definitions/bug-classes.md:12 (scope), :24 (the crypto legend), :479-518 (the section), :569 (the count); records/findings.md FD-81; docs/arcs/enforcement-arc.md:582, :585-589.
+- checked:  2026-10-03
+- element:  none. No arc, roster or code changed.
