@@ -1,0 +1,1260 @@
+                        Static Prediction of Heap Space Usage for
+                             First-Order Functional Programs
+                                                                        (Extended Version)
+
+
+
+                                Martin Hofmann                                                         Steffen Jost
+
+                                                       LMU München, Institut für Informatik
+                                                 Oettingenstraße
+                                                 ˘               ¯67, 80538 München, Germany
+                                                   mhofmann, jost @informatik.uni-muenchen.de
+
+ABSTRACT                                                                             1.   INTRODUCTION
+We show how to efficiently obtain linear a priori bounds on                          This paper addresses the following problem. Given a func-
+the heap space consumption of first-order functional pro-                            tional program containing a function f of type, say, L(B) →
+grams.                                                                               L(B), i.e., turning lists of booleans into lists of booleans find
+   The analysis takes space reuse by explicit deallocation into                      a function υ such that the the computation f (w) requires
+account and also furnishes an upper bound on the heap us-                            no more than υ(w) additional heap cells.
+age in the presence of garbage collection. It covers a wide                             In this generality, the problem admits the following trivial
+variety of examples including, for instance, the familiar sort-                      solution: We can instrument the code for f by a counter
+ing algorithms for lists, including quicksort.                                       that is augmented each time we require allocation of a heap
+   The analysis relies on a type system with resource anno-                          cell. The function υ is then the function computed by this
+tations. Linear programming (LP) is used to automatically                            instrumented code followed by a projection that discards the
+infer derivations in this enriched type system.                                      output and only keeps the value of the counter.
+   We also show that integral solutions to the linear pro-                              Even if we require that υ depend only on the length of the
+grams derived correspond to programs that can be evaluated                           input w and not w itself, we could for a given input length l
+without any operating system support for memory manage-                              run the instrumented code on all boolean lists of length l and
+ment. The particular integer linear programs arising in this                         take the maximum. We still have a computable function
+way are shown to be feasibly solvable under mild assump-                             that bounds the heap space required by the computation
+tions.                                                                               of f .
+                                                                                        This trivial solution suffers from two flaws. First, eval-
+Categories and Subject Descriptors                                                   uating υ requires as many resources as evaluating f itself.
+                                                                                     Moreover, even though the code for υ constitutes a math-
+F.3.2 [Logics and Meanings of Programs]: Seman-                                      ematical description of the bounding function υ, it is in a
+tics of Programming Languages—Program analysis; D.1.1                                form that allows one to say very little about its global be-
+[Programming Techniques]: Applicative (functional)                                   haviour. Both flaws are unacceptable in a scenario where
+programming; D.3.3 [Programming Languages]: Lan-                                     independently verifiable certificates on resource usage of mo-
+guage Constructs and Features—Dynamic storage manage-                                bile code are desired [14, 1].
+ment                                                                                    What one would rather expect in this situation is a state-
+                                                                                     ment of the form: running f on an input of length n will
+General Terms                                                                        require no more than b(n) heap cells where b(n) is an expres-
+                                                                                     sion like 3n+7 or 2.5n3 +4n2 or 21.5n . It is only from such an
+Languages, Theory, Reliability, Performance.
+                                                                                     expression that one can glean immediate information about
+                                                                                     the expected behavior of the code to be run.
+Keywords                                                                                In this paper we describe a method for automatically ob-
+Functional Programming, Resources, Heap, Garbage Collec-                             taining linear bounds on the heap space usage of functional
+tion, Program Analysis.                                                              programs. Of course, it is undecidable whether a given pro-
+                                                                                     gram admits such a linear bound, so we must accept certain
+                                                                                     restrictions. We claim, however, that the restrictions we
+                                                                                     make are quite natural and moreover, our analysis is prov-
+                                                                                     ably efficient in this case.
+                                                                                        An important limitation of our work is that only first-
+Permission to make digital or hard copies of all or part of this work for            order programs are considered. This means that a program
+personal or classroom use is granted without fee provided that copies are
+not made or distributed for profit or commercial advantage and that copies
+                                                                                     is a mutual recursive definition of first-order top level func-
+bear this notice and the full citation on the first page. To copy otherwise, to      tions. While perhaps being against the credo of functional
+republish, to post on servers or to redistribute to lists, requires prior specific   programming it offers us surprising benefits and moreover
+permission and/or a fee.                                                             many uses of higher-order functions are actually a defini-
+POPL’03, January 15–17, 2003, New Orleans, Louisiana, USA.                           tional extension of first-order functional programming: in
+Copyright 2003 ACM 1-58113-628-5/03/0001 ...$5.00.
+
+
+
+
+                                                       Extended version, for WWW only – July 2, 2009
+principle one can eliminate them by code duplication. We                      For example, if we have x:L(B, 3) , y:L(B, 6) , 5 ` e : C, 6
+comment on this and on the difficulties encountered with                   then the contraction rule allows us to derive z:L(B, 9) , 5 ` e :
+fully general higher-order functions later in Section 11.                  C, 6. Operationally, x, y point to a shared memory region.
+                                                                              If we use this contraction rule then validity of our analysis
+                                                                           relies on the following semantic condition: if at any point in
+                                                                           the evaluation of a program a heap cell is deallocated in a
+                                                                           destructive pattern match then this cell must not be acces-
+1.1     Overview of results                                                sible from the variables occurring in the remaining program
+                                                                           fragment. We speak of benign sharing in this case. A viola-
+We assume an operational semantics that maintains a free-
+                                                                           tion of the property is called malignant sharing.
+list which is reduced whenever a constructor function like
+                                                                              Notice that if a program exhibits malignant sharing then it
+cons is evaluated. On the other hand, we assume that cer-
+                                                                           will not necessarily crash due to null pointer access because
+tain pattern matches returns the matched cell to the freelist
+                                                                           it might not actually follow the path to the dangling refer-
+which accordingly increases in the branches of the match. If
+                                                                           ence even though this is possible. One may thus compare
+we try to evaluate a constructor under an insufficiently large
+                                                                           benign sharing to the property ensured by garbage collec-
+freelist the evaluation gets stuck.
+                                                                           tion.
+   We then devise an annotation of typing derivations with
+                                                                              We formalise benign sharing on the level of the operational
+nonnegative rational values which allows for prediction of
+                                                                           semantics as a judgment S, σ ` e ;bs v, σ 0 which asserts
+the freelist size required to evaluate the program. For in-
+                                                                           that in stack S and heap σ the evaluation of e results in
+stance, if we derive x : L(L(B, 1) , 2) , 3 ` e : L(B, 4) , 5
+                                                                           value v and new heap σ 0 and, moreover, all sharing during
+then this signifies that if we evaluate e in a situation which
+                                                                           that evaluation is benign.
+binds x to P  a list [l1 , . . . , lm ] then a freelist of size at least
+                                                                              For particular programs we may be able to assert benign
+3 + 2m + 1 i |li | suffices to prevent evaluation from getting
+                                                                           sharing by inspection or logical reasoning. More interest-
+stuck. If the evaluation terminates with a result l then the
+                                                                           ingly, we would like to guarantee it by some static type
+freelist will have size 5 + 4|l|. Here |·| denotes the length of
+                                                                           system. We already know that linear typing, i.e., the ab-
+a list.
+                                                                           sence of contraction, provides such a guarantee; we conjec-
+   We note two crucial features: First, the size estimate for
+                                                                           ture that the more general read-only type systems and anal-
+the freelist left after evaluation is given as a function of
+                                                                           yses described in [2, 12, 15, 18] all are able to provide such a
+the result type rather than the input. Second, estimates
+                                                                           guarantee as well, by suitably restricting but not altogether
+do not just depend on the overall size of arguments but
+                                                                           excluding the contraction rule.
+may attach different weight to various parts of the data.
+                                                                              The important point here is that the semantic formalisa-
+In the example the length of the input list counts twice,
+                                                                           tion of benign sharing makes no reference to resource an-
+whereas the lengths of the component lists only count once.
+                                                                           notations so that discharging the extra assumption made is
+We find that these features allow for a surprisingly smooth
+                                                                           orthogonal to the work described in this paper.
+compositional formulation of the annotations.
+                                                                              We also mention that, of course, we can recursively define
+   Given a concrete program P we then set up a “skeleton”
+                                                                           cloning functions in the strictly linear fragment, for instance
+of an annotated derivation which contains variables in place
+                                                                           clone : L(B, 2) → L(B, 0) ⊗ L(B, 0). The two copies returned
+of actual annotations. The various side conditions in our
+                                                                           are not aliased but one of them is constructed using fresh
+rules then take the form of linear inequalities between these
+                                                                           heap space.
+variables. We thus obtain a linear program L(P ) whose solu-
+                                                                              Notation:         The set of natural numbers denoted N is
+tions are in one-to-one correspondence to valid annotations.
+                                                                           assumed to contain zero. We let Q+ denote the set of non-
+As is well-known such solutions can be efficiently computed.
+                                                                           negative rational numbers.
+   We also show that integral solutions to the L(P ) are in
+                                                                              If f is a finite function we write f \ x for f  ( dom f \ {x}),
+1-1 correspondence to enriched versions of P in the pro-
+                                                                           that is, the restriction of f to its domain less the element x.
+gramming language LFPL [8] which bypasses memory man-
+                                                                           We write f [x7→v] to denote the finite function that maps x
+agement by explicitly passing around memory cells as part of
+                                                                           to v and acts like f otherwise.
+the data. Programs in LFPL largely behave like imperative
+                                                                              FV(e) denotes the set of free variables occurring within
+programs that modify heap-allocated data in-place rather
+                                                                           the term e. The substitution of a free variable v by t in
+than claiming fresh memory for results of computations and
+                                                                           term e is denoted by e[t/v].
+returning unused memory. In this way, our inference can
+                                                                              If l denotes a list, then |l| denotes the length of the list.
+also be viewed as type inference for LFPL.
+                                                                           Equivalently, |l| is the number of nodes of l in a machine
+   It must be said, though, that not all possible LFPL pro-
+                                                                           representation.
+grams arise as reconstructions from solutions of the con-
+                                                                              Acknowledgements: Part of this research was carried
+straint system. The problem of reconstructing arbitrary
+                                                                           out within the EU project IST-2001-33149 “Mobile Resource
+LFPL programs is considered in more detail in [11].
+                                                                           Guarantees”. We also acknowledge financial support by the
+   While obtaining integral solutions to linear programs is
+                                                                           Deutsche Forschungsgemeinschaft (DFG).
+in general NP hard, we prove that in several important and
+natural sub-cases of our setting they can be obtained effi-
+ciently.                                                                   2.     FUNCTIONAL LANGUAGE
+   We emphasize that our functional programs are not nec-                  We define a first-order typed functional language LF as fol-
+essarily required to be linearly typed. Indeed, we have a                  lows.
+contraction rule corresponding to aliasing that allows us to                    zero-order types:    A ::= 1 | B | L(A) | A ⊗ A | A + A
+identify two variables provided we split the resource anno-
+tations accordingly.                                                            first-order types:   F ::= (A, . . . , A) → A
+
+
+
+
+                                                Extended version, for WWW only – July 2, 2009
+Here B is the type of Booleans, L(A) is the type of lists                                 Γ, x1 :A1 , x2 :A2 `Σ x1 ⊗ x2 :A1 ⊗ A2    (LF:Pair)
+with entries from A, sum and product are denoted by +, ⊗.
+Finally, 1 is a singleton type. We can also include labelled
+trees, but refrain from doing so to save space. However, one                                   Γ, x1 :A1 , x2 :A2 `Σ e:C
+of our examples uses trees.                                                         Γ, x:A1 ⊗ A2 `Σ match x with x1 ⊗ x2 ⇒ e:C
+   Since we are interested in memory consumption, we define                                                              (LF:Pair-Elim)
+at this point a function SIZE : LF-type → N for later use:
+       SIZE (1) = SIZE (B) = SIZE (L(A)) = 1                                                     Γ, x:A `Σ inl(x):A + B              (LF:Inl)
+       SIZE (A ⊗ C) = SIZE (A)`+ SIZE (C)        ´
+       SIZE (A + C) = 1 + max SIZE (A) , SIZE (C)
+The values choosen in this definition should fit the intended                                   Γ, x:B `Σ inr(x):A + B               (LF:Inr)
+machine model, but are abitrary otherwise. We will exploit
+a different (constant) choice in section 5.
+                                                                                        Γ, y:A `Σ e1 :C   Γ, y:B `Σ e2 :C
+  The terms of LF are given by the following grammar:
+                                                                              Γ, x:A + B `Σ match x with inl(y) ⇒ e1 | inr(y) ⇒ e2 :C
+                                                                                                        |
+
+  e ::=    ∗ | true | false                                                                                            (LF:Sum-Elim)
+          |x
+          | f (x1 , . . . , xn )                                                                      Γ `Σ nil:L(A)                  (LF:Nil)
+          | let x=e1 in e2
+          | if x then et else ef
+                                                                                         Γ, xh :A, xt :L(A) `Σ cons(xh , xt ):L(A) (LF:Cons)
+          | x1 ⊗ x2
+          | match x with x1 ⊗ x2 ⇒ e2
+          | inl(x) | inr(x)                                                            Γ `Σ e1 :C   Γ, xh :A, xt :L(A) `Σ e2 :C
+          | match x with | inl (y) ⇒ el | inr(y) ⇒ er                         Γ, x:L(A) `Σ match x with | nil ⇒ e1 | cons(xh , xt ) ⇒ e2 :C
+                                                                                                                          (LF:List-Elim)
+          | nil
+          | cons(x1 , x2 )
+          | match x with | nil ⇒ e1 | cons(x1 , x2 ) ⇒ e2                                          Γ, x:A, y:A `Σ e:C
+                                                                                                                                   (LF:Share)
+                                                                                                Γ, z:A `Σ e[z/x, z/y]:C
+          | match0 x with | nil ⇒ e1 | cons(x1 , x2 ) ⇒ e2
+   In each of the following typing rules, let Σ denote a LF
+signature mapping a finite set of function identifiers to LF                 The LF typing rule for match0 , LF:List-Elim’, is identical
+first-order types, Γ be a LF typing context mapping a finite                 to the one for match, LF:List-Elim. The difference lies in
+set of identifiers to LF zero-order types.                                   the intended operational semantics: while match deallocates
+   We use Γ1 , Γ2 to denote the union of contexts Γ1 and Γ2 ,                the location matched against, it is preserved by match0 for
+provided dom(Γ1 ) ∩ dom(Γ2 ) = ∅. If this notation occurs in                 subsequent use. Thus match0 shall stand for ‘read-only ac-
+a typing rule then disjointness is an implicit side condition.               cess’. Accordingly, the rules for resource inference will also
+   Letters e, ea , eb , . . . represent arbitrary LF terms accord-           be different for the two constructs.
+ing to the given grammar, and A, B, C denote arbitrary LF                       We also point out that the typing rules are formulated in
+zero-order types.                                                            a linear style. That is, multiple occurrences of a variables
+                                                                             are explicitly introduced via the rule LF:Share.
+                                                                                An LF program P consists of a signature Σ and a col-
+                                   Γ `Σ ∗:1        (LF:Const Unit)
+                                                                             lection of terms ef for each f ∈ dom(Σ) such that for
+                                                                             all f ∈ dom(Σ) one has y1 :A1 , . . . , yk :Ak `Σ ef :C when
+                        c a boolean constant                                 Σ(f ) = (A1 , . . . , Ak ) −→ C. In concrete examples we indi-
+                                             (LF:Const Bool)
+                              Γ `Σ c:B                                       cate the association of defining terms with function symbols
+                                                                             by writing down equations of the form f (y1 , . . . , yk ) = ef .
+                                                                                We usually consider a fixed but arbitrary program P
+                              x ∈ dom(Γ)
+                                                              (LF:Var)       throughout the following.
+                              Γ `Σ x:Γ(x)                                       We denote by LFlin the fragment of LF which neither
+                                                                             contains the term constructor match0 nor the typing rules
+                    Σ(f ) = (A1 , . . . , Ap ) −→ C                          LF:Share, LF:List-Elim’. Note that LFlin is an affine lin-
+                                                                  (LF:Fun)   ear functional language.
+             Γ, x1 :A1 , . . . , xp :Ap `Σ f (x1 , . . . , xp ):C
+
+                                                                             2.1    Examples
+                 Γ1 `Σ e1 :A     Γ2 , x:A `Σ e2 :C
+                                                              (LF:Let)       Throughout the examples, the type A is any fixed (but arbi-
+                  Γ1 , Γ2 `Σ let x=e1 in e2 :C                               trary) LF-type. In an implemented version of LF one would
+                                                                             presumably want to allow type variables and possibly even
+                     Γ `Σ et :C     Γ `Σ ef :C                               polymorphic quantification over these.
+                                                                 (LF:If)
+                  Γ, x:B `Σ if x then et else ef :C
+
+
+
+
+                                                 Extended version, for WWW only – July 2, 2009
+  Example 1. The following example defines a function that              unspecified type will be explained in Section 7.
+reverses the order of the elements in a list of booleans.
+                                                                                                tos : (L(B ⊗ B)) −→ L(B ⊗ B)
+        reverse : (L(A)) −→ L(A)                                                                sec : (L(B ⊗ B)) −→ L(B ⊗ B)
+        rev aux : (L(A) , L(A)) −→ L(A)                                                         tpo : (L(B ⊗ B)) −→ L(B ⊗ B)
+
+      reverse(l) = rev aux(l, nil)                                       tos(l) = tpo(sec(l))
+  rev aux(l, acc) = match l with                                         sec(l) = match l with
+                                                                                  | nil ⇒ nil
+                    | nil ⇒ acc
+
+                        |   cons(h, t) ⇒ rev aux(t, cons(h, acc))
+                                                                                       |   cons(h1 , t1 ) ⇒ match t1 with
+                                                                                            | nil ⇒ cons(h , nil)
+                                                                                                            1
+We furthermore define reverse0 and rev aux0 similarly, just
+replacing match by match0 .
+                                                                                            |   cons(h2 , t2 ) ⇒ match t2 with
+                                                                                                               `               ´
+                                                                                                 | nil ⇒ cons h , cons(h , nil)
+                                                                                                                 1       2
+  Example 2. The next example corresponds to the well-
+                                                                                                                       `                     ´
+                                                                                                 | cons(h , t ) ⇒ cons h , cons(h , sec(t ))
+                                                                                                          3 3             1      2       3
+known insertion sort algorithm:
+                                                                         tpo(l) = match l with
+       sort : (L(A)) → L(A)                                                       | nil ⇒ nil
+
+        ins : (A, L(A)) → L(A)                                                         |   cons(h1 , t1 ) ⇒ match t1 with
+        leq : (A ⊗ A) → B ⊗ (A ⊗ A)                                                         | nil ⇒ cons(h , nil)
+                                                                                                            1
+                                                                                            |   cons(h2 , t2 ) ⇒
+   ins(n, l) = match l with                                                                          “          `                       ´”
+                                                                                                 cons h1 , cons h2 , cons(h1 , tpo(t2 ))
+               | nil ⇒ cons(n, nil)
+
+                |   cons(h, t) ⇒
+                    match leq(n, h) with b ⊗ n0 ⊗ h0 ⇒
+                                            `       ´
+                                                                        3.   OPERATIONAL SEMANTICS
+                                           0
+                      if b then cons(n , cons(h , t))0                  We use a freelist containing available heap cells. We treat
+                                                                        this freelist simply as an integer value giving the number of
+                              else cons(h0 , ins(n0 , t))               free words.
+    sort(l) = match l with | nil ⇒ nil                                     Issues of alignment are assumed to be dealt with by an ap-
+                           | cons(h, t) ⇒ ins(h, sort(t))               propriate defragmentation routine to be launched whenever
+                                                                        a request for t aligned words cannot be met although the
+To simplify notation we have used some syntactic sugar in               freelist has size larger or equal than t. Admittedly, defrag-
+these examples: notably we allow nesting of terms which ex-             mentation is costly to implement. If desired, we can avoid
+pands into nested let-constructs and also allow nested pat-             fragmentation by assuming that all allocated blocks are of
+terns as in line 4 of ins which expand into a sequence of               the same size. See also the remark on garbage collection at
+nested matches.                                                         the end of this section.
+  Here we assume the comparison function leq to return its                 Let Loc be a set of locations which model memory ad-
+arguments so that this example makes sense in the fragment              dresses on a heap abstracted over possible renaming that
+LFlin .                                                                 may become necessary upon defragmentation. We use ` to
+                                                                        range over elements of Loc. Next we define a set of val-
+We conclude by two somewhat contrived examples which                    ues Val, ranged over by v which occur as values of program
+require allocation of fresh memory.                                     variables, results, and values bound to locations in a heap.
+                                                                         v   ::=   c       |     `   |   NULL    |   (v, v)   |   inl(v)   |   inr(v)
+  Example 3. The function clone doubles its input:
+                                                                        A value is either a boolean constant c, a location `, a null
+     clone : (L(B)) → L(B) ⊗ L(B)                                       value NULL, a pair of values (v, v) or a value marked with
+  clone(l) = match l with |nil ⇒ nil ⊗ nil | cons(h, t) ⇒               either inl or inr. Occasionally we use a short hand notation
+                match clone(t) with t1 ⊗ t2 ⇒                           for tuples, e.g. we write (v, v, v) instead of (v, (v, v)).
+                                                                           We assume that the LF type derivation is implicitly ac-
+                  if h then cons(true, t1 ) ⊗ cons(true, t2 )           cessible (e.g. by adding a pointer to a type to each value as
+                             else cons(false, t1 ) ⊗ cons(false, t2 )   is done in Java), hence we allow ourselves to extend the size
+                                                                        function to SIZE : Val → N. The idea is that value v occupies
+   Example 4. The function tos replaces each third element              SIZE (v) words when stored in the heap. We are aware that
+of a list by a value depending on its two predecessors, so it           this is not rigorous, however, the reduction on notational
+does not change the length of the list, but this implemen-              clutter outweighs the formal disadvantages by far.
+tation of tos is composed of two auxiliary functions, which                A stack S:Var * Val is a finite partial mapping from vari-
+do change the length of the list in between. Namely, sec                ables to values, and a heap σ:Loc * Val is a finite partial
+deletes every third element whereas tpo inserts a new ele-              mapping from locations to values. Evaluation of an expres-
+ment in every third position.                                           sion e takes place with respect to a given stack and heap,
+  The significance of the type B ⊗ B as opposed to B or an              and yields a value and a possibly updated heap. Moreover,
+
+
+
+
+                                                 Extended version, for WWW only – July 2, 2009
+the size of the freelist may shrink or grow upon evaluation.                  S(x) = inr(v 0 )  m, S[y7→v 0 ] ` e2 ; v, σ 0 , m0
+Thus we have a relation of the form                                           m, S, σ ` match x with | inl (y) ⇒ e1 ; v, σ 0 , m0
+                                                                                                     | inr(y) ⇒ e
+                    m, S, σ ` e ; v, σ 0 , m0                                                                     2
+                                                                                                                   (;♦ :Match-Inr)
+expressing that the evaluation of e under stack S and heap
+σ succeeds in the presence of a freelist of size m and results                          m, S, σ ` nil ; NULL, σ, m            (;♦ :Nil)
+in value v. As a side effect the heap is modified to σ 0 and
+the size of the freelist becomes m0 . The values m and m0
+                                                                                        `              ´
+                                                                                    v = S(xh ), S(xt )        ` 6∈ dom(σ)
+are arbitrary natural numbers.                                                m + SIZE (v) , S, σ ` cons(xh , xt ) ; `, σ[`7→v], m
+   The stack is extended with additional variable bindings                                                                  (;♦ :Cons)
+whenever we enter a new scope, inside subterms in the
+premises of the evaluation rules. When we evaluate a func-                        S(x) = NULL      m, S, σ ` e1 ; v, σ 0 , m0
+tion body we use a stack which only mentions the actual                    m, S, σ ` match x with nil ⇒ e1
+                                                                                                  |                   ; v, σ 0 , m0
+parameters, intuitively preventing access beyond the stack
+frame. Notice that the stack may contain pointers into the
+                                                                                                      |   cons(xh , xt ) ⇒ e2
+heap (i.e., locations), but there are no pointers going from                                                              (;♦ :Match-Nil)
+the heap into the stack.
+                                                                           S(x) = `     σ(`) = (vh , vt )        m0 = m + SIZE (σ(`))
+   The operational semantics is given with respect to a fixed
+                                                                                m0 , S[xh 7→vh ][xt 7→vt ], σ \ ` ` e2 ; v, σ 0 , m0
+signature and program.
+                                                                           m, S, σ ` match x with | nil ⇒ e1                ; v, σ 0 , m0
+               m, S, σ ` ∗ ; NULL, σ, m (;♦ :Unit Const)                                              |   cons(xh , xt ) ⇒ e2
+                                                                                                                        (;♦ :Match-Cons)
+                 m, S, σ ` true ; tt, σ, m (;♦ :True Const)
+                                                                                 S(x) = NULL     m, S, σ ` e1 ; v, σ 0 , m0
+                m, S, σ ` false ; ff, σ, m (;♦ :False Const)
+                                                                                         0
+                                                                          m, S, σ ` match x with | nil ⇒ e1           ; v, σ 0 , m0
+                                                                                                 | cons(x , x ) ⇒ e
+                                                                                                          h  t     2
+                   m, S, σ ` x ; S(x), σ, m             (;♦ :Var)                                               (;♦ :Match’-Nil)
+
+               S(x1 ) = v1 · · · S(xn ) = vn                                            S(x) = `         σ(`) = (vh , vt )
+      m, [y1 7→v1 , . . . , yn 7→vn ], σ ` ef ; v, σ 0 , m0                       m, S[xh 7→vh ][xt 7→vt ], σ ` e2 ; v, σ 0 , m0
+       the yi are the symbolic arguments of ef                            m, S, σ ` match0 x with | nil ⇒ e1                 ; v, σ 0 , m0
+                                                            (;♦ :Fun)
+          m, S, σ ` f (x1 , . . . , xn ) ; v, σ 0 , m0                                                | cons(x , x ) ⇒ e
+                                                                                                               h   t       2
+                                                                                                                    (;♦ :Match’-Cons)
+                   m, S, σ ` e1 ; v1 , σ0 , m0
+              m0 , S[x7→v1 ], σ0 ` e2 ; v, σ 0 , m0                     The only rules that deserve an explanation are the ones
+                                                    (;♦ :Let)           pertaining to the match constructs for lists. It is assumed
+            m, S, σ ` let x=e1 in e2 ; v, σ 0 , m0                      that the match construct immediately deallocates the node
+                                                                        matched against, whereas it is preserved in a match0 con-
+          S(x) = tt      m, S, σ ` et ; v, σ 0 , m0                     struct. Accordingly the freelist grows in the branches of a
+                                                      (;♦ :If-t)
+         m, S, σ ` if x then et else ef ; v, σ 0 , m0                   match whereas it stays the same in a match0 . At this point,
+                                                                        the programmer decides which one to use. It is conceiv-
+          S(x) = ff      m, S, σ ` ef ; v, σ 0 , m0                     able that this decision can be automated in such a way that
+                                                      (;♦ :If-f)        the best possible resource behaviour is obtained. This is,
+         m, S, σ ` if x then et else ef ; v, σ 0 , m0
+                                                                        however, left for future research.
+                                                                          Note that given m, S, σ, e it need not be the case that
+        m, S, σ ` x1 ⊗ x2 ; S(x1 ), S(x2 ) , σ, m (;♦ :Pair)
+                           `              ´
+                                                                        there exist v, σ 0 , m0 with m, S, σ ` e ; v, σ 0 , m0 for one of
+                                                                        the following reasons:
+  S(x) = (v1 , v2 ) m, S[x1 7→v1 ][x2 7→v2 ], σ ` e ; v, σ 0 , m0
+                                                                           • Non-termination (this manifests itself as an infinite
+    m, S, σ ` match x with (x1 ⊗ x2 ) ⇒ e ; v, σ 0 , m0                      backwards application of rule ;♦ :Fun)
+                                             (;♦ :Match-Pair)
+                                                                           • Wrong elements in stack or heap, e.g. a Boolean where
+                           S(x) = v                                          either NULL or a pair is expected.
+                                                         (;♦ :Inl)
+                m, S, σ ` inl(x) ; inl(v), σ, m                            • Insufficiently large freelist, e.g. m = 0, e = cons(1, nil).
+                                                                        We choose to accept nontermination and rely on a standard
+                           S(x) = v                                     typing discipline to deal with wrong elements. The main
+                                                         (;♦ :Inr)      contribution here is to devise static methods that ensure
+                m, S, σ ` inr(x) ; inr(v), σ, m
+                                                                        absence of insufficiently large freelists.
+      S(x) = inl(v 0 )  m, S[y7→v 0 ] ` e1 ; v, σ 0 , m0                   We remark at this point that the judgement m, S, σ ` e ;
+                                                                        v, σ 0 , m0 admits the following alternative interpretation. If
+      m, S, σ ` match x with | inl (y) ⇒ e1 ; v, σ 0 , m0               we evaluate e using a garbage collector which collects after
+                                 |   inr(y) ⇒ e2                        every pattern match then the heap size during the evaluation
+                                                (;♦ :Match-Inl)         will not exceed the initial heap size by more than m.
+
+
+
+
+                                              Extended version, for WWW only – July 2, 2009
+3.1    Operational semantics without freelist                                          S(x)
+                                                                                        ` =`           σ(`) = (vh , vt ) ´
+                                                                                 ` 6∈ R σ, S[xh 7→vh ][xt 7→vt ] FV(e2 )
+In order to be able to formally state correctness of the static
+analysis we are going to describe, it is convenient to in-                       S[xh 7→vh ][xt 7→vt ], σ \ ` ` e2 ;bs v, σ 0
+troduce an auxiliary operational semantics which does not          S, σ ` match x with | nil ⇒ e1 | cons(xh , xt ) ⇒ e2 ;bs v, σ 0
+rely on freelists. To this end, we introduce a judgment                                                    (;bs :Match-Cons)
+S, σ ` e ; v, σ 0 which intuitively reads as “in stack S and
+heap σ expression e evaluates to result v and leaves heap            Since these rules have strengthened preconditions com-
+σ 0 ”. The rules defining this judgment are like the ones that     pared to their counterparts we clearly have
+define the instrumented judgment m, S, σ ` e ; v, σ 0 , m0
+                                                                        Lemma 1. σ, S ` e ;bs v, σ 0 =⇒ σ, S ` e ; v, σ 0
+but without all reference to freelist sizes. For example, we
+have the rule                                                      Let us consider short program fragments illustrating malig-
+                                                                   nant sharing: let x=reverse(y) in y, where reverse is de-
+                  `             ´                                  fined as in Example 1. The function reverse reverses the list
+             v = S(xh ), S(xt )       ` 6∈ dom(σ)
+                                                  (;:Cons)         y destructively, hence the rule ;bs :Let is not applicable, as
+               S, σ ` cons(xh , xt ) ; `, σ[`7→v]                  y is contained in the reachable region and changes after eval-
+                                                                   uation of reverse(y). Note that the rule ;:Let would go
+We can understand this judgment as formalizing evaluation          through. If the fragment would call reverse0 instead, which
+in a C-like environment where space is allocated whenever          produces a reversed copy via the use of match0 instead of
+a cons-cell is formed and deallocated whenever we match            match, the program fragment above would be acceptable.
+against a cons-cell.                                               However, the difference would be revealed in the different
+  In earlier work [8, 2] it was shown that under a linear          resource consumption as will be shown in Section 4.1.
+typing discipline, in particular in LFlin , this judgment rep-        Now consider the fragment let x=y in x ++ y, where the in-
+resents the intended functional semantics. In this paper, we       fix ++ denotes list appending (see definition in Example 7).
+will rely on the essence of these earlier results and do not       Here the rule ;bs :Let would be applicable, but fails since
+speak about functional semantics at all. More precisely, we        x ++ y cannot be evaluated, unless S(y) = NULL. The rea-
+will establish a result of the following kind.                     son is that the evaluation of x ++ y deallocates x, but the
+  Correctness property. If Γ `Σ e:A in LF and our                  locations reachable from x can also be reached via y, hence
+static analysis derives a minimum freelist size n then when-       the precondition added to ;bs :Match-Cons is violated. Of
+ever S, σ ` e ; v, σ 0 without malignant sharing then for all      course, we could define a copying version of “append” us-
+m ≥ n there exists m0 such that m, S, σ ` e ; v, σ 0 , m0 .        ing match0 . Note that our semantics does not cater for in
+                                                                   place update. We can either create a new cell or deallo-
+3.2    Formalisation of benign sharing                             cate a cell, but never change the contents of an existing cell.
+                                                                   This precludes, in particular, the creation of circular data
+We define a variant of the operational semantics:
+                                                                   structures.
+                      S, σ ` e ;bs v, σ 0                             The annotated version ;bs  ♦ is formulated similarly, the
+                                                                   resource related constraints do not change.
+which differs from the original operational semantics in that
+it prohibits malignant sharing in the sense described in the       4.     LF WITH RESOURCE ANNOTATIONS
+Introduction.                                                      In this section we introduce resource annotations for LF
+   The auxiliary function R : heap × Val −→ P(Loc) is de-          which will allow us to predict the amount of heap space
+fined as follows:                                                  needed to evaluate a program. This prediction will be a
+                                                                   linear expression involving the sizes of the arguments.
+R(σ, c) = ∅                              R(σ, NULL) = ∅
+                                                                      We call this annotated version LF♦ . Accordingly, the lin-
+R(σ, (v1 , v2 )) = R(σ, v1 ) ∪ R(σ, v2 ) R(σ, inl(v)) = R(σ, v)    early typed fragment not containing the rule LF♦ :Share and
+R(σ, `) = {`} ∪ R(σ, σ(`))              R(σ, inr(v)) = R(σ, v)     the match0 -term constructors will be called LFlin
+                                                                                                                   ♦ .
+                                                                      The term grammar for LF♦ is identical to the one given for
+We set R(σ, σ(`)) := ∅ when ` 6∈ dom(σ). We extend R to            LF. The types of LF♦ are given by the following grammar:
+stacks by:
+                           [       `       ´                        pure zero-order:        P ::= 1 | B | P ⊗ P | R + R | L(R)
+              R(σ, S) :=         R σ, S(x)
+                                                                     rich zero-order:       R ::= (P, k)     (for k ∈ Q+ )
+                           x∈dom S
+                                                                            first-order:    F ::= (P, . . . , P, k) → R    (for k ∈ Q+ )
+Intuitively, R(σ, S) is the set of locations accessible from S.
+   The judgment S, σ ` e ;bs v, σ 0 is now inductively de-         The underlying LF-type of an LF♦ -type is defined by |·| :
+fined by the rules for the ordinary (resource-free) operational    LF♦ -type → LF-type
+semantics except for the rules ;:Let and ;:Match-Cons                                |1| = 1            |L(A)| = L(|A|)
+which are replaced by the following ones. The rules concern-
+ing match0 are not altered.                                                         |B| = B           |A ⊗ C| = |A| ⊗ |C|
+                                                                               |(A, n)| = A           |A + C| = |A| + |C|
+               S, σ ` e1 ;bs v1 , σ0                                      |(A1 , . . . , Ap , n) → C| = (|A1 |, . . . , |Ap |) → |C|
+            S[x7→v1 ], σ0 ` e2 ;bs v, σ 0                            Furthermore we define SIZE : LF♦ -type → N by
+  σ R(σ, S ) = σ0  R(σ, S 0 )
+           0
+                                  S 0 = S FV(e2 )                 SIZE (A) := SIZE (|A|), thus SIZE (A) does not depend on
+                                                     (;bs :Let)
+         S, σ ` let x=e1 in e2 ;bs v, σ 0                          the annotations contained in A.
+
+
+
+
+                                            Extended version, for WWW only – July 2, 2009
+   Let Σ be an LF♦ signature mapping a finite set of func-                                               Γ, n `Σ e1 :C, n0
+tion identifiers to LF♦ first-order types, Γ be an LF♦ typing                  Γ, xh :A, xt :L(A, k) , n + SIZE (A ⊗ L(A, k)) + k `Σ e2 :C, n0
+context mapping a finite set of identifiers to LF♦ pure zero-                   Γ, x:L(A, k) , n `Σ match x with | nil ⇒ e1               :C, n0
+order types, and let n, n0 be positive rationals. An LF♦ typ-                                                         | cons(x , x ) ⇒ e
+                                                                                                                              h   t     2
+ing judgment Γ, n `Σ e:A, n0 then reads “under signature Σ,                                                                    (LF♦ :List-Elim)
+in typing context Γ and with n memory resources available,
+the LF♦ term e has type A with n0 unused resources left
+                                                                                                        Γ, n `Σ e1 :C, n0
+over”. In each of the following typing rules, let furthermore
+                                                                                           Γ, xh :A, xt :L(A, k) , n + k `Σ e2 :C, n0
+A, B, C denote arbitrary LF♦ zero-order types and n, k, p,
+possibly decorated, denote arbitrary values in Q+ .                             Γ, x:L(A, k) , n `Σ match0 x with | nil ⇒ e1                    :C, n0
+                                                                                                                        |   cons(xh , xt ) ⇒ e2
+                                        0                                                                                         (LF♦ :List-Elim’)
+                               n≥n
+                                                  (LF♦ :Const Unit)
+                           Γ, n `Σ ∗:1, n0
+                                                                                               Γ, x:A1 , y:A2 , n `Σ e:C, n0
+                                                                                                                                (LF♦ :Share)
+                             n ≥ n0                                                       Γ, z:A1 ⊕ A2 , n `Σ e[z/x, z/y]:C, n0
+                     c a boolean constant
+                                          (LF♦ :Const Bool)                    where A1 ⊕ A2 is defined as follows when |A1 | = |A2 |:
+                         Γ, n `Σ c:B, n0
+                                                                                               1⊕1=1               B⊕B=B
+                                                  0
+                      x ∈ dom(Γ)     n≥n
+                                                                                                                 `               ´
+                                                                                            (A, k1 ) ⊕ (C, k2 ) = A ⊕ C, k1 + k2
+                                                                 (LF♦ :Var)
+                        Γ, n `Σ x:Γ(x), n0                                           (A1 ⊗ C1 ) ⊕ (A2 ⊗ C2 ) = (A1 ⊕ A2 ) ⊗ (C1 ⊕ C2 )
+                                                                                     (A1 + C1 ) ⊕ (A2 + C2 ) = A1 ⊕ A2 + C1 ⊕ C2
+          Σ(f ) = (A1 , . . . , Ap , k) −→ (C, k0 )
+                                                                                                L(A) ⊕ L(C) = L(A ⊕ C)
+                n≥k             n − k + k0 ≥ n0
+                                                                 (LF♦ :Fun)
+    Γ, x1 :A1 , . . . , xp :Ap , n `Σ f (x1 , . . . , xp ):C, n0               Accordingly an LF♦ program P is a pair, consisting of a
+                                                                               signature Σ and a collection of terms ef for each f ∈ dom(Σ)
+                                                                               such that
+    Γ1 , n `Σ e1 :A, n0       Γ2 , x:A, n0 `Σ e2 :C, n0
+                                                        (LF♦ :Let)
+           Γ1 , Γ2 , n `Σ let x=e1 in e2 :C, n0                                  ∀f ∈ dom(Σ) .
+                                                                                       Σ(f ) = (A1 , . . . , Ap , k) −→ (C, k0 )      =⇒
+                                0                            0
+             Γ, n `Σ et :A, n     Γ, n `Σ ef :A, n
+                                                                   (LF♦ :If)                                  y1 :A1 , . . . , yp :Ap , k `Σ ef :C, k0
+             Γ, x:B, n `Σ if x then et else ef :A, n0
+                                                                               We observe that the following type rule is admissible:
+                                    0
+                             n≥n
+                                                       (LF♦ :Pair)                            Γ, n `Σ e:A, n0    n0 ≤ n0 + k
+       Γ, x1 :A1 , x2 :A2 , n `Σ x1 ⊗ x2 :A1 ⊗ A2 , n0                                                                       (LF♦ :Waste)
+                                                                                                    Γ, n + k `Σ e:A, n0
+
+               Γ, x1 :A1 , x2 :A2 , n `Σ e:C, n0                               In other words a typing judgment remains valid if we in-
+    Γ, x:A1 ⊗ A2 , n `Σ match x with x1 ⊗ x2 ⇒ e:C, n0                         crease the minimum freelist size required and/or decrease
+                                              (LF♦ :Pair-Elim)                 the lower bound on the remaining freelist size after the com-
+                                                                               putation. Furthermore both values may be increased pro-
+                          n ≥ kl + n0                                          portionally, i.e. additional resources can be handed over.
+                                                        (LF♦ :Inl)               If P is an LF♦ program, then |P | denotes the underlying
+            Γ, x:A, n `Σ inl(x):(A, kl ) + (B, kr ), n0
+                                                                               LF program:
+                                                                                                    LF♦
+                          n ≥ kr + n0                                            Lemma 2. Γ, n `Σ e:C, n0 =⇒ |Γ| ` |Σ| e:|C|
+                                                                                                                              LF
+                                                        (LF♦ :Inr)
+            Γ, x:B, n `Σ inr(x):(A, kl ) + (B, kr ), n0
+                                                                                  Proof. Trivial, as each LF typing rule is a weakened form
+                                                                               of its corresponding LF♦ typing rule.
+  Γ, y:A, n + kl `Σ e1 :C, n0      Γ, y:B, n + kr `Σ e2 :C, n0
+Γ, x:(A, kl ) + (B, kr ), n `Σ match x with | inl (y) ⇒ e1 :C, n0
+                                                                               4.1    Examples
+                                                      |   inr(y) ⇒ e2
+                                                          (LF♦ :Sum-Elim)      We revisit the Examples presented in 2.1. Since the term
+                                                                               languages of LF and LF♦ are identical, we just give the
+                                                                               proper LF♦ signatures here. Again, A denotes a fixed pure
+                              n ≥ n0                                           LF♦ -type; let a ∈ Q+ be fixed (but arbitrary) as well.
+                                                                 (LF♦ :Nil)
+                       Γ, n `Σ nil:L(A, k) , n0
+                                                                               Example 1.
+               n ≥ SIZE (A ⊗ L(A, k)) + k + n0
+                                                                                      reverse : (L(A, a) , 0) −→ (L(A, a) , 0)
+      Γ, xh :A, xt :L(A, k) , n `Σ cons(xh , xt ):L(A, k) , n0
+                                                      (LF♦ :Cons)                     rev aux : (L(A, a) , L(A, a) , 0) −→ (L(A, a) , 0)
+
+
+
+
+                                                  Extended version, for WWW only – July 2, 2009
+While reverse reverses its input at no additional resource           Types in LFN,lin  can then be translated to LFPL-types by
+costs, reverse0 copies its argument so that it can be reused.                      ♦
+                                                                  mapping each annotation n to an n-fold product of type
+For a0 = a + SIZE (A ⊗ L(A)) = a + SIZE (A) + 1 we obtain         ♦, for instance, the type (A, L(A, 1) , 2) → (L(A, 1) , 0) is
+the typing                                                        mapped to (A, L(A ⊗ ♦) , ♦ ⊗ ♦) → (L(A ⊗ ♦)).
+                                                                     The translation of terms follows the structure of a deriva-
+      reverse0 : (L(A, a0 ) , 0) −→ (L(A, a) , 0)                 tion in LFN,lin ; we omit the (essentially obvious) details.
+                                                                             ♦
+      rev aux0 : (L(A, a0 ) , L(A, a) , 0) −→ (L(A, a) , 0)          This is useful since the resulting C-programs can be ex-
+                                                                  ecuted without overhead such as freelists, defragmentation,
+In the explicit case A = B and a = 0 (hence a0 = 2), we           or garbage collection which makes them suitable in resource-
+see that reverse can be computed without any additional           restricted environments.
+resources, while reverse0 consumes 2n previously unused
+cells if run on an input list of length n (which itself already   6.   LF AND SPACE-AWARE SEMANTICS
+occupies 2n cells, as each node occupies 2 cells according to
+                                                                  In this section we will prove a correspondence between full
+SIZE (B ⊗ L(B, 0)) = 2 as defined in section 2).
+                                                                  LF♦ and the space-aware operational semantics from Sec-
+                                                                  tion 3.
+Example 2. Let again a0 = a + SIZE (A) + 1.                          We must formalize that a given stack and heap fit a certain
+                                                                  typing context:
+          sort : (L(A, a) , 0) −→ (L(A, a) , 0)
+           ins : (A, L(A, a) , a0 ) −→ (L(A, a) , 0)                                       σ ` NULL:1                   (Unit)
+             leq : (A ⊗ A, 0) −→ (B ⊗ (A ⊗ A) , 0)
+                                                                                             σ ` c:B                    (Bool)
+Example 3.
+                                                                                     σ ` v:A1      σ ` w:A2
+                                                                                                                         (Pair)
+         clone : (L(B, 2) , 0) −→ (L(B, 0) ⊗ L(B, 0) , 0)                              σ ` (v, w):A1 ⊗ A2
+
+Example 4.                                                                                   σ ` v:A
+                                                                                                                          (Inl)
+                                                                                        σ ` inl(v):A + B
+             tos : (L(B ⊗ B, 0) , 3) −→ (L(B ⊗ B, 0) , 0)
+             sec : (L(B ⊗ B, 0) , 3) −→ L B ⊗ B, 23 , 0
+                                        ` `         ´ ´
+                                                                                             σ ` v:B
+                                                                                                                          (Inr)
+             tpo : L B ⊗ B, 23 , 0 −→ (L(B ⊗ B, 0) , 0)
+                   ` `         ´ ´
+                                                                                        σ ` inr(v):A + B
+
+The intuition behind the fractional annotations will be ex-                              σ ` NULL:L(A)              (List-Nil)
+plained in Section 7.
+                                                                                     σ \ ` ` σ(`):A ⊗ L(A)
+                                                                                                                   (List-Node)
+                                                                                           σ ` `:L(A)
+5.   TRANSLATION TO LFPL                                          We extend to contexts by
+In [8] we have introduced a linear functional language that
+can be translated into C without dynamic memory alloca-                          ∀xi ∈ dom(Γ). σ ` S(xi ):Γ(xi )
+tion, i.e., without using the system calls malloc() and free().                                                     (Context)
+                                                                                           σ ` S:Γ
+   This was achieved by introducing an abstract type ♦
+standing for memory locations big enough to hold any struc-
+                                                                  Note that if x ∈  / dom(Γ) then σ ` S:Γ is equivalent to
+ture node occurring in a particular program. Elements of
+                                                                  σ ` (S, x:A):Γ, i.e. unused junk in the stack does not matter.
+this abstract type may be passed around as data, in par-
+                                                                    Furthermore we extend to LF♦ by
+ticular they can arise as input, output, and components of
+structures. Constructors of recursive types take an extra                         σ ` S:A♦     ⇔    σ ` S:|A♦ |
+argument of type ♦, e.g., cons : (♦, A, L(A)) → L(A). In the
+                                                                  where A♦ is an LF♦ type and similarly for contexts.
+translation to C the space pointed to by this extra argument
+is used to store the newly create structure node. Conversely,       Lemma 3. Let σ, τ be heaps. If σ ` v:A and ∀` ∈ R(σ, v).
+in a pattern match we gain access to an element of type ♦         σ(`) = τ (`) then τ ` v:A
+when matching against a recursive constructor such as cons.
+We will explain how LFlin♦ can be used to infer LFPL-typings        Note that the intended equality is strong as usual through-
+for LFlin -programs.                                              out this work, i.e. if σ(`) is undefined then τ (`) must be
+   Since LFPL handles resources as elements of type ♦ we          undefined as well.
+restrict to integral annotations. For this purpose let LFN,lin
+                                                           ♦        Proof. The Proof follows by rule-induction on the
+denote the fragment of LFlin  ♦ where all annotations are re-     derivation of σ ` v:A:
+stricted to nonnegative integers.
+   Furthermore, we temporarily redefine SIZE (A) to be 1          Unit Obviously τ ` NULL:1, since the statement holds re-
+for all types A. This corresponds to the assumption made              gardless of the heap configuration.
+in LFPL that all structure nodes are stored in heap portions           The proof for the rules Bool and List-Nil follow sim-
+of equal size.                                                         ilarly.
+
+
+
+
+                                           Extended version, for WWW only – July 2, 2009
+Pair By the induction hypothesis we have τ ` v:A1 and                          The amount of additional heap space needed to evalu-
+     τ ` w:A2 , therefore τ ` (v, w):A1 ⊗ A2 by Pair as                        ate a function f : (A1 , . . . , Ap , k) → (B, k0 ) depends on
+     required.                                                                 the size of the input to f. If σ ` S:{x1 :A1 , . . . , xp :Ap },
+                                                                               the amount of additional heap space required to compute
+Inl Follows immediately from the induction hypothesis ap-                      f is k + Υ(σ, S, {x1 :A1 , . . . , xk :Ak }). The remaining un-
+     plied to σ ` v:A. Since R(σ, inl(v)) = R(σ, v) by Defi-                   used heap space is k0 + Υ(σ 0 , v, B), provided that S, σ `
+     nition, R(σ, inl(v)) = R(τ, inl(v)) follows by the induc-                 f (x1 , . . . , xk ) ;bs v, σ 0 .
+     tion hypothesis as well.                                                     In particular, if f : (L(B, a) , b) → (L(B, c) , d) then evalu-
+       The proof for the rule Inr follows similarly.                           ating f(w) takes at most a|w| + b extra space to evaluate,
+                                                                               where |w| is the length of w. If we evaluate f(w) given a
+List-Node Let σ̂ := σ \ ` and τ̂ := τ \ `. By definition
+                                                                               freelist of size a|w| + b + k (where k ≥ 0) then after the
+     σ̂ ` σ(`):A ⊗ L(A). Thus application of the induction
+                                                                               evaluation the freelist will have size at least c|f(w)| + d + k.
+     hypothesis yields τ̂ ` σ(`):A ⊗ L(A) and therefore τ̂ `
+     τ (`):A ⊗ L(A) and, finally, τ ` `:L(A) by List-Node                        Lemma 5. If σ R(σ, v) = σ 0  R(σ, v) then Υ(σ, v, A) =
+     again.                                                                    Υ(σ 0 , v, A).
+                                                                                 Proof. By induction on the definition of Υ.
+
+  Lemma 4. If Γ `Σ e:A and σ ` S:Γ FV(e) and S, σ `                              Lemma 6. For all σ, S, A1 , A2 , it holds that Υ(σ, v, A1 ⊕
+e ;bs v, σ 0 then σ 0 ` v:A.                                                   A2 ) = Υ(σ, v, A1 )+Υ(σ, v, A2 ) provided that Υ(σ, v, A1 ⊕A2 )
+   Proof. By rule-induction on the operational semantics:                      is defined.
+
+; :Var From Γ ` x:A and σ ` S:Γ {x} follows σ `
+  bs                                                                             Proof. Follows directly from the definitions.
+   S(x):A. By definition S, σ ` x ;bs S(x), σ, hence
+                                                                                  Theorem 1. Let P be a valid LF♦ program with signa-
+   the claim is true.
+                                                                               ture Σ. For all LF♦ terms e such that Γ, n `Σ e:A, n0 and
+;bs :Fun By the premise of ;bs :Fun we know                                    whenever S, σ ` e ;bs v, σ 0 and σ ` S : (Γ FV(e)) then for
+     [y1 7→S(x1 ), . . . , yn 7→S(xn )], σ ` ef ;bs v, σ 0 and                 all q ∈ Q+ and for all m ∈ N such that m ≥ n+Υ(σ, S, Γ)+q
+     also y1 :A1 , . . . , yn :An ` ef :A by the property of valid             there exists m0 ∈ N satisfying m0 ≥ n0 + Υ(σ 0 , v, A) + q such
+     LF programs. From σ ` S:Γ FV(ef ) we deduce σ `                          that m, S, σ ` e ;bs     0   0
+                                                                                                  ♦ v, σ , m .
+     [y1 7→S(x1 ), . . . , yn 7→S(xn )]:{y1 :A1 , . . . , yn :An } FV(ef ),      Proof. The proof is by induction on the lengths of the
+     hence the induction hypothesis directly yields the                        derivations of S, σ ` e ;bs v, σ 0 and Γ, n `Σ e:A, n0 ordered
+     result.                                                                   lexicographically with the derivation of the evaluation tak-
+;bs :Let From      the     premise      of      ;bs :Let,                      ing priority over the typing derivation.
+     σ R(σ, S FV(e2 )) = σ0  R(σ, S FV(e2 )), we de-
+     duce by Lemma 3 that σ0 ` S:Γ2  FV(e2 ).                                 LF♦ :Share Assume the last step in the derivation of Γ, n `Σ
+                                                                                     e:A, n0 was made by the use of LF♦ :Share. Hence Γ =
+       By the induction hypothesis we obtain σ0 ` v1 :A,                             Γ0 , z:A1 ⊕A2 , e = e0 [x\z, y\z] and Γ0 , x:A1 , y:A2 , n `Σ
+       thence σ0 ` S[x 7→ v1 ]:(Γ2 , x:A) FV(e2 ). The de-                          e0 :A, n0 .
+       sired result is then obtained from the application of
+       the induction hypothesis on the evaluation of e2 .                            By σ ` S : (Γ FV(e)) we have σ ` S(z) : A1 ⊕ A2 . We
+                                                                                     may assume that z ∈ FV(e) for otherwise the applica-
+;bs :Cons By the definition of rule LF:Cons we have                                  tion of LF♦ :Share has no effect and could be omitted.
+     Γ = (Γ0 , xh :A, xt :L(A)) hence by our assumptions                             Let S0 := (S \` z)[x7→S(z), y7→S(z)]. It ´is then obvious
+     σ ` S(xh ):A and σ ` S(xt ):L(A). By the premises of                            that σ ` S0 : (Γ0 , x:A1 , y:A2 ) FV(e0 ) .
+     ;bs :Cons then follows σ[` 7→ (S(xh ), S(xt ))] ` `:L(A)
+     as required.                                                                    Furthermore if S, σ ` e ;bs v, σ 0 then S0 , σ ` e0 ;bs
+                                                                                     v, σ 0 by a derivation of the same length (and structure),
+;bs :Match-Cons From σ ` S:Γ FV(e), the premises of                                 since both new variables refer to the same value as the
+     ;bs :Match-Cons, and Lemma 3 we deduce σ \ ` `                                  old variable before. The same holds for the annotated
+     S[xh 7→ vh ][xt 7→ vt ]:(Γ, xh :A, xt :L(A)) hence the re-                      statements.
+     sult follows directly from the induction hypothesis.
+                                                                                     By Lemma 6 we have n + Υ(σ, S, Γ) + q ≥ n +
+                                                                                     Υ(σ, S0 , (Γ0 , x:A1 , y:A2 )) + q hence the induction hy-
+                                                                                     pothesis yields the desired m0 .
+We define Υ : heap × Val × LF-type −→ Q+ by
+                                                                               ;bs :Var The rule ;bs                            0
+                                                                                                     ♦ :Var requires m = m , hence it
+       Υ(σ, v, 1) = Υ(σ, c, B) = 0                                                  suffices to show that n + Υ(σ, S, Γ) + q ≥ n0 +
+       Υ(σ, (v1 , v2 ), A ⊗ B) = Υ(σ, v1 , A) + Υ(σ, v2 , B)                        Υ(σ, S(x), Γ(x)) + q, which follows immediately as
+       Υ(σ, inl(v), (A, k) + (B, l)) = k + Υ(σ, v, A)                               n ≥ n0 by the premise of LF♦ :Var and Υ(σ, S, Γ) ≥
+       Υ(σ, inr(v), (A, k) + (B, l)) = l + Υ(σ, v, B)                               Υ(σ, S(x), Γ(x)) by definition, since x ∈ dom Γ follows
+       Υ(σ, NULL, L(A, k)) = 0                                                      again by the premise of LF♦ :Var.
+       Υ(σ, `, L(A, k)) = k + Υ(σ, σ(`), A ⊗ L(A, k))
+                                                                               ;bs :Fun Let e = f(y1 , . . . , yp ). For the sake of simplic-
+and furthermore                                                                     ity we ignore the renaming of the function calls argu-
+                                X
+                                                                                    ments into the functions symbolic arguments names
+                                         `              ´
+             Υ(σ, S, Γ) :=              Υ σ, S(x), Γ(x)
+                              x∈dom Γ                                               and assume those names to be equal. Hence let D :=
+
+
+
+
+                                                 Extended version, for WWW only – July 2, 2009
+      [y1 7→v1 , . . . , yp 7→vp ] ⊆ S according to the premises of
+      ;bs :Fun.
+      Assume Σ(f) = (A1 , . . . , Ap , k) → (C, k0 ), hence ∆ :=          Corollary 1. If P is a valid LF♦ program containing a
+      y1 :A1 , . . . , yp :Ap ⊆ Γ and n ≥ k as well as n − k + k0 ≥     function symbol
+      n0 by the premises of LF♦ :Fun.                                        f : L(B, n1 ) , . . . , L(B, nk ) , m −→ L B, n0 , m0
+                                                                                `                                 ´  ` `     ´     ´
+
+      Since P is a valid LF♦ program we have ∆, k `Σ
+                                                                        then the function call f (l1 , . . . , lk ) evaluates properly to a list
+      ef :C, k0 . Obviously we also have σ ` D : ∆. For
+                                                                        l0 , provided that there are at least m + ki=1 ni |li | free mem-
+                                                                                                                        P
+      m ≥ n + Υ(σ, S, Γ) + q ≥ k + Υ(σ, D, ∆) + (n − k + q)
+      we apply the induction hypothesis to the premise of               ory cells available, where |li | denotes the number of nodes of
+      ;bs :Fun and obtain m, D, σ ` ef ;bs             0   0            list li . After the evaluation there are at least m0 + n0 |l0 | free
+                                                 ♦ v, σ , m with
+      m ≥ k + Υ(σ , v, C) + (n − k + q) = (n − k + k0 ) +
+         0      0       0                                               cells available.
+      Υ(σ 0 , v, C) + q ≥ n0 + Υ(σ 0 , v, C) + q as required.
+
+;bs :Let Let q0 := Υ(σ, S, Γ2 ) + q and m ≥ n +                         7.     INFERENCE OF ANNOTATIONS
+     Υ(σ, S, (Γ1 , Γ2 )) + q = n + Υ(σ, S, Γ1 ) + q0 hence ap-
+                                                                        Recall that a linear program (LP) is a pair (V, C) where V
+     plying the induction hypothesis to S, σ ` e1 ;bs v0 , σ0
+                                                                        is a set of variables and C is a set of inequalities of the form
+     yields m0 ≥ n0 + Υ(σ0 , v0 , A) + q0 .
+                                                                        a1 x1 + . . . an xn ≤ b where the xi are variables from V and
+      Let S 0 := S FV(e2 ) = dom Γ2 . By σ R(σ, S 0 ) =               the ai and b are rational numbers.
+      σ 0  R(σ, S 0 ) according to the premises of ;bs :Let,              In addition, one may specify an objective function which
+      we obtain Υ(σ, S, Γ2 ) = Υ(σ0 , S, Γ2 ) by Lemma 5.               is a term of the form c1 x1 + · · · + cn xn where the xi are
+      Thus m0 ≥ n0 + Υ(σ0 , v0 , A) + Υ(σ0 , S, Γ2 ) + q =              from V and the ci are rational numbers. In this case, one
+      n0 + Υ(σ0 , S[x7→v0 ], Γ2 , x:A) + q. Thence the induc-           defines an optimal solution to be a solution that minimizes
+      tion hypothesis applied to S[x7→v0 ], σ0 ` e2 ;bs v, σ 0          the value of the objective function.
+      yields m0 ≥ n0 + Υ(σ 0 , v, C) + q as required.                      Our aim in this section is the following. Given an LF
+      The induction hypothesis was applicable in both cases             program P we want to discover whether there exists an LF♦
+      by the premises of LF♦ :Let and in the latter case addi-          program P 0 such that |P 0 | = P . To this end, we notice
+      tionally by σ0 ` S[x7→v0 ]:{Γ2 , x:A} which follows via           that the structure of any LF♦ -derivation is determined by
+      Lemma 4 from σ0 ` [x7→v0 ]:A and via Lemma 3 from                 its underlying LF-derivation.
+      σ ` S, Γ2 .                                                          This means that if we are given an LF-derivation of some
+                                                                        program P all that needs to be done in order to obtain a
+;bs :Cons According to ;`bs                         0
+                             ♦ :Cons we ´have m = m +                   corresponding LF♦ -derivation is to find the numerical val-
+     SIZE (v), where v = S(xh ), S(xt ) , hence we must                 ues arising in type annotations in such a way that all the
+     show that n + Υ(σ, S, Γ) + q − SIZE (v) ≥ n0 +                     numerical side conditions are satisfied.
+     Υ(σ[`7→v], `, L(A, k)) + q holds.                                     To discover these annotations, we assign to a given LF-
+      By the premise of LF♦ :Cons we deduce n − SIZE (v) ≥              program P (assumed to be equipped with a typing deriva-
+      n0 + k + SIZE (A ⊗ L(A, k)) − SIZE (v) = n0 + k where             tion) an LP L(P ) with the property that solutions to L(P )
+      the equality follows since {xh :A, xt :L(A, k)} ⊆ Γ and           are in 1-1 correspondence with LF♦ programs P 0 such that
+      σ ` S:Γ.                                                          |P 0 | = P . The LP L(P ) is the pair (V, C) where V con-
+                                                                        tains one specific variable for every occurrence of a numeri-
+      Again by {xh :A, xt :L(A, k)} ⊆ Γ and the premises                cal value in a possible LF♦ typing derivation.
+      of ;bs :Cons we observe Υ(σ, S, Γ) ≥ Υ(σ, v, A ⊗                     The set C collects all the inequalities arising as side condi-
+      L(A, k)) = Υ(σ[`7→v], `, L(A, k)) − k which completes             tions in such a derivation. This includes in particular equal-
+      the claim (as k cancels out).                                     ity constraints that are implicit in that types are sometimes
+                                                                        required to be equal, e.g. in rule LF♦ :Var. Note that an
+;bs :Match-Cons Let S 0 := S[xh 7→vh ][xt 7→vt ] and Γ0 :=
+                                                                        equality constraint may be encoded as a pair of inequality
+     Γ \ x ∪ {xh :A, xt :L(A, k)}. From σ ` S : Γ FV(e) then
+                                                                        constraints. Furthermore we add the constraints that all
+     follows σ \ ` ` S 0 : Γ0  FV(e2 ) as ` 6∈ R(σ, S 0  FV(e2 ))
+                                                                        occurring variables are nonnegative, as all LF♦ -type anno-
+     according to a premise of ;bs :Match-Cons.
+                                                                        tations are nonnegative.
+      The application of the induction hypothesis to                       As an illustrative example, we consider a program P that
+      m0 , S 0 , σ \ ` ` e2 ;bs♦ v, σ 0 , m0 then yields the            contains a single function symbol rev aux : (L(A) , L(A)) →
+      desired m0 , provided that n + Υ(σ, S, Γ) + q ≥                   L(A) with the defining expression as given in Example 1.
+      n + SIZE (A ⊗ L(A, k)) + k + Υ(σ \ `, S 0 , Γ0 ) + q −            We have the LF typing derivation shown in Figure 1.
+      SIZE (σ(`)) = n + k + Υ(σ \ `, S 0 , Γ0 ) + q since m =              In order to form L(P ) we consider an “indeterminate”
+      m0 − SIZE (σ(`)) and SIZE (A ⊗ L(A, k)) = SIZE (σ(`))             LF♦ -derivation as in Figure 2. It is clear that any LF♦ -
+      by the premise of ;bs♦ :Match-Cons.                               derivation matching the LF-derivation of P arises as an in-
+      By the premises of ;bs :Match-Cons            we have             stantiation of the derivation in Figure 2 satisfying the con-
+                                                         ´ S(x) =       straints given in Figure 3. Of course, we can readily elimi-
+      ` and σ(`) = (vh , vt ) = S 0 (xh ), S 0 (xt ) . Hence
+                                          `
+                                                                        nate all simple equality constraints given in Figure 3 leaving
+      Υ(σ, S,
+            ` Γ) = Υ(σ, `,     ´ x) + Υ(σ, S \ x, Γ \ x) = k +
+      Υ(σ, S 0 (xh ), S 0 (xt ) , A ⊗ L(A, k)) + Υ(σ, S \ x, Γ \ x) =        c = n2 − SIZE (A) − 1 − b1                n3 ≥ c
+      k + Υ(σ \ `, S 0 (xh ), S 0 (xt ) , A ⊗ L(A, k)) + Υ(σ \ `, S \
+                   `                    ´
+                                                                         n2 ≥ SIZE (A) + 1 + b2 + n3          n3 − c + d ≥ d
+      x, Γ \ x) = k + Υ(σ \ `, S , Γ0 ) where the penultimate
+                                      0
+
+      equation follows again by ` 6∈ R(σ, S 0  FV(e2 )).                 c≥d
+
+
+
+
+                                              Extended version, for WWW only – July 2, 2009
+                                                                                                 Σ(rev aux) = (L(A) , L(A)) → L(A)
+                                                                                  LF:Cons                                                  LF:Fun
+                                        y:L(A) , h:A ` cons(h, y) : L(A)                        t:L(A) , r:L(A) ` rev aux(t, r) : L(A)
+                         LF:Var                                                                                                            LF:Let
+     y:L(A) ` y : L(A)                              y:L(A) , h:A, t:L(A) ` let r=cons(h, y) in rev aux(t, r) : L(A)
+                                                                                                                               LF:List-Elim
+        x:L(A) , y:L(A) ` match x with | nil ⇒ y | cons(h, t) ⇒ let r=cons(h, y) in rev aux(t, r) : L(A)
+
+                                                       Figure 1: Derivation of P in LF
+
+
+                                                                                    LF♦ :Cons                                             LF♦ :Fun
+                                               y:L(A, a3 ) , h:A, n2 `                                t:L(A, a5 ) , r:L(A, a6 ) , n3 `
+                                                 cons(h, y) : L(A, a4 ) , m2                             rev aux(t, r) : L(A, a7 ) , m3
+                              LF♦ :Var                                                                                                    LF♦ :Let
+      y:L(A, a1 ) , n1 `                                     y:L(A, a8 ) , h:A, t:L(A, a9 ) , n4 `
+        y : L(A, a2 ) , m1                                     let r=cons(h, y) in rev aux(t, r) : L(A, a10 ) , m4
+                                                                                                                            LF♦ :List-Elim
+          x:L(A, a11 ) , y:L(A, a12 ) , n5 `
+            match x with | nil ⇒ y | cons(h, t) ⇒ let r=cons(h, y) in rev aux(t, r) : L(A, a13 ) , m5
+where rev aux : (L(A, b1 ) , L(A, b2 ) , c) → (L(A, b3 ) , d). As an indeterminated LF♦ -type, A may contain further parameters.
+
+                                           Figure 2: Indeterminate derivation of P in LF♦ .
+
+
+                             a1 = a2 , n1 ≥ m1                                                                LF♦ :Var
+                             a3 = a4 , n2 ≥ SIZE (A) + 1 + a3 + m2                                            LF♦ :Cons
+                             a5 = b1 , a6 = b2 , a7 = b3 , n3 ≥ c, n3 − c + d ≥ m3                            LF♦ :Fun
+                             a8 = a3 , a9 = a5 , a4 = a6 , a10 = a7 ,
+                             n4 = n2 , m2 = n3 , m3 = m4                                                      LF♦ :Let
+                             a12 = a1 , a12 = a8 , a11 = a9 , a13 = a2 , a13 = a10 ,
+                             n5 = n1 , m5 = m1 , n5 = n4 − SIZE (A) − 1 − a11 , m5 = m4                       LF♦ :List-Elim
+                             c = n5 , d = m5 , b1 = a11 , b2 = a12 , b3 = a13                                 Valid program
+                             a1 , . . . , a13 , b1 , . . . , b3 , c, d, n1 , . . . , n5 , m1 , . . . m5 ≥ 0   Nonnegativity
+There may be further trivial constraints arising from the indeterminates in A.
+
+                                        Figure 3: Constraints of LF♦ -derivation in Figure 2
+
+plus the nonnegativity constraints. Since we are only inter-                         After simplification and elimination of all variables not
+ested in the values of variables occurring within first-order                      occurring within the signature we are left with the following
+types, we eliminate n2 , n3 here in this example for a better                      inequalities:
+understanding of the set of solutions and obtain:
+                                                                                           x1 ≥ x2
+  c≥d≥0                                          b1 ≥ b2 = b3 ≥ 0                          x1 ≥ −(3 + l1 ) + (3 + l2 ) + x2
+An optimal solution with respect to the sum of all variables                               x1 ≥ −2(3 + l1 ) + 2(3 + l2 ) + x2
+is then given by c = d = b1 = b2 = b3 = 0. Hence the                                       x1 ≥ −3(3 + l1 ) + 2(3 + l2 ) + x1 − x2 + x2
+typing rev aux : (L(A, 0) , L(A, 0) , 0) → (L(A, 0) , 0) can be
+                                                                                           x2 ≥ x3
+derived in LF♦ , which signifies that rev aux can be evaluated
+without any extra heap space.                                                              x2 ≥ −(3 + l2 ) + (3 + l3 ) + x3
+   These equations may also be regarded as the “most gen-                                  x2 ≥ −2(3 + l2 ) + 3(3 + l3 ) + x2 − x3 + x3
+eral LF♦ -type” of rev aux, e.g. by b1 ≥ b2 = b3 we eas-
+ily see that rev aux may also operate on lists containing                          plus nonnegativity constraints. A sensible solution to these
+an arbitrary amount of extra heap space, hence rev aux :                           inequalities is
+(L(A, 7) , L(A, 7) , 0) → (L(A, 7) , 0) could be derived if nec-                                tos : (L(B ⊗ B, 0) , 3) → (L(B ⊗ B, 0) , 0)
+essary by using rev aux in a more complicated program con-
+                                                                                                sec : (L(B ⊗ B, 0) , 3) → (L B ⊗ B, 32 , 0)
+                                                                                                                            `         ´
+text.
+                                                                                                tpo : (L B ⊗ B, 32 , 0) → (L(B ⊗ B, 0) , 0)
+                                                                                                        `         ´
+   The program from Example 4 portrays the usefulness of
+rational solutions. For the sake of simplicity we unify some
+                                                                                   This solution can be found by an automatic solver for linear
+variables which are obviously equated. We therefore assume
+                                                                                   constraints if the objective function punishes annotations
+the following enriched indeterminate signature:
+                                                                                   contained deeply within nested lists more than those occur-
+        tos : (L(B ⊗ B, l1 ) , x1 ) → (L(B ⊗ B, l3 ) , x3 )                        ring on toplevel, which is usually a sensible thing to do.
+        sec : (L(B ⊗ B, l1 ) , x1 ) → (L(B ⊗ B, l2 ) , x2 )                        However, choosing the proper objective function might de-
+                                                                                   pend on particular circumstances and is discussed in more
+        tpo : (L(B ⊗ B, l2 ) , x2 ) → (L(B ⊗ B, l3 ) , x3 )                        detail in [11].
+
+
+
+
+                                                 Extended version, for WWW only – July 2, 2009
+Suppose we want to apply tos to the list l stored at ` in the     in the general case finding integral solutions is again feasible
+heap σ having length |l| = n. This list occupies 3n heap cells    whereas finding optimal solutions is NP-hard.
+(according to the definition of SIZE (·) in section 2, we need
+3 cells per node: a pair of booleans and one pointer; also        8.1     Inferring toplevel annotations
+see rule ;♦ :Cons). According to the type of tos, 0n + 3          Suppose that we are only interested in solutions where all
+extra heap cells are required for evaluation (the additionally    variables that occur within zero-order (sub-)types are zero
+reserved heap space for l, which is Υ(σ, `, L(B ⊗ B, 0)) = 0      as well as the variables occurring to the right hand side of
+plus 3 explicitly reserved cells). This amounts to 3n+3 heap      first-order types.
+cells in total.                                                      In particular, we are looking at signatures of the form
+   Now we first apply sec to l and call the resulting heap        (A1 , . . . , A` , n) → (B, 0) where the Ai and B are LF♦ -types
+σ 0 Since sec ˚ ˇdestroys every third element of the list,        with all annotations equal to zero.
+|sec(l)| = 32 n . Calculating the memory resources again,            Inspection of the typing rules then shows that after simpli-
+now according to the result type of sec yields: 3( 23 n ) +
+                                                       ˚ ˇ
+                                                                  fication of equality constraints the remaining system consists
+Υ(σ 0 , `, L B ⊗ B, 32 ) = 3( 23 n ) + 32 23 n ≤ 3n + 3. The      entirely of constraints of the form
+            `         ´      ˚    ˇ      ˚    ˇ
+memory cells freed by deleting list nodes of the input list                       x0 ≥ a1 x1 + a2 x2 + · · · + a` x` + b
+allow an increase of additionally reserved heap space for the
+output list: Each deleted node frees three cells; as there are    where the xi are not necessarily distinct variables, the ai are
+at least 2 remaining nodes per deleted node, the additional       nonnegative integer coefficients, and b is an arbitrary inte-
+reserved heap space per node is 32 .                              ger constant. The only typing rules which might produce
+   The inequality shows a possible memory leak of at most         inequalities not of this form are LF♦ :Fun, LF♦ :Sum-Elim,
+three cells in the case that l has length divisible by three.     LF♦ :List-Elim, but we know that here the problematic neg-
+This is due to the`fact that´sec needs 3 additional cells to      ative variables (i.e. those occurring positively on the left
+ensure the type L B ⊗ B, 23 in the case that l has length         hand side of the ≥ or negatively on the right hand side) are
+n = 3i + 2 for some i ∈ N. If the length is divisible by three,   all zero by the assumption made in the simplified case. We
+these extra resources are not needed, thus wasted.                call such a constraint almost positive.
+   We notice that the toplevel function tos also exhibits a
+“resource leak” since the three additional units required to          Theorem 2. Let ({x1 , . . . , xd }, C) be an LP where C
+call never show up in the result regardless of the length of      consists entirely of almost positive constraints.             Let
+the input. We remark that “deforestation”, i.e., elimination      c1 , . . . , cd ∈ N. The optimal integral solution of this LP
+of the intermediate result of the call to sec could overcome      with respect to the objective function c1 x1 + . . . cd xd can be
+this. Whether this is an instance of a general pattern we         found in polynomial time.
+cannot say at this point.
+   While it should be clear that fractional annotations de-       To prove this one shows that the optimal rational solution
+scribe the correct asymptotic behaviour one may wonder            is necessarily integral.
+whether there might be problems with concrete inputs since,         Proof. Let x̂ ∈ Qd be the optimal (not necessarily inte-
+for example, allocating 32 cells is not possible.                 gral) solution of the given LP.
+   Consider a list l of length two, thus occupying 6 cells in       By the property that all constraints are almost positive
+view of SIZE (B ⊗ B ⊗ L(·)) = 3. Applying sec to l returns        we claim that already x̂ ∈ Zd holds. For v in Q define
+an identical version of l and because of the annotation 32        bvc = max{c∈Z | c ≤ v}. Let xi ≥ a1 x1 + · · · + ad xd + b be
+signals the availability of 3 = 2 · 32 cells thus returning the   one of the constraints. Now,
+three extra cells requested by sec in this case.
+   But now suppose that we match against this list; the rule      bx̂i c ≥ ba1 x̂1 + · · · + ad x̂d + bc ≥ a1 bx̂1 c + · · · + ad bx̂d c + b
+LF♦ :List-Elim then indicates the availability of 32 + 3 cells    The first inequality follows since x̂ is a valid solution,
+in the cons-branch. Of these, we can only use 4 immediately       whereas the second inequality follows from the fact that the
+for storing operations on the heap. However, if we match          ai are positive and the definition of truncation.
+again against the remaining part we gain access to the entire        Since all the coefficients of the objective function are pos-
+9 = 6 + 3 cells. Recall that SIZE (A) ∈ N.                        itive, we deduce x̂ = bx̂c since otherwise bx̂c would be a
+                                                                  better solution than x̂.
+8.   INFERENCE FOR LFN,lin
+                                                                   For an example we consider the LP arising from Exam-
+In this section we consider the problem of inferring deriva-      ple 2. In the enriched signature there are only three variables
+tions in the fragment LFN,lin
+                           ♦    from Section 5 which removes      remaining in the simplified case:
+the sharing rule and restricts resource annotations to natu-
+ral numbers. Clearly, such derivations for a given program
+                                                                               sort : (L(A, 0) , xs ) → (L(A, 0) , 0)
+P are in 1-1 correspondence to integral solutions of L(P ).
+   As is well-known finding integral solutions of arbitrary                     ins : (A, L(A, 0) , xi ) → (L(A, 0) , 0)
+LPs, let alone optimal ones, is an NP-hard problem.                             leq : (A ⊗ A, xl ) → (B ⊗ (A ⊗ A) , 0)
+   However, we show that in a certain simplified subcase we
+can efficiently find integral solutions to L(P ) that are opti-
+mal with respect to any objective function c whose coeffi-        We do not give a concrete implementation of leq here and
+cients are all nonnegative. As we want to minimize resource       just assume that a call to leq does not require any resources.
+consumption, this is a sensible assumption on the objective       Therefore we immediately set xl := 0 throughout this exam-
+function in the simplified subcase. Moreover, we show that        ple. The actual value of SIZE (A) is unimportant.
+
+
+
+
+                                          Extended version, for WWW only – July 2, 2009
+  Now we derive the LP as usual, inserting 0 whenever a new        We remark that this result does not hold in the presence of
+numerical value is needed within an LF♦ zero-order type or         rules LF♦ :Share and LF♦ :List-Elim’.
+in the right-hand side of a first-order type.
+  After simplifying we are left with four almost positive con-       Corollary 2. There exists a polynomial time algorithm
+straints:                                                          that given a valid LFlin -program P determines a solution of
+                                                                   L(P ) if one exists and reports failure otherwise.
+         xi ≥ SIZE (A) + 1                     xs ≥ 0
+                                                                   Reconsidering Example 4 with this method yields:
+         xi ≥ 2xi − (SIZE (A) + 1)             xi ≥ 0
+                                                                             tos : (L(B ⊗ B, 3) , 6) → (L(B ⊗ B, 3) , 0)
+hence xs = 0 and xi = SIZE (A) + 1 would be the optimal
+solution for any objective function c1 xs + c2 xi with c1 , c2 ≥             sec : (L(B ⊗ B, 3) , 6) → (L(B ⊗ B, 6) , 0)
+0.                                                                           tpo : (L(B ⊗ B, 6) , 0) → (L(B ⊗ B, 3) , 0)
+   Many more programs fall under the simplified subcase.
+This includes the quicksort example in Section 9 and all the       We note that this integral solution requires additional re-
+LFPL-examples contained in [8].                                    sources three times the length of the input list, which are
+   We remark that setting the annotations contained in types       finally left over after computation, whereas the fractional
+and in result positions to fixed values other than zero also       solution shows that these are unnecessary as can also be
+leads to almost positive LPs.                                      seen by merging the definitions of tpo and sec into specific
+                                                                   optimized linear functional code for tos.
+8.2    Efficient solutions for the general case                       Although there are other integral solutions for this ex-
+Let us call an LP almost conical if all inequalities are of one    ample, the presented solution is (under certain aspects) the
+of the following two forms:                                        best integral solution. However we cannot guarantee this.
+                                                                   While finding a solution to an almost conical LP is feasible,
+        a1 x1 + · · · + a` x` ≤ 0       x≥b                        finding an optimal solution is not:
+where ai ∈ Z and b ∈ N.                                              Theorem 4. For every instance Φ of 3SAT with m vari-
+   In this case, the set of rational solutions is closed under     ables we can find an almost conical LP and an objective
+multiplication with scalars λ ≥ 1. Therefore, we can obtain        function so that a solution of objective value ≤ n exists iff
+an integer solution from a rational solution by multiplying        Φ is satisfiable.
+with the least common denominator.
+   We now show that for any LFlin -program P the LP L(P )            Proof. Let Φ = (u11 ∨ u12 ∨ u13 ) ∧ · · · ∧ (un1 ∨ un2 ∨
+can be transformed into an almost conical one by performing        un3 ) with each uij representing a literal and assume that Φ
+a substitution of variables. Solving the resulting system and      contains m distinct boolean variables vk .
+substituting back then yields a solution of L(P ).                   Construct the corresponding ILP as follows:
+   We observe that the only places where constants different         1. First we introduce the variable z and the constraint
+from zero are introduced into constraints is via SIZE (·) in            z ≥ 1.
+the rules LF♦ :Cons, LF♦ :List-Elim.
+   The nonzero constants of the form SIZE (A) always occur           2. For each of the m distinct variables vk in Φ we in-
+together with the variable measuring the resource content of            troduce the integer variables xk and x̄k and the con-
+the corresponding list type. More precisely, for each variable          straints xk ≥ 0, x̄k ≥ 0 and xk + x̄k − z ≥ 0.
+k arising from an (indeterminate) type L(A, k) we introduce
+the substitution k̃ = k + SIZE (A ⊗ L(A, k)). Intuitively,           3. For each clause ui1 ∨ ui2 ∨ ui3 we introduce
+                                                                        the constraint  w1 + w2 + w3 − z ≥ 0 where
+k̃ measures the total resource requirement associated with                     (
+a particular node of the data structure in question. We                          xk | uij = vk
+                                                                        wj :=                    .
+claim that after performing these substitutions the resulting                    x̄k | uij = ¬vk
+system is almost conical.
+   All the abovementioned inhomogeneous constraints aris-          The constructed LP is obviously  P almost positive. As the
+ing from rules LF♦ :Cons, LF♦ :Tree-Elim, become homoge-           objective function we choose m       k=1 xk + x̄k . Obviously the
+neous after the substitution. The nonnegativity constraints        best value of the objective function we may expect is m,
+k ≥ 0 become k̃ ≥ SIZE (A) which fits the second kind of           since from the constraints in 1 and 2 follows xk + x¯k ≥ 1.
+inequalities in an almost conical LP.                                 From the constraints constructed by 3 we deduce that any
+   Finally, we must consider equality constraints arising from     optimal solution (ẑ, x̂) with value m gives rise to a successful
+matching LF♦ -types. In view of the existing LF-derivation         valuation ρ of Φ:
+we know that only those LF♦ -types with equal underly-
+                                                                                          (
+                                                                                             true    | x̂k = 1 ∧ˆ
+                                                                                                                ¯xk = 0
+ing LF-type will ever be matched against each other. But                       ρ(vk ) :=
+SIZE (A) and hence the substitutions we perform depend                                       f alse | x̂k = 0 ∧ˆ¯xk = 1
+only on underlying LF-types. Thus, an equation of the from         and vice versa.
+k1 = k2 becomes k̃1 = k̃2 after the substitution. Of course,
+this is equivalent to k̃1 − k̃2 ≤ 0, k̃2 − k̃1 ≤ 0.                Moreover, it was shown in [11] that such ILPs may indeed
+   We have thus shown the following:                               arise from inference problems. Hence we have:
+   Theorem 3. Let P be a valid LFlin -program then there             Corollary 3. Let P be a valid LF program. Finding an
+exists an almost conical ILP (V, C) and a nonnegative in-          optimal solution of I(P ) with respect to a given, arbitrary
+teger vector c such that the solution set of L(P ) is equal to     objective function is an NP-hard task.
+{x − c | x solves C}.
+
+
+
+
+                                           Extended version, for WWW only – July 2, 2009
+9.      EXAMPLES                                                        resource associated with such a tree is k times the number
+In this section we collect several illustrative examples.               of its internal nodes.
+
+   Example 5. We demonstrate that the Quicksort algo-
+rithm falls within the simplified subcase presented in Sec-                   pathlist : (T(A, 1) , 2) → (L(L(A, 0) , 0) , 0)
+tion 8.1:                                                                      pathacc : (T(A, 1) , L(A, 0) , 2) → (L(L(A, 0) , 0) , 0)
+             qsort : (L(A, 0) , 0) −→ L(A, 0)                                   infix ++ : (L(C, q) , L(C, q) , 0) → (L(C, q) , 0)
+          split by : (A, L(A, 0) , 0) −→ L(A, 0) ⊗ L(A, 0)              As we referred to ++ a few times, we present here a generic
+            infix ≤ : (A ⊗ A, 0) → (B, 0)                               version. For this example it suffices to set C = L(A, 0) and
+          qsort(l) = match l with                                       q := 0.
+                     | nil ⇒ nil
+                                                                           pathlist(t) = pathacc(t, nil)
+                       |   cons(h, t) ⇒
+                                                                          pathacc(t, c) = match t with
+                           match split by(h, t) with u ⊗ l ⇒                                |   leaf ⇒ cons(c, nil)
+                           qsort(u) ++ cons(h, nil) ++ qsort(l)                             |   node(a, l, r) ⇒ let x=cons(a, c) in
+     split by(p, l) = match l with                                                                        ` ´              ` ´
+                                                                                                 pathacc l, x ++ pathacc r, x
+                      | nil ⇒ nil ⊗ nil
+                                                                                ++(l, r) = match l with
+                       |   cons(h, t) ⇒
+                                                                                           | nil ⇒ r
+                            match split by(p, t) with u ⊗ l ⇒
+                                                                                            |   cons(h, t) ⇒ cons(h, t ++ r)
+                            if h ≤ p then cons(h, u) ⊗ l
+                                     else u ⊗ cons(h, l)                The function pathlist turns a tree into a list of lists of
+                                                                        type A. The sublists contain the labels of the internal nodes
+Please note that the standard functional implementation of              along the path from each leaf to the root.
+quicksort, using a filtering function twice with mutually ex-              The nodes of the sublists (one for each leaf) are aliased
+clusive filter conditions instead of split by, has no valid             among each other, thereby mimic the exact structure of the
+LF♦ -derivation. Calling the filter twice requires the dupli-           former tree within the heap, saving an exponential amount
+cation of the input list, while the type information is not             of space. However, this structure should only be used for
+enough to deduce that the filter cuts down each copy so that            read-only purposes, as destroying any of the element lists
+the sum of the lengths of each list is equal to the original            leads to malignant sharing.
+list.
+   The sharing of heap-allocated data structures may sim-
+ulate a duplication in some situations, but this of course
+restricts the use to read-only access (except for the last ac-
+                                                                        10.    RELATED WORK
+cess) in order to prevent malignant sharing.                            Approaches based on abstract interpretation and symbolic
+                                                                        evaluation [7, 13, 4, 20, 5, 6] go in the direction of the naive
+The following two examples show a sensible use of sharing               approach mentioned in the Introduction. The structure of
+and hence rely on rule LF♦ :Share; their evaluation exhibits            the inferred resource bound matches the structure of the
+no malignant sharing on all possible inputs so that Theo-               program. Where the program contains a while loop or a re-
+rem 1 applies.                                                          cursion the bounding function will do so as well. This is not
+                                                                        meant to diminish the value of those works: To begin the
+  Example 6. For calculating the length of a list it is con-            abstract interpretation removes useless computation so that
+venient to assume a type representing a finite part of the              computing the bound υ will in general be easier than run-
+natural numbers and the presence of the usual arithmetic                ning f itself. This can greatly simplify profiling and testing.
+functions, e.g. N := B⊗32 .                                             Furthermore, in many cases the recurrences reminiscent of
+               length : (L(A, 0) , 0) → (N, 0)                          iteration constructs in the original code can be solved using
+                                                                        various methods from computer algebra.
+            length(l) = match0 l with                                      What distinguishes our approach from these is that the
+                             |   nil ⇒ 0                                resulting linear bounds once established are trivial to evalu-
+                             |   cons(h, t) ⇒ 1 + length(t)             ate for concrete input lengths, that they are independently
+                                                                        verifiable and that the algorithm for their intention is prov-
+   Example 7. While the length of a list could still be com-            ably successful and efficient in a well-delineated subset of
+puted in LFlin
+           ♦ without destroying the list (length might im-              programs which comprises most textbook examples of func-
+mediately rebuild the input list and return it together with            tional programming such as reversal, quicksort, insertion
+the value for the length) at the cost of inconvenient pro-              sort, heap sort, Huffman codes, tree traversal, etc. Indeed,
+gramming, the following example exhibits proper sharing of              Unnikrishnan et al. [20] report performance problems with
+heap-allocated data structures.                                         medium-sized inputs and recommend to fit an algebraic ex-
+  This example uses a type T(A) of binary trees whose                   pression into a value table obtained from small inputs. This
+internal nodes are labelled with A; leaves are unlabelled               is acceptable for profiling purposes but certainly not for re-
+and represented by NULL. Its annotated version is T(A, k).              source certification.
+We have Υ(σ, NULL, T(A, k)) = 0 and Υ(σ, `, T(A, k)) =                     In other works like [3] the user must provide a conjectured
+k + Υ(σ, σ(`), A ⊗ T(A, k) ⊗ T(A, k)). Thus, the amount of              resource bound. The formalism can be used to validate
+
+
+
+
+                                                 Extended version, for WWW only – July 2, 2009
+it but even for the validation user interaction is required.     be the natural implementation of flattening on lists of lists.
+Moreover, this work only accounts for execution time not         Calling flatten(w) returns |w| heap space. However, our
+heap space.                                                      system assigns for example the type L(L(A, 0) , 0) → L(A, 0)
+   Another piece of well-known related work are Hughes and       hence not notifying the net resource-gain.
+Pareto’s sized types [10]. This system allows one to certify        To fix this particular case it is tempting to introduce some
+upper bounds on the number of constructor symbols in in-         kind of dependent typing allowing one to refer to the size or
+ductive data types. For example List k A is the type of Lists    length of the input in the cost term of the result position.
+of type A of length at most k, and accordingly “append” has      However, developing such a system whilst maintaining guar-
+the type List k1 A → List (k2 + 1) A → List (k1 + k2 ) A. A      antees on efficient solvability is a delicate matter and must
+comparison to the type of the append function ++ from Ex-        be left for future research.
+ample 7 reveals the different use of the annotations: While         As it stands, the system is sometimes insufficiently poly-
+the annotation of sized lists yields upper bounds on the         morphic. Namely, it can happen that two usages of an
+length, our annotation is a multiplicative constant which        already defined function require two different annotations.
+does not restrict the length of lists of this type. The ap-      Even if both these annotations are compatible with the defi-
+proaches are thus quite different technically.                   nition of f only one of them can actually be assigned in LF♦ .
+   Nevertheless, sized types can also be used to infer space     Consider, for instance, the identity function f : L(B) →
+bounds. The transition from size to space is made via region-    L(B) defined by f(x) = x. In LF♦ we must assign a partic-
+based memory management [19] which however, imposes un-          ular type, say L(B, 5) , 3 → L(B, 5) , 3. In this case, we are
+natural restrictions due to the fact that a given data struc-    not able to apply f to an argument of type L(B, 0).
+ture, e.g. a list, must reside entirely in one region. This         To address this problem within the framework of the given
+prevents the analysis of computations in which lifetimes of      system we can split a program into blocks of mutually de-
+data structures overlap, e.g. in the insertion sort algorithm    pendent functions and perform the analysis separately for
+according to §5.7 of [10]. The authors speculate on a possi-     each of the blocks of definition. When using a function f
+ble solution based on region resetting and liveness inference,   outside its block of definition we can consider the entire LP
+but this is not worked out in [10] nor in the later [16]. We     of function f’s definition rather than a particular solution.
+emphasize that proper dynamic memory allocation is not           This approach can be seen as a definitional extension if we
+modelled in [10]. This is acceptable in view of the intended     consider each occurrence of f outside its defining block as
+application of sized types to embedded programming, but          the usage of an identical copy of f.
+not—in our opinion—in a general functional programming              If we also want to enable polymorphic recursion, i.e., a
+context.                                                         different instantiation of constraint variables in every recur-
+   Another possible advantage of inferring space bounds di-      sive call, we must replace LF♦ with a constrained type sys-
+rectly, as we do, could lie in improved efficiency: Merely       tem whose judgments are of the form C, Γ, n ` e:A, n where
+checking sized type requires Presburger Arithmetic (com-         Γ, A, m, n may contain variables and C is a set of linear in-
+plete for doubly exponential time) compared to the poly-         equalities constraining these. The details are left for future
+nomial time LP that we use. In this regard it would of           work, but appear to be within the reach of the methods
+course be interesting to know the exact complexity of sized      developed here.
+type checking; more mundanely, whether the full strength            A similar issue arises with higher-order functions. Simple
+of Presburger Arithmetic is really needed for this problem.      use of higher-order functions merely as a means for modular-
+The feasibility of inference as opposed to checking is left      ization such as in combinators like map, filter, etc. can be
+unanswered in [16, 10].                                          accommodated by introducing several definitions, one for
+   Unlike [10] and [5] we do not analyse stack size in this      each usage, possibly hidden under some appropriate syn-
+paper. We think that the linear bounds on stack size are         tactic sugar. Formally, this kind of usage of higher-order
+often not adequate since typical algorithms can either be        functions is the one supported by the C language: the only
+optimised using tail recursion to use constant stack or use a    expressions of function types are variables and constants.
+stack of logarithmic size, e.g. divide-and-conquer methods.         If we aim for more general function expressions like
+   Furthermore, our system naturally encompasses trees,          partially-applied functions and lambda expressions as in
+lists of trees, etc., whereas sized types seem to work pri-      functional programming languages the problem of heap
+marily for linear data structures. While trees appear in the     space inference becomes much more complicated as we need
+formal presentation in [16] none of the examples uses them;      to monitor the size of closures which are much more depen-
+not even the type of the constructor for trees appears ex-       dent on dynamic aspects. This is discussed in some detail
+plicitly.                                                        in [9]. We do not see at this point how our work could be
+   On the other hand, [16] contains a detailed and interesting   extended to cover general higher-order functions, not even
+account of infinite lists (streams). An exploration of streams   linear ones. One referee suggested to investigate Reynolds’
+in our framework must be left to further research.               idea of defunctionalisation [17] which eliminates closures in
+                                                                 favour of sum types. Again, we leave this to future work.
+11.   CONCLUSIONS
+We have presented an efficient and automatic analysis of         12.    REFERENCES
+heap usage of first-order functional programs. While we           [1] Mobile resource guarantees. EU Project No.
+find that our analysis is surprisingly versatile and accurate         IST-2001-33149, see
+there are a number of ways in which it can be improved.               http://www.dcs.ed.ac.uk/home/mrg/.
+   Our analysis sometimes gives too modest assumptions            [2] David Aspinall and Martin Hofmann. Another type
+about the memory available after execution of a function.             system for in-place update. In D. Le Métayer, editor,
+A typical example is flatten : L(L(A)) → L(A) assumed to              European Symposium on Programming, volume 2305,
+
+
+
+
+                                         Extended version, for WWW only – July 2, 2009
+     pages 36–52. Springer LNCS 2305, 2002.                        ’99., pages 70–81, 1999.
+ [3] K. Crary and S. Weirich. Resource bound                  [11] Steffen Jost. Static prediction of dynamic space usage
+     certification. In Proc. 27th Symp. Principles of Prog.        of linear functional programs, 2002. Diploma thesis at
+     Lang. (POPL), pages 184–198. ACM, 2000.                       Darmstadt University of Technology, Department of
+ [4] P. Flajolet, B. Salvy, and P. Zimmermann.                     Mathematics.
+     Lambda-Upsilon-Omega: An assistant algorithms            [12] Naoki Kobayashi. Quasi-linear types. In Proceedings
+     analyzer. In T. Mora, editor, Applied Algebra,                ACM Principles of Programming Languages, pages
+     Algebraic Algorithms and Error-Correcting Codes,              29–42, 1999.
+     volume 357 of Lecture Notes in Computer Science,         [13] H.-W. Loidl. Granularity in Large-Scale Parallel
+     pages 201–212, 1989. Proceedings AAECC’6, Rome,               Functional Programming. PhD thesis, Department of
+     July 1988.                                                    Computing Science, University of Glasgow, 1998.
+ [5] Gustavo Gómez and Yanhong A. Liu. Automatic             [14] George Necula. Proof-carrying code. In Proc. 24th
+     accurate cost-bound analysis for high-level languages.        Symp. Principles of Prog. Lang. (POPL). ACM, 1997.
+     In Frank Mueller and Azer Bestavros, editors,            [15] Martin Odersky. Observers for linear types. In
+     Languages, Compilers, and Tools for Embedded                  B. Krieg-Brückner, editor, ESOP ’92: 4th European
+     Systems, ACM SIGPLAN Workshop LCTES’98,                       Symposium on Programming, Rennes, France,
+     Montreal, Canada. Springer, 1998. LNCS 1474.                  Proceedings, pages 390–407. Springer-Verlag, February
+ [6] Gustavo Gómez and Yanhong A. Liu. Automatic                  1992. Lecture Notes in Computer Science 582.
+     time-bound analysis for a higher-order language. In      [16] Lars Pareto. Types for crash prevention. PhD thesis,
+     Proceedings of the 2002 ACM SIGPLAN workshop on               Chalmers University, Göteborg, Sweden, 2000.
+     Partial evaluation and semantics-based program           [17] John C. Reynolds. Definitional interpreters for
+     manipulation, pages 75–86. ACM Press, 2002.                   higher-order programming languages. In Proceedings
+ [7] Bernd Grobauer. Topics in Semantics-based Program             of the 25th ACM National Conference, pages 717–740,
+     Manipulation. PhD thesis, BRICS Aarhus, 2001.                 1972.
+ [8] Martin Hofmann. A type system for bounded space          [18] Natarajan Shankar. Efficiently executing PVS.
+     and functional in-place update. Nordic Journal of             Technical report, Computer Science Laboratory, SRI
+     Computing, 7(4):258–289, 2000. An extended abstract           International, 1999.
+     has appeared in Programming Languages and Systems,
+                                                              [19] M. Tofte and J.-P. Talpin. Region-based memory
+     G. Smolka, ed., Springer LNCS, 2000.
+                                                                   management. Information and Computation,
+ [9] Martin Hofmann. The strength of non size-increasing           132(2):109–176, 1997.
+     computation. 2002. Proc. ACM Symp. on Principles of
+                                                              [20] Leena Unnikrishnan, Scott D. Stoller, and Yanhong A.
+     Programming Languages (POPL), Portland, Oregon.
+                                                                   Liu. Automatic accurate live memory analysis for
+[10] J. Hughes and L. Pareto. Recursion and dynamic data           garbage-collected languages. In Proceedings of The
+     structures in bounded space: towards embedded ML              Workshop on Languages, Compilers, and Tools for
+     programming. In Proc. International Conference on             Embedded Systems (LCTES), pages 102–111. ACM,
+     Functional Programming (ACM). Paris, September                2001.
+
+
+
+
+                                       Extended version, for WWW only – July 2, 2009
+

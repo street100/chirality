@@ -1,0 +1,899 @@
+                              Recursion                     and Dynamic Data-structures in Bounded                                              Space:
+                                                            Towards Em.bedded ML Programming
+
+                                                                                 John Hughes              Lars Pareto
+
+                                                                         Department of Computing Science
+                                                                      Chalmers University; S 412 96 Gateborg
+                                                                         {rjmh,pareto}@cs.   Chalmers. se
+
+
+
+Abstract                                                                                                 lists) in constant space; that 3) maintains        an upper bound
+                                                                                                         on the height of the run-time stack to guarantee that a pro-
+We present a functional language with a type system such                                                 gram never runs out of stack space, and that 4) maintains
+that well typed programs run within stated space-bounds.                                                 an upper bound on the memory allocations               to guarantee
+The language is a strict, first-order variant of ML with con-                                            that a program never runs out of heap space. The tech-
+structs for explicit storage management.      The type system                                            nique for termination      proofs (1) and the notion of sizes (2)
+is a variant of Tofte and TaIpin’s region inference system                                               are immediately     inherited from our previous work on sized
+to which the notion of sized types, of Hughes, Pareto and                                                types [HPS96, Par98], which does not address the bounded
+Sabry, has been added.                                                                                   space problem.     The techniques for memory allocation           (4)
+                                                                                                         are based on Tofte’s and Talpin’s          work on region infer-
+1     Introduction                                                                                       ence [TT97], which takes storage use into account, but which
+                                                                                                         cannot give space bounds for recursive data-structures.          The
+During the last decade, declarative           programming       has found                                use of a type and effect system to compute an upper bound
+its way to large-scale industrial         practice:    Erlang [AVW93]                                    for the run-time stack (3) is novel.
+is used by Ericsson to program telecommunication                 systems;                                     In the next section, we will introduce       our working lan-
+Lustre [HCRPSl]       by Aerospatiale         (among others) for em-                                     guage MML (embedded            ML): a strict, first order, purely
+bedded systems programming.             Aimed at different domains,                                      functional  language with explicit regions; we start by moti-
+these two languages are different in nature. Erlang is rich,                                             vating our approach, and then give an informal introduction
+but not very safe: it is a general purpose programming                 lan-                              to regions and to what programming           in the language looks
+guage extended with constructs             for concurrency,      but does                                like (sec. 2.1 and 2.2). The technical part of the paper de-
+not prevent a program from crashing - it’s not even stati-                                               fines the syntax (sec. 2.3), the semantics (sec. 3), and the
+cally typed. Lustre is safe but very restricted:            it guarantees                                type system (sec. 4) of MML. The technical part is followed
+that all programs terminate         and that they do not run out of                                      by a discussion of the correctness of the type system (sec. 5.1
+space, but then, all computations            must be expressed using                                     and 5.2), of the implementation       aspects of MML (sec. 5.3,
+booleans, numbers, streams and operations on these - not                                                 5.4, and 5.5), of four possible language extensions (sec. 5.6,
+even function definitions are allowed.                                                                   5.7, 5.8, and 5.9), and of two possible widenings of our ap-
+     These languages might be sufficient for their intended                                              proach (sec. 5.10, and 5.11).
+domains, but it is not hard to think of applications                 where
+they are not: picture an embedded program that maintains                                                 2   A Functional       Language      with   Explicit    Regions
+a few lookup-tables.     In Lustre, such a computation              cannot
+conveniently   be expressed. In Erlang it can, but at the cost                                           One praised aspect of functional           programming     is that it
+of a potential abortion at run-time.          That a program eventu-                                     entirely relieves the programmer         from specifying    where in
+ally computes a result is a fundamental             requirement     on any                               memory any run-time values should reside -- storage issues
+embedded program.                                                                                        are left to the compiler and to the run-time-system.
+     We propose a programming              language that guarantees                                           Coincidentally,     a long cursed aspect of functional       pro-
+termination    and execution       in constant space and that al-                                        gramming      has been that programs use far too much mem-
+lows user-defined     recursive      functions     and dynamic        data-                              ory and that its hard for the programmer            to mend this -
+structures.                                                                                              functional    compilers and run-time systems seem not able to
+     Our approach is to use a type and effect system with                                                solve these storage issues in a satisfying way
+1) a built in induction     principle to guarantee that recursive                                             A valid question, thus, is whether traditional       functional
+programs terminate,      with 2) a notion of sizes for data-types                                        language designs have taken the abstraction            from storage
+to allow manipulation       of dynamic data-structures            (such as                               management        too far? Will there not always be cases where
+                                                                                                         the programmer        can do a better job than the compiler, and
+    Permission    to make   digital or hard copies of all or part of this work for                       in which he is willing to undertake this effort? Is a program-
+    personal
+          or classroom          use is granted      without     fee provided    that
+                                                                                                         ming language that does not abstract             away from storage
+    copies are not made or distributed          for profit or commercial         advan-
+    tage and that copies bear this notice and the full citation                on the first page.        management        necessarily a lesser language?
+    To copy otherwise,     to republish,      to post on SMW~S         or to                                  The ML Kit project at Diku has convincingly              demon-
+    redistribute to lists, requires     prior specific      permission    and/or e fee.
+     ICFP ‘99 S/99 Paris, France
+                                                                                                         strated that SML can be given a semantics that also takes
+    Q 1999 ACM l-58113-11            I-9/99/0009...~5.00
+
+
+
+
+                                                                                                    70
+storage management         into account, that the programmer who                      Regions in MML can be passed to functions and also be
+understands      this can tune his programs to use significantly                 returned. The above program, for example, can be rewritten
+less space than before, and that the traditional        advantages of            to:
+high-level programming          by no means are lost by giving the
+programmer       control over the storage management            [TBE+].                           f XY r =             (%Y)P
+     Undeniably,      advances in compiler technology will reduce                                      gp         =    7np+nzp
+the potential      win of this approach,      but we shall proceed
+under the assumption          that programmers     - at least in the                          letreg        x#i       in   let a = f 5 66 z in g a
+near future - are cleverer than the compilers they use.
+                                                                                 Here, the function f creates a pair in an arbitrary       region
+     In the ML Kit, storage management              is implicit.      The
+                                                                                 specified by the region parameter r; the function g computes
+source language, SML, is automatically             translated      into a
+                                                                                 the sum of a pair stored in an arbitrary    region - note that
+compiler intermediate         language with constructs for storage
+                                                                                 no region parameter is necessary for this.
+management.          It is an understanding     of this intermediate
+                                                                                      Regions cannot, however, be constructed,       decomposed
+language, and of the translation         process that gives the pro-
+                                                                                 or compared:      the only way to introduce a region is by the
+grammer the desired control.
+                                                                                 letreg-construct;    the only way to use a region (except for
+     Our approach, instead, is to make storage management
+                                                                                 passing it around) is as a storage designator in a tuple- or a
+explicit.   The storage constructs of the ML Kit’s interme-
+                                                                                 constructor    expression.
+diate language are present at the source level of ours. We
+believe that in the domain of embedded systems, program-
+mers want that explicit control.                                                 2.2      Sized    Region             Types
+                                                                                 Consider    the program
+2.1    Programming          with   Regions
+                                                                                 lenxs   =casemofnil-+O;        conszm’-+l+Zenas
+Regions can be thought of as short-lived     heaps that are in-                  full n r = cons n ( case n of
+troduced and disposed of by the programmer.         A region is                                          0 + nil T
+empty at its point of creation, successively filled with values                                               2 + 1 + full 2 r) r
+during its lifetime, and discarded in one go when disposed.                      letreg     x#&3       i i in Zen(fuZZ 4 z)
+In contrast to heaps, regions are never garbage-collected:
+neither during their lifetimes, nor when they cease to exist.                    which presents two typical programming             slips, that would
+     Regions are associated with a region size that denotes                      both lead to a crash. In the definition         of Zen, the recursive
+the number of machine words occupied by a region; this size                      call is given xs rather than xs’, causing the run-time stack to
+is constant during the lifetime of a region.                                     grow out of hand; in the letreg-declaration,        the programmer
+     In MML, a region is introduced by the construct                             has correctly remembered          that it takes 3 words to store a
+                                                                                 cons cell, and one word to store nil; what he has overlooked
+                          letreg   z#e   in e’                                   is that the list returned by fall 4 x - or not returned in
+                                                                                 this case - has a length of five rather than four. This’leads
+which creates a region of the size determined by the expres-                     to an overfull region,
+sion e (a number), binds a reference to this region (a name)                          Let us look at how the type system of MML prevents
+to the variable 2, evaluates e’ in the current environment                       errors of these kinds. We start by looking at the basic notion
+extended with this binding, and which, finally, discards the                     of sized types. First of all, every inductively       defined value is
+region before returning the value of e’. Clearly, the value of                   associated with a size that denotes the number of iterations
+e’ must not be stored in this region; the region is merely to                    of the type definition necessary to define the value, e.g., the.
+be used by the computations      that produce this value.                        natural number 1 (which denotes succ zero) has size two; the
+     Two kinds of values - tuples and constructors        - can                  list nil has size one. No value can have size zero. Moreover,
+be stored in regions, and these values can only be stored in                     every inductively       defined type carries a size that gives an
+regions. To specify in which region a value should be stored                     upper bound on the sizes of the values in the type, e.g., the
+tuple- and constructor-expressions     are augmented with re-                    type Lists Nat2 contains the elements nil, 0 : nil, 1 : nil, 0 : 0 :
+gion parameters.   Atomic values, such as numbers, are stored                    nil, . . . , l:l:nil, but neither 2:nil, nor 0:O:O:nil.      (Refer to
+either on the stack or in the region of an enclosing tuple or                    [HPS96, Par981 for more details on sized types.)
+constructor,   and thus do not need any region parameters.                            This paper extends these types with region parameters:
+For example, the program to store the pair (5,66) in a re-                       tuple- and data-types        (but, notably, not numbers) are aug-
+gion accessible by x, and to compute the sum of the elements                     mented with a parameter           that specifies in which region a
+of this pair (which can be retrieved with the projection    op-                  value is stored.
+erators ~1 and ~2) is                                                                 The type of the intended list length function above, for
+                                                                                 example, would typically         be
+       letreg   x#i    in let a =     (5,66),    in ~1 a + ~2 a
+                                                                                              Zen :: V k a r . Listk a r + Natk with        d = 5k
+The annotation    on the region size indicates that the expres-
+sion is a region size expression    and not an ordinary natural                  and with the following interpretation:     given a list of size k,
+number.     This distinction    is necessary, because these two                  with elements of type a, and that resides in region r, Zen will
+classes of numbers have different types - we shall return to                     return a natural number of size Ic.
+this below.                                                                           Another extension present in this type is the stack effect
+    The size of the region above is taken to be 2 because two                    6, which states that the temporary     use of stack-space during
+words are necessary to store a pair.                                             any execution of Zen, is 5 times k words. (Five, because, at
+                                                                                 each recursive call, the values of x, m’, 1, and m’ again, as
+
+
+
+
+                                                                            71
+well as a return address, will reside on the run-time stack -                  offset is never decreased. For example, writing w ’ . . w for
+this will be evident when we introduce the abstract machine                    a sequence of machine words, and _ for an undefined value,
+semantics below.)                                                              the region stack during the evaluation of
+    The termination-proof-technique     employed by the type
+system, and that traps the first bug above, consi.sts of a                                    letreg   x#4 in letreg   y#i in
+base case, and an inductive case, which, for len, reduces to                                  let a =: (7,8,9)z in let b = (6,7),,    in 0
+showing that
+                                                                               would be 0 - - __ just after the binding of x, .and 3 7 8 9 _ 2 6 7
+                                                                               after the binding of b. This representation        explains why
+   len” x3 =        case x3 of nil + 0; cons x xd + 1 + Zen’ m
+                                                                               the store effect of a letreg-expression   is that of its body’s
+is typable     under the type assignment                                       put-effect plus one.
+                                                                                    As for the stack effect, we need one word to store the re-
+    Een’ :: Lkitk a r -+ Natk with         d = 5k                              gion on the stack. Thus the stack effect of a Ietreg-expression
+   Zen”      :: Lktk+l    a r + k&+1     with   6 = 5 * (k + 1)                is one greater than that of its body. In this example, the call
+                                                                               of len requires 32 words (30 plus two for the parameter and
+But this is not possible.     The variable D cannot both have                  the return address of the first call). Hence the stack effect
+size k and size k + 1, which this non-proof would require.                     b = 33.
+The program is rejected on this ground.                                             As mentioned above, region size expressions are not ordi-
+    If we correct the bug by replacing the second occurrence                   nary natural numbers (hence the annotations).       The distinc-
+of m, with xs’, this verification  step will succeed.                          tion is required by the type system, which, at letregs, needs
+    To see how the second bug is detected by the type system,                  to know the region size exactly. As the type Natk only give
+we introduce a type for fall                                                   bounds on sizes, we need a different type, Sizek, that gives
+                                                                               us this. To avoid overloading,    we use a different syntax for
+fall :: Vkr . Natk x r --+ ktkfl       (Natk)   r with                         region size expressions and write jL, e i e, etc., as in
+                                                  S=5k;   r+=     3k+1
+                                                                                                    i :: Size]         iii :: Sizes
+which causes no problems.           By coincidence, the stack effect
+is again 5k: at each recursive call, the values of n, 2, Z, T,                 Types with this precision will, of course, impose severe re-
+plus a return address will have been pushed onto the stack.                    strictions on the programs that compute with their elements;
+The type of fall also has a put e&t           (r += 3k + 1) telling us         one cannot, for example, use a case expressions to return dif-
+that the function will store att most 3k + 1 words in region                   ferent sizes. Fortunately,     such computations    do not have to
+r. (Three, because every cons-node occupies one word each                      be very expressive.       What we typically     want to express is
+for the constructor-name,        the head, and for the tail.)                  how the put effect of a function depends on the arguments
+     Returning    to our fallacious program, let p be the type of              of this function, i.e, the dependency that also appears in the
+the region bound ‘to x by the letreg-construct,        and note that           type of a function. Now, these dependencies are themselves
+4 has type Nab, the type of fall gives that the expression                     severely restricted:   as we shall see, size expressions are con-
+falZ 4 x has type Lists Nat5 p with the stack effect b = 28                    fined to linear functions.      As long as we can express such,
+(five times five, plus three words for the parameters and the                  programming       with sizes is permissive enough.
+return address of the call) and the put effect, p += 16. These                      Let us illustrate   the use of computations     with sizes by
+effects will be propagated        through Zen, so the body of the              showing how our main example can be made more readable
+letreg-expression    will also have the put effect p+= 16. The                 through the use of a function fall’ to compute the put effect,
+type system rejects the program because 16 g 4 * 3 + 1. To                     of fall:
+fix the problem, the programmer          simply has to increase the
+region size by three.                                                          len :: Vkar,  Listk a r +   Natk with 6 = 51c
+     The type of the corrected program, is                                     lenxs    =casexsofnil+O;            consxs--+17lens
+
+                         Nat5 with   6 = 33; C$= 17                            fall :: Vkr . Natk x r + Lktk+L (N&k)       r with
+                                                                                                                             6=5/c;   r+=    31c+1
+Notice that this type has no put effects: put-effects concern                  fall n r =      cons ‘n ( case n of
+regions in scope, and at the top-level of a program, there                                                 0 + nil r
+are no regions in scope. Instead, the program has a store                                                   x + 1 + fall x r) r
+ eflect Q that gives the maximum         size of the store during its
+evaluation.                                                                    fan’ :: Vk. Sizek + Sizeak+l
+     Notice, also, that this store-effect is one word larger than              fall’ s = 339 i       i
+the put-effect    of the let-expression’s      body. To understand
+why, we need to take a look at the run-time system.                            letreg    x# fall’    5 in Zen( fall 4 x)
+     The run-time     system of MML maintains            two stacks: a
+value stack in the style of traditional           implementations    of
+strict languages, and a region stack in style of the ML Kit,
+and on which letreg-expressions           will push and pop region
+frames - run-time representations             of regions. A region of
+size s is represented      by s machine words in sequence pre-
+ceded by a region offset that divides the region into an occu-
+pied and a free part. This offset will be 0 at the creation of a
+region, and successively increased by the allocations in that
+region by the number of words required to store a value. The
+
+
+
+
+                                                                          72
+2.3       The    Syntax          of MML                                                     Polymorphism     is restricted to function or constructor  types
+We move on to formalise our development                           so far, and start         (u).
+with MML’s syntax:                                                                               Function types (~1 x . . . x rn “3’    r) take the form of
+                                                                                            a mapping from a tuple of types rather than from a type;
+P    ..-
+     ..-  9 aa-9 e                                                                          this is to manifest that our language is first order. Func-
+ 9   ::=  d,..d                                                                             tion arrows are labelled with the three kinds of effects dis-
+     ..-                                                                                    cussed above: stack effects (b) which are natural numbers;
+ d   ..-  f x...x   = e
+                                                                                            put effects (p) which are mappings from region variables to
+ e       ::=    nliilxl                  ce---ee         1 eoe       1 fe.--e
+                                                                                            natural numbers ({PI H nl, . . . , pn I+ nk}); store effects
+          I     let 2 = e in e                                                              (4) which are also natural numbers. In the informal devel-
+          I     letregx#eine              I (e,...,e),          I 7rne                      opment above, we used a sugared syntax for our function
+                                                                                            types and wrote
+          I     caseeofO+e[z+l+e                            1 caseeofA...A
+ 0       ::=     + 1 -    1 *             1 -j- I-        1 i                                      ~1 x...xr%-+rwithS=ni;                           p+= n2; q5=723
+A        ..-
+         ..-     cx..- 2 + e
+                                                                                                                              nl:iP"+2h~3
+n        E      NAT             x E VAR       c E CON              f E FUNVAR               rather than ri x . a. x rn                      7.
+                                                                                                 Constructor      types (~1 x .. . x m x p + r) have the
+A program (P) consists of a sequence of groups of mutually                                  same shape as function types, but for the absence of effects.
+recursive function definitions        (g) followed by an expression.                        This is because the effects of a constructor         application    are
+Such groups, in turn, are sequences of basic function defini-                               uniquely determined by its arity and the effects of its argu-
+tions (d) that take the form f z a. * z = e. The top-level of                               ments.
+a program is the only place where function definitions are                                       A basic type (7) can be:
+allowed: there are no lambda expressions or other means of                                       A standard type variable (t), or a region variable (p).
+defining a function within an expression.                                                        A tuple type ([ ri x . . . x r, I,,) composed from element-
+     The form of an expression (e) is more-or-less standard,                                types, as usual, but here also from a region variable that
+but with occasional twists that call for our attention:                                     specifies where the tuple is stored.
+     Numbers are present both as naturals (n) and as sizes                                       One of the built-in types for numbers (Nat, and Size,),
+(ii) as discussed above. Variables (z) are standard.                                        covered above.
+     Constructor    expressions (c er . . . e, e) consist of n argu-                             A constructor       type (K). These are introduced       by data-
+ment expressions, in the style of Haskell, plus an additional                               type declarations.        The general form of a constructor     type is
+region expression. Constructors          cannot be partially applied.                       Tsl...+, rl . . . r, p, where the first size parameter si gives the
+     The arithmetic     operators (0) are restricted to addition,                           size of the type, and where s2 . . +sn and ri . . . r,,, are actual
+subtraction,     and multiplication,       but more operators could                         size and type parameters          (refer to [Par981 for details); the
+easily be added.                                                                            last parameter p plays the same role as in tuple types.
+     Function calls (f ei . . . e,) are standard.         Partial appli-                         A size expression (s) is either the limit ordinal literal
+cation is not allowed.                                                                       (u), or a positive integer expression (i). Such an expression,
+     Let expressions (let z = e in e’) are monomorphic,              and                    in turn, is either a variable (Ic), a constant (n), a linear
+must be non-recursive       (lacking expressions of function type,                          multiplication      (n*i), or an addition (i+i).    This form of size
+the language has no need for a polymorphic              let).                               expressions is inherited from the theory of sized-types, which
+     The letreg- (letreg      x:#e in e’), tupling- ((el,. . . , en)e)r                     requires that: 1) all size expressions are strictly monotonic
+and projection-constructs        (7-r, e) have already been covered.                        in all their size variables, and that 2) all size expressions are
+     There are case expressions of two forms: for natural num-                              linear in each size variable [Par98].
+bers (case e of 0 + ei 0 z + 1 + ez) and for constructor ex-                                     The syntax for declarations         is:
+pressions (case e of A1 . . . An), that is, for unboxed values
+ (vahres stored on the run-time stack) and for boxed values                                             D     ::=    Vlc.D        1 Vt.D            1 Vp.D     1 E
+ (values stored in a region). Constructor         alternatives   (A) are                                 &    ..-
+                                                                                                              ..-     n=r
+restricted to simple patterns (c 21 . . . z:,) with one variable                                         r    ..-
+                                                                                                              ..-     CT..‘TP               1 ...   1 CT”‘7P
+for each constructor      parameter,      but the last one. (Pattern
+matching cannot be used to retrieve region names.)                                          A declaration   (D) is a, possibly quantified,    equality (E) be-
+     The syntax of MML’s types,                                                             tween a constructor    type (K) and a right:hand-type        (r); a
+ u        ::=    Vk.a           1 vt.a    1 vp.a         1 Y                                right hand type is a sequence of tagged type-sequences,        each
+                                                                                            with a trailing region type (c ri . . . m p).
+     u    ..-
+          .a-    r’x       . . . xr6w%         1 rx.0*x-rxp--+n                                  We write D for the set of declarations,   and, in this paper,
+                                                                                            take this set to be
+     7    ::=    t     1 p 1 [TX...          x ~1~       1 Nat,      I Size,    I K.
+     n    ..-
+          ..-    T8.ms T.--rp                                                                   D = { V k a r , Listk+l     a r   =         nil r 1 cons a (Listk a r) r }
+     P    ::=    {p+bn,...,p*n}
+          ..-                                                                               3     The   Semantics         of MML
+     S    ..-    w        1 i
+     i    ::=    k        1 n    1 n*i     1 i+i                                            The role of our language semantics is manifold, and we must
+     k E SIZEVAR t E TYPEVAR p E REGVAR S,C#J,
+                                            n E NAT                                         carefully design the semantics with respect to all its intended
+                                                                                            uses: the semantics are used to reason about a type system
+also invites a few remarks. There are three kinds of polymor-                               with stack and store effects, so some notion of a stack and
+phism: in size- (Vlc), type- (Vt), and region-variables   (VP).
+
+
+
+
+                                                                                       73
+a store must be provided;        the semantics serve as a specifi-                          We devote the remainder                  of this section        to the meaning
+cation for compilers, so it must be designed with language                              of these instructions.
+implementation      techniques     in mind; the model is used in
+numerous proofs, so it must be mathematically          tractable.                       3.2     Numbers          and      Variables
+     Under    these three requirements,        semantics     by an
+abstract-machine      in the style of Landin [Lan64] has turned                         All expressions in our language                     also constitute machine in-
+out to be a suitable choice. By adding a store and. a few                               structions that, when executed,                    leave one value on the value
+new instructions      to his SECD-machine,     and by coalescing                        stack, e.g.,
+its dump and stack, we get a semantic model that satisfies
+these requirements.                                                                                       (V,S,E,n:C)           -+       (n:V,S,E,C)
+                                                                                                          (V,S,E,x:C)           +        (E(x):V,S,E,C)
+3.1        The       Abstract          Machine
+                                                                                        3.3     Constructors
+An abstract machine is a transition system between                       machine
+states M, which, in MML, take this form:                                                The execution of an expression is typically       divided into a se-
+                                                                                        quence of sub-computations       that, together, form the desired
+      A4     ::=         (V,S,E,C)                                                      result. To execute a constructor      expression, for example, we
+      V      ..-
+             ..-         w:v       1 v                                                  fist execute all argument       expressions,    which will leave a
+                                                                                        value for each instruction      on the stack; then, we execute
+       V     ::=         n      1 ii   1 a   1 p      1 c   1   Cm                      an instruction    that, using these values, will -write the ma-
+       a     ..-
+             ..-         op                                                             chine representation    of the constructor   to the store, and that
+      S      ::=         {pi+ R,...,p++           R}                                    will leave the address to this machine representation         on the
+      R      .,-
+             ..-         (0 +k v, . . . ) 0 I--) v}”                                    value-stack:
+      E      ..-
+             ..-         {x c) v, . . . )X I-+ v}                                       (V,S,E,cel.-.e,            e:C)              +      (V,S,E,el:...:e,:e:c”:C)
+      C      ::=         L: c      1 call,       I ret,     1 sretzEs   1 end           (p:v,:+*.      : VI : V, S, E, cn : C)       -+ (oP : V, S’, E, C); o = IS(P)~ I
+             ..-
+       L     ..-         elo            I eOzeI b I 0” I 77-n
+                                                            I cn                                          Is’ E s + {op b-b c} + { (0 + i)p +l Vi}
+                 1       A.-.A          I Xz.e     1 {jze
+                                                                                        Here, by So       we mean the domain of the region bound to p
+       0     E         NAT             p E REGVAR                                       in S, and by IS(p),-,I the number of elements in this set: this
+                                                                                        gives a fresh offset in the designated region (assuming that
+A machine state (M) consists of a value stack (V) that rep-                             all binding offsets in S(p) have been introduced  in this way).
+resents the run-time stack of a language implementation,                 a              A constructor   value is simply represented as the constructor
+store (S) that represents the region stack, an environment                              tag followed by the argument values. The address left on
+(E) that maps program variables to values, and which has                                the value stack will point to the first word of this sequence.
+no immediate      run-time    representation,      and an instruction
+sequence (C) that represents the machine instructions              in an
+                                                                                        3.4     Arithmetic          Operators
+executable program.
+     A value (v) is either a natural number (n), a size (ii), an                        The rules for arithmetic              operations        are straightforward,          e.g,
+address (a) which points to either a tuple or a constructor in
+the store, a region identifier (p) which can be thought of as a                                     (V, S, E, el + e2 : C)           -3    (V,S,E,el:ez:+:C)
+reference to a region, a constructor        tag (c), or a continuation                              (n:!:nl:V,S,E,+:C)               +     (nl +nz:V,S,E,C)
+CES, which corresponds to a return address in an activation
+record.                                                                                 We omit the rules for (-,*,i,                     I, and g).
+     An address (a) is a pair of the form oP where p is a
+region identifier and o an offset in that region (o is a natural
+                                                                                        3.5     Function         Calls
+number).
+     A store (S) is a mapping {pl H RI,. . . , pk c) Rlc} from                          At the abstract machine level, a function call can be divided
+region variables to regions (R), which in turn are fixed-size                           into 1) creation of a continuation     to use the computed value,
+mappings     {or t+ vr, . . . , ok t-b vk}= from offsets to values,                     2) evaluation    of the function’s arguments,     3) creation of an
+where k must not exceed n. The value in a store S pointed                               environment     that maps the formal variables of the function
+to by an address oP can thus be expressed as S(p)(o).                 We                to the actual values of the call, 4) execution of the function’s
+write S+ {p ti R} to extend a store with region R identified                            body in this environment,        5) removal of actual parameters
+by p; to make our manipulation            of stores more concise, we                    from the stack, and 6) execution of the continuation.          The
+introduce the syntactic       abbreviations      S(o,) E S(p)(,o) and                   rules to accomplish this process are:
+s + {OP t-) v) E s + {p I-+ S(p) + (0 I+ v}}.
+     An instruction     sequence (C) is a sequence of ordinary                          (V, S, E, f el . . . erL :C)       +     (CE.q:V,S,E,el:-,aa:e,:callf)
+machine instructions       (L) followed by a control flow instruc-                      (v, : *. . :7~1:C&:V,S,E’,callf)             +
+tion (callf , ret,,    sretgEs , and end). The execution of an
+                                                                                                              (v, : . . . :vI:CESJ:V,S,{~;                tivvi},ef:ret,)
+ordinary instruction      will remove it from the instruction          se-
+quence, change the machine state according to the instruc-                              (v:wn:...       :v1:C&:V,S,E’,ret,)                    -+ (w:V,.S,E,C);             S’ c S
+tion, and then execute the remainder of the sequence. The
+execution    of a control flow instructions         will install a new                  When executed, a call-expression-instruction       (the first rule)
+instruction    sequence.                                                                pushes a continuation  on the stack, and places the argument
+                                                                                        expressions plus a call instruction,   callf , in the instruction
+
+
+
+
+                                                                                   74
+sequence.    The continuation,       CES, consists of the instruc-                      By SD above, we mean the domain                                  of S, and by S\p             we
+tion sequence following the call plus the environment               and                 mean {p’ ,c) R E S 1p’ # p}.
+the store at the call; the continuation         must carry both the
+environment      and the store, because the environment           maps                  3.8      Tuples     and     Tuple             Projections
+variables to values, and values can be addresses. To cap-
+ture the store in this way is, of course, not realistic in an                           The tuple construction      process is almost identical to that of
+implementation,      so we play the following trick: we only al-                        constructors;    the absence of a leading constructor     name in
+low continuations     to be reinstalled in machine states with a                        the representation    is the only difference:
+store larger than that of the continuation         (the side condition
+of the third rule above). In our semantics, this will always                            (V S, E, (el,. . .ren)e:C)     -+ (V,S,E,el:--.:e,:e:()m:C)
+be the case so a language implementor           can forget about this                   (p:v,:**. : VI : v, s, E, ()” : C) -b (c$ : V, S’, E, C);                        0 =   IS(p)DI
+condition; we need it, however, for our proofs.
+     The execution of a call-instruction       (the second rule) cre-                   S’rS+{(o+i-1),~wvi}
+ates the new environment          and places the called function’s                      Given this representation,                    tuple       projection    is trivial:
+body plus a return instruction         in the instruction    sequence.
+To allow the environment       to be implemented        using indirect                        (V,S,E,r;     e:C)                  +      (V,S,E,e:ri:C)
+addressing relative to the top of the stack (a standard tech-
+                                                                                              (op:V,S,E,ri:C)                     +      (S(p)(o+i-l):V,S,E,C)
+nique), We leave the actual parameters on the stack.
+     Return instructions   (the third rule) are parameterised         on
+the number of arguments that the return-value           should be slid                  3.9      Case     Exppessions
+over at the return (sliding is another standard technique).                             The execution of a case expression essentially follows that
+In addition     to the slid arguments,       the return instruction                     for a let-expression, except for some added control flow, and
+removes the continuation        from the stack and reinstalls its                       a decrement or decomposition      of the tested expression. For
+instruction   sequence and environment.                                                 numeric case, the transition   rules are
+
+3.6       Let-Bindings                                                                  (V,S,E,caseeofO+el                          [a:+l+ea:C)                 +
+The execution of a let-expression      resembles a function call                                                                                         (V,S,E,e:el[,ez:C)
+in many ways; it involves 1) computation          of an argument,                       (O:V,S,E,el        0% ez:C)           +       (V,S,E,el:C)
+2) creation of an environment       that binds this value to a
+                                                                                        (v:V,S,E,el        no es:C)           -+ (v - l:V,S,E’,ez:sretyES)
+variable, 3) creation of a continuation,      4) execution of an
+expression in the new environment,         5) sliding, and 6) re-                                               EkE+{xc,w-1)
+installation   of a continuation.  The most notable difference
+is that, in a function call, the continuation         is a dynamic                      The instruction  el oZ ea is called the branching                              instruction.
+object (i.e., it will be present at run-time),       whereas, in a                      The rules for constructor-case,
+let expression, a continuations   is a static object (i.e., it will
+only be present at compile time):                                                       (V,S,E,caseeof             A...A:C)                   +     (V,S,E,e:A.+.A:C)
+                                                                                        (o,, : V, S, E, {G ~1 . . . mini + ei} : C) +
+(V,S,E,letz=eine’:C)                 +    (V,S,E,e:Xz.e’:C)
+                                                                                                                                      (vn, :. . . :vl:V,S,E’,ek:sretzr)
+(v:V,S,E,Xz.e:C)             +   (w:V,S,E+        {x k+ v},e:sretF)
+                                                                                                 CAT= S(op);       vj    3    S((~+j)p);                 E’ E E + {~kj C) uj}
+( u:vn:--     .:vl : V, S, E’, sretE@)       +    (u:V,S,E,C);           S’C   S
+                                                                                        are essentially    the same: the case-alternative      instruction
+Here, the instruction     Xx.e provides, Yn-line” functions, and                        A1.u. A,, which we also write as, {ci zii . . . mini + ei} is a
+the instruction    sretz=     static returns. Note that the body                        generalisation    of el I2 e2: the test refers to the store rather
+of a lambda-instruction      is an expression, not an instruction,                      than to the stack; decomposition,        as in the rule for tuple-
+so nested lambda expressions can never arise.                                           projection,    has replaced the decrement.
+
+3.7       Letreg                                                                        4      A Type      System            with       Space         Effects
+Letreg expressions,    in turn, resemble let-expressions,       but                     A type and effect system is a type system that, in addition
+there are two important      differences:  1) the life and death                        to a type, associates a collection of observable side effects
+of a new region is involved in their executions;         2) the ex-                     with each node of a derivation        tree. In MML, there are
+pression computed first will not itself be bound to the intro-                          three kinds of effects: stack effects (a), put effects (p), and
+duced variable, but used to determine the size of the created                           store effects (0). In this section, we shall formulate the type
+region - what is bound is a reference to this region. The                               system that lets us infer these effects; we start with a few
+rewrite process uses the region-creation     instruction    {}= and                     standard definitions and then proceed to the actual rules.
+the region-destruction   instruction    p:                                                  A type assignment I’ is a set of basic typing statements
+                                                                                        of the form z :: r; a function type assignment F is a set of
+ (V,S, E,letreg          x#e in e’:C>    -+ (V,S, E,e:{},        e’:C)                  function typing statements of the form f :: u. By l?,x :: r
+ (fi:V,     S, E, Oz e: c) + (p:V,S’,E’,e:p:sret~~);                  p$! SD            we refer to the set {z :: r} U {z’ :: 7’ E I’ 1 z’ # z}, and
+                                                                                        similarly for F, f :: CT. A typing judgement is a 7-tuple of the
+ s’%9+{pc,{}“+‘};                   E’=E+{xc,p}                                         form
+
+ (w:p: V, S, E, 4: sretp’S’)        + (v:p:      V, S\p, {}, sretprs’)                                                  l? b e :: T! 6; pi 4
+
+
+
+
+                                                                                   75
+where e, r, 6, p, and 4 are given by the grammar in section                                          4.3       Typing        Function                  Calls
+2.3. A typing judgement        is said to be valid if it is derivable
+using the inference rules of the type system.                                                        The type inference                 rule for function                 calls,
+     A subtyping judgement is a pair of the form ri D '~2, read
+as 7-1 is a subtype of 72, or of the form v D Y’ read similarly.                                                r   b   f   ::     Tl   x    . .   x    rn     6n+1’    p?$l’      hi-l   7
+
+A subtyping judgement        is valid if it can be derived using the                                        r bei :: 7; ! 6;; pi; lq!Ji (Vi>                                        T,! D ?-i (vi)
+subtype inference rules of the type system.
+     The set of valid typing judgements        for MML is given by                                    r bfe1.e.   e, :: r! 1+~~;-+1’(i-l+ai:r;                                            Zipi;         lJi&
+the rules in appendix      A; we devote the remainder          of this
+                                                                                                     is straightforward. In contrast to constructors,   the effect of
+section to their principles.
+                                                                                                     a function call is derived from the function’s   type. Notice
+                                                                                                     that the stack effect accounts for an activation      record on
+4.1    Typing        Numbers                                                                         the stack (return address plus actual parameters)         during
+As we have already seen, the size of a natural number is one                                         the call.
+plus its value, so the best type we can give a number n is
+Nah+l.    For sizes, the size of the type is always that of the                                      4.4       Typing        Letreg
+number itself, i.e, ii :: Size,.  Evaluation  of any expression
+- numbers in particular                                                                              Any excesses in space use are effectively trapped at the letreg
+                              - will push one element on the
+                                                                                                     rule. It checks that the put effect of the region it introduces
+value stack, so for numbers, 6 = 1; there are no side effects
+                                                                                                     is less than or equal to the size assigned to the region:
+in the store, so p = 8 and 4 = 0:
+
+  r   b n :: Natn+l        ! 1; (1; 0                I? I- ii :: Size,         ! 1; {};     0
+                                                                                                              r $ e :: Sizes ! 6; p; 4                           r, 5 ::p IF e’ :: T ! 6’; p’; 4’
+                                                                                                     r bletregz#eine’                   :: T ! S Ll (1 + 6’); p+p’\p;                         4 U (s + 1+ d’)
+Because the size s of a type Nab is an upper bound on the
+sizes of the elements in the type, we can also give n any type                                       The put effect of the local region p should not be visible
+Nat8 such that n + 1 5 s. A number 6, however, can only                                              outside the letreg-expression,  so it is removed from the effect
+have type Size,, hence:                                                                              set p’. To account for the allocations,    the size of the region’s
+                                                                                                     frame (s+l) is added to the store effect of the expression that
+                                    Sl   I    32          Sizes D Sizes                              uses it.
+             Nat,,     D Natsz
+                                                                                                         The side condition p @ FV(I’, 7) prohibits       deallocations
+                                                                                                     that introduce dangling pointers, e.g.
+4.2    Typing        Constructors
+                                                                                                             let a = letreg             s#3        in (1, l)Z in ~1 a + TZ a
+From the set of declarations   D, one can easily derive a set
+of constructor type assumptions   C. For our declarations we
+                                                                                                     4.5       Typing            Case        Expressions
+get
+                                                                                                     Two aspects of the numeric                              case rule,
+       C = {nil        :: Va r . r +         List1 a r,
+                cons :: V k a r . a x Listk a r x r +                Listk+l      a r}                6 E 60 u 61 u (1 + 62);                          p = po + ($1             u p2);         9   =    fJi   4i
+
+
+The effects of a constructor             application         are given by the rule                         I? IF e :: Nat,+1                ! SO; PO; 40
+                                                                                                           r ITel :: 71! bl; pl; C#II
+                                                                                                           IT, x :: Nat,    IF e2 :: r2 ! 82; pp;                      q52      pi D T (Vi)
+c :: 7-l x ... xmxp+K                             7; D ri (vi)
+                                                                                                       r tg7
+                                                                                                           case e of 0 + el 0 x + 1 + e2 :: 7 ! 6; p; 4
+I? $ ei :: 7-i ! 6i; pi;    q& (Vi)          JT IF e :: p ! &+I;          p,+l;          #h+l
+                     r bcCel--.e,             e    :: K!!; p; 95                                     are worth notice: 1) The binding of the pattern-variable      in
+                                                                                                     the second branch (x) requires one word of stack space. The
+When ei is evaluated, no value has been pushed on the stack,                                         rule accounts for this by adding one to the stack effect of the
+when e2 is evaluated one value has been pushed, etc., hence                                          expression in the second branch. 2) The potential     effects of
+the definition   of 6.                                                                               the two branches have to be merged in some way; we do SO
+    The put effect p is the cumulative    put-effect of all sub-                                     by taking their least upper bound:
+expressions,   plus the effect of writing 1 + n values to p (1
+for the c, and n for the ‘ui’s - recall the representation     of                                                    P u P’ = {P(P) u P’(P) 1 P E (PR u P’R) 1
+constructors   ). Let pR denote the range of the effect p; the
+sum of two effects is                                                                                The typing rule for constructor-case   is, essentially,                                           a gener-
+                                                                                                     alisation of that for numeric-case.  (See app. A.)
+            P+P’={P(P)+~‘(P)                        I PE ~RUP'R))
+                                                                                                     4.6       Typing            Function              Definitions
+The store effect 4 is simply             the maximum                store effect of any
+sub-expression.                                                                                      It remains to relate the function type assignment      F, that
+                                                                                                     occurs in the typing judgements for expressions, to the func-
+                                                                                                     tion definitions of a program. For this purpose, we introduce
+                                                                                                     four new kinds of judgements:    F E d :: v for basic func-
+                                                                                                     tion definitions,  F E g !+ F for recursive groups of such,
+
+
+
+
+                                                                                                76
+g e F for sequences of such groups, and P :: r ! 6; p; C$for                         A machine type (X) consists of a stack-type       ((3) and a store-
+programs.                                                                           type (A), where a stack-type        is a sequence of value types
+    The inference rule for the first kind of judgements,                             (V) which in turn are either basic types (T) or continuation
+                                                                                    types (Cl.
+                   22 :: 71,. . . ,zn :: 7n b e :: T ! 6; p; C#
+                                                                                         A continuation   type is of the form Xi G Xz, where Xi is
+              F I- f21..-zn=e                    :: T~XX-.XT~~‘J$~T                 the type of the machine state that the continuation         expects,
+is trivial,     but the one that uses it,                                           XZ the type of the state that it returns, and q, $ the absolute
+                                                                                    stack- and store effects (6 and 4 are relative effects).
+                                                                                         A store-type   (A) is a mapping        {pr t) uy’, . . . , pk ti
+                                                                                    ui”} from region-variables     (pi) to pairs un, where n denotes
+F, fi :: Ol[k], . . . , fn :: bn[k] t- fi Zi = ei :: Y,! (Vi) u~[o] = U (Vi)
+                                                                                    the size of the region frame and u the allocations        in it.
+   Ft{fiZi       = ei) K- F,fi::Vlc.al[k~,...,f~::tlrE.~~[k]                             The third step of the proof is to define the notion of a
+is more involved.        To guarantee termination,     the rule has                 well-typed    machine state using five new typing-judgements:
+the same built in induction         principle  as the letrec-rule   of              for stacks (S l- V::8), for stores (S :: A), for environments
+the sized type system (see [HPS96, Par981 for details).                             (S + E :: I’), for instruction sequences (I I- C :: 8 @ A %$
+    The second premise in the rule for mutual recursion                             X), and for machine states (M :: X ! 7; @). We omit the
+(FV(Vk.cri[kl)    = 0) states that the type schemes introduced                      inference rules for the first four judgements,  and just look
+by the rule must not contain free variables; this is to preserve                    at the rule for a well-typed   machine state:
+the invariant    “F contains no free variables” which makes the
+usual side condition for generalisation       - a generalised vari-
+able must not occur in the type assignment - trivial.
+    The third and fourth premises together form the induc-                           stv::eo       S::A,       Sl-E::l?       rtc::eo        @JAow   X
+tion step. They generalise the idea that the body of a func-                                               (V,S,E,C)       :: X! q; +
+tion f :: Vk. b[k] should have type f :: b[k+l]           under the
+                                                                                    A typing M :: X ! q; 2c, tells us that the machine state
+assumption     f :: cqk].
+                                                                                    M, when executed, will reduce to a state of type X (cf.,
+    The last premise of the rule (uilol = U) constitutes          the
+                                                                                    e :: Natw, which tells us that e will reduce to a natural
+base case of the built in induction proof. The predicate = U
+                                                                                    number.)
+(see appendix      A) holds for universal types, i.e., types that
+                                                                                        The fourth step of the proof is to show that the size of a
+denote all values.
+                                                                                    well typed machine state is less than or equal to the sum of
+                                                                                    its stack and store effects, i.e, if M :: X ! q; $ is valid, then
+5     Discussions                                                                   IN Iv++.
+                                                                                          The fifth step is to prove subject reduction,   i.e, if M ::
+5.1      Correctness                  of the   Type   System                        X ! q; 1c,is valid and M + M’ , then M’ :: X ! 7; $.
+The following property of MML has been proved: if a pro-                                  Together with a notion of initial machine states, the last
+gram is well-typed  with the stack effect b and the store effect                    two statements let us infer the desired result: let MO be the
+4, then the program will use at most S + 4 words of memory                          initial machine state for the expression e; if P :: 7 ! S; p; 4
+(neither counting the words necessary to store the program,                         is valid and MO + . . . -+ Mn, thenVi.]Mi]       sS+@.
+nor the machine registers).                                                               A thorough presentation   of the proof is beyond the scope
+    The first step of this proof is to introduce   a notion of                      of this paper; a correctness proof for an extended version of
+size for machine states, written ]M], which is defined as the                       the type system will appear in the first authors forthcoming
+height of the stack plus the sum of the sizes of all region                         PhD-thesis.
+frames:
+                                                                                    5.2   Termination
+                                      I(K s, E, C>l =         VI + ISI
+                                                                                    The statement of the last section tells us that a well typed
+                                           :..-:wnl =
+                                        1211                  n
+                                                                                    program runs in constant space, but does not mention termi-
+                                                 ISI =        &SD IS(               nation. However, MML’s type system being a strengthening
+         I(01    Ih?Jl,...,Ok            t)Wk}rrl         =   n                     of the sized type system (which does guarantee termination)
+                                                                                    we have strong reasons to expect that the desired termina-
+Environments     (E) and instruction   sequences (C) are com-                       tion proof can be established.        This appr.oach includes the
+pile time objects, and are thus not included in the size.                           development    of a denotational     model for MML, and a proof
+     The second step is to introduce a type system for machine                      that our abstract machine correctly implements         this model.
+states, in which both the stack and the store are assigned                          Another approach would be to re-develop the theory of sized
+types. The syntax for the types in this system is                                   types in an operational     setting.
+
+                      x         ::=       e @ A
+                                                                                    5.3   Implementation          of the    Type    System
+                      8 ::= v:e 1 v                                                 The type system described in this paper has not been im-
+                     V          ..-      TIC                                        plemented,   but its predecessor, the sized-type     system, has
+                                                                                    been given an efficient implementation      [Par98]; there is no
+                      C         ..-      X2-$X                                      evident reason why our extended type system could not be
+                     A          ::=       (pmP,...,pmP)                             implemented    using the same techniques.
+                                                                                        The potential     complication of the extension would be
+                      77        E       NAT      ~LENAT                             subtyping   constraints   harder to solve than before. In the
+
+
+
+
+                                                                               77
+ sized type system the constraints reduce to Presburger-                 body of a functio:n definition is a tail expression; if a case-
+ Arithmetic   formulae, which we solve using the omega                   expression is a tail-expression, then so are the expressions of
+ test [Pug92]. We expect this to be possible also in the pres-           its branches. If a function call (f e. . . e) is a tail expression,
+ ence of stack- store- and put-effects.                                  then it can be replaced by a tail call (fn e. . . e):
+                                                                               d      ..-.
+                                                                                      ..-.      f x-.*x        = b
+ 5.4    Implementation          of the   Run-Time      System
+                                                                                      ..-.
+ The run-time system of MML has not been implemented                           b      .,-.      f n e., .e     1 caseeofO-+b[z+l+b                           1 e
+ either, but as the abstract machine has been designed with
+ conventional compiler implementation techniques in mind,                Tail calls carry an environment-size  n -that is used to discard
+ we expect an implementation to be routine.                              the environment in which the tail-call occurs. For example,
+     Let us look at the intended run-time representa,tion of             in the tail recursive version of fuc,
+ machine states (V, S, E, C):                                                       fucan=casenofO+u[z+1+&3(n*u)z
+     The value stack (V) is implemented using the CPU’s
+stack-pointer as usual, and the store (S) using a separate               the environment size is 3, for, at the call, the environment
+region stack pointer.                                                    binds a, n, and x.
+     The environment (E) of a machine state mirrors values                    We make tail-calls explicit for the same reason as we
+stored on the run-time stack, but has no run-time represen-              made storage management explicit: we believe that the em-
+tation in addition to this.                                              bedded programmer wants this explicit control.
+     The instruction sequence (C) is represented by a program                 To give meaning to our new construct, we extend the call-
+counter that points into a sequence of CPU-instructions                  instruction of the abstract machine with an environment-size
+which has been generated by the compiler.                                to become call?, and then introduce two new rules:
+     To avoid tagging, a value (u) is represented using one
+machine word only: a number (n or ii) is represented by an                 (V,S,E,           fk el-.+e,:C)           +      (V,S,E,el:.--:e,:callF)
+unsigned integer; an address (o,,) by a pointer that points
+directly to the tuple- or constructor-representation  that the             (u, :. * ’ : 211: w: :. . . :vk:C&:V,S,E’,call~)                      +
+address represents; a region (p) by a pointer to a region                                              (v, :. . . :v~:C~~:V,S,          {xi I-+ vi},bf:r&)
+frame; a constructor tag (c) by an integer constant; a contin-
+uation (CES) by a code-pointer. (There is no run-time rep-               Here, the number n in the second rule is t’he arity of the
+resentation for environments in continuations, nor for their             function f, which we, as with its body, take to be globally
+stores - recall our discussions in sec. 3.5).                            known.
+     To verify that a compiler actually can be implemented                   We must also extend our rule for ordinary function calls
+along these lines - we might have overlooked something in                with respect to our extended instruction:
+our design of the abstract machine - is future work.
+                                                                           (K S, E, f el ...e,:~)                + (CES:V,S,E,el:...:e,:callof)
+5.5    Trading     Efficiency     for Predictability
+                                                                             To type programs with tail-calls, we introduce a new
+The semantics of MML is very explicit about evaluation or-               judgement, P bg b :: r ! 6; p; (p, that accounts for the
+der, the size of representations, the layout of the stack and so         number of variables in the environment (n) The inference
+on. These are factors which optimising compilers often vary,             rules for this judgement (which we omit) assert that the
+for example changing evaluation order to improve register                appropriate number of values are removed from the stack at
+utilisation.  An MML compiler must not make such trans-                  any tail-call.
+formations, because they could invalidate the space bounds                   In the extended system we can give fat the type
+which our type system guarantees. We must therefore ex-
+pect MML programs to run somewhat more slowly than                                               f ac :: Vk. Nat,        x Natk   3ao     Nat,
+those in other languages.
+     We do not consider this to be a serious problem. Our                i.e, a type in which the relative stack effect is three words
+intended application domain is one where space bounds are                regardless of the recursion depth.
+essential, and we consider some loss of performance to be an
+acceptable price to pay.                                                 5.7         Region        Resetting
+
+5.6    Tail   Recursion
+                                                                         A fundamental problem with the letreg-construct is that it
+                                                                         only allows for regions with nested lifetimes, and, thus, is
+A well known technique to make recursive programs use less               ill-suited for computations in which data-lifetimes overlap,
+space is to distinguish tail calls from arbitrary function calls,        e.g., insertion-sorting using
+and to exploit the fact that tail-calls can be implemented
+more efficiently. This technique is of particular importance             sort 23 d r = case 23 of
+in the context of embedded programming, so in this section                         nil + nil T
+we shall study how it can be added to MML.                                         cons x s +      letreg      t#Z in insert      x (sort s 1 t) r
+    The idea is to avoid chains of continuations in which a
+continuation just passes its parameter on to the next. To                insert       a xs r = case 23 of
+avoid such chains is to save stack-space, because continua-                          nil -+ nil r
+tions are represented using the stack.                                               cons 2 s -b cons (min           CLx) (insert        (mtax   a x) s r) r
+    The function calls that give rise to such chains can be
+syntactically identified using a notion of tail expressions: the
+
+
+
+
+                                                                    78
+At each recursive call, the function sort creates a temporary                       5.8    References       and   Assignment
+region to store the sorted tail of its argument list. These
+lists start their lives at the call to insert,      after the evalu-                We would like to add references and assignment to MML,
+ation of the actual parameters,        and end their lives at the                   to show that we can also guarantee space bounds for im-
+returns from this call. But the regions to hold these lists                         perative programs, but unfortunately            this is not straight-
+start their lives before the evaluation       of the sctuals.   This                forward.       References are already a ‘bad case’ for Tofte and
+leads to a complexity     of O(n’)-space    (where n is the length                  Talpin’s region type system, which cause programs to use
+of the list) rather than O(n)-space,      which one would expect                    unexpectedly         much memory, and of course this is reflected
+from a sorting function.      (It is worth noting that the pro-                     in the space bounds we can obtain.
+gram above would not even be typable in MML, because of                                   The problem is that, since all values stored in a reference
+the restriction   to programs with linear space behaviour.)                         must have the same type, then they must also reside in the
+     To get around this problem, we extend our language with                        same region. This region must therefore have a lifetime at
+a construct                                                                         least as long as that of the reference, and so no value stored
+                                                                                    in a reference can be deallocated until the reference itself has
+                                     reset    e                                     been. For example, every value stored in a counter must
+                                                                                    be retained until the counter itself is deallocated.              This is
+that, given a reference to a region, returns the same refer-                        certainly not the behaviour the programmer              intends.
+ence, but with the side-effect of resetting this region’s region-                         Interestingly,     very similar   problems     arise with lazy
+offset to 0:                                                                        datatypes       such as streams, and with constructions            for ex-
+                                                                                    plicit concurrency        such as communication        channels.      The
+   (V,S,E,reset        e:C)     -+    (V,S,E,e:reset:C)                             elements of a lazy stream, or the values passed over a chan-
+                                                                                    nel, must naturally        all have the same type. Therefore they
+   (p:V,S,E,reset:C)            +     (V,S\p+{pti              {}‘“‘““},E,C)        must all be allocated          in the same region, whose lifetime
+                                                                                    must then be longer than that of the stream or channel
+With this extension,  we can rewrite sort to run in linear                          respectively.        This prevents us deriving      space bounds for
+space, by using two, alternately reset, regions:                                    networks of processes that run continuously,           which is unfor-
+sort    23 r1 r2 = case x-s of
+                                                                                    tunate since these are common in embedded systems.
+       nil -+ nil r2                                                                      Here we see the same problem recurring                in different
+       cons x 8 + insertx    (sorts          r2 rl)(resetr2)                        guises, which is not so surprising            considering      that lazy
+                                                                                    streams and channels can both be implemented                 in terms of
+With the addition of this construct, our type system needs                          references. One possible solution is to use region resetting,
+a new kind of put effect, called reset effect, that takes the                       as in the last section; this is how the problem is handled
+form of a triple                                                                    in Tofte’s work. We are also investigating            ‘cyclic regions’,
+                                                                                    which behave as circular buffers, and an effect system to ver-
+                                                                                    ify that values are dead by the time they are overwritten.
+                                                                                     This would spare the programmer           the need to reset regions
+where a, b, and c denote the number of allocations    before,                       explicitly.
+between, and after any resets in the program.     The put ef-
+fects of programs without resetting will be natural numbers
+                                                                                    5.9    Higher-order        Functions
+as before. For example, the put effect of
+                                                                                    One of the great strengths of functional             languages is their
+          let z = (3,4), in                                                         support for higher-order        programming,       which is just as use-
+          let y = (7r2 x, m xLeset r in                                             ful in embedded programs as in any other. But MML as we
+          let x = (5, ~1 y + ~2 v)~ in z                                            have defined it is a first-order         language.     However, we see
+isr+=    21014.                                                                     no great difficulties in extending our type system to handle
+    The only extension of our type system necessary to han-                         function values also; type-and-effect           systems usually work
+dle such effects is a new rule for the reset construct,     and                     well for higher-order      languages.
+an extension of the operator + in the type system to apply,                              The only awkwardness is that the effect of a X-expression
+                                                                                    must specify how many words are allocated to hold the rep-
+also, to reset effects. We omit the details of this extension.
+    To retain our guarantees    about termination,    we must                       resentation     of the function value. If we represent functions
+prevent resetting of regions that contain live data, eg, the                        closures containing a code pointer and the values of the free
+                                                                                    variables, then the typing rule for X would need to specify
+program
+                                                                                    exactly which variables are built into the closure represen-
+       let 2 = (3,44),        in let y = (z, 4)resetr          in nl(7r1 9))        tation.     This is both awkward and perhaps hard for the
+                                                                                    programmer       to predict.
+should be illegal, whereas the same program, but with 7rz y                               We are therefore planning to introduce higher-order            func-
+as body, should be allowed.                                                         tions via an explicit        partial application     construct   instead:
+    For this purpose, we introduce a type based region live-                         for example f(z, Y)~ would denote the partial application               of
+ness analysis in which the types, by the use of a universal                          top-level function f to arguments x and y, and it is easy to
+type U, indicate any dangling references, e.g., y in the pro-                        see that the representation        occupies three words in region r.
+gram above would have type [U x Nat5 lp, ~1 y the type U,
+and 7ri(ni y) would not be typable.    The definition  of this                      5.10     Real    Time
+type system is beyond the scope of this paper.
+                                                                                    Not only does a region based run-time model let us prove
+                                                                                    that a program runs in constant space, but it also paves
+
+
+
+
+                                                                               79
+the way for functional       programming      with hard real-time           [HPSSG]   John Hughes, Lam Pareto,       and Amr Sabry,
+constraints:   it eliminates    the problem of garbage collec-                        Proving the correctness of react:ive systems us-
+tion present in traditional   implementations     of functional lan-                  ing sized types, POPL ‘96, January 1996.
+guages .
+    We expect that we, in a way similar to our use of sized                 [Lan64]   P. J. Landin, The Mechanical           Evaluation      of Ex-
+types to guarantee execution in bounded space, will be able                           pressions, Computer  Journal           6 (1964),       no. 4,
+to use sized types to guarantee execution in bounded time.                            308-320.
+
+                                                                            [Par981   Laxs Pareto,        :%zed types,          Licentiate     the-
+5.11      Type       Inference                                                        sis, Chalmers      U:niversity   of Technology,         1998,
+                                                                                      (http://www.cs.chalmers.se/Np;treto/lic.ps).
+ Once we know that type checking for MML is feasible, an
+immediate      question is whether type inference would be fea-
+sible too? While this may be so, there are a number of
+                                                                            Pg921     William  Pugh, A practical  algorithm for exact
+                                                                                      array dependence analysis, Communications    of
+difficulties  to be overcome. The type system possesses sub-                          the ACM 35 (19!32), no. 8, 102-114.
+typing, which most likely would lead to incomprehensible       er-
+ror messages, and polymorphic      recursion, which is generally            [TBE+]    Mads Tofte, Lars Birkedal, Martin Elsman, Niels
+hard; moreover, inferring size formulae is a harder problem                           Hallenberg,   Tommy Hojfeld Olesen, Peter Ses-
+than the already difficult problem of checking Presburger-                            toft, and Peter Bertelsen, Programming  with re-
+arithmetic    formulae for truth.                                                     gions in the ML Kit, Tech. Report DIKU-TR-
+     A half-way house would be to make the programmer          de-                    97/12, University  of Copenhagen.
+clare function     types, but automatically   infer their effects,
+thus relieving the programmer      of the need to explicitly   ex-          [TT97]    Mads Tofte and Jean-Pierre     ‘l’alpin,  Region-
+press the memory usage. We believe this, at least, would be                           based memory   management,    Information     and
+feasible.                                                                             Computation  132 (1997), no. 2, 109-176.
+
+
+6      Conclusions
+
+We have presented a core programming          language that guar-
+antees termination     and execution     in bounded space, that
+allows user-defined    recursive functions and dynamic data-
+structures,    and that does not rely on garbage collection.
+The language is a strict, first order, functional         language,
+with non-standard     constructs for storage-management.
+     Termination   and execution in bounded space is guaran-
+teed by a type and effect system that combines Tofte and
+Talpin’s region types [TT97] with the sized types of Hughes,
+Pareto, and Sabry [HPSSG].
+     A correctness proof for the type system has been out-
+lined, but not presented in detail: the correctness of the type
+system is, for termination      by the observation   that the type
+system is a strengthening      of the sized type system, and for
+execution in bounded space by a classical subject-reduction
+proof using abstract machine semantics.
+
+Acknowledgements
+
+We would like to thank Fritz Henglein who ignited this
+work and Mads Tofte who encouraged us to take it further.
+Thanks, also, to Jorgen Gustavsson for helpful discussions
+on abstract machine semantics, and to the anonymous re-
+viewers for their many remarks and suggestions.
+
+References
+
+[AVW93]          Joe Armstrong,     Robert    Virding,   and Mike
+                 Williams,  Concurrent    programming    in erlang,
+                 Prentice Hall, 1993.
+[HCRPSl]         N. Halbwachs, P. Caspi, P. Raymond, and D. Pi-
+                 laud, The synchronous    dataflow programming
+                 language Lustre, Proc. IEEE 79 (1991), no. 9,
+                 l.305-1320.
+
+
+
+
+                                                                       80
+A       Type      System
+
+    I’ b n :: Nat,+1             ! 1; {};              0       r       I- ii :: Size, ! 1; {);                            0        I?,$ :: 7 tp x :: 7 ! 1; {};                     0
+
+    c :: TlX...         xr,xp+lc                                   r        IF ei :: 9-l ! &; pi; q& (Vi)                                   I? IF e :: p ! &+I;             pn+l; &+I                            T; D ?-i (t/i)
+                                   I? IF c el .*-en                     e :: fc! u;=+L’(i--l+di);                                           Cipi+{pN++};                                Uiq5i
+
+    I’ IF el :: Nat,, ! 61; PI; 41 I? $ e2 :: Nat,,+tl ! 62; ~2; 42                                                                                 I? IF el :: Nats, ! 61; pl; ~$1 r IF e2 :: Nat+ ! 62; p2; q5:
+      I’ TVel + e2 :: Nat,,+,,    ! 61 u (1 + 62); Pl +p2;  41 u 42                                                                                   I? In el - e2 :: Nat*, ! 61 u (1+ 62); p1 f p2; 91 u $2
+
+                    I? IF ei :: Nat,,                ! hi; pi; 4: (Vi)                                                                 r Ce :: 7 ! 6; p; 4     r,a: :: f b e’ :: 7’ ! 6’; p’; 4
+    r b el * e2 :: Nat,                        ! 61 U (1 + ~52); PI +PZ; 41 U 42                                                       r b let 2 = e in e’ :: T’!6u(1+6’);      p+p’; +uy
+
+    r   b f     :: TI x . . . x Tn 6n+1’ pn!$l’ ‘,+I                                 T               r IFep’ :: T:! &; pi; q5i (Vi)                                                T,! D I (vi)
+                          r bfe1.e.        e, :: T ! 1 + UF=+l’(i - 1 + &); Qi;     ui 4;
+
+                    r b ei :: Size,, ! 6;; pi; & (Vi)                      r b el ::SizesI+,, ! 61; PI; .f#~l r b e2 :: Size,, ! 62; ~2; 4
+    r b el -T-e2 :: Sizes,+,, ! 61 U (1 + 62); PI +p2; 42 U 42                  r IFel- e2 :: Size,, ! 61 U (1 + 62); PI + ~2; ~$1U 42
+    r be1 ::Size,!&;pl;             ~$1 r be2::Sizes!62;p2;        42
+     r t13  el i e2 :: Sizen*s !61u(l+S2);         p1+p2;   dlU42
+
+           r IFe ::Size, ! b; p; I$ I?‘,2 :: p C e’ :: T ! 8; p’; q5’
+                                                                              P 4 FVF,7);     P’(P) I 5
+    r IF Ietregzc#eine’       :: T ! 6 U (1 + 6’); p +p’\p; c$U (8 + 1 + qY)
+
+                  r t15 e; :: ri ! SC; pi; c#i(Vi) I? IF e :: p ! &+I; p,+l; &+I                     r IPe :: [71x . . . x rn lp ! S;p; Cp
+    r+(el,...,e,),::[Tl                              x0.* xTm]p!U~-+l’(i-1+6i);                                                   Cipi+{fJHn};                       Ui~i                                   r lp 7ri e :: 7; ! 6; p; q5
+    I? IF e :: Nat,+l         ! do; po; +.    r Gel :: Tl ! 61; p1; 41      l?,x :: Nat+ lp e2 :: 72 ! 62; ~2; 42                                                                                                           ri D 7 (Vi)
+                            r b case e of 0 + el 0 2 + 1 + e2 :: 7 ! 60 u 61 u (1+ 62); po + (pl u p2); ui 9i
+    KJ= Cl ?l 1 . . . 1Cm m r b e :: IE ! SO;po; ~$0 I?, xi1 :: nil,. . . , mini :: Tin; b ei :: pi ! &; pi; #i (Vi)                                                                                                pi D T (Vi)
+           r ~caseeofc121~el...c,E,-+eh                  :I T!60UU~=‘=,(?%+&);             pO+U~=lPi;        U;$id;P;4
+
+    a$u                                             adu
+    -c::uEC                                r         $f::uf”uEF                                     VjEfp . v                 +    v~/&][@-‘/~]                     +                   D ED                   Vj@.         E 4    E[‘/~]T/#‘/~]
+     c :: Y
+
+    g&F             [] be::            T ! 6; p; d,                          [] t gl e Fl                            ...           Fn-I             I- gn I+ I?,,
+               ij e :: 7 ! s; p; 4                                                                            91 ---gn I+ F,                                                                                         --
+                                                                                                                                                                                                            Ui[k] E VLiti&.&[k]
+    F, fl :: 61[k], . . . , fn :: cT,[k] l- fi Zi =                            ei :: V:(Vi)                         Ui[O] = u (Vi)              U,! D Vi[k+l]                        (vi)
+                                                                                                                                                                                                            FV(Vk.Di[k])          = 8
+                       F I- {fi 3i = ei} I+                                     F, fl :: Vk .OI                    [k],. . . , fn :: Vk . bn[k]
+
+
+          x1 :: ~1,. . . , xn :: rn b e :: r ! 6; p; C$                                                                                         n=O                  i=o                         il =o     i2 = 0
+                                                                                                               o=o
+    F I- fm        *--xl,=e                    ::     TI   X*.*X7,
+                                                                                6:llj@          T                                          n*i=O                   n*i=O                            il + i2 = 0
+
+       u=u                      u=u                                     u=u                                                       T$ =          E                                                       7;    = E
+    vlc.u=u                  vl? . lJ = u                          vp.u=u                                                                                            Pi)                [Tl      X    *-*     x T,,]@ = E (vi)
+                                                                                                                                           +pTCU
+                                                                                                         Tl    X    * * ’ X T,
+
+                            si = 0 (Vi E A)                                 ~i=E(v-)(A,B)ET=E
+    Nat0 = E                                                                                                                                                                            $1 < $2                   Size, D Size,
+                                                           Ts?p=E                                                                                            Natal D Natdz                ,-
+
+                Si D S: (Vi)                         Ti D T,!(w)                                                                                                            Ti     D T; (vi)
+                                                                                                         -31                       I       s2
+    T-al..+ 71 * - * Tm p D                          Ts; ...s; T; - * * r:,              J.’             91 D 52                                       [Tl   X   ’ - * X   T,,]p     D [TI X                 * ’ . X Tn]p
+
+
+                       T,    D    Ti(vi)                    T D        T’
+
+                                                                                S’;PJ+i        4’
+                                                                                                               616’;                PlP’;             454’                 pip’             PD       c P’D;        VP c PD        . p(P)   5 p’(P)
+                        J;q@
+    Q-1 X . . . X Tn                  T D r; X . . . x r:,                                          7’
+
+
+
+
+                                                                                                                                   81
+

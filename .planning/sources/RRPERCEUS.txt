@@ -1,0 +1,1238 @@
+Perceus: Garbage Free Reference Counting with Reuse
+                              Alex Reinking∗                                                          Ningning Xie∗
+                           Microsoft Research                                                    University of Hong Kong
+                           Redmond, WA, USA                                                        Hong Kong, China
+                       alex_reinking@berkeley.edu                                                   nnxie@cs.hku.hk
+
+                          Leonardo de Moura                                                            Daan Leijen
+                            Microsoft Research                                                      Microsoft Research
+                            Redmond, WA, USA                                                        Redmond, WA, USA
+                         leonardo@microsoft.com                                                    daan@microsoft.com
+Abstract                                                                          1   Introduction
+We introduce Perceus, an algorithm for precise reference                          Reference counting [7], with its low memory overhead and
+counting with reuse and specialization. Starting from a func-                     ease of implementation, used to be a popular technique for
+tional core language with explicit control-flow, Perceus emits                    automatic memory management. However, the field has
+precise reference counting instructions such that (cycle-free)                    broadly moved in favor of generational tracing collectors [31],
+programs are garbage free, where only live references are re-                     partly due to various limitations of reference counting, in-
+tained. This enables further optimizations, like reuse analysis                   cluding cycle collection, multi-threaded operations, and ex-
+that allows for guaranteed in-place updates at runtime. This                      pensive in-place updates.
+in turn enables a novel programming paradigm that we call                            In this work we take a fresh look at reference counting. We
+functional but in-place (FBIP). Much like tail-call optimiza-                     consider a programming language design that gives strong
+tion enables writing loops with regular function calls, reuse                     compile-time guarantees in order to enable efficient refer-
+analysis enables writing in-place mutating algorithms in a                        ence counting at run-time. In particular, we build on the
+purely functional way. We give a novel formalization of ref-                      pioneering reference counting work in the Lean theorem
+erence counting in a linear resource calculus, and prove that                     prover [46], but we view it through the lens of language
+Perceus is sound and garbage free. We show evidence that                          design, rather than purely as an implementation technique.
+Perceus, as implemented in Koka, has good performance and                            We demonstrate our approach in the Koka language [23,
+is competitive with other state-of-the-art memory collectors.                     25]: a functional language with mostly immutable data types
+                                                                                  together with a strong type and effect system. In contrast
+CCS Concepts: • Software and its engineering → Run-                               to the dependently typed Lean language, Koka is general-
+time environments; Garbage collection; • Theory of                                purpose, with support for exceptions, side effects, and muta-
+computation → Linear logic.                                                       ble references via general algebraic effects and handlers [39,
+Keywords: Reference Counting, Algebraic Effects, Handlers                         40]. Using recent work on evidence translation [50–52], all
+                                                                                  these control effects are compiled into an internal core lan-
+ACM Reference Format:                                                             guage with explicit control flow. Starting from this functional
+Alex Reinking, Ningning Xie, Leonardo de Moura, and Daan Leijen.                  core, we can statically transform the code to enable efficient
+2021. Perceus: Garbage Free Reference Counting with Reuse. In                     reference counting at runtime. In particular:
+Proceedings of the 42nd ACM SIGPLAN International Conference on
+                                                                                  • Due to explicit control flow, the compiler can emit precise
+Programming Language Design and Implementation (PLDI ’21), June
+                                                                                    reference counting instructions where a (non-cyclic) ref-
+20–25, 2021, Virtual, Canada. ACM, New York, NY, USA, 16 pages.
+https://doi.org/10.1145/3453483.3454032                                             erence is dropped as soon as possible. We call this garbage
+                                                                                    free reference counting as only live data is retained (§ 2.2).
+∗ The first two authors contributed equally to this work.                         • We show that precise reference counting enables many
+                                                                                    optimizations, in particular drop specialization which re-
+                                                                                    moves many reference count operations in the fast path
+Permission to make digital or hard copies of part or all of this work for           (Section 2.3), reuse analysis which updates (immutable)
+personal or classroom use is granted without fee provided that copies are
+not made or distributed for profit or commercial advantage and that copies
+                                                                                    data in-place when possible (Section 2.4), and reuse spe-
+bear this notice and the full citation on the first page. Copyrights for third-     cialization which removes many in-place field updates
+party components of this work must be honored. For all other uses, contact          (Section 2.5). The reuse analysis shows the benefit of a
+the owner/author(s).                                                                holistic approach: even though the surface language has
+PLDI ’21, June 20–25, 2021, Virtual, Canada                                         immutable data types with strong guarantees, we can use
+© 2021 Copyright held by the owner/author(s).                                       dynamic run-time information, e.g. whether a reference is
+ACM ISBN 978-1-4503-8391-2/21/06.
+https://doi.org/10.1145/3453483.3454032
+                                                                                    unique, to update in-place when possible.
+PLDI ’21, June 20–25, 2021, Virtual, Canada                                        Alex Reinking, Ningning Xie, Leonardo de Moura, and Daan Leijen
+
+
+• The in-place update optimization is guaranteed, which                      problems that make reference counting operations expensive
+   leads to a new programming paradigm that we call FBIP:                    in practice and generally inferior to tracing collectors:
+   functional but in-place (Section 2.6). Just like tail-call op-            • Concurrency: when multiple threads share a data structure,
+   timization lets us write loops with regular function calls,                  reference count operations need to be atomic, which is
+   reuse analysis lets us write in-place mutating algorithms                    expensive.
+   in a purely functional way. We showcase this approach                     • Precision: common reference counted systems are not pre-
+   by implementing a functional version of in-order Morris                      cise and hold on to objects too long. This increases memory
+   tree traversal [35], which is stack-less, using in-place tree                usage and prevents aggressive optimization of many ref-
+   node mutation via FBIP.                                                      erence count operations.
+• We present a formalization of general reference counting                   • Cycles: if object references form a cycle, the runtime needs
+   using a novel linear resource calculus, 𝜆1 , which is closely                to handle them separately, which re-introduces many of
+   based on linear logic (Section 3), and we prove that ref-                    the drawbacks of a tracing collector.
+   erence counting is sound for any program in the linear                    We handle each of these issues in the context of an eager,
+   resource calculus. We then present the Perceus1 algorithm                 functional language using immutable data types together
+   as a deterministic syntax-directed version of 𝜆1 , and prove              with a strong type and effect system. For concurrency, we
+   that it is both sound (i.e. never drops a live reference), and            precisely track when objects can become thread-shared (Sec-
+   garbage free (i.e. only retains reachable references).                    tion 2.7.2). For precision, we introduce Perceus, our algorithm
+• We demonstrate Perceus by providing a full implementa-                     for inserting precise reference counting operations that can
+   tion for the strongly typed functional language Koka [1].                 be aggressively optimized. In particular, we eliminate and
+   The implementation supports typed algebraic effect han-                   fuse many reference count operations with drop specializa-
+   dlers using evidence translation [51] and compiles into                   tion (Section 2.3), turn functional matching into in-place
+   standard C11 code. The use of reference counting means                    updates with reuse analysis (Section 2.4), and minimize field
+   no runtime system is needed and Koka programs can read-                   updates with reuse specialization (Section 2.5).
+   ily link with other C/C++ libraries.                                         Finally, although we currently do not supply a cycle col-
+• We show evidence that Perceus, as implemented for Koka,                    lector, our design has two mitigations that reduces the oc-
+   competes with other state-of-the-art memory collectors                    currences of cycles in the first place. First, (co)inductive data
+   (Section 4). We compare our implementation in alloca-                     types and eager evaluation prevent cycles outside of explicit
+   tion intensive benchmarks against OCaml, Haskell, Swift,                  mutable references, and it is statically known where cycles
+   and Java, and for some benchmarks to C++ as well. Even                    can possibly be introduced in the code (Section 2.7.4). Second,
+   though the current Koka compiler does not have many                       being a mostly functional language, mutable references are
+   optimizations (besides the ones for reference counting), it               not often used – moreover, reuse analysis greatly reduces the
+   has outstanding performance compared to these mature                      need for them since in-place mutation is typically inferred.
+   systems. As a highlight, on the tree insertion benchmark,                    The reference count optimizations are our main contribu-
+   the purely functional Koka implementation is within 10%                   tion and we start with a detailed overview in the following
+   of the performance of the in-place mutating algorithm in                  sections, ending with details about how we mitigate the
+   C++ (using std::map [13]).                                                impact of concurrency and cycles.
+Even though we focus on Koka in this paper, we believe that
+Perceus, and the FBIP programming paradigm we identify,                      2.1   Types and Effects
+are both broadly applicable to other programming languages
+with similar static guarantees for explicit control flow.                    We start with a brief introduction to Koka [23, 25] – a strongly
+   There is an accompanying technical report [41] containing                 typed, functional language that tracks all (side) effects. For
+all the proofs and further benchmark results.                                example, we can define a squaring function as:
+                                                                             fun square( x : int ) : total int { x * x }
+2    Overview                                                                Here we see two types in the result: the effect type total and
+Compared to a generational tracing collector, reference count-               the result type int. The total type signifies that the func-
+ing has low memory overhead and is straightforward to                        tion can be modeled semantically as a mathematically total
+implement. However, while the cost of tracing collectors                     function, which always terminates without raising an excep-
+is linear in the live data, the cost of reference counting is                tion (or having any other observable side effect). Effectful
+linear in the number of reference counting operations. Op-                   functions get more interesting effect types, like:
+timizing the total cost of reference counting operations is                  fun println( s : string ) : console ()
+therefore our main priority. There are at least three known                  fun divide( x : int, y : int ) : exn int
+                                                                             where println has a console effect and divide may raise an
+1 Perceus, pronounced per-see-us, is a loose acronym of “PrEcise Reference   exception (exn) when dividing by zero. It is beyond the scope
+Counting with rEUse and Specialization”.                                     of this paper to go into full detail, but a novel feature of Koka
+Perceus: Garbage Free Reference Counting with Reuse                                           PLDI ’21, June 20–25, 2021, Virtual, Canada
+
+
+is that it supports typed algebraic effect handlers which can       retained in memory while a new list ys is built. Both exist for
+define new effects like async/await, iterators, or co-routines      the duration of print, after which a long, cascading chain of
+without needing to extend the language itself [24–26].              drop operations happens for each element in each list.
+   Koka uses algebraic data types extensively. For example,            Perceus takes a more aggressive approach where owner-
+we can define a polymorphic list of elements of type a as:          ship of references is passed down into each function: now
+type list ⟨a⟩ {                                                     map is in charge of freeing xs, and ys is freed by print: no
+  Cons( head : a, tail : list ⟨a⟩ )                                 drop operations are emitted inside foo as all local variables
+  Nil
+}                                                                   are consumed by other functions, while the map and print
+We can match on a list to define a polymorphic map function         functions drop the list elements as they go. In this example,
+that applies a function f to each element of a list xs:             Perceus generates the code for map as given in Figure 1b. In
+                                                                    the Cons branch, first the head and tail of the list are dupped,
+fun map( xs : list ⟨a⟩, f : a -> e b ) : e list ⟨b⟩ {
+  match(xs) {                                                       where a dup(x) operation increments the reference count
+    Cons(x,xx) -> Cons(f(x), map(xx,f))                             of an object and returns itself. The drop(xs) then frees the
+    Nil        -> Nil
+  }                                                                 initial list node. We need to dup f as well as it is used twice,
+}                                                                   while x and xx are consumed by f and map respectively.
+Here we transform the list of generic elements of type a to            At first blush, this seems more expensive than the scoped
+a list of generic elements of type b. Since map itself has no       approach but, as we will see, this change enables many fur-
+intrinsic effect, the overall effect of map is polymorphic, and     ther optimizations. More importantly, transferring owner-
+equals the effect e of the function f as it is applied to every     ship, rather than retaining it, means we can free an object
+element. The map function demonstrates many interesting             immediately when no more references remain. This both
+aspects of reference counting and we use it as a running            increases cache locality and decreases memory usage. For
+example in the following sections.                                  map, the memory usage is halved: the list xs is deallocated
+                                                                    while the new list ys is being allocated.
+2.2   Precise Reference Counting                                    2.3   Drop Specialization
+An important attribute that sets Perceus apart is that it is pre-   Once we change to precise, ownership-based reference count-
+cise: an object is freed as soon as no more references remain.      ing, there are many further optimization opportunities. After
+By contrast, common reference counting implementations              the initial insertion of dup and drop operations, we perform a
+tie the liveness of a reference to its lexical scope, which might   drop specialization pass. The basic drop operation is defined
+retain memory longer than needed. Consider:                         in pseudocode as:
+fun foo() {                                                         fun drop( x ) {
+  val xs = list(1,1000000) // create large list                       if (is-unique(x)) then drop children of x; free(x)
+  val ys = map(xs, inc)    // increment elements                                        else decref(x)
+  print(ys)                                                         }
+}
+Many compilers emit code similar to:                                and drop specialization essentially inlines the drop opera-
+                                                                    tion specialized at a specific constructor. Figure 1c shows
+fun foo() {
+  val xs = list(1,1000000)                                          the drop specialization of our map example. Note that we
+  val ys = map(xs, inc)                                             only apply drop specialization if the children are used, so no
+  print(ys)
+  drop(xs)                                                          specialization takes place in the Nil branch.
+  drop(ys)                                                             Again, it appears we made things worse with extra opera-
+}
+                                                                    tions in each branch, but we can perform another transfor-
+where we use a gray background for generated operations.            mation where we push down dup operations into branches
+The drop(xs) operation decrements the reference count of            followed by standard dup/drop fusion where corresponding
+an object and, if it drops to zero, recursively drops all chil-     dup/drop pairs are removed. Figure 1d shows the code that
+dren of the object and frees its memory. These “scoped life-        is generated for our map example.
+time” reference counts are used by the C++ shared_ptr⟨T⟩               After this transformation, almost all reference count op-
+(calling the destructor at the end of the scope), Rust’s Rc⟨T⟩      erations in the fast path are gone. In our example, every
+(using the Drop trait), and Nim (using a finally block to call      node in the list xs that we map over is unique (with a refer-
+destroy) [53]. It is not required by the semantics, but Swift       ence count of 1) and so the if (is-unique(xs)) test always
+typically emits code like this as well [14].                        succeeds, thus immediately freeing the node without any
+   Implementing reference counting this way is straightfor-         further reference counting.
+ward and integrates well with exception handling where the
+drop operations are performed as part of stack unwinding.           2.4   Reuse Analysis
+But from a performance perspective, the technique is not            There is more we can do. Instead of freeing xs and imme-
+always optimal: in the previous example, the large list xs is       diately allocating a fresh Cons node, we can try to reuse xs
+PLDI ’21, June 20–25, 2021, Virtual, Canada                                       Alex Reinking, Ningning Xie, Leonardo de Moura, and Daan Leijen
+
+
+               fun map( xs : list ⟨a⟩, f : a -> e b ) : e list ⟨b⟩ {                                            (a)
+                 match(xs) {
+                   Cons(x,xx) -> Cons(f(x), map(xx,f))
+                   Nil        -> Nil
+                 }                                                                                              (b)     (c)     (d)
+               }
+                   (a) A polymorphic map function                                                               (e)     (f)     (g)
+
+
+fun map( xs, f ) {                                   fun map( xs, f ) {                            fun map( xs, f ) {
+  match(xs) {                                          match(xs) {                                   match(xs) {
+    Cons(x,xx) {                                         Cons(x,xx) {                                  Cons(x,xx) {
+      dup(x); dup(xx); drop(xs)                            dup(x); dup(xx)                               if (is-unique(xs))
+      Cons( dup(f)(x), map(xx, f))                         if (is-unique(xs))                              then free(xs)
+    }                                                        then drop(x); drop(xx); free(xs)              else dup(x); dup(xx); decref(xs)
+    Nil { drop(xs); drop(f); Nil }                           else decref(xs)                             Cons( dup(f)(x), map(xx, f))
+  }                                                        Cons( dup(f)(x), map(xx, f))                }
+}                                                        }                                             Nil { drop(xs); drop(f); Nil }
+                                                         Nil { drop(xs); drop(f); Nil }              }
+                                                       }                                           }
+                                                     }
+         (b) dup/drop insertion (2.2)                        (c) drop specialization (2.3)             (d) push down dup and fusion (2.3)
+
+fun map( xs, f ) {                                   fun map( xs, f ) {                           fun map( xs, f ) {
+  match(xs) {                                          match(xs) {                                  match(xs) {
+    Cons(x,xx) {                                         Cons(x,xx) {                                 Cons(x,xx) {
+      dup(x); dup(xx);                                     dup(x); dup(xx);                             val ru = if (is-unique(xs))
+      val ru = drop-reuse(xs)                              val ru = if (is-unique(xs))                             then &xs
+      Cons@ru( dup(f)(x), map(xx, f))                                 then drop(x); drop(xx); &xs                  else dup(x); dup(xx);
+    }                                                                 else decref(xs); NULL                             decref(xs); NULL
+    Nil { drop(xs); drop(f); Nil }                         Cons@ru( dup(f)(x), map(xx, f))              Cons@ru( dup(f)(x), map(xx, f))
+  }                                                      }                                            }
+}                                                        Nil { drop(xs); drop(f); Nil }               Nil { drop(xs); drop(f); Nil }
+                                                       }                                            }
+                                                     }                                            }
+        (e) reuse token insertion (2.4)                  (f) drop-reuse specialization (2.4)           (g) push down dup and fusion (2.4)
+
+                                              Fig. 1. Drop specialization and reuse analysis for map.
+
+directly as first described by Ullrich and de Moura [46]. Reuse             fun drop-reuse( x ) {
+analysis is performed before emitting the initial reference                   if (is-unique(x)) then drop children of x; &x
+                                                                                                else decref(x); NULL
+counting operations. It analyses each match branch, and tries               }
+to pair each matched pattern to allocated constructors of                   where &x returns the address of x. Figure 1f shows the code
+the same size in the branch. In our map example, xs is paired               for map after specializing the drop-reuse. Again, we can push
+with the Cons constructor. When such pairs are found, and                   down and fuse the dup operations, which finally results in
+the matched object is not live, we generate a drop-reuse                    the code shown in Figure 1g. In the fast path, where xs
+operation that returns a reuse token that we attach to any                  is uniquely owned, there are no more reference counting
+constructor paired with it:                                                 operations at all! Furthermore, the memory of xs is directly
+fun map( xs, f ) {                                                          reused to provide the memory for the Cons node for the
+  match(xs) {
+    Cons(x,xx) {                                                            returned list – effectively updating the list in-place.
+      val ru = drop-reuse(xs)
+      Cons@ru( f(x), map(xx, f))
+    }
+    Nil -> Nil                                                              2.5    Reuse Specialization
+  }
+}                                                                           The final transformation we apply is reuse specialization, by
+The Cons@ru annotation means that (at runtime) if ru==NULL                  which we can further reuse unchanged fields of a constructor.
+then the Cons node is allocated fresh, and otherwise the mem-               A constructor expression like Cons@ru(x,xx) is implemented
+ory at ru is of the right size and can be used directly. Figure 1e          in pseudocode as:
+shows the generated code after reference count insertion.                   fun Cons@ru( x, xx) {
+                                                                              if (ru!=NULL)
+Compared to the program in Figure 1b, the generated code                        then { ru->head := x; ru->tail := xx; ru } // in-place
+now consumes xs using drop-reuse(xs) instead of drop(xs).                       else Cons(x,xx)                            // malloc’d
+                                                                            }
+  Just like with drop specialization we can also specialize
+drop-reuse. The drop-reuse operation is specified in pseu-                  However, for our map example there would be no benefit to
+docode as:                                                                  specializing as all fields are assigned. Thus, we only specialize
+                                                                            constructors if at least one of the fields stays the same. As
+Perceus: Garbage Free Reference Counting with Reuse                                           PLDI ’21, June 20–25, 2021, Virtual, Canada
+
+
+an example, we consider insertion into a red-black tree [17].      void inorder( tree* root, void (*f)(tree* t) ) {
+We define red-black trees as:                                        tree* cursor = root;
+                                                                     while (cursor != NULL /* Tip */) {
+type color { Red; Black }                                              if (cursor->left == NULL) {
+type tree {                                                              // no left tree, go down the right
+  Leaf                                                                   f(cursor->value);
+  Node(color: color, left: tree, key: int,                               cursor = cursor->right;
+       value: bool, right: tree)                                       } else {
+}                                                                        // has a left tree
+                                                                         tree* pre = cursor->left; // find the predecessor
+The red-black tree has the invariant that the number of black            while(pre->right != NULL && pre->right != cursor) {
+nodes from the root to any of the leaves is the same, and that             pre = pre->right;
+                                                                         }
+a red node is never a parent of red node. Together this ensures          if (pre->right == NULL) {
+that the trees are always balanced. When inserting nodes,                  // first visit, remember to visit right tree
+                                                                           pre->right = cursor;
+the invariants need to be maintained by rebalancing the                    cursor = cursor->left;
+nodes when needed. Okasaki’s algorithm [37] implements                   } else {
+                                                                           // already set, restore
+this elegantly and functionally (the full algorithm can be                 f(cursor->value);
+found in accompanying technical report [41]):                              pre->right = NULL;
+                                                                           cursor = cursor->right;
+                                                                   } } } }
+fun bal-left( l : tree, k : int, v : bool, r : tree ): tree {
+  match(l) {
+    Node(_, Node(Red, lx, kx, vx, rx), ky, vy, ry)                       Fig. 2. Morris in-order tree traversal algorithm in C.
+      -> Node(Red, Node(Black, lx, kx, vx, rx), ky, vy,
+                   Node(Black, ry, k, v, r))                       mutating re-balancing algorithm (without any further allo-
+    ...
+}                                                                  cation). Moreover, if we use the tree persistently [36], and
+fun ins( t : tree, k : int, v : bool ): tree {                     the tree is shared or has shared parts, the algorithm adapts
+  match(t) {
+    Leaf -> Node(Red, Leaf, k, v, Leaf)                            to copying exactly the shared spine of the tree (and no more),
+    Node(Red, l, kx, vx, r) // second branch                       while still rebalancing in place for any unshared parts.
+      -> if (k < kx) then Node(Red, ins(l, k, v), kx, vx, r)
+         ...
+    Node(Black, l, kx, vx, r)
+      -> if (k < kx && is-red(l))                                  2.6     A New Paradigm: Functional but In-Place (FBIP)
+           then bal-left(ins(l,k,v), kx, vx, r)                    The previous red-black tree rebalancing showed that with
+         ...
+}                                                                  Perceus we can write algorithms that dynamically adapt
+For this kind of program, reuse specialization is effective. For   to use in-place mutation when possible (and use copying
+example, if we look at the second branch in ins we see that        when used persistently). Importantly, a programmer can rely
+the newly allocated Node has almost all of the same fields as      on this optimization happening, e.g. they can see the match
+t except for the left tree l which becomes ins(l,k,v). After       patterns and match them to constructors in each branch.
+reuse specialization, this branch becomes:                            This style of programming leads to a new paradigm that
+Node(Red, l, kx, vx, r) { // second branch
+                                                                   we call FBIP: “functional but in place”. Just like tail-call op-
+  val ru = if (is-unique(t)) then &t                               timization lets us describe loops in terms of regular func-
+            else { dup(l); dup(kx); dup(vx); dup(r); NULL }        tion calls, reuse analysis lets us describe in-place mutating
+  if (dup(k) < dup(kx)) {
+    val y = ins(l,k,v)                                             imperative algorithms in a purely functional way (and get
+    if (ru!=NULL) then { ru->left := y; ru } // fast path          persistence as well). Consider mapping a function f over all
+                  else Node(Red, y, kx, vx, r)
+  }                                                                elements in a binary tree in-order:
+In the fast path, where t is uniquely owned, t is reused           type tree {
+                                                                     Tip
+directly, and only its left child is re-assigned as all other        Bin( left: tree, value : int, right: tree )
+fields stay unchanged. This applies to many branches in this       }
+                                                                   fun tmap( t : tree, f : int -> int ) : tree {
+example and saves many assignments.                                  match(t) {
+   Moreover, the compiler inlines the bal-left function. At            Bin(l,x,r) -> Bin( tmap(l,f), f(x), tmap(r,f) )
+                                                                       Tip        -> Tip
+that point, every matched Node constructor has a correspond-         }
+ing Node allocation – if we consider all branches we can see       }
+that we either match one Node and allocate one, or we match        This is already quite efficient as all the Bin and Tip nodes are
+three nodes deep and allocate three. With reuse analysis this      reused in-place when t is unique. However, the tmap function
+means that every Node is reused in the fast path without           is not tail-recursive and thus uses as much stack space as the
+doing any allocations!                                             depth of the tree.
+   Essentially this means that for a unique tree, the purely          In 1968, Knuth posed the problem of visiting a tree in-
+functional algorithm above adapts at runtime to an in-place        order while using no extra stack- or heap space [22] (For
+                                                                   readers not familiar with the problem it might be fun to try
+PLDI ’21, June 20–25, 2021, Virtual, Canada                                                   Alex Reinking, Ningning Xie, Leonardo de Moura, and Daan Leijen
+
+
+type visitor {                                                                            Looking at each branch we can see that each Bin matches
+  Done                                                                                 up with a BinR, each BinR with a BinL, and finally each BinL
+  BinR( right:tree, value : int, visit : visitor )
+  BinL( left:tree, value : int, visit : visitor )                                      with a Bin. Since they all have the same size, if the tree
+}                                                                                      is unique, each branch updates the tree nodes in-place at
+type direction { Up; Down }
+                                                                                       runtime without any allocation, where the visitor structure
+fun tmap( f : int -> int, t : tree,                                                    is effectively overlaid over the tree nodes while traversing
+           visit : visitor, d : direction ) : tree {
+  match(d) {                                                                           the tree. Since all tmap calls are tail calls, this also compiles
+    Down -> match(t) {     // going down a left spine                                  to a loop and thus needs no extra stack- or heap space.
+      Bin(l,x,r) -> tmap(f,l,BinR(r,x,visit),Down) // A
+      Tip         -> tmap(f,Tip,visit,Up)           // B                                  Finally, just like with re-balancing tree insertion, the algo-
+    }                                                                                  rithm as specified is still purely functional: it uses in-place up-
+    Up -> match(visit) { // go up through the visitor
+      Done         -> t                             // C                               dating when a unique tree is passed, but it also adapts grace-
+      BinR(r,x,v) -> tmap(f,r,BinL(t,f(x),v),Down) // D                                fully to the persistent case where the input tree is shared,
+      BinL(l,x,v) -> tmap(f,Bin(l,x,t),v,Up)        // E
+} } }                                                                                  or where parts of the input tree are shared, making a single
+                                                                                       copy of those parts of the tree.
+    Fig. 3. FBIP in-order tree traversal algorithm in Koka.                            2.7    Static Guarantees and Language Features
+this in your favorite imperative language first and see that                           So far we have shown that precise reference counting en-
+it is not easy to do). Since then, numerous solutions have                             ables powerful analyses and optimizations of the reference
+appeared in the literature. A particularly elegant solution                            counting operations. In this section, we use Koka as an exam-
+was proposed by Morris [35]. This is an in-place mutating                              ple to discuss how strong static guarantees at compile-time
+algorithm that swaps pointers in the tree to “remember”                                can further allow the precise reference counting approach
+which parts are unvisited. It is beyond this paper to give a                           to be integrated with non-trivial language features.
+full explanation, but a C implementation is shown in Figure 2.                         2.7.1 Non-Linear Control Flow. An essential require-
+The traversal essentially uses a right-threaded tree to keep                           ment of our approach is that programs have explicit control
+track of which nodes to visit. The algorithm is subtle, though.                        flow so that it is possible to statically determine where to
+Since it transforms the tree into an intermediate graph, we                            insert dup and drop operations. However, it is in tension with
+need to state invariants over the so-called Morris loops [29]                          functions that have non-linear control flow, e.g. may throw
+to prove its correctness.                                                              an exception, use a longjmp, or create an asynchronous con-
+   We can derive a functional and more intuitive solution                              tinuation that is never resumed. For example, if we look at
+using the FBIP technique. We start by defining an explicit                             the code for map before applying optimizations, we have:
+visitor data structure that keeps track of which parts of the
+                                                                                       fun map( xs, f ) {
+tree we still need to visit. In Koka we define this data type                            match(xs) {
+as visitor given in Figure 3. (Interestingly, our visitor data                             Cons(x,xx) {
+                                                                                             dup(x); dup(xx); drop(xs); dup(f)
+type can be generically derived as a list of the derivative of                               Cons( f(x), map(xx, f) )
+the tree data type2 [20, 30]). We also keep track of which                                 }
+                                                                                           ...
+direction we are going, either Up or Down the tree.
+   We start our traversal by going downward into the tree                              If f raised an exception and directly exited the scope of map,
+with an empty visitor, expressed as tmap(f, t, Done, Down).                            then xx and f would leak and never be dropped. This is
+The key idea is that we are either Done (C), or, on going                              one reason why a C++ shared_ptr is tied to lexical scope;
+downward in a left spine we remember all the right trees                               it integrates nicely with the stack unwinding mechanism
+we still need to visit in a BinR (A) or, going upward again (B),                       for exceptions that guarantees each shared_ptr is dropped
+we remember the left tree that we just constructed as a BinL                           eventually.
+while visiting right trees (D). When we come back (E), we                                 In Koka, we guarantee that all control-flow is compiled to
+restore the original tree with the result values. Note that we                         explicit control-flow, so our reference count analysis does
+apply the function f to the saved value in branch D (as we                             not have to take non-linear control-flow into account. This
+visit in-order), but the functional implementation makes it                            is achieved through effect typing (Section 2.1) where every
+easy to specify a pre-order traversal by applying f in branch                          function has an effect type that signifies if it can throw ex-
+A, or a post-order traversal by applying f in branch E.                                ceptions or not. Functions that can throw are compiled into
+                                                                                       functions that return with an explicit error type that is either
+                                                                                       Ok, or Error if an exception is thrown. This is checked and
+2 Conor McBride [30] describes how we can generically derive a zipper [20]
+                                                                                       propagated at every invocation3 .
+visitor for any recursive type 𝜇x . F as a list of the derivative of that type,
+               𝜕
+namely list ( 𝜕x F | x =𝜇x .F ) . In our case, calculating the derivative of the in-
+ductive tree, we get 𝜇x . 1 + (tree × int × x ) + (tree × int × x ), which             3 Koka actually generalizes this using a multi-prompt delimited control
+
+corresponds to the visitor datatype.                                                   monad that works for any control effect, with essentially the same principle.
+Perceus: Garbage Free Reference Counting with Reuse                                           PLDI ’21, June 20–25, 2021, Virtual, Canada
+
+
+   For example, for map the compiled code (before optimiza-           if (b->header.thread_shared) {
+tion) becomes like:                                                     if (atomic_dec(&b->header.rc) == 1) drop_free(b);
+                                                                      } else if (b->header.rc-- == 1) drop_free(b);
+fun map( xs, f ) {                                                }
+  match(xs) {
+    Cons(x,xx) {                                                  However, this may still present quite some overhead as many
+      dup(x); dup(xx); drop(xs); dup(f)                           drop operations are emitted.
+      match(f(x)) {                                                  In Koka we encode the reference count for thread-shared
+        Error(err) -> { drop(xx); drop(f); Error(err); }
+        Ok(y) -> { match(map(xx, f)) {                            objects as a negative value. This enables us to use a single
+          Error(err) -> drop(y); Error(err)                       inlined test to see if we need to take the slow path for either
+          Ok(ys)     -> Cons(y,ys)
+        }                                                         a thread-shared object or an object that needs to be freed;
+    ...                                                           and we can use a fast inlined path for the common case4 :
+At this point all errors are explicitly propagated and all        static inline void drop( block_t* b ) {
+control-flow is explicit again. Note the we have no refer-          if (b->header.rc <= 1) drop_check(b); // slow path
+                                                                                      else b->header.rc--;
+ence count operations on the error values as these are im-        }
+plemented as value types which are not heap allocated.
+                                                                  The drop_check function checks if the reference count is
+   This is similar to error handling in Swift [21] (although
+                                                                  1 to release it, or otherwise it adjusts the reference count
+it requires the programmer to insert a try at every invoca-
+                                                                  atomically. We also use the negative values to implement
+tion), and also similar to various C++ proposals [44] where
+                                                                  a sticky range where very large reference counts (230 in
+exceptions become explicit error values.
+                                                                  our implementation) stay without being further adjusted
+   The example here is specialized for exceptions but the
+                                                                  (preventing overflow, and keeping them alive for the rest of
+actual Koka implementation uses a generalized version of
+                                                                  the program).
+this technique to implement a multi-prompt delimited con-
+trol monad [18] instead, which is used in combination with        2.7.3 Mutation. Mutation in Koka is done through ex-
+evidence translation [51] to express general algebraic effect     plicit mutable references. Here we look at first-class mutable
+handlers (which in turn subsume all other control effects, like   reference cells, but Koka also has second-class mutable local
+exceptions, async/await, probabilistic programming, etc).         variables that can be more convenient. A mutable reference
+                                                                  cell is created with ref, dereferenced with (!) and updated
+2.7.2 Concurrent Execution. If multiple threads share a
+                                                                  using (:=):
+reference to a value, the reference count needs to be incre-
+                                                                  fun ref( init : a )              : st ⟨h⟩ ref⟨h,a⟩
+mented and decremented using atomic operations which can          fun (!)( r : ref ⟨h,a⟩ )         : st ⟨h⟩ a
+be expensive. Ungar et al. [47] report slowdowns up to 50%        fun (:=)( r : ref ⟨h,a⟩, x : a ) : st ⟨h⟩ ()
+when atomic reference counting operations are used. Never-        where each operation has a stateful effect st⟨h⟩ in some heap
+theless, in languages with unrestricted multi-threading, like     h. A reference cell of type ref⟨h,a⟩ is a first-class value that
+Swift, almost all reference count operations need to assume       contains a reference to a value of type a. As such, there are
+that references are potentially thread-shared.                    always two reference counts involved: that of the reference
+   In Koka, the strong type system gives us additional guar-      itself, and that of value that is referenced.
+antees about which variables may need atomic reference               When a mutable reference cell is thread-shared, this pre-
+count operations. Following the solution of Ullrich and de        sents a problem as an update operation may race with a read
+Moura [46], we mark each object with whether it can be            operation to update the reference counts. The pseudocode
+thread-shared or not, and supply an internal polymorphic op-      implementation of both operations is:
+eration tshare : forall a. a -> io () which marks any ob-         fun (!)( r ) {             fun (:=)( r, x ) {
+ject and its children recursively as being thread-shared. Even      val x = r->value           val y = r->value
+though marking is linear, it happens at most once for any           dup(x)                     r->value := x
+                                                                    x                          drop y
+object since shared objects cannot be unshared. All objects       }                          }
+start out as unshared, and are only marked through explicit       The read operation (!) first reads the current reference in
+operations. In particular, when starting a new thread, the        x, and then increments its reference count. Suppose though
+argument passed to the thread is marked as thread-shared.         that before the dup, the thread is suspended and another
+The only other operation that can cause thread sharing is         thread writes to the same reference: it will read the same
+setting a thread-shared mutable reference but this is quite       object into y, update the reference, and then drop y – and if
+uncommon in typical Koka code. The drop and dup oper-             y has a reference count of 1 it will be freed! When the other
+ations can be implemented efficiently by avoiding atomic          thread resumes, it will now try to dup the just-freed object.
+operations in the fast path by checking the thread-shared
+flag.                                                             4 Since   the thread-shared sign-bit is stable, we can do the test
+   For example, drop may be implemented in C as:                  b->header.cr <= 1 without needing expensive atomic operations and can
+static inline void drop( block_t* b ) {                           use a memory_order_relaxed atomic read.
+PLDI ’21, June 20–25, 2021, Virtual, Canada                                Alex Reinking, Ningning Xie, Leonardo de Moura, and Daan Leijen
+
+
+   To make this work correctly, we need to perform both op-         Expressions
+erations atomically, either through a double-CAS [9], using         e ::= v | e e                          (value, application)
+hazard pointers [15, 33], or using some other locking mecha-             | val x = e; e                    (bind)
+nism. Either way, this can be quite expensive. Fortunately,              | match x { pi → ei }             (match)
+in our setting, we can avoid the slow path in most cases.                | dup x ; e                       (duplicate)
+First of all, since FBIP allows for the efficiency of in-place           | drop x ; e                      (drop)
+updates with a purely functional specification (Section 2.6),            | match e { pi → ei }             (match expr)
+we expect mutable references to be a last resort rather than        v ::= x | 𝜆x . e                       (variables, functions)
+the default. Secondly, as discussed in Section 2.7.2, we can             | C v1 . . . vn                   (constructor of arity n)
+also check if a mutable reference is actually thread-shared         p ::= C b1 . . .bn                     (pattern)
+and thus avoid the atomic code path almost all of the time.         b ::= x | _                            (binder or wildcard)
+                                                                    Contexts            Δ, Γ     : := ∅ | Δ ∪ x
+2.7.4 Cycles. A known limitation of reference counting
+is that it cannot release cyclic data structures. Just like with    Syntactic shorthands
+mutability, we try to mitigate its performance impact by re-        e1 ; e2 ≜ val x = e1 ; e2                   sequence, x ̸ ∈ fv(e2 )
+ducing the potential for this to occur in the first place. In       𝜆_. e ≜ 𝜆x . e                              x ̸ ∈ fv(e)
+Koka, almost all data types are immutable and either induc-         𝜆x . e ≜ 𝜆 ys x . e                         ys = fv(e)
+tive or coinductive. It can be shown that such data types are
+                                                                              Fig. 4. Syntax of the linear resource calculus 𝜆1 .
+never cyclic (and functions that recurse over such data types
+always terminate).
+   In practice, mutable references are the main way to con-        Δ | Γ ⊢ e ⇝ e′                 (↑ is input, while ↓ is output)
+struct cyclic data. Since mutable references are uncommon           ↑     ↑      ↑       ↓
+
+in our setting, we leave the responsibility to the programmer                                                     [ var]
+to break cycles by explicitly clearing a reference cell that                                  Δ |x ⊢ x ⇝x
+may be part of a cycle. Since this strategy is also used by
+Swift, a widely used language where most object fields are                           Δ | Γ, x ⊢ e ⇝ e ′      x ∈ Δ, Γ
+                                                                                                                           [dup]
+mutable, we believe this is a reasonable approach to take for                           Δ | Γ ⊢ e ⇝ dup x ; e ′
+now. However, we have plans for future improvements: since
+we know statically that only mutable references are able to                                  Δ | Γ ⊢ e ⇝ e′
+                                                                                                                        [ drop]
+form a cycle, we could generate code that tracks those data                           Δ | Γ, x ⊢ e ⇝ drop x ; e ′
+types at run time and may perform a more efficient form of
+incremental cycle collection.                                             Δ, Γ2 | Γ1 ⊢ e1 ⇝ e1′          Δ | Γ2 ⊢ e2 ⇝ e2′
+                                                                                                                                   [ app]
+2.7.5 Summary. In summary, we have shown how static                                   Δ | Γ1, Γ2 ⊢ e1 e2 ⇝ e1′ e2′
+guarantees at compile-time can be used to mitigate the per-
+formance impact of concurrency and the risk of cycles. This                     ∅ | Γ, x ⊢ e ⇝ e ′        Γ = fv(𝜆x . e)
+                                                                                                                             [ lam]
+paper does not yet present a general solution to all prob-                             Δ | Γ ⊢ 𝜆x . e ⇝ 𝜆 Γ x . e ′
+lems with reference counting and future work is required
+to explore how cycles can be handled more efficiently, and               x ̸ ∈ Δ, Γ1, Γ2
+how well Perceus can be used with implicit control flow.                 Δ, Γ2 | Γ1 ⊢ e1 ⇝ e1′         Δ | Γ2, x ⊢ e2 ⇝ e2′
+                                                                                                                                    [bind]
+Yet, we expect that our approach gives new insights in the              Δ | Γ1, Γ2 ⊢ val x = e1 ; e2 ⇝ val x = e1′ ; e2′
+general design space of reference counting, and showcase
+that precise reference counting can be a viable alternative         [match]                  Δ | Γ, bv(pi ) ⊢ ei ⇝ ei′
+to other approaches. In practice, we found that Perceus has
+good performance, which is discussed in Section 4.                  Δ | Γ, x ⊢ match x { pi ↦→ ei } ⇝ match x { pi ↦→ ei′ }
+
+                                                                        Δ, Γ i+1, . . ., Γ n | Γ i ⊢ vi ⇝ vi′     1 ⩽ i ⩽ n
+3    A Linear Resource Calculus                                                                                                     [ con]
+                                                                          Δ | Γ1, . . ., Γ n ⊢ C v1 . . . vn ⇝ C v1′ . . . vn′
+In this section we present a novel linear resource calculus,
+𝜆1 , which is closely based on linear logic. The operational                   Fig. 5. Declarative linear resource rules of 𝜆1 .
+semantics of 𝜆1 is formalized in an explicit heap with refer-
+ence counting, and we prove that the operational semantics         3.1        Syntax
+is sound. We then formalize Perceus as a sound and precise         Figure 4 defines the syntax of our linear resource calculus 𝜆1 .
+syntax-directed algorithm of 𝜆1 and thus provide a theoretic       It is essentially an untyped lambda calculus extended with
+foundation for Perceus.                                            explicit binding as val x = e1 ; e2 , and pattern matching as
+Perceus: Garbage Free Reference Counting with Reuse                                          PLDI ’21, June 20–25, 2021, Virtual, Canada
+
+
+                                                                   in 𝜆f g x . dup x ; (f x ) (g x ). With the borrowing environ-
+      E ::= □ | E e | v E                   e −→ e ′               ment it is now possible to derive a translation with the dup
+                                                          [eval]
+        |   val x = E; e                E[e] ↦−→ E[e ′]            right before passing x to f : 𝜆f g x . (f (dup x ; x )) (g x )).
+                                                                   Notice rule dup allows dup from the borrowing environment,
+ (app)   (𝜆x . e) v       −→ e [x :=v ]                            where drop only applies to the owned environment.
+ (bind ) val x = v ; e −→ e [x :=v ]                                  The lam rule is interesting as it essentially derives the body
+ (match) match (C v1 . . . vn ) {pi → ei }                         of the lambda independently. The premise Γ = fv(𝜆x .e) re-
+                          −→ ei [x1 :=v1, . . ., xn :=vn ]         quires that exactly the free variables in the lambda are owned
+                                 with pi = C x1 . . . xn           – this corresponds to the notion that a lambda is allocated
+                                                                   as a closure at runtime that holds all free variables of the
+            Fig. 6. Standard strict semantics for 𝜆1 .             lambda (and thus the lambda expression consumes the free
+                                                                   variables). The body of a lambda is evaluated only when
+match. We assume all patterns in match are mutually exclu-
+                                                                   applied, so it is derived under an empty borrowed environ-
+sive, and all pattern binders are distinct. Syntactic constructs
+                                                                   ment only owning the argument and the free variables (in
+in gray are only generated in derivations of the calculus and
+                                                                   the closure). The translated lambda is also annotated with
+are not exposed to users. Among those constructs, dup and
+                                                                   Γ, as 𝜆 Γ x . e, so we know precisely the resources the lambda
+drop form the basic instructions of reference counting.
+                                                                   should own when evaluated in a heap semantics. We often
+   Contexts Δ, Γ are multisets containing variable names. We
+                                                                   omit the annotation when it is irrelevant.
+use the compact comma notation for summing (or splitting)
+                                                                      The bind rule is similar to application and borrows Γ2 in
+multisets. For example, (Γ, x ) adds x to Γ, and (Γ1, Γ2 ) ap-
+                                                                   the derivation for the bound expression. This is the main
+pends two multisets Γ1 and Γ2 . The set of free variables of
+                                                                   reason to not consider val x = e1 ; e2 as syntactic sugar
+an expression e is denoted by fv(e), and the set of bound
+                                                                   for (𝜆x . e2 ) e1 . The match rule consumes the scrutinee and
+variables of a pattern p by bv(p).
+                                                                   owns the bound variables in each pattern for each branch. For
+                                                                   constructors (rule con), we divide the owned environment
+3.2     The Linear Resource Calculus                               into n parts for each component, and allow each compo-
+The derivation Δ | Γ ⊢ e ⇝ e ′ in Figure 5 reads as follows:       nent derivation to borrow the owned environment of the
+given a borrowed environment Δ, a linear environment Γ, an         components derived later.
+expression e is translated into an expression e ′ with explicit       We use the notation ⌈e⌉ to erase all drop and dup in the
+reference counting instructions. We call variables in the lin-     expression e. We can now state that derivations leave expres-
+ear environment owned.                                             sions unchanged except for inserting dup/drop operations:
+    The key idea of 𝜆1 is that each resource (i.e., owned vari-    if Δ | Γ ⊢ e ⇝ e ′ then e = ⌈e ′⌉.
+able) is consumed exactly once. That is, a resource needs
+to be explicitly duplicated (in rule dup) if it is needed more     3.3   Semantics
+than once; or be explicitly dropped (in rule drop) if it is not    Figure 6 defines standard semantics for 𝜆1 using strict evalu-
+needed. The rules are closely related to linear typing.            ation contexts [49]. The evaluation contexts uniquely deter-
+    Following the key idea, the variable rule var consumes a       mine where to apply an evaluation step. As such, evaluation
+resource when we own and only own x exactly once in the            contexts neatly abstract from the usual implementation con-
+owned environment. For example, to derive the K combinator,        text of a stack and program counter. Rule (match) replies on
+𝜆x y . x , we need to apply drop to be able to discard y, which    the internal form of expression match e { pi → ei }: after
+gives 𝜆x y . drop y; x .                                           substitution (app), values may appear in positions where
+    The app rule splits the owned environment Γ into two sep-      only variables were allowed, and this is exactly what enables
+arate contexts Γ1 and Γ2 for expression e1 and e2 respectively.    us to do pattern match on a data constructor.
+Each expression then consumes its corresponding owned                  In Figure 7 we define our target semantics of a reference
+environment. Since Γ2 is consumed in the e2 derivation, we         counted heap, so sharing of values becomes explicit and sub-
+know that resources in Γ2 are surely alive when deriving           stitution only substitutes variables. Here, each heap entry
+e1 , and thus we can borrow Γ2 in the e1 derivation. The rule      x ↦→n v points to a value v with a reference count of n (with
+is quite similar to the [let!] rule of Wadler’s linear type        n ⩾ 1). In these semantics, values other than variables are
+rules [48,pg.14] where a linear type can be “borrowed” as a        allocated in the heap with rule (lam r ) and rule (con r ). The
+regular type during evaluation of a binding.                       evaluation rules discard entries from the heap when the refer-
+    Borrowing is important as it allows us to conduct a dup        ence count drops to zero. Any allocated lambda is annotated
+as late as possible, or otherwise we will need to duplicate        as 𝜆 ys x . e to clarify that these are essentially closures hold-
+enough resources before we can divide the owned envi-              ing an environment ys and a code pointer 𝜆x . e. Note that it
+ronment. Consider 𝜆f g x . (f x ) (g x ). Without borrowing,       is important that the environment ys is a multi-set. After the
+we have to duplicate x before the application, resulting           initial translation, ys will be equivalent to the free variables
+PLDI ’21, June 20–25, 2021, Virtual, Canada                                            Alex Reinking, Ningning Xie, Leonardo de Moura, and Daan Leijen
+
+
+
+    H :   x → (N+, v )                                                                                    H | e −→r H′ | e ′
+    E ::= □ | E e | x E | val x = E; e                                                                                                [eval]
+      |   C x1 . . . xi E vj . . . vn                                                                 H | E[e] ↦−→r H′ | E[e ′]
+
+ (lam r )        H | (𝜆 ys x . e)                 −→r H, f ↦→1 𝜆 ys x . e           | f         fresh f
+ (con r )        H | C x1 . . . xn                −→r H, z ↦→1 C x1 . . . xn        | z         fresh z
+
+ (app r )   H|f z                  −→r H | dup ys; drop f ; e [x :=z ]  (f ↦→n 𝜆 ys x . e) ∈ H
+ (match r ) H | match x {pi → ei } −→r H | dup ys; drop x ; ei [xs:=ys] with pi = C xs and (x ↦→n C ys) ∈ H
+ (bind r )  H | val x = y ; e      −→r H | e [x :=y]
+
+ (dup r )      H, x ↦→n v              | dup x ; e      −→r       H, x ↦→n+1 v | e
+ (drop r )     H, x ↦→n+1 v            | drop x ; e     −→r       H, x ↦→n v     | e       if n ⩾ 1
+ (dlam r )     H, x ↦→1 𝜆 ys z .e      | drop x ; e     −→r       H | drop ys; e
+ (dcon r )     H, x ↦→1 C ys           | drop x ; e     −→r       H | drop ys; e
+                                                  Fig. 7. Reference-counted heap semantics for 𝜆1 .
+
+in the body (see rule lam), but during evaluation substitution                   To prove this theorem we need to maintain strong invariants
+may substitute several variables with the same reference. To                     at each evaluation step to ensure a variable is still alive if it is
+keep reference counts correct, we need to keep considering                       going to be referred later. Second, we prove that the reference
+each one as a separate entry in the closure environment.                         counting semantics never hold on to unused variables. We
+   When applying an abstraction, rule (app r ) needs to sat-                     first define the notion of reachability.
+isfy the assumptions made when deriving the abstraction                          Definition 1. (Reachability)
+in rule lam. First, the (app r ) rule inserts dup to duplicate                   We say a variable x is reachable in terms of a heap H and an
+variables ys, as these are owned in rule lam. It then drops                      expression e, denoted as reach(x, H | e), if (1) x ∈ fv(e);
+the reference to the closure itself. Rule (match r ) is similar                  or (2) for some y, we have reach(y, H | e) ∧ y ↦→n v ∈ H
+to rule (app r ), which duplicates the newly bound pattern                       ∧ reach(x, H | v ).
+bindings and drops the scrutinee5 . Rule (bind r ) simply sub-
+stitutes the bound variable x with the resource y.                               With reachability, we can formally show:
+   Duping a resource is straightforward as rule (dup r ) merely                  Theorem 2. (Reference counting leaves no garbage)
+increments the reference count of the resource. Dropping is                      Given ∅; ∅ ⊢ e ⇝ e ′, and ∅ | e ′ ↦−→∗ r H | x , then for ev-
+more involved. Rule (drop r ) just decrements the reference                      ery intermediate state Hi | ei , we have for all y ∈ dom(Hi ),
+count when there are still multiple copies of it. But when                       reach(y, Hi | ei ).
+the reference count would drop to zero, rule (dlam r ) and
+                                                                                 In the accompanying technical report [41], we further show
+rule (dcon r ) actually free a heap entry and then dynamically
+                                                                                 that the reference counts are exactly equal to the number
+insert drop operations to drop their fields recursively.
+                                                                                 of actual references to the resource. Notably, to capture the
+   The tricky part of the reference counting semantics is
+                                                                                 essence of precise reference counting, 𝜆1 does not model
+showing correctness. We prove this in two parts. First, we
+                                                                                 mutable references (Section 2.7.3). From Theorem 2 we see
+prove that the reference counting semantics is sound and
+                                                                                 that mutable references are indeed the only source of cycles.
+corresponds to the standard semantics. Below we use heaps
+                                                                                 A natural extension of the system is to include mutable ref-
+as substitutions on expressions. We write [H]e to mean H
+                                                                                 erences and thus cycles. In that case, we could generalize
+applied as a substitution to expression e.
+                                                                                 Theorem 2, where the conclusion would be that for all re-
+Theorem 1. (Reference-counted heap semantics is sound)                           source in the heap, it is either reachable from the expression,
+If we have ∅ | ∅ ⊢ e ⇝ e ′ and e ↦−→∗ v , then we also have                      or it is part of a cycle.
+∅ | e ′ ↦−→∗ r H | x with [H]x = v .                                                These theorems establish the correctness of the reference-
+                                                                                 counted heap semantics. However, correctness does not im-
+                                                                                 ply precision, ie. that the heap is garbage free. Eventually all
+5 A difference between (app ) and (match ) is that for application the free
+                            r               r                                    live data is discarded but it may well hold on to live data
+variables ys are dynamic and thus the duplication must be done at runtime.       too long by delaying drop operations. As an example, con-
+In contrast, a match knows the the bound variables in a pattern statically. In   sider y ↦→1 () | (𝜆x . x ) (drop y; ()), where y is reachable
+practice we therefore generate the required dup and drop operations during
+                                                                                 but dropped too late: it is only dropped after the lambda gets
+elaboration for each branch – this is essential as that enables the further
+optimizations as shown in Section 2.2.
+Perceus: Garbage Free Reference Counting with Reuse                                                        PLDI ’21, June 20–25, 2021, Virtual, Canada
+
+
+Δ | Γ ⊢s e ⇝ e ′                 Δ∩Γ = ∅           Γ ⊆ fv(e)     fv(e) ⊆ Δ, Γ       multiplicity of each member in Δ, Γ is 1
+ ↑    ↑       ↑      ↓
+
+                                                [ svar]                                                                     [ svar-dup]
+                          Δ | x ⊢s x ⇝ x                                                  Δ, x | ∅ ⊢s x ⇝ dup x ; x
+
+                                 Δ, Γ2 | Γ − Γ2 ⊢s e1 ⇝ e1′          Δ | Γ2 ⊢s e2 ⇝ e2′     Γ2 = Γ ∩ fv(e2 )
+                                                                                                                   [sapp]
+                                                            Δ | Γ ⊢s e1 e2 ⇝ e1′ e2′
+
+             x ∈ fv(e) ∅ | ys, x ⊢s e ⇝ e ′                                             x ̸ ∈ fv(e) ∅ | ys ⊢s e ⇝ e ′
+             ys = fv(𝜆x . e) Δ1 = ys − Γ                                                ys = fv(𝜆x . e) Δ1 = ys − Γ
+                                                            [slam]                                                                         [ slam-d]
+          Δ, Δ1 | Γ ⊢s 𝜆x . e ⇝ dup Δ1 ; 𝜆 ys x . e ′                        Δ, Δ1 | Γ ⊢s 𝜆x . e ⇝ dup Δ1 ; 𝜆 ys x . (drop x ; e ′)
+
+x ∈ fv(e2 ) x ̸ ∈ Δ, Γ                                                              x ̸ ∈ fv(e2 ), Δ, Γ
+Δ, Γ2 | Γ − Γ2 ⊢s e1 ⇝ e1′                                                          Δ, Γ2 | Γ − Γ2 ⊢s e1 ⇝ e1′
+Δ | Γ2, x ⊢s e2 ⇝ e2′ Γ2 = Γ ∩ (fv(e2 ) − x )                                       Δ | Γ2 ⊢s e2 ⇝ e2′ Γ2 = Γ ∩ fv(e2 )
+                                                               [ sbind]                                                                    [sbind-d]
+     Δ | Γ ⊢s val x = e1 ; e2 ⇝ val x = e1′ ; e2′                          Δ | Γ ⊢s val x = e1 ; e2 ⇝ val x = e1′ ; drop x ; e2′
+
+                           Δ | Γ i ⊢s ei ⇝ ei′       Γ i = (Γ, bv(pi )) ∩ fv(ei )      Γ i′ = (Γ, bv(pi )) − Γ i
+                                                                                                                     [ smatch]
+                               Δ | Γ, x ⊢s match x { pi ↦→ ei } ⇝ match x { pi ↦→ drop Γ i′ ; ei′ }
+
+                  Δ, Γ i+1, . . ., Γ n | Γ i ⊢ s vi ⇝ vi′   1 ⩽ i ⩽ n         Γ i = (Γ − Γ i+1 − . . . − Γ n ) ∩ fv(vi )
+                                                                                                                                 [scon]
+                                                   Δ | Γ ⊢ s C v1 . . . vn ⇝ C v1′ . . . vn′
+                                                Fig. 8. Syntax-directed linear resource rules of 𝜆1 .
+
+allocated. In contrast, a garbage free algorithm would pro-                     know that Γ ⊆ fv(𝜆x .e) and thus Γ ⊆ ys. If there are any
+duce y ↦→1 () | drop y; (𝜆x . x ) (). In the next section we                    free variables not in Γ, they must be part of the borrowed
+present Perceus as a syntax directed algorithm of the linear                    environment (as Δ1 ) and these must be duplicated to ensure
+resource calculus and show that it is garbage free.                             ownership. The bind rules are similarly constructed as a
+                                                                                mixture of sapp and slam.
+3.4       Perceus                                                                  The smatch rule is interesting as in each branch there may
+Figure 8 defines syntax directed derivation ⊢s for our resource                 be variables that can to be dropped as they no longer occur
+calculus and as such specifies our Perceus algorithm. Like                      as free variables in that branch. The owned environment
+before, Δ | Γ ⊢s e ⇝ e ′ translates an expression e to e ′ un-                  Γ i in the i th branch is the intersection of (Γ, bv(pi )) and
+der an borrowed environment Δ and an owned environment                          the free variables in that branch; any other owned variables
+Γ. During the derivation, we maintain the following invari-                     (as Γ i′ ) are dropped at the start of the branch. Rule scon
+ants: (1) Δ ∩ Γ = ∅; (2) Γ ⊆ fv(e); (3) fv(e) ⊆ Δ, Γ; and (4)                   deterministically splits the environment Γ as in rule sapp.
+multiplicity of each member in Δ, Γ is 1. We ensure these                          We show that the Perceus algorithm is sound by showing
+properties hold by construction at any step in a derivation.                    that for each rule there exists a derivation in the declarative
+   The Perceus rules are set up to do precise reference count-                  linear resource calculus.
+ing: we delay a dup operation to come as late as possible,                      Theorem 3. (Syntax directed translation is sound.)
+pushing them out to the leaves of a derivation; and we gener-                   If Δ | Γ ⊢s e ⇝ e ′ then also Δ | Γ ⊢ e ⇝ e ′.
+ate a drop operation as soon as possible, right after a binding
+                                                                                More importantly, we prove that any translation resulting
+or at the start of a branch.
+                                                                                from the Perceus algorithm is precise, where any intermediate
+   Rule svar-dup borrows x by inserting a dup. The sapp rule
+                                                                                state in the evaluation is garbage free:
+now deterministically finds a good split of the environment
+Γ. We pass the intersection of Γ with the free variables in                     Theorem 4. (Perceus is precise and garbage free)
+e2 to the e2 derivation. Otherwise the rule is the same as                      If ∅ | ∅ ⊢s e ⇝ e ′ and ∅ | e ′ ↦−→∗ r H | x , then for every
+in the declarative system. For abstraction and binding we                       intermediate state Hi | ei that is not at a dup/drop operation
+have two variants: one where the binding is actually in the                     (ei ≠ E[drop x ; ei′] and ei ≠ E[dup x ; ei′]), we have that
+free variables of the expression (rule slam and sbind), and                     for all y ∈ dom(Hi ), reach(y, Hi | ⌈ei ⌉).
+one where the binding can be immediately dropped as it is
+unused (rule slam-d and sbind-d). In the abstraction rule, we
+PLDI ’21, June 20–25, 2021, Virtual, Canada                                                                                                                                                            Alex Reinking, Ningning Xie, Leonardo de Moura, and Daan Leijen
+
+
+
+
+                                                                                                                                                  · · · 10.27
+                                                                                                                                                                                                  we compare across languages we need to interpret the results
+
+                                                         · · · 7.85
+
+
+
+
+                                                                                            · · · 9.52
+                                                                                            · · · 3.84
+
+
+
+
+                                                                                                                                                  · · · 3.96
+
+
+
+                                                                                                                                                                              · · · 5.05
+                                                                                                                                                                              · · · 4.52
+                                                                                                                                                                              · · · 7.87
+                                                                                                                                                                              · · · 3.18
+                                                                                                                                                                              · · · 3.33
+                                             2.45
+                                                     2.40
+                                                                                                                                                                                                  with care – the results depend not only on memory recla-
+                                   2.5x
+
+
+
+
+                                                                                                                            2.23
+                                                                                                                                                                                                  mation but also on the different optimizations performed by
+
+
+
+
+                                                                                                                         2.08
+ relative time (lower is better)
+
+
+
+
+                                                                                                                                                                                                  each compiler and how well we can translate each bench-
+                                                                                         1.86
+                                   2.0x
+
+
+
+
+                                                                                                         1.69
+                                                                                     1.69
+                                                                  1.67
+
+                                                                                                                                                                                                  mark to that particular language. We view these results there-
+
+
+
+
+                                                                                                                                                                          1.54
+                                                                                                                                                                                                  fore mostly as evidence that the Perceus reference counting
+
+
+
+
+                                                                                                                                              1.45
+                                                                                                                     1.43
+
+
+                                                                                                                                   1.33
+
+
+
+
+                                                                                                                                                            1.33
+                                                  1.26
+
+
+
+
+                                   1.5x
+                                                                                                                                                                                                  technique is viable and can be competitive and not as a direct
+
+
+
+
+                                                                                                                                           1.05
+                                                                                                                  1.05
+                                          1.00
+
+
+
+
+                                                                                  1.00
+
+
+
+
+                                                                                                                 1.00
+
+
+
+
+                                                                                                                                          1.00
+
+
+
+
+                                                                                                                                                                       1.00
+                                                                                                                                                                                                  comparison of absolute performance between systems.
+                                                                           0.92
+
+
+
+
+                                                                                                                               0.86
+
+
+
+
+                                                                                                                                                                0.79
+                                   1.0x                                                                                                                                                              As such, we selected only benchmarks that stress memory
+                                                                                                                                                                                                  allocation, and we tried to select mature comparison systems
+                                   0.5x                                                                                                                                                           that use a range of memory reclamation techniques and are
+                                                                                                                                                                                                  considered best-in-class. The systems we compare are:
+                                                                                                            NA
+
+
+
+
+                                    0x                                                                                                                                                            • Koka 2.0.3, compiling the generated C code with gcc 9.3.0
+                                                 rbtree                             rbtree-ck                        deriv                 nqueens                            cfold                  using a customized version of the mimalloc allocator [27].
+                                                                                                                                                                                                     We also run Koka “no-opt” with drop/reuse specialization
+                                                 Koka                             Koka,no-opt                            OCaml                Haskell
+                                                                                                                                                                                                     and reuse analysis disabled to measure the impact of those
+                                                 Swift                            Java                                   C++
+                                                                                                                                                                                                     optimizations.
+                                                                 · · · 10.25
+
+
+
+                                                                                            · · · 9.81
+
+
+
+
+                                                                                                                                                  · · · 3.54
+                                                                                                                                                  · · · 3.15
+                                                                                                                                                  · · · 3.27
+                                                                                                                                                  · · · 3.01
+
+
+
+
+                                                                                                                                                                                     · · · 3.12
+                                                                                                                                                                                     · · · 2.94   • OCaml 4.08.1. This has a stop-the-world generational col-
+                                                                                                         2.33
+
+
+
+
+                                                                                                                                                                                                     lector with a minor and major heap. The minor heap uses
+                                                                                                                                   2.25
+
+
+
+
+                                   2.5x
+                                                                                                                                                                                                     a copying collector, while a tracing collector is used for
+                                                                                                                              1.99
+                                                                                                                            1.89
+ relative rss (lower is better)
+
+
+
+
+                                                                                                                                                                                                     the major heap [11, 34,Chap.22]. The Koka benchmarks
+                                                                                                                                              1.79
+
+
+
+
+                                   2.0x
+                                                                                                                                                                                  1.71
+                                                       1.68
+                                                     1.61
+
+
+
+
+                                                                                                     1.59
+
+
+
+
+                                                                                                                                                                                                     correspond essentially one-to-one to the OCaml versions.
+                                                                                                                                                                                                  • Haskell, GHC 8.6.5. A highly optimizing compiler with
+                                   1.5x
+                                                  1.22
+
+
+
+
+                                                                                         1.20
+                                                                           1.19
+
+
+
+
+                                                                                                                                                                                                     a multi generational garbage collector. The benchmark
+                                                                                                                                                                            1.09
+                                                                                                                    1.07
+                                          1.00
+                                          1.00
+
+
+
+
+                                                                                  1.00
+                                                                                  1.00
+
+
+
+
+                                                                                                                   1.00
+                                                                                                                   1.00
+
+
+
+
+                                                                                                                                          1.00
+                                                                                                                                          1.00
+
+
+
+
+                                                                                                                                                                          1.00
+                                                                                                                                                                         0.97
+                                                                                                                 0.92
+
+
+
+
+                                                                                                                                                                       0.89
+
+
+
+
+                                                                                                                                                                                                     sources again correspond very closely, but since Haskell
+                                   1.0x
+                                                                                                                                                                                                     has lazy semantics, we used strictness annotations in the
+                                                                                                                                                                                                     data structures to speed up the benchmarks, as well as to
+                                   0.5x
+                                                                                                                                                                                                     ensure that the same amount of work is done.
+                                                                                                                                                                                                  • Swift 5.3. The only other language in this comparison
+                                                                                                            NA
+
+
+
+
+                                    0x
+                                                                                                                                                                                                     where the compiler uses reference counting [6, 47]. The
+                                                 rbtree                             rbtree-ck                        deriv                 nqueens                            cfold
+                                                                                                                                                                                                     benchmarks are directly translated to Swift in a functional
+                                                                                                                                                                                                     style without using direct mutation. However, we trans-
+Fig. 9. Relative execution time and peak working set with
+                                                                                                                                                                                                     lated tail-recursive definitions to explicit loops with local
+respect to Koka. Using a 6-core 64-bit AMD 3600XT 3.8Ghz
+                                                                                                                                                                                                     variables.
+with 64GiB 3600Mhz memory, Ubuntu 20.04.
+                                                                                                                                                                                                  • Java SE 15.0.1. Uses the HotSpot JVM and the G1 con-
+This theorem states that after evaluating any immediate ref-                                                                                                                                         current, low-latency, generational garbage collector. The
+erence counting instructions, every variable in the heap is                                                                                                                                          benchmarks are directly translated from Swift.
+reachable from the erased expression. This rules out, for ex-                                                                                                                                     • C++, gcc 9.3.0 using the standard libc allocator. A highly
+ample, y ↦→1 () | (𝜆x . x ) (drop y; ()) as y is not in the free                                                                                                                                     optimizing compiler with manual memory management.
+variables of the erased expression. Just like Theorem 2, if                                                                                                                                          Without automatic memory management, many bench-
+the system is extended with mutable references, then Theo-                                                                                                                                           marks are difficult to express directly in C++ as they use
+rem 4 could be generalized such that every resource is either                                                                                                                                        persistent and partially shared data structures. To imple-
+reachable from the erased expression, or it is part of a cycle.                                                                                                                                      ment these faithfully would essentially require manual
+   The implementation of Perceus is further extended with                                                                                                                                            reference counting. Instead, we use C++ as our perfor-
+the optimizations described in Section 2. As the component                                                                                                                                           mance baseline: if provided, we either use in-place updates
+transformations, including inlining and dup/drop fusion, are                                                                                                                                         without supporting persistence (as in rbtree which uses
+standard, the soundness of those optimizations follows natu-                                                                                                                                         std::map) or we do not reclaim memory at all (as in deriv,
+rally and a proof is beyond the scope of this paper.                                                                                                                                                 nqueens, and cfold).
+                                                                                                                                                                                                  The benchmarks are all chosen to be medium sized and non-
+                                                                                                                                                                                                  trivial, and all stress memory allocation with little compu-
+4                                   Benchmarks                                                                                                                                                    tation. Most of these are based on the benchmark suite of
+In this section we discuss initial benchmarks of Perceus as                                                                                                                                       Lean [46] and all are available in the Koka repository [1].
+implemented in Koka, versus state-of-the-art memory recla-                                                                                                                                        The execution times and peak working set as the median
+mation implementations in various other languages. Since                                                                                                                                          over 10 runs and normalized to Koka are given in Figure 9
+Perceus: Garbage Free Reference Counting with Reuse                                           PLDI ’21, June 20–25, 2021, Virtual, Canada
+
+
+(each benchmark runs between 1 to 5 seconds for Koka, and             uses less memory than a GC based system. From study-
+uses up to 300MiB). When a benchmark is not available for             ing the generated code of OCaml we believe that it is
+a particular language, it is marked as “NA” in the figures.           because the optimizing OCaml compiler can avoid some
+• rbtree: this benchmark performs 42 million insertions               allocations by applying inlining with “case of case” trans-
+   into a red-black balanced tree and after that folds over           formations [38] which the naive Koka compiler is not (yet)
+   the tree counting the true elements. Here the reuse anal-          doing. It is also interesting to see that the “no-opt” Koka is
+   ysis of Koka (as shown in Section 2.4) is doing well com-          only just slightly slower than optimized Koka here. This
+   pared to the other systems. OCaml is close in performance          is probably due to the sharing of many sub-expressions
+  – rebalancing generates lots of short-lived object alloca-          when calculating the derivative – this in turn causes the
+   tion which are a great fit a minor heap copying-collector          code resulting from drop/reuse specialization and reuse
+   with fast aggregated bump-pointer allocation. The C++              analysis to mostly use the “slow” path which is equivalent
+   benchmark is implemented using the in-place updating               to the one in “no-opt”.
+   std::map implementation, which internally uses an op-           • nqueens: calculates all solutions for the n-queens problem
+   timized red-black tree implementation [13]. Surprisingly,          of size 13 into a list, and returns the length of that list. The
+   the purely functional Koka implementation is within 10%            solution lists share many sub-solutions and, as in deriv,
+   of the C++ performance. Since the insertion operations             for the C++ version we do not free any memory (but do
+   are the same, we believe this is partly because C++ alloca-        allocate the same objects as the other benchmarks). Again,
+   tions must be 16-byte aligned while the Koka allocator can         Koka is quite competitive even with the large amount of
+   use 8-byte alignment in the allocations and thus allocate          shared structures, and the peak working set is significantly
+   a bit less (as apparent in Figure 9) (and similarly, bump          lower.
+   pointer allocation in OCaml can be faster than general          • cfold: performs constant-folding over a large symbolic
+   malloc/free). Java performs close to C++ here but also             expression (2M nodes). This benchmark is similar to the
+   uses almost 10× the memory of Koka (1.7GiB vs. 170MiB,             deriv benchmark and manipulates a complex expression
+   Figure 9). This can be reduced to about 1.5× by provid-            graph. Koka does significantly better than other systems.
+   ing tuning parameters on the command line but that also            Just as in deriv, we see that OCaml uses slightly less mem-
+   made it slower on our system. This benchmark also shows            ory as it can avoid some allocations by optimizing well.
+   the potential effectiveness of the reference count optimiza-       The “no-opt” version of Koka also uses 11% less memory;
+   tions where the “no-opt” version is more than 2× slower.           this is because the reuse analysis essentially holds on to
+   However, in benchmarks with lots of sharing, like deriv            memory for later reuse. Just like with scoped based refer-
+   and nqueens, the optimizations are less effective. More            ence counting that may lead to increased memory usage
+   generally, we expect a GC to do better when reuse opti-            in some situations.
+   mization is not triggered, and there is lots of short-lived     An interesting overall observation is that the reference count-
+   object allocation.                                              ing implementation of Swift seems less effective than Koka
+• rbtree-ck: it has been suggested that rbtree is biased to        – this may be partly due to the language and compiler, but
+   reference counting as it has no shared subtrees and thus        we also believe that this may be a confirmation of our ini-
+   reuse analysis can use in-place updates all the time. The       tial hypothesis where we argue that a combination of static
+   rbtree-ck benchmark remedies this and is a variant of           compiler optimizations with dynamic runtime checks (e.g.
+   rbtree that keeps a list of every 5th tree generated and thus   is-unique) are needed for best results. As discussed for ex-
+   shares many subtrees. This pattern occurs often in practice,    ample in Section 2.7.2, some of the optimizations we perform
+   for example in compilers using scoped environments, or          are difficult to do in Swift as the static guarantees of the
+   in backtracking searches where the original state is shared     language are not strong enough. More research is needed
+   among different exploratory branches. Again though the          though to confirm this as there may be other causes well
+   reference counting strategy outperforms all other systems.      unrelated to reference counting as such.
+   Haskell and OCaml are now relatively slower than in                Finally, we also ran our benchmarks using just atomic
+   rbtree – we conjecture this is due to extra copying be-         operations for our reference counts to see the impact of
+   tween generations, and perhaps due to increased tracing         the thread-shared flag. We observed a slowdown from 5%
+   cost. We have no C++ version of this benchmark as that          (rbtree) up to 59% (nqueens) across our benchmarks. This
+   would essentially require a persistent implementation of        matches the observations by Ungar et al. [47] who performed
+   std::map.                                                       a similar experiment in Swift.
+• deriv: calculates the derivative of large symbolic expres-
+   sions (up to 10M nodes). Interestingly, the memory usage        5    Related Work
+   of OCaml is slightly less here than Koka – since Perceus        Our work is closely based on the reference counting algo-
+   is garbage free we would expect though that Koka always         rithm in the Lean theorem prover as described by Ullrich
+                                                                   and de Moura [46]. They describe reuse analysis based on
+PLDI ’21, June 20–25, 2021, Virtual, Canada                              Alex Reinking, Ningning Xie, Leonardo de Moura, and Daan Leijen
+
+
+reset/reuse instructions, and describe both reference count-        large problem in practice. Since it can be easy to create ac-
+ing based on ownership (i.e. precise) but also support bor-         cidental cycles through the self pointer in callbacks, Swift
+rowed parameters. We extend their work with drop- and               has good support for weak references to break such cycles
+reuse specialization, and generalize to a general purpose           in a declarative manner. Ungar et al. [47] optimize atomic
+language with side-effects and complex control flow. We             reference counts by tagging objects that can be potentially
+also introduce a novel formalization of reference counting          thread-shared. Later work by Choi et al. [6], uses biased
+with the linear resource calculus, and define our algorithm         reference counting to avoid many atomic updates.
+in terms of that. As such, the Perceus algorithm may differ            The CPython implementation also uses reference count-
+from the Lean one as that is specified over a lower-level cal-      ing, and uses ownership-based reference counts for parame-
+culus that uses explicit partial application nodes (pap) and        ters but still only drops the reference count of local variables
+has no first-class lambda expressions. Schulte [43] describes       when exiting the frame. Another recent language that uses
+an algorithm for inserting reference count instructions in a        reference counting is Nim. The reference counting method
+small first-order language and shows a limited form of reuse        is scope-based and uses non-atomic operations (and objects
+analysis, called “reusage” (transformation T14).                    cannot be shared across threads without extra precautions).
+   Using explicit reference count instructions in order to opti-    Nim can be configured to use ORC reference counting which
+mize them via static analysis is described as early as Barth [3].   extends the basic ARC collector with a cycle collection [53].
+Mutating unique references in place has traditionally focused       Nim has the acyclic annotation to identify data types that
+on array updates [19], as in functional array languages like        are (co)-inductive, as well as the (unsafe) cursor annotation
+Sisal [32] and SaC [16, 42]. Férey and Shankar [12] provide         for variables that should not be reference counted.
+functional array primitives that use in-place mutation if the          In our work we focus on precise and garbage free refer-
+array has a unique reference; we plan to add these to Koka.         ence counting which enables static optimization of reference
+We believe this would work especially well in combination           count instructions. On the other extreme, Deutsch and Bo-
+with reuse-analysis for BTree-like structures using trees of        brow [10] consider deferred reference counting – any ref-
+small functional arrays.                                            erence count operations on stack-based local variables are
+   The 𝜆1 calculus is closely based on linear logic. Turner         deferred and only the reference counts of fields in the heap
+and Wadler [45] give a heap-based operational interpreta-           are maintained. Much like a tracing collector, the stack roots
+tion which does not need reference counts as linearity is           are periodically scanned and deferred reference counting
+tracked by the type system. In contrast, Chirimar et al. [5]        operations are performed. Levanoni and Petrank [28] extend
+give an interpretation of linear logic in terms of reference        this work and present a high performance reference count-
+counting, but in their system, values with a linear type are        ing collector for Java that uses the sliding view algorithm to
+not guaranteed to have a unique reference at runtime.               avoid many intermediate reference counting operations and
+   Generally, a system with linear types [48], like linear          needs no synchronization on the write barrier.
+Haskell [4], or the uniqueness typing of Clean [2, 8], can
+                                                                    6   Conclusion and Future Work
+offer static guarantees that the corresponding objects are
+unique at runtime, so that destructive updates can always be        In this paper we present Perceus, a precise reference counting
+performed safely. However, this usually also requires writ-         system with reuse and specialization, which is built upon 𝜆1 ,
+ing multiple versions of a function for each case (unique-          a novel linear resource calculus closely based on linear logic.
+versus shared argument). By contrast, reuse analysis relies         Our implementation in Koka is competitive with other ma-
+on dynamic runtime information, and thus reuse can be per-          ture memory collectors over our benchmark suite but more
+formed generally. This is also what enables FBIP to use a           experimentation in larger systems is needed. We would like
+single function that can be used for both unique or shared          to integrate selective “borrowing” into Perceus – this would
+objects (since the uniqueness property is not part of the type).    make certain programs no longer be garbage free, but we
+These two mechanisms could be combined: if our system               believe it could deliver further performance improvements if
+is extended with unique types, then reuse analysis could            judiciously applied. It also remains to be seen how to handle
+statically eliminate corresponding uniqueness checks.               cycle collection efficiently. Finally, the explicit control-flow
+The Swift language is widely used in iOS development and            is not zero-cost (like C++ exception handling), and it would
+uses reference counting with an explicit representation in          be interesting to see if this can be improved further.
+its intermediate language. There is no reuse analysis but,          7   Acknowledgements
+as remarked by Ullrich and de Moura [46], this may not be
+so important for Swift as typical programs mutate objects           We like to thank Erez Petrank for the discussions on the race
+in-place. There is no cycle collection for Swift, but despite       conditions that can occur with in-place updates and reference
+the widespread usage of mutation this seems to be not a             counts. Alex Reinking was supported by the United States
+                                                                    National Science Foundation under Grant 1723445.
+Perceus: Garbage Free Reference Counting with Reuse                                                            PLDI ’21, June 20–25, 2021, Virtual, Canada
+
+
+References                                                                      [19] Paul Hudak and Adrienne Bloss. The aggregate update problem
+ [1] Koka repository. 2019. URL https://github.com/koka-lang/koka.                   in functional programming systems. In Proceedings of the 12th
+ [2] Erik Barendsen and Sjaak Smetsers. Uniqueness typing for functional             ACM SIGACT-SIGPLAN Symposium on Principles of Programming
+     languages with graph rewriting semantics. Mathematical Structures in            Languages, POPL ’85, page 300–314. ACM, 1985. ISBN 0897911474.
+     Computer Science, 6 (6): 579–612, 1996. doi:10.1017/S0960129500070109.          doi:10.1145/318593.318660.
+ [3] Jeffrey M. Barth. Shifting garbage collection overhead to compile time.    [20] Gérard P. Huet. The zipper. Journal of Functional Programming, 7 (5):
+     Technical Report UCB/ERL M524, EECS Department, University of                   549–554, 1997.
+     California, Berkeley, Jun 1975. URL http://www2.eecs.berkeley.             [21] Apple Inc. The Swift guide: Error handling. 2017. URL https://docs.
+     edu/Pubs/TechRpts/1975/29109.html.                                              swift.org/swift-book/LanguageGuide/ErrorHandling.html.
+ [4] Jean-Philippe Bernardy, Mathieu Boespflug, Ryan R. Newton, Simon           [22] Donald E. Knuth. The Art of Computer Programming, Volume 1 (3rd
+     Peyton Jones, and Arnaud Spiwack. Linear haskell: Practical linearity           Ed.): Fundamental Algorithms. Addison Wesley Longman Publishing
+     in a higher-order polymorphic language. Proc. ACM Program. Lang., 2             Co., Inc., 1997. ISBN 0201896834.
+     (POPL), December 2017. doi:10.1145/3158093.                                [23] Daan Leijen. Koka: Programming with row polymorphic effect types.
+ [5] Jawahar Chirimar, Carl A. Gunter, and Jon G. Riecke. Reference count-           In MSFP’14, 5th workshop on Mathematically Structured Functional
+     ing as a computational interpretation of linear logic. Journal of Func-         Programming, 2014. doi:10.4204/EPTCS.153.8.
+     tional Programming, 6: 6–2, 1996.                                          [24] Daan Leijen. Algebraic effects for functional programming. Technical
+ [6] Jiho Choi, Thomas Shull, and Josep Torrellas. Biased reference count-           Report MSR-TR-2016-29, Microsoft Research technical report, August
+     ing: Minimizing atomic operations in garbage collection. In Proceed-            2016. Extended version of [25].
+     ings of the 27th International Conference on Parallel Architectures and    [25] Daan Leijen. Type directed compilation of row-typed algebraic effects.
+     Compilation Techniques, PACT ’18, 2018. doi:10.1145/3243176.3243195.            In Proceedings of the 44th ACM SIGPLAN Symposium on Principles
+ [7] George E Collins. A method for overlapping and erasure of lists.                of Programming Languages (POPL’17), pages 486–499, January 2017a.
+     Communications of the ACM, 3 (12): 655–657, 1960.                               ISBN 978-1-4503-4660-3. doi:10.1145/3009837.3009872.
+ [8] Edsko de Vries, Rinus Plasmeijer, and David M. Abrahamson. Unique-         [26] Daan Leijen. Structured asynchrony with algebraic effects. In Proceed-
+     ness typing simplified. In Olaf Chitil, Zoltán Horváth, and Viktória            ings of the 2nd ACM SIGPLAN International Workshop on Type-Driven
+     Zsók, editors, Implementation and Application of Functional Languages           Development, TyDe 2017, pages 16–29, 2017b. ISBN 978-1-4503-5183-6.
+     (IFL’08), pages 201–218. Springer, 2008. ISBN 978-3-540-85373-2.                doi:10.1145/3122975.3122977.
+ [9] David L. Detlefs, Paul A. Martin, Mark Moir, and Guy L. Steele Jr.         [27] Daan Leijen, Zorn Ben, and Leo de Moura. Mimalloc: Free list shard-
+     Lock-free reference counting. In in Proceedings of the 20th Annual              ing in action. Programming Languages and Systems, 11893, 2019.
+     ACM Symposium on Principles of Distributed Computing, pages 190–199,            doi:10.1007/978-3-030-34175-6_13. APLAS’19.
+     2001.                                                                      [28] Yossi Levanoni and Erez Petrank. An on-the-fly reference-counting
+[10] L. Peter Deutsch and Daniel G. Bobrow. An efficient, incremental,               garbage collector for java. ACM Trans. Program. Lang. Syst., 28 (1):
+     automatic garbage collector. Communications of the ACM, 19 (9):                 1–69, January 2006. ISSN 0164-0925. doi:10.1145/1111596.1111597.
+     522–526, September 1976. ISSN 0001-0782. doi:10.1145/360336.360345.        [29] Prabhaker Mateti and Ravi Manghirmalani. Morris’ tree traversal
+[11] Damien Doligez and Xavier Leroy. A concurrent, generational garbage             algorithm reconsidered. Science of Computer Programming, 11 (1):
+     collector for a multithreaded implementation of ML. In Proceedings              29–43, 1988. ISSN 0167-6423. doi:10.1016/0167-6423(88)90063-9.
+     of the 20th ACM Symposium on Principles of Programming Languages           [30] Conor McBride. The derivative of a regular type is its type of one-
+     (POPL), pages 113–123. ACM press, January 1993.                                 hole contexts, 2001. URL http://strictlypositive.org/diff.pdf.
+[12] Gaspard Férey and Natarajan Shankar. Code generation using a for-               (Extended Abstract).
+     mal model of reference counting. In Sanjai Rayadurgam and Oksana           [31] John McCarthy. Recursive functions of symbolic expressions and their
+     Tkachuk, editors, NASA Formal Methods, pages 150–165. Springer                  computation by machine, part i. Communications of the ACM, 3 (4):
+     International Publishing, 2016. ISBN 978-3-319-40648-0.                         184–195, 1960.
+[13] Free Software Foundation, Silicon Graphics, and Hewlett–Packard            [32] J. McGraw, S. Skedzielewski, S. Allan, D. Grit, R. Oldehoeft, J. Glauert,
+     Company. Internal red-black tree implemention for “stl::map”. URL               I. Dobes, and P. Hohensee. SISAL: streams and iteration in a single-
+     https://code.woboq.org/gcc/libstdc++-v3/src/c++98/tree.                         assignment language. language reference manual, version 1. 1. Techni-
+     cc.html.                                                                        cal Report LLL/M-146, ON: DE83016576, Lawrence Livermore National
+[14] Matt Gallagher. Reference counted releases in Swift. Blog post, Decem-          Lab., CA, USA, 7 1983.
+     ber 2016. URL https://www.cocoawithlove.com/blog/resources-                [33] Maged M. Michael. Hazard pointers: Safe memory reclamation for
+     releases-reentrancy.html.                                                       lock-free objects. IEEE Trans. Parallel Distrib. Syst., 15 (6): 491–504,
+[15] A. Gidenstam, M. Papatriantafilou, H. Sundell, and P. Tsigas. Efficient         June 2004. doi:10.1109/TPDS.2004.8.
+     and reliable lock-free memory reclamation based on reference count-        [34] Yaron Minsky, Anil Madhavapeddy, and Jason Hickey. Real World
+     ing. In 8th International Symposium on Parallel Architectures,Algorithms        OCaml: Functional programming for the masses. 2012. ISBN 978-
+     and Networks (ISPAN’05), 2005.                                                  1449323912. URL https://dev.realworldocaml.org.
+[16] Clemens Grelck and Kai Trojahner. Implicit memory management for           [35] Joseph M. Morris. Traversing binary trees simply and cheaply. In-
+     SAC. In 6th International Workshop on Implementation and Application            formation Processing Letters, 9 (5): 197 – 200, 1979. doi:10.1016/0020-
+     of Functional Languages (IFL’04), September 2004.                               0190(79)90068-1.
+[17] Leo J Guibas and Robert Sedgewick. A dichromatic framework for             [36] Chris Okasaki. Purely Functional Data Structures. Colombia University,
+     balanced trees. In 19th Annual Symposium on Foundations of Computer             June 1999a. ISBN 9780521663502.
+     Science (sfcs 1978), pages 8–21. IEEE, 1978.                               [37] Chris Okasaki.          Red-black trees in a functional setting.
+[18] Carl A. Gunter, Didier Rémy, and Jon G. Riecke. A generalization                Journal of Functional Programming, 9 (4): 471–477, 1999b.
+     of exceptions and control in ml-like languages. In Proceedings of the           doi:10.1017/S0956796899003494.
+     Seventh International Conference on Functional Programming Languages       [38] Simon L. Peyton Jones and André L. M. Santos. A transformation-
+     and Computer Architecture, FPCA ’95, page 12–23. ACM, 1995. ISBN                based optimiser for haskell. Science of Computer Programming, 32 (1):
+     0897917197. doi:10.1145/224164.224173.                                          3 – 47, 1998. doi:10.1016/S0167-6423(97)00029-4.
+                                                                                [39] Gordon D. Plotkin and John Power. Algebraic operations and
+                                                                                     generic effects. Applied Categorical Structures, 11 (1): 69–94, 2003.
+PLDI ’21, June 20–25, 2021, Virtual, Canada                                         Alex Reinking, Ningning Xie, Leonardo de Moura, and Daan Leijen
+
+
+     doi:10.1023/A:1023064908962.                                             [47] David Ungar, David Grove, and Hubertus Franke. Dynamic atomicity:
+[40] Gordon D. Plotkin and Matija Pretnar. Handling algebraic effects.             Optimizing swift memory management. In Proceedings of the 13th
+     volume 9, 2013. doi:10.2168/LMCS-9(4:23)2013.                                 ACM SIGPLAN International Symposium on on Dynamic Languages,
+[41] Alex Reinking, Ningning Xie, Leonardo de Moura, and Daan Leijen.              DLS 2017, page 15–26, 2017. doi:10.1145/3133841.3133843.
+     Perceus: Garbage free reference counting with reuse. Technical Report    [48] Phillip Wadler. Linear types can change the world! In Programming
+     MSR-TR-2020-42, Microsoft Research, November 2020.                            Concepts and Methods, 1990.
+[42] Sven-Bodo Scholz. Single Assignment C: Efficient support for             [49] Andrew K. Wright and Matthias Felleisen. A syntactic approach
+     high-level array operations in a functional setting.         Journal          to type soundness. Inf. Comput., 115 (1): 38–94, November 1994.
+     of Functional Programming, 13 (6): 1005–1059, November 2003.                  doi:10.1006/inco.1994.1093.
+     doi:10.1017/S0956796802004458.                                           [50] Ningning Xie and Daan Leijen. Effect handlers in Haskell, evidently.
+[43] Wolfram Schulte. Deriving residual reference count garbage collectors.        In Proceedings of the 2020 ACM SIGPLAN Symposium on Haskell,
+     In Manuel Hermenegildo and Jaan Penjam, editors, Programming Lan-             Haskell’20, August 2020.
+     guage Implementation and Logic Programming (PLILP), pages 102–116,       [51] Ningning Xie and Daan Leijen. Generalized evidence passing for
+     Berlin, Heidelberg, 1994. Springer Berlin Heidelberg. ISBN 978-3-540-         effect handlers. Technical Report MSR-TR-2021-5, Microsoft Research,
+     48695-4.                                                                      March 2021.
+[44] Herb S. Sutter. Zero-overhead deterministic exceptions: Throwing         [52] Ningning Xie, Jonathan Brachthäuser, Phillip Schuster, Daniel Hiller-
+     values. C++ open-std proposal P0709 R2, 10 2018.                              ström, and Daan Leijen. Effect handlers, evidently. In Proceedings
+[45] David N. Turner and Phillip Wadler. Operational interpretations of            of the 25th ACM SIGPLAN International Conference on Functional Pro-
+     linear logic. (227): 231–248, 1999.                                           gramming (ICFP’2020), ICFP ’20, August 2020.
+[46] Sebastian Ullrich and Leonardo de Moura. Counting immutable beans        [53] Danil Yarantsev. Orc - nim’s cycle collector. October 2020. URL
+     – reference counting optimized for purely functional programming. In          https://nim-lang.org/blog/2020/10/15/introduction-to-
+     Proceedings of the 31st symposium on Implementation and Application           arc-orc-in-nim.html.
+     of Functional Languages (IFL’19), September 2019.
+

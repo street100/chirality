@@ -1,0 +1,926 @@
+Implementation of the Typed Call-by-Value λ-calculus using a Stack of
+                             Regions
+                                     Mads Tofte, University of Copenhagen∗
+                  Jean-Pierre Talpin, European Computer-Industry Research Center †
+
+
+Abstract                                                        from the source program. Heap-based schemes are less
+                                                                eager to reuse memory. Generational garbage collec-
+We present a translation scheme for the polymorphi-             tion collects young objects when the allocation space
+cally typed call-by-value λ-calculus. All runtime val-          is used up. Hayes[11] discusses how to reclaim large,
+ues, including function closures, are put into regions.         old objects.
+The store consists of a stack of regions. Region in-               Garbage collection can be very fast. Indeed, there
+ference and effect inference are used to infer where            is a much quoted argument that the amortized cost of
+regions can be allocated and de-allocated. Recursive            copying garbage collection tends to zero, as memory
+functions are handled using a limited form of polymor-          tends to infinity[2, page 206]. Novice functional pro-
+phic recursion. The translation is proved correct with          grammers often report that on their machines, mem-
+respect to a store semantics, which models a region-            ory is a constant, not a variable, and that this constant
+based run-time system. Experimental results suggest             has to be uncomfortably large for their programs to
+that regions tend to be small, that region allocation is        run well. The practical ambition of our work is to
+frequent and that overall memory demands are usually            reduce the required size of this constant significantly.
+modest, even without garbage collection.                        We shall present measurements that indicate that our
+                                                                translation scheme holds some promise in this respect.
+                                                                   In this paper, we propose a translation scheme for
+1     Introduction                                              Milner’s call-by-value λ-calculus with recursive func-
+                                                                tions and polymorphic let[22,7]. The key features of
+The stack allocation scheme for block-structured                our scheme are:
+languages[9] often gives economical use of memory re-
+                                                                 1. It determines lexically scoped lifetimes for all run-
+sources. Part of the reason for this is that the stack
+                                                                    time values, including function closures, base val-
+discipline is eager to reuse dead memory locations (i.e.
+                                                                    ues and records;
+locations, whose contents is of no consequence to the
+rest of the computation). Every point of allocation is           2. It is provably safe;
+matched by a point of de-allocation and these points
+                                                                 3. It is able to distinguish the lifetimes of different
+can easily be identified in the source program.
+                                                                    invocations of the same recursive function;
+   In heap-based storage management schemes[4,19,
+18], allocation is separate from de-allocation, the latter      This last feature is essential for obtaining good mem-
+being handled by garbage collection. This separation            ory usage (see Section 5).
+is useful when the lifetime of values is not apparent              Our model of the runtime system involves a stack
+                                                                of regions, see Figure 1. We do not expect always to
+   ∗ Postal address: Department of Computer Science (DIKU),
+                                                                be able to determine the size of a region when we allo-
+University of Copenhagen, Universitetsparken 1, DK-2100
+Copenhagen Ø, Denmark; email: tofte@diku.dk.
+                                                                cate it. Part of the reason for this is that we consider
+   † Work done while at Ecole des Mines de Paris.      Cur-     recursive datatypes, such as lists, a must; the size of
+rent address: European Computer-Industry Research Center        a region which is supposed to hold the spine of a list,
+(ECRC GmbH), Arabella Straße 17, D-81925 München; email:       say, cannot in general be determined when the region
+jp@ecrc.de
+   Copyright 1994 ACM. Appeared in the Proceedings of           is allocated. Therefore, not all regions can be allo-
+the 21st Annual ACM SIGPLAN-SIGACT Symposium on                 cated on a hardware stack, although regions of known
+Principles of Programming Languages, January 1994, pp.          size can.
+188–201. Permission to copy without fee all or part of             Our allocation scheme differs from the classical
+this material is granted provided that the copies are not       stack allocation scheme in that it admits functions as
+made or distributed for direct commercial advantage, the        first-class values and is intended to work for recursive
+ACM copyright notice and the title of the publication and       datatypes. (So far, the only recursive datatype we
+its date appear, and notice is given that copying is by         have dealt with is lists.)
+permission of the Association for Computing Machinery.
+To copy otherwise, or to republish, requires a fee and/or
+specific permission.                                      188
+                                                                     in the number of evaluation steps by an arbitrarily
+                                                                     large factor[10, page 618]. Georgeff also presents an
+                                                                     implementation scheme which does not involve trans-
+                                                                     lation, although this relies on not using call-by-value
+                                                                     reduction, when actual parameters are functions.
+                                                                        We translate every well-typed source language ex-
+                                                                     pression, e, into a target language expression, e′ , which
+                                                                     is identical with e, except for certain region annota-
+                                                                     tions. The evaluation of e′ corresponds, step for step,
+                                                                     to the evaluation of e. Two forms of annotations are
+
+                                              ...                                     e1 at ρ
+      r0         r1         r2         r3                                             letregion ρ in e2 end
+
+                                                                     The first form is used whenever e1 is an expression
+Figure 1: The store is a stack of regions; a region is a
+                                                                     which directly produces a value. (Constant expres-
+box in the picture.
+                                                                     sions, λ-abstractions and tuple expressions fall into
+                                                                     this category.) The ρ is a region variable; it indicates
+   Ruggieri and Murtagh[28] propose a stack of regions               that the value of e1 is to be put in the region bound
+in conjunction with a traditional heap. Each region is               to ρ.
+associated with an activation record (this is not neces-                The second form introduces a region variable ρ with
+sarily the case in our scheme). They use a combination               local scope e2 . At runtime, first an unused region, r,
+of interprocedural and intraprocedural data-flow anal-               is allocated and bound to ρ. Then e2 is evaluated
+ysis to find suitable regions to put values in. We use a             (probably using r). Finally, r is de-allocated. The
+type-inference based analysis. They consider updates,                letregion expression is the only way of introducing
+which we do not. However, we deal with polymor-                      and eliminating regions. Hence regions are allocated
+phism and higher-order functions, which they do not.                 and de-allocated in a stack-like manner.
+                                                                        The device we use for grouping values according
+   Inoue et al.[15] present an interesting technique for
+                                                                     to regions is unification of region variables, using es-
+compile-time analysis of runtime garbage cells in lists.
+                                                                     sentially the idea of Baker[3], namely that two value-
+Their method inserts pairs of HOLD and RECLAIMη
+                                                                     producing expressions e1 and e2 should be given the
+instructions in the target language. HOLD holds on
+                                                                     same “at ρ” annotation, if and only if type check-
+to a pointer, p say, to the root cell of its argument
+                                                                     ing, directly or indirectly, unifies the type of e1 and
+and RECLAIMη collects those cells that are reachable
+                                                                     e2 . Baker does not prove safety, however, nor does he
+from p and fit the path description η. HOLD and RE-
+                                                                     deal with polymorphism.
+CLAIM pairs are nested, so the HOLD pointers can be
+held in a stack, not entirely unlike our stack of regions.              To obtain good separation of lifetimes, we introduce
+In our scheme, however, the unit of collection is one                explicit region polymorphism, by which we mean that
+entire region, i.e., there is no traversal of values in con-         regions can be given as arguments to functions at run-
+nection with region collection. The path descriptions                time. For example, the successor function succ =
+of Inoue et al. make it possible to distinguish between              λx.x + 1 is compiled into
+the individual members of a list. This is not possible                Λ[ρ,ρ′ ].λx.letregion ρ′′
+in our scheme, as we treat all the elements of the same                           in (x + (1 at ρ′′ )) at ρ′
+list as equal. Inoue et al. report a 100% reclamation                             end
+rate for garbage list cells produced by Quicksort[15,
+page 575]. We obtain a 100% reclamation rate (but
+for 1 word) for all garbage produced by Quicksort,                   which has the type scheme
+without garbage collection (see Section 5).
+   Hudak[13] describes a reference counting scheme for                                        {get(ρ),put(ρ′ )}
+                                                                            ∀ρ, ρ′ .(int, ρ) −−−−−−−−−−−−−→(int, ρ′ )
+a first-order call-by-value functional language. Refer-
+ence counting may give more precise use information,                 meaning that, for any ρ and ρ′ , the function accepts an
+than our scheme, as we only distinguish between “no                  integer at ρ and produces an integer at ρ′ (performing
+use” and “perhaps some use.”                                         a get operation on region ρ and a put operation on
+   Georgeff[10] describes an implementation scheme                   region ρ′ in the process). Now succ will put its result
+for typed lambda expressions in so-called simple form                in different regions, depending on the context:
+together with a transformation of expressions into sim-
+ple form. The transformation can result in an increase                 ··· succ[ρ12, ρ9 ](5 at ρ12 ) ··· succ[ρ1, ρ4 ](x)
+
+                                                               189
+Moreover, we make the special provision that a recur-                   Dom(f ) and Rng(f ), respectively. When f and g
+sive function, f , can call itself with region arguments                are finite maps, f + g is the finite map whose do-
+which are different from its formal region parameters                   main is Dom(f ) ∪ Dom(g) and whose value is g(x), if
+and which may well be local to the body of the recur-                   x ∈ Dom(g), and f (x) otherwise. f ↓ A means the
+sive function. Such local regions resemble the activa-                  restriction of f to A.
+tion records of the classical stack discipline.                           A (non-recursive) closure is a triple hx, e, Ei, where
+   We use effect inference[20,21,14] to find out where to               E is an environment, i.e. a finite map from variables to
+wrap letregion ρ in . . . end around an expression.                     values. A (recursive) closure takes the form hx, e, E, f i
+Most work on effect inference uses the word “effect” as                 where f is the name of the function in question. A
+a short-hand for “side-effect”. We have no side-effects                 value is either an integer or a closure. Evaluation rules
+in our source language — our effects are side-effects                   appear below.
+relative to an underlying region-based store model.
+   The idea that effect inference makes it possible to                  Source Expressions                            E⊢e→v
+delimit regions of memory and delimit their lifetimes
+goes back to early work on effect systems[6]. Lucassen                                  E(x) = v        E(f ) = v
+                                                                                                                               (1)
+and Gifford[21] call it effect masking; they prove that                                 E⊢x→v           E⊢f →v
+effect masking is sound with respect to a store se-
+mantics where regions are not reused. Talpin[29] and
+Talpin and Jouvelot[30] present a polymorphic effect                                                                           (2)
+                                                                                           E ⊢ λx.e → hx, e, Ei
+system with effect masking and prove that it is sound,
+with respect to a store semantics where regions are
+not reused.                                                                        E ⊢ e1 → hx0 , e0 , E0 i  E ⊢ e2 → v2
+   We have found the notion of memory reuse surpris-                                     E0 + {x0 7→ v2 } ⊢ e0 → v
+                                                                                                                               (3)
+ingly subtle, due to, among other things, pointers into                                       E ⊢ e1 e2 → v
+de-allocated regions. Since memory reuse is at the
+heart of our translation scheme, we prove that our
+                                                                              E ⊢ e1 → hx0 , e0 , E0 , f i     E ⊢ e2 → v2
+translation rules are sound with respect to a region-
+                                                                          E0 + {f 7→ hx0 , e0 , E0 , f i} + {x0 7→ v2 } ⊢ e0 → v
+based operational semantics, where regions explicitly
+are allocated and de-allocated. This is the main tech-                                      E ⊢ e1 e2 → v
+                                                                                                                                (4)
+nical contribution of this paper.
+   The rest of this paper is organised as follows. The
+source and target languages are presented in Section 2.                        E ⊢ e1 → v1   E + {x 7→ v1 } ⊢ e2 → v
+The translation scheme is presented in Section 3. The                                                                          (5)
+                                                                                  E ⊢ let x = e1 in e2 end → v
+correctness proof is in Section 4. In Section 5 we dis-
+cuss strengths and weaknesses of the translation and
+give experimental results.                                                        E + {f 7→ hx, e1 , E, f i} ⊢ e2 → v
+                                                                                                                               (6)
+   Due to space limitations, most proofs have been                             E ⊢ letrec f (x) = e1 in e2 end → v
+omitted. Detailed proofs (and an inference algorithm)
+are available in a technical report[31].                                2.2    Target language
+                                                                        Let ρ range over a denumerably infinite set RegVar of
+2         Source and target languages                                   region variables. Let r range over a denumerably in-
+                                                                        finite set RegName = {r1, r2, . . .} of region names.
+2.1       Source language                                               Region names serve to identify regions uniquely at
+                                                                        runtime, i.e. a store, s, is a finite map from region
+We assume a denumerably infinite set Var of variables.                  names to regions. Let p range over the set of places, a
+Each variable is either an ordinary variable, x, or a                   place being either a region variable or a region name.
+letrec variable, f . The grammar for the source lan-                    The grammar for the target language is:
+guage is1
+                                                                          p   ::= ρ | r
+e   ::= x | f | λx.e | e1 e2 | let x = e1 in e2 end                       e   ::= x | λx.e at p | e1 e2
+      |    letrec f (x) = e1 in e2 end                                         |     let x = e1 in e2 end
+                                                                               |     letrec f [~
+                                                                                               ρ ](x) at p = e1 in e2 end
+  A finite map is a map with finite domain. The
+domain and range of a finite map f are denoted                                 |     f [~
+                                                                                        p ] at p
+  1 For brevity, we omit pairs and projections from this paper.                |     letregion ρ in e end
+They are treated in [31].
+
+
+                                                                  190
+where ρ~ ranges over finite sequences ρ1 ,···,ρk of region               s, VE ⊢ e1 → v1 , s1 s1 , VE + {x 7→ v1 } ⊢ e2 → v, s′
+variables and p~ ranges over finite sequences p1 ,···,pk                        s, VE ⊢ let x = e1 in e2 end → v, s′
+of places (k ≥ 0). We write |~ p | for the length of a se-                                                               (11)
+quence p~. For any finite set {ρ1 , . . . , ρk } of region vari-
+ables (k ≥ 0), we write letregion ρ          ~ in e end for
+                                                                               o∈/ Dom(s(r))         VE ′ = VE + {f 7→ (r, o)}
+   letregion ρ1
+                                                                                              ρ , x, e1 , VE ′ i}, VE ′ ⊢ e2 → v, s′
+                                                                              s + {(r, o) 7→ h~
+   in ··· letregion ρk in e end ···
+   end                                                                   s, VE ⊢ letrec f[~   ρ ](x) at r = e1 in e2 end → v, s′
+                                                                                                                             (12)
+A region is a finite map from offsets, o, to storable
+values. A storable value, sv, is either an integer or a
+closure. A (plain) closure is a triple hx, e, VEi, where                    r∈/ Dom(s) s + {r 7→ {}}, VE ⊢ e[r/ρ] → v, s1
+e is a target expression and VE is a variable environ-                       s, VE ⊢ letregion ρ in e end → v, s1 \\ {r}
+ment, i.e. a finite map from variables to addresses. A
+                                                                                                                             (13)
+region closure takes the form h~    ρ, x, e, VEi where ρ
+                                                       ~ is a
+(possible empty) sequence ρ1 ,···,ρk of distinct region
+variables, called the formal region parameters of the                    For arbitrary finite maps f1 and f2 , we say that f2
+closure. Region closures represent region-polymorphic                    extends f1 , written f1 ⊆ f2 , if Dom(f1 ) ⊆ Dom(f2 )
+functions. For any sequence p~ = p1 ,···,pk , the simul-                 and for all x ∈ Dom(f1 ), f1 (x) = f2 (x). We then say
+taneous substitution of pi for free occurrences of ρi in                 that s2 succeeds s1 , written s2 ⊒ s1 (or s1 ⊑ s2 ), if
+e (i = 1 . . . k), is written e[ ~
+                                 p/~
+                                   ρ ].                                  Dom(s1 ) ⊆ Dom(s2 ) and s1 (r) ⊆ s2 (r), for all r ∈
+   For simplicity, we assume that all values are boxed.                  Dom(s1 ).
+Hence a value v is an address a = (r, o), where r is a
+region name and o is an offset.
+                                                                         Lemma 2.1 If s, VE ⊢ e → v, s′ then Dom(s) =
+   A region-based operational semantics appears be-
+                                                                         Dom(s′ ) and s ⊑ s′ .
+low. We are brief about indirect addressing. Thus,
+whenever a is an address (r, o), we write s(a) to mean
+s(r)(o) and we write a ∈ Dom(s) as a shorthand for                       The proof is a straightforward induction on the depth
+r ∈ Dom(s) and o ∈ Dom(s(r)). Similarly, when s is a                     of inference of s, VE ⊢ e → v, s′ .
+store and sv is a storable value, we write s + {(r, o) 7→
+sv } as a shorthand for s + {r 7→ (s(r) + {o 7→ sv })}.                  Example The source expression
+We express the popping of an entire region r from a
+store s by writing “s \\ {r}”, which formally means the                       let x = (2,3) in λ y .(fst x, y)end 5
+restriction of s to Dom(s) \ {r}.
+                                                                         translates into
+                                                              ′
+Target Expressions                         s, VE ⊢ e → v, s
+                                                                           e′ ≡ letregion ρ4 , ρ5
+                         VE(x) = v                                              in letregion ρ6
+                                                            (7)                    in let x = (2 at ρ2 , 3 at ρ6 ) at ρ4
+                      s, VE ⊢ x → v, s
+                                                                                      in (λ y .(fst x, y) at ρ1 ) at ρ5
+                                                                                      end
+   VE(f ) = a, s(a) = h~ρ, x, e, VE 0 i |~ ρ | = |~
+                                                  p|                               end
+       o∈/ Dom(s(r)) sv = hx, e[ p~/~ ρ ], VE 0 i                                  5 at ρ3
+                                                            (8)                 end
+   s, VE ⊢ f [~
+              p ] at r → (r, o), s + {(r, o) 7→ sv}
+                                                                         Notice that ρ1 , ρ2 and ρ3 occur free in this expression.
+                                                                         That is because they will hold the final result (a fact
+            o∈/ Dom(s(r)) a = (r, o)                                     which the translation infers). To start the evaluation
+                                                            (9)
+   s, VE ⊢ λx.e at r → a, s + {a 7→ hx, e, VEi}                          of e′ , we first allocate three regions, say r1, r2 and
+                                                                         r3. Then we substitute ri for ρi in e′ (i = 1..3).
+                                                                         Figure 2 shows three snapshots from the evaluation
+   s, VE ⊢ e1 → a1 , s1 s1 (a1 ) = hx0 , e0 , VE 0 i                     that follows, namely (a) just after the closure has been
+                s1 , VE ⊢ e2 → v2 , s2                                   allocated; (b) just before the closure is applied and (c)
+        s2 , VE 0 + {x0 7→ v2 } ⊢ e0 → v, s′                             at the end. The maximal depth of the region stack is
+                                                           (10)
+               s, VE ⊢ e1 e2 → v, s′                                     6 regions and the final depth is 3 regions. Notice the
+                                                                         dangling, but harmless, pointer at (b).
+
+                                                                   191
+                                           ❄
+                   2                   ( •, • )         hy, (fst x, y)at r1 , {x 7→ •}i               3
+
+                       ✻                                                                               ✻
+
+
+    r1            r2        r3            r4                           r5                             r6
+                                                  (a)
+
+
+
+
+                                           ❄
+                   2        5          ( •, • )         hy, (fst x, y)at r1 , {x 7→ •}i
+
+                       ✻                                                                               ✻
+
+
+    r1            r2        r3            r4                           r5
+                                                  (b)
+
+                                                                      The reason for the apparent redundancy between
+                                                                   the productions for simple and compound type
+                             ❄                                     schemes is this. In the target language there is
+( •, • )                                                           a distinction between plain functions and region-
+                   2        5
+                                                                   polymorphic functions. The former are represented
+                 ✻                                                 by plain closures, the latter by region closures that
+                                                                   must be applied to zero or more places in order to
+                                                                   yield a plain closure. Thus plain functions and region-
+    r1            r2        r3                                     polymorphic functions have different effects (even in
+                                                  (c)              the case of region-polymorphic functions that are ap-
+                                                                   plied to zero places). We choose to represent this dis-
+                                                                   tinction in the type system by a complete separation
+                                                                   of simple and compound type schemes. Only region-
+         Figure 2: Three snapshots of an evaluation                polymorphic functions have compound type schemes.
+                                                                   (The underlining in the production π ::= τ makes it
+                                                                   possible always to tell which kind a type scheme is.)
+3        The Translation                                           When a type τ is regarded as a type scheme, it is
+                                                                   always regarded as a simple type scheme.
+Let α and ǫ range over denumerably infinite sets of
+type variables and effect variables, respectively. We                An object of the form ǫ.ϕ (formally a pair (ǫ, ϕ)) is
+assume that the sets of type variables, effect variables,          called an arrow effect. Here ϕ is the effect of calling
+region variables and region names are all pairwise dis-            the function. The “ǫ.” is useful for type-checking pur-
+joint. An effect, ϕ, is a finite set of atomic effects. An         poses, as explained in more detail in Appendix A. A
+atomic effect is either a token of the form get(ρ) or              type environment, TE, is a finite map from ordinary
+put(ρ), or it is an effect variable. Types, τ , decorated          variables to pairs of the form (σ, p) and from letrec
+types, µ, simple type schemes, σ, and compound type                variables to pairs of the form (π, p).
+schemes, π, take the form:
+                                                                      A substitution S is a triple (Sr , St , Se ), where Sr is a
+             τ   ::=
+                                 ǫ.ϕ
+                       int | µ −−−→ µ | α                          finite map from region variables to places, St is a finite
+                                                                   map from type variables to types and Se is a finite
+             µ   ::=   (τ, p)
+                                                                   map from effect variables to arrow effects. Its effect is
+             σ   ::=   τ | ∀α.σ | ∀ǫ.σ                             to carry out the three substitutions simultaneously on
+             π   ::=   τ | ∀α.π | ∀ǫ.π | ∀ρ.π                      the three kinds of variables.
+
+                                                             192
+  For any compound type scheme
+
+             π = ∀ρ1 ···ρk ∀α1 ···αn ∀ǫ1 ···ǫm .τ                             For any semantic object A, frv(A) denotes the set
+                                                                          of region variables that occur free in A, frn(A) denotes
+and type τ ′ , we say that τ ′ is an instance of π (via                   the set of region names that occur free in A, ftv(A)
+S), written π ≥ τ ′ , if there exists a substitution                      denotes the set of type variables that occur free in A,
+S = ({ρ1 7→ p1 , . . . , ρk 7→ pk }, {α1 7→ τ1 , . . . , αn 7→            fev(A) denotes the set of effect variables that occur
+τn }, {ǫ1 7→ ǫ′1 .ϕ1 , . . . , ǫm 7→ ǫ′m .ϕm }) such that S(τ ) =         free in A and fv(A) denotes the union of all of the
+τ ′ . Similarly for simple type schemes.                                  above.
+     We infer sentences TE ⊢ e ⇒ e′ : µ, ϕ, read: in TE,                      Rule 14 is essentially the usual instantiation rule for
+e translates to e′ , which has type and place µ and ef-                   polymorphic variables in Milner’s type discipline[22,
+fect ϕ. In the example in Section 2.2, µ is ((int, ρ2 ) ∗                 7]. In rule 18, notice that f can be used region-
+(int, ρ3 ), ρ1 ), ϕ is {put(ρ1 ), put(ρ2 ), put(ρ3 )} and                 polymorphically, but not type-polymorphically, inside
+TE is empty.                                                              e′1 .
+                                                                              As for rule 20, assume TE ⊢ e ⇒ e′ : µ, ϕ and that
+Translation                                  TE ⊢ e ⇒ e′ : µ, ϕ           ρ is a region variable which occurs free in ϕ, but does
+                                                                          not occur free in TE or in µ. Then ρ is purely lo-
+                  TE(x) = (σ, p) σ ≥ τ                                    cal to the evaluation of e′ , in the sense that the rest
+                                                            (14)
+                   TE ⊢ x ⇒ x : (τ, p), ∅                                 of the computation will not access any value stored
+                                                                          in ρ. Since ρ is no longer needed, we can introduce
+                                                                          a “letregion ρ in ··· end” around e′ and discharge
+      TE + {x 7→ µ1 } ⊢ e ⇒ e′ : µ2 , ϕ            ϕ ⊆ ϕ′                 any effect containing ρ from ϕ. Thus, following Talpin
+                                       ǫ.ϕ   ′
+TE ⊢ λx.e ⇒ λx.e′ at p : (µ1 −−−→ µ2 , p), {put(p)}                       and Jouvelot [30], for every effect ϕ and semantic ob-
+                                                                          ject A, we define the observable part of ϕ with respect
+                                                            (15)          to A, written Observe(A)(ϕ), to be the following sub-
+                                                                          set of ϕ:
+                                    ǫ.ϕ
+           TE ⊢ e1 ⇒ e′1 : (µ′ −−−→
+                                  0
+                                      µ, p), ϕ1
+                 TE ⊢ e2 ⇒ e2 : µ′ , ϕ2
+                               ′                                              Observe(A)(ϕ) = {put(p) ∈ ϕ | p ∈ fv(A)}
+           ϕ = ϕ0 ∪ ϕ1 ∪ ϕ2 ∪ {ǫ} ∪ {get(p)}                                                ∪ {get(p) ∈ ϕ | p ∈ fv(A)}
+                                                            (16)
+               TE ⊢ e1 e2 ⇒ e′1 e′2 : µ, ϕ                                                       ∪ {ǫ ∈ ϕ | ǫ ∈ fev(A)}
+
+                                                                          Every expression which is typable in Milner’s type
+           TE ⊢ e1 ⇒ e′1 : (τ1 , p1 ), ϕ1                                 system[7] can be translated using our rules, by refrain-
+    σ1 = ∀~
+          α ∀~ǫ .τ1 fv(~
+                       α,~ǫ) ∩ fv(TE, ϕ1 ) = ∅                            ing from using region polymorphism, abstaining from
+     TE + {x 7→ (σ1 , p1 )} ⊢ e2 ⇒ e′2 : µ, ϕ2                            rule 20, choosing a fixed region ρ0 everywhere and
+                                                            (17)
+   TE ⊢ let x = e1 in e2 end ⇒                                            choosing the arrow effect ǫ0 .{get(ρ0 ), put(ρ0 ), ǫ0 } ev-
+         let x = e′1 in e′2 end : µ, ϕ1 ∪ ϕ2                              erywhere. (A good region inference algorithm natu-
+                                                                          rally does the exact opposite and makes all regions as
+                                                                          distinct and local as possible.)
+       π = ∀~ ρ ∀~ǫ.τ fv(~ρ,~ǫ) ∩ fv(TE, ϕ1 ) = ∅
+ TE + {f 7→ (π, p)} ⊢ λ x.e1 ⇒ λ x.e′1 at p : (τ, p), ϕ1                  Lemma 3.1 If TE ⊢ e ⇒ e′ : µ, ϕ then S(TE) ⊢ e ⇒
+         π ′ = ∀~α.π fv(~ α) ∩ fv(TE, ϕ1 ) = ∅                            S(e′ ) : S(µ), S(ϕ), for all substitutions S.
+        TE + {f 7→ (π ′ , p)} ⊢ e2 ⇒ e′2 : µ, ϕ2
+TE ⊢ letrec f (x) = e1 in e2 end ⇒                                        An example of a translation where region polymor-
+     letrec f [~  ρ ](x)atp = e′1 in e′2 end : µ, ϕ1 ∪ ϕ2                 phism comes into play is found in Appendix B.
+                                                            (18)
+                                                                          4     Correctness
+     TE(f ) = (π, p′ ) π = ∀ρ1 ···ρk .∀~
+                                       α.∀~ǫ.τ ′
+                                  ′
+      π ≥ τ via S ϕ = {get(p ), put(p)}                                   In an attempt to prove that the translation rules are
+                                                    (19)                  sound, one might try to define a “consistency relation”
+  TE ⊢ f ⇒ f [S(ρ1 ),. . .,S(ρk )] at p : (τ, p), ϕ
+                                                                          between values in the source language semantics and
+                                                                          values in the target language semantics and prove a
+     TE ⊢ e ⇒ e′ : µ, ϕ ϕ′ = Observe(TE, µ)(ϕ)                            theorem to the effect that consistency is preserved: if
+             {ρ1 , . . . , ρk } = frv(ϕ \ ϕ′ )                            E and VE are consistent in store s and e translates to
+    TE ⊢ e ⇒ letregion ρ1 ···ρk in e′ end : µ, ϕ′                         e′ and E ⊢ e → v then there exists a store s′ and a
+                                                (20)                      value v ′ such that s, VE ⊢ e′ → v ′ , s′ [25,8]. However,
+
+                                                                    193
+Definition The relation Consistent is the largest relation satisfying:
+• Consistent(R, µ, v, s, v ′ ) w.r.t. ϕ ⇐⇒ (writing µ as (τ, p) and v ′ as (r′ , o′ ))
+  if get(p) ∈ ϕ
+  then v ′ ∈ Dom(s) and r′ = R(p) and
+        1) If v is an integer i then τ = int and s(v ′ ) = i;
+        2) If v is a closure hx, e, Ei then s(v ′ ) is a closure hx, e′ , VEi, for some e′ and VE,
+            and there exist TE, R′ and e′′ such that
+              TE ⊢ λx.e ⇒ λx.e′′ at p : µ, {put(p)}
+              and Consistent(R, TE, E, s, VE) w.r.t. ϕ
+              and R′ and R agree on ϕ
+              and R′ (e′′ ) = e′ ;
+        3) If v is a closure hx, e, E, f i then s(v ′ ) = hx, e′ , VEi, for some e′ and VE, and
+            there exist TE, σ, p′ , R′ and e′′ such that
+            TE + {f 7→ (σ, p′ )} ⊢ λx.e ⇒ λx.e′′ at p : µ, {put(p)}
+              and Consistent(R, TE + {f 7→ (σ, p′ )}, E + {f 7→ v}, s, VE) w.r.t. ϕ
+              and R′ and R agree on ϕ
+              and R′ (e′′ ) = e′ ;
+• Consistent(R, (σ, p), v, s, v ′ ) w.r.t. ϕ ⇐⇒ (writing v ′ as (r′ , o′ ))
+  if get(p) ∈ ϕ
+  then v ′ ∈ Dom(s) and r′ = R(p)
+        and for all τ , if σ ≥ τ then Consistent(R, (τ, p), v, s, v ′ ) w.r.t. ϕ;
+• Consistent(R, (π, p), v, s, v ′ ) w.r.t. ϕ ⇐⇒ (writing v ′ as (r′ , o′ ))
+  if get(p) ∈ ϕ
+  then v is a recursive closure hx, e, E, f i
+        and s(v ′ ) = hρ~′ , x, e′ , VEi, for some ρ~′ , e′ and VE,
+        and there exist TE, R′ and e′′ such that
+          Consistent(R, TE + {f 7→ (π, p)}, E + {f 7→ v}, s, VE) w.r.t. ϕ
+          and π can be written in the form ∀~         ρ.∀~ α∀~ǫ.τ
+            where none of the bound variables occur free in (TE, p),
+          and TE + {f 7→ (π, p)} ⊢ λx.e ⇒ λx.e′′ at p : (τ, p), {put(p)}
+          and R′ and R agree on ϕ and R′ h~         ρ, x, e′′ , VEi = hρ~′ , x, e′ , VEi
+• Consistent(R, TE, E, s, VE) w.r.t. ϕ ⇐⇒
+  Dom TE = Dom E = Dom VE and for all x ∈ Dom TE, Consistent(R, TE(x), E(x), s, VE(x)) w.r.t. ϕ
+
+         Figure 3: The definition of Consistent
+
+
+
+no matter how we tried to define the notion of con-                       and R2 agree on effect ϕ, if R1 (ρ) = R2 (ρ), for all
+sistency, we were unable to prove such a preservation                     ρ ∈ frv(ϕ).
+theorem.                                                                     Region environments can be applied to target ex-
+   The key observation is that consistency, in an abso-                   pressions and even to region closures h~
+                                                                                                                 ρ, x, e, VEi pro-
+lute sense, is not preserved – rather it decreases mono-                  vided one renames bound region variables, when nec-
+tonically. In the example in Section 2, the consistency                   essary, to avoid capture.
+that existed between the pair (2,3) and its representa-                      The consistency relation is defined in Figure 3. It
+tion in the store at point (a) is obviously only partially                is the maximal fixed point of a monotonic operator
+preserved at point (b). The saving fact is that there                     on sets; properties about consistency can therefore be
+is always enough consistency left!                                        proved using co-induction [23]. For example, one can
+   We therefore define consistency with respect to an                     prove[31] that consistency is preserved under increas-
+effect, which, intuitively speaking, stands for the ef-                   ing stores, with respect to decreasing effects:
+fect of executing the rest of the program. A region
+environment, R is a finite map from region variables                      Lemma 4.1 If Consistent(R, µ, v, s1 , v ′ ) w.r.t. ϕ1 and
+to places. R connects ϕ to s, if frv(R(ϕ)) = ∅ and                        ϕ2 ⊆ ϕ1 and s1 ⊑ s2 then Consistent(R, µ, v, s2 , v ′ )
+frn(R(ϕ)) ⊆ Dom(s). Two region environments R1                            w.r.t.ϕ2 .
+
+                                                                    194
+This lemma is a special case of a the following lemma,                   Inner proof case: the letregion rule was applied
+which we shall see an application of later:
+                                                                         Assume (21) takes the form TE ⊢ e ⇒
+                                                 ′                       letregion ρ1 ···ρk in e′1 : µ, ϕ which must have been
+Lemma 4.2 If Consistent(R1 , µ, v, s1 , v ) w.r.t. ϕ1
+                                                                         inferred by rule 20 on the premises
+and ϕ2 ⊆ ϕ1 and R2 and R1 agree on ϕ2 and s1 ↓
+frn(R2 ϕ2 ) ⊑ s2 then Consistent(R2 , µ, v, s2 , v ′ ) w.r.t.
+                                                                                                TE ⊢ e ⇒ e′1 : µ, ϕ+                (26)
+ϕ2 .
+
+The next lemma states that, in certain circumstances,                                       ϕ = Observe(TE, µ)(ϕ+ )                 (27)
+consistency can even be preserved with respect to in-
+                                                                                         {ρ1 , . . . , ρk } = frv(ϕ+ \ ϕ)           (28)
+creasing effects!
+                                                                         Without loss of generality we can choose ρ1 , . . . , ρk
+Lemma 4.3 If Consistent(R, TE, E, s, VE) w.r.t. ϕ                        such that {ρ1 , . . . , ρk } ∩ frv(ϕ′ ) = ∅ as well as (27)-
+and ρ ∈  / frv(TE, ϕ), r ∈        / Dom(s) and ϕ′ ⊆                      (28). Thus {ρ1 , . . . , ρk } ∩ frv(TE, ϕ ∪ ϕ′ ) = ∅. Let
+{put(ρ), get(ρ)} ∪ {ǫ1 , . . . , ǫk }, where ǫ1 , . . . , ǫk are         r1 , . . . , rk be distinct addresses none of which are in
+effect variables (k ≥ 0) then Consistent(R + {ρ 7→                       Dom(s). Then by repeated application of Lemma 4.3
+r}, TE, E, s + {r 7→ {}}, VE) w.r.t. ϕ′ ∪ ϕ.                             starting from (22) we get
+
+The proof of Lemma 4.3 has to deal with the possibil-                       Consistent(R+ , TE, E, s+ , VE) w.r.t. ϕ+ ∪ ϕ′          (29)
+ity that there are old pointers into r[31]. This lemma
+will be used in the proof of the soundness of rule 20.                   where R+ = R + {ρ1 7→ r1 , . . . , ρk 7→ rk } and s+ =
+   Here is the main theorem:                                             s + {r1 7→ {}, . . . , rk 7→ {}}. Also by (24)
+
+Theorem 4.1 If TE ⊢ e ⇒ e′ : µ, ϕ and                                                   R+ connects ϕ+ ∪ ϕ′ to s+                   (30)
+Consistent(R, TE, E, s, VE)w.r.t.ϕ∪ϕ′ and E ⊢ e → v
+and R connects ϕ∪ϕ′ to s and R′ and R agree on ϕ∪ϕ′                      and by (25)
+then there exist s′ and v ′ such that s, VE ⊢ R′ (e′ ) →
+                                                                                            +
+v ′ , s′ and Consistent(R, µ, v, s′ , v ′ ) w.r.t. ϕ′ .                                R′       and R+ agree on ϕ+ ∪ ϕ′             (31)
+                                                                                   +
+                                                                         where R′ = R′ + {ρ1 7→ r1 , . . . , ρk 7→ rk }. By induc-
+Proof The proof is by depth of the derivation of E ⊢                     tion on (26), (29), (23), (30) and (31) there exist s′1
+e → v with an inner induction on the number of rule 20                   and v ′ such that
+steps that terminate the proof of TE ⊢ e ⇒ e′ : µ, ϕ.
+The inner inductive argument is independent of e. We                                                      +
+                                                                                         s+ , VE ⊢ R′ (e′1 ) → v ′ , s′1            (32)
+show the (inner) inductive step concerning letregion
+and the (outer) case concerning function application,                               Consistent(R+ , µ, v, s′1 , v ′ ) w.r.t. ϕ′     (33)
+as examples. In both cases, we assume
+                                                                         Write R′ (letregion ρ1 ···ρk in e′1 end) in the form
+                                   ′
+                     TE ⊢ e ⇒ e : µ, ϕ                     (21)          letregion ρ′1 ···ρ′k in e′′1 end. Then
+                                                                                                                           +
+     Consistent(R, TE, E, s, VE) w.r.t. ϕ ∪ ϕ′             (22)                        e′′1 [r1 /ρ′1 , . . . , rk /ρ′k ] = R′ e′1
+
+                         E⊢e→v                             (23)          Thus, repeated application of rule 13 starting from
+                                                                         (32) gives
+                  R connects ϕ ∪ ϕ′ to s                   (24)
+                                                                          s, VE ⊢ R′ (letregion ρ1 ···ρk in e′1 end) → v ′ , s′
+                R′ and R agree on ϕ ∪ ϕ′                   (25)
+                                                                         where s′ = s′1 \\ {r1 , . . . , rk }. Note that R+ and R
+                                                                         agree on ϕ′ (as {ρ1 , . . . , ρk } ∩ frv(ϕ′ ) = ∅). Also, s′1 ↓
+                                                                         frn(Rϕ′ ) ⊑ s′ by (24). Then by Lemma 4.2 on (33)
+                                                                         we get Consistent(R, µ, v, s′ , v ′ ) w.r.t. ϕ′ , as required.
+
+
+
+
+                                                                   195
+Application of non-recursive closure, rule 3            Here         By induction on (35), (50), (38), (51) and (52) there
+e ≡ e1 e2 , for some e1 and e2 . For the base case of                exist s2 and v2′ such that
+the inner inductive proof we have that e′ ≡ e′1 e′2 , for
+                                                                                       s1 , VE ⊢ R′ (e′2 ) → v2′ , s2           (53)
+some e′1 and e′2 and that (21) was inferred by rule 16
+on premises                                                                     Consistent(R, µ′ , v2 , s2 , v2′ ) w.r.t. ϕ′2   (54)
+                                ǫ.ϕ0
+           TE ⊢ e1 ⇒ e′1 : (µ′ −−−→  µ, p), ϕ1          (34)         Let TE +                  ′
+                                                                            0 = TE 0 + {x0 7→ µ }.          By (46) there exists a
+                                                                      ′            ′
+                                                                     ϕ0 such that ϕ0 ⊆ ϕ0 and
+                  TE ⊢ e2 ⇒ e′2 : µ′ , ϕ2               (35)
+                                                                                        TE +         ′′      ′
+                                                                                           0 ⊢ e0 ⇒ e0 : µ, ϕ0                  (55)
+            ϕ = ϕ1 ∪ ϕ2 ∪ {ǫ, get(p)} ∪ ϕ0              (36)
+Moreover, (23) was inferred by rule 3 on premises                    By Lemma 4.1 on (47) and ϕ′0 ⊆ ϕ0 we have
+
+            E ⊢ e1 → v1 ,        v1 = hx0 , e0 , E0 i   (37)             Consistent(R, TE 0 , E0 , s2 , VE 0 ) w.r.t. ϕ′0 ∪ ϕ′ (56)
+
+                       E ⊢ e2 → v2                      (38)         and by Lemma 4.1 on (54) and ϕ′0 ⊆ ϕ0 we get
+
+               E0 + {x0 7→ v2 } ⊢ e0 → v                (39)               Consistent(R, µ′ , v2 , s2 , v2′ ) w.r.t. ϕ′0 ∪ ϕ′   (57)
+Let ϕ′1                                          ′
+        = ϕ2 ∪ {ǫ, get(p)} ∪ ϕ0 ∪ ϕ , i.e. the effect                Let E0+ = E0 +{x0 7→ v2 } and let VE +
+                                                                                                          0 = VE 0 +{x0 7→
+that remains after the computation of e′1 . Note that                v2′ }. Combining (56) and (57) we get
+ϕ ∪ ϕ′ = ϕ1 ∪ ϕ′1 so from (22), (24) and (25) we get
+                                                                      Consistent(R, TE +    +           +           ′    ′
+                                                                                       0 , E0 , s2 , VE 0 ) w.r.t. ϕ0 ∪ ϕ (58)
+    Consistent(R, TE, E, s, VE) w.r.t. ϕ1 ∪ ϕ′1         (40)
+                                                                     Also, by (24) and s ⊑ s2 we get
+                R connects ϕ1 ∪ ϕ′1 to s                (41)
+              R′ and R agree on ϕ1 ∪ ϕ′1                (42)                          R connects ϕ′0 ∪ ϕ′ to s2                 (59)
+
+By induction on (34), (40), (37), (41) and (42) there                and by (48)
+exist s1 and v1′ such that
+                                                                                     R0 and R agree on ϕ′0 ∪ ϕ′                 (60)
+                 s, VE ⊢ R (e′1 ) → v1′ , s1
+                             ′
+                                                        (43)
+                                                                     Then by induction on (55), (58), (39), (59) and (60)
+ Consistent(R, (µ′ −−−→
+                      0ǫ.ϕ
+                        µ, p), v1 , s1 , v1′ )w.r.t.ϕ′1 (44)         there exist s′ and v ′ such that
+Notice that get(p) ∈ ϕ′1 . Thus, by the definition of                                 s2 , VE +        ′′     ′ ′
+                                                                                              0 ⊢ R0 (e0 ) → v , s              (61)
+Consistent, (44) tells us that v1′ ∈ Dom(s1 ) and r of
+v1′ = R(p) and there exist e′0 , VE ′0 , TE 0 , e′′0 and R0                       Consistent(R, µ, v, s′ , v ′ ) w.r.t. ϕ′      (62)
+such that
+                s1 (v1′ ) = hx0 , e′0 , VE ′0 i         (45)         But by (49) we have R0 (e′′0 ) = e′0 so (61) reads
+
+TE 0 ⊢ λx0 .e0 ⇒ λx0 .e′′0 at p : (µ′ −−−→
+                                           ǫ.ϕ
+                                           0
+                                             µ, p), {put(p)}                     s2 , VE 0 + {x0 7→ v2 } ⊢ e′0 → v ′ , s′       (63)
+                                                        (46)
+     Consistent(R, TE 0 , E0 , s1 , VE 0 ) w.r.t. ϕ′1   (47)         From (43), (45), (53) and (63) we get
+
+                 R0 and R agree on ϕ′1                  (48)                          s, VE ⊢ R′ (e′1 e′2 ) → v ′ , s′          (64)
+                       R0 (e′′0 ) = e′0                 (49)         which together with (62) is the desired result.
+Let ϕ′2                                ′
+        = {ǫ, get(p)} ∪ ϕ0 ∪ ϕ , i.e. the effect that
+remains after the computation of e′2 . Note that ϕ2 ∪
+ϕ′2 ⊆ ϕ ∪ ϕ′ and s ⊑ s1 , so by Lemma 4.1 on (22) we
+                                                                     5      Strengths and weaknesses
+have                                                                 In Standard ML[24], recursive functions cannot be
+                                                                     used polymorphically within their own declaration.
+    Consistent(R, TE, E, s1 , VE) w.r.t. ϕ2 ∪ ϕ′2       (50)
+                                                                     At first sight, our translation rules resemble the Mil-
+Also, from (24) and (25) we get                                      ner/Mycroft calculus[26], in which recursive functions
+                                                                     can be used polymorphically within their own body.
+               R connects ϕ2 ∪ ϕ′2 to s1                (51)         The type-checking problem for the Milner/Mycroft is
+                                                                     equivalent to the semi-unification problem[12,1], and
+              R′ and R agree on ϕ2 ∪ ϕ′2                (52)         semi-unification is unfortunately undecidable[17].
+
+                                                               196
+ fib(15)             The computation of the 15th Fibonacci number by the “naı̈ve” method (e.g. [16,
+                     page 235]). The computation of fib(n) requires number of function calls which is
+                     exponential in n.
+ sum(100)            Here sum(n) computes the sum Σni=1 i, by n recursive calls, none of which are tail
+                     recursive.
+ sumit(100)          As above, but the sum is computed iteratively, by n tail recursive calls.
+ hsumit(100)         As above, but computed by folding the plus operator over the list [1, .., 100]:
+                     foldr (op +) 0 [1,..,100];
+ acker(3,6)          Ackermann’s function, as defined in [16, page 239], except that our version is not
+                     curried.
+ ackerMon(3,6)       As above, but with Ackermann’s function made region monomorphic.
+ appel1(100)         A program, which Appel discusses in his chapter on space complexity [2, page
+                     134]:
+                               fun s(0) = nil | s(i) = 0 :: s(i-1)
+
+                               fun f (n,x) =
+                                 let val z = length(x)
+                                     fun g() = f(n-1, s(100))
+                                 in
+                                     if n=0 then 0 else g()
+                                 end
+
+                               val result = f(100,nil);
+
+ appel2(100)         Same as appel1, but with g() replaced by g() + 1. (Discussed by Appel[2, page
+                     135]
+ inline(100)         A variant of the appel1 obtained by in-lining g and making f region monomorphic.
+                     (Not present in Appel’s book.)
+ quick(n)            Generation of list of n random numbers, followed by Quicksort (from Paulson[27,
+                     pp. 96–98].)
+
+
+               Figure 4: Test programs
+
+
+
+   In a technical report[31] we describe an inference al-         can be updated destructively. This helps to get a good
+gorithm which appears to be sound with respect to the             handling of tail recursion. One more optimization is
+rules in this paper and appears always to terminate.              mentioned in Appendix B. These were the only opti-
+(This rather weak statement due to the fact that we do            mizations performed.
+not have a proof, as yet.) We know of examples (all of              The quantities measured were:
+which involve subtle uses of region polymorphism) for
+which the algorithm finds a compound type scheme                  (1) Maximal depth of region stack (unit: one region)
+which is not the most general one permitted by the
+translation rules. The practical implications of this             (2) Total number of region allocations
+situation are discussed at the end of this section.
+                                                                  (3) Total number of value allocations
+   The algorithm has been implemented. The imple-
+mentation also handles pairs, lists, and conditionals,            (4) Maximum number of storable values held (unit: 1
+so that one can write non-trivial programs. We wrote                  sv)
+roughly 1500 lines of test programs. After translation,
+the target programs were run on an instrumented in-               (5) Number of values stored in the final memory (unit:
+terpreter, written in Standard ML. No garbage collec-                 1 sv)
+tor was implemented. The purpose of the experiments
+was to understand memory behaviour, not to estimate               The test programs in Figure 4 are representative of
+execution times.                                                  best and worst behaviour. The results are shown in
+   After translation, the system performs a simple stor-          the tables below. The numbers in the first column
+age mode analysis to discovers cases, where regions               always refer to the the quantities enumerated above.
+
+                                                            197
+                 fib(15)    sum(100)    sum(n)                                     quick(1000)       quick(5000)
+         (1)           47        205     2n + 5                             (1)           3,020            15,020
+         (2)       15,030        606     6n + 6                             (2)          86,915           556,369
+         (3)       15,030        606     6n + 6                             (3)         122,793           795,376
+         (4)           32        104      n+4                               (4)          10,525            61,909
+         (5)            1          1          1                             (5)           3,002            15,002
+
+   Notice that fib and sum used very little memory, at
+                                                                     A list occupies three regions: one for the elements,
+the expense of very frequent region allocation and de-
+allocation. From lines (2) and (3) we see that the re-            one for the constructors (cons and nil) and one for the
+                                                                  pairs, to which cons is applied. Thus, a list with n
+gion analysis can be so fine-grained that there is a one-
+to-one correspondence between values and regions. In              different integers is represented by 3n + 1 values.
+the above examples, this is due to region polymor-                   We see that, apart from one word, the final results
+phism. The third column gives the exact figures, as a             are the only values left at the end of the computation.2
+function of n. These are obtained by inspection of the            Also, the maximal number of regions allocated (line 1)
+target program, which appears in Appendix B.                      is roughly the same as the number of values in the final
+                                                                  result. The ratio between the maximal memory size
+                  sumit(100)     hsumit(100)                      and the final memory size varies between roughly 4.0
+          (1)              6               12                     and 5.5.
+          (2)            406              715
+          (3)            707            1,214
+          (4)              6              507                             appel1(100)       appel2(100)        inline(100)
+          (5)              1              101                      (1)             911             1,111                311
+                                                                   (2)          81,714            81,914             81,113
+   The results for sumit illustrate the behaviour on
+                                                                   (3)         101,614           101,814            101,413
+tight, tail-recursive loops. When computing sumit(n),
+                                                                   (4)          20,709            20,709                411
+the number of the highest region, namely 6, and the
+                                                                   (5)               1                 1                  1
+maximum memory size, also 6, are both independent
+of n.
+   When we compute the sum by folding the plus op-                The programs appel1 and appel2 use Θ(N 2 ) space
+erator over the list (hsumit(100)), all the results of            (line 4), although Θ(N ) ought to be enough.
+the plus operation are put into one region, because the           This is an example of a deficiency which our scheme
+operator is a lambda-bound parameter of the fold op-              has in common with the classical stack discipline: cre-
+eration and hence cannot be region-polymorphic. In                ating a large argument for a function which only uses
+this case, however, the analysis of storage modes does            it for a small part of its activation leads to waste of
+not discover that destructive updates are possible, so            memory (see also Chase [5]). inline(100) uses only
+the final memory size is 101, of which only one word              Θ(N ) space, as the storage mode analysis discovers
+is live.                                                          that updates are possible.
+                                                                     In cases where the algorithm infers a compound type
+                 acker(3,6)     ackerMon(3,6)
+                                                                  scheme which is not the most general one permitted by
+         (1)           3.058               514
+                                                                  the translation rules, the implementation detects the
+         (2)       1,378,366         1,119,767
+                                                                  situation, prints a warning and completes the trans-
+         (3)       1,378,367         1,550,599
+                                                                  lation using a less general type scheme. Amongst our
+         (4)           2,043            86,880
+                                                                  total supply of test programs, only those specifically
+         (5)               1                 1
+                                                                  designed to provoke the warning provoked it.
+   The strength of region polymorphism is illus-
+trated by the differences observed between acker and
+ackerMon. The latter, where region polymorphism has               Garbage collection
+been disabled, has a much larger maximal memory
+                                                                  If one wants to combine region allocation with garbage
+size, 86,880, than the former, 2,043.
+                                                                  collection, dangling pointers are a worry. They can
+                   quick(50)     quick(500)                       be avoided by adding the extra side-condition ∀y ∈
+           (1)            170          1,520                      FV(λx.e). frv(TE(y)) ⊆ frv(ϕ′ ) to rule 15. This affects
+           (2)          2,729         45,691                      the precision of the inference rules, but obviously not
+           (3)          3,684         65,266                      their soundness.
+           (4)            603          8,078                         2 The one additional value stems from the last iteration of
+           (5)            152          1,502                      the random number generator.
+
+
+                                                            198
+6     Conclusion                                                   [6] J. M. Lucassen D. K. Gifford, P. Jouvelot and
+                                                                       M.A. Sheldon. FX-87 Reference Manual. Techni-
+The experiments presented in this report suggest that                  cal Report MIT/LCS/TR-407, MIT Laboratory
+the scheme in many cases leads to very economical                      for Computer Science, Sept 1987.
+use of memory resources, even without the use of
+garbage collection. They also reveal that region al-               [7] L. Damas and R. Milner. Principal type schemes
+location and de-allocation are very frequent and that                  for functional programs. In Proc. 9th Annual
+many regions are small and short-lived. Regions with                   ACM Symp. on Principles of Programming Lan-
+statically known, finite size can be allocated on a hard-              guages, pages 207–212, Jan. 1982.
+ware stack; small regions can in principle even be held
+                                                                   [8] Joëlle Despeyroux. Proof of translation in natu-
+in machine registers. Magnus Vejlstrup is working on
+                                                                       ral semantics. In Proc. of the 1st Symp. on Logic
+inferring the sizes of regions. Lars Birkedal is writing
+                                                                       in Computer Science, IEEE, Cambridge, USA,
+a compiler from region-annotated programs to C, to-
+                                                                       1986.
+gether with a runtime system in C. In this system, a
+variable-sized region is represented by a linked list of           [9] E. W. Dijkstra. Recursive programming. Nu-
+fixed-size pages, which are taken from and returned to                 merische Math, 2:312–318, 1960.     Also in
+a free-list.                                                           Rosen: “Programming Systems and Languages”,
+                                                                       McGraw-Hill, 1967.
+Acknowledgments                                                   [10] Michael Georgeff. Transformations and reduc-
+Fritz Henglein’s expertise on semi-unification was                     tion strategies for typed lambda expressions.
+most helpful. Peter Sestoft contributed in essential                   ACM Transactions on Programming Languages
+ways to the storage mode analysis mentioned in Sec-                    and Systems, 6(4):603–631, Oct 1984.
+tion 5. Lars Birkedal wrote parts of the current imple-
+mentation. Andrew Appel, David MacQueen, Flem-                    [11] Barry Hayes. Using key object opportunism to
+ming Nielson, Hanne Riis Nielson, David Schmidt and                    collect old objects. In Proceedings: Conference
+David N. Turner contributed with discussions and                       on Object-Oriented Programming Systems, Lan-
+valuable criticism.                                                    guages and Applications, Sigplan Notices, Vol 26,
+   This work is supported by Danish Research Council                   Number 11, 1991.
+grant number 5.21.08.03 under the DART project.                   [12] Fritz Henglein. Type inference with polymorphic
+                                                                       recursion. ACM Transactions on Programming
+                                                                       Languages and Systems, 15(2):253, April 1993.
+References
+                                                                  [13] Paul Hudak. A semantic model of reference
+ [1] J. Tiuryn A. J. Kfoury and P. Urzyczyn. Type                      counting and its abstraction. In ACM Symposium
+     reconstruction in the presence of polymorphic                     on List and Functional Programming, pages 351–
+     recursion. ACM Transactions on Programming                        363, 1986.
+     Languages and Systems, 15(2):290–311, April
+     1993.                                                        [14] Pierre Jouvelot and D.K. Gifford. Algebraic re-
+                                                                       construction of types and effects. In Proceedings
+ [2] Andrew W. Appel. Compiling with Continua-                         of the 18th ACM Symposium on Principles of
+     tions. Cambridge University Press, 1992.                          Programming Languages (POPL), 1991.
+ [3] Henry G. Baker. Unify and conquer (garbage col-              [15] Hiroyuki Seki Katsuro Inoue and Hikaru Yagi.
+     lection, updating, aliasing, ...) in functional lan-              Analysis of functional programs to detect run-
+     guages. In Proceedings of the 1990 ACM Con-                       time garbage cells. ACM Transactions on Pro-
+     ference on Lisp and Functional Programming,                       gramming Languages and Systems, 10(4):555–
+     pages 218–226, June 1990.                                         578, 1988.
+ [4] H.G. Baker. List processing in real time on a                [16] Åke Wikström. Functional Programming Using
+     serial computer. Communications of the ACM,                       Standard ML. Series in Computer Science, Pren-
+     21(4):280–294, April 1978.                                        tice Hall, 1987.
+
+ [5] David R. Chase. Safety considerations for stor-              [17] A. Kfoury, J. Tiuryn, and P. Urzyczyn. The
+     age allocation optimizations. In Proceedings of                   undecidability of the semi-unification problem.
+     the SIGPLAN ’88 Conference on Programming                         In Proc. 22nd Annual ACM Symp. on Theory
+     Language Design and Implementation, pages 1–                      of Computation (STOC), Baltimore, Maryland,
+     10, ACM Press, June 22-24 1988.                                   pages 468–476, May 1990.
+
+                                                            199
+[18] Donald E. Knuth. Fundamental Algorithms. Vol-              Appendix A. Arrow effects
+     ume 1 of The Art of Computer Programming,
+     Addison-Wesley, 1972.                                      The purpose of this appendix is to motivate the use
+                                                                of arrow effects of the special form ǫ.ϕ. The “ǫ.” has
+[19] Henry Lieberman and Carl Hewitt. A real-time               to do with type checking. Effects are sets. Having
+     garbage collector based on the lifetimes of ob-            sets on the function arrow[14,30] forces one to re-think
+     jects. Communications of the ACM, 26(6):419–               the use of unification as the basic mechanism for type
+     429, June 1983.                                            checking.
+[20] J. M. Lucassen. Types and Effects, towards the                Milner’s algorithm W [22] works on the following
+     integration of functional and imperative program-          principle. Let e be an expression and let TE be a
+     ming. PhD thesis, MIT Laboratory for Computer              type environment giving the types of the free vari-
+     Science, 1987. MIT/LCS/TR-408.                             ables of e. Then W (TE, e) attempts to find not just
+                                                                a type τ for e, but also a substitution S, such that
+[21] J.M. Lucassen and D.K. Gifford. Polymorphic                S(TE) ⊢ e : τ . Informally speaking, the substitution
+     effect systems. In Proceedings of the 1988 ACM             says how the types in the type environment must be
+     Conference on Principles of Programming Lan-               “refined” in order to make e typable.
+     guages, 1988.                                                 In effect systems an important form of “type refine-
+                                                                ment” is that of increasing an effect (under the order-
+[22] R. Milner. A theory of type polymorphism in
+                                                                ing of set inclusion). For example, consider the type
+     programming. J. Computer and System Sciences,
+                                                                checking of the expression
+     17:348–375, 1978.
+                                                                          λh. if e then h else (λx.x + 1)
+[23] Robin Milner and Mads Tofte. Co-induction in
+     relational semantics. Theoretical Computer Sci-            where we assume that e is an expression which con-
+     ence, 87:209–220, 1991.                                    tains an application of h. Assume for the moment
+                                                                that arrow effects are just effects. After the then
+[24] Robin Milner, Mads Tofte, and Robert Harper.               branch has been analysed, the type environment might
+     The Definition of Standard ML. MIT Press, 1990.            contain the binding: {h 7→ ((α, ρ1 ) −→(β,  ∅
+                                                                                                                   ρ2 ), ρ3 )}.
+[25] F. L. Morris. Advice on structuring compilers              Next, the type of (λx.x + 1) might be inferred to be
+     and proving them correct. In Proc. ACM Symp.                             {get(ρ′1 ),put(ρ′2 )}
+                                                                ((int, ρ′1 ) −−−−−−−   −−−−−−−→(int, ρ′2 ), ρ′3 ). We want
+     on Principles of Programming Languages, 1973.              the unification of these types to refine the type of h
+[26] A. Mycroft. Polymorphic type schemes and re-               to have the effect {get(ρ′1 ), put(ρ′2 )} on the function
+     cursive definitions. In Proc. 6th Int. Conf. on            arrow.
+     Programming, LNCS 167, 1984.                                  Talpin and Jouvelot[30] introduce effect variables to
+                                                                achieve this. In their algorithm, one always has just
+[27] Laurence C. Paulson. ML for the Working Pro-               an effect variable on every function arrow. In addi-
+     grammer. Cambridge University Press, 1991.                 tion, their algorithm infers a set of constraints of the
+                                                                form ǫ ⊇ ϕ. Their algorithm then alternates between
+[28] Cristina Ruggieri and Thomas P. Murtagh. Life-
+                                                                solving constraint sets and inferring types. Our arrow
+     time analysis of dynamically allocated objects.
+                                                                effects give a variation of their scheme which allows
+     In Proceedings of the 15th Annual ACM Sympo-
+                                                                substitution to do all “refinement” without constraint
+     sium on Principles of Programming Languages,
+                                                                sets. In the present system, under the assumption
+     pages 285–293, January 1988.                                                ǫ1 .∅
+                                                                {h 7→ ((α, ρ1 ) −−−→(β, ρ2 ), ρ3 )} the type of the then
+[29] Jean-Pierre Talpin. Theoretical and practical as-                                        ǫ1 .∅
+                                                                branch above is ((α, ρ1 ) −−    −→(β, ρ2 ), ρ3 ) and the type
+     pects of type and effect inference. Doctoral Dis-
+                                                                of the else branch is
+     sertation. May 1993. Also available as Research
+                                                                                   ǫ .{get(ρ′ ),put(ρ′ )}
+     Report EMP/CRI/A-236, Ecole des Mines de                        ((int, ρ′1 ) −−2−−−−−−1−−−−−−2−→(int, ρ′2 ), ρ′3 )
+     Paris.
+                                                                Unification then gives a substitution on region and
+[30] Jean-Pierre Talpin and Pierre Jouvelot. Polymor-           type variables, but it also produces the effect substi-
+     phic type, region and effect inference. Journal of         tution
+     Functional Programming, 2(3), 1992.
+                                                                         Se = { ǫ1 7→ ǫ1 .{get(ρ′1 ), put(ρ′2 )},
+[31] Mads Tofte and Jean-Pierre Talpin. A Theory of                             ǫ2 7→ ǫ1 .{get(ρ′1 ), put(ρ′2 )}}
+     Stack Allocation in Polymorphically Typed Lan-             Thus the resulting type of h in the type environment
+     guages. Technical Report DIKU-report 93/15,                is
+     Department of Computer Science, University of
+                                                                                  ǫ .{get(ρ′ ),put(ρ′ )}
+     Copenhagen, 1993.                                              ((int, ρ′1 ) −−1−−−−−−1−−−−−−2−→(int, ρ′2 ), ρ′3 )
+
+
+                                                          200
+Appendix B. A larger example
+The source program sum mentioned in Section 5 is
+ letrec sum = λ x .
+   if x=0 then 1 else x+sum(x-1)
+ in sum(100)
+ end
+It translates into the target program:
+   letregion ρ1
+   in
+    letrec sum[ρ2 ,ρ3 ] at ρ1 =
+      (λ x:(int,ρ2).
+       if letregion ρ4
+           in letregion ρ5
+               in (x=(0 at ρ5 )) at ρ4
+               end
+           end
+       then 1 at ρ3
+       else
+         letregion ρ6
+         in
+          (x+
+            letregion ρ7 ,ρ8
+            in
+             sum[ρ8 ,ρ6 ] at ρ7
+             letregion ρ9
+             in (x-(1 at ρ9 )) at ρ8
+             end
+            end
+          ) at ρ3
+         end
+      ) at ρ1
+    in letregion ρ10 ,ρ11
+        in sum[ρ11 ,ρ0 ] at ρ10
+            (100 at ρ11 )
+        end
+    end
+   end
+
+Note that sum becomes region-polymorphic and that
+this region polymorphism is exploited inside the body
+of sum itself: regions ρ6 and ρ8 are local to the function
+body and are passed to the recursive call (ρ8 holds the
+argument and ρ6 is where the result is to be placed).
+Note that the regions are allocated and de-allocated
+much as they would be in the classical stack discipline.
+In fact, we can count how many regions will be allo-
+cated, as a function of n. For n = 0, the maximal
+stack depth is 6 (ρ0 , ρ1 , ρ10 , ρ11 , ρ4 and ρ5 ). For
+n > 0, the maximal stack depth is 6 + 3n (the fac-
+tor 3 stems from regions ρ6 , ρ7 and ρ8 ; ρ9 disappears
+before the recursive call). The optimization which we
+hinted at in Section 5 discovers that ρ7 and ρ10 can be
+de-allocated during the calls they serve, bringing the
+maximal stack depth down to 2n + 5.
+
+
+                                                             201
+
