@@ -86,34 +86,34 @@ carrier question for the keyed snapshot. Both are `unreviewed`.
 
 ### Probes, scratch compiles (2026-10-04, deleted after)
 
-Each probe is a program that imports `crypto/poly1305`, run with
+Probes are numbered `O1` to `O10`, because ledger-lint check B reads `P6` and `P7` as old-scheme citations. Each probe is a program that imports `crypto/poly1305`, run with
 `bin/chirality run`. `Otk` is a record over one `Bytes` field. `mac1` takes it at
 quantity 1, cases it and calls `poly1305-mac`.
 
 | # | form | result |
 |---|---|---|
-| P1 | `pl-otk` bytes let-bound, two `poly1305-mac` calls under them | runs, exit 32: two tags under one key, today's defect |
-| P2 | `(otk (1 kb Bytes))`, the field at quantity 1, cased and its bytes passed to `poly1305-mac` | `load: field binder usage mismatch`; so does `(1 key Bytes)` passed to `bcat`. A linear `Bytes` cannot reach the built kernel, whose domains are ω |
-| P3 | the field at ω, a def taking `(1 k Otk)` that spends `k` twice, or drops it | `load: linear binder usage mismatch` for both |
-| P4 | the same key bound at ω by its caller (`let`) and passed to `mac1` twice | runs, exit 32. Linearity at the consumer's binder does not travel to a caller at ω, which is PRB-113's shape |
-| P5 | a caller builds `(otk (pl-zeros 32))` and spends it | runs, exit 16. A forged key, GAP-28 |
-| P6 | a def taking `(1 k Otk)` whose body passes `mac1 k m` into `blen` or `bcat` | `load: linear binder usage mismatch`; returning `mac1 k m` directly, or through a result record that is then cased, runs (exit 16, exit 32). The output leaves through a result record, on `RevealR`'s pattern |
-| P7 | the generator as a callback, `with-otk key nonce f`, with `f` at `(-> (1 k Otk) …)` | runs, exit 16. A callback typed `(-> Otk …)` at ω is refused, `load: type mismatch`. A callback that cases the key and returns its bytes runs, and its caller then spends them twice, exit 32 |
-| P8 | `(Otk n)` over an erased `I64`, built by a generator taking `(w n I64)` from `chacha-block`, and spent by an XOR generic in `(0 n I64)` | runs at matching lengths (exit 8, exit 32). A 16-byte key at an 8-byte consumer, or a 4-byte pad at an 8-byte one, is refused with `load: type mismatch` |
-| P9 | a consumer whose signature names `(Otk 32)`, called directly | `call target not lowered` (GAP-29). The same def, with a body that calls only the generic consumer, passed as a callback argument lowers and runs (exit 16), and so does the generic consumer applied at 32 |
-| P10 | a pad indexed by its message's binder, `(Pad m)` over `(w m Bytes)` | runs, exit 8. Spent against another message binder: `load: type mismatch` |
+| O1 | `pl-otk` bytes let-bound, two `poly1305-mac` calls under them | runs, exit 32: two tags under one key, today's defect |
+| O2 | `(otk (1 kb Bytes))`, the field at quantity 1, cased and its bytes passed to `poly1305-mac` | `load: field binder usage mismatch`; so does `(1 key Bytes)` passed to `bcat`. A linear `Bytes` cannot reach the built kernel, whose domains are ω |
+| O3 | the field at ω, a def taking `(1 k Otk)` that spends `k` twice, or drops it | `load: linear binder usage mismatch` for both |
+| O4 | the same key bound at ω by its caller (`let`) and passed to `mac1` twice | runs, exit 32. Linearity at the consumer's binder does not travel to a caller at ω, which is PRB-113's shape |
+| O5 | a caller builds `(otk (pl-zeros 32))` and spends it | runs, exit 16. A forged key, GAP-28 |
+| O6 | a def taking `(1 k Otk)` whose body passes `mac1 k m` into `blen` or `bcat` | `load: linear binder usage mismatch`; returning `mac1 k m` directly, or through a result record that is then cased, runs (exit 16, exit 32). The output leaves through a result record, on `RevealR`'s pattern |
+| O7 | the generator as a callback, `with-otk key nonce f`, with `f` at `(-> (1 k Otk) …)` | runs, exit 16. A callback typed `(-> Otk …)` at ω is refused, `load: type mismatch`. A callback that cases the key and returns its bytes runs, and its caller then spends them twice, exit 32 |
+| O8 | `(Otk n)` over an erased `I64`, built by a generator taking `(w n I64)` from `chacha-block`, and spent by an XOR generic in `(0 n I64)` | runs at matching lengths (exit 8, exit 32). A 16-byte key at an 8-byte consumer, or a 4-byte pad at an 8-byte one, is refused with `load: type mismatch` |
+| O9 | a consumer whose signature names `(Otk 32)`, called directly | `call target not lowered` (GAP-29). The same def, with a body that calls only the generic consumer, passed as a callback argument lowers and runs (exit 16), and so does the generic consumer applied at 32 |
+| O10 | a pad indexed by its message's binder, `(Pad m)` over `(w m Bytes)` | runs, exit 8. Spent against another message binder: `load: type mismatch` |
 
 ### What the probes settle
 
 1. **Linear means the wrapper, never the bytes.** The built kernel takes `Bytes`
-   at ω (P2), so the quantity sits on the binder that holds the wrapper (P3).
+   at ω (O2), so the quantity sits on the binder that holds the wrapper (O3).
    Inside the module, the consumer opens the wrapper and hands the bytes to the
    kernel.
-2. **Today's checker refuses reuse and drop at the consumer** (P3). It does not
-   refuse them at a caller holding the key at ω (P4). It does not refuse forgery
-   (P5) or a body that cases the key open and exports its bytes (P7).
-3. **The length index checks and refuses today** (P8). A consumer fixed at one
-   length does not lower when it is called directly (P9, GAP-29). P9 adds a case
+2. **Today's checker refuses reuse and drop at the consumer** (O3). It does not
+   refuse them at a caller holding the key at ω (O4). It does not refuse forgery
+   (O5) or a body that cases the key open and exports its bytes (O7).
+3. **The length index checks and refuses today** (O8). A consumer fixed at one
+   length does not lower when it is called directly (O9, GAP-29). O9 adds a case
    GAP-29 does not state: the same def lowers when it is passed as an argument.
 4. **The generator's output is a pure function of its input.** `pl-otk` is
    `chacha-block key nonce 0` (`lib/crypto/poly1305.chiral:210`). Two keys built
@@ -125,8 +125,8 @@ quantity 1, cases it and calls `poly1305-mac`.
 
 What is missing once §2 is subtracted:
 
-1. **A carrier.** The tree has no type for a one-time key. P3 shows that
-   today's checker supplies part of the refusal, and P4, P5 and P7 show that no
+1. **A carrier.** The tree has no type for a one-time key. O3 shows that
+   today's checker supplies part of the refusal, and O4, O5 and O7 show that no
    form is sound until GAP-28 and PRB-112 close. The candidate carriers differ
    on whether PRB-113 is also waited on.
 2. **The generator rule.** Each generator must consume an input that is itself
@@ -156,7 +156,7 @@ What is missing once §2 is subtracted:
    `docs/arcs/crypto-primitives-arc.md:1220`). Today nothing stops a
    password-class key from reaching a MAC.
 5. **The length in the type**, for a pad and for KC31's `o_i`, at the share's
-   length. P8 shows the form.
+   length. O8 shows the form.
 
 **Verdict:** a real delta. The carrier, the generator rule, the receiver entry,
 the source index and the length index are all unbuilt. The kernel underneath
@@ -173,7 +173,7 @@ stated after the shapes.
 - **Form:** `poly1305-mac (-> Bytes Bytes Bytes)`. The key's single use is a
   stated contract (`lib/crypto/poly1305.chiral:3-9`).
 - **Costs:** nothing.
-- **Forbids:** nothing (P1).
+- **Forbids:** nothing (O1).
 
 ### Shape B: a linear record with kept constructors
 
@@ -181,21 +181,21 @@ stated after the shapes.
   `lib/crypto/` module. `Src` is the source class, and the record carries
   E214's key term as a further parameter (E214's Q12 form). The generators and
   the consumers are the module's only defs that name `otk`. Each consumer takes
-  `(1 k (Otk s n))` and returns its output inside a result record (P6).
+  `(1 k (Otk s n))` and returns its output inside a result record (O6).
 - **Costs:** waits on three language-lane pieces, PRB-113's `linear-ty` call,
   GAP-28's export control and PRB-112's import scope. These are the same three
   that `records/author-calls.md:675` names for the sponge and `:687` option (a)
   names for the snapshot. Direct style at every call site. A strict
-  32-byte consumer also waits on GAP-29 (P9).
+  32-byte consumer also waits on GAP-29 (O9).
 - **Forbids:** once the three pieces land, a copy at any binder, a drop, a forged
   key, and a key opened outside its module. Before then it forbids only reuse
-  and drop at the consumer's own binder (P3).
+  and drop at the consumer's own binder (O3).
 
 ### Shape C: a key scoped to a callback, the record unchanged
 
 - **Form:** Shape B's record. Each generator hands the key to a callback whose
   binder is at quantity 1, `(-> (1 k (Otk s n)) R)`, and no generator returns a
-  key (P7). The key never sits in a caller's ω `let`, so the copy that P4 shows
+  key (O7). The key never sits in a caller's ω `let`, so the copy that O4 shows
   has no spelling.
 - **Costs:** waits on GAP-28 and PRB-112, but not on PRB-113, because the only
   binder that ever holds a key is the callback's. Every generator call is in
@@ -207,7 +207,7 @@ stated after the shapes.
   brand's callback is a neighbouring case, and it is `unmeasured`.
 - **Forbids:** what Shape B forbids, once GAP-28 and PRB-112 close. A caller still
   holds the key for the callback's whole body, so the census that refuses an
-  export of its bytes is what closes P7's leak, under either shape.
+  export of its bytes is what closes O7's leak, under either shape.
 
 ### Shape D: a `porttype` key behind a crossing
 
@@ -248,12 +248,12 @@ Shape D.
      `s-drawn`, uniform up to the PRF's advantage for `s-prf` (FD-102 §2 to §4),
      and the password's entropy for `s-pwd`, which `K60` prices.
 4. **The length index**, `n` in the type, set by the generator's `w n` and read
-   by the consumer (P8). The XOR also checks the message's length at run time
-   against `n`, because the message is plain `Bytes`. P10's index on the
+   by the consumer (O8). The XOR also checks the message's length at run time
+   against `n`, because the message is plain `Bytes`. O10's index on the
    message's binder is the stronger form, and it fits where the message exists
    before the pad, as a KC31 share does.
 5. **No exit.** Outside the module, no def maps a key to `Bytes`. The
-   consumer's output leaves through a result record (P6).
+   consumer's output leaves through a result record (O6).
 
 ## 5. The call
 
@@ -277,7 +277,7 @@ Shape D.
 | 3 | What each generator consumes | RESOLVED | §4 rule 1. The row: *"produced only by a named generator"* (`docs/arcs/crypto-primitives-arc.md:1220`). The input for each comes from `K30`'s token (`docs/arcs/parts/crypto-primitives-K30.md:273`), E215 law 4, and E216's unique edge. §2, settled point 4, shows that linearity without this rule leaves the bytes repeatable |
 | 4 | The verifier's key from a received nonce | RESOLVED in rule; the bound is DEFERRED(`K30`, `K47`) | §4 rule 2. FD-102 §3 prices it as `q_v`. The cap is `K30`'s Q3, and the replay window is `K47`'s (`docs/arcs/parts/crypto-primitives-K30.md:288`, `:282`) |
 | 5 | The source class in the type | RESOLVED | §4 rule 3. The row's CP-33 ⚑ asks for *"The generator the type names"*, FD-102 places the uniformity condition, and requirement 8 asks each module to state *"which guarantee its index carries"* (`docs/arcs/crypto-primitives-arc.md:162-164`, `:1220`) |
-| 6 | The length in the type | RESOLVED | §4 rule 4. The row: *"A pad carries its message's length in its type"*. P8 shows the index refusing a mismatch today. A strict 32-byte MAC site waits on GAP-29 (P9), as E212's strict sites do |
+| 6 | The length in the type | RESOLVED | §4 rule 4. The row: *"A pad carries its message's length in its type"*. O8 shows the index refusing a mismatch today. A strict 32-byte MAC site waits on GAP-29 (O9), as E212's strict sites do |
 | 7 | The key-and-context index on the key and its tag | DEFERRED(E214) | the record takes E214's key term as a parameter (Q12's form). The tag's index is `K56`'s |
 | 8 | Wiping a spent key's bytes | DEFERRED(`key-custody/KC17`) | the wipe belongs to the custody carrier (`lib/capability/secret.chiral:43-45`), and a drawn key enters through it (E215 law 4) |
 | 9 | Rewiring the built AEAD | DEFERRED(`K58`) | build ownership stays with `native-protocol/N1` (row text). `K58`'s design moves `aead-seal` and `aead-open` onto the generators, beside `K30`'s token |
@@ -310,15 +310,15 @@ this run does not open one.
 - **Ledger row:**
   `| E<NN> | otk | design | the one-time key: Otk over a source class and a length, generators each spending a token, cap or unique edge, a receiver entry under the failure cap, the MAC and pad consumers, and the no-exit census | E214, E215, E216, K30, K58 | SH |`
 - **The gate**, one phase, each check with the mutant it convicts:
-  1. **reuse:** a key spent twice fails to load (P3). Mutant: the consumer's
+  1. **reuse:** a key spent twice fails to load (O3). Mutant: the consumer's
      binder at ω.
-  2. **drop:** a key left unspent fails to load (P3). Mutant: an exported
+  2. **drop:** a key left unspent fails to load (O3). Mutant: an exported
      `otk-drop`.
   3. **caller copy:** a key bound at ω by a caller and spent twice fails to load
-     (P4 inverted). Waits on PRB-113 under B, and has no spelling under C.
+     (O4 inverted). Waits on PRB-113 under B, and has no spelling under C.
      Mutant: a generator that returns the key, under C.
   4. **length:** a 16-byte key at the 32-byte MAC, and a pad at another length
-     than its message, both fail (P8). Mutant: the consumer's length made a
+     than its message, both fail (O8). Mutant: the consumer's length made a
      fresh variable.
   5. **source:** an `s-pwd` key at the MAC fails to load. Mutant: the MAC made
      generic in `Src`.
@@ -328,7 +328,7 @@ this run does not open one.
      whether it imports the module or sits later in the blob. Waits on GAP-28
      and PRB-112. Mutant: the constructor exported.
   8. **census:** no def outside the module has a key in its domain and `Bytes`
-     in its codomain. Mutant: P7's leaking callback written in a fixture.
+     in its codomain. Mutant: O7's leaking callback written in a fixture.
   9. **vectors:** the key generation vector at RFC 8439 §2.6.2
      (RFC8439:1034) and the §2.5.2 tag (G3, `tools/test/crypto.sh:43`) both
      reproduce through the carrier, byte for byte. Mutant: counter 1 in place
@@ -338,7 +338,7 @@ this run does not open one.
   E214 for the key term; GAP-31 and `key-custody/KC17` for `otk-draw`; E208 for
   the gate's floor (`records/author-calls.md:546`).
 - **Size:** M, `unmeasured`. One `lib/crypto/` module of about 80 to 110 lines:
-  the record, `Src`, five generators, the receiver entry and two consumers. P8's
+  the record, `Src`, five generators, the receiver entry and two consumers. O8's
   head was 6 lines for one generator and one consumer. About 10 lines change in
   `lib/crypto/poly1305.chiral` where `K58` rewires it. The gate is a native judge
   of about 150 lines with nine fixtures of about 20 lines each, sized by E214's
@@ -346,7 +346,7 @@ this run does not open one.
 - **Rows this run would add, and did not:**
   - a GAP-29 note: a def whose own domain names a concrete index, with a body
     that calls only generic defs, lowers when passed as a callback argument and
-    fails when called directly (P9);
+    fails when called directly (O9);
   - a bank for single-use key material, or a section in [[banks/capability]];
   - Q1's row in [[records/author-calls]];
   - a research row pinning the affine key types in ring and x25519-dalek.
