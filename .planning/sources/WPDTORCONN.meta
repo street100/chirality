@@ -1,0 +1,7 @@
+id: WPDTORCONN
+url: https://gitlab.torproject.org/api/v4/projects/tpo%2Fcore%2Ftorspec/repository/files/spec%2Fpadding-spec%2Fconnection-level-padding.md/raw?ref=main
+origin: raw
+pinned: 2026-10-04
+sha256: 046992cae4314b3f221c6b8226f3aab7a42d37f90c6d33b1e36e95d54b88651d
+lines: 289
+bytes: 13616
