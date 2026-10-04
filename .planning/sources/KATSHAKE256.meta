@@ -1,0 +1,7 @@
+id: KATSHAKE256
+url: https://raw.githubusercontent.com/XKCP/XKCP/4affab454735d54e78156880b3b44e38dcbf765c/tests/TestVectors/ShortMsgKAT_SHAKE256.txt
+origin: raw
+pinned: 2026-10-04
+sha256: 965170bc74bd0c243adfad5014341471e5cc35269e4e5634eaeff526d3140c12
+lines: 8193
+bytes: 2685438

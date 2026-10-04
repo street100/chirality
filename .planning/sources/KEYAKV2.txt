@@ -1,0 +1,1712 @@
+          CAESAR submission: K                                 v2
+
+
+
+                         Designed and submi ed by:
+
+                                Guido B     1
+
+                                Joan D    1,2
+
+                                Michaël P     1
+
+                               Gilles V A       1
+
+                               Ronny V K      1
+
+
+
+
+                          http://keyak.noekeon.org/
+                          keyak (at) noekeon (dot) org
+
+
+
+
+Version of K     :2                                           1 STMicroelectronics
+Version of the document: 2.2                        2 Radboud University Nĳmegen
+September 15, 2016
+Contents
+1 Deﬁnition of the Motorist authenticated encryption mode                                      3
+  1.1 Motivation for the introduction of the Motorist mode . . . . . . . . . . . .             5
+  1.2 The layered structure . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .      7
+  1.3 Conventions . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .      7
+  1.4 The Piston . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .     8
+  1.5 The Engine . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .    11
+  1.6 The Motorist . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .    12
+  1.7 Illustrations . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .   16
+
+2 Deﬁnition of K                                                                              20
+  2.1 The K       -p permutations . . . . . . . . . . . . . . . . . . . . . . . . . . .       20
+  2.2 The key pack . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .    21
+  2.3 Generic deﬁnition of K         . . . . . . . . . . . . . . . . . . . . . . . . . . .    21
+  2.4 Named instances of K         . . . . . . . . . . . . . . . . . . . . . . . . . . . .    21
+  2.5 Security goals . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .    22
+  2.6 Implementations . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .       23
+
+3 Security rationale                                                                          24
+  3.1 The full-state keyed duplex construction . . . . . . . . . . . . . . . . . . . .        24
+  3.2 Generic security of FSKD . . . . . . . . . . . . . . . . . . . . . . . . . . . . .      25
+  3.3 Decodability of Motorist . . . . . . . . . . . . . . . . . . . . . . . . . . . . .      27
+  3.4 Security of Motorist . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .    27
+  3.5 Security of K       . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .   28
+  3.6 K       variants with 256-bit security strength . . . . . . . . . . . . . . . . .       29
+
+4 Using K      in the context of CAESAR                                                       29
+  4.1 Speciﬁcation and security goals . . . . . . . . . . . . . . . . . . . . . . . . .       29
+  4.2 Security analysis and design rationale . . . . . . . . . . . . . . . . . . . . .        30
+  4.3 Features . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .    30
+  4.4 Intellectual property . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .     30
+  4.5 Consent . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .   30
+  4.6 CAESAR use cases . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .        31
+
+A Change log                                                                                  33
+  A.1 From 1.0 to 1.1 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .   33
+  A.2 From 1.1 to 1.2 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .   34
+  A.3 From 1.2 to 2.0 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .   34
+  A.4 From 2.0 to 2.1 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .   34
+  A.5 From 2.1 to 2.2 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .   34
+
+
+
+
+                                               2
+    This document speciﬁes K          v2, a parameterized permutation-based authenticated
+encryption scheme with support for associated data and sessions. Its underlying permu-
+tation is K       -p and it is based on the Motorist mode for authenticated encryption. For
+K       v2, we formulate a generic deﬁnition and have 5 named instances. In the remainder
+of this document we denote K           v2 simply as K     . The named K        instances are
+aimed at a wide spectrum of platforms, both dedicated hardware and so ware ranging
+from 32-bit embedded processors to modern PC processors with SIMD units and multiple
+cores.
+    The remainder of this document is structured as follows. In Section 1 we specify Mo-
+torist and provide a motivation for introducing it. In Section 2 we specify K       , its com-
+ponents, named instances and security claim. In Section 3 we treat the provable generic
+security of Motorist, its implications for K       and discuss the state-of-the-art of crypt-
+analysis of K       . We explain how K         addresses the CAESAR call for proposals in
+Section 4. Finally, Appendix A contains a change log.
+
+
+1 Deﬁnition of the Motorist authenticated encryption mode
+The mode Motorist supports the authenticated encryption of sequences of messages in
+sessions. During a session, it processes messages and cryptograms. A message consists
+of a plaintext and possible associated data (called metadata in the remainder of this doc-
+ument). For each message, it wraps it by enciphering the plaintext into a ciphertext and
+computing a tag over the full sequence of messages. A cryptogram consists of a cipher-
+text, possible metadata and a tag. For each cryptogram, it unwraps it by deciphering the
+ciphertext into a plaintext, verifying the tag, and returning the plaintext if the tag is valid.
+A message can also consist of metadata alone and the corresponding cryptogram does
+not have any ciphertext. Within a session, the tag of a cryptogram authenticates the full
+sequence of messages sent/received since the start of the session. The start of a session
+requires a secret key and possibly a nonce, if the secret key is not unique for this session.
+    The mode Motorist is sponge-based and supports one or more duplex instances op-
+erating in parallel. It makes duplexing calls with input containing key, nonce, plaintext
+and metadata bits and uses its output as tag or as key stream bits.
+    The duplex instances in Motorist diﬀer from the original duplex construction [3] in
+that they accept input blocks as large as the width of the permutation (a er padding),
+instead of only the outer part. This variant, initialized with a secret key and denoted full-
+state keyed duplex (FSKD), was introduced by Mennink, Reyhanitabar and Vizár [14]. They
+proved a strong result on the generic security of the FSKD. More precisely they give an
+upper bound on the advantage of distinguishing a FSKD calling a random permutation
+from a random oracle, that is quite close to that of the original keyed duplex construc-
+tion [1]. This means that increasing the input block length from the rate (r bits) to the
+width of the permutation (b bits) has no noticeable impact on the generic security, while
+allowing the injection of more bits per call to the underlying permutation, thus improving
+performance.
+    The mode Motorist supports a parameterized degree of parallelism. This allows ex-
+ploiting resources such as single-instruction multiple-data (SIMD) instructions in modern
+CPUs or pipelining in dedicated hardware. The Motorist distributes the message (plain-
+text and metadata) over the diﬀerent duplex instances, where each input bit is absorbed
+in a single duplex instance. To produce a tag that depends on the full message and not
+only on the message bits that have been injected in a single duplex instance, Motorist
+performs some dedicated processing at the end of each message called a knot. It extracts
+
+                                               3
+ 0       SUV
+     1
+
+
+            T(0)
+
+
+
+
+ 0       SUV                   P(1)        A(1)
+     1
+
+
+            T(0)               C(1)          T(1)
+
+
+
+
+ 0       SUV                   P(1)        A(1)                    P(2)
+     1
+
+
+            T(0)               C(1)          T(1)                  C(2)             T(2)
+
+
+
+
+ 0       SUV                   P(1)        A(1)                    P(2)                      A(3)
+     1
+
+
+            T(0)               C(1)          T(1)                  C(2)             T(2)          T(3)
+
+
+Figure 1 – A session in Motorist. First, the session is started with a given secret and unique
+value (SUV). Optionally, a tag T (0) on SUV can be produced or veriﬁed. Then, Motorist
+processes both the plaintext P(1) and metadata A(1) in parallel. The plaintext P(1) is encrypted
+into ciphertext C (1) and T (1) authenticates (SUV, P(1) , A(1) ). A er processing the second
+message, T (2) authenticates (SUV, P(1) , A(1) , P(2) , A(2) ), and a er the third message, T (3)
+authenticates the full session (SUV, P(1) , A(1) , P(2) , A(2) , P(3) , A(3) ), where P(3) is the empty
+string.
+
+
+
+                                                    4
+chaining values from each duplex instance, concatenates them, and injects them into all
+duplex instances. This makes the state of all duplex instances depend on the full sequence
+of messages. Then it extracts a tag from a single duplex object.
+   To start a session, Motorist takes as input a string that must be secret and (globally)
+unique. We call this string the secret and unique value (SUV). If the SUV consists of a key
+and a nonce, we recommend the key comes ﬁrst. Motorist injects the SUV into each du-
+plex instance, appending a diversiﬁcation string at the end to make their states diﬀerent.
+Figure 1 illustrates a session in Motorist.
+   A single Motorist session can be used to secure two-way communication between two
+parties. In that case, one must clearly indicate for each message who is its sender. This
+can be done by including its identiﬁer in the metadata of the message. Alternatively, one
+can rely on a strict convention, such as messages alternating in the two directions. In the
+case of a session that is dedicated to unwrapping only, the Motorist session being started
+does not have to impose the nonce requirement to the SUV.
+
+1.1 Motivation for the introduction of the Motorist mode
+From a bird’s eye perspective, Motorist oﬀers the same functionality as the modes un-
+derlying K       v1 and still builds on the security of the sponge construction, although
+rather a variant. Still, in the transition from K    v1 to K       v2, the modes have been
+signiﬁcantly refactored. In this section we explain the reasons behind the change and its
+beneﬁts.
+    The main reasons to migrate to a new permutation-based authenticated encryption
+mode taking the place of D          W      and K   L      are the following:
+
+Reducing computational cost for short messages Per message that contains plaintext,
+    D      W      makes at least two calls to the permutation f : one call for absorb-
+    ing the (possibly empty) metadata and producing the key stream, and one call for
+    absorbing the plaintext and producing the tag. By supporting output blocks to be
+    used partially as tag and partially as key stream and supporting the combination of
+    metadata and plaintext in a single input block, this can be reduced to one call to f .
+
+Reducing computational cost for long messages A er the publication of [14] we real-
+    ized that increasing the length of input blocks from r to b bits (a er padding) has
+    no impact on the generic security bounds that can be proven for the keyed sponge
+    and duplex construction. This allows absorbing up to c = b − r additional bits per
+    call to f .
+
+   Once the decision was taken to have a new mode, we decided that the following fea-
+tures of D    W      and K     L     should be preserved:
+
+In-place encryption and decryption In D          W    , state bits before absorbing a block
+     of plaintext correspond to key stream bits, and they become ciphertext bits a er-
+     wards. So the encryption/decryption operation coincides with the absorbing oper-
+     ation. This means that no buﬀer is necessary and plaintext or ciphertext bits can
+     be processed as they arrive. To preserve this feature, this implies that the plaintext
+     fragment is limited to the outer part of the input blocks.
+
+Sessions During a session, a tag of a cryptogram authenticates the full sequence of mes-
+     sages since the start of the session and only a single nonce (if any) is required per
+     session.
+
+                                            5
+Authentication-only The mode supports the (eﬃcient) generation of tags over messages
+    consisting of metadata only.
+
+Stream-compatible For its operation the mode does not require prior knowledge of the
+     length of plaintext, ciphertext or metadata.
+
+Word-alignment The mode can be instantiated such that it processes data in 64-bit or
+    32-bit units, without the need for additional bit- or byte-shuﬄing.
+
+Universal The mode can be applied to any ﬁxed-length permutation with suﬃcient
+    width.
+
+   Additionally, we took into account the following requirements, which were not satis-
+ﬁed by D      W      and K     L    :
+
+Uniformity The speciﬁcation of the mode should cover at the same time serial and par-
+     allel instances.
+
+Synchronicity The parallel instances should run synchronously, with the calls to f ap-
+    pearing systematically at the same time on all instances, and with input blocks con-
+    taining the same types of fragments.
+
+   As a result of the new design, two new features appeared:
+
+Tag on session setup The setup of a session can return a tag, or can be subject to a tag.
+     So when two communicating entities both start a Motorist session, one of them can
+     send the tag (and if required the nonce) to the other one that can then set up the same
+     session on the condition that the tag it receives is valid (for the common nonce). The
+     beneﬁt is that no unwrapping process can start unless a legitimate session is started.
+
+Integrated forge ing The mechanism that Motorist uses for making the tag depend on
+     the state of all duplex instances has as side eﬀect that knowledge of the full state does
+     not allow the reconstruction of the state prior to the wrapping (unwrapping) of the
+     current message (cryptogram). We call this feature forge ing. It is also supported
+     in the setup of a session and hence a key that is loaded during session setup cannot
+     be recovered from the state. For serial instances, this feature can be switched oﬀ for
+     increasing performance.
+
+   A er the design, two important changes became apparent:
+
+Metadata absorbing during and a er plaintext While in D           W      the metadata of
+    a message is in the input blocks strictly before those with the plaintext, in Motorist
+    metadata is input together with the plaintext and possibly in input blocks a er it.
+
+Length-coding instead of trailing frame bits and multi-rate padding For domain sepa-
+     ration and decodability, Motorist makes use of length coding with a number of in-
+     tegers present in each input block delimiting messages and indicating where in the
+     input blocks the plaintext and metadata fragments are. We call these the fragment oﬀ-
+     sets. In D     W      it was important to reduce the overhead of frame and padding
+     bits to a minimum as they reduce the usable rate. In Motorist this is less critical as
+     these integers are in the inner part of the input blocks.
+
+                                              6
+1.2 The layered structure
+We specify Motorist in three layers, each handling a diﬀerent aspect. The input and output
+strings processed in these layers are described in terms of byte streams, i.e., a string of bytes
+that can be read from and/or wri en to sequentially. Using streams instead of traditional
+strings brings the speciﬁcation closer to the implementation, where, e.g., the input data
+is processed as it arrives and its length is not necessarily known in advance. We call a
+sequence of consecutive bytes from a stream a fragment.
+    The layers are, from bo om to top:
+
+Piston This layer keeps a b-bit state and applies the permutation f to it. It performs the
+     basic functions such as injecting data, possible simultaneous encryption or decryp-
+     tion, extracting tags and se ing the fragment oﬀsets. It has a squeezing rate, the
+     classical sponge rate, and an absorbing rate, the state width minus the last part con-
+     taining the fragment oﬀsets. When being called to inject, it receives a reference to a
+     byte stream and it puts a fragment that is as long as the input block can hold or that
+     exhausts the input byte stream, and sets the corresponding fragment oﬀsets to the
+     correct value. When being called to encrypt or decrypt, it puts a plaintext fragment
+     that covers the remaining outer part of the input block or that exhausts the input
+     byte stream, and sets the corresponding fragment oﬀset.
+
+Engine This layer controls Π ≥ 1 Piston objects that operate in parallel. It serves as a dis-
+     patcher keeping its Piston objects busy, imposing that they are all treating the same
+     kind of request. It can also inject the same stream into all Piston objects collectively.
+     The Engine also ensures that the SUV and message sequence can be reconstructed
+     from the sponge input to each Piston object and that each output bit of its Piston
+     objects is used at most once.
+
+Motorist This layer implements the user interface. It supports the starting of a session
+    and subsequent wrapping of messages and unwrapping of cryptograms by driving
+    the Engine.
+
+
+1.3 Conventions
+Before we describe the three layers in details, we deﬁne the conventions we use.
+    A bit is an element of Z2 . A n-bit string is a sequence of bits represented as an element
+of Z2n . By convention the ﬁrst bit in the sequence is wri en on the le side, i.e., the ﬁrst
+element in the string (b0 , b1 , . . . , bn−1 ) is b0 . The set of bit strings of all lengths is denoted
+Z2∗ and is deﬁned as
+                                               Z2∗ = ∪i∞=0 Z2i .
+    The length in bits of a string s is denoted |s|. The concatenation of two strings a and
+b is denoted a||b. In some cases, where it is clear from the context, the concatenation is
+simply denoted ab.
+    A byte is a string of 8 bits, i.e., an element of Z82 . The byte (b0 , b1 , . . . , b7 ) can
+also be represented by the integer value ∑i 2i bi wri en in hexadecimal. E.g., the byte
+(0, 1, 1, 0, 0, 1, 0, 1) can be equivalently wri en as 0xA6. When the length of a bit string
+is a multiple of 8, it can also be represented as a sequence of bytes, and vice-versa.
+E.g., the bit string (0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1) can also be wri en as the sequence
+(0, 1, 1, 0, 0, 1, 0, 1) (0, 0, 1, 1, 1, 1, 1, 1) or 0xA6 0xFC.
+    The function enc8 ( x ) encodes the integer x, with 0 ≤ x ≤ 255, as a byte with value x.
+
+                                                   7
+   In our speciﬁcation we make use of byte streams. In actual implementations, they can
+take the form of pointers to some buﬀer, bytes arriving from, or sent to, some commu-
+nication channel, and so on. What is important is that a realization supports the set of
+functions deﬁned here. We indicate byte streams by capital le ers such as X and denote
+operations using the convention X.D S              (), popular in object oriented program-
+ming. Concretely, a byte stream is a string of bytes that supports the following functions,
+similarly to a queue:
+   • z ← X.P      B    () removes the ﬁrst byte of stream X and assigns it to z;
+   • X.P     B    (z) appends byte z to the end of the stream X;
+   • X.H M          returns a Boolean value that indicates whether stream is empty (F        )
+     or not (T     );
+
+   • ( X = Y ) returns a Boolean value that is T        iﬀ streams X and Y have the same
+     content;
+
+   • X.C       (): removes all bytes from stream X.
+At some places we speak of input byte streams and output byte streams. An input byte
+stream does not have to support P       B (z) and an output byte stream does not have
+to support P     B ().
+    In the speciﬁcation of Motorist we deﬁne a number of types (classes) of objects, each
+having a speciﬁc set of a ributes and supporting a speciﬁc set of functions. When instan-
+tiating an object, the value of a number of parameters are determined and the a ributes
+are initialized. Once an object is instantiated, it can be used by calling its functions. In
+between calls, the a ributes of the object keep their values. We denote objects by a name,
+such as Piston and their functions (a ributes) by the name followed by a dot and the
+name of the function (a ribute), possibly with some arguments, such as Piston.I         ( X ).
+When a byte stream ﬁgures as the parameter in a function call, it should be seen as a ref-
+erence to the byte stream being passed. The object supporting the called function can use
+this reference to perform operations on the byte stream.
+
+1.4 The Piston
+Piston is speciﬁed in Algorithm 1. It uses a permutation f operating on b-bit state denoted
+as s. During instantiation, the Piston state is initialized to all-zero. In the algorithm, we
+use s[i ] to denote byte i of the state s, where indexing starts from 0. The other parameters
+of Piston are the squeezing byte rate Rs and the absorbing byte rate R a with Rs ≤ R a .
+    At Piston-level there is no distinction between metadata, SUV and chaining values and
+we will use the term metadata to cover all three. When properly used (i.e., through an
+Engine), the Piston builds a full-width input block from plaintext, metadata and encoding
+of fragments oﬀsets, forma ed as follows:
+   • possibly a number of zero bytes, starting at index 0;
+
+   • possibly a plaintext fragment, starting a er the zero bytes, and ﬁnishing at most at
+     index Rs ;
+
+   • possibly a metadata fragment, starting at index 0 (if no plaintext fragment) or at
+     index Rs (otherwise), and ﬁnishing at most at index R a ;
+
+   • the fragment oﬀsets.
+
+                                              8
+Algorithm 1 Deﬁnition of P          [ f , Rs , R a ]
+Require: Rs is the squeezing rate in bytes
+Require: R a is the absorbing rate in bytes, with Rs ≤ R a ≤ b−832 < 248
+Convention: I, X input and O, T output byte streams
+
+Instantiation: Piston ← P        [ f , Rs , R a ]
+  State: s ← 0b
+  Oﬀsets: (EOM, Crypt End, Inject Start, Inject End) ← ( R a , R a + 1, R a + 2, R a + 3)
+  Crypt and Inject oﬀsets: (ωC , ω I ) ← (0, 0)
+
+Interface: Piston.C          ( I, O,       F   )
+  while ( I.H M            =T        ) AND (ωC < Rs ) do
+    x ← I.P       B ()
+    O.P        B ( s [ ωC ] ⊕ x )
+    if           F      =T         then
+       s [ ωC ] ← x
+    else
+       s [ ωC ] ← s [ ωC ] ⊕ x
+    ωC ← ωC + 1
+  s[Crypt End] ← s[Crypt End] ⊕ enc8 (ωC )
+  (ωC , ω I ) ← (0, Rs )
+
+Interface: Piston.I         (X)
+  s[Inject Start] ← s[Inject Start] ⊕ enc8 (ω I )
+  while ( X.H M           =T     ) AND (ω I < R a ) do
+     s[ω I ] ← s[ω I ] ⊕ X.P    B ()
+     ωI ← ωI + 1
+  s[Inject End] ← s[Inject End] ⊕ enc8 (ω I )
+  (ωC , ω I ) ← (0, 0)
+
+Interface: Piston.S       ()
+  s ← f (s)
+
+Interface: Piston.G T ( T, ℓ) with ℓ ≤ Rs
+  if ℓ = 0 then
+     s[EOM] ← s[EOM] ⊕ enc8 (255)
+  else
+     s[EOM] ← s[EOM] ⊕ enc8 (ℓ)
+  Piston.S     ()
+  for i ← 0 to ℓ − 1 do T.P B (s[i ])
+  ωC ← ℓ
+
+
+
+
+                                                       9
+Piston remembers in the oﬀset a ribute ωC how many output bytes were used as tag or
+chaining value to avoid reusing the same bits as key stream during plaintext encryption
+or decryption. It also remembers whether the current block contains a plaintext fragment
+and stores in oﬀset a ribute ω I the position where metadata bits must be absorbed.
+    A er the application of f , the bytes of the outer part of the state are used as follows:
+
+   • possibly a number of bytes used as tag, starting at index 0;
+
+   • possibly a number of bytes used as key stream, starting a er the possible tag.
+
+   There are four fragment oﬀsets:
+
+EOM This fragment oﬀset has a double function. First, it codes the number of bytes in
+   the next output block that are used as tag, and that will consequently not be used as
+   key stream. Second, it delimits messages by having a non-zero value if it is part of
+   an input block that is the last of a message or of a string that is injected collectively.
+   In case no tag is requested at the end of message or string that is injected collectively,
+   EOM takes the value 255. The values 248 and above have a special meaning and are
+   reserved for future use.
+
+Crypt End This codes the end of the plaintext fragment in the current input block. (The
+     start of the plaintext fragment is coded by EOM in the previous input block, where
+     the value 255 means that the plaintext fragment starts at index 0.)
+
+Inject Start This codes the start of the metadata fragment in the current input block.
+      If there is also a plaintext fragment in the current input block, then the metadata
+      fragment starts at Inject Start = Rs . Otherwise, the metadata fragment starts at
+      Inject Start = 0.
+
+Inject End This codes the end of the metadata fragment in the current input block.
+
+In the algorithm, the a ributes EOM, Crypt End, Inject Start and Inject End are the in-
+dexes where the fragment oﬀsets are coded.
+     The function Piston.C         ( I, O,        F   ) supports the combined encryption of
+plaintext (or decryption of ciphertext) and absorbing of the corresponding plaintext into
+the outer part of the state. The Boolean               F     indicates whether it is encryption
+(F      ) or decryption (T     ). Here I denotes the input byte stream containing the plain-
+text to be encrypted or ciphertext to be decrypted and O the output byte stream where
+the result will be wri en to. The plaintext absorbtion starts at index given by Piston oﬀset
+ωC and will end at index Rs or earlier if the input stream is exhausted. It codes the end
+of the plaintext fragment in the oﬀset Crypt End, resets the plaintext absorbtion index ωC
+and sets oﬀset ω I to indicate the presence of a plaintext fragment.
+     The function Piston.I        ( X ) injects metadata taken from the input stream X. Piston
+starts injecting from index ω I . The metadata fragment will end at index R a or earlier if
+the input stream is exhausted. It codes the start of the metadata fragment in the oﬀset
+Inject Start and its end in Inject End, and ﬁnally resets both oﬀsets (ωC , ω I ).
+     The function Piston.S        () simply applies the underlying permutation f to the state.
+It is called by the parent Engine when there are still plaintext or metadata bytes waiting
+to be absorbed in the current session.
+     Finally, the function Piston.G T ( T, ℓ) also applies the underlying permutation f to
+the state, but in addition writes the ﬁrst ℓ bytes of the state to output byte stream T, to be
+used as a tag or chaining value. Before it does that, it codes in the data element EOM the
+
+                                              10
+number ℓ of bytes of the state a er the application of f that are reserved as tag, or 255 if
+no tag was requested. In both case, this non-zero value indicates that the last input block
+of a message was absorbed.
+    The description of Piston assumes that the plaintext and metadata input streams do
+not reﬁll between inject and crypt calls. More exactly, if the function X.H M            re-
+turns F      for an input stream X, it must keep doing so for that stream until next call
+to Piston.G T (). This also means that if an input block contains a plaintext fragment,
+this must be announced before injecting metadata.
+    As long as this constraint is respected, one could implement Piston diﬀerently such
+that it allows more freedom in the order that the plaintext and metadata are absorbed.
+These may be oﬀered in short chunks and even in an alternating fashion.
+
+
+1.5 The Engine
+Engine is speciﬁed in Algorithm 2. It controls and relies on an array of Π Piston objects
+that operate in parallel. Engine does not maintain any state in itself. It relies on each
+Piston for maintaining the bit state and oﬀsets, and on Motorist for the consistency of
+operation sequence.
+
+Algorithm 2 Deﬁnition of E        [Pistons]
+Require: Pistons is an array of Π pistons, with 1 ≤ Π ≤ 255
+Convention: I, A, X input and O, T output byte streams
+
+Instantiation: Engine ← E         [Pistons]
+
+Interface: Engine.W      ( I, O, A,      F      )
+  if ( I.H M       =T     ) then
+     for i ← 0 to Π − 1 do Pistons[i ].C   ( I, O,       F     )
+  for i ← 0 to Π − 1 do Pistons[i ].I    ( A)
+  if ( I.H M       =T     ) OR ( A.H M        =T      ) then
+     for i ← 0 to Π − 1 do Pistons[i ].S   ()
+
+Interface: Engine.G T ( T, ℓ) with ℓ ∈ NΠ
+  for i ← 0 to Π − 1 do Pistons[i ].G T ( T, ℓ[i ])
+
+Interface: Engine.I       C             ( X,          F )
+  Let Y be an array of Π local byte streams, initially empty
+  while X.H M          =T        do
+     x ← X.P      B ()
+     for i ← 0 to Π − 1 do Y [i ].P    B (x)
+  if           F     =T      then
+     for i ← 0 to Π − 1 do Y [i ].P    B (enc8 (Π))
+     for i ← 0 to Π − 1 do Y [i ].P    B (enc8 (i ))
+  while Y [0].H M         =T        do
+     for i ← 0 to Π − 1 do Pistons[i ].I     (Y [i ])
+     if Y [0].H M      =T        then
+        for i ← 0 to Π − 1 do Pistons[i ].S   ()
+
+   Engine has three interfaces. In each of them the processing terminates by the applica-
+
+                                              11
+tion of f on the Π states, either via call Piston.S        () or to Piston.G T (). An actual
+implementation can either perform these calls sequentially or in parallel. This is also pos-
+sible for the calls to Piston.C      () and Piston.I       () interfaces.
+    If the input stream I is not exhausted, the function Engine.W         ( I, O, A,       F     )
+starts by dispatching the input to the Π Piston objects and collecting the corresponding
+Π output in O. Each Piston object takes a fragment from I, so all objects process in total
+up to ΠRs bytes. The              F     is as for Piston.C      (). Next, Engine dispatches the
+metadata A to the Piston objects. Each Piston object takes a fragment from A, so all objects
+process in total up to Π( R a − Rs ) bytes (if Piston.C      () was called before) or ΠR a bytes
+(otherwise). Note that Piston.I           () is called even if A is exhausted such that to set
+appropriately the oﬀsets in the Π Piston states. Finally, Engine calls Piston.S             () for
+each Piston, unless both the input and the metadata streams are exhausted. In that case
+it delays the application of f until the call to Engine.G T ().
+    The function Engine.G T ( T, ℓ) calls Piston.S               () on all Π Piston objects and
+collects the corresponding tags into the output stream T. The last parameter, ℓ, is in fact
+a vector, allowing one to take a diﬀerent number of bits in each Piston.
+    The function Engine.I          C            ( X,          F     ) aims at injecting the same
+metadata X to all Π Piston objects. It is used to inject the SUV and the chaining values.
+When              F     =T      , as set when injecting the SUV, it appends to X two bytes:
+
+   1. one byte encoding the degree of parallelism Π, for domain separation between in-
+      stances with a diﬀerent number of Piston objects, and
+
+   2. one byte encoding the index of the Piston object, for domain separation between
+      Piston objects and in particular to avoid identical key streams.
+
+1.6 The Motorist
+Motorist is speciﬁed in Algorithm 3. It uses an Engine object, calling a parameterized
+number Π of Piston objects. A Motorist object is also parameterized by the alignment unit
+W in bits, typically 32 or 64. This ensures that the fragment start oﬀsets and the length of
+tags, chaining values and fragments (except when a stream is exhausted) are a multiple
+of W, allowing data to be manipulated in multi-byte chunks. The remaining parameters
+determine the security level: the capacity c and the tag length τ. From these, the Motorist
+object derives the following quantities:
+   • the squeezing byte rate Rs , the largest multiple of W such that at least max(c, 32)
+     bits (for the inner part and for the fragment oﬀsets) of the state are never used as
+     output;
+
+   • the absorbing byte rate R a , the largest multiple of W that reserves at least 32 bits at
+     the end of the state for absorbing the fragment oﬀsets;
+
+   • the chaining value length c′ , the smallest multiple of W greater than or equal to the
+     capacity c.
+    Motorist maintains its own state machine via the a ribute             . The possible phases
+are:
+ready The Motorist object is initialized and no input has been given yet.
+
+riding The Motorist object processed the SUV and is able to (un)wrap. The object stays
+      in this phase until an error occurs.
+
+                                               12
+failed The Motorist object received an incorrect tag.
+
+      In order for a tag to depend on the state of the Π > 1 Piston objects, or when Π = 1
+and forge ing is requested, the Motorist object performs an operation that we call a knot.
+This is the purpose of the Motorist.M          K    () function. This function ﬁrst retrieves
+a c -bit chaining values from each Piston object, concatenates these to make a Π × c′ -bit
+    ′
+
+string and collectively injects it into all Piston objects. For Π > 1, this makes the state of
+all Piston objects depend on each other. A fortiori this is also the case for Pistons[0], from
+which the tag of a message is extracted.
+      For the chaining values we have a length of at least c bits so that the probability of
+collisions in the chaining values is not larger than that of collisions in the inner part of
+the state (see Section 3.2). In addition, the chaining value of Pistons[0] is injected exactly
+where it was extracted, resulting into se ing c′ bits of the outer part to zero. This chaining
+value is also injected in the remaining Π − 1 states. To compute backwards in any of the
+Piston objects, an adversary would then have to guess c′ ≥ c bits, hence protecting the Π
+state(s) before the knot, if some leakage occurs a er the knot. The knot is illustrated in
+Figure 2.
+
+
+
+
+                                                         T
+
+
+  Figure 2 – A knot. In this case, Π = 4. Each line represents the state of a piston, from
+  Pistons[0] at the bo om to Pistons[3] at the top. Chaining values taken from all the pistons
+  are injected collectively into the four pistons. The arrows show how the chaining values are
+  injected in Pistons[0], and the same values are injected symmetrically in the other pistons,
+  but to avoid overloading the ﬁgure we did not draw the corresponding arrows. The c′ ﬁrst bits
+  of Pistons[0]’s state are injected back, thereby se ing them to zero, as symbolized by the red
+  cross. If a tag is taken, it is taken from Pistons[0], whose state now depends on all pistons.
+
+    The function Motorist.S      E      (SUV,      F    , T,      F    ,        F   ) be-
+gins a session with the given SUV read from the SUV byte stream. It collectively in-
+jects it, with         F       = T     for domain separation as explained above. The
+parameter         F     tells whether a knot is necessary. The starting of a session sup-
+ports the generation or veriﬁcation of a tag by se ing the parameter     F     to T   . If
+
+                                               13
+        F     =F     , it returns a tag in the byte stream T and otherwise it veriﬁes the
+tag read from T. Unless the tag veriﬁcation fails, it switches the phase to riding.
+    The function Motorist.W     ( I, O, A, T,        F    ,       F   ) wraps a message or
+unwraps a cryptogram.
+
+   • To wrap, the function must be called with          F   =F        , I (resp. A) an input
+     byte stream containing the plaintext (resp. the metadata), O (resp. T) an output byte
+     stream ready to get the ciphertext (resp. the tag) and        F      .
+
+   • To unwrap, the function must be called with          F    =T       , I (resp. A, T) an
+     input byte stream containing the ciphertext (resp. the metadata, the tag) and O an
+     output byte stream ready to get the plaintext and       F     . The function returns
+     T     if the tag is correct and F  otherwise. In addition, it clears the byte stream
+     O if the tag is incorrect.
+
+The function starts by calling repeatedly Engine.W           () until both the input and the
+metadata streams are exhausted. Then, if               F     = T      or Π > 1, the function
+calls Motorist.M     K     (). Finally, it generates or veriﬁes the tag.
+    Once a session is started with Motorist.S        E      (), the Motorist object can receive
+as many calls to Motorist.W       () as desired. The nonce requirement (i.e., that the SUV
+is unique) plays at the level of the session. Within a session, messages have no explicit
+message number or nonce. However, the communicating parties must process them in the
+same order for the tags to verify. An alternative way to see this concept of session is that it
+supports intermediate tags. This allows the two parties to communicate in both directions
+in a single session by se ing appropriately              F    in the calls to Motorist.W     ().
+Note that, as the state of the Piston objects depends on whether a tag is requested or
+not (when calling Motorist.S       E         ()) and whether a knot is performed or not, the
+communicating parties must use synchronized values for the               F     and        F
+parameters.
+
+
+
+
+                                              14
+Algorithm 3 Deﬁnition of M                     [ f , Π, W, c, τ ].
+Require: Π is the number of pistons, with 1 ≤ Π ≤ 255
+Require: W is the alignment unit in bits, with W a strictly positive multiple of 8
+                                                  ⌈ c ⌉ ⌊ b−max(c,32) ⌋
+Require: c is the required capacity in bits, with W ≤         W
+                                                                 ⌈ ⌉
+Require: τ is the tag length in bits, a multiple of W and τ ≤ W Wc
+
+Instantiation: Motorist ← M         ⌊      [ f , Π, W,
+                                                    ⌋ c, τ ]
+                                        b−max(c,32)
+  Squeezing byte rate: Rs ← W
+                            8              W
+                                    ⌊        ⌋
+                               b−32
+  Absorbing byte rate: R a ← W
+                             8   W
+                               ⌈   ⌉
+  Chaining value length: c′ ← W Wc
+  Engine: Engine ← E           [P         [ f , Rs , R a ]Π ]
+  Phase:      ← ready
+
+Interface:     ← Motorist.S      E       (SUV,                  F       , T,         F       ,       F   )
+  if       ̸= ready then return error
+  Engine.I       C           (SUV, T    )
+  if        F     =T      then Motorist.M     K                 ()
+         ← riding
+  return Motorist.H         T (     F    , T,                   F        )
+
+Interface:       ← Motorist.W        ( I, O, A, T,        F    ,                 F       )
+  if        ̸= riding then return error
+  repeat
+     Engine.W       ( I, O, A,         F       )
+  until ( I.H M          =F     ) AND ( A.H M           =F       )
+  if (Π > 1) OR (            F    =T         ) then Motorist.M     K             ()
+      = Motorist.H            T (T        , T,       F    )
+  if    =F         then O.C       ()
+  return
+
+Internal interface: Motorist.M        K     ()
+  Let T ′ be a local byte stream, initially empty
+  Engine.G T ( T ′ , [c′ /8]Π )
+  Engine.I        C           (T′ , F    )
+
+Internal interface:        ← Motorist.H        T (                  F     , T,           F       )
+  Let T ′ be a local byte stream, initially empty
+  if     F      =F       then
+     Engine.G T ( T ′ , 0Π )
+  else
+     Engine.G T ( T ′ , [τ/8, 0Π−1 ])
+     if           F    =F      then
+        Copy T ′ into T
+     else if T ′ ̸= T then
+                ← failed
+        return F
+  return T
+
+
+
+
+                                                           15
+1.7 Illustrations
+In this subsection, we illustrate the Motorist mode by showing the input block constructed
+by the mode and its underlying layers Engine and Piston. By “input block”, we mean the
+sequence of bytes that are absorbed into the state between calls to the permutation f . Note
+that the input blocks are the same for wrapping and unwrapping.
+    We do not depict output blocks as they can be easily deduced:
+
+   • a tag is output by extracting the ﬁrst τ/8 bytes (16 bytes in the examples here) of
+     the state a er the last block is processed;
+
+   • key stream bytes used to encrypt (or decrypt) a given plaintext fragment are taken
+     before the plaintext fragment is XORed, at the corresponding location in the state.
+
+
+1.7.1 Conventions
+
+The conventions we use in this subsection are illustrated in Figures 3 and 4. Figure 3
+shows how we draw input blocks in the case of Π = 1. Two types of input blocks are
+illustrated: one containing both plaintext and metadata fragments, and another contain-
+ing only a metadata fragment. The ﬁgure also gives the location of the fragment oﬀsets.
+Figure 4 displays the convention used when Π > 1, where input blocks that can be si-
+multaneously processed are “glued” together.
+
+      (plaintext fragment)         (metadata fr.)         EOM       CE     IS = Rs     IE
+       (metadata fragment)                                EOM       CE     IS = 0      IE
+
+
+  Figure 3 – Convention for displaying input blocks. Each input block is enclosed in a rectangle.
+  Distinct blocks are separated by a small space. Within a block, we distinguish between the lo-
+  cation containting the plaintext fragment (possibly empty), the one for the metadata fragment
+  and the four fragment oﬀsets. The fragment oﬀsets Crypt End, Inject Start and Inject End are
+  abbreviated into CE, IS and IE, respectively. Note that Inject Start can take only two values,
+  0 or Rs , depending on the presence or absence of a plaintext fragment.
+
+
+       (piston #0’s metadata fragment)                   EOM      CE        IS       IE
+       (piston #1’s metadata fragment)                   EOM      CE        IS       IE
+       (piston #2’s metadata fragment)                   EOM      CE        IS       IE
+       (piston #3’s metadata fragment)                   EOM      CE        IS       IE
+
+
+  Figure 4 – Convention for displaying input blocks when Π > 1. The convention is illustrated
+  for Π = 4 as an example. The Π blocks that are processed together by the Engine have no
+  space in between.
+
+
+
+1.7.2 Detailing Figure 1
+
+We now illustrate what happens for the session depicted in Figure 1 with one call to
+Motorist.S         E        () and then wrapping three messages ( A(1) , P(1) ), ( A(2) , P(2) ) and
+( A(3) , P(3) ), with P(3) the empty string.
+
+                                                16
+    First, the Motorist object processes the secret and unique value SUV and produces a
+tag T (0) . Figure 5 illustrates this for Π = 1 and assuming that SUV ﬁts in one block, while
+Figure 6 illustrates the case Π = 4.
+
+             SUV 1 0             0∗                              16       0         0          ≤ Ra
+
+
+   Figure 5 – Example of input block corresponding to the absorbing of SUV ﬁ ing in one block.
+   The two bytes with value 1 and 0 that follow SUV encode Π = 1 and i = 0. Then a number
+   of 0 bytes ﬁll the rest of the metadata fragment. EOM = 16 as 16 bytes of tag are requested.
+   There is no plaintext fragment, hence Crypt End = Inject Start = 0. The value of Inject End
+   is the length of SUV plus 2.
+
+
+             SUV 4 0             0∗                             16        0         0          ≤ Ra
+             SUV 4 1             0∗                            255        0         0          ≤ Ra
+             SUV 4 2             0∗                            255        0         0          ≤ Ra
+             SUV 4 3             0∗                            255        0         0          ≤ Ra
+
+
+   Figure 6 – Same as Figure 5 but with Π = 4. Notice that the 16-byte tag is taken only from
+   the ﬁrst piston (EOM = 16) and not from the others (EOM = 255).
+
+     Then, the Motorist object receives the ﬁrst message ( A(1) , P(1) ), where we assume that
+| A (1) |
+      > | PRs | , so that the plaintext is exhausted before the metadata is, as suggested on
+                     (1)
+R a − Rs
+Figure 1. Figure 7 illustrates this case for Π = 1.
+   Note that if no tag was requested upon calling Motorist.S        E       (), we would see
+EOM = 255 on all pistons in Figures 5 and 6, and the ﬁrst plaintext fragment would be
+P0 with | P0 | = Rs (instead of 016 || P0 ). See also Figure 10.
+
+            016 P0                      A0                        0           Rs        Rs         Ra
+            P1                          A1                        0           Rs        Rs         Ra
+                                                      …
+            P♢       0∗                 Ax                        0        ≤ Rs         Rs         Ra
+            A x +1                                                0          0          0          Ra
+                                                      …
+            A△        0∗                                        16            0         0       ≤ Ra
+
+
+   Figure 7 – Input blocks for processing ( A(1) , P(1) ). We assume that A(1) = A0 || . . . || A x
+   || A x+1 || . . . || A△ , with | Ai | = R a − Rs for i ≤ x, | Ai | = R a for x < i ̸=△ and | A△ | ≤ R a .
+   Similarly, we assume that P(1) = P0 || . . . || P♢ , with | P0 | = Rs − 16, | Pi | = Rs for 0 < i ̸= ♢
+   and | P♢ | ≤ Rs .
+
+     Next, the Motorist object receives the second message ( A(2) , P(2) ), where we assume
+that R| Aa − R|s < | PRs | . This is somehow the opposite case as the ﬁrst message, because now
+             (2)           (2)
+
+
+the metadata is exhausted ﬁrst, again in line with what Figure 1 suggests. Figure 8 illus-
+trates this case for Π = 1.
+    Finally, the last message that the Motorist object receives is ( A(3) , ), containing only
+metadata. Figure 9 illustrates this case for Π = 1. Notice that the ﬁrst block does not start
+
+                                                      17
+      016 P0                        A0                      0          Rs       Rs         Ra
+      P1                            A1                      0          Rs       Rs         Ra
+                                                 …
+      Px                            A△      0∗              0          Rs       Rs      ≤ Ra
+      Px+1                          0∗                      0          Rs       Rs        Rs
+                                                 …
+      P♢      0∗                    0∗                     16       ≤ Rs        Rs         Rs
+
+
+  Figure 8 – Input blocks for processing ( A(2) , P(2) ). We assume that A(2) = A0 || . . . || A△ ,
+  with | Ai | = R a − Rs for i ̸=△ and | A△ | ≤ R a − Rs . Similarly, we assume that P(2) =
+  P0 || . . . || P♢ , with | P0 | = Rs − 16, | Pi | = Rs for 0 < i ̸= ♢ and | P♢ | ≤ Rs .
+
+with 016 , even if a tag was requested for the previous message, since metadata require no
+key stream output.
+
+        A0                                                 0          0        0         Ra
+        A1                                                 0          0        0         Ra
+                                                 …
+        A△         0∗                                     16          0        0       ≤ Ra
+
+
+  Figure 9 – Input blocks for processing ( A(3) , P(3) ) with P(3) the empty string. We assume
+  that A(3) = A0 || . . . || A△ , with | Ai | = R a for i ̸=△ and | A△ | ≤ R a .
+
+
+1.7.3 Session of short messages
+Figure 10 illustrates a session with short messages. When the plaintext ﬁts in the outer
+part and the metadata in the inner part, the user can encrypt and get a tag in just one call
+to the permutation per message.
+
+      SUV 1 0            0∗                                255         0        0       ≤ Ra
+      P (1)    0∗                   A (1)   0∗              16      ≤ Rs        Rs      ≤ Ra
+      016 P(2)          0∗          A (2)   0∗              16      ≤ Rs        Rs      ≤ Ra
+      016 P(3)          0∗          A (3)   0∗              16      ≤ Rs        Rs      ≤ Ra
+                                                 …
+
+
+  Figure 10 – A session with short messages. Here, we assume that | P(1) | ≤ Rs , | P(i) | ≤
+  Rs − 16 for i > 1, and | A(i) | ≤ R a − Rs for all i.
+
+
+1.7.4 Parallelized message and knot
+As a last illustration, we display the processing of a message in a parameterized instance,
+including a knot. Figure 11 gives the input blocks when Π = 4 for a message ( A, P) that
+can be processed in 2Π calls to the permutation before the knot. Notice that all pistons
+always have the same value for Inject Start. Hence, even if A6 does not have a plaintext
+counterpart, we have Inject Start = Rs since other pistons process some plaintext.
+
+
+                                                 18
+    016 P0                         A0                         0         Rs        Rs        Ra
+    P1                             A1                         0         Rs        Rs        Ra
+    P2                             A2                         0         Rs        Rs        Ra
+    P3                             A3                         0         Rs        Rs        Ra
+    P4                             A4                        32         Rs        Rs        Ra
+    P5 0∗                          A5                        32       ≤ Rs        Rs        Ra
+    0∗                             A6     0∗                 32         0         Rs      ≤ Ra
+    0∗                             0∗                        32         0         Rs        Rs
+    T0′ T1′ T2′ T3′   0∗                                     16         0         0         128
+    T0′ T1′ T2′ T3′   0∗                                    255         0         0         128
+    T0′ T1′ T2′ T3′   0∗                                    255         0         0         128
+    T0′ T1′ T2′ T3′   0∗                                    255         0         0         128
+
+
+Figure 11 – Input blocks for processing a message ( A, P) when Π = 4. In this ﬁgure, we
+assume that P = P0 || . . . || P5 , with | P0 | = Rs − 16, | Pi | = Rs for 1 ≤ i ≤ 4 and | P5 | ≤ Rs .
+Similarly, we assume that A = A0 || . . . || A6 , with | Ai | = R a − Rs for 0 ≤ i ≤ 5 and
+| A6 | ≤ R a − Rs . The chaining values are assumed to be 32-byte long, and therefore we see
+that EOM = 32 a er absorbing the last blocks of message. Together, the chaining values make
+up a 128-byte string T0′ || T1′ || T2′ || T3′ .
+
+
+
+
+                                                 19
+2 Deﬁnition of K
+In this section we provide a deﬁnition of the parameterized K  authenticated encryp-
+tion scheme, its ﬁve named instances parameters ﬁxed and the underlying permutations
+and specify the security goals.
+
+2.1 The K             -p permutations
+The K         -p permutations are derived from the K                - f permutations [4] and have a
+tunable number of rounds. A K                   -p permutation is deﬁned by its width b = 25 × 2ℓ ,
+with b ∈ {25, 50, 100, 200, 400, 800, 1600}, and its number of rounds nr . In a nutshell,
+K        -p[b, nr ] consists in the application of the last nr rounds of K             - f [b]. When
+nr = 12 + 2ℓ, K           -p[b, nr ] = K          - f [ b ].
+     The permutation K              -p[b, nr ] is described as a sequence of operations on a state
+a that is a three-dimensional array of elements of GF(2), namely a[5, 5, w], with w = 2ℓ .
+The expression a[ x, y, z] with x, y ∈ Z5 and z ∈ Zw , denotes the bit at position ( x, y, z).
+It follows that indexing starts from zero. The mapping between the bits of s and those of
+a is s[w(5y + x ) + z] = a[ x, y, z]. Expressions in the x and y coordinates should be taken
+modulo 5 and expressions in the z coordinate modulo w. We may sometimes omit the [z]
+index, both the [y, z] indices or all three indices, implying that the statement is valid for
+all values of the omi ed indices.
+     K       -p[b, nr ] is an iterated permutation, consisting of a sequence of nr rounds R,
+indexed with ir from 12 + 2ℓ − nr to 12 + 2ℓ − 1. Note that ir , the round number, does not
+necessarily start from 0. A round consists of ﬁve steps:
+                                       R = ι ◦ χ ◦ π ◦ ρ ◦ θ, with
+
+                                      4                          4
+  θ : a[ x, y, z] ← a[ x, y, z] + ∑ a[ x − 1, y′ , z] + ∑ a[ x + 1, y′ , z − 1],
+                                    y ′ =0                     y ′ =0
+  ρ : a[ x, y, z] ← a[ x, y, z − (t + 1)(t + 2)/2],
+                                                                     (         )t ( ) ( )
+                                                                         0 1       1   x
+                      with t satisfying 0 ≤ t < 24 and                               =    in GF(5)2×2 ,
+                                                                         2 3       0   y
+                     or t = −1 if x = y = 0,
+                                      ( ) (      ) ( ′)
+                         ′ ′           x     0 1    x
+ π:     a[ x, y]   ← a[ x , y ], with    =              ,
+                                       y     2 3    y′
+ χ:      a[ x ]    ← a [ x ] + ( a [ x + 1] + 1) a [ x + 2],
+  ι:       a       ← a + RC[ir ].
+The additions and multiplications between the terms are in GF(2). With the exception of
+the value of the round constants RC[ir ], these rounds are identical. The round constants
+are given by (with the ﬁrst index denoting the round number)
+                        RC[ir ][0, 0, 2 j − 1] = rc[ j + 7ir ] for all 0 ≤ j ≤ ℓ,
+and all other values of RC[ir ][ x, y, z] are zero. The values rc[t] ∈ GF(2) are deﬁned as the
+output of a binary linear feedback shi register (LFSR):
+                       (                                  )
+               rc[t] = x t mod x8 + x6 + x5 + x4 + 1 mod x in GF(2)[ x ].
+
+Note that the round index ir can be considered modulo 255, the period of the LFSR above.
+
+                                                     20
+2.2 The key pack
+We encode the key in what we call a key pack. Its purpose is to have a uniform way of
+encoding a secret key as preﬁx of an SUV.
+    The key pack makes use of simple padding denoted pad10∗ [r ](| M|). This padding rule
+returns a bit string 10q with q = (−| M| − 1) mod r. When r is divisible by 8 and M is a
+sequence of bytes, then pad10∗ [r ](| M |) returns the byte string 0x01 0x00(q−7)/8 .
+    For a key K, we deﬁne a key pack of ℓ bytes as
+
+                    keypack(K, ℓ) = enc8 (ℓ)||K ||pad10∗ [8ℓ − 8](|K |),
+
+where the length of the key K is limited to 8(ℓ − 1) − 1 bits and with ℓ < 256. That is, the
+key pack consists of
+    • a ﬁrst byte indicating the full length of the key pack in bytes, followed by
+
+    • the key itself, followed by
+
+    • simple padding.
+For instance, the 64-bit key K = 0x01 0x23 0x45 0x67 0x89 0xAB 0xCD 0xEF yields
+
+        keypack(K, 18) = 0x12 0x01 0x23 0x45 0x67 0x89 0xAB 0xCD 0xEF 0x01 0x008 .
+
+2.3 Generic deﬁnition of K
+K      makes use of M          [ f , Π, W, c, τ ], with f an instance of K     -p. We have:
+
+                       K     [b, nr , Π, c, τ ] = M      [ f , Π, W, c, τ ],
+                                           b
+with f = K        -p[b, nr ] and W = max( 25 , 8).
+                                                        ⌈ c +9 ⌉
+    The SUV consists of keypack(K, ℓk )|| N with ℓk = W
+                                                      8    W     and N ∈ Z2∗ with no limi-
+tation on its length.
+
+2.4 Named instances of K
+We have ﬁve named instances of K           , taking on speciﬁc parameter values in the avail-
+able range. For all ﬁve instances, we have nr = 12, c = 256 and τ = 128. In order of
+increasing state sizes, the instances are:
+
+                Name           b     Π      Main use case          2nd use case
+            R     K           800    1     defense-in-depth     lightweight
+            L    K           1600    1     defense-in-depth     high performance
+            S   K            1600    2     defense-in-depth     high performance
+            O      K         1600    4     defense-in-depth     high performance
+            L      K         1600    8     defense-in-depth     high performance
+    L      K     is the primary recommendation. For R        K      , W = 32 and the length
+of the key pack ℓk is 36 bytes. For the other instances, W = 64 and ℓk = 40 bytes.
+    All these instances take a variable-length public message number (or nonce) N, but
+no private message number. If the data element N has to have a ﬁxed length, we propose
+that it takes 58 bytes for R     K     and 150 bytes for the other instances. Note that our
+security claim covers any length of N. These lengths are chosen so that keypack(K, ℓk )|| N
+and the two bytes of diversiﬁcation all ﬁt in exactly one block.
+
+                                               21
+                                                               K
+                   plaintext conﬁdentiality               min(c/2, |K |)
+                   plaintext integrity                    min(c/2, |K |, | T |)
+                   associated data integrity              min(c/2, |K |, | T |)
+                   public message number integrity        min(c/2, |K |, | T |)
+
+                        Table 1 – Claimed security strength for K
+
+
+
+    All K       instances produce a 128-bit MAC, which can be truncated by the user if
+desired. If not truncated, the gap between the ciphertext and the plaintext length is exactly
+128 bits. The key size is variable, with a minimum of 128 bits for the targeted security, and
+up to a maximum of at least 256 bits (determined by ℓk ), as a possible countermeasure
+against multi-target a acks.
+    L     K       can absorb up to 192 bytes of metadata per call to f or up to 168 of plain-
+text, with additionally 24 bytes of metadata. For S , O         and L      K      , these sizes
+are multiplied by Π for every Π parallel calls to f . R       K     may be of interest for its
+smaller state size. It can absorb up to 96 bytes of metadata per call to f or up to 68 of
+plaintext, with additionally 28 bytes of metadata.
+    The K       instances with Π > 1 can be interesting in a number of cases, in particular
+for exploiting SIMD architectures that the parallel evaluation of the K          round func-
+tion can beneﬁt from [6]. S K           best exploits 128-bit SIMD, while O        K       best
+exploits 256-bit SIMD and L          K      512-bit SIMD.
+
+2.5 Security goals
+Before stating our security goals, we deﬁne some terminology related to a acks and resis-
+tance against them. A acks against keyed cryptographic schemes make use of two types
+of resources:
+Data complexity The total amount of data processed by the keyed cryptographic scheme.
+     This is sometimes also called the online complexity. For sponge-based crypto we
+     quantify it by M: the number of evaluations of the permutation f by the keyed
+     cryptographic scheme under a ack.
+
+Computational complexity The total computational eﬀort of the a ack. this is some-
+    times also called the oﬄine complexity. For sponge-based crypto we quantify it by
+    N: the computation where the evaluation of the underlying permutation f is con-
+    sidered as the unit. In generic a acks N corresponds to the number of evaluations
+    of f or f −1 .
+Although data and computational complexity are very diﬀerent, they are counted using
+the same unit and we call their sum M + N the total complexity of an a ack.
+Deﬁnition 1 (security strength). We say a cryptographic scheme has security strength s if the
+success probability of an a ack with total complexity M + N is below 2−s ( M + N ).
+      Our security claims for K       are summarized in Table 1 with | T | is the tag size (i.e.,
+| T | = τ, unless truncated). In our named instances we target security strength 128 bits by
+taking c = 256, τ = 128 and |K | ≥ 128.
+      The security claim in Table 1 assumes adversaries targeting a single key. In multi-
+target a acks against K        , the resistance against exhaustive keys may erode from |K |
+
+                                               22
+to |K | − log2 n with n the number of targets. This is the case if n K        instances are
+loaded with diﬀerent keys but the same nonce N, and an a acker has access to their output
+when processing the same input. Note that if an upper limit to n is known, one can have
+a security strength of 128 bits by taking suﬃciently long keys: |K | ≥ 128 + log2 nmax .
+Alternatively, an option that avoids erosion without increasing the length of keys consists
+in imposing universal nonce uniqueness (see also the deﬁnition of qiv in Section 3.2). By
+this we mean that not only the combination (K, N ) must be unique, but N has to be unique
+among all K        instances. Many use cases actually allow this. For example, one can
+take as nonce the combination of the unique IDs of the two communicating devices and
+a strictly incrementing session counter.
+
+2.5.1 Security in the case of misuse
+The security strengths claimed in Table 1 are for the nominal case as deﬁned here.
+Deﬁnition 2 (nominal case security). We call the nominal case security of a K         instance
+one in which the nonce requirement on the data element N (mapping to public message number in
+CAESAR terminology) is enforced and that only releases decrypted ciphertext upon unwrapping
+if the cryptogram has a valid tag.
+   We also discuss the security of less disciplined implementations as covered by the
+misuse case.
+Deﬁnition 3 (misuse case security). We call the misuse case security of a K     instance one
+in which the nonce requirement on the data element N (mapping to public message number in
+CAESAR terminology) may be violated and that may release decrypted ciphertext upon unwrap-
+ping even if the cryptogram has no valid tag.
+    In the misuse case security degrades and hence we strongly advise implementers and
+users to respect the nonce requirement on N at all times and never release unveriﬁed
+decrypted ciphertext. We detail security degradation in the following paragraphs.
+    A nonce-violation on N in general breaks conﬁdentiality of part of the plaintext. In
+particular, two Sessions that have the same input sequence (K, N, metadata fragments,
+plaintext fragments) will result in the same output (ciphertext, tag). We call such a pair
+of sessions in-sync. Clearly, in-sync sessions leak equality of inputs and hence also plain-
+texts. As soon as in-sync sessions get diﬀerent input blocks, they lose synchronicity. If
+these input blocks are plaintext blocks, the corresponding ciphertext blocks leak the bit-
+wise diﬀerence of the corresponding plaintext blocks. In case the parallelism is larger
+than 1, this happens independently in each Piston. In short, Pistons that are in-sync in
+two diﬀerent sessions leak equality of input up to the ﬁrst diﬀering block and leak the
+bitwise diﬀerence of this diﬀering block. We call this the nonce-misuse leakage.
+    Release of unveriﬁed decrypted ciphertext also has an impact on conﬁdentiality as it
+allows an adversary to harvest key stream that may be used in the future by legitimate
+parties. An adversary can harvest Π key stream blocks.
+    Nonce violation and release of unveriﬁed decrypted ciphertext have no consequences
+for integrity and do not put the key in danger for K     . With the exception of key stream
+harvesting and nonce-misuse leakage, the claims in Table 1 remain valid.
+
+2.6 Implementations
+The reference implementation in C++ can be found in K              T     [7]. In addition, a
+number of optimized implementations can be found in the K              Code Package [8].
+
+                                             23
+3 Security rationale
+For its generic security, Motorist relies on the full-state keyed duplex (FSKD) construction.
+This construction diﬀers from the plain duplex (or sponge) construction in that it allows
+absorbing data over the complete width of the state, rather than just its outer part. Squeez-
+ing, however, remains limited to the outer part of the state.
+    We will ﬁrst formally deﬁne FSKD and discuss its generic security, Then we reduce
+the generic security of Motorist via the demonstration of decodability. Finally, we discuss
+the generic and speciﬁc security of K       .
+
+
+3.1 The full-state keyed duplex construction
+We deﬁne FSKD in Algorithm 4. It calls a b-bit permutation f and operates on a b-bit
+state. The state is initialized with the concatenation of a secret key K and a string σ0 with
+|K | + |σ0 | = b. Then it supports duplexing calls, each one taking a b-bit input block σi and
+returning an r-bit output block Zi . The FSKD is illustrated in Figure 12.
+
+Algorithm 4 The full-state keyed duplex construction FSKD[ f , r ]
+Require: r < b
+Instantiation: FSKD ← FSKD[ f , r ]
+  State: FSKD.s ← 0b
+                                                            b−|K |
+Interface: Z = FSKD.Init(K, σ0 ) with K ∈ Z2∗ , σ0 ∈ Z2              and Z ∈ Z2r
+  s ← K ||σ0
+  s ← f (s)
+  return ⌊s⌋r
+
+Interface: Z = FSKD.Duplexing(σ) with σ ∈ Z2b , and Z ∈ Z2r
+  s ← s ⊕ σi
+  s ← f (s)
+  return ⌊s⌋r
+
+
+
+                          K σ0          Z0   σ1        Z1            σ2       Z2
+
+
+
+
+                  0               f outer          f                      f        …
+                                    inner
+
+
+                                 init        duplexing               duplexing
+
+
+                      Figure 12 – The full-state keyed duplex construction
+
+   Clearly, the operation of Motorist can be expressed in terms of calls to FSKD objects.
+
+                                              24
+3.2 Generic security of FSKD
+When discussing the generic security, we express bounds in terms of the following re-
+sources of the a acker:
+
+M Data complexity, total number of blocks fed to the FSKD object;
+
+N Computational complexity, total number of calls to f or f −1 ;
+
+q Number of calls to FSKD.Init(K, σ0 );
+
+qiv Maximum over all σ0 values of the number of diﬀerent K values in calls to
+     FSKD.Init(K, σ0 ).
+
+    The generic security of the FSKD construction was investigated by Mennink, Reyhan-
+itabar and Vizár [14]. The FSKD is actually a slight variant of the object they consider,
+as they absorb the key in the inner part, whereas our deﬁnition puts the key in the outer
+part. When f is a random permutation, they prove an upper bound for the advantage of
+distinguishing it from a random oracle, namely:
+
+                                                 M2   µN
+                                    (1 + 2−r )     c
+                                                     + |K | ,                                 (1)
+                                                 2    2
+with b the width of f , c the capacity and r = b − c, and where K is uniformly distributed
+        |K |
+over Z2 for |K | ≤ c. The parameter µ ≤ M is the total maximum multiplicity [1], whose
+expected value depends on the circumstances of an a ack.
+                µN
+     The factor 2|K| in the bound (1) suggests that the key strength erodes for adversaries
+who can set µ ≫ 1. This is however a side-eﬀect of the proof in [14]. In order to obtain a
+bound that does not have this artefact and that does not contain the somewhat speculative
+multiplicity µ, we have been working on a proof for an improved bound. Our proof
+combines elements of [14] and [1] with insights from other papers and some new ones.
+It is applicable to most of the sponge-based authenticated encryption schemes proposed
+to date and is the subject of a paper we hope to publish soon. In this document we just
+state it without proof, for deriving from it bounds for the generic security of Motorist in
+the nominal case and in the misuse case.
+
+3.2.1 Distinguishing bounds for FSKD
+Theorem 1 (FSKD distinguishing bound). The advantage of distinguishing between:
+
+   • an array of FSKD[ f , r ] objects, with f a random permutation and initialized with an array
+                                                                    |K |
+     of keys K sampled uniformly but without replacement from Z2 with |K | ≤ r,
+
+   • an array of as many random-oracle based objects with the same interface,
+
+by any adversary A is upper bounded by:
+
+                                    qiv N     MN    M2
+                                            +    +       .
+                                     2| K |   2c   2c +1
+   We can deﬁne a restricted adversary that is meaningful in the context of the generic
+security of Motorist. In particular, this restricted adversary corresponds to the nominal
+case for Motorist, with the exception of forge ing. Before stating this bound, we deﬁne
+an auxiliairy function that we use in its expression.
+
+                                                 25
+Deﬁnition 4. The multicollision limit function ν( R, M, C ), with R, M and C natural numbers
+returns a natural number and is deﬁned as follows. Assume we randomly distribute M balls in R
+urns and we call the number of balls in the urn with the highest number of balls µ( R, M ). Then
+ν( R, M, C ) is deﬁned as the smallest natural number x that satisﬁes:
+                                                           x
+                                    Pr (µ( R, M) > x ) ≤     .
+                                                           C
+    In words, when randomly sampling (with replacement) M elements from a set of R el-
+ements, the probability that there is an multicollision with more than ν elements is smaller
+than ν/C. The multicollision limit function actually allows us to bound the multiplicity
+in an a ack where the adversary cannot control the value of the outer part of the state.
+
+Theorem 2 (FSKD distinguishing bound against restricted adversary). The advantage of
+distinguishing between:
+
+   • an array of FSKD[ f , r ] objects, with f a random permutation and initialized with an array
+                                                                    |K |
+     of keys K sampled uniformly but without replacement from Z2 with |K | ≤ r,
+
+   • an array of as many random-oracle based objects with the same interface,
+
+by any adversary A that respects σ0 being a nonce per key and that must provide σi before observing
+Zi−1 , is upper bounded by:
+
+                        qiv N 2ν(2r , M, 2c )( N + 1)    Mq      3M2
+                                +                     +        +     .
+                         2| K |         2c              2c+|K|    2b
+
+3.2.2 Selection of capacity and key length
+When using FSKD with some given permutation f in a mode, one must make choices
+for |K | and c. We assume the goal is to achieve a certain security strength s. O en it is
+meaningful to impose an upper limit to the data complexity: M ≤ 2d . We call d the data
+limit exponent. A cryptosystem that achieves security strength s = 128 up to d = 96 oﬀers
+a solid level of security for the foreseeable future. Note that the absence of a limitation on
+the data complexity corresponds to d = s.
+    First we discuss the key length |K |. Here the treatment is the same for both unrestricted
+and restricted cases. For an a ack targeting a single key, qiv equals 1 and the keylength
+must simply satisfy |K | ≥ s. For a acks targeting multiple keys, qiv is upper bounded
+by that number of keys and the keylength must satisfy |K | ≥ s + log2 (#K ) with #K the
+number of keys under a ack. Imposing that σ0 is a global nonce, qiv equals 1 even for
+multi-target a acks and we can again take |K | ≥ s.
+    As for the choice of the capacity c, this diﬀers for the two cases. For the unrestricted
+adversary, both terms MN/2c and M2 /2c+1 impose that c ≥ s + d. In the absence of a
+limitation on the data complexity (d = s) we get the classical birthday bound c ≥ 2s.
+    For the restricted adversary, we must take a closer look at ν(2r , 2d , 2c ). As a ma er of
+fact, it is interesting to investigate when ν(2r , 2d , 2c ) = 1, the lowest possible value. In that
+case the term in the bound with 2c in denominator reduces to ( N + 1)/2c−1 imposing only
+c ≥ s + 1. The implication of ν(2r , 2d , 2c ) = 1 is that if we sample 2d values randomly from
+a domain of size 2r , the probability of a collision, given by 22d−(r+1) (see, e.g., [2]), must
+be smaller than 2−c . This yields the following condition for c: c ≤ (b + 1)/2 − d. This
+gives an equation of what can be achieved with a b-bit permutation if we wish to have a
+security strength of c − 1 in the nominal case: s + d ≤ (b − 1)/2. An 800-bit permutation
+
+                                                26
+provides a comfortable 400 bits to be distributed among the security strength and the
+data limit exponent. Even a 400-bit permutation would be work in this regime by taking
+c = 136, r = 264 to yield the security strength s = 128 with limitation M ≤ 270 . In
+the absence of a data limit (d = s) we can reach a security strength s equal to c − 1 for
+s ≤ (b − 1)/4.
+
+3.3 Decodability of Motorist
+Lemma 1. For any sequence of queries Q to a Motorist instance that does not result in an error,
+and knowing when a knot occurs, the SUV and the full sequence of messages can be unambiguously
+recovered from the input block sequences to its Piston objects.
+Proof. (sketch) As speciﬁed in the Engine.W      () interface, the Engine will make exactly
+one single inject call and at most one crypt call in between spark calls. Moreover, at the
+end of processing a message, an SUV or a knot operation, it will indicate this in the spark
+call and retrieve tags. So, in each input block, each Piston sets its four fragment oﬀsets
+to the correct values. As explained in Section 1.4, the EOM allows delimiting the last in-
+put blocks containing SUV, the last input block containing message input and the last
+input blocks containing chaining values. In combination with EOM for the previous in-
+put block, the oﬀset Crypt End allows determining the plaintext fragments in an an in-
+put block. Metadata, SUV or chaining value fragments can be determined with oﬀsets
+Inject Start and Inject End. Once all fragments are identiﬁed, the SUV, plaintext, meta-
+data and chaining values of messages can be reconstructed by simply concatenating the
+fragments.                                                                                ⊓
+                                                                                          ⊔
+
+3.4 Security of Motorist
+From Lemma 1 it follows that if the SUV is unique per session, the tags and key streams are
+hard to distinguish from random strings. The generic privacy and authenticity security
+hence depend on the advantage of distinguishing the output of the Motorist from that of
+a random oracle. Here we can make use of Theorem 1 and Theorem 2.
+
+3.4.1 Nominal case
+Let us ﬁrst consider the nominal case, where we also exclude that the adversary calls
+Motorist.M      K     () or that she inputs a tag as metadata—we will treat these aspects
+shortly. In wrap operations, the privacy security equals the bound in Theorem 2. In un-
+wrap operations, the adversary can harvest key stream blocks if she succeeds in forging
+a cryptogram. S a empts of forging a tag have a probability of success S/2τ . Per forged
+cryptogram, she can harvest Π blocks of key stream. So we consider that a successful
+cryptogram forgery implies a break of privacy.
+    During a session, an adversary can take a tag and input it as metadata in the next
+wrap operation. This has the eﬀect that c′ bits of the outer state of the FSKD in Piston
+0 are set to 0. This is also the case with a call to Motorist.M       K     (). Assuming that
+c′ < r, there remain r − c′ bits in the outer part of the state that are not controlled by the
+                                                           ′
+adversary. This gives rise to an additional term ν(2r−c , H, 2c ) N2−c with H the number of
+Motorist.M      K     () calls and tags output. If log2 ( H ) < r + 1 − (c + c′ ), ν reduces to 1.
+This is always satisﬁed if c < b/4. Otherwise, we have to analyze it speciﬁcally, as we do
+for R      K     in Section 3.5.
+    When Π > 1, we have to consider the tag consisting of output bits of the Piston with
+index 0. It depends on the output bits of the other Piston objects via the chaining values.
+
+                                               27
+An adversary could try to build a forgery by means of a collision in such a chaining value.
+This would require a pair of query sequences Q and Q′ that exhibit this collision. Due
+to the fact that Engine imposes synchronicity between Piston objects, the two colliding
+Piston FSKD inputs must have the same length, be initialized with the same SUV and
+have the same diversiﬁers to be usable for a forgery. It follows that any new a empt to
+generate a collision requires a new session. As for the success probability, each a empt
+at a collision in a chaining value requires an active a empt targeted at a speciﬁc chaining
+                                                                                               ′
+value in a speciﬁc session. The probability of success per a empt is hence given by 2−c .
+As the tag length in Motorist is limited to c′ , the success probability is not larger than that
+of forging the tag directly.
+    We will now give bounds for Motorist restricted to large permutations, i.e., s + d <
+b/2, so that the regime ν(2r , 2d , 2c ) = 1 applies.
+Theorem 3. The authenticated encryption mode Motorist deﬁned in Section 1.6 with SUV ﬁ ing
+in a single input block and equal to SUV = enc(K )|| N for multiple keys K sampled randomly
+without replacement and N unique per key, satisﬁes the following security level against any single
+adversary A in the nominal case:
+                                                  ′
+   priv                           qiv N (ν(2r−c , H, 2c ) + 1)( N + 1)     Mq         3M2      S
+AdvM         [ f ,Π,W,c,τ ]
+                            (A) ≤    | K |
+                                           +            c
+                                                                       +   c +| K |
+                                                                                    +    b
+                                                                                             + τ ,   and
+                                   2                  2                  2             2      2
+                                               −   ′
+                                  qiv N (ν(2 , H, 2 ) + 1)( N + 1)
+                                             r   c    c                    Mq         3M   2   S
+Advauth      [ f ,Π,W,c,τ ] (A) ≤          +                           + c+|K| + b + τ ,
+   M
+                                   2| K |             2c                 2             2      2
+      $    |K |
+if K ←− Z2 , with f a randomly chosen permutation and with S (≤ M) the total number of
+forged cryptograms the adversary a empts to unwrap and H (≤ M) the total number of calls to
+Motorist.M K         () and tags output.
+
+3.4.2 Misuse case
+In the misuse case there is a loss of security as described in Section 2.5.1 but it does not
+degenerate completely. We now give a bound for the remaining security level.
+Theorem 4. The authenticated encryption mode Motorist deﬁned in Section 1.6 satisﬁes the fol-
+lowing security level against any single adversary A in the misuse case (modulo nonce-misuse
+leakage and key stream harvesting):
+
+                        priv                         qiv N      MN     M2
+                   AdvM                        (A) ≤          +     +         , and
+                                [ f ,Π,W,c,τ ]        2| K |    2c    2c +1
+                                                     qiv N      MN     M2       S
+                   Advauth
+                      M         [ f ,Π,W,c,τ ] (A) ≤    | K |
+                                                              +   c
+                                                                    +   c + 1
+                                                                              + τ ,
+                                                      2         2     2         2
+     $    |K |
+if K ←
+     − Z2 , f is a randomly chosen permutation and with S (≤ M) the total number of forged
+cryptograms the adversary a empts to unwrap.
+    Note that the value of qiv in our theorems above only cover the case for an SUV ﬁ ing
+a single input block. We conjecture that our proof can be generalized to cover multi-block
+SUV, yielding the same bound.
+
+3.5 Security of K
+For the security of K      against generic a acks, we can simply apply Theorem 3. Note
+that for the estimation of the maximum qiv , we must distinguish between the part of the
+
+                                                      28
+SUV injected in the same block as the key pack, and the remaining part. In case the SUV
+ﬁts in a single block, this distinction evaporates.
+                                                                     ′
+    For R          K        we must estimate the value of ν(2r−c , H, 2c ). Limiting H to 2128
+yields ν(2288 , 2128 , 2256 ). The number of balls in a bin has a Poisson distribution with
+λ = 2128−288 = 2−160 . The probability for any single urn to have less than n balls is ap-
+                       −160n
+proximately 1 − 2 n! and the probability for all 2288 urns to have n balls or less is hence
+       −160n  288            288−160n                        288−640
+(1 − 2 n! )2 ≈ 1 − 2 n! . Taking n = 4 yields 1 − 2 24 so the probability that µ = 3
+is about 2−356 . So we conclude ν(2288 , 2128 , 2256 ) = 3. (For the other K     instances, we
+                                      ′
+have c < b/4 and thus ν(2r−c , H, 2c ) = 1.)
+    As for non-generic a acks, we believe that the permutations K             -p[1600, nr = 12]
+and K         -p[800, nr = 12] do not have properties that could be exploited to mount at-
+tacks that would be more eﬃcient than generic ones. Regarding the properties of under-
+lying permutations, we refer to [2, Chapter 8] for examples of properties that are relevant
+in the scope of sponge functions, as well as our own and all the third-party cryptanaly-
+sis of K          [5]. We note in particular that the algebraic degree of the permutation as a
+function of the number of rounds most likely reaches a high enough level a er 12 rounds
+[9, 12].
+    The most powerful a acks on modes using K               -p were the cube a acks in [10, 11],
+until recently an improved cube a ack was published on the IACR ePrint archive [13].
+It presents nonce-repeating a acks that recover the key from a 7-round version of L
+K        with 242 input blocks and an 8-round version with 274 input blocks. None of these
+a acks exploit the additional degrees that full-state absorbing gives. We have a empted
+extending the existing a acks by one round using these degrees of freedom prior to the
+appearance of [13]. However, this publication uses techniques similar to the ones we were
+studying, but without the need for full-state absorbing. Whether these a acks can still be
+extended to more rounds by exploiting full-state absorbing remains an open question.
+
+
+3.6   K       variants with 256-bit security strength
+Some users may wish to use an authentication encryption scheme in a consistent combina-
+tion with cryptographic functions of 256-bit security strength. We feel that, as such, 256-
+bit security does not provide a practical and tangible security improvement over 128-bit
+security. A cipher that stands by its claim of 128-bit security provides enough protection
+against any adversary in the foreseeable future.
+    This being said, inspection of Theorem 3 reveals a generic security strength can be
+achieved of 256 bits for the nominal case by all our named K         instances except R
+K      . It suﬃces to increase the tag length to 256 bits. To achieve 256 bits of security
+strength against shortcut a acks, we recommend increasing the number of rounds in K -
+    -p from 12 to 14.
+
+
+4 Using K               in the context of CAESAR
+In this section we explain how to use K        in the context of the CAESAR competition.
+
+
+4.1 Speciﬁcation and security goals
+The speciﬁcations can be found in Section 2 and the security goals in Section 2.5.
+
+                                              29
+4.2 Security analysis and design rationale
+The security analysis and design rationale can be found in Section 3.
+   As a generic property of sponge-based schemes, note that in a block cipher based
+scheme, the block length n puts a limit of about 2n/2 before collisions occur in the input
+blocks. In contrast, in sponge-based schemes, the capacity c takes the place of the block
+length in this limit. In K   , the capacity is c = 256.
+   K       has the following security assurance features:
+
+   • Generic security of the Motorist mode.
+
+   • Security assurance from cryptanalysis of K       . Note that thanks to the Matryosh-
+     ka property, most analysis performed on K        - f [1600] transfers to K   - f [800].
+
+    The designers have not hidden any weaknesses in this cipher or any of its components.
+We believe this to be impossible. For K   - f and its round-reduced versions, all design
+choices are documented and explained in [4]. For the layers above, rationales are given
+in Section 3.
+
+4.3 Features
+We would like to highlight the following features of K     , for which our proposal com-
+pares favorably to AES-GCM.
+
+   • As a functional feature not present in most authenticated ciphers, K    supports
+     sessions. In a session, sequences of messages can be authenticated rather than a
+     single message. The session is initialized by loading the key and nonce and the
+     tag for each message authenticates the complete sequence of messages preceding it.
+     During the session, the communicating entities have to keep state.
+
+   • An important advantage of K         is its hardware eﬃciency, with a be er perfor-
+     mance/cost trade-oﬀ compared to AES-GCM. It is based on the same primitive as
+     that of SHA-3, therefore allowing to re-use resources when hashing is also needed.
+
+   • The round function can be easily protected against diﬀerent types of side channel
+     a acks.
+
+4.4 Intellectual property
+We did not submit any patents on K      and do not intend to do so. If any of this infor-
+mation changes, the submi ers will promptly (and within at most one month) announce
+these changes on the crypto-competitions mailing list.
+
+4.5 Consent
+The submi ers hereby consent to all decisions of the CAESAR selection commi ee re-
+garding the selection or non-selection of this submission as a second-round candidate,
+a third-round candidate, a ﬁnalist, a member of the ﬁnal portfolio, or any other desig-
+nation provided by the commi ee. The submi ers understand that the commi ee will
+not comment on the algorithms, except that for each selected algorithm the commi ee
+will simply cite the previously published analyses that led to the selection of the algo-
+rithm. The submi ers understand that the selection of some algorithms is not a negative
+comment regarding other algorithms, and that an excellent algorithm might fail to be
+
+                                           30
+selected simply because not enough analysis was available at the time of the commi ee
+decision. The submi ers acknowledge that the commi ee decisions reﬂect the collective
+expert judgments of the commi ee members and are not subject to appeal. The submit-
+ters understand that if they disagree with published analyses then they are expected to
+promptly and publicly respond to those analyses, not to wait for subsequent commi ee
+decisions. The submi ers understand that this statement is required as a condition of
+consideration of this submission by the CAESAR selection commi ee.
+
+
+4.6 CAESAR use cases
+For all 5 named K     instances, we primarily target Use Case 3: defense in depth. In
+the mail of the CAESAR secretary dated 16 July 2016 20:36:10, the following criteria were
+listed:
+
+  1. critical: authenticity despite nonce misuse
+
+  2. desirable: limited privacy damage from nonce misuse
+
+  3. desirable: authenticity despite release of unveriﬁed plaintexts
+
+  4. desirable: limited privacy damage from release of unveriﬁed plaintexts
+
+  5. desirable: robustness in more scenarios; e.g., huge amounts of data
+
+We claim that K        satisﬁes the ﬁve criteria.
+     Points 2 and 4 deserve some explanations. In case of nonce misuse or release of deci-
+phered ciphertext, the limited privacy damage consists of the leading plaintext block equal-
+ity, of the ﬁrst diﬀering plaintext block diﬀerences and of key stream block harvesting.
+The features of K       allow the user to easily prevent the misuse cases.
+
+   • The session mechanism reduces the need for nonces. O en, exchanged messages
+     can be naturally grouped in a session, such as in a network connection, a smartcard
+     transaction or a chat application. In many protocols, the key is a one-time session
+     key, in which case no nonce is needed at all. When it is instead a long-term key, the
+     nonce is required only per session.
+
+   • K     supports a variable-length nonce ﬁeld N allowing users to put multiple data
+     elements to reduce the risk of nonce repetition. For robustness, this may include
+     elements related to the context of the session, e.g., date and time, identity of sender
+     and identity of receiver, session number of communication, etc.
+
+   • Key stream block harvesting can be excluded by using the tag on session setup fea-
+     ture of Motorist. When starting up Motorist for unwrapping, one can set the tag
+     ﬂag, requiring the presence of a tag in the startup. Without this tag, Motorist will
+     refuse to start up and hence not return so-called deciphered ciphertext. This tag is
+     supposed to come from the wrapping Motorist object. Without it, the only thing an
+     adversary can do to obtain key stream blocks from an unwrapping Motorist object
+     is take a guess at this tag value.
+
+   For Point 5, we highlight the following robustness features of K       .
+
+   • Even in the misuse case, an adversary cannot retrieve the internal state nor the key.
+
+                                            31
+   • Processing huge amounts of data does not result in security breakdown, even in the
+     misuse case. In particular, the 264 blocks birthday bound observed in AES-based
+     modes does not play for any of the named K        instances.
+
+   • K         oﬀers robustness w.r.t. side-channel a acks.
+
+          – Motorist lends itself for protection against side channel a acks. As opposed
+            to block cipher modes, there are no round keys being used during operation
+            that can be a acked. The security is based on the secrecy of the evolving inner
+            states of the Piston objects.
+          – Motorist lends itself for protection against diﬀerential fault analysis in the
+            nominal case. In wrapping, the unique nonce makes that it is very unlikely
+            that diﬀerences due to faults a er the starting phase can be exploited. In un-
+            wrapping, the fault will with high probability trigger a tag to be invalid.
+          – K     -p lends itself to protection against side channels as it can easily be im-
+            plemented in constant-time and is suitable for masking and threshold schemes.
+          – The forget mechanism in Motorist provides forward secrecy. Even if a side-
+            channel a ack would reveal the entire state, the a acker cannot recover the
+            state prior to the forget point. A fortiori, one cannot go back to the key.
+
+   For all 5 named K     instances except R            K      , we also target Use Case 2: high-
+performance applications, as they are
+   • eﬃcient on 64-bit CPUs and very eﬃcient on dedicated hardware;
+
+   • eﬃcient on 32-bit CPUs;
+
+   • constant-time when message length is constant.
+   Finally, for R       K      we also address Use Case 1: lightweight applications, as it:
+   • ﬁts into small hardware area and small code for 8-bit and 32-bit CPU;
+
+   • has a natural ability to protect against side-channel a acks;
+
+   • oﬀers competitive hardware performance, including energy/bit;
+
+   • is relatively fast on 8-bit CPU;
+
+   • can be combined with a sponge-based hash function based on K                   -p[800].
+
+
+References
+ [1] E. Andreeva, J. Daemen, B. Mennink, and G. Van Assche, Security of keyed sponge
+     constructions using a modular proof approach, Fast So ware Encryption - 22nd Interna-
+     tional Workshop, FSE 2015, Istanbul, Turkey, March 8-11, 2015, Revised Selected Pa-
+     pers (Gregor Leander, ed.), Lecture Notes in Computer Science, vol. 9054, Springer,
+     2015, pp. 364–384.
+
+ [2] G. Bertoni, J. Daemen, M. Peeters, and G. Van Assche, Cryptographic sponge functions,
+     January 2011, http://sponge.noekeon.org/.
+
+ [3]          , Duplexing the sponge: single-pass authenticated encryption and other applications,
+       Selected Areas in Cryptography (SAC), 2011.
+
+                                                32
+ [4]          , The K        reference, January 2011, http://keccak.noekeon.org/.
+ [5]          , The          sponge function family, 2013, http://keccak.noekeon.org/.
+ [6] G. Bertoni, J. Daemen, M. Peeters, G. Van Assche, and R. Van Keer, K                 imple-
+     mentation overview, May 2012, http://keccak.noekeon.org/.
+ [7]          , K        T        so ware, September 2015,        https://github.com/gvanas/
+       KeccakTools.
+
+ [8]          ,   K           code   package,    June    2016,    https://github.com/gvanas/
+       KeccakCodePackage.
+
+ [9] C. Boura, A. Canteaut, and C. De Cannière, Higher-order diﬀerential properties of Keccak
+     and Luﬀa, Fast So ware Encryption 2011, 2011.
+[10] I. Dinur, P. Morawiecki, J. Pieprzyk, M. Srebrny, and M. Straus, Practical complexity
+     cube a acks on round-reduced keccak sponge function, Cryptology ePrint Archive, Report
+     2014/259, 2014, http://eprint.iacr.org/.
+[11]           , Cube a acks and cube-a ack-like cryptanalysis on the round-reduced keccak sponge
+       function, Advances in Cryptology - EUROCRYPT 2015 - 34th Annual International
+       Conference on the Theory and Applications of Cryptographic Techniques, Soﬁa, Bul-
+       garia, April 26-30, 2015, Proceedings, Part I (E. Oswald and M. Fischlin, eds.), Lecture
+       Notes in Computer Science, vol. 9056, Springer, 2015, pp. 733–761.
+[12] M. Duan and X. Lai, Improved zero-sum distinguisher for full round Keccak-f permutation,
+     Cryptology ePrint Archive, Report 2011/023, 2011, http://eprint.iacr.org/.
+[13] Senyang Huang, Meiqin Wang, Xiaoyun Wang, and Jingyuan Zhao, Conditional cube
+     a ack on reduced-round keccak sponge function, Cryptology ePrint Archive, Report
+     2016/790, 2016, http://eprint.iacr.org/2016/790.
+[14] B. Mennink, R. Reyhanitabar, and D. Vizár, Security of full-state keyed and duplex
+     sponge: Applications to authenticated encryption, Cryptology ePrint Archive, Report
+     2015/541, 2015, http://eprint.iacr.org/.
+
+
+Acknowledgments
+We acknowledge the following people that have helped us in improving and be er under-
+standing K      : Seth Hoﬀert for bringing our a ention to what an adversary can do with
+long tags; Itai Dinur, Paweł Morawiecki, Josef Pieprzyk, Marian Srebrny, Michał Straus
+for their cube a acks and Senyang Huang, Meiqin Wang, Xiaoyun Wang, Jingyuan Zhao
+for improving those; Bart Mennink, Reza Reyhanitabar and Damian Vizár for their work
+on the generic security of full-state keyed duplex; Monika Seidlová for her investigations
+of higher-order diﬀerential a acks on K        -p; Jos Wetzels and Wouter Bokslag for their
+work on K        hardware implementation and ﬁnally anonymous CAESAR commi ee
+members for their second round comments.
+
+
+A Change log
+A.1 From 1.0 to 1.1
+Only Section 4.3 (“Features”) changed to include a brief comparison with AES-GCM.
+
+                                                33
+A.2 From 1.1 to 1.2
+The main change is the correction of the expressions for the advantage of forging
+ciphertext-tag pairs in two theorems.
+    In both cases a term 2−t that was there before has been replaced by 2St , with t is the
+tag length and S the number of submi ed tags. This term expresses the probability of
+tag forging by pure chance, in the former case in a single a empt and in the la er case
+in S a empts. In the new expression we assume the adversary gets one forgery a empt
+for each submi ed tag, while the old expression carried the implication that only a single
+tag forging a empt is considered. We thank Bart Mennink for bringing this error to our
+a ention.
+    We also added a section with a reference to the available implementations.
+
+A.3 From 1.2 to 2.0
+The mode underlying K          has been completely re-factored and so has the document.
+K       remains an authenticated encryption scheme supporting sessions, based on 12-
+round K         -p permutations and the named instances still have security strength 128
+bits. We turned K      into a parameterized authenticated encryption scheme, supporting
+a wide range of parameters. The named instances, to which we added one named L
+K      , are deﬁned by ﬁxing parameters in the general K      scheme.
+
+A.4 From 2.0 to 2.1
+We added Figures 1–2 in the original text, and the new Section 1.7 with further illustra-
+tions and examples (Figures 3–11).
+    We added Section 2.6 on implementations.
+    No change has been made to any of the algorithms. The Motorist mode, the K
+functions and their security claims remain unchanged.
+
+A.5 From 2.1 to 2.2
+The changes are:
+
+   • In Motorist, the tag length is now limited to the capacity length. This does not aﬀect
+     the K     functions.
+
+   • The deﬁnitions of Piston, Engine and Motorist have been simpliﬁed to ease under-
+     standing by the reader. In particular, Piston and Engine have slightly diﬀerent be-
+     haviours and interfaces. There are however no diﬀerence at the Motorist interface
+     and its behaviour remains fully identical to the previous version. This means that
+     there is no change in the test vectors for K     and that there is no impact on ex-
+     isting optimized implementations. It is however suggested to update reference im-
+     plementations that follow closely the Piston and Engine algorithms to match the
+     current description. The most important changes are summarized below.
+
+        – In Motorist.W    (), the loops and calls to Engine.C () and Engine.I ()
+          are now replaced by a single loop that calls the merged interface
+          Engine.W     () until both streams are exhausted.
+        – In Engine, the Et a ribute is now stored in each Piston object, which now stores
+          separate crypt (ωC ) and inject (ω I ) oﬀsets. These oﬀsets are updated by Piston.
+
+                                            34
+     – In Engine, the state machine a ribute        is removed. Engine now relies on
+       Motorist for the consistency of the operation sequence.
+     – The Engine.C      () and Engine.I     () interfaces are now merged into a sin-
+       gle Engine.W     () interface.
+     – The ﬂags        F     and      F    at Piston interface are removed. These
+       are now managed internally by Piston.
+     – Piston.S    () now only applies f to the Piston state.
+     – The se ing of oﬀset EOM is moved to Piston.G T (), which now also applies
+       f to the Piston state before extracting the tag bytes and updating the crypt
+       oﬀset.
+
+• Sections 2.5 and 3 have been restructured and updated with new results on generic
+  security and with the latest third-party cryptanalysis.
+
+• We added Section 4.6 as required for the CAESAR competition.
+
+The K      functions and their security claims remain unchanged.
+
+
+
+
+                                       35
+
