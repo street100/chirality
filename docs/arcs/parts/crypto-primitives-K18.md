@@ -88,11 +88,11 @@ Measured 2026-10-04.
 | the derived key, `derive` in `E206` | `docs/arcs/parts/crypto-primitives-K4.md:251`, under both options of `records/author-calls.md:675` (`:214`) | nothing: a key, a label and a context in, a key out |
 | a root key under `K36` | `docs/arcs/parts/crypto-primitives-K36.md:165-173`, `:242` | nothing in `K36`: a root enters through a callback generic in its brand, handed the opened key `key-custody/KC17` produces. `K36` names no entropy source |
 | custody's stall: bundle key, `r`, masks, challenges | F44 and F45 at `.planning/KEY-STALL-AUDIT.md:72-73`, carried into `docs/arcs/key-custody-arc.md:399-404` | drawn at every open, and the stall's keys are drawn and never derived from a seed; the count per open is the custody rows' |
-| cover and padding under `K49` | `docs/arcs/parts/crypto-primitives-K49.md`; a grep for draw, entropy, random and seed over the file finds one hit, `:303`, where "draws" means "separates" | nothing |
+| cover and padding under `K49` | `docs/arcs/parts/crypto-primitives-K49.md`; a grep for draw, entropy, random and seed over the file finds two hits, `:294` and `:370`, where "draws" means "separates" | nothing |
 | a wire field the receiver re-derives | `docs/arcs/parts/crypto-primitives-K47.md:147-149` | nothing; fresh entropy is the floor it cannot erase |
 | cover selection | `.planning/REACH-MODEL.md:523`, and the row's amendment | a draw per slot, as written; §3 tests it |
 | what cover defends against | `.planning/REACH-MODEL.md:407-410` | the on-path observer, for whom every slot is "opaque and identical"; against the peer being asked, cover does "nothing" |
-| what fills a slot | `.planning/REACH-MODEL.md:453-454`, `:583` | "emission is a total function of the schedule and the queue"; choosing what fills a slot costs no crypto |
+| what fills a slot | `.planning/REACH-MODEL.md:454-455`, `:582` | "emission is a total function of the schedule and the queue"; choosing what fills a slot costs no crypto |
 
 No status-ledger rung exists for this row, since it is unminted.
 
@@ -142,8 +142,8 @@ seeded. It does not lower (P2), and the arm it would fill is spellable (P4).
    rests on `.planning/REACH-MODEL.md:523`, and the reach model's own lines
    contradict it: cover defends only against the on-path observer, to whom
    every slot is opaque whatever fills it (`:407-410`), and what fills a slot
-   is a total function of the schedule and the queue (`:453-454`). So cover
-   selection needs no unpredictability, and the standing draw rate is zero.
+   is a total function of the schedule and the queue (`:454-455`). So cover
+   selection needs no unpredictability under §9's fixed cadence (`:446-452`), and the standing draw rate is zero.
 3. **No answer to "why a source is linear".** P3 shows a cap can be made linear
    today. Nothing states what that buys. Linearity of a kernel-backed cap
    gives authority and sequencing; it gives no freshness, which the kernel
@@ -165,7 +165,7 @@ and this row states what it needs from it.
 - **Form:** every consumer crosses: a nonce per packet, a selection per slot, a
   key per derivation site.
 - **Costs:** the crossing at the slot rate, 100 a second per link at a 10 ms
-  slot (`.planning/REACH-MODEL.md:583`, `:446-451`), busy or idle; a random
+  slot (`.planning/REACH-MODEL.md:583`, `:446-452`), busy or idle; a random
   nonce long enough for birthday safety on air at every packet, where `K47`
   erases a counter (`docs/arcs/parts/crypto-primitives-K47.md:143`); and a
   derived key that no longer reproduces, which requirement 4's third observable
@@ -180,19 +180,19 @@ and this row states what it needs from it.
   stream. A record holding it lacks linearity (PRB-113), so it lives in a cell
   behind a porttype, the pool pattern (`lib/ports/pool.port:27`).
 - **Forbids:** less than it appears. The backend forks
-  (`lib/lowering/tal/sys.chiral:423`), and a child inherits the parent's memory
-  image, generator included. `K30` resolves that a child opens its own cell
+  (`lib/lowering/tal/sys.chiral:423`), and a forked child inherits the parent's memory
+  image, generator included. Today's fork is followed at once by exec (`:418-420`), so nothing past the branch runs in the child; the case binds once a fork without exec is named. `K30` resolves that a child opens its own cell
   (`docs/arcs/parts/crypto-primitives-K30.md:278`); under R2 that open draws an
   epoch, and a child drawing from a copied generator draws the parent's next
   epoch, derives the same epoch key, starts its counter at zero and repeats
   every nonce, which leaks plaintext differences (KEYAKV2:1081, via
   `docs/arcs/parts/crypto-primitives-K30.md:222`). Reseeding at each open does
-  not help, since the copy happens between reseeds. A kernel draw after a fork
+  not help, since the copy happens between reseeds. A memory image restored from a snapshot repeats the generator the same way. A kernel draw after a fork or a restore
   is fresh in each process, from memory and unpinned. The generator also buys
   nothing here: once Axis 1's Shape C holds, every high-rate consumer already
   derives, and the draws left are per identity, a handful per pairing or open.
-  **This is the form the brief rules out, and the design finds it improper on
-  the fork case alone.**
+  **The design finds it improper: it buys nothing, and it repeats under a fork
+  without exec or a restored image, where a kernel draw is fresh (unpinned).**
 
 **Shape C: draw per identity, derive per use.**
 - **Form:** one linear `Entropy` cap. Each draw crosses to the kernel, and the
@@ -248,9 +248,9 @@ from `E206`. The draw counts do not change under either answer.
 | epoch (`K30`, R2 only) | per open of a link key | 1, 16 B | public |
 | epoch key, per-layer, per-hop and per-parcel keys, subkeys (`K35`, requirement 7) | per open, creation, hop | 0 | derived by `E206` |
 | keyed snapshot (`K44`) | per epoch key | 0 | absorbs a held key |
-| cover selection | per slot | 0 | a total function of schedule and queue (`.planning/REACH-MODEL.md:453-454`) |
+| cover selection | per slot | 0 | a total function of schedule and queue (`.planning/REACH-MODEL.md:454-455`), under §9's fixed cadence; a randomized schedule would take its values from a derivation under a drawn key, still no draw per slot |
 | padding and filler (`K49`) | per message | 0 | padded to a typed class and sealed |
-| a root key under `K36` | per root opening | 0 in `K36` | enters from `KC17` |
+| a root key under `K36` | per root opening | 0 in `K36` | enters from `KC17`; its draw is custody's bundle key, the next row |
 | custody's bundle key, `r`, masks, challenges (F44) | per custody open | 1 or more each; count is the custody rows' | secret |
 | pairing and ceremony: KEM key generation and encapsulation, PAKE (`K10`, `K12`) | per pairing, per ceremony | per the scheme, owed by `KS5` | secret |
 | a fresh key sent as shares over disjoint routes (`K40`) | per split | the key, plus `t` pads of its length for XOR shares (`docs/arcs/crypto-primitives-arc.md:563`) | secret |
@@ -297,8 +297,8 @@ which Shape C never holds.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 1 | Draw at every use, a userspace generator, or draw per identity? | RESOLVED | Shape C: the row's own text (`docs/arcs/crypto-primitives-arc.md:219`); Shape B fails on the fork the backend has (`lib/lowering/tal/sys.chiral:423`) against `K30`'s Q5 (`docs/arcs/parts/crypto-primitives-K30.md:278`) |
-| 2 | Does cover selection draw? | RESOLVED | no: `.planning/REACH-MODEL.md:407-410` and `:453-454`. The cell at `:523` and the row's amendment are reported for correction |
+| 1 | Draw at every use, a userspace generator, or draw per identity? | RESOLVED | Shape C: the row's own text (`docs/arcs/crypto-primitives-arc.md:219`); Shape B buys nothing at a per-identity rate and repeats under a fork without exec (the backend's fork, `lib/lowering/tal/sys.chiral:423`, execs at once, `:418-420`) or a restored image, read against `K30`'s Q5 (`docs/arcs/parts/crypto-primitives-K30.md:278`) |
+| 2 | Does cover selection draw? | RESOLVED | no: `.planning/REACH-MODEL.md:407-410` and `:454-455`, under the fixed cadence at `:446-452`; clocked cover is the measured kind, and adaptive padding falls to Deep Fingerprinting (`records/findings.md` FD-94, `:3600`). The cell at `:523` and the row's amendment are reported for correction |
 | 3 | Does a draw refuse when the source is unseeded? | RESOLVED | yes, a `not-ready` arm, on the port floor's result-sum pattern (`lib/ports/clock.port:21-23`); a caller that must wait holds a `Timer` (`:33`). The kernel behaviour this rests on is unpinned, research row below |
 | 4 | The crossing, its lowering and its registry | DEFERRED(`native-protocol/N2`) | `docs/arcs/native-protocol-arc.md:61`; law 1 is what `N2` hands this row |
 | 5 | The secret draw's carrier | DEFERRED(`key-custody/KC17`) | the opened key as a linear value (`docs/arcs/key-custody-arc.md:298`); `Secret` does not lower (P5) |
@@ -338,7 +338,7 @@ Refusing it everywhere needs the profile to hand caps, the direction
 - **Ledger row:**
   `| E<NN> | entropy-law | design | one linear entropy cap drawing per identity, the consumer table, the import and position checks, public and secret draws, derived-key reproduction | N2, KC17, K33, E206 | SH |`
 - **Size:** no new module of more than a few lines; the element is a gate.
-  One gate script of 100 to 150 lines, on the basis of `K30`'s 80 to 120
+  One gate written in chirality on `E208`'s floor, since no new gate is written in shell (`records/author-calls.md:546`), of 100 to 150 lines on the basis of `K30`'s 80 to 120
   (`docs/arcs/parts/crypto-primitives-K30.md:318`), and five to seven fixtures
   of about 20 lines each, on the basis of P3 and P4. All `unmeasured`. The gate
   carries: an import check over the crypto modules for the entropy registry
