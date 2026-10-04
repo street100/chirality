@@ -1,0 +1,4254 @@
+Practical Non-interactive Publicly Verifiable Secret Sharing with
+Thousands of Parties
+1 1 2
+Craig Gentry , Shai Halevi , and Vadim Lyubashevsky
+1
+Algorand Foundation, USA
+2
+IBM Research, Swisserland
+Abstract. Non-interactive publicly verifiable secret sharing (PVSS) schemes enables (re-)sharing of
+secrets in a decentralized setting in the presence of malicious parties. A recently proposed application of
+PVSS schemes is to enable permissionless proof-of-stake blockchains to “keep a secret” via a sequence
+of committees that share that secret. These committees can use the secret to produce signatures on
+the blockchain’s behalf, or to disclose hidden data conditioned on consensus that some event has
+occurred. That application needs very large committees with thousands of parties, so the PVSS scheme
+in use must be efficient enough to support such large committees, in terms of both computation and
+communication. Yet, previous PVSS schemes have large proofs and/or require many exponentiations
+over large groups.
+We present a non-interactive PVSS scheme in which the underlying encryption scheme is based on the
+learning with errors (LWE) problem. While lattice-based encryption schemes are very fast, they often
+have long ciphertexts and public keys. We use the following two techniques to conserve bandwidth:
+First, we adapt the Peikert-Vaikuntanathan-Waters (PVW) encryption scheme to the multi-receiver
+setting, so that the bulk of the parties’ keys is a common random string. The resulting scheme yields
+Ω(1) amortized plaintext/ciphertext rate, where concretely the rate is ≈ 1/60 for 100 parties, ≈ 1/8
+for 1000 parties, and approaching 1/2 as the number of parties grows. Second, we use bulletproofs over
+a DL-group of order about 256 bits to get compact proofs of correct encryption/decryption of shares.
+Alternating between the lattice and DL settings is relatively painless, as we equate the LWE modulus
+with the order of the group. We also show how to reduce the the number of exponentiations in the
+bulletproofs by applying Johnson-Lindenstrauss-like compression to reduce the dimension of the vectors
+whose properties must be verified.
+An implementation of our PVSS with 1000 parties showed that it is feasible even at that size, and
+should remain so even with one or two order of magnitude increase in the committee size.
+[page 1]
+Table of Contents
+1 Introduction . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+1.1 The PVSS Problem and Related Work . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+1.2 An Overview of Our PVSS Construction . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+1.3 Organization . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+2 The Underlying Encryption Scheme . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+2.1 Learning with Errors (LWE) . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+2.2 Variants of Regev Encryption . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+2.3 The Multiparty Setting . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+2.4 An Optimization: Using Module-LWE over Small Rings . . . . . . . . . . . . . . . . . . . . . . . . .
+2.5 The Encryption Scheme in Our Protocol . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+3 Proofs of Smallness . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+3.1 Underlying Commit-and-Prove Systems . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+3.2 Tails of Distributions and the Johnson-Lindenstrauss Lemma . . . . . . . . . . . . . . . . . . . .
+3.3 A Modular Johnson–Lindenstrauss Variant . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+3.4 Approximate Proofs of Smallness . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+3.5 Exact Proofs of Smallness . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+3.6 Proofs of Smallness for LWE . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+4 Implementation and Performance . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+A Components and Parameters . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+A.1 Key Generation . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+A.2 Encryption . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+A.3 Proof of Decryption . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+A.4 Setting the Parameters . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+B Aggregating DL-based Commit-and-Prove Protocols . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+B.1 The Initial System . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+B.2 Step 1: Aggregating the Linear Constraints . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+B.3 Step 2: Aggregating the Norm Constraints . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+B.4 Step 3: Enforcing the Norm Constraint . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+B.5 Step 4: Removing v from the Linear Constraint . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+B.6 The End Result . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+C The Proactive VSS Scheme . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+C.1 Reducing the Verification Cost . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+D More on the Normal-Distribution Heuristic . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+E Bulletproof Variations . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+E.1 Correctness and Soundness . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+E.2 Zero Knowledge . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+E.3 Lightweight Bulletproof for Linear Relations . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+1
+1
+3
+6
+7
+7
+7
+9
+11
+11
+12
+13
+14
+14
+15
+16
+18
+21
+24
+25
+25
+25
+27
+29
+29
+30
+31
+31
+32
+32
+32
+33
+34
+37
+38
+40
+42
+[page 2]
+1 Introduction
+A publicly-verifiable secret-sharing scheme (PVSS) lets a dealer share a secret among a committee
+of shareholders, in such a way that everyone (not just the shareholders) can verify that the secret
+was shared properly and be assured that it is recoverable. A
+sender broadcast just a single message to the entire universe, from which the shareholders can get
+their shares and everyone else can check that sharing was properly done.
+further enables passing the secret from one committee of shareholders to the next, so that (a) the
+secret remains hidden from an adversary that only controls a minority in each committee, and (b)
+everyone can check that the secret is passed properly between consecutive committees.
+Such protocols play crucial role in distributed cryptography, and were studied extensively in the
+literature [16, 28, 54, 22, 52, 11, 56, 20, 14, 51, 32, 33, 23, 37, 50, 31]. They were also recently proposed
+as enablers of secure computation on large-scale distributed networks such as public blockchains [7,
+31]. Unfortunately, existing PVSS schemes in the literature fall short of what is needed for general-
+purpose secure computation in large-scale systems, where committees may scale to hundreds or
+even thousands of parties [7, 26]. See related work in Section 1.1.
+In this work we propose a new system for (proactive, noninteractive) PVSS, that remains
+feasible even with huge committees. In asymptotic terms, with security parameter
+committees, the PVSS protocol that we propose has the dealer and each committee member perform
+only O(λ+k) exponentiations and broadcast O(λ
+2
+(In addition, each party needs to perform O(λ +
+dominate the running time.)
+In terms of actual numbers, we wrote a preliminary, single-threaded, implementation of our
+system and tested it on committees of up to 1000 members.
+dealer runs in about 40 seconds (single-threaded) and broadcasts a single message of size less than
+300KB, while each committee member requires about 20 seconds to obtain its share and verify the
+proofs. As we explain in the sequel, this system can be extended to a proactive PVSS protocol for
+very large-scale systems, where the wall-clock time to refresh a secret is measured in just a few
+minutes.
+We also point out that while our goal of using LWE encryption was motivated by practical
+consideration, a side effect is that the secrecy of the PVSS scheme is preserved even against quantum
+attackers. This protects the PVSS scheme from potential “harvest-and-decrypt” attacks using future
+quantum computers. This feature may be especially important for blockchain applications, where
+all the data is “harvested” by design.
+1.1 The PVSS Problem and Related Work
+Verifiable secret sharing (VSS) was introduced by Chor et al. [16], with the objective of making
+secret sharing robust against malicious parties – i.e., a malicious dealer distributing incorrect shares,
+or malicious shareholders submitting incorrect shares in the reconstruction protocol.
+Stadler [54] introduced publicly verifiable secret sharing (PVSS), in which the correctness of
+shares is verifiable by everyone (not just shareholders). As Stadler notes, the idea appears implicitly
+in earlier works. Chor et al.’s VSS protocol [16] happened to be publicly verifiable. GMW [28] also
+3
+Clearly such schemes must rely on some form of PKI.
+4
+The implementation should also support committees that are one or two orders of magnitude larger, with only a
+mild increase in runtime.
+noninteractive PVSS scheme lets the
+3
+A proactive PVSS scheme
+λ and k-party
++k) scalars in Z and O(log(λ+k)) group elements.
+p
+λk) scalar multiplications in Z , which comes to
+p
+4
+With a 1000-member committee, the
+1
+[page 3]
+includes a PVSS protocol (section 3.3), in which shareholders generate public keys independently,
+and the encrypter sends encryptions of shares of the secret to the shareholders, together with
+NIZK proofs that the ciphertexts are well-formed and indeed encrypt shares. These early schemes
+can be made non-interactive, by using NIZKs with the PVSS protocol in [28], or by applying the
+Fiat-Shamir heuristic to the Σ-protocols in [54].
+Later PVSS works focused primarily on improving the efficiency of non-interactive ZK proofs
+for the ciphertexts, and minimizing the assumptions underlying those proofs [22, 52, 11, 56, 20, 14,
+51, 32, 33, 23, 37, 50, 31]. Below, we will focus on PVSS schemes that follow the GMW approach to
+PVSS, where shareholders receive shares encrypted under their own independently generated public
+keys. In [48], this approach to PVSS is called “threshold encryption with transparent setup”. We can
+categorize these PVSS schemes according to what underlying encryption scheme they use to encrypt
+shares. For the most part, these schemes all use 1) Paillier encryption, 2) ElGamal encryption of
+scalars “in the exponent”, 3) pairing-based encryption of elements of the source group of the bilinear
+map, or 4) lattice-based encryption.
+Paillier encryption [45] might at first appear ill-suited to PVSS in the “threshold encryption
+with transparent setup” setting, as shareholders have different Paillier public keys, and therefore
+have incompatible plaintext spaces that make it awkward to prove relationships among shares.
+However, this problem can be overcome by using a common interval that is inside the plaintext
+spaces of all of the Paillier keys, and using a proof system that proves (among other things) that
+the encrypted message is indeed within this interval. Camenisch and Shoup [14] build an encryption
+scheme with verifiable encryption and decryption, based on Paillier’s decision composite residuosity
+assumption, that uses such an “interval” approach; the Σ-protocols for verifiable encryption and
+5
+decryption each require only O(1) exponentiations. Recently, Lindell et al. [37] used essentially a
+version of Camenisch-Shoup to construct a PVSS scheme with O(k) exponentiations per commit-
+6
+tee member (during re-sharing), for committees of size k (see Section 6.2). Later schemes using
+variants of Paillier to encrypt PVSS shares include [51, 33, 23]. All of these PVSS schemes have
+the usual disadvantage of schemes related to Paillier, namely that exponentiations are expensive,
+3
+as the exponentiations are over a group whose size should in principle be about exp(O(λ )) for
+security parameter λ to maintain sufficient security against the number field sieve, and which in
+practice is much larger than, say, an elliptic curve group with comparable security (against classical
+computers). Also, the size of the proofs is linear in the size of the ciphertexts.
+PVSS schemes that encrypt shares “in the exponent” include [52, 37, 31]. In those schemes,
+recovering the secret itself requires solving DL, which is only possible when the secret is small. For
+example, Groth’s PVSS scheme [31, 30], affiliated with the Dfinity blockchain, shares the secret for
+BLS signing [9] by dividing it “into small chunks, which can be encrypted in the exponent and
+later extracted using the Baby-step Giant-step method”. That scheme employs a weak range proof
+to demonstrate that the chucks in the exponent are small enough to be recovered. The scheme has
+numerous optimizations, such as using the same randomness for ciphertexts in the multi-receiver
+setting. The paper [31] mentions an implementation, but does not provide details.
+Bilinear-map-based PVSS schemes can verifiably encrypt source group elements, as opposed to
+scalars [19, 55]. An advantage of these schemes is that proofs of smallness – such as those needed in
+Camenisch-Shoup and Groth’s PVSS scheme – are unnecessary, as the bilinear map makes verifiable
+encryption very natural [8, 21]. A disadvantage is that these schemes are limited to settings where
+5
+In earlier work, Fouque and Stern [20] informally present a somewhat similar scheme.
+6
+Lindell et al. also constructed a scheme that avoids Paillier, but with much higher bandwidth.
+2
+[page 4]
+one is content to have the secret be a source group element – e.g., as when the secret is being used
+as a signing or decryption key in a pairing-based cryptosystem.
+Lattice-based encryption schemes can encrypt large scalars, and have encryption and decryption
+7
+procedures that are much faster than group-based schemes. The main disadvantage of lattice-based
+schemes is high bandwidth, as lattice-based ciphertexts and public keys are in the order of kilobytes.
+The high bandwidth issue, however, can often be amortized away, since many plaintexts can be
+packed into a single ciphertext, as in the Peikert-Vaikuntanathan-Waters encryption scheme [47].
+In principle, ciphertext expansion in lattice-based schemes can be arbitrarily small [12]. Also, very
+small ciphertext expansion (e.g., close to 2) can be compatible with very high performance that
+can be orders of magnitude better than Paillier-based schemes [24]. (See also [44, 43], cf. [53].)
+Proving that lattice-based ciphertexts are well-formed requires proofs of smallness (for vectors
+that should be small, such as the secret key, encryption randomness). Some lattice-based schemes
+[36, 17] have used the approach of decomposing the coefficients of the vectors into their binary
+representations, and then proving that each purported bit in the representation is indeed in {0, 1}.
+Alternatively, one can use an approach somewhat similar to Camenisch-Shoup: a Σ-protocol that
+proves that a vector is inside a certain ball by revealing a statistically masked version of that
+vector. In the lattice setting, Lyubashevsky [38] showed how to use rejection sampling to reduce
+the required size gap between the masking vector and masked vector. Some other works on proofs
+of smallness are: [5, 18].
+In this paper, we are motivated in part by the blockchain setting, where PVSS can help enable
+a blockchain to “keep a secret” [7] that it can use to sign or decrypt conditioned upon events,
+but where bandwidth is at a premium. Currently, blockchains almost exclusively use proof systems
+8
+based on QAPs [46, 29] or bulletproofs [13], because these have the most concise proofs.
+1.2 An Overview of Our PVSS Construction
+We assume we have a PKI, in which each party (and potential shareholder) has independently
+generated its own key pair for public-key encryption. Based on this PKI, our goal is to design
+a practical non-interactive PVSS scheme that allows a dealer to share a secret by verifiably (in
+zero-knowledge) encrypting shares of the secret to a “committee” of shareholders under their keys.
+The scheme should also allow each committee member to act as a dealer and verifiably “re-share”
+its share to the next committee of shareholders. We use Shamir secret sharing, though essentially
+any linear secret sharing will do.
+Our PVSS scheme arises out of two design choices – namely, 1) to use lattice-based encryption,
+and 2) to use bulletproofs. Below, we explain these choices and their consequences.
+Lattice-based encryption Lattice-based encryption is a good fit for PVSS, not only because
+it is exceptionally fast, but also because its disadvantages turn out not to be big problems in
+the PVSS setting. One apparent disadvantage is that lattice-based encryption has long public
+keys and ciphertexts. However, in the multi-receiver setting of PVSS, this disadvantage can be
+amortized away by adapting the Peikert-Vaikuntanathan-Waters (PVW) encryption scheme [47] to
+7
+Of course, this statement refers to basic, possibly additively homomorphic lattice-based encryption schemes, not
+fully homomorphic encryption.
+8
+Despite being compact, bulletproofs have linear verification complexity. The Dory scheme [35] is similar to bullet-
+proofs, but with logarithmic verification complexity.
+3
+[page 5]
+the multi-receiver setting. Another apparent disadvantage is that, for lattice-based PVSS, proving
+that ciphertexts are well-formed requires zero-knowledge proofs of smallness – e.g., that the “noise”
+in the ciphertexts is small. However, as we have seen in Section 1.1, PVSS and verifiable encryption
+schemes based on Paillier and ElGamal “in the exponent” also employ weak range proofs, and
+therefore they have no advantage over lattices here.
+We briefly review the PVW lattice-based encryption scheme, as used in our PVSS scheme. The
+scheme uses a public random matrix A that is common to all parties. Each party
+secret vector si, and sets bi = si · A + ei to be its public key.
+that there are k of them) are collected into a matrix
+ 
+A
+system is . The encryption of a message vector
+B
+   
+A e
+1
+r +
+B e
+2
+where r, e , e are vectors with small coefficients and all operations take place in
+1 2
+member will use this scheme to encrypt k re-shares of its share to the next
+Note how well the PVW scheme is suited to the multi-receiver setting. In the basic setting of
+(single-user) Regev encryption [49], each user has its own matrix
+here A is amortized across all parties. Moreover, note that an encryption to an extra user costs just
+an extra element in Z . When the number of users becomes large, the ciphertext expansion factor
+q
+becomes a small constant.
+As far as we know, ours is the first use of the PVW lattice-based encryption scheme in the
+multi-receiver setting. Proving the security of PVW in this setting is subtle: when decrypting each
+user implicitly obtains the inner product of s and
+i
+needs to show that, for practical parameters, the secrets are still hidden despite the leakage. We
+cover this issue in Section 2.3.
+Bulletproofs Our second design choice is to use bulletproofs. We are aiming for a PVSS scheme
+that can be used on a blockchain, as blockchains provide an especially compelling platform for
+PVSS. Linear-size proofs are not suitable for blockchains, as such proofs (which might appear in
+many blocks) need to be downloaded and verified by everyone that is confirming the blockchain
+state. For this reason, proof systems in use on actual blockchains are almost exclusively based on
+QAPs [46, 29] or bulletproofs [13]. Bulletproofs have some advantages over proof systems based on
+QAPs, such as being based on more natural assumptions, not requiring bilinear maps, and having
+only linear (versus quasi-linear) prover time complexity. Bulletproofs also work over small groups
+(a feature not shared by PVSS schemes based on Paillier encryption).
+Recently, Bootle et al. [10] described a variant of bulletproofs based on lattice problems. In this
+variant, the proofs are not as compact, but proof generation and verification presumably would
+be faster. As future work, it may be interesting to investigate how using this variant affects the
+performance of our scheme.
+9
+In the real scheme, each user creates several such vectors, but we defer this discussion to the body of the paper.
+10
+For convenience, we have described the system as having only
+mittees could be non-overlapping subsets of a larger set of parties.
+i generates a
+9
+The parties’ public key vectors (say
+B. The collective public key of the PVSS
+k
+m = (m , . . . , m ) ∈ Z is
+1 k
+q
+   
+0 c
+1
++ = , (1)
+m c
+2
+Z . A committee
+q
+10
+k-member committee.
+A as part of its public key, while
+r, which leaks something about r. One therefore
+k members total, but consecutive k-member com-
+4
+[page 6]
+Using lattice-based encryption and bulletproofs together
+proof system, ultimately based on bulletproofs, that allows a shareholder to prove that incoming
+and outgoing PVW ciphertexts correctly encrypt re-shares associated to its share.
+As a first step to make our encryption scheme and bulletproofs compatible, we set our LWE
+modulus q to be the order of the bulletproof group. The plaintext space of our encryption scheme –
+i.e., the space the shares live in – is also Z/(qZ).
+of the messages and prove that the ciphertext encrypts them. After this, all the proofs can be done
+using bulletproofs. The main contribution of this work is a collection of techniques, optimized for
+efficiency, to prove that a lattice encryption is valid and that the message corresponds to some DL
+committed value.
+In more detail, we create a Pedersen commitment to all the coefficients of
+now would like to prove that the committed values satisfy the linear relationship in (1). Also, very
+importantly, we need a proof that r and e have small coefficients. Proving exact relationships is the
+i
+bread and butter of bulletproofs. We handle proofs of smallness in a multi-stage process that care-
+fully calibrates the transition from “lattice world” to “bulletproof world”. Namely, in some cases,
+we first reduce the dimension of the vectors involved, and instead prove that this dimension-reduced
+vector has small coefficients. This dimension reduction in turn reduces the number of exponentia-
+tions we eventually need to perform in the bulletproof world. Before moving to bulletproof world,
+we also invoke a lattice-based (without bulletproofs) proof of smallness with a large gap. While
+this proof is “slacky”, it is sufficient to prove certain expressions do not “wrap” modulo
+we can now consider these expressions over Z. Now that we have reduced the dimension and are
+assured that mod-q statements can be lifted to statements over
+the exact l2 norm of the vectors. We provide additional techniques to hide the exact
+a bound on the norm is desired. The bulletproofs for the linear relationships and for smallness are
+aggregated to the extent possible. Details are provided below.
+Dimension reduction and slacky lattice-based proofs of smallness
+technique is based on the Johnson-Lindenstrauss lemma [34]. The idea is that for all vectors
+√
+have ∥vR∥ ≈ n∥v∥, where R is an n-column matrix whose entries are chosen from a normal
+distribution of variance 1. When R is chosen in this way, the distribution of
+chi-squared distribution and its confidence intervals are known. When the coefficients of
+instead chosen from a discrete distribution over
+heuristically verify that these confidence intervals are bounded by the continuous ones.
+−128
+would like to be in a 1 − 2 interval, then R
+between the smallest value of ∥vR∥ and the largest is under 4. This means that we can project
+an arbitrary-dimensional vector into just 256 dimensions and prove the
+vector, and be within a small factor of the correct result. And, of course, the projection operation
+is linear. The concrete bounds for the dimension-reduction technique are described in Section 3.2.
+Everything in the above discussion was based on the fact that we were working over the integers,
+rather than over Z . When working modulo q, it is possible that
+q
+has a small one. This event can clearly only occur if the coefficients of
+11
+Unlike the more standard LWE encryption in which the message also needs to be small, we use a version of the
+scheme implicit in [27] where the messages can be arbitrarily large in
+encode all of the message. We describe this in Section 2.2.
+12
+There are concrete bounds for tails of some of these distributions (e.g. [1]), but they are asymptotic and are looser
+than necessary for our concrete parameters.
+Now our goal is to construct a
+11
+Now we “simply” need to create a commitment
+r, e , and m. We
+i
+q, so that
+Z, we can use bulletproofs to prove
+l2 norm if only
+Our dimension reduction
+v, we
+2
+∥vR∥ follows the
+R are
+{0, ±1} where the probability of 0 is 1/2, one can
+12
+If we
+can have around 256 columns and then the ratio
+ℓ norm of the resulting
+2
+v has a large norm, but vR mod q
+v are large enough that
+Zq , but the length ofm⃗ has to increase to
+5
+[page 7]
+multiplication with R causes a wraparound modulo
+does not happen, and we do this in the manner as in the lattice-based proofs from [41]. We now
+explain how the technique applies to our context. The main idea is to show that all the elements
+of v are not too big. This seems a bit circular, as our goal is already to prove that
+But our requirement now is not to get a very tight bound on the norm, but simply to show that
+all the elements of v are small enough to not cause a wrap around. For this, one employs a simple
+fact that is sometimes useful in lattice cryptography [6, Lemma 2.3], which states that if a vector
+has a large coefficient, then for any y ∈ Z , ⟨v, r⟩
+q
+at least 1/2, where the coefficients of r are randomly chosen from
+therefore prove that the coefficients of v are small by committing to some masking vector
+receiving a 128-column matrix R as a challenge, and then outputting
+is to hide v, and so some rejection sampling [39] is necessary to keep the distribution of
+independent of v. Note that the gap between the actual
+prove is increased by a factor of at least the dimension of
+well-preserved under transformations and also due to the masking which is needed because we will
+actually be outputting the value vR + y. This is much larger than the factor of approximately 4 in
+the ℓ -dimension reduction above, and this is why we only employ this technique for proving that
+2
+no wrap-around occurs.
+In the context of our encryption scheme, instead of proving that the
+dimension dependent on the number of users) have small norm, we can instead prove that the
+256-dimensional vector
+   
+c1 A
+−
+c B
+2
+has small norm. Also, we prove that r · R has small norm instead of
+vectors are handled in the same way. For example, each of the
+prove that the public key b = s A + e is properly created. The combination of these techniques is
+i i i
+described throughout Section 3.
+Bulletproofs and precise proofs of smallness
+upper bound β on the squared ℓ norm of a vector
+2
+us to use tighter parameters in our lattice-based encryption scheme.) Assume
+we pick a vector x such that the squared l norm of the concatenated vector
+2
+the vector x, 4 coefficients suffice, as the non-negative integer
+as the sum of at most 4 squares. We then use the “slacky” techniques above to prove that there is
+no wraparound modulo q in the computation of the squared
+v∥x, and use bulletproofs to prove the exact quadratic relation.
+We can aggregate the relations that we prove using bulletproofs – e.g., these exact proofs of
+smallness are combined together with proofs of the linear equations in (1).
+1.3 Organization
+In Section 2 we describe our lattice-based encryption scheme, and discuss the extension of PVW to
+the multi-receiver setting. In Section 3 we present the size-proof protocols that we use in our scheme
+and their parameters. In Section 4, we provide details about our implementation. In Appendix A
+we describe the various sub-protocols that the parties run locally, for key-generation, encryption,
+q. It is therefore important to show that this
+∥v∥ is small.
+v
++ y mod q has a large coefficient with probability
+{0, ±1} as above. One would
+y,
+vR + y. The purpose of y
+vR + y
+ℓ norm of v and that of what we can
+∞
+v. This is because the ℓ∞ norm is not
+long vectors ei (with
+short
+ 
+0
+r − · R (2)
+m
+r. Other purportedly short
+k new committee members needs to
+Suppose now that we want to prove a tighter
+v = (v , . . . , v ). (Proving tighter bounds allows
+1 k
+β is an integer. First,
+v∥x is exactly β. For
+P
+2
+β − v can always be expressed
+i
+l2 norm of v∥x. Then, we commit to
+6
+[page 8]
+decryption, and secret re-sharing. In Appendix B, we describe how to aggregate the bulletproof
+instances from all these components into just two bulletproof instances. Finally, in Appendix C we
+explain how we put all these components together in a (proactive) publicly-verifiable secret-sharing
+protocol. We also provide more motivation for one of our heuristics in Appendix D, and review in
+Appendix E the Bulletproof variants that we use.
+2 The Underlying Encryption Scheme
+In this section we develop the encryption scheme that is used by our protocol, starting from a
+(variant of) PVW encryption [47] and specializing it to our needs.
+Below we denote integers and scalars by lowercase letters, vectors by bold lowercase letters,
+and matrices by uppercase letters. Vectors are considered row vectors by default. (Parameters are
+denoted by either lowercase English or lowercase Greek letters). For integers
+′ q q
+x mod q the unique integer x ∈ [− , + ) such that
+2 2
+lowercase letters, and it will usually be evident from context whether they are row or column. The
+l2 and l∞ norms of a vector v are denoted ∥v∥2
+(resp. ∥A∥ ) denote the largest l , (resp. l ) norm of any row in
+∞ 2 ∞
+2.1 Learning with Errors (LWE)
+The LWE problem was introduced by Regev [49]. In the decision variant, the adversary is given
+pairs (A, B) where A is chosen uniformly from Z
+n×m
+– B is chosen uniformly at random in Z , or
+q
+– B is set as B := SA + E mod q, where the entries of
+tions χ , χ over Z that output integers of magnitude much smaller than
+s e q
+probability.
+This problem is believed to be hard for many different settings of the parameters
+For some of them it is even proven to be as hard as solving some “famous” lattice problems in
+the worst case. In this work we assume that this problem is (exponentially) hard when the
+are uniform distributions on integers is some symmetric interval [
+parameters that we use were chosen according to the LWE hardness estimator of Albrecht et al.
+[3], see more details in Appendix A.4. Also in our protocol we always use
+distinction between these parameters in the sequel.
+2.2 Variants of Regev Encryption
+In [49], Regev described a public-key encryption scheme whose security is based on the hardness of
+decision-LWE. Later, Peikert, Vaikuntanathan and Waters (PVW) described in [47] a variant with
+improved plaintext-to-ciphertext expansion ratio. Our protocol is based on a variant of the PVW
+construction. Underlying it is the following “approximate encryption” scheme, where decryption
+only recovers a noisy version of the plaintext:
+Key-generation. The key-owner chooses a random
+computes B := SA + E mod q. The secret key is
+pseudorandom under the decision LWE assumption.
+x, q, we denote by
+′
+x = x (mod q). We denote vectors by bold-
+, ∥v∥∞, respectively. For a matrix A, we let ∥A∥2,
+A.
+k×m
+, and it needs to distinguish the cases where:
+q
+S, E are chosen from some public distribu-
+q with overwhelming
+k, m, n, q, χs, χe.
+χ’s
+±σ] with σ ≪ q/2. The specific
+k = m, so we drop the
+k×k n×k n×k
+A ← Z , S ← χ and E ← χ and
+q s e
+S and the public key is (A, B), which is
+7
+[page 9]
+n
+Encryption. To encrypt an n-vector x ∈ Z , the encryptor chooses
+q
+and sets c := Ar + e mod q and c := Br +
+1 1 2
+again pseudorandom under the decision LWE assumption.
+Decryption. To decrypt (approximately), the key-owner outputs
+tuting all the terms one can check that
+  
+′
+x = (SA + E)r + e + x −
+2
+where for appropriate choices of χ , χ we will have
+s e
+Plaintext Encoding To be able to fully recover the plaintext, Regev encryption uses some form of
+error-correction that allows the decryptor to compute
+encryption use encoding based on scaling, but for us it is more convenient to use a different form
+13
+of encoding (which was implicit in the homomorphic encryption scheme of Gentry, Sahai and
+∗
+Waters [27]). We encode a plaintext vector x ∈
+∗
+not just x but also a large multiple of it. Let ∆
+n
+vector (x , . . . , x ) ∈ Z is encoded in the vector (
+1 n q
+More generally, we could use a parameter ℓ
+ℓ−1 ℓ
+tor” g := (∆ , . . . , ∆, 1) ∈ Z . We then encode a vector (
+q
+nℓ
+(x g| . . . |x g) ∈ Z . The larger we set the parameter
+1 n q
+becomes, which lets us tolerate larger noise and still recover the original vector. (On the other
+hand, we need to increase the number of rows in the secret key from
+entry x in the original plaintext vector, the approximate-decryption above yields a noisy
+i
+′
+x = xg + e mod q, and x can then recovered using the decoding procedure from Fig. 1.
+i
+′ ′ ℓ
+Decode((x , . . . , x ) ∈ Z ): # x
+1 ℓ q
+1. For i = 1, . . . , ℓ − 1
+′ ′
+let yi := xi+1 − ∆xi mod q # y
+P
+ℓ−1
+ℓ−i−1
+2. Set z := ∆ · y # telescopic cancellation,
+i
+i=1
+ℓ−1
+3. Set e := z mod ∆ # e
+′ ℓ−1
+4. Output (x1 − e)/∆ # =
+Fig. 1. The plaintext decoding procedure
+As long as all the e ’s are bounded in magnitude below
+i
+y = e − ∆e in Row 2 holds not only modulo
+i i i+1
+ℓ−1
+have z = e − ∆ e over the integers, and since
+1 ℓ
+over the integers, so we recover the correct output
+For our implementation we stuck to the setting
+In general, however, setting a slightly larger value (such as
+parameters, since it can tolerate larger noise and therefore smaller lattice dimension for the same
+security level. We leave exploring this direction to future work.
+13
+The reason that this encoding method is better for us, is that it allows us to work only with
+variants of Regev encryption one usually must work with both
+k k n
+r ← χ , e ← χ , e ← χ ,
+1 2
+s e e
+e + x mod q. The ciphertext is (c , c ), which is
+2 1 2
+′
+x := c − Sc mod q. Substi-
+2 1
+′
+e
+z }| {
+S(Ar + e ) = x + Er + e − Se ,
+1 2 1
+′
+∥e ∥ ≪ q.
+∞
+′
+x from the noisy x . Most variants of Regev
+n ℓn
+Z by a higher-dimension x ∈ Z that includes
+q q
+√
+2
+:= ⌊ q⌋ and g := (∆, 1) ∈ Z . The dimension-n
+q
+2n
+x g| . . . |x g) ∈ Z .
+1 n q
+√
+ℓ
+≥ 2 and set ∆ := ⌊ q⌋ and the “gadget vec-
+x , . . . , x ) in the higher-dimension
+1 n
+ℓ, the more redundant the encoded vector
+n to ℓn.) Specifically, for each
+ℓ-vector
+′ ℓ−i
+= x∆ + ei mod q
+i
+i = ei − ∆ei+1 (w/o mod-q reduction)
+ℓ−1
+z = e − ∆ e
+1 ℓ
+= e
+1
+x
+ℓ−1
+q/2(∆ + 1) ≈ ∆ /2, then the equality
+q but also over the integers. In that case we also
+ℓ−1
+|e | < ∆ /2 then also e = e in Row 3 holds
+1 1
+x.
+ℓ = 2, which is somewhat simpler to implement.
+ℓ = 4) may lead to somewhat better
+Zq elements. In other
+Z and Z for some p ≪ q.
+q p
+8
+[page 10]
+2.3 The Multiparty Setting
+A very useful property of the scheme above is that the
+only rows {1 + (i − 1)ℓ, . . . , iℓ} of the secret key matrix
+S the sub-matrix of S consisting only of these rows, and let
+i
+of entries {1 + (i − 1)ℓ, . . . , iℓ}, then x can be recovered by setting
+i
+using the decoding procedure from Fig. 1.
+It is therefore possible to use the encryption scheme above in a multiparty setting, where all
+parties share the same random matrix A (a common-random-string which is chosen by a trusted
+party during setup), and each party i chooses its own secret key
+and computes its own public key B := S A + E
+i i i
+The global public key is then set to include the matrix
+are viewed as sub-matrices of the public-key matrix
+n
+with the plaintext vector x ∈ Z viewed as having one plaintext element
+q
+party i. For decryption, each party i uses its secret key
+then apply the decoding procedure from Fig. 1 to recover
+LWE with Leakage The multiparty setting above brings up a new problem: what happens when
+some of the parties are dishonest and deviate from the prescribed distribution for choosing their
+public keys? The issue is that encryption uses the same vector
+elements to all the parties. When party i is dishonest and
+may leak information about r to the adversary, potentially making it possible for it to distinguish
+some other B r + e from random and maybe learn something about the plaintext encrypted for
+j j
+party j.
+Luckily, some characteristics of our application make it possible to counter this threat. In
+particular, each party i in our protocol is required to prove that its public key is “well formed”.
+Namely it must provide a proof of knowledge of S
+where the l norm of the rows in S , E is bounded by some known bounds
+2 i i
+this setting, we can reduce security to plain LWE (without any leakage), as long as the encryptor
+chooses e from a somewhat wider distribution than
+2
+Fix the LWE parameters k, n, q, χ , χ , and let
+s e1
+vector from χ , χ , respectively, along any fixed direction. Specifically, we require that for any fixed
+s e1
+k k k
+v ∈ Z , choosing s ← χ and e ← χ we get
+q s e
+|⟨v, s⟩| ≤ ρ · ∥v∥ and
+s 2
+except perhaps with a probability negligible in κ
+our protocol must prove, and let χ be another noise distribution over
+e2
+14
+so that χe2 is statistically close to χe2 + δ for any fixed integer offset
+consider the following game between an adversary and a challenger:
+– The challenger chooses, sends to the adversary a random matrix
+n×k
+– The adversary chooses S ∈ Z and E ∈ Z
+q
+each row in S, E is bounded by β , β , respectively. The adversary sets
+s e
+15
+sends S, E, B to the challenger.
+14
+Up to a distance negligible in κ.
+15
+The adversary sends not only B but also S, E to the challenger, since in our protocol it will have to prove knowledge
+of these matrices so they can be extracted from it.
+i’th plaintext value x can be recovered using
+i
+S (indexing start at 1). To wit, denote by
+c be the sub-vector of c consisting
+2,i 2
+′ ℓ
+x := c − S c ∈ Z , then
+2,i i 1 q
+ℓ×k ℓ×k
+S ← χ and noise E ← χ ,
+i
+s e
+mod q.
+A, followed by all the B ’s in order (which
+i
+B from above). Encryption works just as above,
+x ∈ Z destined to each
+i q
+′
+S to get the noise vector x = x g + e ,
+i i i
+i
+′
+x from x .
+i i
+r for encrypting all the plaintext
+Bi is chosen adversarially, seeing Bir + ei
+, E such that B := S A+E mod q, and moreover
+i i i i i
+β , β , respectively. In
+s e
+e .
+1
+ρ , ρ ∈ R be factors that bound the size of
+s s
+|⟨v, e⟩| ≤ ρ · ∥v∥ ,
+e 2
+. Let β , β ∈ R be the bounds that the parties in
+s e
+Z, which is wide enough
+δ ≤ ⌈ρsβe + ρeβs⌉. Then
+k×k
+A ∈ Z .
+q
+n×k
+, subject to the constraint that the l norm of
+2
+q
+B = SA + E mod q and
+9
+[page 11]
+k k
+– The challenger chooses r ← χ , e ← χ , e
+1 2
+s e1
+also tosses a coin σ ∈ {0, 1}.
+If σ = 1 then the challenger sets c := Ar + e
+1
+If σ = 0 then the challenger sets c := u and
+1
+– The challenger sends (c1, c2) to the adversary, and the adversary outputs a guess
+Lemma 2.1. Let the parameters k, n, q, χs, χe1, and
+ness of decision-LWE with parameters k, n, χ , χ
+s
+negligible advantage in guessing the value of σ.
+Proof. Substituting all the variables above, we have
+ 
+(Ar + e , Br + e ) = Ar + e , (
+1 2 1
+ 
+= Ar + e1, S
+(s)  
+≈ Ar + e , S
+1
+The last relation follows directly from the hardness of decision LWE with these parameters. To see
+why the penultimate relation holds, note that ∥E
+probability, and therefore e is statistically close to
+2
+Semantic Security in the Multiparty Setting
+security for the honest parties in our protocol, even if the dishonest parties deviate from the
+prescribed distribution for choosing their public keys. (As long as they successfully prove knowledge
+of S, E as above.)
+To that end, we modify the encryption procedure from Section 2.2 so that it uses the wider noise
+χ rather than χ when choosing the noise vector
+e2 e
+all the honest public keys as the matrix A from the lemma, and the dishonest public keys are viewed
+as the matrix B from the lemma. We note that with this view, the matrix
+from the adversary’s perspective. Lemma 2.1 tells us that
+even given Br + e , and the encryption scheme uses the part of
+2
+parties’ public keys to mask the plaintext values for these parties, hence we get semantic security.
+How Wide Must χ Be? Lemma 2.1 requires that
+e2
+term δ := Er − Se, i.e., larger by at least the (statistical) security parameter. In our application,
+however, making χ very wide is costly: For security of 128 bits, adding one bit to the width of
+e2
+increases by about 40 the dimension of the LWE secret that we need to use. (So making it (say)
+50-bit wider will increase the dimension by almost 2000.)
+However, in our setting it seems likely that setting
+size of) δ is safe, since the encryption randomness and noise are only used once, and the adversary
+gets at most t < 1000 samples from the “leakage”.
+making χ only large enough so the distributions
+e2
+we set it large enough to ensure that the R´enyi divergence between them is a small constant. While
+this is not enough to prove that decision-LWE remains hard, it is enough to show that the search
+problem remains hard. As we are not aware of any attack on decision-LWE that does not go via
+full recovery of the LWE secret, we take it as a strong indication of security even in our setting.
+10
+k k
+← χ , and a uniformly random vector u ∈ Z . It
+e2 q
+mod q and c := Br + e mod q.
+1 2 2
+c := Sc + e mod q.
+2 1 2
+′
+σ for σ.
+ρs, ρs, χe2 be as above. Then under the hard-
+, the adversary in the game above has only a
+e1
+
+SA + E)r + e (3)
+2
+
+(Ar + e1) − Se1 + Er + e2
+ (c)   
+(Ar + e ) + e ≈ u, Su + e . (4)
+1 2 2
+r − Se∥ ≤ ρ β + ρ β except with a negligible
+∞ s e e s
+Er − Se + e .
+1 2
+Lemma 2.1 implies that we can get semantic
+e . We then view the CRS matrix together with
+2
+A is pseudorandom
+A⃗r +e⃗ is indistinguishable from random
+1
+A⃗r +e⃗ corresponding to the honest
+1
+χ is very wide, enough to “flood” the
+e2
+χ
+e2
+χe2 only slightly larger than (the expected
+We therefore took a pragmatic approach,
+t t
+χ and χ + δ are “not too far”. Specifically,
+e2 e2
+[page 12]
+In more detail, in Appendix A.4 we establish a high-probability bound on the
+(call it μ). We use the heuristic of modeling χ
+2
+variance σ (where σ is the parameter that we need to set). Using analysis similar to [4, 2], we
+bound the R´enyi divergence of order α between
+use the probability-preservation property of R´enyi divergence to conclude that for any event
+that depends on a vector v, we have
+Pr [E(v)] ≥ Pr
+t
+v←χ v←χ
+e2
+In particular the above holds for the event in which the adversary finds the LWE-secret
+√
+ting σ = b 2πt and using (say) α = 2, yields
+2
+Pr t [E(v)] /e. By the hardness of search-LWE, the probability on the left-hand side is neg-
+v←χ +δ
+e2
+ligible, and hence so is the probability on the right-hand side.
+2.4 An Optimization: Using Module-LWE over Small Rings
+As is common in lattice-based cryptosystems, we gain efficiency by using operations over higher-
+degree algebraic ring rather than directly over the integers. In our multiparty setting parties use
+ℓ-row public key (to enable or input encoding), so instead we use operations over a ring of dimension
+ℓ+1
+ℓ, namely R Z[X]/(X ). (We also denote R
+ℓ=
+implementation uses ℓ = 2, and more generally we may use slightly larger value such as
+This means that the parties’ secret-key and noise vectors can now be specified using half as many
+scalars, so in our protocols the parties will need to commit and prove relations for half as many
+variables. The scheme thus needs to choose low-norm elements in
+their representation in the power basis using the same distributions
+use the same notations χ , χ , χ for both the
+s e1 e2
+Rℓ.
+2.5 The Encryption Scheme in Our Protocol
+Using all the components above, we describe here explicitly the encryption scheme as we use it in
+our protocol:
+Parameters. Denote by n the number of parties and
+parties. For LWE we have a modulus q, The dimension
+and the secret- and noise-distributions χ , χ
+s e
+We also have the redundancy parameter ℓ, and we denote
+√
+ℓ
+∆ = ⌊ q⌋ and let the “gadget vector” be g
+g ∈ R .
+ℓ,q
+Common reference string. A random matrix
+Key-generation. Each party i chooses the secret key and noise vectors in
+k
+ei ← χ , sets bi := siA + ei ∈ R as its public key, and broadcasts it to everyone.
+e1 ℓ,q
+Encryption. The global public key consists of the matrix
+matrix whose rows are all the b ’s in order.
+i
+Given n plaintext scalars x , . . . , x ∈ Z , we encode them in a vector
+1 n q
+Namely we encode each x as the element
+i
+k k k
+r ← χ , e1 ← χ , and e2 ← χ , and computes the ciphertext vectors
+s e1 e2
+T T
+c := Ar + e mod q, and
+1 1
+11
+l norm of δ
+∞
+as a zero-mean Normal random variable with
+e2
+  
+t t 2
+χ and χ + δ by ρ := exp απt · (μ/σ) , and
+e2 e2
+E(v)
+α/(α−1)
+[E(v)] /ρ.
+t
++δ
+e2
+r. Set-
+ρ = exp(1) = e and hence Pr t [E(v)] ≥
+v←χ
+e2
+ℓ+1
+= R/qR = Z [X]/(X ).) (Recall that our
+ℓ,q q
+ℓ = 4.)
+R , which is done by choosing
+ℓ
+χ , χ , χ over Z . Below we
+s e1 e2 q
+Z distribution and the induced distributions over
+t < n/2 bound the number of dishonest
+k of the LWE secrets and noise vectors,
+, χ .
+1 e2
+n = nℓ, t = tℓ, and k = kℓ. Let
+ℓ−1 ℓ
+= (∆ , . . . , ∆, 1) ∈ Z , representing the element
+q
+k×k
+A ← R .
+q
+k k
+R , s ← χ and
+i
+q s
+n×k
+A and all the b ’s. Let B ∈ R be a
+i
+ℓ,q
+n
+x = (x , . . . , x )g ∈ R .
+1 n
+ℓ,q
+x g ∈ R . The encryptor chooses three vectors
+i ℓ,q
+T T T
+c := Br + e + x mod q.
+2 2
+[page 13]
+Decryption. On ciphertext (c , c ) and secret key s , party i uses the approximate decryption
+1 2 i
+procedure to compute y := c − ⟨s , c ⟩ mod q.
+2 i 1
+This yields y = xg + e for some scalar x ∈ Z and small noise element e ∈ R , which can
+q q,ℓ
+also be written as a vector equation y = xg + e mod q. The decryptor then uses the decoding
+procedure from Fig. 1 w to recover the scalar x.
+The discussion above implies that this scheme is correct as long as the decryption noise is smaller
+ℓ−1
+than ∆ /2, and and it offers semantic security for the honest parties under module-LWE (with
+leakage if χ does not completely drown the other noise terms.)
+e2
+3 Proofs of Smallness
+Our scheme relies on parties committing to various vectors and broadcasting publicly-verifiable
+proofs about them. Some of the statements that are proven are simple linear constraints (e.g.,
+when a party proves that it re-shared its secret properly). But most of the proofs that we use are
+proofs-of-smallness, when the prover needs to convince everyone that the norms of its vectors are
+bounded by some public bounds.
+The main reason for proving smallness is that lattice-based cryptosystems only provide correct-
+ness guarantees when certain quantities are small enough. Another reason to use proofs-of-smallness
+is because the underlying proof systems that we use are only capable of proving constraints modulo
+some integer parameter P (e.g., discrete-logarithm-based commitments and proofs). To prove the
+same constraints over the integers, we augment these underlying proofs by also proving smallness
+of the relevant values, to establish that no wraparound modulo P occurs.
+A publicly verifiable proof of smallness protocol lets a prover commit to a vector and convince ev-
+eryone that the committed vector is smaller than some public bound. Such proofs are parametrized
+by the norm in question (l or l ) and a gap parameter γ ≥ 1. Completeness of such proofs for a
+2 ∞
+bound b only holds when the vector of the honest prover has norm bounded by b/γ, while soundness
+ensures that even cheating provers cannot pass verification if their vector has norm larger than b.
+Such protocols can be modeled as special cases of the commit-and-prove functionality (e.g., [15]),
+except that the constraint enforced on honest parties is more strict than that for dishonest parties.
+This is captured in the functionality SML [γ] from Fig. 2.
+l
+Parameters: norm l ∈ {l , l } and gap γ ≥ 1
+2 ∞
+−→
+The functionality maintains a list w of (vector,commitment) pairs, initially empty.
+d ∗ −→
+Commitment. Upon receiving (commit, sid, w ∈ Z , c ∈ {0, 1} ) from the prover, if w does not contain any pairs
+−→
+with the commitment value c then add the pair (w, c) to w , and send the message (receipt, sid, c, d) to everyone.
+−→
+Proof. Given a message (prove, sid, c, b ∈ R) from the prover, if w contains a pair (w, c) such that
+– either the prover is honest and ∥v∥ ≤ b/γ,
+l
+– or the prover is dishonest and ∥v∥l ≤ b,
+then send the message (proof, sid, c, b) to everyone. (Otherwise, ignore the message.)
+Fig. 2. The proof-of-smallness functionality SMLl[γ]
+12
+[page 14]
+3.1 Underlying Commit-and-Prove Systems
+Our scheme makes extensive use of underlying commit-and-prove systems, that let parties commit
+to integer values and prove relations among these committed values. Specifically, these systems lets
+a prover convince everyone of the veracity of two types of constraints:
+Linear constraints. The prover commits to the secret vector
+P
+reveal the scalar b and proves that a x =
+i i i
+Quadratic constraints. The prover commits to (
+P
+it reveals the scalar b and proves that (x +
+i
+In our implementation we use Pedersen commitments to vectors, and small variations of the Bullet-
+proof protocol [13]. (In this case the parameter P
+For the sake of self-containment, the Bulletproof variants that we use are described in Appendix E.
+We use some homomorphic properties of the commitments in order to aggregate the proofs, see
+more details in Appendix B. An alternative implementation could instead use lattice-based schemes,
+such as the BDLOP scheme from [?], at the cost of giving up on compactness.
+When using these commit-and-prove protocols in our scheme, we model them as ideal commit-
+and-prove functionalities. That is, we argue security of our higher-level protocols in a model where
+the prover presents the committed vectors to a trusted party, who verifies publicly that they satisfy
+the relevant constraint modulo P . Formally, we have a functionality similar to the one in Fig. 2
+that verifies these constraints.
+We note that for the systems that we use, proving linear constraints is cheaper than proving
+quadratic constraints, roughly because the prover only needs to commit to
+x and y. We therefore strive to only prove quadratic constraints on
+leads to noticeable savings. The main novel tool that we use for that purpose, and which we believe
+will find other applications, is in showing how to use the Johnson-Lindenstrauss lemma to reduce
+the dimension of the vectors on which we need to perform quadratic proofs. That is, we replace
+a quadratic proof on a high-dimension vector with a linear proof on that vector, combined with a
+quadratic proof on a low-dimension one (i.e. 256-dimensional). See more details later in this section.
+l2 Norm Proofs Modulo P . In our scheme we often use commit-and-prove protocols for
+quadratic constraints to prove the l -norm of a vector modulo
+2
+ward. Naively, we could try to let the prover commit to (
+P
+2 2
+quadratic proofs to prove that x = b (mod
+i i
+ever, since a cheating prover may commit to two different vectors (
+vector twice. One solution could be to add linear proofs to establish that
+could become expensive (as it may require commitments to each
+′
+Instead, after the prover commits to (x|x ) ∈
+d
+at random an offset vector u ∈ Z , and the prover uses the underlying quadratic proof protocol to
+P
+P
+2 2
+prove that (xi + ui)(xi − ui) = b − ∥u∥ (mod
+i
+′ ′
+commits to some (x|x ) with x ̸= x , then this last constraint would only hold with probability
+1/P . In our implementation we let the verifier choose only a single random scalar
+2 d−1
+the offset vector u = (1, u, u , . . . , u ). Again it is easy to see that in this case, if
+constraint only holds with probability at most d/P
+16
+See Section 3.1 for the reason for the offset vectors.
+13
+x, then given the public vector a it
+b (mod P ).
+16
+x|y), then given the public offset vectors u, v
+u )(y + v ) = b (mod P ).
+i i i
+is the order of the hard-discrete-logarithm group.)
+x rather than to both
+low-dimension vectors, which
+P , which is not entirely straightfor-
+x|x) and then directly use the underlying
+P ). This naive protocol doesn’t quite work, how-
+′
+x|x ) rather than to the same
+′
+x = x for all i, but that
+i
+i
+x separately).
+i
+2d
+Z and publishes the bound b, the verifier chooses
+P
+P ). It is easy to see that if a cheating prover
+u ∈ Z , then use
+P
+′
+x ̸= x then the
+.
+[page 15]
+3.2 Tails of Distributions and the Johnson-Lindenstrauss Lemma
+As we mentioned above, an important component in our scheme is projecting high-dimension vectors
+down to lower dimension using the Johnson-Lindenstrauss Lemma. Namely, instead of directly
+proving smallness of a high-dimension vector w, we choose a random rectangular matrix
+smallness of the lower-dimension v = wR, and use Johnson-Lindenstrauss to argue that this implies
+also tight approximation for the norm of the original
+use for the entries of R has D(0) = 1/2 and D(±
+To obtain very tight bounds, we use a heuristic that roughly states that the tail of the distri-
+bution on ∥wR∥ can be bounded as if the entries of
+Normal distribution of the same variance. A strong justification for this heuristic comes from the
+analysis of Achlioptas [1], who proved that for an arbitrary vector
+2
+ments of the induced distribution over ∥wR∥ are bounded by the corresponding moments of the
+′ 2 ′
+distribution ∥wR ∥ where the entries of R are chosen from the corresponding zero-mean contin-
+uous Normal distribution. This intuitively implies that the tails of the continuous distribution are
+fatter, and so bounding them will imply bounds on the discrete distribution. This intuition generally
+holds except that the discretization may cause some minor discrepancies that vanish exponentially
+with the dimension k. See more discussion in Appendix D. This heuristic lets us use the following
+bounds when setting concrete parameters:
+Fact 3.1 Let N be the continuous normal distribution centered at
+2 17
+the χ distribution with k degrees of freedom. Then for every vector
+  
+1
+Pr w, √ r > 9.75 · ∥w∥
+d
+r←N 2
+"
+2
+1
+2
+√
+Pr wR < 30 · ∥w∥
+d×256
+R←N 2
+"
+2
+1
+2
+Pr √ wR > 337 · ∥w∥
+d×256
+R←N 2
+Corollary 3.2. [heuristic] Let D be a distribution on
+1
+D(0) = . Under the heuristic substitution of D
+2
+Pr [|⟨w, r⟩| >
+d
+r←D
+2
+Pr [∥wR∥ <
+d×256
+R←D
+2
+Pr [∥wR∥ >
+d×256
+R←D
+where ⪅ denotes a heuristic bound.
+3.3 A Modular Johnson–Lindenstrauss Variant
+In some cases we need a high probability bounds on the size of
+of wR itself. When the bound that we seek is sufficiently smaller than
+corollary:
+17 2
+The χ distribution with k degrees of freedom is the distribution of
+14
+R, prove
+w. (Specifically, the distribution D that we
+1) = 1/4.)
+R were chosen from the zero-mean continuous
+n×k
+w and R ← D , all the mo-
+2
+0 with variance 1, and χ [k] be
+d
+w ∈ Z it holds that:
+
+h i
+√
+−141
+= Pr |y| > 9.75 · 2 < 2 .
+y←N
+#
+−128
+= Pr [y < 60] < 2 .
+2
+y←χ [256]
+#
+−128
+= Pr [y > 674] < 2 .
+2
+y←χ [256]
+1
+{0, ±1} such that D(1) = D(−1) = and
+4
+1 d
+with √ N , for every vector w ∈ Z :
+2
+−141
+9.75 · ∥w∥] ⪅ 2 ,
+2 −128
+30 · ∥w∥ ] ⪅ 2 ,
+2 −128
+337 · ∥w∥ ] ⪅ 2 ,
+wR mod P rather than the size
+P , we get this as an easy
+k
+P
+2
+x where x ← N .
+i i
+i=1
+[page 16]
+Corollary 3.3. Fix d, P ∈ Z and a bound b ≤
+D[0] = 1/2 and D[±1] = 1/4, then Pr [∥wR
+d×256
+R←D
+Proof. We have two cases:
+– The first case is when ∥w∥ ≥ P/4d. Let i
+∞
+least P/4d, and consider any column of R (denoted
+r, at most one of the three values {0, ±1} yields
+that all the columns of R yield entries smaller than
+√
+then P/8d > b 30 and therefore
+√
+Pr [∥wR mod P ∥ < b 30] ≤
+d×256
+R←D
+– The second case is when ∥w∥∞ < P/4d. Here with probability one we have
+so mod-P reduction has no effect and the assertion follows directly from Corollary 3.2.
+3.4 Approximate Proofs of Smallness
+A tool from previous work that will be used as a subroutine in most of our new proofs is a zero-
+knowledge proof that proves that a committed vector has small coefficients. We use the approximate
+proofs of l -smallness of Lyubashevsky et al. [42] (which also utilize rejection sampling, as is
+∞
+common in lattice-based proofs). This proof system has a fairly large gap between the
+the vector used by honest provers and what the prover can prove. But this gap will not show up
+in the rest of our scheme, because these proofs are only used to show that there is no wraparound
+modulo P (after which we use an exact proof for
+proof is that the dimension of the transmitted vector is just 128, irrespective of how long the vector
+whose smallness we would like to prove.
+To bound the size of a vector w, the prover commits to
+at random to be somewhat larger than w), and sends the commitments to the verifier. The verifier
+chooses a small random matrix R, and the prover opens
+that it is indeed the right z wrt w and y), and the verifier checks that
+on the following lemma.
+Lemma 3.4 ([42], Lemma 2.5). Fix q, d ∈
+d
+[±q/2] . Let D[0] = 1/2 and D[±1] = 1/4, then choosing
+
+Pr wR + y mod q
+∞
+R
+Describing the proof system in more detail, we use a hard-DL group of order
+commit-and-prove protocols, as follows. The prover holds a vector
+discrete-log-based commitment to w (e.g., Pedersen). The goal of the protocol is to prove that
+has l norm bounded by some known b, where for the honest prover we assume that
+∞
+(with γ our gap parameter).
+0. We use security parameter λ = 128 and the size gap is
+d
+1. The prover has a vector w ∈ Z of bounded size
+commitment to w.
+15
+d
+P/45d, and let w ∈ [±P/2] with ∥w∥ ≥ b. Let
+√
+−128
+mod P ∥ < b 30] < 2 .
+be an index of an entry in w with magnitude at
+r): After choosing all but the i’th entry in
+|⟨w, r⟩ mod P | < P/8d. Hence the probability
+256
+P/8d is at most (1/2) . Since b ≤ P/45d
+−256
+Pr [∥wR mod P q∥ < P/8d] ≤ 2 .
+R
+256
+wR ∈ [±P/2] ,
+l norm of
+∞
+l norm modulo P ). The main feature of this
+2
+w and to a masking vector y (chosen
+z = wR + y (and convinces the verifier
+z is small. Soundness relies
+128
+Z and any two vectors y ∈ [±q/2] and w ∈
+d×128
+R ← D we have
+
+1 −128
+< ∥w∥ < 2 .⊔⊓
+∞
+2
+P for the underlying
+w, and the verifier holds a
+w
+∥w∥ ≤ b/γ
+∞
+√ √
+γ = 2 · 9.75λ d < 2500 d.
+∥w∥ ≤ b/γ, and the verifier knows a
+∞
+[page 17]
+2. The prover chooses a uniform masking vector
+commitment to y.
+3. Let D(0) = 1/2 and D(±1) = 1/4, the verifier chooses
+4. The prover computes u := wR and z := u +
+∥u∥ > b/2λ or ∥z∥ > b/2.
+∞ ∞
+If the two tests above passed, then the prover sends
+indeed z = wR + y (mod P ).
+5. The verifier accepts if the ZKPOK succeeds, and in addition
+Lemma 3.5. The protocol above is an approximate proof-of-smallness for the
+√
+gap γ < 2500 d.
+Proof. The honest prover has ∥w∥ ≤ b/γ, so by the first part of Claim 3.2 and the union bound,
+∞
+√ √
+we have that ∥u∥ ≤ 9.75 d∥w∥ ≤ 9.75 db/γ < b/
+∞ ∞
+A restart due to this check therefore only happens with negligible probability.
+Conditioned on ∥u∥∞ ≤ b/2λ, the rejection sampling check for
+about u (or w), by [39]. Furthermore, using the analysis from [40, Section 5.2], the probability
+of the prover restarting due to this check is about 1
+repetitions is constant.
+It is left to show soundness, so consider a cheating prover with
+−128
+prover has probability at most 2 of getting
+completes the proof.
+3.5 Exact Proofs of Smallness
+Using the protocol from Section 3.4, combined with a sum-of-squares proof, we can get an efficient
+exact proofs of smallness, provided that the bound
+√
+than P . Roughly, to prove that a value x has magnitude smaller than some public bound
+2 2 18
+sufficient to show that b − x is non-negative,
+squares: After committing to x, the prover finds and commits to four other integers
+2 2 2 2 2 2
+that b − x = α + β + γ + δ . The prover uses the underlying commit-and-prove systems to
+show that this equality holds modulo P , and also uses the approximate proof from above to show
+that the numbers are small enough so that they do not trigger a wraparound modulo
+together, this means that this constraint holds over the integers, hence proving that indeed
+In our implementation we actually use a slightly more general version, where the prover may
+wish to amortize over m instances of this problem. The upside of amortizing is that he will only
+need one l proof (as opposed to one per vector). The downside is that the size-bounds that we
+∞
+can prove this way are slightly more restricted, since the gap in the approximate proofs grows with
+(the square root of) the total dimension of all the vectors combined.
+The protocol is described below. In this description we assume that commitments to different
+vectors can be combined to a single commitment for the concatenated vector (as needed for the
+underlying proofs systems). This clearly holds for the Pedersen commitments that we use in our
+implementation.
+d
+1. The prover has m vectors w1, . . . wm ∈ Z , and the verifier has commitments to all these vectors.
+For each vector w , the prover wants to prove that
+i
+√
+Denote b = maxi bi, and assume that b < P /
+18
+More generally, to show that x ∈ [a, b] it is sufficient to show that (
+16
+b 1
+λ
+y ← [ ±⌈ (1 + )⌉ ] and sends to the verifier a
+2 λ
+d×λ
+R ← D and sends it to the prover.
+y. It restarts the protocol from Step 2 if either
+z to the verifier along with a ZKPOK that
+∥z∥ ≤ b/2.
+∞
+l∞ norm, with size
+7 −141 −134
+2λ except with probability 2 ·2 = 2 .
+∥u + y∥∞ ≤ b/2 leaks nothing
+1
+− ≈ 0.63. Hence the expected number of
+e
+∥w∥∞ > b. By Lemma 3.4 such
+∥wR + y mod P ∥ ≤ b/2, regardless of y. This
+∞
+b that we need to prove is sufficiently smaller
+b, it is
+which can be done by representing it as a sum of
+α, β, γ, δ such
+P . Taken
+|x| < b.
+∥w ∥ ≤ b (where the b ’s are public).
+i i i
+√
+(3536(d + 4) m).
+x − a)(b − x) is non-negative.
+[page 18]
+2. For each w , the prover finds four non-negative integers
+i
+2 2
+b − ∥w ∥ .
+i
+i
+Let u := (α , β , γ , δ ) and v := (w |u ) ∈ Z
+i i i i i i i i
+to all the ui’s, and they both combine them with the commitments to
+for the v ’s.
+i
+3. The prover provides a ZKPOK that for all i,
+4. The prover provides an l ZKPOK showing that
+∞
+p
+∥(v | · · · |v )∥ < P/2(d + 4).
+1 m ∞
+√
+Lemma 3.6. If b = max b < P / (3536(d + 4)
+i i
+zero-knowledge proof of knowledge that ∥wi∥ ≤ b
+Proof. ZK follows from the ZK of the two underlying proofs.
+For soundness, note that proving statement (3) implies that for all the
+p
+P
+d+4
+2 2
+P/2(d + 4), and therefore ∥v ∥ = v < P/
+i j=1 i,j
+2
+the integers and not just modulo P , hence b − ∥
+i
+The only thing left to show is that the bound
+l approximate proof from Section 3.4 To prove that all the coefficients in the concatenated vector
+∞
+(v | · · · |v ) of dimension m(d + 4) are of size at most
+1 m
+prover must have all the coefficients smaller than
+Hence we need
+p
+√  √
+P/2(d + 4)
+b ≤ p = P / 2 · 2500
+2500 m(d + 4)
+which is exactly the bound in the statement of the lemma.
+As a side remark, if we can tolerate a one-bit leakage on each
+2 2 2
+find three integers α , β , γ such that α + β + γ
+i i i
+i i i
+since every integer which is congruent to 1 or 2 modulo 4 is a sum of three squares). The prover
+then does the same proof as above, but sending δ
+this option in our protocol.)
+Exact Proofs of Smallness with Larger Bounds
+exact bounds on vectors with entries that are larger than the bound above. To do that, we let the
+prover break each coefficients into (say) two digits of size
+exact smallness for them separately, and then prove that combining these digits indeed yields the
+original coefficient.
+Namely, the honest prover has a dimension-
+a commitment to w. The prover uses radix ϕ ∈
+√
+ϕ ≥ b d/2. It breaks w into two “digit vectors”,
+hi lo
+w := (w − w )/ϕ. It commits to these vectors, produces a linear-constraint proof showing that
+hi lo
+w = ρ · w + w (mod P ), and uses the exact proof protocol from above to prove that
+√
+lo
+∥w ∥ ≤ d · ϕ/2, and
+To see why the last inequality must hold, observe that
+hi lo lo
+∥w ∥ = ∥w − w ∥/ϕ ≤ (∥w∥ + ∥w
+17
+2
+2 2 2
+α , β , γ , δ such that α +β +γ +δ =
+i i i i
+i i i i
+d+4
+. The prover sends to the verifier commitments
+wi’s to get commitment
+2 2
+∥v ∥ = b (mod P ) (cf. Section 3.1).
+i i
+√
+m), then the protocol above is correct, and a
+i for all i.
+v ’s we have ∥v ∥ <
+i i ∞
+2. This implies that statement (2) holds over
+2
+w ∥ is positive.
+i
+b = max b is small enough to allow the use of the
+i i
+p
+P/2(d + 4) using that proof, the honest
+p p
+P/2(d + 4)/γ, where γ = 2500 m(d + 4).
+√  √   √ 
+· (d + 4) m ≈ P / 3536(d + 4) m ,
+2
+∥wi∥ , then the prover can instead
+2 2
+= b − ∥w ∥ ± 1 (such three integers always exist
+i
+i
+= ±1 to the verifier in the clear. (We do not use
+i
+In our scheme we sometimes need to prove
+√
+≤ ⌈ b⌉, commit to these digits and prove
+d vector w with ∥w∥ ≤ b, and the verifier has
+2
+Z, chosen as small as possible subject to ϕ −
+lo
+w := w mod ϕ (with entries in [±ϕ/2]) and
+√
+hi
+∥w ∥ ≤ b/ϕ + d/2. (5)
+√ √
+∥)/ϕ ≤ (b + ϕ d/2)/ϕ = b/ϕ + d/2.
+[page 19]
+√  
+√
+∗
+Let b := P / 3536(d + 4) m) be the bound that we need in order to be able to use the exact
+√
+2
+proofs from above. The condition ϕ − ϕ ≥ b d/
+use the above proofs as long as we are able to set the radix
+√
+∗
+It is not hard to verify that when b < b · (4/d)
+√
+∗ 19
+and d · ϕ/2 ≤ b can always be satisfied.
+Combining the two bounds from Eq. (5) and the linear-relation proof, we can therefore conclude
+that the size of the original w is bounded by
+hi lo
+∥w∥ ≤ ϕ∥w ∥ + ∥w ∥ ≤ ϕ(b/ϕ
+Therefore, this technique induces a multiplicative size gap of
+prover holds and what we can conclude about the vector of a cheating prover. (In our setting this
+gap will be minuscule.)
+We remark that when using this technique, the prover needs to commit to more vectors and
+prove quadratic constraints on them, incurring a somewhat higher computational cost. Also, in the
+amortized setting, we can deal with a mix of some “small” and “large” vectors by breaking into
+digits only the large vectors and keeping the small vectors intact.
+Approximate Proofs of Smallness for l
+2
+proving that ∥w∥ ≤ b require proving quadratic constraints on the
+which may be costly. We note, however, that a simple application of Corollary 3.2 allows us to reduce
+the number of coefficients that are involved in the quadratic proof to 256 + 4 = 260, regardless of
+the dimension of w. The price that we pay is a small gap between what we can prove and what the
+honest prover actually uses (and the restriction on the bound that the protocol supports becomes
+somewhat smaller).
+The idea is to first project the d-dimensional vector down to a 256-dimensional one by setting
+u = wR, for a random matrix R, and then apply the proof from the previous section to the
+projected vector u. Using Corollary 3.2, an exact bound on
+bound on ∥w∥. In our protocol, however, we use a more general form of this approximate proof,
+which is tailored to proving LWE relations, as we described next.
+3.6 Proofs of Smallness for LWE
+In the encryption scheme from Section 2.5, the prover sometimes has an LWE instance
+(mod q), and it needs to prove that s, e are small. While the prover can commit to
+proofs above, in this case we can save about half the cost by skipping the commitment to
+e is implicitly committed by seeing the commitment to
+Below we describe this more efficient protocol, for the case
+the underlying commit-and-prove systems). In fact we need a slightly more general variant that
+includes a committed “offset vector”, and as in previous sections we also let the prover amortize
+over m such proofs. We also use the technique from Section 3.5 to handle vectors with larger norm
+by splitting the projected vectors into high and low digits.
+In more detail, both prover and verifier know public matrices
+′
+bounds bi, b , and let γ be the size gap (to be defined below). The prover has vectors
+i
+19 ∗ 104
+Jumping ahead, in our setting we have b > 2 and
+bounds that we actually need to prove will all be much much smaller.
+18
+√ √
+2 ensures that b/ϕ + d/2 ≤ d · ϕ/2, so we can
+√
+∗
+ϕ small enough such that d · ϕ/2 ≤ b .
+√
+3/4 1/4 2
+− (4/d) , the two conditions ϕ − ϕ ≥ b d/2
+√ √ √
++ d/2) + ϕ d/2 = b + ϕ d.
+√
+ϕ d
+γ = 1 + between what the honest
+b
+Norm The protocol in the previous section for
+2 2
+v ’s to show that ∥v ∥ = b ,
+i i i
+∥u∥ yields a very narrow range for the
+b = sA + e
+s, e and use the
+e, since
+s and knowing A and b.
+q = P (with P the parameter of
+k ×d
+i i
+A ∈ Z , i = 1, . . . , m and
+i P
+k
+si ∈ Z and
+P
+190
+d = 256, so we can handle bounds up to b ≈ 2 . The
+[page 20]
+d
+i ′
+e , x ∈ Z , where ∥s ∥ ≤ b /γ and ∥e ∥ ≤ b /γ. The 2
+i i i i i
+P i
+of m “large” vectors and a set S of m “small” ones (so
+l s
+vector belongs to what set is also public.
+To simplify notations somewhat, below we assume that the LWE secrets are all “small” and the
+noise vectors are all “large”, which would be the case in our application. The protocol can be easily
+extended to handle an arbitrary mix of “large” and “small”, but the notations get rather awkward.
+√
+√ √
+Let β := P /( 2 · 2500 · 260 · m + 2m )
+s l
+protocol below, we require that the the bounds on the “small” vectors in
+′
+For the “large” vectors in L, let b∗ = mini(b ) (i.e., the smallest “large” bound) and
+i
+√
+∗
+and we require that 8b / b ≤ β.
+∗
+The radix for breaking integers into digits is set to
+√ p
+30b /ϕ + 8 ≥ 8ϕ, specifically we use ϕ := ⌊
+∗
+16ϕ
+2
+√ √
+γ := 1 + < 1 + , the size-gap that the protocol below achieves is
+2
+30b b
+∗ ∗
+proceeds as follows:
+√ √
+ˆ ˆhi
+0. For all i, let b := 30 b /γ and b := ( 30
+i i 2 i
+√
+ˆlo
+let b := 256ϕ/(2γ2) = 8ϕ/γ2.
+1. The prover sets b := s A + e + x mod P for all
+i i i i i
+commitments to the si’s and xi’s.
+2. Let D[0] = 1/2 and D[±1] = 1/4. The verifier chooses
+sends to the prover.
+′
+3. The prover computes u := s R , v := e R . If
+i i i i i i
+prover aborts.
+lo
+Otherwise it splits the v ’s into digits, v
+i i
+lo
+(vi − v )/ϕ.
+i
+lo
+The prover commits to all the u ’s, v ’s, and
+i i
+4. the parties then engage in the following ZKPOK protocols:
+A. Exact smallness proofs (cf. Section 3.5): For all
+lo hi hi
+ˆ ˆ
+b , and ∥v ∥ ≤ b .
+i i
+B. Linear-constraint proofs for the projected LWE secrets,
+C. Linear-constraint proof for the LWE relation: For each all
+′ ′
+b R = s A R + ϕv
+i i i i i
+5. The verifier accepts if all the proofs passed.
+Lemma 3.7. Assume that the dimensions and bounds satisfy the following conditions:
+√
+– For vectors in S we have b ≤ β/ 30, and for vectors in
+i
+′
+– For all i, b ≤ P/45k and b ≤ P/45d .
+i i i
+i
+Then the protocol is correct ZKPOK, proving that
+′
+and ∥e ∥ ≤ b . The size gap for both the s ’s and
+i i
+i
+20 90 2
+In our setting we have b > 2 , so the term √ is insignificant.
+∗
+b∗
+19
+m vectors s , e are partitioned into a set L
+i i
+m + m = 2m). The designation of which
+l s
+√
+√
+19.9
+≈ P /(2 m + 2m ). For correctness of the
+s l
+√
+S all satisfy b ≤ β/ 30.
+i
+∗ ′
+b = maxi(b ),
+i
+ϕ ∈ Z, taken as large as possible subject to
+p
+b · 30/64⌋. Denoting γ := 337/30 ≤ 3.36 and
+∗ 1
+20
+γ · γ . The protocol
+1 2
+√ √
+′ ′
+b /ϕ + 256/2)/γ = ( 30 b /ϕ + 8)/γ , and also
+i 2 i 2
+i, and sends to the verifier the b ’s and also
+i
+ki×256 ′ di×256
+R ← D and R ← D , and
+i i
+√ √
+′
+∥u ∥ > 30b /γ or ∥v ∥ > 30b /γ then the
+i i 2 i i 2
+hi
+= v mod ϕ (with entries in [±ϕ/2]), and v =
+i i
+hi
+v ’s and sends to the verifier.
+i
+lo
+ˆ
+i the prover proves that ∥u ∥ ≤ b , ∥v ∥ ≤
+i i
+i
+s R = u (mod P ) for all i.
+i i i
+i it proves that
+hi lo ′
++ v + x R (mod P ).
+i i i i
+√
+∗
+L we have 8b / b ≤ β.
+∗
+b = s A +e +x mod P holds for some ∥s ∥ ≤ b
+i i i i i i i
+p
+16ϕ 20
+√
+e ’s is γ := 337/30 · (1 + ) ≤ 3.36(1 + ).
+i ∗
+b ∗
+b
+[page 21]
+Proof. ZK follows from the ZK of all the components. For completeness, first note that since the
+′
+honest prover has s ≤ b /γ and s ≤ b /γ then by Corollary 3.2 the prover only aborts in Step 3
+i i i
+i
+with negligible probability.
+We also need to show that the bounds used in Step 4A satisfy the constraints from Lemma 3.6.
+As we have m + 2m projected vectors u , v ∈
+s l i i
+that are used in the exact-smallness proofs do not exceed
+√
+For vectors in S we have b ≤ β/ 30 and therefore
+i
+p
+hi lo
+ˆ ˆ
+we set ϕ = ⌊ b · 30/64⌋ to get b ≥ b , and since
+∗
+i
+√
+√
+(
+lo hi ′
+ˆ ˆ
+b ≤ b ≤ ( 30 b /ϕ + 8)/γ ≤ √
+2
+i i
+( 30
+√ √
+∗
+30 b + 8ϕ 30 b
+∗
+√ p
+= ·
+30 b + 16ϕ ⌊ b · 30/64
+∗ ∗
+p p
+∗ ∗
+≤ (b /b∗) · 8 b∗ = 8b / b∗
+It remains to prove soundness. Due to the proofs in Step 4 we can extract concrete
+hi lo
+v , v even from cheating provers. For each i, we can therefore define
+i i
+d
+i
+[±P/2] (so the constraint b = s A + e + x (mod
+i i i i i
+′
+then, is that ∥s ∥ ≤ b and ∥e ∥ ≤ b .
+i i i
+i
+Due to constraint 4C, it holds by definition of
+hi lo
+v := ϕv + v , the bounds that we proved on the size of
+i
+√ √
+′
+setting γ = 1 + 16ϕ/( 30b ) ≥ 1 + 16ϕ/( 30b ), imply that
+2 ∗ i
+√
+ˆhi ˆlo ′
+∥v ∥ ≤ ϕb + b = ( 30 b + 8ϕ)/γ
+i i i 2
+′
+Since b ≤ P/45k and b ≤ P/45d then we can use Corollary 3.3. By this corollary, it must be
+i i i i
+′
+the case that ∥si∥ ≤ bi and ∥ei∥ ≤ b for all i, or else we would only have negligible probability of
+i
+√ √
+′
+getting ∥u ∥ ≤ b 30 or ∥v ∥ ≤ b 30. This completes the proof.
+i i i
+i
+Using different ϕ for different LWE equations.
+i
+all the “large” vectors, adding an extra factor of
+application this factor does not make a difference, but it can be avoided by using a different radix
+p
+′
+ϕ = ⌊ b · 30/64⌋ for splitting the i’th “large” vector
+i i
+√ √
+∗
+∗
+requiring 8 b ≤ β (rather than 8b / b ≤ β).
+∗
+Sharing LWE secrets across instances. When using the proof above in our protocol, we often need
+to prove multiple LWE instances for the same LWE secret. For example the same secret key is used
+in both the proof of key generation and the proof of decryption.
+In this case, the prover will only send a single commitment to that LWE secret
+will only send a single challenge matrix R, and the parties will only run a single exact-smallness
+proof for u = sR in Step 4A and a single instance of the linear proof for it in Step 4B. On the
+other hand, they will run a separate instance of the proof in Step 4C for each LWE relation. The
+bounds will remain exactly as in Lemma 3.7 (although in this case we may have
+20
+256 ˆ ˆhi ˆlo
+Z , we need to ensure that the bounds b , b , b
+P i i
+√  √ 
+√
+P / 2 · 2500 · 260 ms + 2m = β.
+l
+√
+ˆ
+b ≤ 30b ≤ β. For vectors in L, recall that
+i i
+′ ∗
+b ≤ b we get:
+i
+∗
+30 b + 8ϕ)/ϕ
+√
+b∗ + 16ϕ)/( 30 b∗)
+⌋
+√ √ √
+≤ P /( 2 · 2500 · 260 · ms + 2ml).
+s , x , u ,
+i i i
+ei := bi − siAi − xi mod P ∈
+P ) holds by definition). All we need to show,
+hi lo ′
+e that (ϕv + v ) = e R (mod P ). Letting
+i i
+i
+hi lo
+∥v ∥ and ∥v ∥, together with the
+√
+′
+√
+30 b + 16ϕ
+i ′
++ 8ϕ/γ ≤ √ = 30b .
+2 i
+′
+1 + 16ϕ/( 30b )
+i
+The protocol above uses the same radix ϕ for
+∗
+b /b in the conditions of Lemma 3.7. In our
+∗
+v . This would have the effect of only
+i
+s, the verifier
+m + 2m < 2m).
+s l
+[page 22]
+Proofs for Module-LWE As mentioned in Section 2.4, our implementation actually uses Module-
+LWE over a low dimension extension field F ℓ
+P
+ℓ = 2).
+The proofs-of-smallness protocols above can easily be extended to this case, treating
+(mod q) as an equation over the F ℓ , which can be written as
+P
+notation over the integers.
+′
+Given A and B, every entry in E can be expressed as an affine expression in the entries of
+and moreover, the entries in S are all known linear combinations of the (representation over
+s. We can therefore arrange the entries of E in a vector ˜
+˜ ˜
+b = sA + ˜e (mod P ), which we can prove using the protocol above.
+4 Implementation and Performance
+Putting the techniques from the previous sections together into a PVSS scheme is described in
+Appendix A and Appendix B. We implemented the components above in C++, with operations
+in the Curve 25519 using libsodium and operations in
+available under MIT license from https://github.com/shaih/cpp-lwevss
+is still quite naive, operating single-threaded, and making direct call to the exponentiation routines
+of libsodium without any optimizations for multi-exponentiations.
+We run this program on an old server that we had access to, featuring Intel Xeon CPU, E5-2698
+v3 running at 2.30GHz (which is a Haswell processor) with 32 cores and 250GB RAM. The software
+configurations included libsodium 1.0.18, NTL version 11.3.0, and
+with gcc 7.3.1 and running on CentOS Linux 7, kernel version 3.10.0.
+The performance results with number of parties from 128 to 1024 are summarized in Tables 1
+and 2. In Table 1 we specify for each setting the time spent in each of the high-level subroutine:
+key-generation, encryption, decryption, proving, and verifying. We also specify there the number
+of scalar-point multiplications (denoted #exp) performed in each subroutine, and the total RAM
+consumption.
+# of Keygen Encrypt Decrypt
+parties time(sec) time(sec) time(ms) # exp time(sec) # exp time(sec) usage
+128 5.1 4.2 1.4 80392
+256 5.2 4.4 1.4 82608
+512 5.2 5.0 1.4 84030
+1024 5.3 5.8 1.4 87524
+Table 1. Performance results with 128-1024 parties, by high-level subroutine.
+In Table 2 we specify for each setting the running-time spent in some of the lower-level subrou-
+tines: In particular the time spent by vector-matrix multiplication by the CRS matrix over
+the time spend performing scalar-point multiplications on the curve.
+As can be seen in Table 2, only about 25-30% of the prover time and about 15% of the ver-
+ifier time was spent performing scalar-point multiplications on the curve. The reason is that the
+number of these curve operations is linear in the dimensions
+plications modulo q is quadratic (since we compute a few vector-matrix multiplications.) We also
+21
+rather than over the integers (specifically we use
+b = sA + e
+′
+B = SA + E (mod P ) in matrix
+S,
+Z of)
+p
+e, and get a new equation over the integers
+F 2 using NTL. The implementation is
+P
+. Our implementation
+GMP version 6.2.0, all compiled
+Prove Verify RAM
+22.9 23145 15.3 2.26GB
+23.7 23451 15.9 2.73GB
+25.3 24063 17.4 3.74GB
+28.2 24939 20.0 5.28GB
+Z , and
+q
+k, while the number of scalar multi-
+[page 23]
+Prover Verifier
+# of multiply point-scalar total multiply point-scalar total
+parties by CRS multiply time by CRS multiply time
+128 15.2 9.6 32.2 6.1 2.8 15.3
+256 15.3 9.9 33.3 6.1 2.8 15.9
+512 15.8 10.1 35.5 6.4 2.9 17.4
+1024 16.1 10.5 39.4 6.5 3.0 20.0
+Table 2. Running time (seconds) with 128-1024 parties, by low-level subroutine.
+note that switching to a structured CRS matrix (by moving to operations over dimension-k exten-
+sion field/ring and relying on ring-LWE) would have reduced the multiply-by-CRS time, making it
+insignificant. Implementing this optimization could yield an almost 2× speedup for the prover and
+about 1.5× speedup for the verifier. It is clear from these tables that this PVSS scheme is quite fea-
+sible, even for committees with many hundreds of parties and with our rather naive, single-thread
+implementation.
+References
+1. Achlioptas, D.: Database-friendly random projections: Johnson-lindenstrauss with binary coins. Journal of Com-
+puter and System Sciences 66(4), 671–687 (2003), https://doi.org/10.1016/S0022-0000(03)00025-4, special
+Issue on PODS 2001
+2. Agrawal, S., Stehl´e, D., Yadav, A.: Towards practical and round-optimal lattice-based threshold and blind sig-
+natures. IACR Cryptol. ePrint Arch. 2021, 381 (2021), https://eprint.iacr.org/2021/381
+3. Albrecht, M.R., Player, R., Scott, S.: On the concrete hardness of learning with errors. Journal of Mathematical
+Cryptology 9, 169–203 (October 2015). https://doi.org/10.1515/jmc-2015-0016, https://bitbucket.org/malb/
+lwe-estimator/src/master/
+4. Bai, S., Lepoint, T., Roux-Langlois, A., Sakzad, A., Stehl´e, D., Steinfeld, R.: Improved security proofs in lattice-
+based cryptography: Using the R´enyi divergence rather than the statistical distance. Journal of Cryptology 31(2),
+610–640 (Apr 2018). https://doi.org/10.1007/s00145-017-9265-9
+5. Baum, C., Damg˚ard, I., Larsen, K.G., Nielsen, M.: How to prove knowledge of small secrets. In: Annual Interna-
+tional Cryptology Conference. pp. 478–498. Springer (2016)
+6. Baum, C., Lyubashevsky, V.: Simple amortized proofs of shortness for linear relations over polynomial rings.
+IACR Cryptol. ePrint Arch. p. 759 (2017)
+7. Benhamouda, F., Gentry, C., Gorbunov, S., Halevi, S., Krawczyk, H., Lin, C., Rabin, T., Reyzin, L.: Can a public
+blockchain keep a secret? In: TCC (2020), https://eprint.iacr.org/2020/464
+8. Boneh, D., Gentry, C., Lynn, B., Shacham, H.: Aggregate and verifiably encrypted signatures from bilinear maps.
+In: International conference on the theory and applications of cryptographic techniques. pp. 416–432. Springer
+(2003)
+9. Boneh, D., Lynn, B., Shacham, H.: Short signatures from the weil pairing. In: International conference on the
+theory and application of cryptology and information security. pp. 514–532. Springer (2001)
+10. Bootle, J., Chiesa, A., Sotiraki, K.: Sumcheck arguments and their applications. IACR Cryptol. ePrint Arch.
+2021, 333 (2021)
+11. Boudot, F., Traor´e, J.: Efficient publicly verifiable secret sharing schemes with fast or delayed recovery. In:
+International Conference on Information and Communications Security. pp. 87–102. Springer (1999)
+12. Brakerski, Z., D¨ottling, N., Garg, S., Malavolta, G.: Leveraging linear decryption: Rate-1 fully-homomorphic
+encryption and time-lock puzzles. In: Theory of Cryptography Conference. pp. 407–437. Springer (2019)
+13. B¨unz, B., Bootle, J., Boneh, D., Poelstra, A., Wuille, P., Maxwell, G.: Bulletproofs: Short proofs for confidential
+transactions and more. In: 2018 IEEE Symposium on Security and Privacy, SP 2018, Proceedings, 21-23 May
+2018, San Francisco, California, USA. pp. 315–334. IEEE Computer Society (2018), https://doi.org/10.1109/
+SP.2018.00020
+14. Camenisch, J., Shoup, V.: Practical verifiable encryption and decryption of discrete logarithms. In: Annual
+International Cryptology Conference. pp. 126–144. Springer (2003)
+22
+[page 24]
+15. Canetti, R., Lindell, Y., Ostrovsky, R., Sahai, A.: Universally composable two-party and multi-party secure
+computation. In: 34th ACM STOC. pp. 494–503. ACM Press (May 2002). https://doi.org/10.1145/509907.509980
+16. Chor, B., Goldwasser, S., Micali, S., Awerbuch, B.: Verifiable secret sharing and achieving simultaneity in the
+presence of faults. In: 26th Annual Symposium on Foundations of Computer Science (sfcs 1985). pp. 383–395.
+IEEE (1985)
+17. Costa, N., Mart´ınez, R., Morillo, P.: Proof of a shuffle for lattice-based cryptography. In: Nordic Conference on
+Secure IT Systems. pp. 280–296. Springer (2017)
+18. Del Pino, R., Lyubashevsky, V.: Amortization with fewer equations for proving knowledge of small secrets. In:
+Annual International Cryptology Conference. pp. 365–394. Springer (2017)
+19. D’Souza, R., Jao, D., Mironov, I., Pandey, O.: Publicly verifiable secret sharing for cloud-based key management.
+In: International Conference on Cryptology in India. pp. 290–309. Springer (2011)
+20. Fouque, P.A., Stern, J.: One round threshold discrete-log key generation without private channels. In: Interna-
+tional Workshop on Public Key Cryptography. pp. 300–316. Springer (2001)
+21. Fuchsbauer, G.: Commuting signatures and verifiable encryption. In: Annual International Conference on the
+Theory and Applications of Cryptographic Techniques. pp. 224–245. Springer (2011)
+22. Fujisaki, E., Okamoto, T.: A practical and provably secure scheme for publicly verifiable secret sharing and its
+applications. In: International Conference on the Theory and Applications of Cryptographic Techniques. pp.
+32–46. Springer (1998)
+23. Gennaro, R., Goldfeder, S.: Fast multiparty threshold ecdsa with fast trustless setup. In: Proceedings of the 2018
+ACM SIGSAC Conference on Computer and Communications Security. pp. 1179–1194 (2018)
+24. Gentry, C., Halevi, S.: Compressible fhe with applications to pir. In: Theory of Cryptography Conference. pp.
+438–464. Springer (2019)
+25. Gentry, C., Halevi, S., Lyubashevsky, V.: Practical non-interactive publicly verifiable secret sharing with thou-
+sands of parties. https://eprint.iacr.org/2021/1397 (2021)
+26. Gentry, C., Halevi, S., Magri, B., Nielsen, J.B., Yakoubov, S.: Random-index PIR with applications to large-scale
+secure MPC. https://eprint.iacr.org/2020/1248 (2020)
+27. Gentry, C., Sahai, A., Waters, B.: Homomorphic encryption from learning with errors: Conceptually-simpler,
+asymptotically-faster, attribute-based. In: Canetti, R., Garay, J.A. (eds.) Advances in Cryptology - CRYPTO
+2013 - 33rd Annual Cryptology Conference, Santa Barbara, CA, USA, August 18-22, 2013. Proceedings, Part
+I. Lecture Notes in Computer Science, vol. 8042, pp. 75–92. Springer (2013), https://doi.org/10.1007/
+978-3-642-40041-4_5
+28. Goldreich, O., Micali, S., Wigderson, A.: Proofs that yield nothing but their validity or all languages in np have
+zero-knowledge proof systems. Journal of the ACM (JACM) 38(3), 690–728 (1991)
+29. Groth, J.: On the size of pairing-based non-interactive arguments. In: Annual international conference on the
+theory and applications of cryptographic techniques. pp. 305–326. Springer (2016)
+30. Groth, J.: Applied crypto: Introducing noninteractive distributed key generation (2021), https://medium.com/
+dfinity/applied-crypto-one-public-key-for-the-internet-computer-ni-dkg-4af800db869d
+31. Groth, J.: Non-interactive distributed key generation and key resharing. Cryptology ePrint Archive, Report
+2021/339 (2021), https://eprint.iacr.org/2021/339
+32. Heidarvand, S., Villar, J.L.: Public verifiability from pairings in secret sharing schemes. In: International Work-
+shop on Selected Areas in Cryptography. pp. 294–308. Springer (2008)
+33. Jhanwar, M.P., Venkateswarlu, A., Safavi-Naini, R.: Paillier-based publicly verifiable (non-interactive) secret
+sharing. Designs, codes and Cryptography 73(2), 529–546 (2014)
+34. Johnson, W.B., Lindenstrauss, J.: Extensions of lipschitz mappings into a hilbert space 26. Contemporary math-
+ematics 26 (1984)
+35. Lee, J.: Dory: Efficient, transparent arguments for generalised inner products and polynomial commitments.
+IACR Cryptol. ePrint Arch. 2020, 1274 (2020)
+36. Libert, B., Ling, S., Mouhartem, F., Nguyen, K., Wang, H.: Zero-knowledge arguments for matrix-vector relations
+and lattice-based group encryption. In: International Conference on the Theory and Application of Cryptology
+and Information Security. pp. 101–131. Springer (2016)
+37. Lindell, Y., Nof, A.: Fast secure multiparty ECDSA with practical distributed key generation and
+applications to cryptocurrency custody. In: ACM CCS 18. pp. 1837–1854. ACM Press (2018).
+https://doi.org/10.1145/3243734.3243788
+38. Lyubashevsky, V.: Lattice-based identification schemes secure under active attacks. In: International workshop
+on public key cryptography. pp. 162–179. Springer (2008)
+23
+[page 25]
+39. Lyubashevsky, V.: Fiat-Shamir with aborts: Applications to lattice and factoring-based signatures. In: Matsui,
+M. (ed.) ASIACRYPT 2009. LNCS, vol. 5912, pp. 598–616. Springer, Heidelberg (Dec 2009), https://doi.org/
+10.1007/978-3-642-10366-7_35
+40. Lyubashevsky, V.: Basic lattice cryptography: Encryption and Fiat-Shamir signatures. https://www.tinyurl.
+com/latticesurvey, accessed Apr-2021 (2020)
+41. Lyubashevsky, V., Nguyen, N.K., Seiler, G.: Practical lattice-based zero-knowledge proofs for integer relations.
+In: CCS. pp. 1051–1070. ACM (2020)
+42. Lyubashevsky, V., Nguyen, N.K., Seiler, G.: Shorter lattice-based zero-knowledge proofs via one-time commit-
+ments. In: Garay, J.A. (ed.) Public-Key Cryptography - PKC 2021, Part I. Lecture Notes in Computer Science,
+vol. 12710, pp. 215–241. Springer (2021), https://doi.org/10.1007/978-3-030-75245-3_9
+43. Melchor, C.A., Barrier, J., Fousse, L., Killijian, M.O.: Xpir: Private information retrieval for everyone. Proceedings
+on Privacy Enhancing Technologies 2016, 155–174 (2016)
+44. Olumofin, F., Goldberg, I.: Revisiting the computational practicality of private information retrieval. In: Inter-
+national Conference on Financial Cryptography and Data Security. pp. 158–172. Springer (2011)
+45. Paillier, P.: Public-key cryptosystems based on composite degree residuosity classes. In: International conference
+on the theory and applications of cryptographic techniques. pp. 223–238. Springer (1999)
+46. Parno, B., Howell, J., Gentry, C., Raykova, M.: Pinocchio: Nearly practical verifiable computation. In: 2013 IEEE
+Symposium on Security and Privacy. pp. 238–252. IEEE (2013)
+47. Peikert, C., Vaikuntanathan, V., Waters, B.: A framework for efficient and composable oblivious transfer. In:
+Wagner, D.A. (ed.) Advances in Cryptology - CRYPTO 2008, 28th Annual International Cryptology Conference,
+Santa Barbara, CA, USA, August 17-21, 2008. Proceedings. Lecture Notes in Computer Science, vol. 5157, pp.
+554–571. Springer (2008), https://doi.org/10.1007/978-3-540-85174-5_31
+48. Rambaud, M., Urban, A.: Almost-asynchronous mpc under honest majority, revisited. IACR Cryptol. ePrint
+Arch. 2021, 503 (2021)
+49. Regev, O.: On lattices, learning with errors, random linear codes, and cryptography. J. ACM 56(6), 34:1–34:40
+(2009), http://doi.acm.org/10.1145/1568318.1568324
+50. Reyzin, L., Smith, A., Yakoubov, S.: Turning hate into love: Compact homomorphic ad hoc threshold encryption
+for scalable mpc. In: International Symposium on Cyber Security Cryptography and Machine Learning. pp.
+361–378. Springer (2021)
+51. Ruiz, A., Villar, J.L.: Publicly verifiable secret sharing from paillier’s cryptosystem. In: WEWoRC 2005–Western
+European Workshop on Research in Cryptology. Gesellschaft f¨ur Informatik eV (2005)
+52. Schoenmakers, B.: A simple publicly verifiable secret sharing scheme and its application to electronic voting. In:
+Annual International Cryptology Conference. pp. 148–164. Springer (1999)
+53. Sion, R., Carbunar, B.: On the computational practicality of private information retrieval. In: Proceedings of the
+Network and Distributed Systems Security Symposium. pp. 2006–06. Internet Society (2007)
+54. Stadler, M.: Publicly verifiable secret sharing. In: Advances in Cryptology - EUROCRYPT ’96, International
+Conference on the Theory and Application of Cryptographic Techniques, Saragossa, Spain, May 12-16, 1996,
+Proceeding. Lecture Notes in Computer Science, vol. 1070, pp. 190–199. Springer (1996), https://doi.org/10.
+1007/3-540-68339-9_17
+55. Wu, T.Y., Tseng, Y.M.: A pairing-based publicly verifiable secret sharing scheme. Journal of Systems Science
+and Complexity 24(1), 186–194 (2011)
+56. Young, A., Yung, M.: A pvss as hard as discrete log and shareholder separability. In: International Workshop on
+Public Key Cryptography. pp. 287–299. Springer (2001)
+A Components and Parameters
+In this section we describe the main components of our scheme, combining the encryption scheme
+from Section 2 with the proofs from Section 3, and setting concrete parameters for them. Notation
+that were introduced in previous sections and used here are summarized in Table 3, together with
+their setting as described in Appendix A.4. Throughout this section we use ˜□ to denote quantities
+held by dishonest parties. For example, if an honest party needs to prove something about a vector
+v, then we denote by ˜v the quantity that a dishonest party holds (which can be extracted from the
+relevant ZKPOK).
+24
+[page 26]
+252
+q = P ≈ 2 The lattice modulus and order of the hard-DL group for commitments & proofs.
+ℓ = 2 Redundancy parameter, encryption scheme operates over
+126 √
+ℓ
+∆ = 2 ≈ ⌊ q⌋ Also g ∈ F is the element represented by
+ℓ−1 ′
+g = (∆ , . . . , 1) it is expanded to the field element x =
+k Dimension of LWE secrets and noise vectors, over
+k = kℓ ≈ 6000 Dimension of integer vector representation of LWE secrets and noise.
+n, t < n/2 Number of parties and secret-sharing threshold.
+n = nℓ, t = tℓ Dimension of integer vector representation of vectors in
+D distribution for verifier challenges: D[0] = 1
+σ = 3 l norm of LWE secrets. Entries in the integer representation of LWE secrets are drawn from
+s ∞
+χs: χs[0] = 1/σs and χs[x] = 1/2σs for all
+94
+σ = 2 − 1 l norm of LWE noise. Integers in the representation of the noise vectors are
+e1 ∞
+114
+σe2 = 2 − 1 drawn from χe1, χe2: χei[0] = 1/σei and
+Table 3. Notations for encryption and commit-and-prove schemes
+A.1 Key Generation
+k×k
+Given the CRS matrix A ∈ F , each key holder
+the integer representation of s has variance E[
+i
+√
+resets its choice until it gets ∥s ∥ ≤ 2 k (with less than two expected trials). Similarly each entry
+i
+in the integer representation of e has variance ≤
+i
+p
+resets its choice until it gets ∥ei∥ ≤ σe1 k/2 (with less than two expected trials).
+The key holder sets b := s A + e (over F), then broadcasts
+i i i
+then uses the LWE-smallness protocol from Section 3.6, with
+vector for e is broken into two digits, and the one for
+i
+p
+of γ = 337/30, we can conclude that even for dishonest parties we have
+p
+∥˜s ∥ ≤ b := 337/30 ·
+i s
+p
+∥˜e ∥ ≤ b := 337/30
+i ek
+A.2 Encryption
+k×k n×k
+Given the matrices A ∈ F , B ∈ F and the plaintext vector
+k k n
+chooses r ← χ , e1 ← χ , and e2 ← χ . Similarly to above, the encryptor resets its choices until
+s e1 e2
+√ p p
+∥r∥ ≤ 2 k, ∥e1∥ ≤ σ k/2, and ∥e2∥ ≤ σ n
+e1 e2
+T T
+The encryptor sets c := Ar +e1 and c :=
+1 2
+c , c along with a commitment to r and x (which implies a commitment also to
+1 2
+then uses the LWE-smallness protocol from Section 3.6 with
+even for dishonest encryptors we have
+p
+∥˜r∥ ≤ b := 337/30 · 2
+r
+p
+˜
+∥e1 ∥ ≤ b := 337/30 · σ
+e1
+p
+˜
+∥e2 ∥ ≤ b := 337/30 · σ
+e2
+A.3 Proof of Decryption
+On the receiving end of our protocol, each party
+of encryption (ordered by the sender’s IDs). It collects the
+25
+F = F ℓ .
+q
+g. To encrypt a plaintext scalar x ∈ Z ,
+q
+ℓ
+x · g, represented by the vector x · g ∈ Z .
+q
+F ℓ .
+q
+n t
+F ℓ , F ℓ .
+q q
+/2 and D[±1] = 1/4.
+x ∈ [±σs], x ̸= 0.
+χs[x] = 1/2σei for x ∈ [±σei], x ̸= 0.
+k k
+i chooses s ← χ and e ← χ . Each entry in
+i i
+s e1
+2 2
+χ ] = 3.5, hence E[∥s ∥ ] = 3.5k. The key-holder
+i
+s
+2 2 2
+σ /3, hence E[∥e ∥ ] ≤ kσ /3. The key-holder
+e1 i e1
+b along with a commitment to s ,
+i i
+s ∈ S and e ∈ L (i.e., the projected
+i i
+s is not). Since that protocol has a size gap
+i
+√ √
+2 k ≈ 6.7 k, and
+p √
+· σ k/2 ≈ 2.37σ k.
+e1 e1
+n
+x ∈ Z ⊂ F, the encryptor
+q
+/2 (with less than two expected trials each).
+T T T
+Br +e2 +g ·x (both over F), then broadcasts
+′
+x = gx ∈ F). It
+r ∈ S and e1, e2 ∈ L, ensuring that
+√ √
+k ≈ 6.7 k,
+p √
+k/2 ≈ 2.37σ k, and
+e1 e1
+p
+√
+n/2 ≈ 2.37σ n.
+e2 e2
+i considers the first t ciphertexts with valid proofs
+c vectors from all these ciphertexts
+1
+[page 27]
+T T
+(corresponding to Ar + e1 ) as well as “its entries” from the
+e2 + x g). Hence the receiver gets a k-vector plus one more element of
+i i
+ciphertexts.
+The receiver arranges these ciphertexts in a matrix
+columns corresponding to the different senders. It uses its secret key to decrypt the noisy plaintext
+∗
+vector x := c − s C , then apply the decoding procedure to obtain the plaintext vector
+2 i 1
+∗
+and recovers the error vector e := x − gx.
+′ t
+Let x := gx ∈ F be the encoded plaintext vector, the receiver broadcasts a commitment to
+′
+x (that implies a commitment to x ) and uses the LWE-smallness protocol from Section 3.6 with
+si ∈ S, e ∈ L. Note that a commitment to si and a bound on its norm were already included in the
+proof of key-generation above. The bound that we use for the norm of
+By the proof of correct encryption, each column of
+T
+T
+˜
+the form A˜r + e1 and ⟨b , r⟩ + e2 + x g, respectively, with
+i i i
+This holds even if that sender was dishonest.
+For an honest receiver we also have b = s A
+i i
+˜
+is of the form ˜e2 − ⟨e, ˜r⟩ − ⟨s , e1⟩. Let us denote
+i i
+chooses s ← [±3] and e ← [±σ ], then η is a zero mean random variable, with a bounded variance
+e1
+2 2 2 2
+˜
+E[|η| ] ≤ ∥˜r∥ · σ /3 + ∥ e1∥ · 3.5
+e1
+= (337 · 4k · 3.5)/30 + (337 ·
+Using the same heuristic as in Section 3.2, we can bound the tails of the distribution of
+and e were Gaussian random vectors, obtaining Pr[
+p
+90 2
+In our setting we use σ > 2 and hence σ + 28
+e1 e1
+√
+  
+Pr |η| > 33σ k < Pr |η| >
+e1
+Thus we can bound the l norm of the decryption noise with overwhelming probability by:
+∞
+√ √ √
+b + 33σ k ≈ 2.37σ n + 33σ k, which implies that
+e2 e1 e2 e1
+√   √
+∥e ∥ ≤ b := t 2.37σ n + 33σ
+d ed e2 e
+√
+≈ 1.7σ n + 24σ kn.
+e2 e1
+Validity of Decrypted Values Consider a pair of sender and receiver, where the sender produces
+a ciphertext that passes the proof of encryption, encrypting some scalar
+We argue that if the receiver produced passing proofs for key generation and decryption of some
+′ ′
+x from that sender, then necessarily x = x (mod
+sender and receiver are dishonest, so long as their proofs pass verification.
+– By validity of the receiver key, we know that
+– By the proof of correct encryption we also know that
+˜ ˜
+where ∥˜r∥ ≤ b , ∥e1 ∥ ≤ b , and ∥ e2∥ ≤ b .
+r e1 e2
+– Combining these two we get c2−⟨˜s, c1⟩ = ˜e2+
+b + b b + b b .
+e2 ek r s e1
+– At the same time, the proof of correct decryption tells us that
+′
+x (that may or may not be the same as x), with
+26
+c vectors (corresponding to ⟨b , r⟩ +
+2 i
+F from each of these t
+k×t t
+C ∈ F and a vector c ∈ F , with the
+1 2
+t
+x ∈ Z ,
+q
+e is specified below.
+C and the corresponding entry of c have
+1 2
+∥˜r∥ ≤ b and ∥e2 ∥ ≤ ∥e2∥ ≤ b .
+r i e2
++ e, so each entry of the decryption noise vector
+˜
+η := ⟨e, ˜r⟩ − ⟨s , e1⟩. Since the honest receiver
+i
+2 2 2
+≤ b · σ /3 + b · 3.5
+r e1
+e1
+2 2
+σ · k)/60 = (σ + 28) · k · 337/60.
+e1 e1
+η as if s
+p
+2 −141
+|η| > 9.75 · 2 · (σ + 28) · k · 337/60] < 2 .
+e1
+≈ σ , so we can simplify the bound above as
+e1
+p √
+
+−141
+9.75 337/30 · σ · k < 2 .
+e1
+∥e ∥ ≤
+d ∞
+√  p   √ √ 
+k < n/2 2.37σ n + 33σ k
+1 e2 e1
+x ∈ Z to that receiver.
+q
+q). Note that this guarantee holds even if both
+b = ˜sA + ˜e with ∥˜s∥ < b and ∥˜e ∥ ≤ b .
+kg s kg ek
+˜ ˜
+c = A˜r + e1 and c = ⟨b, t⟩ + ˜e2 + xg,
+1 2
+˜
+˜ ˜
+⟨˜e , ˜r⟩−⟨˜s, e1⟩+xg, with ∥ e2+⟨˜e , ˜r⟩−⟨˜s, e1⟩∥ ≤
+kg kg
+′
+c − ⟨˜s, c ⟩ = ˜e + x g for some
+2 1 d
+∥˜e ∥ < b .
+d ed
+[page 28]
+The last two bullets imply that
+′
+d := (x − x )g = ˜ee2 +
+ℓ
+Denoting the representation of d by d ∈ Z , we have
+∥d∥ ≤ b + b b + b b + b
+∞ e2 ek r s e1 ed
+√
+√
+≤ 2.37σ n + 2(2.37σ
+e2 e1
+ 
+√
+≈ σ 24 kn + 31.8k + σ
+e1
+At the same time, Eq. (6) tells us that d belongs to the integer lattice spanned by
+namely
+ℓ
+d ∈ L := {z ∈ Z : ∃x ∈
+g
+But it is easy to see that every non-zero vector in
+Indeed for any index i > 0, if the i’th entry is of size
+If q is large enough so that the bound from Appendix A.3 is smaller than
+be a non-zero vector in L , it must therefore be the zero vector which means that
+g
+In other words, a sufficient condition for correct decryption is
+
+√
+ℓ−1 (ℓ−1)/ℓ
+∆ ≈ q > σ 24 kn
+e1
+(As we explain in Appendix A.4, the term 1.7nσ
+Proof of Re-Sharing In our proactive secret sharing protocol, each party needs to prove that
+the plaintext values that it received in the previous round are consistent with the ones that it is
+sending in the current one. Specifically, denote the
+by x , . . . , x and the n values that it is sending in the current round by
+1 t
+be the Lagrange coefficients that this party used to reconstruct its share in the previous round,
+then it needs to prove that the vector
+ P
+t
+v = λixi, y1
+i=1
+consists of the evaluations of some polynomial F
+in Zq. The set of all vectors with this property is a linear subspace of
+(n+1)×(n+1−t)
+H ∈ Z be the parity-check matrix for this linear subspace, namely
+q
+format is and only if vH = 0 (mod q).
+The values x , y were committed by this party as part of its proofs of decryption and encryption,
+i j
+respectively. So it just remains to prove that the linear relation holds.
+A.4 Setting the Parameters
+Below we collect all the constraints from the analysis above and explain how we set our concrete
+parameters.
+27
+⟨˜e , ˜r⟩ − ⟨˜s, ˜ee1⟩ − ˜e . (6)
+kg d
+√ √
+k · 6.7 k) + (1.7σ n + 24σ kn)
+e2 e1
+  √ 
+2.37 n + 1.7n (7)
+e2
+g modulo q,
+Z s.t. z = xg (mod q)}.
+ℓ−1
+L must have at least one entry of size ∆ :
+g
+ℓ−1
+b < ∆ then the i − 1’st entry has size b · ∆.
+ℓ−1
+∆ , then d cannot
+′
+x = x (mod q).
+
+  √ 
++ 31.8k + σ 2.37 n + 1.7n . (8)
+e2
+turns out to be by far the largest term above.)
+e2
+t values that it received in the previous round
+y , . . . , y . Let λ , . . . , λ
+1 n 1 t
+
+n+1
+, y2, . . . , yn ∈ Z
+q
+of degree (at most) t − 1 at the points 0, 1, . . . , n
+n+1
+Z , whose rank is t. Let
+q
+v has the right
+[page 29]
+– We begin by looking at the setting of σ . Let
+e2
+∗
+proof of Lemma 2.1, namely each entry of e
+Recall from Section 2.3 that we want to set
+divergence (say, of order α = 2) between e2
+variable δ has zero-mean, and its variance is bounded by
+2 2 2 2
+E[|δ| ] = ∥˜s∥ · σ /3 + ∥˜e ∥ · 3.5 < (6
+kg
+e1
+We use the same heuristic from Section 3.2, bounding the size of
+r, e1 are zero-mean Normal random vectors. Setting
+
+∗
+get the high -probability bound Pr ∥e ∥ > b
+∞
+√
+∗
+∥e ∥ > b t (except with negligible probability).
+δ
+Next, we also model e2 as a zero-mean Normal vector whose entries have variance
+we can use the analysis from [2] (see Claim 3.4 there) to bound the R´
+∗
+between e2 and e2 + e by
+ 
+∗ 2 2
+ρ ≤ exp 2π∥e ∥ /(σ /3)
+e2
+√
+Therefore, setting σ ≥ σ 124080 kt we can bound the R´
+e2 e1
+between these distributions below exp(1) = e
+– The correctness condition from Eq. (8) can now be written as
+ 
+√
+ℓ−1
+q ℓ > σ 24 kn + 31.8k
+e1
+
+√ √
+√
+≈ σ k 31.8 k + 24
+e1
+We remark that as n grows, the term 600σe1
+the expression above, so this condition is implied by
+126−9.3 116.7
+2 = 2 .
+– Another size constraint stems from our use of Lemma 3.7, where we must ensure that the bounds
+are small enough so we can apply that lemma. In our protocol we have a total of 10 projected
+vectors in all the sub-protocols specifically the “small” vectors are the LWE secrets
+,and the “large” vectors are the LWE noise vectors
+ml = 4 hence ms + 2ml = 10.
+To use that lemma we need to ensure that for the small vectors we have
+√
+102
+30) ≈ 2 . For the large vectors we have
+∗
+min(b , be1, be2, b ) = b , and we need 8b /
+ek ed ek
+The first condition easily holds, as we see below we will have
+√
+10.3 102
+6.7 k ≈ 2 ≪ 2 . For the second condition, with out settings we have
+and
+√
+∗
+b = bed ≈ 1.7σe2n + 24σe1 kn ≈
+Hence we get the constraint
+√
+10
+8 · 2 σ n k
+e1 104
+p
+√ ≤ 2
+2.37σ k
+e1
+Clearly, this constraint is subsumed by the constraint from the previous bullet, for any reason-
+able value of n.
+28
+∗
+e be the vector that should be “flooded” in the
+has the form δ := ⟨˜s, e1⟩ + ⟨˜e , r⟩.
+ek
+σ just large enough to ensure that the R´enyi
+e2
+∗
+and e2 + e is a small constant. The random
+√ √
+2 2 2 2
+.7 k) · σ /3 + (2.37σ k) · 3.5 < 35σ k.
+e1
+e1 e1
+∗
+e as if the honestly-chosen
+√ √ √
+b := 9.75 2 · σ 35k < 82σ k, we
+δ e1 e1
+
+−141 −128
+< t · 2 < 2 . This also implies that
+δ
+2
+σ /3. Then
+e2
+enyi divergence of order α
+
+2 2
+< exp(124080 kt · σ /σ ).
+e1 e2
+enyi divergence of order α = 2
+, as needed.
+√   √ 
++ σ 124080 kt 2.37 n + 1.7n
+e1
+
+√ √
+n + 835 nt + 600n t . (9)
+√
+n kt becomes by far the most significant term in
+√ √
+ℓ−1
+126 9.3
+q ℓ ≈ 2 ≥ 2 σ n kt, or σ n kt ≤
+e1 e1
+S = {s , r}
+i
+L = {e , e1, e2, e}, we have m = 2 and
+i s
+√ √
+19.9
+b , b < P /(2 10 ·
+s r
+∗
+b = max(b , b , b , b ) = b and b =
+ek e1 e2 ed ed ∗
+√ √ √
+19.9 104
+b∗ ≤ P /(2 10) ≈ 2 .
+13
+k < 2 and therefore b = b ≈
+s r
+√
+b = b = 2.37σ k
+∗ ek e1
+√ √ √
+10
+σe1 k(600n + 24 n) < 2 σe1n k.
+√
+2 184
+⇔ σe1n k ⪅ 2 .
+[page 30]
+– Finally, for LWE security we must set the dimension of the LWE secrets large enough relative
+to the bit-size of the modulus q vs. the noise magnitude. Targeting security level 128, the LWE
+estimators [3] implies LWE secrets of dimension roughly 37
+we therefore need to set
+k ≥ 37.5 log (q/σ ) + 75
+2 e1
+Given the number of parties n (which implies the values
+√
+116.7
+find σ and k that satisfy both σ n kt ≤ 2
+e1 e1
+that the for parameter regime that we care about (where
+constraints are satisfied with
+108−⌈(3 log n)/2⌉ 123−⌈(3 log
+σ := 2 − 1, σ := 2
+e1 e2
+93
+For example, for n = 1024 we have σe1 = 2 − 1
+B Aggregating DL-based Commit-and-Prove Protocols
+Our scheme uses different proofs for the different components, with different vectors (or parts of
+them) participating in different proofs. Recalling that the DL-proofs that we use cost (roughly) two
+exponentiations for each variable that participate in a norm-squared proof and one exponentiation
+for each variable in linear proofs, we would like to reduce as much as possible the intersection
+between the different proofs.
+In this section we describe a few transformations that we apply to these proofs, aggregating them
+into just two instances, once for a linear constraint and the other for a quadratic constraint. This
+aggregation maintain the soundness of these proofs (so that all the original constraints still hold),
+while minimizing the number of exponentiations needed to verify them. Specifically, variables that
+only participated in linear proofs in the original system will only participate in the linear constraint
+in the resulting system, and all the other variables will only participate in the quadratic constraint.
+In addition, the transformation adds just a single variable
+in the intersection between the linear and quadratic constraints.
+B.1 The Initial System
+Our starting point is a system of linear and quadratic constraints, with some vectors only participate
+in linear constraints (i.e., the original high-dimension vectors), some participate in both linear and
+norm constraints (i.e., the projected 265-dimensional vectors), and some only participate in norm
+constraints (i.e., the dimension-4 vectors for the sum-of-squares).
+Below we denote the linear-only vectors by u
+constraints by v and the ones participating only in norm constraints by
+i
+the set of constraints that need to be proven are as follows:
+
+n
+⟨a , u ⟩ + ⟨b , v ⟩ = p and
+i i i i i
+i=1
+The prover knows all these vectors explicitly, while the verifier only knows the public
+q , and has commitments to everything else.
+i
+21
+The formula dim ≥ 37.5 log (q/σ)+75 is a useful shorthand, giving results that are very close to what the estimator
+2
+gives for 128-bit security level.
+29
+21 252
+.5 log (q/σ) + 75. With q ≈ 2 ,
+2
+≈ 37.5 · (254 − log (σ )). (10)
+2 e1
+n = n · ℓ and t ≈ n/2), we therefore need to
+and k ≥ 37.5(254 − log (σ )). It is easy to verify
+2 e1
+n is at most a few thousands), these two
+n)/2⌉
+− 1, k ≈ 5438 + 37.5⌈(3 log n)/2⌉. (11)
+113
+, σe2 = 2 − 1, and k = 6038.
+to the system, which is the only variable
+, the ones participating in both linear and norm
+i
+w , i = 1, . . . , n. That is,
+i
+
+n
+⟨v , v ⟩ + ⟨w , w ⟩ = q .
+i i i i i
+i=1
+a , b , p and
+i i i
+[page 31]
+In the actual system we do not have the same number of vectors of each type, and moreover
+some of the linear-only vectors u participate in multiple linear proofs. But here we only describe
+i
+this simplified variant, since it makes indexing much simpler while still conveying all the technical
+ideas. On the other hand, it is important for the transformation below that the norm constraints
+are disjoint on their variables.
+In the Bulletproof-like system that we use for these proofs, different variable are committed
+relative to different generators. Specifically, for the vectors
+constraints, the prover is supposed to provide “double commitments”, namely commitment to the
+vectors (v |v ) (w |w ) with the different halves committed wrt different generators. For vectors
+i i i i
+u that only participate in linear constraints, the prover only commits with respect to one set of
+i
+generators.
+In more detail, we have vectors of generators
+another generator F . These are chosen such that it is hard for the prover to find non-trivial repre-
+sentation of any of these generators relative to the others (using hash-to-curve). The honest prover
+computes and sends to the verifier the following commitments:
+C := r F + ⟨u , G ⟩,
+i i i i
+′ ′
+C := s F + ⟨v , G ⟩ + ⟨v ,
+i i i i i
+′′ ′′
+C := tiF + ⟨wi, G i⟩ + ⟨wi
+i
+where r , s , t are randomizing scalars that the prover chooses uniformly at random in
+i i i
+B.2 Step 1: Aggregating the Linear Constraints
+We begin by aggregating all the linear constraints into a single one, simply by taking a random
+linear combination of them. Specifically, the verifier chooses a random scalar
+the prover replaces all the linear constraints from above by the single constraint
+n
+X
+i−1 i
+⟨ρ a , u ⟩ + ⟨ρ
+i i
+i=1
+∗ ∗ ∗
+This constraint can be written as ⟨a , u ⟩ + ⟨b ,
+∗ n−1
+a := (a |ρa | . . . |ρ a ),
+1 2 n
+∗
+u := (u | u | . . . |u ),
+1 2 n
+Clearly (), if the vectors committed by the prover fail to satisfy any of the linear constraints
+from above, they will also fail to satisfy the aggregated constraint (except with probability
+This aggregation step can be used even when some vectors appear in multiple linear constraints.
+For example, if a vector u appears in the linear constraints
+respectively, then it will appear in the aggregate constraint with coefficients
+this aggregation step, each of the vectors u , v
+i
+constraint, and each of the vectors v , w appears only once in one of the norm constraints.
+i i
+So far, this transformation did not modify any of the commitments.
+30
+v and w that participate in the norm
+i i
+′ ′′ ′ ′′
+G , G , G , H , and H , i = 1, . . . , n, and
+i i i i i
+# linear-only vectors
+′
+H ⟩, # both linear and norm
+i
+′′
+, H i⟩, # norm-only vectors
+Z .
+P
+ρ ∈ Z and asks that
+P
+n
+X
+−1 i−1
+b , v ⟩ = ρ p .
+i i i
+i=1
+P
+∗ ∗ ∗ n i−1
+v ⟩ = p , where p := ρ p and
+i
+i=1
+∗ n−1
+b := (b |ρb | . . . |ρ b ),
+1 2 n
+∗
+v := (v | v | . . . |v ).
+1 2 n
+n/P ).
+i and j with coefficients a and a ,
+i j
+i−1 j−1
+ρ a + ρ a . After
+i j
+appears only once in the the aggregate linear
+i
+[page 32]
+B.3 Step 2: Aggregating the Norm Constraints
+Next we aggregate the norm constraints into a single one by taking a random linear combination
+of them. Specifically, the verifier chooses a random scalar
+all the norm constraints from above by the single norm constraint
+n
+X
+i−1 i−1 i−1
+⟨τ v , τ v ⟩ + ⟨τ
+i i
+i=1
+This constraint can be written as ⟨vˆ, vˆ⟩ + ⟨w ˆ,
+P
+n
+n−1 2(i−1)
+(w |τ w | . . . |τ w ), and ˆq := τ q .
+1 2 n i=1 i
+As before, if the vectors committed by the prover fail to satisfy any of the original norm
+constraints, they will also fail to satisfy the aggregated constraint (except with probability 2
+Differently from the first step, here the prover does change the witness that it uses to prove
+the new constraint, multiplying the vectors that appear in the
+where we use the condition that the different norm constraints are disjoints on their variables.) The
+prover and verifier will therefore also change the commitments to these vectors, modifying each
+′ i−1 ′ ′′ i−1 ′′
+ˆ ˆ
+to C := τ C and similarly C := τ C .
+i i i i
+In addition, the verifier will also adjust the linear constraint, so that it will use the same witness
+as the new norm constraint. (This is important for the steps below.) Specifically, the verifier replaces
+∗ ∗ ∗ ∗ ∗
+the linear constraint ⟨a , u ⟩ + ⟨b , v ⟩ = p by the equivalent constraint
+where
+n−1
+ˆ
+b := (b |(ρ/τ )b | . . . |(ρ/τ ) b
+1 2
+Change of notations. To avoid dragging extra notations to the following steps, we switch notations
+now and denote the resulting single linear constraint and single norm constraint by
+⟨a, u⟩ + ⟨b, v⟩ = p and
+The honest prover has the secret vectors u, v, w
+quantities a, b, p, q as well as commitments to the secret vectors, which can be computed from the
+P P
+∗ ∗∗
+commitments above via C := C , C :=
+i
+i
+be
+∗ ∗ ∗∗ ∗∗
+C = r F + ⟨u, G ⟩, C = r F + (⟨v
+u
+where the generator vectors G , G , G , H , H
+u v w v
+∗ ∗∗
+above, and the prover knows r , r .
+B.4 Step 3: Enforcing the Norm Constraint
+Next we apply the transformation from Section 3.1 to ensure that
+commitments” with the same vectors committed relative to both the
+the dimension of v and dw be the dimension of
+d −1 d
+v v
+and sets x := (1, x, . . . , x ) and x := (x , . . . , x
+v w
+norm constraint by the quadratic constraint
+⟨v + x , v − x ⟩ + ⟨w + x , w
+v v w
+The committed witnesses remain unchanged (i.e., the vectors
+underlying commit-and-prove system (as noted in Section 3.1 above) supports public offset vectors.
+31
+τ ∈ Z and asks that the prover replaces
+P
+n
+X
+i−1 2(i−1)
+w , τ w ⟩ = τ q .
+i i i
+i=1
+n−1
+wˆ⟩ = ˆq, where vˆ := (v |τ v | . . . |τ v ), wˆ :=
+1 2 n
+n/P ).
+i−1
+i’th constraints by τ . (This is
+′
+C
+i
+vˆ
+∗ ∗ ˆ ∗
+⟨a , u ⟩ + ⟨b, vˆ⟩ = p ,
+n−1
+) and vˆ := (v |τ v | . . . |τ v ).
+n 1 2 n
+⟨v, v⟩ + ⟨w, w⟩ = q.
+, and both prover and verifier know the public
+P
+′ ′′
+ˆ ˆ
+C + C . These commitments are supposed to
+i i i i
+, G ⟩ + ⟨v, H ⟩) + (⟨w, G ⟩ + ⟨v, H ⟩),
+v v w w
+are the concatenation of the generators from
+w
+C , C are indeed “double
+v w
+G’s and the H’s. Let d be
+v
+w. The verifier chooses a random scalar x ∈ ZP
+d +d −1
+v w
+), then asks the prover to replace the
+2 2
+− x ⟩ = q − ∥x ∥ − ∥x ∥ .
+w v w
+v, w), but we use the fact that our
+[page 33]
+B.5 Step 4: Removing v from the Linear Constraint
+Finally, we make the quadratic and linear constraints almost disjoint on their variables by removing
+v from the linear constraint and replacing it by just a single variable. Specifically, the prover
+computes the scalar z := ⟨a, u⟩ (mod P ) and commits to it via
+another random generator, computed by hashing to the curve). The prover sends the commitment
+Z to the verifier, who replies with yet another random scalar
+prover to prove the two new constraints
+Linear: ⟨(a| − 1), (u|z)⟩ = 0, and
+Quadratic: ⟨(v|w|z) + offset , (v|w|0) + offset
+1
+where the offset vectors are offset = (x |x |0),
+1 v w
+linear constraint holds by definition. For the quadratic constraint, we have
+⟨(v|w|z) + offset , (v|w|0) + offset
+1
+= ⟨v + x , v + yb − x ⟩ + ⟨w +
+v v
+= ⟨v + x , v − x ⟩ + ⟨w + x , w
+v v w
+= ⟨v + x , v − x ⟩ + ⟨w + x , w
+v v w
+2 2
+= q − ∥x ∥ − ∥x ∥ + y(p + ⟨x
+v w
+as needed. For soundness, we can assume that indeed
+straint will fail). Then, if either of the previous two constraints was not satisfied, then there is at
+most one value of y for which the new quadratic constraint will be satisfied, hence this transforma-
+tion only adds 1/P to the soundness error. The commitments are modified by incorporating also
+the commitment to z (as described below).
+B.6 The End Result
+At this point we are left with only two constraints: a linear constraints over the vector
+′
+and a quadratic constraint over the vectors v = (
+1
+vectors offset1, offset2 from above.
+Both prover and verifier have commitments to the vectors
+∗∗ ∗∗
+C ′ := C + Z, and C ′ := C . At this point the prover and verifier have everything they need
+v v
+1 2
+for the underlying Bulletproof-like protocols that we use (cf. Appendix E). They run two instances
+of these protocols, one for the linear constraint and the other for the quadratic constraint.
+C The Proactive VSS Scheme
+Putting all these components in a proactive VSS scheme is straightforward in principle, but some
+optimizations are still possible. The parties maintain a Shamir sharing of some global secret
+need to refresh that sharing in every step. Since we aim at a protocol that will be usable in the
+secrets-on-blockchain architecture of Benhamouda et al.[7], our high-level protocol is essentially the
+one described there, with the components from the current work. Some important optimizations
+are possible even at this high level, however, and are in fact needed to make the overall scheme
+practical.
+32
+Z := r F + zG (where G is yet
+z z z
+y ∈ Z . The verifier then asks the
+P
+2 2
+⟩ = q − ∥x ∥ − ∥x ∥ + y(p + ⟨x , b⟩).
+2 v w v
+offset = (yb − x | − x |y). Completeness of the
+2 v w
+⟩
+2
+x , w − x ⟩ + yz
+w w
+− x ⟩ + y(z + ⟨v + x , b⟩)
+w v
+− x ⟩ + y(⟨u, a⟩ + ⟨v, b⟩ + ⟨x , b⟩)
+w v
+, a⟩),
+v
+z := ⟨a, u⟩ (mod P ) (or else the linear con-
+′
+u = (u|z),
+′
+v|w|z) and v = (v|w|0), with the public offset
+2
+′ ′ ′ ∗
+u , v , v , computed as C ′ := C +Z,
+u
+1 2
+s, and
+[page 34]
+Recall that in the protocol from [7], refreshing the shares is done by each party preparing a
+second-level sharing of its share, and then recovering its next-step share of the global secret from
+all the shares-of-shares that it get from everyone else. Specifically
+In more detail, each party does the following in every epoch:
+– Generates a re-sharing of its share, and encrypts the different shares-of-share under the public
+keys of the respective recipients;
+– Generate proofs of valid encryption, decryption, and re-sharing, as per Appendix A;
+– Generates a new secret/public key pair with a proof of valid key-generation as in Appendix A;
+– Broadcasts a message consisting of the new public key, the ciphertext, and all the proofs.
+The parties all listen to messages on the broadcast channel, and each party verifies all the proofs
+in these messages. Each party then uses its secret key to decrypt the messages addressed to it by
+“good senders” (i.e. those senders whose proofs verify). Since all honest parties agree on the set
+of good senders, and since there are more than t of them, then the honest parties can recover a
+Shamir sharing of the underlying secret from the messages that they received.
+C.1 Reducing the Verification Cost
+As described above, each party must generate one set of proofs but verify n of them. While ver-
+ification of the proofs from Appendix A is somewhat cheaper than proof generation, it is not all
+that much cheaper. For example, for 1024 parties each verification takes about 20 seconds, so each
+party would need to spend close to six CPU-hours verifying all the proofs.
+Such verification cost is a gross overkill, however. We note that all we need is that (a) all
+the honest parties agree on the set of “good senders” (of cardinality more than t), and (b) all
+the senders in this set have valid proofs. When the committee size is significantly more than the
+security parameter, n ≫ λ, we can easily get that effect without every party verifying all proofs.
+For example, we can assign to each sender a (pseudo)random verification-committee of size only
+O(λ), and decide whether or not that sender is “good” by a majority vote of that committee.
+This is already an improvement, but we can still do better: We can choose smaller verification
+committees, then designate a sender as “good” if it has a large majority among the votes of this
+committee, and “undetermined” otherwise. Each party can then go down the list of the remaining
+“undetermined” senders, verifying their proofs and adding them to the good set, until the set is
+large enough. A standard analysis of this solution shows that it significantly reduces the verification
+load. For example, with a committees of n = 1024 parties, of which less than 1/3 are corrupted, we
+−128
+can get the error probability below 2 while having each party verify only about 200-300 proofs
+(vs. 1024 in the naive protocol). The verification cost is therefore reduced to 1-2 CPU-hours (that
+can be done in only a few minutes of wall-clock if we use multiple CPUs).
+The verification protocol proceeds as follows: Let k be parameter denoting the size of the
+verification committees, and τ > 1/2 be a threshold value, both to be determined later. We first
+choose for each sender a (pseudo)random verification committee of size k, derived publicly from the
+messages of that sender, using a random oracle or VRFs. (In the analysis below we treat this set
+as if it were truly random.) Each member of the verification-committee verifies the proofs of their
+sender, and broadcasts a vote as to whether or not the proofs are valid. Once all the votes for all
+the senders are sent, every party does the following:
+1. Set the initial good set G to include all the senders for which at least a τ -fraction of the votes
+are YES;
+33
+[page 35]
+2. If |G| < t + 1 then order the remaining senders in order of the fraction of their YES votes,
+breaking ties in an arbitrary (but consistent) manner. Then verify their proofs in that order,
+adding every sender whose proofs verify, until the set
+At a high level, the reason that this procedure works is that the expected fraction of YES for
+good senders is at least 2/3 (over the choice of the verification committee), while the expected
+fraction for bad senders is at most 1/3. We set
+senders we have Pr[more than τ fraction of YES]
+size k. This may mean that some good senders will fail to clear the threshold, but we will get them
+back in the second step above. It is left to analyze the expected number of proofs that parties need
+to verify in the second step, and show that it is only a very small number.
+D More on the Normal-Distribution Heuristic
+We would like to compute the following two quantities:
+
+
+d
+arg sup ∀w ∈ Z Pr
+d×256
+R←D
+α∈R
+
+
+d
+arg inf ∀w ∈ Z Pr
+β∈R d×256
+R←D
+We will obtain the values of α and β using two heuristics. The first heuristic assumes that the
+fattest tails are achieved by the vector w all of whose coefficients are the same. Hence bounding
+and β involves just considering, for simplicity, the element
+the distribution D by the normal distribution with the same mean and standard deviation – i.e.
+1
+√
+N .
+2
+The intuition for both heuristics stems from two lemmas proved in [1]. It is shown in [1, Lemma
+7] that all the respective moments of the distribution of
+d
+when w = 1 . And Lemma 8 of that paper states that when the distribution of the coefficients of
+R is switched to a normal distribution with the same mean and variance as
+2
+of the distribution of ∥wR∥ are larger.
+d 2
+The distribution of ∥1 · R∥ , where the coefficients of
+2
+is the (scaled) χ distribution with 256 degrees of freedom. More specifically, it’s the distribution
+1 2
+d · χ [256] because the variance of each coefficient of
+2
+of wR (which is normally distributed) is d/2. The two lemmas from [1] therefore intuitively imply
+2
+that the tails of the scaled χ distribution are fatter than those of the distribution we’re trying to
+bound in (12) and (13). And so we can hope that by bounding those, we bound the quantities that
+we’re interested in. Specifically,
+
+d 2 2
+∀w ∈ Z Pr ∥wR∥ < α · ∥w∥
+d×k
+R←D
+
+d 2 2
+∀w ∈ Z Pr ∥wR∥ > β · ∥w∥
+d×k
+R←D
+Thus computing heuristic bounds for (12) and (13) involves simply evaluating the inverse cdf
+2
+of the χ [k] distribution, which can be done via, for example, a python command.
+22
+See https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.chi2.html
+34
+G reaches cardinality of t + 1.
+τ to be the smallest fraction such that for bad
+−128
+< 2 , using τ > 1/2 to get smaller committee-
+
+
+2 2 −128
+∥wR∥ < α · ∥w∥ < 2 (12)
+
+
+2 2 −128
+∥wR∥ > β · ∥w∥ < 2 (13)
+α
+d
+w = 1 . The second heuristic substitutes
+√
+2
+∥wR∥ are largest among w of norm d
+D, then the moments
+d×256
+R ∈ R are normally distributed,
+1
+R is , and so the variance of each coefficient
+2
+
+2
+⪅ Pr[χ [k] < 2α] = cdf (2α) (14)
+2
+χ [k]
+
+2
+⪅ Pr[χ [k] > 2β] = 1 − cdf 2 (2β) (15)
+χ [k]
+22
+We will now
+[page 36]
+degree of freedom k 16
+ 
+−1 −k/2
+cdf 2 4.929
+2
+χ [k]
+ 
+−1 −k/2
+cdf 1 − 2 35.055 76.747 161.318 331.612 673.328
+2
+χ [k]
+Table 4. The largest α (middle row) such that cdf 2 (
+χ [k]
+−128
+1 − cdf 2 (β) is < 2 .
+χ [k]
+d \ k 16
+16 (left tail) -8.08 -16.15 -32.55 -64.75 -129.62
+16 (right tail) -8.25 -16.69 -33.72 -67.76 -135.96
+64 (left tail) -8.04 -16.03 -32.13 -64.23 -128.44
+64 (right tail) -8.06 -16.17 -32.41 -64.91 -129.93
+256 (left tail) -8.01 -16.02 -32.03 -64.06 -128.11
+256 (right tail) -8.03 -16.04 -32.10 -64.23 -128.48
+512 (left tail) -8.01 -16.01 -32.02 -64.03
+512 (right tail) -8.01 -16.02 -32.05 -64.11
+Table 5. The “left tail” is the base-2 logarithm of the cdf of the distribution
+d 2 d −1 −k/2
+at α · ∥1 ∥ = αd = · cdf 2 (2 ). The right tail is the base-2 logarithm of 1
+2 χ [k]
+d×k d 2 d −
+,where R ← D , evaluated at β · ∥1 ∥ = βd = · cdf
+2 χ2
+(resp. 2β), are taken from Table 4.
+look at how well the heuristic holds. Let us first examine the validity of (14) and (15) for
+2
+In Table 4, we compute the inverse cdf of the χ
+23
+values of k.
+If (14) and (15) were true (rather than heuristic) inequalities, then the cdf of the distribution
+d 2 2
+of ∥1 · R∥ evaluated at α · ∥w∥ = αd for
+1
+α = · cdf
+2
+ 
+2 1 −1
+(and resp. β · ∥w∥ = βd for β = · cdf 1
+2
+2 χ [k]
+−k/2
+greater than 1 − 2 ). Based on some experiments, for
+appear to be true inequalities (at least when we would like the area under the tails to be 2
+In Table 5, we compute the true values of the areas under the left and right tails of the cdf of
+d 2
+∥1 · R∥ when the boundaries are the aforementioned appropriately-scaled values derived from
+Table 4. For example, from Table 4, we know that
+d 2
+we then see that Pr 512×128 [∥1 · R∥ < α · d]
+R←D
+−k/2
+Table 5 approach 2 as d increases, which is consistent with the central limit theorem.
+We now move on to the heuristic where we assume that the fattest tails in the distribution of
+2
+∥wR∥ occur when w is balanced. For simplicity, we will assume that the squared norm of
+23
+The k = 256 column gives us the value of 2α and 2β
+and β in (12) and (13). Even though we are only interested in
+to get a sense of how well the heuristic holds in general.
+35
+32 64 128 256
+8.787 16.374 31.398 61.278
+−128
+α) is < 2 . And the smallest β (bottom row) such that
+32 64 128 256
+d 2 d×k
+∥1 · R∥ , where R ← D , evaluated
+d 2
+−cdf of the distribution ∥1 · R∥
+1 −k/2 −1
+(1 − 2 ). The cdf values, which correspond to 2α
+[k] χ2[k]
+d
+w = 1 .
+−k/2 −k/2
+[k] distribution at 2 and 1 − 2 for various
+ 
+−1 −k/2
+2 (16)
+2
+χ [k]
+
+−k/2 −k/2
+− 2 ) would always be less than 2 (resp.
+d
+w = 1 , the ⪅ in (14) and (15) indeed
+−k/2
+).
+  
+−1
+−64
+cdf 2 = 31.398 = 2α. From Table 5,
+2
+χ [128]
+−64.03 −64
+< 2 < 2 . We also see that the values in
+w is d,
+that we need for (heuristically) obtaining the values for α
+k = 256, we also compute for other values of k just
+[page 37]
+Fig. 3. The X-axis is the degrees of freedom k. If the value of (19) for
+Y coordinate is set to δ. For example, for k = 256, the value of (19) is
+lack of monotonicity is due to the discrete nature of the sum in (19); in particular the fact that the upper limit of
+the sum is defined by ⌊α⌋. A rough approximation of δ is
+and so the fattest tails supposedly occur for w = 1
+
+d 2
+∀w ∈ Z s.t. ∥w∥ = d, Pr ∥w
+d×k
+R←D
+
+d 2
+∀w ∈ Z s.t. ∥w∥ = d, Pr ∥w
+d×k
+R←D
+The lower bound in (18) may very well hold, but unfortunately the upper bound in (17) is false
+at the extreme tails. If w is 0 everywhere except for its first coefficient, then the distribution
+eventually flattens out at the left tail. In particular, for all positive
+The reason is that wR = 0 whenever the first row of
+−k 2
+2 . More generally, if ∥w∥ = d and all the coefficients of
+√
+coefficient is d), then
+2 2
+Pr [∥w · R∥ ≤ α · ∥w∥ ] = Pr[first row of
+d×k
+R←D
+= Pr[first row of
+⌊α⌋  
+X
+k
+=
+i
+i=0
+In our specific case, we would like the area under the left tail between 0 and
+2
+for α as in (16), of the distribution ∥wR∥ to be less than 2
+−126
+for such α is ≈ 2 . This is slightly larger than 2
+approximation. In Figure 3 we plot how the value of (19) differs from 2
+α. While the difference in the exponent between the heuristic value and the actual value increases
+36
+ 
+1 −1 −k/2 −k/2+δ
+α = · cdf 2 is 2 , then the
+2
+2 χ [k]
+−126
+≈ 2 , and thus the Y coordinate is 2. The
+k/64.
+d
+. In other words, we assume the heuristic:
+h i
+
+2 d 2
+R∥ < α ⪅ Pr ∥1 · R∥ < α (17)
+d×k
+R←D
+h i
+
+2 d 2
+R∥ > β ⪅ Pr ∥1 · R∥ > β (18)
+d×k
+R←D
+2
+∥wR∥
+2 −k
+α, Pr [∥w · R∥ < α] ≥ 2 .
+d×k
+R←D
+R is 0, which happens with probability exactly
+w except the first are 0 (so the first
+2
+R has at most ⌊α · ∥w∥ /d⌋ ± 1’s]
+R has at most ⌊α⌋ ± 1’s]
+−k
+· 2 . (19)
+2
+α · ∥w∥ = αd,
+−k/2
+. For k = 256, the value in (19)
+−128
+and so (14) is not an inequality, but an
+−k/2
+as k grows for such
+[page 38]
+(in an absolute sense), for the k and the tails that we’re interested in, the heuristic appears to be
+fairly good.
+One might also wonder whether there is yet a different shape of
+weight being concentrated completely on one coordinate, that may completely break our heuristic
+assumption. We do not believe this to be the case, as any choice of
+on one element would result in the distribution of
+central limit theorem. It would certainly be worthwhile to have a formal proof of some version of
+our heuristic assumption, and we leave this to future work. But as it stands, we are fairly confident
+of the statements in Corollary 3.2 which is used throughout the paper.
+E Bulletproof Variations
+The base recursion in Bulletproof can be generalized slightly: Recall that both prover and verifier
+know the generator vectors G , G , H , H ∈
+1 2 1 2
+“commitment element” C, and the prover claims to know scalar vectors
+that
+C = ⟨(a |a ), (G |G )⟩ + ⟨(b |b
+1 2 1 2 1 2
+The heart of the Bulletproof system is a method for reducing this system to a system of half the
+dimension, by having the verifier send a random challenge
+group elements L, R. A slight generalization of this method will use two challenges
+one, then the prover will send the exact same L, R
+−1 2 −2
+and (xy) instead of x and x , respectively. Specifically, the prover sets as normal
+L := ⟨a1, G2⟩ + ⟨b
+R := ⟨a , G ⟩ + ⟨b
+2 1
+and sends them to the verifier. The verifier sends back
+′
+a := x · a
+1
+′ −1
+b := x · b
+′
+and C := C + xy
+′
+and sends C to the verifier. The prover and verifier agree on the new generator-vectors
+−1 ′ −1
+x G1 + yG2 and H = xH1 + y H2, and they now have a new instance where the prover claims
+′ ′
+that for the vectors a , b above it holds that
+′ ′ ′
+C = a , G + b
+The Bulletproof system as described in [13] corresponds to
+In particular choosing x at random and setting y
+37
+w, apart from having its
+w that is not concentrated all
+1 2
+∥wR∥ being closer to that of χ , via by the
+2
+n
+G and another generator F , and in addition a
+n
+a1, a2, b1, b2 ∈ Z such
+), (H |H )⟩ + ⟨(a |a ), (b |b )⟩ · F. (20)
+1 2 1 2 1 2
+x and the prover replying with just two
+x, y rather than
+and the commitment-update rule will use xy
+2, H1⟩ + ⟨a1, b2⟩ · F
+, H ⟩ + ⟨a , b ⟩ · F
+1 2 2 1
+x, y, and then the prover sets
+−1
++ y a
+2
++ yb
+1 2
+−1
+· L + (xy) · R
+′
+G =
+′ ′ ′ ′
+, H + ⟨a , b ⟩ · F. (21)
+x = y, but one can also use other choices.
+= 1 would be (very) slightly more efficient.
+[page 39]
+E.1 Correctness and Soundness
+Seeing that Eq. (21) holds involves some mind-numbing parenthesis-opening, as follows:
+′ −1
+C = C + xy · L + (xy) · R
+= ⟨(a1|a2), (G1|G2)⟩ + ⟨(b1|b2), (
+ 
++ xy · ⟨a , G ⟩ + ⟨b , H ⟩ +
+1 2 2 1
+ 
+−1
++ (xy) ⟨a , G ⟩ + ⟨b , H
+2 1 1 2
+−1
+= a + (xy) a , G + ⟨a + xy
+1 2 1 2
+ 
+−1
++ b + (xy) b , H + ⟨
+2 1 2
+−1
++ xy⟨a , b ⟩ + (xy) ⟨a , b
+1 2 2 1
+−1 −1 −
+= (xa + y a ), x G + (y
+1 2 1
+−1
++ (x b1 + yb2), xH1 + (
+ 
+−1 −1
++ ⟨xa , x b ⟩ + ⟨y a , yb
+1 1 2
+′ ′ ′ ′ ′ ′
+= a , G + b , H + ⟨a , b ⟩ · F
+The soundness proof is exactly the same as in [13], showing that rewinding the prover four
+times with the same L, R but with different x and
+i
+i = 1, 2, 3, 4, we can extract the original a, b (or else find a nontrivial discrete logarithm among the
+generators). Fix L, R, and we assume that for i
+′ −1 ′
+C = C + x y L + (x y ) R = a ,
+i i i i
+i i
+−1 ′ ′
+= x a , G1 + yia , G2 + x
+i i i
+Assuming linear independence, we can use the values
+3
+X X
+ui(xiyi) = 1, and
+i=1 i=1
+3
+X
+−1
+v (x y ) = 1, and
+i i i
+i=1
+3 3
+X X
+w = 1, and w (
+i i
+i=1 i=1
+38
+H1|H2)⟩ + ⟨(a1|a2), (b1|b2)⟩ · F
+
+⟨a , b ⟩ · F
+1 2
+
+⟩ + ⟨a , b ⟩ · F
+2 1
+a , G ⟩ + ⟨b + xyb , H ⟩
+1 2 1 2 1
+a , b ⟩ + ⟨a , b ⟩
+1 1 2 2
+
+⟩ · F
+1
+a + xa ), yG
+2 1 2
+−1 −1
+yb2 + x b1), y H2
+
+−1 −1
+⟩ + ⟨xa , yb ⟩ + ⟨x a , y b ⟩ · F
+2 1 2 2 1
+′ ′ ′ ′
+y , each time getting different G , H and a , b ,
+i
+i i i i
+= 1, 2, 3, 4 we get
+′ ′ ′ ′ ′
+G + b , H + ⟨a , b ⟩ · F (22)
+i i i i i
+′ −1 ′ ′ ′
+ib , H1 + y b , H2 + ⟨a , b ⟩ · F
+i i i i i
+x , y for i = 1, 2, 3 to get u , v , w satisfying
+i i i i i
+3 3
+X
+−1
+ui = ui(xiyi) = 0,
+i=1
+3 3
+X X
+v = v (x y ) = 0,
+i i i i
+i=1 i=1
+3
+X
+−1
+x y ) = u (x y ) = 0.
+i i i i i
+i=1
+[page 40]
+This yields three linear combinations of Eq. (22) for
+3
+X
+P
+′ −1 ′
+L = u C = ⟨ u x a , G ⟩ +
+i i 1
+i i i i
+| {z }
+i=1
+aL,1
+P
+′
++⟨ u x b , H ⟩ +
+i i 1
+i i
+| {z }
+b
+L,1
+3
+X
+P
+′ −1 ′
+R = v C = ⟨ v x a , G ⟩ +
+i i i 1
+i i i
+| {z }
+i=1
+aR,1
+P
+′
++⟨ v x b , H ⟩ +
+i i 1
+i i
+| {z }
+b
+R,1
+3
+X
+P
+′ −1 ′
+C = w C = ⟨ w x a , G ⟩ +
+i i i 1
+i i i
+| {z }
+i=1
+aC,1
+P
+′
++⟨ w x b , H ⟩ +
+i i 1
+i i
+| {z }
+b
+C,1
+Substituting the expressions for L, R, C from Eqs. (23-25) back into Eq. (22) we get for all
+1, 2, 3, 4
+⟨a , G ⟩ + ⟨a , G ⟩ + ⟨b , H ⟩ + ⟨b , H
+C,1 1 C,2 2 C,1 1 C,2
+ 
++ x y · ⟨a , G ⟩ + ⟨a , G ⟩ + ⟨b , H
+i i L,1 1 L,2 2 L,1
+ 
+−1
++ (xiyi) ⟨aR,1, G1⟩ + ⟨aR,2, G2⟩ + ⟨bR,1
+−1 ′ ′
+= x a , G + y a , G + x
+i 1 i i 2
+i
+Note that the extractor knows all the scalars a⋆,
+is can find a nontrivial discrete logarithm between these generators, or else for all
+equalities hold:
+−1 ′
+x a = a + x y
+i C,1 i
+i
+′
+y · a = a + x y
+i C,2 i
+i
+′
+xi · b = bC,1 + xiy
+i
+−1 ′
+y b = b + x y
+i i C,2 i
+′ ′
+⟨a , b ⟩ = γ + x y ·
+i i C i i
+The first four equalities above imply that we have for all
+2
+x yi · aL,1 + xi(aC,1 − aL,2) + y
+i
+−2 −1 −1
+x y b + x (b − b ) +
+R,1 C,1 R,2
+i i i
+We can view the last two equations as a homogeneous linear systems with:
+– four equations (i = 1, 2, 3, 4),
+39
+i = 1, 2, 3, satisfying:
+P
+′
+⟨ u y a , G ⟩
+i i 2
+i i
+| {z }
+aL,2
+P P
+−1 ′ ′ ′
+⟨ u y b , H ⟩ + u ⟨a , b ⟩ ·F (23)
+i 2 i
+i i i i i i
+| {z } | {z }
+b γ
+L,2 L
+P
+′
+⟨ v y a , G ⟩
+i i 2
+i i
+| {z }
+aR,2
+P P
+−1 ′ ′ ′
+⟨ v y b , H ⟩ + v ⟨a , b ⟩ ·F (24)
+i 2 i
+i i i i i i
+| {z } | {z }
+b γ
+R,2 R
+P
+′
+⟨ w y a , G ⟩
+i i 2
+i i
+| {z }
+aC,2
+P P
+−1 ′ ′ ′
+⟨ w y b , H ⟩ + w ⟨a , b ⟩ ·F (25)
+i 2 i
+i i i i i i
+| {z } | {z }
+b γC
+C,2
+i =
+⟩ + γ · F // C
+2 C
+
+⟩ + ⟨b , H ⟩ + γ · F // + x y L
+1 L,2 2 L i i
+
+−1
+, H1⟩ + ⟨bR,2, H2⟩ + γR · F // + (xiyi) R
+′ −1 ′ ′ ′
+b , H + y b , H + ⟨a , b ⟩ · F
+i i 1 i 2 i i
+i
+′ ′
+a , b⋆, b and γ⋆ in the equations above. So either
+⋆ ⋆
+i the following
+−1
+· a + (x y ) a
+i L,1 i i R,1
+−1
+· a + (x y ) a
+i L,2 i i R,2
+−1
+i · bL,1 + (xiyi) bR,1
+−1
+· b + (x y ) b
+i L,2 i i R,2
+−1
+γ + (x y ) γ (26)
+L i i R
+i = 1, 2, 3, 4:
+−1 −1 −2
+(aR,1 − aC,2) − x y aR,2 = 0 (27)
+i i i
+2
+y (b − b ) − x y · b = 0 (28)
+i L,1 C,2 i i L,2
+[page 41]
+– in four variables (the expression in the a’s and
+– with the coefficients being the expressions the the
+Note again that the terms a , b in these equalities do not depend on the choice of
+⋆ ⋆
+we could extract from the prover nontrivial discrete logarithm relative to the bases
+they must satisfy these equalities for any choice of
+independent it must be that the expressions in the
+a = a − a = a − a = a = b
+L,1 C,1 L,2 R,1 C,2 R,2 R,
+Plugging these equalities back into the top equalities from Eq. (26) we get
+′ −1
+a = x · a + y a and
+i C,1 C,2
+i i
+and plugging these into the bottom equality from Eq. (26) we have for all
+−1 ′ ′
+γ + x y · γ + (x y ) γ = ⟨a , b ⟩
+C i i L i i R i i
+= ⟨a , b ⟩ + ⟨a , b
+C,1 C,1 C,2 C,2
+Observing yet again that the terms a⋆, b⋆ do not depend on the choice of
+be the case that γ = ⟨a , b ⟩ + ⟨a , b ⟩
+C C,1 C,1 C,2 C,2
+b = (b |b ), which together with γ are a valid witness for the original statement.
+C,1 C,2 C
+E.2 Zero Knowledge
+The core system above is not zero-knowledge, in particular because
+a, b. The Bulletproof paper [13] shows how to use it as-is to get zero-knowledge range proofs (as
+well as proofs for general arithmetic circuits), by changing the statement being proved. This may
+be a generic transformation from non-ZK to ZK inner-product argument system, but in [13] it
+is conflated with the range proof (or Hadamard product).
+prover computes at least 2n + 1 more exponentiations (and a handful more for the verifier).
+Here we describe another approach, modifying the core protocol itself to make it directly zero-
+knowledge. This modification induces (almost) no additional exponentiations for the prover or
+verifier. The construction consists of two steps: in the first step the verifier sends a new random
+′
+generator F , then ask the prover to prove a weaker inner-product statement, namely one that
+′ ′
+contains an arbitrary exponent for F . Since F is fresh and random, then barring finding nontrivial
+discrete-logarithm, the only such representation must include (
+to recuse on this weak inner-product proof while keeping it zero-knowledge.
+The public input to the protocol are the generators
+claims to know a, b such that C = ⟨(a |a ), (G |G
+1 2 1
+The protocol begins with the verifier choosing a new random generator
+prover, asking the prover to prove the knowledge of
+C = ⟨(a |a ), (G |G )⟩ + ⟨(b |b ), (H
+1 2 1 2 1 2
+24
+More precisely, only for those xi’s and yi’s for which the prover does not abort. Observe that we assume that it
+answers with noticeable probability, and the probability of the linear system being degenerate is negligible.
+40
+b’s),
+x’s and y’s.
+x , y , or else
+i i
+G, H, F . Hence
+24
+xi, yi, and since whp the coefficients are linearly
+a’s and b’s are all zero. Namely we must have
+= b − b = b − b = b = 0. (29)
+1 C,1 R,2 L,1 C,2 L,2
+′ −1
+b = x b + y · b
+C,1 i C,2
+i i
+i
+−1
+⟩ + x y · ⟨a , b ⟩ + (x y ) ⟨a , b ⟩
+i i C,1 C,2 i i C,2 C,1
+xi, yi, it must therefore
+. The extractor therefore sets a = (a |a ) and
+C,1 C,2
+L, R contain information about
+This transformation requires that the
+′ 0
+F ) . Also as it turns out, it is easier
+G, H, F and the element C, and the prover
+)⟩ + ⟨(b |b ), (H |H )⟩ + (⟨(a |a ), (b |b )⟩) · F.
+2 1 2 1 2 1 2 1 2
+′
+F and sending it to the
+a, b and also another scalar δ such that
+′
+|H )⟩ + (⟨(a |a ), (b |b )⟩) · F +δ · F .
+1 2 1 2 1 2
+| {z }
+new
+[page 42]
+The prover then chooses at random δ and δ and sets
+L R
+L := ⟨a , G ⟩ + ⟨b , H
+1 2 2 1
+R := ⟨a , G ⟩ + ⟨b , H
+2 1 1 2
+and sends them to the verifier. The rest of this step is as usual, the verifier replies with random
+x, y, the prover sets
+′
+a := x · a
+1
+′ −1
+b := x · b
+′
+and C := C + xy
+′
+and sends C to the verifier, and they both agree on the new generator-vectors
+′ −1
+and H = xH + y H . They now have a new instance of half the dimension, where the prover
+1 2
+′ ′ ′
+claims that the vectors a , b and δ = δ + xyδ
+L
+′ ′ ′ ′
+C = a , G + b , H
+The parties continue by recursion, each time cutting in half the dimension. At the base of the
+recursion (n = 1), the parties use an arbitrary ZKPOK protocol to prove the last step. For example
+they can use a Schnorr-based protocol, or a ZK transformation similar to the Bulletproof paper (as
+described in Appendix E.2 below).
+To see that the modified protocol remains sound, note that given three
+choices of x , y , it is possible to recover the original
+i i
+to recover the transcript of the underlying non-ZK Bulletproof protocol, and then it can use the
+extraction procedure from above. Moreover, the final extracted
+value would imply finding a nontrivial discrete logarithm for the base
+To argue zero-knowledge, note that the L, R
+and independent elements of G, so the simulator can just choose them at random. Then the simu-
+lator only needs to supply the transcript of the base step, for which it can use the ZK-simulator of
+that step.
+A different “generic” ZK transformation
+to make zero knowledge directly. Fix an order-
+public input is a group element C, and the prover claims that it knows
+′
+⟨a, G⟩ + ⟨b, H⟩ + ⟨a, b⟩ · F + δ · F . To get a zero-knowledge proof of knowledge, the prover does
+the following:
+n
+– Chooses at random two n-vectors r, s ← Z and two more scalars
+p
+– Send to the verifier R := ⟨r, G⟩ + ⟨s, H⟩ + (⟨a
+The verifier replies with a random challenge x ←
+input
+′
+C := C +
+′ ′ ′
+The prover then proves knowledge of a , b , δ such that
+(either by just sending them, or by engaging in some other POK protocol). The honest prover
+computes these quantities as
+′ ′
+a := a + xr, b := b + x
+41
+′
+⟩ + ⟨a , b ⟩ · F + δ · F
+1 2 L
+′
+⟩ + ⟨a , b ⟩ · F + δ · F
+2 1 R
+−1
++ y a
+2
++ yb
+1 2
+−1
+· L + (xy) · R
+′ −1
+G = x G + yG
+1 2
+−1
++ (xy) δ satisfy
+R
+′ ′ ′ ′ ′
++ ⟨a , b ⟩ · F + δ · F .
+′
+δ s for three different
+i
+′ ′
+δ and the values δ , δ . This allows the extractor
+L R
+δ must be zero, since any other
+′
+F .
+values sent in the protocol are completely random
+The weaker inner-product protocol is also easier
+′
+P group and 2n + 2 generators G, H, F, F . The
+a, b, δ such that C =
+u, v ← Z .
+p
+′ ′
+, s⟩ + ⟨b, r⟩) · F + u · F and S := ⟨r, s⟩ · F + v · F .
+Z , and the two parties compute the new public
+p
+2
+xR + x S.
+′ ′ ′ ′ ′ ′ ′
+C = ⟨a , G⟩ + ⟨b , H⟩ + ⟨a , b ⟩ + ·F + δ · F
+′ 2
+s, and δ = δ + ux + vx .
+[page 43]
+The prover overhead in this transformation is one multi-exponentiation of dimension (2
+R and two dimension-2 multi-exponentiations, one for
+just the dimension-2 multi-exponentiation for C
+Soundness is proved as usual: it is possible to recover the original
+′ ′ ′
+answers a , b , δ for three different x’es. To prove honest-verifier zero-knowledge we need to show
+a simulator that given a random x ∈ Z generates an accepted transcript which is consistent with
+p
+that x.
+E.3 Lightweight Bulletproof for Linear Relations
+The power of Bulletproof comes from its ability to prove quadratic relations (i.e. inner-product)
+on committed values, but in our setting we often just need to prove linear relations. It turns out
+that in that case we can save a factor of two in the number of exponentiations that are needed,
+making the proof as computationally efficient as a Schnorr proof (but a lot shorter). Proving a
+linear relation can be casted as an inner-product proof where
+case, we do not need to commit to b and therefore we can use a Bulletproof version where we
+replace the generators H by the identity element in the group, namely setting
+This lets us prove a dimension-n linear relation using multi-exponentiation of dimension only
+(slightly more than) n, which is the same as in Schnorr proofs. One can verify that the soundness
+arguments above carry over also to this case, when we drop all the terms corresponding to
+all the formulas. Below is a complete description of the scheme, including the ZK part and the
+implementation using a single multi-exponentiation.
+ℓ
+Parameters. A dimension n = 2 , and an order-p
+Below we denote G = (G , . . . , G ), G = (G
+0 n−1 0 0
+Common input. An n-vector of scalars b = (
+Below we denote b = (b , . . . , b n ) and b = (
+0 0 −1 1
+2
+Prover input. The prover claims to know an
+another scalar r ∈ Z such that C = r · B + ⟨a, b⟩ ·
+p
+and a = (a n , . . . , a ).
+1 n−1
+2
+Base case, n = 1: We just use Schnorr proof in this case.
+– The prover chooses at random s, t ← Z and sends to the verifier
+p
+– The verifier sends a random challenge x ← Z
+′ ′
+– The prover replies with a = s + xa and r =
+0
+′ ′
+– The verifier accepts if S + xC = r B + a b F
+0
+For completeness, we have
+S + xC = tB + sb F + sG
+0
+= (t + xr)B + (s
+Soundness and honest-verifier zero-knowledge follows since this is a simple Schnorr proof.
+42
+n + 2) for
+′
+S and one for C . The verifier’s overhead is
+′
+.
+a, b, δ given the prover’s
+a is secret but b is public. In that
+H = 0.
+H from
+group G with n+2 generators B, F, G , . . . , G .
+0 n−1
+, . . . , G n ), and G = (G n , . . . , G ).
+−1 1 n−1
+2 2
+n
+b0, . . . , bn−1) ∈ Z and a group element C ∈ G.
+p
+b n , . . . , b ).
+n−1
+2
+n
+n-vector of scalars a = (a0, . . . , an−1) ∈ Z and
+p
+F + ⟨a, G⟩. Below we denote a = (a , . . . , a n )
+0 0 −1
+2
+S := tB + sb F + sG .
+0 0
+.
+p
+t + xr.
+′
++ a G , and rejects otherwise.
+0
++ x(rB + a b F + a G )
+0 0 0 0 0
++ xa )b F + (s + xa )G .
+0 0 0 0
+[page 44]
+′
+Recursive step, n = 2n : Here we use the lightweight Bulletproof recursion: Recall that both
+n
+parties know C and b = (b |b ) ∈ Z , and the prover also knows
+0 1
+p
+– The prover chooses at random s, t ← Z and sends to the verifier
+p
+L := sB + ⟨a , b ⟩F + ⟨a , G ⟩
+0 1 0 1
+– The verifier sends a random challenge x ← Z
+– The two parties continue recursively with an instance of dimension
+′ −1
+C := C + xL + x R and G
+′
+′ n ′
+The prover claims to know a ∈ Z and r ∈
+p
+′ −
+the honest prover computes as a := a + x
+0
+Putting it together.
+Below we number the recursive rounds in the protocol from
+following notation: For an ℓ-vector x = (x , . . . , x
+ℓ−1
+x⟨i⟩ ∈ Z be the subset-product of the x ’s, consisting of all the indexes
+p j
+in the binary representation of i (with 0 being the LSB and
+x⟨1⟩ = x , x⟨2⟩ = x , and x⟨3⟩ = x x . Unrolling the recursion, the overall protocol is as follows:
+0 1 0 1
+Input: Both(B, F, G , . . . , G , C, b , . . . , b ), Prover(
+0 ℓ 0 ℓ
+2 −1 2 −1
+# Run through the ℓ recursive steps
+1. For j = ℓ − 1 down to 0:
+j
+2. Set n := 2 # Instance of size 2n
+3. Prover chooses sj , tj ← Zp
+P
+n−1
+4. Prover computes Lj := sj · B + ( ai
+i=0
+P
+n−1
+and R := t · B + ( a
+j j i=0 i+
+5. Prover sends Lj , Rj to verifier, who chooses
+6. For i = 0 to n − 1: # Update the first half of the
+7. Both prover and verifier set b := b +
+i i
+8. Prover sets G := G + x · G and
+i i j i+n
+−1
+9. Prover sets r := r + x s + x t
+j j j
+j
+# Do the final base step
+∗ ∗
+10. Prover chooses s , t ← Zp and computes S :=
+∗
+11. Prover sends S to verifier, who chooses x ←
+∗ ∗ ∗ ∗ ∗
+12. Prover computes a := s + x a and r := t
+0
+Finally, the verifier accepts if and only if
+ℓ−1
+X
+ 
+∗ ∗ ∗
+S = r · B + a b · F − x · C + x
+0
+j=0
+The prover in this protocol computes a total of 3
+large multi-exponentiations), and the verifier computes a single multi-exponentiation of dimension
+ℓ
+2 + 2ℓ + 3.
+43
+n
+a = (a |a ) ∈ Z and r ∈ Z .
+0 1 p
+p
+and R := tB + ⟨a , b ⟩F + ⟨a , G ⟩.
+1 0 1 0
+.
+p
+′
+n , where they both know
+′ ′
+:= G + xG , b := b + xb .
+0 1 0 1
+′ ′ ′ ′ ′ ′
+Z such that C = r B + ⟨a , b ⟩F + ⟨a , G ⟩, which
+p
+1 ′ −1
+a and r := r + xs + x t.
+1
+ℓ − 1 (first) to 0 (last), and use the
+ℓ ℓ
+) ∈ Z and an index 0 ≤ i < n = 2 , let
+0 p
+j corresponding to 1-bits
+ℓ − 1 the MSB). For example, x⟨0⟩ = 1,
+a , . . . , a , r):
+0 ℓ
+2 −1
+at this level
+P
+n−1
+bi+n) · F + ai · Gi+n
+i=0
+P
+n−1
+b ) · F + a · G
+n i i=0 i+n i
+xj ← Zp and sends back to prover
+a , b , G ’ss
+i i i
+x · b
+j i+n
+−1
+a := a + x a
+i i i+n
+j
+∗ ∗ ∗
+t B + s b0F + s G0
+Z and sends to prover
+p
+∗
++ x r, and sends both to verifier
+ℓ
+ℓ−1 2 −1
+X X
+
+−1 ∗
+· L + x · R + a x⟨i⟩ · G .
+j j j i
+j
+j=0 i=0
+ℓ
+· 2 + 2ℓ − 1 exponentiations (most of them part of
+[page 45]

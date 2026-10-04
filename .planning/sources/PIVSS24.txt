@@ -1,0 +1,2115 @@
+Π: A Unified Framework for Verifiable
+Secret Sharing
+Karim Baghery
+COSIC, KU Leuven, Leuven, Belgium
+firstname.lastname@kuleuven.be
+May 23, 2024
+Abstract. An (n, t)-Verifiable Secret Sharing (VSS) scheme allows a
+dealer to share a secret among n parties, s.t. all the parties can verify
+the validity of their shares and only a set of them, i.e., more than t, can
+access the secret. In this paper, we present Π, as a unified framework for
+building VSS schemes in the honest majority setting. Notably, Π does
+not rely on homomorphic commitments; instead requires a random oracle
+and any commitment scheme that extra to its core attributes hiding and
+binding, it might be homomorphic and/or post-quantum (PQ) secure.
+(i) When employing Discrete Logarithm (DL)-based commitments, Π
+enables the construction of two novel VSS schemes in the RO model,
+named ΠP and ΠF. Compared to the well-known Pedersen and Feld-
+man VSS schemes, both Π and Π require O(1) (resp. O(t)) ex-
+P F
+ponentiations in the verification (resp. reconstruction) process, as
+2
+opposed to O(t) (resp. O(t )), albeit at the expense of a constant
+factor slower sharing and increased communication.
+(ii) By instantiating Π with a hash-based commitment, we obtain a
+1
+novel PQ-secure VSS scheme, labeled ΠLA (pronounced [paI"la] ).
+Π outperforms the recent protocol by Atapoor, Baghery, Cozzo,
+LA
+and Pedersen from Asiacrypt’23 by a constant factor in all metrics.
+Π can also be seen as an amplified version of the simple VSS
+LA
+scheme, proposed by Gennaro, Rabin, and Rabin at PODC’98.
+(iii) Building upon Π , we construct a Publicly VSS (PVSS) scheme,
+F
+labeled ΠS, that can be seen as a new variant of Schoenmakers’
+scheme from Crypto’99. To this end, we first define the Polynomial
+Discrete Logarithm (PDL) problem, as a generalization of DL and
+then build a variant of the Schnorr Proof of Knowledge (PoK) scheme
+based on the new hardness assumption. We think the PDL relation
+and the associated PoK scheme can be independently interesting for
+Shamir-based threshold protocols.
+We believe Π is general enough to be employed in various contexts such
+as lattices, isogenies, and an extensive array of practical use cases.
+Keywords: Verifiable Secret Sharing · Polynomial Discrete Logarithm
+1
+In Turkish, ’Pay’ (pronounced [paI]) is a noun for Share and ’Payla’ means Share it.
+[page 1]
+1 Introduction
+Secret sharing schemes have become foundational tools in threshold cryptog-
+raphy and secure multi-party computation. These schemes facilitate the secure
+distribution of sensitive information among multiple parties, allowing only qual-
+ified shareholders to reconstruct the original secret collaboratively.
+Traditional secret sharing schemes, like Shamir’s protocol [25], assume the
+presence of honest parties but lack provisions for security against malicious ones.
+To address this concern, Verifiable Secret Sharing (VSS) schemes [13, 15] have
+been developed, aiming to withstand various attacks, including incorrect share
+distribution by the dealer and malicious behavior by parties during the recon-
+struction phase. A Non-Interactive VSS (NI-VSS) scheme allows a dealer to
+non-interactively (in the happy path) distribute a secret among n parties, such
+that all the parties can verify the validity of their shares, and similar to a typi-
+cal secret sharing scheme, only a specific number of them can access the secret.
+Numerous VSS schemes are built on regular secret-sharing protocols, adding ver-
+ifiability features on top [1, 4, 13, 15, 18–20, 22, 24]. Many of known VSS schemes
+like Feldman [15] and Pedersen [22] use Shamir secret sharing and exploit the ho-
+momorphic property of the Discrete Logarithm (DL) and Pedersen commitment
+to achieve verifiability. To this end, the dealer sends the shares securely to parties
+and publishes the homomorphic commitments to the coefficients of the underly-
+ing secret polynomial. Then, they leverage the homomorphic property of the DL
+group to convince the shareholders that the secret sharing is performed correctly.
+Publicly Verifiable Secret Sharing (PVSS) schemes additionally allow an exter-
+nal verifier to verify the validity of the distributed shares (that are encrypted
+under the public key of the shareholders) in a single round [9, 17, 20, 24, 27].
+In [18, Section 2], Gennaro, Rabin, and Rabin (GRR) proposed a simple VSS
+scheme for n ≥ 2t + 1 that does not need homomorphic commitments. However,
+their construction achieves a weaker security in terms of reconstruction. Namely,
+from the n distributed shares, any different t + 1 honest shareholders might re-
+construct a different secret. The reason is that in their construction [18, Fig.
+1], the dealer does not prove that all the shares are generated using a unique
+degree-t polynomial f (X). To deal with this concern, they propose an amplified
+version of their simple construction, that uses homomorphic commitments (i.e.,
+Pedersen commitment) and achieves the stronger notion of extractability, which
+guarantees that any different t + 1 honest shareholders reconstruct a unique se-
+cret f (0). The VSS schemes in plain model, which are based on homomorphic
+commitments, e.g., [4, 15, 18, 22], have at the best O(tλ) communication com-
+plexity and require O(n) or O(t) exponentiations, in the sharing and verification
+sides, respectively, where λ denotes the security parameter. In [2, Section 3.1],
+Backes, Kate, and Patra proposed the first VSS scheme for n ≥ 2t + 1, that do
+not require homomorphic commitments. However, their construction uses bivari-
+2
+ate polynomials [4] to achieve verifiability, that requires O(n ) commitments and
+2 2
+O(n λ) bits of broadcast, O(n λ) bits of private communication in the sharing
+2
+phase and also imposes O(n λ) broadcasts in the reconstruction phase. In an
+elegant recent work, Atapoor, Baghery, Cozzo, and Pedersen (ABCP) [1] intro-
+2
+[page 2]
+duced the first Post-Quantum (PQ) secure VSS scheme for n ≥ 2t + 1 which
+uses a quantum Random Oracle (RO) and a (collapsing) hash-based commitment
+scheme and boasts computational and communication costs of O(n) and O(nλ),
+respectively. Notably, their scheme relies solely on lightweight operations, such as
+hashing and polynomial evaluations, making it significantly more efficient than
+previous schemes in this setting. In a different setting, Shoup and Smart [26] also
+recently unveiled a novel lightweight asynchronous VSS scheme that similarly
+employs a random oracle (or a random beacon) and lightweight cryptographic
+operations, specifically hashing and polynomial evaluations. Shoup and Smart’s
+scheme is tailored for the asynchronous communication model and necessitates
+at least 2/3 of the participants to be honest. Both the mention works [1, 26]
+have used hash-based commitments to build PQ secure and lightweight VSS
+schemes. Our study is in the synchronous setting, assumes that the majority
+of parties are honest, and aims to harness the strengths of both lightweight
+and heavyweight cryptography. More precisely, we aim to construct new VSS
+schemes that either improve existing constructions in terms of efficiency or by
+sacrificing PQ security (and lightweightness), can achieve unique features such
+as Information-Theoretical (IT) unpredictability (such as Pedersen VSS [22]) or
+public verifiability (as in Schoenmakers PVSS [24]). These features cannot be
+achieved in VSS schemes that use hash-based commitments.
+The starting point for ABCP [1] is the construction of a PQ-secure Non-
+Interactive Threshold Zero-Knowledge (NI-TZK) proof scheme for the following
+n-distributed relations R , . . . , R :
+1 n
+Ri = {(fi, f (X))|f (i) = fi}, i = 1, · · · , n. (1)
+Here f (X) represents a witness polynomial in X of degree (at most) t with
+coefficients defined over the ring Z , and f are the shares received by n parties.
+N i
+NI-TZK proofs are formally defined and studied by Boneh et al. [7]. In a
+NI-TZK proof scheme, a prover aims to convince n verifiers, holding a piece of
+the statement, e.g., f , that the main statement, e.g., f ∥ · · · ∥ f (hidden from
+i 1 n
+an individual verifier) belongs to a specific language. Similar to the typical cases,
+such proof systems must be complete, meaning that if the main statement is in
+language, an honest prover will be able to convince honest verifiers. They should
+satisfy soundness, meaning that if the main statement is not in the language, then
+all verifiers will reject the verification except for a negligible probability. However,
+in some cases a subset of verifiers, e.g., up to t of them, may be malicious and
+collude with an adversarial prover. Finally, they need to satisfy a variant of ZK,
+2
+so-called Threshold ZK (TZK) , as introduced by Boneh et al. [7]. TZK implies
+that any subset of the verifiers up to t, should learn no additional information
+about the main statement, beyond their own shares of statement and the fact
+that the main statement belongs to the language.
+ABCP [1] coined the term ”Shamir relation” to describe the n-distributed
+relation in Eq. (1). Then, they used the proposed PQ-secure NI-TZK for the
+2
+We adopt the term ”Threshold ZK” from [1] to refer this variant of zero-knowledge,
+and it is called ”Strong ZK” in [7].
+3
+[page 3]
+Shamir relation and built an extremely efficient computationally secure VSS
+scheme in the majority-honest setting, which uses hash functions and polyno-
+mial evaluations. Drawing upon the NI-TZK proofs, they also introduced a new
+approach for secret reconstruction in VSS schemes. In certain scenarios, this ap-
+proach can lead to the development of more efficient threshold protocols, such
+as Distributed Key Generation (DKG) protocols and threshold signatures.
+1.1 Our Contributions
+Π: A Unified Framework for VSS Schemes. We present a unified frame-
+work Π designed for constructing VSS schemes in the honest majority setting.
+The framework is based on Shamir secret sharing and draws inspiration from the
+VSS scheme recently introduced by Atapoor, Baghery, Cozzo, and Pedersen [1]
+and the simple construction presented by Gennaro, Rabin, and Rabin [18]. In
+its general form, Π uses a (classic or quantum) random oracle, and does not
+necessarily need a homomorphic commitment scheme (as in Feldman [15] and
+Pedersen [22] schemes). Nevertheless, the option remains to instantiate it with
+homomorphic commitments, to construct new VSS schemes that are more effi-
+cient than current schemes, or achieve unique properties such as Public Verifia-
+bility (PV) [24] and IT unpredictability [22]. At its core, the framework boasts
+a general and efficient construction, enabling the construction of VSS schemes
+with diverse features.
+Sharing. In the main construction of Π, given a secret f , a hiding and binding
+0
+commitment scheme C, and a (classic or quantum) random oracle H, the dealer
+proceeds as follows: 1) Does Shamir secret sharing: samples a random degree-t
+polynomial f (X) with free term f and sets f = f (i) for i = 1, . . . , n. 2) Samples
+0 i
+another random degree-t polynomial r(X) and sets r = r(i) for i = 1, . . . , n.
+i
+3) Sets c = C(f , r ) (or c = C((f , r ), γ ), where γ = γ(i) are evaluations
+i i i i i i i i
+of a new random degree-t polynomial γ(X) in point i) for i = 1, · · · , n and
+z(X) = r(X) + d · f (X); where d = H(c , . . . , c ). Finally, securely transmit f
+1 n i
+(and the randomizer γi employed in the commitment C, if applicable) to party Pi,
+and publish πShare := (z(X), c1, . . . , cn). In general, sharing can be as efficient as
+performing two (or three) Shamir secret sharing in addition to n commitments.
+n
+Verification. In the general form, given (f , z(X), {c } ), to verify the received
+i i
+i=1
+share f (and γ if applicable), party P checks if z(X) is a degree-t polyno-
+i i i
+mial, computes d = H(c , . . . , c ) and checks if c = C(f , z(i) − d · f ) (or
+1 n i i i
+c = C((f , z(i) − d · f ), γ )). If the checks do not pass, P broadcasts a complaint
+i i i i i
+against the dealer. If player P broadcasted a complaint, then the dealer broad-
+j
+casts the share f (and γ if applicable), such that c = C(f , z(j) − d · f ) (or
+j j j j j
+c = C((f , z(j) − d · f ), γ )). If the dealer does not follow the protocol, he is
+j j j j
+disqualified, otherwise the protocol continues as usual.
+Reconstruction. Each shareholder broadcasts their shares fi (and γi if applica-
+ble). Subsequently, the disclosed shares are verified using the verification process
+of the target VSS scheme. Following verification, t + 1 valid shares are utilized
+for the reconstruction of the secret polynomial f (X) (and γ(X) if applicable),
+resulting in the main secret s = f (0).
+4
+[page 4]
+Security. We show that, given a secure commitment scheme, in the majority-
+honest scenario where t + 1 of the parties are honest, with n ≥ 2t + 1, the general
+construction satisfies verifiability (implied by soundness against prover and t ma-
+licious verifiers), and unpredictability (implied by threshold zero-knowledge) in
+the random oracle model. These properties ensure that a malicious dealer cannot
+convince honest parties except with a negligible probability. Consequently, any
+set of t + 1 honest parties will be able to collectively reconstruct a unique secret
+f0 = f (0) in the reconstruction phase.
+It’s crucial to mention that when we use Π to build VSS schemes aiming
+to satisfy computational unpredictability, the dealer commits to random values
+n
+{f , r } , where possess sufficient entropy. Consequently, there is no need for
+i i
+i=1
+an additional randomizer in the commitment process, even if z(i) = r +d·f and
+i i
+d are public. However, when we use Π to build an VSS scheme that satisfies IT
+unpredictability, like Pedersen scheme, i.e., in case the secret f does not have
+0
+enough entropy, the dealer must use an additional randomizer in the commit-
+ment (e.g., an extension of Pedersen commitment with three random generators
+from [8]). Then, the use of a separate randomizer, i.e., γ , becomes essential. As
+i
+can be seen, the strength of the new framework lies in its simplicity and general-
+ity and it is flexible enough to be tailored for constructing various VSS schemes
+with distinct properties. In addition to Shamir’s secret sharing, it only requires
+a secure commitment scheme and a classic/quantum RO. Commitment schemes
+and classic/quantum RO can be efficiently constructed respectively using various
+fundamental primitives (such one-way functions) and hash functions, rendering
+Π a unified framework for building VSS schemes that can also achieve IT unpre-
+dictability, public verifiability and/or PQ security. Leveraging Π, we present a
+range of novel and efficient VSS schemes that, in general, can outperform current
+alternatives, particularly in the verification and reconstruction phases.
+New VSS Schemes from DL-Based (Homomorphic) Commitments. By
+instantiating Π with standard Pedersen commitment scheme [22], we introduce
+an efficient alternative for the well-known Feldman scheme [15], labeled as ΠF.
+When dealing with an extension of Pedersen commitment (i.e., using three ran-
+dom generators, instead of two) Π enables the construction of a novel IT-secure
+VSS scheme referred to as ΠP. Similar to the Pedersen scheme, in ΠP, fewer
+than t parties learn nothing about the main secret, ensuring IT unpredictability.
+In terms of efficiency, both Π and Π require O(1) (resp. O(t)) exponentia-
+F P
+tions in the verification (resp. reconstruction) process, as opposed to O(t) (resp.
+2
+O(t )) in the Feldman [15] and Pedersen [22] schemes, where t represents the
+threshold parameter. This improvement comes at the cost of a constant factor of
+overhead in the sharing phase and communication and using a random oracle.
+More Efficient VSS Scheme from Hash Functions. Through the in-
+stantiation of Π using a quantum RO and a non-homomorphic commitment
+scheme, such as those based on hash functions, we obtain a novel PQ-secure
+VSS scheme, named Π . It can be viewed as an alternative to the recent
+LA
+scheme by ABCP [1], which similarly employs a quantum RO and a hash-based
+5
+[page 5]
+commitment scheme. Compared to the ABCP VSS scheme [1], Π outper-
+LA
+forms by constant factor in terms of all efficiency metrics. From a different view,
+Π can be seen as an amplified version of the weak VSS scheme proposed by
+LA
+GRR in [18, Section 2], as their simple construction also uses non-homomorphic
+commitments to commit (f , r ) for i = 1, . . . , n. However, compared to their
+i i
+weak VSS scheme, Π satisfies the stronger notion of constructability, i.e., any
+LA
+different set of t + 1 honest parties will reconstruct a unique secret.
+Generalizing DL Relation and Schnorr’s Protocol Over Polynomials.
+The well-known Schnorr ID protocol [23] allows one to prove knowledge of wit-
+f
+ness for the relation R = {(g, F ), f | F = g } where g is the group generator,
+DL
+f ∈ Z is the witness value, which can also be interpreted as a degree-0 polyno-
+q
+mial with a single coefficient defined over Z . In Sec. 5, we generalize R rela-
+q DL
+tion over polynomials and introduce the Polynomial Discrete Logarithm (PDL)
+relation denoted as R , which is defined as follows,
+P DL
+f (xi)
+RP DL = {(g, xi, Fi), f (X) | Fi = g } for i = 1, 2, . . . , n.
+Here, f (X) ∈ Z [X] is a (at most) degree t ≤ n−1 witness polynomial with coef-
+q t
+n
+ficients from Z , and {x } are n distinct elements from Z . Then, we present
+q i q
+i=1
+a Non-Interactive Zero-Knowledge (NIZK) Proof-of-Knowledge (PoK) scheme
+π based on Schnorr’s protocol, that allows a prover to prove knowledge of
+P DL
+a witness for R relation. We believe π can be a useful proof scheme for
+P DL P DL
+constructing threshold protocols based on Shamir secret sharing, specifically for
+n ≥ 2t + 1 and x = 1, . . . , x = n.
+1 n
+To the best of our knowledge, this marks the first explicit definition of the
+PDL problem, even though it has been implicitly employed in certain prior VSS
+schemes and protocols [9,10,15,24]. In [10], Cascudo and David similarly defined
+a slightly different variant of R and built a sigma protocol for this variant.
+P DL
+However, there are some issues in their proposed sigma protocol, which will
+be discussed in detail in Sec. 5. They also presented a probabilistic verification
+protocol for the R relation, which achieves soundness, in contrast to our
+P DL
+proposed NIZK proof π . A detailed comparison of our construction with
+P DL
+theirs is provided later in this paper.
+A Novel PVSS Scheme Based on DL. Using the new NIZK PoK scheme
+πP DL, and building upon a variant of VSS scheme ΠF, we introduce a novel Pub-
+licly Verifiable Secret Sharing (PVSS) scheme, designated as ΠS. ΠS serves as
+a more efficient alternative to Schoenmakers’ PVSS scheme from Crypto’99 [24].
+Compared to Schoenmakers’ scheme [24], ΠS streamlines the verification com-
+plexity from O(nt) to O(n), accelerates the sharing phase by more than two
+times, and reduces the communication cost slightly. In essence, ΠS improves all
+efficiency metrics in Schoenmakers’ scheme with no additional expense. In [9,10],
+Cascudo and David have proposed different variants of Schoenmakers’ PVSS
+scheme, all reducing the verification complexity to O(n). In comparison to their
+schemes from [9], Π generally demonstrates superior efficiency. Notably, its ver-
+S
+ification process is at least 3−4× faster than the verification of their schemes. In
+6
+[page 6]
+their later work [10], Cascudo and David extended and optimized their RO-based
+scheme from [9] to support packed secret sharing. Notably, we found that Π
+S
+shares similarities with the unpacked case of their scheme [10]. Using optimiza-
+tion employed in Π , the unpacked version of their scheme can achieve the same
+S
+performance to Π . It is important to note that Π is developed in a generic
+S S
+manner, with its security reduced to the PDL problem, providing a clearer and
+simpler security proof. The scheme by Cascudo and David [10] relies on a sigma
+protocol tailored for a variant of the RP DL relation. However, in their security
+proof of sigma protocol [10, Proposition 1], there is a lack of a clear reduction to
+a hardness assumption, and their security proof for special soundness lacks an
+extraction algorithm. We elaborate more on this matter later in Sec. 5.
+Efficiency Comparisons of New Schemes. Table 1 provides a summary of per-
+formance metrics for the proposed VSS and PVSS schemes, including Π , Π ,
+F P
+and Π , as well as the PVSS scheme Π . These metrics are compared with
+LA S
+relevant schemes from the literature [1,9,10,15,22,24]. In [21], authors proposed
+a VSS scheme in the Common Reference String (CRS) and RO models, which
+Table 1. A comparison of new VSS and PVSS schemes with those of Feldman [15],
+Pedersen [22], Schoenmakers [24], Cascudo-David [9,10], and ABCP [1]. Commu.: Com-
+munication, DL: Discrete Logarithm, PDL: Polynomial Discrete Logarithm, DDH:
+Decisional Diffie-Hellman, DBS: Decisional Bilinear Square, IT-U: Information The-
+oretically Unpredictable, Classic: Classical security, PQ: Post-quantum security, RO:
+Random Oracle, Plain: Plain Model, BC: Broadcast, n: Number of parties, t: thresh-
+old parameter (t ≈ n/2), P : Pairing Operation, E : Exponentiation in group G, M :
+G G G
+Multiplication in group G, PE: degree-t Polynomial Evaluation, H: Hashing, |G|: G
+element size, |Z |: Z element size, |Z |: Z element size, |H|: Output size of H.
+q q N N
+(P)VSS & Security Share Dealer’s Commu. Verification Reconstruction
+2
+Feldman [15] 0.5n E Private: 1n|Z | t E + t E +
+G q G G
+2
+(DL, Plain, Classic) 1n PE BC: 0.5n|G| t MG t MG
+Sec. 4.1, ΠF 2n EG Private: 1n|Zq | 2 EG + 2t EG +
+(DL, RO, Classic) 2n PE BC: n|G| + 0.5n|Z | 1 PE + 1 H t PE + t H
+q
+2
+Pedersen [22] 1n EG Private: 2n|Zq | t EG t EG
+2
+(DL, Plain, IT-U) 2n PE BC: 0.5n|G| + t M + t M
+G G
+Sec. 4.2, Π 3n E Private: 2n|Z | 3 E + 3t E +
+P G q G G
+(DL, RO, IT-U) 3n PE BC: n|G| + 0.5n|Zq | 1 PE + 1 H t PE + t H
+ABCP [1] 2n H Private: 1n|Z | 1 PE t PE
+N
+(Hash, RO, PQ) 2n PE BC: 2n|H| + 0.5n|ZN | + 3 H + 3t H
+Sec. 4.3, ΠLA 1n H Private: 1n|ZN | 1 PE + t PE +
+(Hash, RO, PQ) 2n PE BC: n|H| + 0.5n|Z | + 2 H + 2t H
+N
+Sch. [24]-PVSS 4.5n EG Private: — nt + 4n EG 5t EG
+(DDH, RO, Classic) 1n PE BC: 1.5n|G| + n|Z | + 2.5n M + t M
+q G G
+Cas-Dav [9]-PVSS 2n E Private: — 2n P + 2t P +
+G G G
+(DBS, Plain, Classic) 1n PE BC: 2n|G| n EG + n MG t EG + t MG
+Cas-Dav [9]-PVSS 4n E Private: — 5n E 5t E
+G G G
+(DDH, RO, Classic) 1n PE BC: 2n|G| + n|Zq | + 3n MG + t MG
+Sec. 6, Π & [10] 2n E Private: — 2n E + 5t E +
+S G G G
+(PDL, DDH, RO, Classic) 2n PE BC: n|G| + 0.5n|Zq | n PE +n MG t MG
+7
+[page 7]
+can have O(λ) online communication size. However, their scheme relies on strong
+assumptions in bilinear groups and requires a trusted CRS of size O(nλ).
+1.2 Implications of New Results
+The new framework for building VSS schemes can lead to new directions in
+construction of VSS schemes and threshold cryptographic protocols, with con-
+siderable implications. We expect any cryptographic construction that uses ei-
+ther of the VSS schemes of Feldman [15], Pedersen [22], ABCP [1], or PVSS
+schemes [9, 10, 20, 24], or a variation of them, can be potentially affected by the
+3
+new results. Considering NIST’s Threshold Cryptography project , which seeks
+to standardize threshold schemes for cryptographic primitives, we think the im-
+plications of our results can extend beyond theoretical implications, offering
+practical promise for improving real-world (threshold) cryptographic systems.
+Delving into the details of revisiting concrete threshold protocols lies beyond
+the scope of this paper. It is worth noting that the practical usage of new VSS
+schemes (i.e., Π , Π , and Π ) differs significantly from previous schemes. In
+F P LA
+practice, utilizing the new VSS schemes involves constructing a NI-TZK proof
+for specific languages tailored for a target application. An example construction
+for such NI-TZK proofs can be found in [1, Sec. 4.1].
+In this vein, our generalized variant of Schnorr’s NIZK PoK scheme to the
+PDL relation (defined in Eq. (3)) can be a useful tool for constructing threshold
+cryptographic protocols based on Shamir secret sharing. Notably, the idea behind
+it is general enough for versatile deployment across PQ secure contexts.
+1.3 Outline
+In Sec. 2, we present an overview of some preliminary concepts. In Sec. 3, we
+introduce the new framework Π devised for constructing VSS schemes. Leverag-
+ing Π, in Sec. 4 we present several new VSS schemes, with different features. In
+Sec. 5, we generalizing DL problem and Schnorr protocol over polynomials and
+present an efficient NIZK PoK scheme, that can be a useful tool for Π, while
+also preserving potential interest for different purposes. In Sec. 6, we present an
+efficient PVSS scheme. Finally, we conclude the paper in Sec. 7.
+2 Preliminaries
+2.1 Notation, Fields, Groups, Exceptional Sets
+We let λ denote a security parameter. We use the assignment operator ← to
+denote uniform sampling from a set Ξ, e.g. x ← Ξ. Throughout this paper p
+and q denote two large primes such that q divides p−1, G is the unique subgroup
+⋆
+of Z of order q, and g is a generator of cyclic group G of prime order q. One can
+p
+⋆ q
+test if an element a ∈ Z is in G, by checking if a = 1. The group G is chosen
+p
+3
+More on https://csrc.nist.gov/Projects/Threshold-Cryptography/.
+8
+[page 8]
+such that computing DL of h ∈ G, i.e., log h, is hard in this group. We write Z
+g q
+and Z [X] for polynomials of degree t in the variable X and with coefficients
+q t
+in finite field Z , with known prime q. When we refer to groups we assume they
+q
+have known prime order and efficient algorithms to compute group operations.
+It will be assumed that all parties know p, q, g, and N .
+2.2 Shamir and Verifiable Secret Sharing
+A (t + 1, n)-Shamir secret sharing scheme [25] allows n parties to individually
+hold a share f of a secret f , such that any subset of t parties or less are unable to
+i 0
+learn any information about the secret f , while any subset of at least t+1 parties
+0
+are able to efficiently reconstruct the secret f0. In more detail, this is achieved
+via polynomial interpolation over the ring ZN (or field Zq ). A secret polynomial
+f (x) ∈ ZN [x]t is chosen and its free term is set to be the secret f0, namely
+f (0) = f0. Each party Pi for i ∈ {1, · · · , n} is assigned the secret share fi = f (i).
+Then any subset Q ⊆ {1, . . . , n} of at least t+1 parties can reconstruct the secret
+P
+Q
+f via Lagrange interpolation by computing f = f (0) = f · L , where
+0 0 i
+i∈Q 0,i
+Q
+Q j
+L := (mod N ), are the Lagrange basis polynomials evaluated at
+0,i j∈Q\{i} j−i
+0. Any subset of less than t + 1 parties are unable to find f = f (0), as this is
+0
+information theoretically hidden from the other shares.
+If Z is a ring, the difference of any elements in {1, . . . , n} must be invertible
+N
+modulo N , thus {1, . . . , n} must be an exceptional set (defined in Def. 2.1). This
+is the case if n is less than the smallest prime divisor q of N . In the case where
+more than q parties want to participate in the protocol, we would have to work
+′
+in a subgroup Z ′ ⊂ Z such that the smallest divisor of N is larger than q.
+N N
+Next we recall the definition of (super)exceptional sets.
+Definition 2.1 (Exceptional set [3, 5, 14]). An exceptional set (modulo N )
+is a set Ξ = {c , . . . , c } ⊆ Z , where the pairwise difference of all distinct
+k 1 k N
+elements is invertible modulo N . If further the pairwise sum of all elements is
+invertible modulo N , Ξ is called a superexceptional set (modulo N ).
+k
+Verifiable Secret Sharing. Standard secret sharing schemes are secure against
+passive attacks. In many applications, a secret sharing scheme needs to be secure
+against the malicious dealer or parties with active attacks. This is achieved
+through VSS schemes, which allow a dealer to share a secret among a group of
+individuals in a verifiable manner [13]. VSS schemes allow a dealer to distribute
+the secret in a verifiable manner, so that the shareholders can verify the validity
+of the shares and only a specific number of them can access the secret.
+2.3 Sigma Protocols
+Next, we recall the definition of sigma protocols (Σ-protocols). Here the algo-
+rithms are Probabilistic Polynomial-Time (PPT), unless mentioned. Let X =
+X(λ) and W = W (λ) be sets. Let R be a relation on X × W that defines a
+language L = {x ∈ X : ∃w ∈ W, R(x, w) = 1}. Given x ∈ L, an element w ∈ W
+9
+[page 9]
+such that R(x, w) = 1 is called a witness. Let relation generator R be a PPT
+λ
+algorithm such that R(1 ) outputs pairs (x, w) such that R(x, w) = 1.
+A sigma-protocol (Σ-protocol) for the relation R is a 3-round interactive
+protocol between two PPT algorithms: a prover P and a verifier V . P holds a
+witness w for x ∈ L and V is given x. In first round, P sends a commitment
+value a to V , and then in second round, V answers with a randomly sample
+challenge value d. Finally, P answers with a response z, and V verifies the proof
+and outputs true or false. The triple trans := (a, d, z) is called a transcript
+of the Σ-protocol. A Σ-protocol is supposed to satisfy Completeness, Honest
+Verifier Zero-Knowledge (HVZK), and Special Soundness defined below.
+Definition 2.2 (Completeness). A Σ-protocol with parties (P, V ) is complete
+for R, if for all (x, w) ∈ R, the honest V will always accept the honest P .
+Definition 2.3 (HVZK). A Σ-protocol with parties (P, V ) satisfies HVZK for
+R, if there exists a PPT algorithm S that given x ∈ X, can simulate the trans
+of the scheme, s.t. for all x ∈ L, (x, w) ∈ R,
+trans(P (x, w) ↔ V (x)) ≈ trans(S(x) ↔ V (x))
+where trans(P (·) ↔ V (·)) indicates the transcript of the Σ-protocol with (P, V ),
+and ≈ denotes the indistinguishability of transcripts.
+Definition 2.4 (Special Soundness). A Σ-protocol with parties (P, V ) is spe-
+cial sound for R, if there exists a PPT extractor E, such that for any x ∈ L,
+′ ′
+given two valid transcripts (a, d, z) and (a, d , z ) for the same message a but
+′ ′ ′
+d ̸= d , then E(a, d, z, d , z ) outputs a witness w for the relation R.
+Withing the Random Oracle (RO) model, using Fiat-Shamir transform [16],
+a public-coin, complete, HVZK, and special soundness Σ-protocol can be turned
+into a Non-Interactive Zero-Knowledge (NIZK) proof or argument of knowledge.
+2.4 Chaum-Pedersen Protocol for DL Equality
+Let G be a group with hard DL, and g, h be two group elements, where g is
+the group generator. Let a prover aim to convince a verifier that for the public
+statement g, h, a, b, he knows a witness x which holds in the following relation,
+x x
+R = {(g, h, a, b), x | a = g ∧ b = h }. (2)
+DLEQ
+This relation is known as DL EQuality (DLEQ). In [12], Chaum and Pedersen
+introduced an efficient NIZK proof of knowledge for DLEQ, as summarized in
+Fig. 1. This protocol is widely employed in various cryptographic protocols (e.g.,
+threshold decryption, e-voting systems, PVSS schemes, etc.).
+10
+[page 10]
+Prover: Given the statement (g, h, a, b) ∈ G and the witness value x ∈ Z , proceed
+q
+as follows and output a proof π.
+r r
+1. Sample r ←$ Z uniformly at random; and set c = g and c = h .
+q 1 2
+2. Set d ← H(a, b, c1, c2), where H is a random oracle.
+3. Set z = r + d · x mod q; and Return π := (d, z)
+Verifier: Given the statement (g, h, a, b) ∈ G and the proof π = (d, z), checks if
+z
+z
+g h
+d = H(a, b, , ) and outputs true or false.
+ad bd
+Fig. 1. Chaum-Pedersen NIZK proof of knowledge for DLEQ [12].
+3 A Unified Framework for VSS Schemes
+The GRR simple VSS scheme [18] allows a dealer to perform Shamir secret shar-
+ing and convince n verifiers that any t+1 of them can reconstruct a secret [18]. In
+their simple scheme, to share f0, the dealer first does Shamir secret sharing and
+n
+obtains the shares {fi} . Then, it samples another degree-t polynomial r(X)
+i=1
+n n
+and sets ri = r(i) for i = 1, . . . , n. After that, it commits to {fi} with {ri} ,
+i=1 i=1
+by setting ci = C(fi, ri), where C can be any commitment scheme. At the end,
+n
+it securely sends (fi, ri) to Pi, and broadcasts {ci} . Although their scheme is
+i=1
+highly efficient, it lacks the guarantee of a unique reconstructed secret. In certain
+scenarios, such as robust cloud storage, this lack of uniqueness might not be a
+concern since computations on the shares are not required. However, when par-
+ties aim to perform computations on a unique value f (0), they must get sure that
+they all possess distinct evaluations of a unique degree-t polynomial f (X). This
+condition ensures that Lagrange interpolation with any of t + 1 points will lead
+to a unique secret f (0). This property, termed verifiable secret and polynomial
+sharing, is described by GRR [18]. To achieve verifiable secret and polynomial
+sharing, the recent PQ-secure VSS scheme by ABCP [1] leverages a hash-based
+NI-TZK proof scheme for the Shamir relation, which is proven to satisfy com-
+putational TZK and computational soundness in the quantum RO model. In a
+different setting, the recent lightweight asynchronous VSS scheme by Shoup and
+Smart [26] also relies on hash-based (thus non-homomorphic) commitments and
+either a random beacon or a random oracle to achieve the mentioned property.
+In this section, we introduce Π, designed for constructing VSS schemes with
+the flexibility to use both non-homomorphic and homomorphic commitments.
+It is based on Shamir secret sharing, works in the honest majority setting and
+in certain cases (i.e., in case of PVSS scheme) operates on the assumption that
+each shareholder has registered his/her Public Key (PK), that can facilitate
+secure communications. Π combines the strengths of the simple VSS scheme
+from [18], and the standard VSS scheme from [1], to achieve the best of both.
+Alternatively, it can be viewed as an optimized and generalized version of the
+ABCP VSS scheme [1]. With Π, we achieve an efficient approach to building VSS
+schemes with various properties, like IT unpredictability and public verifiability.
+3.1 Our Definitions
+Before going through the construction of Π, we summarize our definition of VSS
+schemes, which are adapted from [1, 22, 24].
+11
+[page 11]
+Definition 3.1. An (n, t, f )-VSS consists of four PPT algorithms of (Initial-
+0
+ization, Share, Verification, Reconstruction) as follows:
+1. Initialization: In this phase, the public keys of parties are registered, public
+parameters are sampled and all shared with the parties.
+n
+2. Share(n, t, f ) → ({f } , π ): It secret shares f and outputs the shares
+0 i i=1 Share 0
+{f , · · · , f }, and a (non-interactive) threshold proof π to prove the
+1 n Share
+validity of the shares. Note that, π can only be verified by at least t + 1
+Share
+of the shares (or commitments/encryption of the shares).
+n
+3. Verification(n, t, {f } , π ) → true/false: Given n, threshold value t,
+i Share
+i=1
+n
+the shares {f } (or commitments/encryptions of them), and the threshold
+i i=1
+proof π , generated by Share, the algorithm outputs either true/false.
+Share
+4. Reconstruction({fi}i∈Q,|Q|=t+1) → {f0, false}: Given any t + 1 of the shares,
+t+1
+e.g., {f } , it returns either the main secret f , or false.
+i 0
+i=1
+A VSS further has two requirements, defined as follows [1, 24].
+- Verifiability constraint: A shareholder must be able to verify the validity
+of the received share. If they all are valid, then Reconstruction should produce
+a unique secret f0 when run on any t + 1 distinct valid shares.
+- Unpredictability: The protocol must be unpredictable, meaning that there
+is no strategy for selecting t shares of the secret that would enable someone
+to predict the secret f0 with a significant advantage.
+These definitions use TZK proofs over shared data [7] to prove the validity of
+the distributed shares, which their verification requires at least t + 1 honest par-
+ties. Similar to the definition of threshold ZK [1, 7], in some cases, the definition
+of unpredictability can be strengthened by requiring that given the individual
+statements (i.e., shares) of the t corrupted parties, the view of the adversary
+can be simulated. This means that the adversary gains no knowledge more than
+what publicly can be computed from the execution of the VSS protocol.
+3.2 Construction of Π and Security Proofs
+Let, D be a dealer and P1, . . . , Pn are n participants of a VSS scheme. Let C be
+a hiding and binding commitment scheme that is verifiable. Namely,
+1. given c = C(m, γ), it is hard to learn any information about (m, γ),
+′ ′
+2. it is infeasible (or computationally hard) to find two pairs (m, γ) and (m , γ )
+′ ′
+s.t., C(m, γ) = C(m , γ ),
+3. given (c, m, γ) anyone can efficiently verify if c = C(m, γ).
+The general construction of Π appears in Fig. 2, which uses a computation-
+ally/perfectly hiding commitment scheme C and a (classic or quantum) random
+oracle H. Intuitively, the general construction employs an efficient and general
+NI-TZK proof scheme for the Shamir relation, made non-interactive using the
+Fiat-Shamir transform [16]. It is also important to note that in Π, instead of
+12
+[page 12]
+Initialization: Parties P , · · · , P generate parameters for C and each one registers a
+1 n
+PK to facilitate secure communications. For the sake of simplicity, we presume
+the existence of a dealer D and P , · · · , P parties who will receive the shares.
+1 n
+Share: Given (n, t), random oracle H, to share f0, the dealer D proceeds as follows:
+1. Sample a uniformly random polynomial f (X) and r(X) of degree t with
+coefficients in a ring ZN (or a field Zq ), subject to f (0) = f0.
+2. For i = 1, 2, · · · , n: set f := f (i), and r := r(i).
+i i
+3. For i = 1, 2, · · · , n: set ci = C(fi, ri) (or set ci = C((fi, ri), γi), where
+γ = γ(i) are obtained by evaluating a new random degree-t polynomial
+i
+γ(X) in point i).
+4. Set z(X) = r(X) + d · f (X) and π := (c , . . . , c , z(X)), where d is the
+Share 1 n
+challenge value obtained from the random oracle, i.e., d := H(c1, . . . , cn);
+5. Send share f (and γ if applicable) securely to P and broadcast π .
+i i i Share
+Verification: Given πShare := (c1, . . . , cn, z(X)), and the individual shares:
+1. Each party P first checks if z(X) is a degree t polynomial, and then com-
+i
+putes d := H(c1, . . . , cn) and uses his/her share fi (and γi if applicable)
+and checks if c = C(f , z(i) − d · f ) (or c = C((f , z(i) − d · f ), γ )). If the
+i i i i i i i
+verification of Pi fails, then Pi broadcasts a complain against the dealer.
+2. If the number of shareholders complaining against the dealer exceeds a
+threshold value t, the dealer will be disqualified, and the verification process
+will result in a false outcome.
+3. In case a shareholder P raises a complaint about the verification of their
+i
+part, the dealer will broadcast fi = f (i) (and γi if applicable) to enable ev-
+eryone to verify it using the verification equation. If the verification passes,
+the protocol continues as usual. However, if it fails, the dealer will be dis-
+qualified, leading to a false verification outcome. Since the disqualification
+decision is solely based on the information broadcasted, all honest share-
+holders will ultimately reach a consensus either on a set of qualified parties
+Q ⊆ {P1, P2, · · · , Pn} or on rejecting the final verification.
+Reconstruction: Each party P broadcasts the secret value f (and γ if applicable).
+i i i
+A party Pi is said to be confirmed if ci = C(fi, z(i) − d · fi) (or ci = C((fi, z(i) −
+d · f ), γ )), where d := H(c , . . . , c ). Consider f values of any t + 1 confirmed
+i i 1 n i
+parties and interpolate f (X) of degree t that pass through those points.Finally,
+the output is f = f (0) or false (if t + 1 valid shares were not obtained).
+0
+Fig. 2. Π: A Unified Framework for Building VSS Schemes. In the general construction,
+H represents an instantiation for the quantum/classic random oracle, and C((·, ·), ·)
+(resp. C(·, ·)) is a perfectly (resp. computationally) hiding and computationally (resp.
+perfectly) binding commitment scheme.
+having separate commitments to the (secret) shares and the randomizers used
+in the first round of the interactive (threshold) proof schemes, e.g., as in Schnorr
+protocol (or in ABCP PQ-secure VSS scheme [1]), we use a single polynomial
+commitment to commit to both (secret) shares (i.e., individual private state-
+ments) and the randomizers simultaneously.
+Security. We prove the security of Π in the following theorem.
+Theorem 3.1 (A Unified Framework for VSS Schemes). If the commit-
+ment scheme C is computationally (resp. perfectly) hiding and perfectly (resp.
+13
+[page 13]
+computationally) binding and H is a (classic/quantum) random oracle, then the
+generic construction given in Fig. 2 is a secure VSS scheme. That is, (i) the Re-
+construction protocol results in a unique secret distributed by the dealer for any
+qualified set of shareholders, (ii) any non-qualified set of shareholders is unable
+to recover (or learn anything about) the secret.
+Proof. The proof of this theorem can be regarded as an extension of the proof
+found in [18, Theorem 1]. Furthermore, we demonstrate that our proposed con-
+struction can also satisfy the verifiable secret and polynomial sharing property.
+On another front, this proof can also be seen as a slightly simplified version of
+the proof in [1, Theorem 3.1], where the commitments are merged and in some
+instantiations the quantum RO is relaxed to classic RO. It’s worth noting that
+following a valid sharing phase, any coalition of t + 1 honest parties is capable
+of reconstructing the witness polynomial f (X).
+As mentioned in the Verification algorithm, since the disqualification decision
+is solely based on public (broadcast) information, all honest shareholders ulti-
+mately reach the same decision. Moreover, if the dealer will be honest and follow
+the Share algorithm, then the Verification algorithm will return true, and all the
+honest shareholders will get a valid and distinct share of a unique secret.
+Verifiability. In the majority-honest scenario where t+1 of the parties are honest,
+with n ≥ 2t + 1, this property is achieved via the random oracle H and the
+binding property of the commitment scheme C. Assume w.l.o.g. that at least
+P , . . . , P parties are honest. Let f (X), r(X) and z(X) := r(X) + d · f (X)
+1 t+1
+be the polynomials of degree t determined by values f , r , and d · f + r , for
+i i i i
+1 ≤ i ≤ t+1, where d is obtained from the random oracle, i.e., d = H(c , . . . , c ).
+1 n
+If c = C(f , z(i)−d·f (i)) for all i = 1, · · · , t+1, then define f := f (i). Otherwise,
+i i i
+set f := 0.
+i
+The dealer has committed (in a distributed fashion) himself to the dis-
+tinct values c1, . . . , cn by broadcasting πShare := (c1, . . . , cn, z(X)) and sending
+n
+{fi} to n ≥ 2t + 1 parties, where at least t + 1 of them are honest. Therefore,
+i=1
+the values fi and ri := z(i) − d · fi for 1 ≤ i ≤ t + 1 are set at the end of the
+sharing phase, and consequently the polynomial f (x) is set. Then, the value of f0
+is well-defined at the end of the sharing phase, and given a degree-t polynomial
+z(X), and opening of t+1 commitments with points r := z(i)−d·f , enables the
+i i
+reconstruction of degree-t polynomials r(X) := z(X) − d · f (X) and f (X) using
+Lagrange interpolation. Consequently, any t + 1 honest parties will be able to
+collectively reconstruct the secret f (0). Looking from a different perspective, one
+may notice that the general construction uses a special sound sigma protocol with
+designated verification. Given two acceptable transcripts (c , . . . , c , d, z(X))
+1 n
+′ ′
+and (c , . . . , c , d ̸= d, z (X)), obtained by rewiring the prover (i.e., the dealer),
+1 n
+′ ′
+from the verification equation, we can write C(f , z(i)−d·f ) = C(f , z (i)−d ·f )
+i i i i
+for i = 1, . . . , n, where n ≥ 2t + 1. Then, relying on the binding property of the
+′ ′
+commitment scheme C, we can conclude that z(i) − d · f = z (i) − d · f , and
+i i
+′
+z(i) − z (i)
+′
+therefore f = for i = 1, . . . , n. Assuming that d − d is invertible
+i
+′
+d − d
+14
+[page 14]
+modulo N (or q), given any set of t + 1 valid shares, an extractor can extract a
+unique degree-t polynomial from the dealer.
+As a result, similarly, at the end of the Reconstruction phase, any set of t + 1
+honest parties can reconstruct a unique degree-t polynomial and output a unique
+′
+value f . Assume by contradiction that they reconstruct f ̸= f by choosing
+0 0 0
+′ ′ ′ ′
+t + 1 values f , . . . , f , such that c = C(f , z(i) − d · f ). This means that
+1 t+1 i i i
+′ ′ ′
+the t-degree polynomials f (X), and r (X) interpolated by the points f and
+i
+′ ′ ′ ′ ′
+z(i) − d · f (resp.) have the property that C(f , z(i) − d · f (i)) = C(f , r (i)) = ci
+i i i
+′
+for i = 1, . . . , t+1, but f (X) ̸= f (X) (as they differ in the free term), thus there
+′
+must be an index j such that f (j) ̸= f (j). Since each degree-t polynomial gets
+′
+unique with its t + 1 distinct evaluations, then the values (z(j) − d · f (j)) and
+(z(j) − d · f (j)) are a double opening for the commitment scheme C, which is
+known to either the dealer or Pj , which contradicts the hypothesis (the binding
+property of C).
+Unpredictability. If the dealer is honest in the sharing phase, then the adversary
+sees t points on a polynomial of degree t (i.e., f (X)) plus a masked degree-t
+polynomial z(X) := r(X)+d·f (X) and all the commitment values c := C(f , r )
+i i i
+for i = 1, . . . , n. But as we assume that given d and z = r + d · f obtaining
+i i i
+(random values) f and r from c is hard (or infeasible in some cases), then from
+i i i
+n
+commitments {c } and the masked degree-d polynomial z(X), obtaining the
+i
+i=1
+values of f (X) or r(X) in other points is computationally hard (or infeasible).
+Note that t evaluations of a degree-t polynomial, information theoretically does
+not reveal any information about the target polynomial. Hence, the adversary
+cannot recover (or learn any information about) other points, including the secret
+value f (0), from (c , . . . , c , d, z(X)). In other words, given the individual shares
+1 n
+(i.e., statements) of t (corrupted) parties, it is possible to simulate the view of the
+t
+adversary. To this end, w.l.o.g., given the shares {f } , the simulator samples
+i i=1
+′ ′ ′
+two random degree-t polynomials r (X) and f (X), such that f (i) = f for i =
+i
+′ ′ ′ ′
+1, . . . , t. Then, the simulator sets c = C(f (i), r (i)) for i = 1, . . . , n and z (X) :=
+i
+′ ′ ′ ′
+r (X) + d · f (X), where d = H(c , . . . , c ). At the end, the simulator returns
+1 n
+′ ′ ′
+(c , . . . , c , d, z (X)) as the simulated transcript. It’s worth noting that the proof
+1 n
+can naturally be extended to the scenario where the dealer commits to (f , r )
+i i
+using a perfectly hiding commitment scheme, such as a variant of Pedersen’s
+scheme with three random generators [8,22]. In that case, the simulation can be
+perfect and the resulting VSS scheme can achieve IT unpredictability. ⊔⊓
+Efficiency. As in Shamir secret sharing, the process of sharing f0 among n parties
+with a threshold of t requires the dealer to compute n evaluations of a degree-t
+polynomial f (X). Subsequently, to generate πShare, the dealer needs to compute
+an additional set of n evaluations for r(X) (and γ(X) if applicable). This process
+also involves generating n commitments and performing t subtractions between
+the coefficients of f (X) and r(X), and a single query to the random oracle H,
+which should ideally be highly efficient in practice. During the verification phase,
+parties take part in the verification of Π (outlined in Fig. 2) and disseminate
+the final output to the network. As part of this procedure, each party needs
+to evaluate a degree-t polynomial z(X) and compute a query to the random
+15
+[page 15]
+oracle and a single commitment. Regarding communication, the dealer broad-
+casts (c , . . . , c , z(X)), which consists of n commitments and t + 1 polynomial
+1 n
+coefficients. The dealer also securely sends a share to each participant.
+4 Constructing VSS Schemes Via Π
+The strength of Π lies in its generality, simplicity, and efficiency, as it only
+requires a secure commitment scheme C and a (quantum or classic) random
+oracle H. Commitment schemes are one of the core primitives in cryptography,
+and can be built efficiently. A true random oracle might not exist in real life, but
+with some estimations, they usually are built using cryptographic hash functions.
+In this section, we employ different commitment schemes for C and utilize Π
+to build several VSS schemes. The proposed schemes exhibit various trade-offs in
+terms of efficiency and security. To achieve this goal, we commence by revisiting
+established constructions from the existing literature. Subsequently, leveraging
+Π, we introduce an alternative scheme for each VSS scheme.
+4.1 ΠF: A Novel VSS Scheme from Pedersen Commitment
+Overview of Feldman VSS Scheme. One of the primary computationally
+secure VSS schemes is Feldman’s scheme, which is based on Shamir and was pro-
+posed by Feldman in [15]. In Feldman’s scheme, given (n, t) and group generator
+g , to share a high-entropy secret f , the dealer proceeds as follows:
+1 0
+1. Sample a uniformly random degree-t polynomial f (X) := f + a X + · · · +
+0 1
+t
+a X with coefficients in Z , subject to f (0) = f .
+t q 0
+2. For i = 1, 2, · · · , n: set f := f (i).
+i
+f aj
+0
+3. Compute c = g and c = g for j = 1, 2, · · · , t.
+0 j
+1 1
+4. Set π := (c , c , . . . , c ); Sends share f securely to party P and broad-
+Share 0 1 t i i
+cast π as the proof.
+Share
+Then, to verify their received shares, given π := (c , c , . . . , c ), and the
+Share 0 1 t
+f
+n i
+individual shares {fi} : each party Pi uses his/her share fi and checks if g =
+i=1 1
+Q j
+t
+i
+c and outputs either true or false. For n ≥ 2t + 1, if all n parties
+j=0 j
+return true, then the final Verification will return true. Otherwise, any possible
+conflict between the dealer and the parties will be solved using a known conflict
+resolution approach (also used in Π).
+Π : An Efficient Alternative to Feldman Scheme. By instantiating Π
+F
+with a Pedersen commitment [22], with two random group generators (g , g ) ∈
+1 2
+f r
+i i
+G, i.e. by setting ci := g g , we obtain a novel VSS scheme, referred to as ΠF.
+1 2
+This scheme provides an alternative construction to the Feldman scheme [15].
+In Fig. 3, we provide a concise overview of ΠF, focusing solely on the steps that
+deviate from our general construction Π.
+Under DL assumption, Theorem 3.1 and its security proof can be adapted for
+Π . Note that, as in the Feldman scheme, in Π , f should contain sufficient
+F F 0
+entropy, and the new VSS scheme is, at best, secure against computationally
+16
+[page 16]
+Share: Given two random group generators g1 and g2, the parameters n and t, to
+share f , the dealer follows the steps outlined in Fig. 2, specifically, with the
+0
+following deviations:
+f r
+i i
+3. For i = 1, 2, · · · , n: Compute c = g g .
+i
+1 2
+n
+Verification: Given g1, g2, πShare := (c1, . . . , cn, z(X)), and the shares {fi} :
+i=1
+1. Each party P first checks if z(X) is a degree t polynomial, and then
+i
+computes d = H(c1, . . . , cn) and uses his/her share fi and checks if
+fi z(i)−d·fi
+ci = g g . If the verification of Pi fails, then Pi broadcasts a com-
+1 2
+plain against the dealer.
+Reconstruction: Using the reconstruction approach outlined in Fig. 2, each party
+P broadcasts the secret value f . A party P is said to be confirmed if c =
+i i i i
+fi z(i)−d·fi
+g g , where d := H(c1, . . . , cn). Consider fi values of any t + 1 confirmed
+1 2
+parties and interpolate f (X) of degree t that pass through those points. Finally,
+the output is f0 = f (0) or false (if t + 1 valid shares were not obtained).
+Fig. 3. ΠF: A novel VSS scheme based on discrete logarithm.
+bounded (classical) adversaries. In terms of efficiency, ΠF can have considerably
+faster verification and reconstruction compared to the Feldman scheme. However,
+this advantage comes at the cost of approximately 2.5-3 × slower sharing and
+2× increased communication. Please refer Tab. 1 for the details.
+4.2 ΠP: A Novel VSS Scheme from Pedersen Commitment
+Overview of Pedersen VSS Scheme. The Pedersen VSS scheme is a varia-
+tion of Feldman’s scheme [15] that uses a perfectly hiding commitment scheme.
+In Pedersen VSS scheme, the commitment takes the form of a Pedersen com-
+ai bi
+mitment, denoted as c = g g , where a , b are the coefficients of two degree-t
+i 1 2 i i
+polynomials. This approach ensures that fewer than t parties receive no informa-
+tion about the secret, thereby achieving information-theoretical unpredictability.
+In the Pedersen scheme, given two random group generators g1 and g2, and pa-
+rameters n and t, the process of sharing f0 is done as follows:
+t
+1. Sample two random degree-t polynomials f (X) := f + a X + · · · + a X and
+0 1 t
+t
+r(X) := r + b X + · · · + b X with coefficients in Z , subject to f (0) = f .
+0 1 t q 0
+2. For i = 1, 2, · · · , n: set f := f (i) and r := r(i).
+i i
+f a b
+0 r0 j j
+3. Compute c0 = g g and cj = g g for j = 1, 2, · · · , t.
+1 2 1 2
+4. Set π := (c , c , . . . , c ); Sends share (f , r ) securely to party P and
+Share 0 1 t i i i
+broadcast πShare as the proof.
+Then, to verify their received shares, given π := (c , c , . . . , c ), and the
+Share 0 1 t
+n
+individual shares {f , r } : each party P uses his/her share (f , r ) and checks
+i i i=1 i i i
+Q j
+f r t
+i i i
+if g g = c and outputs either true or false. The rest of the verification
+1 2 j=0 j
+is similar to the Feldman scheme.
+ΠP: An Efficient Alternative to Pedersen Scheme. Instantiating Π with
+an extended variant of the Pedersen commitment scheme from [8], specifically by
+employing three randomly chosen group generators (g , g , g ) ∈ G, leads to the
+1 2 3
+17
+[page 17]
+Share: Given three random group generators (g , g , g ), the parameters (n, t), to
+1 2 3
+share f0, the dealer follows the steps outlined in Fig. 2, but, with the following
+deviations:
+3. Sample a new degree-t polynomial γ(X) with coefficients in Z . For i =
+q
+fi ri γi
+1, 2, · · · , n, compute γi = γ(i) and set ci = g g g .
+1 2 3
+d
+4. Compute the challenge value d := H(c , . . . , c ); Check if g ̸= g and if the
+1 n 1 2
+check passed, set z(X) = r(X) + d · f (X) and πShare := (c1, . . . , cn, z(X)).
+Otherwise, restart the protocol from step 3;
+5. Send shares (fi, γi) securely to party Pi and broadcast πShare as the proof.
+Verification: Given random group generators (g , g , g ), a proof π :=
+1 2 3 Share
+n
+(c1, . . . , cn, z(X)), and the shares {fi, γi} :
+i=1
+1. Each party P first checks if z(X) is a degree t polynomial, computes chal-
+i
+lenge value d = H(c1, . . . , cn) and then uses his/her shares (fi, γi) and
+fi z(i)−d·fi γi
+checks if ci = g g g . If the verification of Pi fails, then Pi broad-
+1 2 3
+casts a complain against the dealer.
+Reconstruction: Using the reconstruction approach outlined in Fig. 2, each party
+P broadcasts the secret values f and γ . A party P is said to be confirmed
+i i i i
+fi z(i)−d·fi γi
+if ci = g g g , where d := H(c1, . . . , cn). Consider fi values of any
+1 2 3
+t + 1 confirmed parties and interpolate f (X) of degree t that pass through those
+points. Finally, the output is f0 = f (0) or false (if t + 1 valid shares were not
+obtained).
+Fig. 4. Π : A novel IT-secure VSS scheme from Pedersen commitments.
+P
+construction of a novel DL-based VSS scheme denoted as ΠP. This scheme can be
+considered as an alternative to the Pedersen VSS scheme. In ΠP, commitments
+f r γ
+i i i
+ci are computed using a variant of the Pedersen commitment, i.e., ci = g g g
+1 2 3
+for i = 1, . . . , n, where γi = γ(i) are new randomizers obtained by evaluating
+a new random degree-t polynomial γ(X) for i = 1, . . . , n. The purpose of the
+new randomizer γ is to achieve IT unpredictability. Thus, in order to ensure its
+i
+effect is not canceled, before computing the value z(X) = r(X) + d · f (X), the
+d
+dealer additionally checks if g ̸= g and continues if the check passes. This check
+1
+2
+is necessary to ensure that the simulation of the transcript is perfect, and the
+protocol satisfies IT unpredictability against up to t shareholders. At the end,
+along with the share f , the dealer also sends the randomizer γ to party P . Then,
+i i i
+given public values (g , g , g , c , z(X)) and secret values (f , γ ), party P first
+1 2 3 i i i i
+checks if z(X) is a degree t polynomial, and then computes d = H(c , . . . , c ) and
+1 n
+fi z(i)−d·fi γi
+verifies if c = g g g and outputs either true or false. The description
+i
+1 2 3
+of Π is summarized in Fig. 4.
+P
+Under DL assumption, Theorem 3.1 and its security proof can be adapted
+for ΠP. Notably in this case, since the commitment to (fi, ri) is perfectly hiding
+d
+and g1 ̸= g , the simulation of transcript is perfect and the resulting VSS scheme
+2
+can achieve IT unpredictability, and a computationally unbounded adversary A
+who controls up to t parties, cannot learn anything about the other shares and
+the main secret from the transcript of the protocol, i.e., (c1, . . . , cn, d, z(X)).
+Note that in this case, there is a negligible probability that the dealer may need
+to repeat step 3 in the sharing phase. The resulting VSS scheme Π surpasses
+P
+18
+[page 18]
+Pedersen VSS scheme [22] in the verification and reconstruction phases. Please
+refer to Tab. 1 for detailed comparisons.
+4.3 Π : A Novel VSS Scheme from Hash Functions
+LA
+Overview of the RO-based VSS Scheme of ABCP. Recently, Atapoor, Baghery,
+Cozzo, and Pedersen [1], proposed a general construction and showed that given
+a NI-TZK proof scheme for the Shamir relation, given in eq. (1), one can build
+a VSS scheme based on Shamir secret sharing. Following their initial result,
+they built a NI-TZK proof scheme for the Shamir relation, and then used it to
+construct a novel PQ-secure VSS scheme. Their resulting VSS scheme uses NI-
+TZK proofs, which use a quantum RO and a quantum computationally hiding
+commitment scheme, which both are built from hash functions. Their construc-
+tion is extremely efficient and outperforms the prior computationally secure VSS
+schemes from the literature. In their scheme, given n and t, to share the secret
+f , the dealer proceeds as follows:
+0
+t
+1. Sample two random degree-t polynomials r(X) := r + b X + · · · + b X and
+0 1 t
+t
+f (X) := f + a X + · · · + a X with coefficients in Z , subject to f (0) = f .
+0 1 t N 0
+2. For i = 1, 2, · · · , n: set f := f (i) and r := r(i), and also samples two vectors
+i i
+′
+of randomnesses y , y .
+i i
+′ ′
+3. Compute c = C(f (i), y ) and c = C(r(i), y ) for i = 1, 2, · · · , n, where C is
+i i i i
+a quantum computationally hiding commitment scheme.
+′ ′
+4. Set the challenge value d = H(c , . . . , c , c , . . . , c ), where H is an RO.
+1 n 1 n
+5. Set the response z(X) = r(X) − d · f (X);
+′ ′
+6. Finally, set π := (c , . . . , c , c , . . . , c , z(X)); Sends share f and the
+Share 1 n 1 n i
+′
+randomnesses (y , y ) securely to party P and broadcast π as the proof.
+i i i Share
+′ ′
+Verification. To verify their received shares, given π := (c , . . . , c , c , . . . , c ,
+Share 1 n 1 n
+n ′ n
+z(X)), and the individual shares {f } and randomnesses {y , y } : each
+i i=1 i i i=1
+′
+party P uses his/her share (f , y , y ) and proceeds as follows: 1) checks if
+i i i i
+′ ′
+C(f , y ) = c ; 2) computes the challenge value d = H(c , . . . , c , c , . . . , c );
+i i i 1 n 1 n
+′ ′
+3) checks if C(z(i) + df , y ) = c ; and outputs either true or false. The rest of
+i i i
+the verification, i.e., conflict resolution, is the same as in Π (given in Fig. 2).
+Reconstruction. The reconstruction phase can be done in a way similar to that of
+Π. In [1], authors also introduced and employed a novel reconstruction approach
+based on NI-TZK proofs, where the dealer discloses the main secret, and the par-
+ties subsequently utilize their shares to confirm the authenticity of the revealed
+ˆ
+secret f . Intuitively, in this approach, the dealer employs the VSS scheme as a
+0
+ˆ
+distributed commitment to prove the authenticity of the disclosed secret f .
+0
+ΠLA: More Efficient VSS Scheme from Hash Functions. By instantiating Π
+with a non-homomorphic commitment scheme, like those based on hash func-
+tions, we obtain a novel PQ-secure VSS scheme in the quantum random oracle
+model, named Π . In Π , in case f and f for i = 1, . . . , n have enough en-
+LA LA 0 i
+tropy, commitments c are computed as c = H(f , r ) for i = 1, . . . , n, where H
+i i i i
+19
+[page 19]
+Share: Given a secure hash function H, quantum random oracle H, the parameters
+n and t, to share f0, the dealer follows the steps outlined in Fig. 2, but, with
+the following deviations:
+3. For i = 1, 2, · · · , n: Compute commitments ci = H(fi, ri) (or set ci =
+H(f , r , γ ), where γ = γ(i) are obtained by evaluating a new random
+i i i i
+degree-t polynomial γ(X) in point i).
+n
+Verification: Given H and H, π := (c , . . . , c , z(X)), and the shares {f } :
+Share 1 n i i=1
+1. Each party Pi first checks if z(X) is a degree t polynomial, and if so,
+computes d = H(c , . . . , c ) and then uses his/her share f and checks if
+1 n i
+ci = H(fi, z(i) − d · fi) (or ci = H((fi, z(i) − d · fi), γi)). If the verification
+of P fails, then P broadcasts a complain against the dealer.
+i i
+Reconstruction: Using the reconstruction approach outlined in Fig. 2, each party
+P broadcasts the secret value f (and γ if applicable). A party P is said
+i i i i
+to be confirmed if ci = H(fi, z(i) − d · fi) (or ci = H((fi, z(i) − d · fi), γi)),
+where d := H(c , . . . , c ). Consider f values of any t + 1 confirmed parties and
+1 n i
+interpolate f (X) of degree t that pass through those points. Finally, the output
+is f = f (0) or false (if t + 1 valid shares were not obtained).
+0
+Fig. 5. Π : A novel PQ-secure VSS scheme from hash functions.
+LA
+is a well-defined secure hash function and the coefficients of f (X) and r(X) are
+4
+sampled randomly from ring Z . Then, given (f , c , . . . , c , z(X)), party P
+N i 1 n i
+first checks if z(X) is a degree t polynomial, and then computes d = H(c , . . . , c )
+1 n
+and verifies if c = H(f , z(i) − d · f ) and outputs either true or false. In the
+i i i
+n
+case f and {f } lack enough entropy, the dealer can act as in Fig. 4 and use
+0 i i=1
+an additional randomizer γ := γ(i) in the commitments, i.e., c = H(f , r , γ )
+i i i i i
+for i = 1, . . . , n. Accordingly, to verify their shares, for the last check party P
+i
+uses (f , γ ) and verifies if c = H(f , z(i) − d · f , γ ) and outputs either true or
+i i i i i i
+false. The description of ΠLA is summarized in Fig. 5.
+Under pre-image resistance and collision resistance of hash function H and
+the security of quantum random oracle H, Theorem 3.1 and its security proof
+can be extended for ΠLA. The proof, can also be written similar to the proof of
+Theorem 2 in [1]. Note that in this case ci hides fi, ri against computationally
+bounded (quantum) adversaries. ΠLA outperforms the ABCP scheme [1], by
+a constant factor in terms of all efficiency metrics (please refer to Tab. 1, and
+Tab. 2).
+4.4 Efficiency Comparisons of New VSS Schemes
+We conducted an analysis of the asymptotic costs for the proposed VSS schemes
+(Π , Π , Π ) and compared them to relevant constructions from existing lit-
+F P LA
+erature. A summary of the results can be found in Table 1.
+4
+Note that, in this case the challenge value d is sampled from an exceptional set.
+Therefore, when ZN is a cryptographically sized field, we can achieve a negligible
+−λ
+error rate in Π , i.e. below 2 . In cases where Z is a ring, it’s possible to
+LA N
+λ
+encounter situations where the largest exceptional set has a size of k < 2 . In such
+scenarios, the dealer needs to amplify the soundness error rate in a standard manner
+by repeating the protocol l = ⌈λ/ log k⌉ times.
+20
+[page 20]
+Table 2. Implementation results of VSS schemes Pedersen [22], ΠP, ABCP [1], and
+Π . n: Number of parties, t: Threshold value, |Z | = |Z | = |G| = |H| = 256 bits.
+LA q N
+(n, t) Metrics Pedersen [22] ΠP ABCP [1] ΠLA
+Sharing 74.8 msec 222.1 msec 2.2 msec 1.7 msec
+Verification 10.7 msec 7.1 msec 0.13 msec 0.10 msec
+(32, 15) Dealer’s Broadcast 0.5 KB 1.5 KB 2.5 KB 1.5 KB
+Dealer’s Private Com. 2.0 KB 2.0 KB 1.0 KB 1.0 KB
+Sharing 303 msec 897 msec 13.2 msec 11.4 msec
+Verification 99.2 msec 8.3 msec 0.37 msec 0.33 msec
+(128, 63) Dealer’s Broadcast 2.0 KB 6.0 KB 10.0 KB 6.0 KB
+Dealer’s Private Com. 8.0 KB 8.0 KB 4.0 KB 4.0 KB
+Sharing 1.29 sec 3.71 sec 0.13 sec 0.12 sec
+Verification 552 msec 12.5 msec 1.2 msec 1.1 msec
+(512, 255) Dealer’s Broadcast 8.0 KB 24.0 KB 40.0 KB 24.0 KB
+Dealer’s Private Com. 32.0 KB 32.0 KB 16.0 KB 16.0 KB
+Sharing 6.45 sec 16.77 sec 1.81 sec 1.78 sec
+Verification 2.32 sec 28.3 msec 4.9 msec 4.8 msec
+(2048, 1023) Dealer’s Broadcast 32.0 KB 96.0 KB 160.0 KB 96.0 KB
+Dealer’s Private Com. 128.0 KB 128.0 KB 64.0 KB 64.0 KB
+Sharing 47.1 sec 98.8 sec 28.6 sec 28.5 sec
+Verification 9.38 sec 0.092 sec 0.020 sec 0.018 sec
+(8192, 4095) Dealer’s Broadcast 128 KB 384 KB 640 KB 384 KB
+Dealer’s Private Com. 512 KB 512 KB 256 KB 256 KB
+Sharing 149.0 sec 279.8 sec 112.0 sec 111.5 sec
+Verification 18.7 sec 0.178 sec 0.070 sec 0.050 sec
+(16384, 8191) Dealer’s Broadcast 256 KB 768 KB 1280 KB 768 KB
+Dealer’s Private Com. 1024 KB 1024 KB 512 KB 512 KB
+Empirical Performance of Pedersen, Π , ABCP, and Π Schemes.
+P LA
+In addition, we assessed the practical performance of Π and Π through a
+P LA
+prototype implementation in SageMath and compared their performance with
+the Pedersen scheme and the recently proposed ABCP construction [1]. We used
+5
+the source code implementations for the Pedersen and ABCP schemes from [1] .
+Our experiments are done using the elliptic curve Ed25519 and the hash function
+SHA256 for both commitment and random oracle, on a laptop with Ubuntu 22.04
+LTS, a 11th Gen Intel(R) Core(TM) i9-11950H at base frequency 2.60GHz, and
+128GB of memory. Both the sharing and verification algorithms are executed in
+single-thread mode. We have summarized our implementation results for various
+parameter sets in Tab. 2.
+Upon comparing the implementation outcomes of the Pedersen scheme with
+those of Π , it becomes apparent that Π yields a remarkable acceleration in the
+P P
+verification phase. Notably, Π achieves verification times that are 12×, 82×,
+P
+and 102× faster in comparison to the Pedersen scheme for the parameter pairs
+(n, t) equal to (128, 63), (2048, 1023), and (16384, 8191), respectively. In terms
+of communication costs, Π demands a slightly larger data broadcast from the
+P
+dealer, amounting to 3× compared to 1× in the Pedersen scheme. We highlight
+5
+Available on https://github.com/Baghery/VSS-ABCP23.
+21
+[page 21]
+that these achievements within Π are accompanied by a slightly slower sharing
+P
+phase, resulting in speeds ranging from 1.88−3.0× in comparison to the baseline
+of 1× in Pedersen scheme. Moreover, it’s worth noting that the disparity in costs
+becomes less pronounced as the values of (n, t) increase. For instance, in the case
+of (n, t) = (16384, 8191), the sharing phase of Π is approximately 88% slower
+P
+than the sharing phase of the Pedersen scheme. We believe that this gap and the
+verification time can be reduced through various optimization techniques. One
+optimization approach is to use improved algorithms for evaluating polynomi-
+als at multiple points. Another optimization can be the employment of a more
+efficient perfectly hiding commitment scheme.
+Regarding, Π , we can see that it is slightly more efficient than the recent
+LA
+construction by ABCP [1] in terms of computation and communication costs.
+Notably, owing to their reliance on lightweight cryptography and polynomial
+evaluations exclusively, both Π and ABCP [1] exhibit swifter performance
+LA
+than Π and the Pedersen scheme [22], which relies on asymmetric cryptography.
+P
+Regarding the efficiency of the reconstruction phase in all studied and new
+DL-based VSS schemes, as shown in Table 1, we observe that the new schemes
+require t times fewer exponentiations but at the cost of t polynomial evaluations.
+By a rough estimation, if we multiply the verification time of each VSS scheme by
+t, we can obtain a rough estimation of the time required for secret reconstruction.
+For instance, for (n, t) = (16384, 8191), the secret reconstruction phase for ΠP
+could be approximately 8191× faster compared to the Pedersen VSS. We note
+that in practice, this gap can be narrowed by employing multi-exponentiation
+techniques in both schemes, and we expect it can be more effective for the
+Pedersen VSS scheme.
+It is also worth mentioning that our implementation is done using SageMath,
+and it remains relatively basic, functioning as a single-threaded process without
+specific optimizations. Given that our proposed schemes heavily rely on polyno-
+mial evaluations, an effective optimization is to employ more efficient algorithms
+for the evaluation of a polynomial at multiple points, as outlined in [28].
+5 Generalizing DL and Schnorr Over Polynomials
+This section introduces an efficient NIZK PoK scheme that can serve as a tool
+for Π while maintaining relevance for other threshold schemes and applications.
+Let G be a group with hard DL, and g be the group generator. Let a prover
+aim to convince a verifier that for the public statement F ∈ G, he knows a witness
+f
+f ∈ Zq which holds in relation RDL = {(g, F ), f | F = g }. Schnorr’s known ID
+protocol [23] allows a prover to efficiently achieve this goal. In the NIZK version
+of Schnorr’s ID protocol, given g, f , a prover samples a randomness r ∈ Zq , sets
+r
+Γ = g , and publishes Γ and z = r + d · f mod q as the proof, where d is the
+challenge value obtained from the random oracle H, i.e., d := H(F, Γ ). Then,
+given the statement (g, F ) and the proof (Γ, z), a verifier first sets d = H(F, Γ ),
+z d
+and then checks if g = Γ F , and returns true or false.
+22
+[page 22]
+Next, we generalize Schnorr’s ID protocol and present a NIZK PoK scheme
+for the Polynomial DL (PDL) relation R , defined as follows,
+P DL
+f (xi)
+R = {(g, x , F ), f (X) | F = g }, i = 1, 2, . . . , n, (3)
+P DL i i i
+where f (X) ∈ Z [X] is a (at most) degree t ≤ n − 1 witness polynomial with
+q t
+coefficients defined over Z , and x , . . . , x are n distinct elements from Z . The
+q 1 n q
+R relation is base on the PDL problem defined as follows.
+P DL
+Definition 5.1 (Polynomial Discrete Logarithm Problem). Let G be a
+finite cyclic group of order q generated by g. Given F , . . . , F from G and distinct
+1 n
+elements x , . . . , x from Z , find a polynomial f (X) ∈ Z [X] of (at most)
+1 n q q t
+f (x )
+i
+degree t, where 0 ≤ t ≤ n − 1, such that F = g for all i = 1, . . . , n.
+i
+In other words, an algorithm A has advantage ϵ in solving PDL in G if
+f (x ) f (x )
+1 n
+Pr[A(x , . . . , x , g, g , . . . , g ) = f (X)] ≥ ϵ
+1 n
+where f (X) ∈ Zq [X]t is (at most) a degree-t polynomial with 0 ≤ t ≤ n − 1, and
+∗
+the probability is over the random choice of generator g ∈ G and the distinct
+choice of x1, . . . , xn in Zq . We say that the (t, ϵ)-PDL assumption holds in G if
+no t-time algorithm has advantage at least ϵ in solving the PDL problem in G.
+Occasionally we drop the t and ϵ and refer to the PDL assumption in G. It can
+be seen that the hardness of the PDL problem can be reduced to that of the
+DL problem. As an instance, let A be an adversary against the PDL problem,
+f
+and (g, h := g ) be the challenge values for the DL problem. Then, one can
+construct an adversary B that acts as follows. B sets F := h, x := 1, x := 2,
+1 1 2
+and additionally samples another random element F from G, and sends the tuple
+2
+f (1)
+(g, x , x , F , F ) to the adversary A. If A returns f (X) such that F = g
+1 2 1 2 1
+f (2)
+and F = g , then B returns f (1) as the answer to the DL challenge.
+2
+We assume t + 1 ≤ n in the PDL problem, however, it’s worth noting that
+as we increase n, we add more evaluations of f (X) into the statement. Thus, we
+anticipate the existence of an upper bound for n (for a specific t), and we leave
+it as an interesting feature research question.
+Generalization of Schnorr Protocol. In Fig. 6, we introduce a generalized
+version of Schnorr’s NIZK PoK protocol, which enables a prover to generate a
+NIZK proof of knowledge for the relation RP DL, as defined in Eq. (3).
+Theorem 5.1 (A NIZK Proof of Knowledge for RP DL). Let g be the
+n n
+generator of G, {Fi} ∈ G, {xi} be n distinct elements from Zq , and t be
+i=1 i=1
+the (maximum) degree of witness polynomial f (X). Assuming PDL is hard, for
+0 ≤ t < n, the protocol πP DL (described in Fig. 6) is a NIZK PoK for RP DL in
+the RO model.
+Proof. We first prove the security of the interactive case, and then using standard
+Fiat-Shamir transform, extend it to the non-interactive case in the RO model.
+23
+[page 23]
+Prover: Given the statement (g, x1, . . . , xn, F1, . . . , Fn) and the witness polynomial
+f (X), proceed as follows and output a proof π.
+r(x ) n
+i
+1. Sample a degree-t polynomial r(X) ∈ Zq [X]t; Set {Γi = g } .
+i=1
+2. Set d ← H(F , . . . , F , Γ , . . . , Γ ), where H is a random oracle.
+1 n 1 n
+3. Set z(X) = r(X) + d · f (X) (mod q);
+4. Return π := (Γ , . . . , Γ , z(X))
+1 n
+n
+Verifier: Given statement (g, {x , F } ) and π := (Γ , · · · , Γ , z(X)), the verifier
+i i i=1 1 n
+first checks if z(X) is a degree-t polynomial. If so, then sets d ← H(F1, . . . , Fn,
+z(x ) d
+i
+Γ , . . . , Γ ) and checks if: g = Γ (F ) for i = 1, . . . , n, and outputs true
+1 n i i
+or false. Note that to make the communication shorter, as in Schnorr’s ID
+protocol, alternatively, the prover could publish π := (d, z(X)), and then
+the verifier would need to check if z(X) is a degree-t polynomial and d =
+z(x ) z(xn)
+g 1 g
+H(F , . . . , F , , . . . , ).
+1 n d d
+F F
+1 n
+Fig. 6. πP DL: An efficient NIZK proof of knowledge for RP DL.
+Completeness. If the prover and verifier honestly follow the protocol, for i =
+1, . . . , n, we have
+d
+z(xi) r(xi)+df (xi) r(xi) f (xi) d
+g = g = g + (g ) = ΓiF .
+i
+′ ′
+Special Soundness: Let (Γ , d, z(X)) and (Γ , d , z (X)) be two acceptable tran-
+i i
+scripts with the same commitments and different challenge values, that are ob-
+tained by rewinding. Then, from the verification equation, we know that for
+i = 1, . . . , n :
+′ ′
+z(x ) d z (x ) d
+i i
+g = Γ (F ) , g = Γ (F ) .
+i i i i
+This implies that, for i = 1, . . . , n:
+′
+z(x )−z (x )
+′ ′ i i
+d−d
+z(xi)−z (xi) ′
+d−d
+g = F ⇒ Fi = g .
+i
+Since z(X) is a degree-t polynomial, therefore, if all the n ≥ t+1 of the checks
+′
+z(xi)−z (xi)
+pass, from f := for i = 1, . . . , n, we can obtain n ≥ t + 1 distinct
+i ′
+d−d
+evaluations of a unique degree-t polynomial at points x , . . . , x . Considering
+1 n
+the fact that any degree-t polynomial can be determined from its t + 1 distinct
+t+1
+evaluations, using Lagrange interpolation, w.l.o.g. an extractor can use {f }
+i i=1
+and reconstruct (extract) a unique degree-t polynomial f (X), which is a witness
+(resp. solution) for R relation (resp. PDL problem).
+P DL
+Honest Verifier Zero-Knowledge (HVZK): Next, we show that given the state-
+n
+ment (g, {xi, Fi} ) and the challenge value d, a simulator can simulate the
+i=1
+transcript of the protocol. To this end, the simulator first randomly samples a
+′
+z (x )
+i
+′ ′ g
+degree-t polynomial z (X) ∈ Z [X] . Then, for i = 1, . . . , n: sets Γ = .
+q t i d
+F
+i
+′ n ′
+Finally, the simulator returns ({Γ } , z (X)) as the simulated proof. As it can
+i i=1
+′ ′ n
+be seen, since z (X) is sampled randomly, therefore {Γ } are also random,
+i i=1
+and the simulated proof is indistinguishable from the real one.
+24
+[page 24]
+Since the interactive scheme is public coin, and satisfies completeness, (per-
+fect) special soundness, and (computational) HVZK, then, in the random oracle
+model, using Fiat-Shamir transform [16], it can be turn into a NIZK proof of
+knowledge scheme for R (defined in eq. (3)). ⊔⊓
+P DL
+Efficiency of π and Related works. In π , a prover needs to evaluate
+P DL P DL
+a degree-t polynomial in n points, and compute n EXP in G and a single hash.
+Subsequently, the prover publishes a proof π := (d, z(X)), comprising t + 2 field
+elements. On the other side, a verifier needs to evaluate a degree-t polynomial
+in n points, and compute 2n EXP, and 1 hashing operation.
+In [6,11], authors introduced two different generalizations of the DL problem:
+the q-Diffie-Hellman Inverse [11] and the Generalized Diffie-Hellman [6]. In both
+cases, the adversary finally needs to compute a group element. In contrast, in the
+PDL problem, the adversary is tasked with computing a degree-t polynomial. To
+the best of our knowledge, this is the first time that the problem PDL (given in
+Eq. (3)) is explicitly defined and a NIZK PoK is presented for it. However, it is
+worth noting that it has been implicitly used in previous VSS schemes [9, 10, 15,
+t
+24]. In Feldman VSS scheme [15], given a set of commitments {cj } , one can
+j=0
+Q
+j
+f (i) f (i) t i
+compute g for arbitrary value of i using the formula g = c . In [10],
+j
+j=0
+Cascudo and David also developed a sigma protocol for a variant of R . In
+P DL
+f (i)
+this variation, they utilize different generators, specifically Fi = g , instead
+i
+f (i)
+of Fi = g . However, when examining the proof of special soundness in their
+sigma protocol [10, Proposition 1], certain steps are unclear. Notably, there is
+an absence of a definitive statement and reduction to a hardness assumption.
+In other words, their proof of special soundness lacks an extraction algorithm.
+Furthermore, in their work [10], they introduce a probabilistic check protocol
+for RP DL and specify that they have no prover. In a general sense, their check
+protocol uses locally computable checks based on [9]. In this approach, verifiers
+employ a random codeword from the dual code of the Reed-Solomon code, which
+was used in the statement. However, in essence, their check protocol can be seen
+as a non-interactive proof scheme that, in comparison to our NIZK proof of
+knowledge scheme π , achieves soundness. Tab. 3 compares the performance
+P DL
+metrics for our proposed NIZK proof of knowledge π and compares it with
+P DL
+the probabilistic check protocol from [10].
+Table 3. A comparison of NIZK PoK π with Cascudo and David’s probabilistic
+P DL
+check protocol for RP DL [10]. n: # Elements in the statement, t: degree of the witness
+polynomial, E : Exponentiation in group G, M : Multiplication in G, PE: degree-t
+G G
+Polynomial Evaluation, H: Hashing, |Zq /G|: Zq /G element size, |π|: proof size, |stat|:
+Statement size.
+Proof Schemes Prover |π| + |stat| Verification
+Check Protocol [10] n EG + n PE n |G| n EG + n PE + n MG
+π , Fig. 6 n E + n PE + 1 H t |Z | + n |G| 2n E + n PE + 1 H
+P DL G q G
+25
+[page 25]
+6 Π : A Novel PVSS Scheme from DL
+S
+Building upon the new VSS scheme Π (from Sec. 4.1) and leveraging the new
+F
+NIZK PoK scheme π (from Sec. 5), we present a novel PVSS scheme in this
+P DL
+section. It offers a more efficient alternative to Schoenmakers’ scheme [24]. For
+further context, we have provided an overview of Schoenmakers’ construction [24]
+in App. A, while here we introduce the new scheme.
+ΠS: An Efficient Alternative to Schoenmakers Scheme. Let g be a ran-
+dom generator of group G. In the initialization step, a party Pi generates a secret
+si
+key si ←$ Zq and registers hi = g , as its public key.
+In a PVSS scheme, the dealer encrypts the shares under the public keys of
+the parties and subsequently proves the validity of these encrypted shares. This
+means ensuring that all the encrypted shares are distinct evaluations of a unique
+degree-t polynomial f (X). Next, we show that building upon Π and incorporat-
+F
+ing the NIZK PoK πP DL (shown in Fig. 6) for n ≥ 2t + 1, we can develop a more
+efficient PVSS scheme, designated as ΠS. In ΠS, instead of committing to the
+shares, the dealer initially encrypts the shares fi under the public key hi by com-
+f
+i
+puting yi = h for i = 1, . . . , n. Subsequently, the dealer employs a minimally
+i
+modified version of the prover from πP DL. This modified prover operates with
+the inputs (h1, . . . , hn, 1, . . . , n, y1, . . . , yn) instead of (g, 1, . . . , n, y1, . . . , yn), and
+generates a NIZK proof (d, z(X) = r(X) + df (X)). In this adapted version of
+r(i)
+πP DL, the prover, for i = 1, . . . , n, sets ci = h instead of the original pro-
+i
+r(i) n
+tocol’s ci = g . At the end, the dealer discloses {yi} as the encryptions of
+i=1
+6
+shares and πShare := (d, z(X)) as the proof . Its important to note that, in ΠS,
+f (0)
+similar to Schoenmakers’ scheme [24], the secret is equal to g .
+n
+Verification. Given ({hi, yi} , d, z(X)), to verify the shares, a public verifier
+i=1
+first checks if z(X) is a degree-t polynomial. If so, it checks if d = H(y1, . . . , yn,
+z(1)
+z(n)
+h h
+1 n
+d , . . . , d ), and outputs either true or false.
+y
+y n
+1
+Reconstruction. The reconstruction phase can be done in the same way as in
+Schoenmakers’ PVSS scheme [24], which we summarized before. Note that, as in
+f (0)
+Schoenmakers’ scheme, to reconstruct the secret g , the parties do not learn
+f (i)
+and use the values of f (i), rather than Fi = g . Also, they do not expose their
+secret keys, and party Pi can reuse his/her key pair (hi, si) in several runs of the
+PVSS scheme. The description of ΠS is summarized in Fig. 7.
+6
+It’s important to note that this variant of π shares similarities with the sigma
+P DL
+protocol proposed in [10], but with two key differences. In our case, we make an
+assumption that n ≥ 2t + 1 (as opposed to their protocol where it’s n > t) and
+crucially we require at least t + 1 of the public key owners to be honest and not
+collude with the dealer. Under these assumptions, we are able to prove the special
+soundness of this variant, and given the secret keys of t + 1 honest parties, construct
+an efficient extraction algorithm that extracts a PDL witness from the prover (i.e.,
+the dealer). For more details, please refer to the proof of Theorem 6.1.
+26
+[page 26]
+si
+Initialization: As in Π, given the generator g for G, parties register a PK hi := g .
+n
+Share: Given {hi}i=1, the parameters n and t, to share f0, the dealer acts as follows:
+- Samples a uniformly random polynomial f (X) of degree t with coefficients
+in Z , subject to f (0) = f .
+q 0
+fi
+- For i = 1, 2, · · · , n: sets yi := h as the encryption of fi = f (i).
+i
+- Runs a minimally modified version of the prover of π (outlined in Fig. 6)
+P DL
+n
+with (hi, i, yi) and obtains πShare := (d, z(X) = r(X) + df (X)).
+i=1
+n
+- Broadcasts {y } as the encryption of shares, and π as the proof.
+i i=1 Share
+n n
+Verification: Given {h } , ciphertexts {y } , and the proof π := (d, z(X)),
+i i=1 i i=1 Share
+a verifier first checks if z(X) is a degree-t polynomial. If so, it checks if d =
+z(1)
+z(n)
+h h
+1 n
+H(y , . . . , y , , . . . , ) and returns true or false.
+1 n d d
+y y
+n
+1
+Reconstruction: Based on the reconstruction approach outlined in Fig. 2 and [24]
+parties proceed as follows.
+f
+i
+1. They first use their secret key s , and obtain their share F := g from y
+i i i
+1/si
+by computing Fi = y . Then, they publish Fi plus a NIZK proof that
+i
+the value F is a correct decryption of y . To this end, the party P needs to
+i i i
+s si
+i
+prove knowledge of an si such that, (hi = g ) ∧ (yi = F ), which can be
+i
+done by the NIZK proof scheme for the DLEQ relation (given in Fig. 1).
+2. Then, given any t + 1 valid values of Fi, w.l.o.g. for i = 1, . . . , t + 1, the
+f (0)
+secret g , can be obtained by Lagrange interpolation,
+Q Q P
+t+1
+t+1 λi t+1 f λ f λ f (0) f
+i i i=1 i i 0
+F = (g ) = g = g = g ,
+i=1 i i=1
+Q
+j
+where λi = is a Lagrange coefficients.
+j ̸=i j−i
+Fig. 7. Π : An efficient PVSS scheme from discrete logarithm.
+S
+Security. The security of ΠS can be proven in the random oracle model through
+some modifications in the proof of Theorem 5.1 and by referencing [24, Theorem
+1, 2] under the PDL and Decisional Diffie-Hellman (DDH) assumptions.
+Theorem 6.1 (Security of PVSS Scheme ΠS). Under the PDL and De-
+cisional Diffie-Hellman (DDH) assumptions, the VSS scheme ΠS (outlined in
+Fig. 7), is a secure PVSS scheme against an static adversary in the random ora-
+cle model. That is, (i) the Reconstruction protocol results in the secret distributed
+by the dealer for any qualified set of shareholders, (ii) any non-qualified set of
+shareholders is unable to recover any (partial) information on the secret.
+Proof. We need to show that for any group of t + 1 honest parties (referred to as
+a qualified set), the reconstruction protocol outlined in Fig. 7 results in a unique
+f (0)
+secret g , distributed by the dealer. Additionally, we need to show that the
+new scheme satisfies unpredictability, meaning that, any subset of up to t parties
+is unable to recover any (partial) information on the secret.
+To begin, akin to the proof of Theorem 5.1, for proving the special sound-
+ness of the interactive variant of the NIZK proof scheme employed during the
+sharing phase, we can argue as follows. Given two acceptable transcripts of the
+′ ′
+(interactive) protocol, denoted as (c , d, z(X)) and (c , d , z (X)) for i = 1, . . . , n,
+i i
+27
+[page 27]
+from the verification equation, we know that
+′
+′
+z(i) d z (i) d
+h = ci(yi) , h = ci(yi) for i = 1, . . . , n .
+i i
+This implies that,
+′
+z(i)−z (i)
+′
+′ ′
+z(i)−z (i) d−d d−d
+h = y ⇒ y = h for i = 1, . . . , n .
+i
+i i i
+Then, if all n ≥ 2t + 1 of the checks in the verification process successfully, given
+the reconstruction protocol detailed in Fig. 7, any set of t + 1 honest parties can
+1/si
+decrypt {yi}i∈Q,|Q|=t+1, as Fi := y , and rewrite the last equation as below,
+i
+′
+′ z(i)−z (i)
+′
+z(i)−z (i) d−d ′
+d−d
+g = F ⇒ F = g for i ∈ Q, |Q| = t + 1.
+i i
+′
+z(i)−z (i)
+Now, since z(X) is a degree-t polynomial, and since from f := for
+i ′
+d−d
+i ∈ Q, |Q| = t + 1, we obtain t + 1 distinct evaluations of a degree-t polyno-
+′
+z(X)−z (X)
+mial , therefore an extractor can use {f } and reconstruct
+′ i i∈Q,|Q|=t+1
+d−d
+(extract) a unique degree-t polynomial f (X), which is a witness for the R
+P DL
+relation (or PDL problem). This implies that, any set of t + 1 honest parties,
+1/s
+i
+can use their individual (decrypted) shares F := y , employ Lagrange inter-
+i i
+polation (as in Fig. 7), and evaluate a unique degree-t polynomial f (X) in the
+f (X)
+exponent for i = 0, 1, . . . , n. By evaluating g at point 0, they can obtain a
+f (0)
+unique secret value g .
+Regarding unpredictability, it’s important to first note that directly breaking
+the encryption used in the PVSS scheme implies breaking the Computational
+f
+si i sifi
+Diffie-Hellman (CDH) assumption. Because, given g, h = g , y = h = g ,
+i i i
+fi
+an adversary would need to compute g . It is not a difficult task to show that if
+fi
+an adversary A, manages to compute g with some success probability, we can
+construct another adversary B which employs A as a subroutine and breaks the
+CDH assumption with the same success probability. However, this alone does not
+f0
+show that parties cannot obtain partial information about the secret g . Fur-
+thermore, we show that the view of up to t parties is simulatable. To achieve this
+goal, a simulator proceeds as follows. W.l.o.g., it first samples f (1), . . . , f (t) ran-
+f (1) f (t)
+f (1) f (t)
+domly from Zq and sets F1 = g , . . . , Ft = g , and y1 = h , . . . , yt = h ,
+1 t
+ft+1
+where h1, . . . , ht are public keys of the t parties. Then, he samples Ft+1 = g
+randomly, without knowing ft+1. Since the point ft+1 = f (t+1) is only given im-
+plicitly, we cannot compute the point f (t+2), . . . , f (n). It suffices, however, that
+ft+2 fn
+we can compute F = g , . . . , F = g by Lagrange interpolation, which
+t+2 n
+also yields the remaining shares. The simulator, now deviates from the protocol
+n wi
+by computing the public keys h of parties {P } as h := g for random
+i i i
+i=t+1
+w
+i
+w ∈ Z . Then, the simulator sets y = F for i = t + 1, . . . , n. This leads to
+i q i
+i
+f (1) f (n)
+obtain h1, . . . , hn and y1 = h , . . . , yn = hn , as required. Next, we note that
+1
+the underlying proof scheme (i.e., a variant of πP DL from Fig. 6) is honest-verifier
+zero-knowledge in the interactive case (and ZK in the non-interactive case). Akin
+n
+to the proof of Theorem 5.1, given the (simulated) statement {h , y } and the
+i i
+i=1
+28
+[page 28]
+′
+challenge value d, the simulator can sample a random degree-t polynomial z (X)
+′
+′ z (i) d
+and set c := h /y for i = 1, . . . , n. This results in a simulated transcript
+i i
+i
+which under Decisional Diffie-Hellman (DDH) assumption is indistinguishable
+from the real view of up to t parties.
+Note that the statement that parties cannot get any partial information
+si s f s
+i i i
+from (h = g , h = g ) about the random secret s and f holds under the
+i i i i
+assumption that ElGamal encryption is semantically secure, which is known to
+be equivalent to the DDL assumption. Recall that in ElGamal cryptosystem,
+f
+given the public key (g, h = g ), an encryption of message m = 1 is equal to
+s s
+(h , g ), where s is a random value from Z . ⊔⊓
+q
+Efficiency. Compared to Schoenmakers’ scheme [24] and its variants introduced
+in [9], Π offers a better efficiency in general. However, it’s worth noting that by
+S
+applying the same optimization as used in Π to reduce the proof length, the
+S
+unpacked version of Cascudo and David’s scheme [10] can achieve a performance
+level on par with Π . For a detailed comparison, please refer to Table 1.
+S
+7 Conclusion
+We introduced Π, as a unified framework for building VSS protocols based on
+Shamir secret sharing [25] that works in the honest majority setting, achieves
+optimal resilience, and does not necessarily require a homomorphic commitment,
+rather than a secure commitment scheme and a random oracle.
+Leveraging Π, we proposed three VSS schemes, so-called Π , Π , Π ,
+F P LA
+and a PVSS scheme, labeled Π , which each satisfies different properties. Π
+S F
+and Π are two RO-based alternatives to the well-known VSS schemes pro-
+P
+posed by Feldman [15] and Pedersen [22], while offering a faster verification and
+reconstruction. Π is another instantiation of Π in the quantum random or-
+LA
+acle model which compared to the recent VSS scheme proposed by Atapoor,
+Baghery, Cozzo, and Pedersen [1] it is slightly more efficient in terms of both
+computational and communication costs. Π is a variation of Schoenmakers’
+S
+construction [24] and represents a highly efficient PVSS scheme.
+We evaluated the empirical performance of our proposed VSS schemes ΠP
+and ΠLA via a prototype implementation, and compared them with Peder-
+sen [22] and ABCP [1] constructions. Our asymptomatic comparisons and imple-
+mentation results confirm that in general the proposed constructions, outperform
+the state-of-the-art VSS schemes in the majority-honest setting. Particularly,
+ΠLA can be an attractive scheme for post-quantum threshold cryptography.
+We instantiated Π with DL-based and hash-based commitments. However,
+it is general enough to be instantiated with different commitment schemes, par-
+ticularly those that are based on PQ-secure cryptographic assumptions.
+As a tool for Π, we proposed a novel NIZK proof scheme that might be
+independently interesting. Specifically, we have defined an extended version of
+the discrete logarithm relation over polynomials, named R , and presented a
+P DL
+new variant of Schnorr’s NIZK proof of knowledge scheme for the R relation.
+P DL
+29
+[page 29]
+We think that this new NIZK Proof of Knowledge scheme for the R relation
+P DL
+can be a useful tool for the development of more efficient threshold protocols
+based on Shamir secret sharing. As an example, we have already incorporated it
+within PVSS scheme Π .
+S
+At the end, we highlight that the notable efficiency and general nature of
+the new framework makes it a valuable tool for constructing more efficient VSS
+schemes and revisiting a wide range of threshold protocols (e.g. DKG protocols,
+threshold signatures, threshold decryption, and more). Delving into the details
+of such protocols lies beyond the main scope of this paper. Future research can
+explore the further applications of Π and integration of new VSS schemes and
+the new NIZK proof scheme into various cryptographic protocols.
+Acknowledgments
+We would like to thank Ignacio Cascudo, Janno Siim and Daniele Cozzo for
+their valuable comments, and Shahram Khazaei, Hien Chu, Jannik Spiessens,
+Robi Pedersen, and Navid Ghaedi Bardeh for useful discussions and remarks
+about the earlier version of this work. This work has been supported in part by
+the CyberSecurity Research Flanders with reference number VR20192203.
+References
+1. Atapoor, S., Baghery, K., Cozzo, D., Pedersen, R.: VSS from distributed ZK
+proofs and applications. In: Guo, J., Steinfeld, R. (eds.) Advances in Cryptol-
+ogy - ASIACRYPT 2023 - 29th International Conference on the Theory and
+Application of Cryptology and Information Security, Guangzhou, China, Decem-
+ber 4-8, 2023, Proceedings. Lecture Notes in Computer Science, Springer (2023),
+https://eprint.iacr.org/2023/992
+2. Backes, M., Kate, A., Patra, A.: Computational verifiable secret sharing revis-
+ited. In: Lee, D.H., Wang, X. (eds.) Advances in Cryptology – ASIACRYPT 2011.
+Lecture Notes in Computer Science, vol. 7073, pp. 590–609. Springer, Heidelberg,
+Germany, Seoul, South Korea (Dec 4–8, 2011).
+3. Baghery, K., Cozzo, D., Pedersen, R.: An isogeny-based ID protocol using struc-
+tured public keys. In: Paterson, M. (ed.) Cryptography and Coding - 18th IMA
+International Conference, IMACC 2021, Oxford, UK, December 14-15, 2021, Pro-
+ceedings. Lecture Notes in Computer Science, vol. 13129, pp. 179–197. Springer
+(2021). https://doi.org/10.1007/978-3-030-92641-0_9
+4. Ben-Or, M., Goldwasser, S., Wigderson, A.: Completeness theorems for non-
+cryptographic fault-tolerant distributed computation (extended abstract). In: 20th
+Annual ACM Symposium on Theory of Computing. pp. 1–10. ACM Press, Chicago,
+IL, USA (May 2–4, 1988).
+5. Bishnoi, A., Clark, P.L., Potukuchi, A., Schmitt, J.R.: On zeros of a polynomial in
+a finite grid. Combinatorics, Probability and Computing 27(3), 310–333 (2018)
+6. Boneh, D., Boyen, X.: Efficient selective-ID secure identity based encryption with-
+out random oracles. In: Cachin, C., Camenisch, J. (eds.) Advances in Cryptology –
+EUROCRYPT 2004. Lecture Notes in Computer Science, vol. 3027, pp. 223–238.
+Springer, Heidelberg, Germany, Interlaken, Switzerland (May 2–6, 2004).
+30
+[page 30]
+7. Boneh, D., Boyle, E., Corrigan-Gibbs, H., Gilboa, N., Ishai, Y.: Zero-knowledge
+proofs on secret-shared data via fully linear PCPs. In: Boldyreva, A., Micciancio,
+D. (eds.) Advances in Cryptology – CRYPTO 2019, Part III. Lecture Notes in
+Computer Science, vol. 11694, pp. 67–97. Springer, Heidelberg, Germany, Santa
+Barbara, CA, USA (Aug 18–22, 2019).
+8. Bootle, J., Groth, J.: Efficient batch zero-knowledge arguments for low degree
+polynomials. In: Abdalla, M., Dahab, R. (eds.) PKC 2018: 21st International Con-
+ference on Theory and Practice of Public Key Cryptography, Part II. Lecture Notes
+in Computer Science, vol. 10770, pp. 561–588. Springer, Heidelberg, Germany, Rio
+de Janeiro, Brazil (Mar 25–29, 2018).
+9. Cascudo, I., David, B.: SCRAPE: Scalable randomness attested by public enti-
+ties. In: Gollmann, D., Miyaji, A., Kikuchi, H. (eds.) ACNS 17: 15th International
+Conference on Applied Cryptography and Network Security. Lecture Notes in Com-
+puter Science, vol. 10355, pp. 537–556. Springer, Heidelberg, Germany, Kanazawa,
+Japan (Jul 10–12, 2017).
+10. Cascudo, I., David, B.: ALBATROSS: Publicly AttestabLe BATched Randomness
+based On Secret Sharing. In: Moriai, S., Wang, H. (eds.) Advances in Cryptology
+– ASIACRYPT 2020, Part III. Lecture Notes in Computer Science, vol. 12493, pp.
+311–341. Springer, Heidelberg, Germany, Daejeon, South Korea (Dec 7–11, 2020).
+11. Catalano, D., Fiore, D.: Practical homomorphic MACs for arithmetic circuits. In:
+Johansson, T., Nguyen, P.Q. (eds.) Advances in Cryptology – EUROCRYPT 2013.
+Lecture Notes in Computer Science, vol. 7881, pp. 336–352. Springer, Heidelberg,
+Germany, Athens, Greece (May 26–30, 2013).
+12. Chaum, D., Pedersen, T.P.: Wallet databases with observers. In: Brickell, E.F.
+(ed.) Advances in Cryptology – CRYPTO’92. Lecture Notes in Computer Science,
+vol. 740, pp. 89–105. Springer, Heidelberg, Germany, Santa Barbara, CA, USA
+(Aug 16–20, 1993).
+13. Chor, B., Goldwasser, S., Micali, S., Awerbuch, B.: Verifiable secret sharing and
+achieving simultaneity in the presence of faults (extended abstract). In: 26th An-
+nual Symposium on Foundations of Computer Science. pp. 383–395. IEEE Com-
+puter Society Press, Portland, Oregon (Oct 21–23, 1985).
+14. Dalskov, A., Lee, E., Soria-Vazquez, E.: Circuit amortization friendly encodings
+and their application to statistically secure multiparty computation. In: Interna-
+tional Conference on the Theory and Application of Cryptology and Information
+Security. pp. 213–243. Springer (2020)
+15. Feldman, P.: A practical scheme for non-interactive verifiable secret sharing. In:
+28th Annual Symposium on Foundations of Computer Science. pp. 427–437. IEEE
+Computer Society Press, Los Angeles, CA, USA (Oct 12–14, 1987).
+16. Fiat, A., Shamir, A.: How to prove yourself: Practical solutions to identifica-
+tion and signature problems. In: Odlyzko, A.M. (ed.) Advances in Cryptology –
+CRYPTO’86. Lecture Notes in Computer Science, vol. 263, pp. 186–194. Springer,
+Heidelberg, Germany, Santa Barbara, CA, USA (Aug 1987).
+17. Fujisaki, E., Okamoto, T.: A practical and provably secure scheme for publicly
+verifiable secret sharing and its applications. In: Nyberg, K. (ed.) Advances in
+Cryptology – EUROCRYPT’98. Lecture Notes in Computer Science, vol. 1403, pp.
+32–46. Springer, Heidelberg, Germany, Espoo, Finland (May 31 – Jun 4, 1998).
+18. Gennaro, R., Rabin, M.O., Rabin, T.: Simplified VSS and fast-track multiparty
+computations with applications to threshold cryptography. In: Coan, B.A., Afek, Y.
+(eds.) 17th ACM Symposium Annual on Principles of Distributed Computing. pp.
+101–111. Association for Computing Machinery, Puerto Vallarta, Mexico (Jun 28 –
+Jul 2, 1998).
+31
+[page 31]
+19. Gentry, C., Halevi, S., Lyubashevsky, V.: Practical non-interactive publicly veri-
+fiable secret sharing with thousands of parties. In: Dunkelman, O., Dziembowski,
+S. (eds.) Advances in Cryptology – EUROCRYPT 2022, Part I. Lecture Notes in
+Computer Science, vol. 13275, pp. 458–487. Springer, Heidelberg, Germany, Trond-
+heim, Norway (May 30 – Jun 3, 2022).
+20. Groth, J.: Non-interactive distributed key generation and key resharing. Cryptol-
+ogy ePrint Archive, Report 2021/339 (2021), https://eprint.iacr.org/2021/339
+21. Kate, A., Zaverucha, G.M., Goldberg, I.: Constant-size commitments to polyno-
+mials and their applications. In: Abe, M. (ed.) Advances in Cryptology – ASI-
+ACRYPT 2010. Lecture Notes in Computer Science, vol. 6477, pp. 177–194.
+Springer, Heidelberg, Germany, Singapore (Dec 5–9, 2010).
+22. Pedersen, T.P.: Non-interactive and information-theoretic secure verifiable secret
+sharing. In: Feigenbaum, J. (ed.) Advances in Cryptology – CRYPTO’91. Lecture
+Notes in Computer Science, vol. 576, pp. 129–140. Springer, Heidelberg, Germany,
+Santa Barbara, CA, USA (Aug 11–15, 1992).
+23. Schnorr, C.P.: Efficient identification and signatures for smart cards. In: Brassard,
+G. (ed.) Advances in Cryptology – CRYPTO’89. Lecture Notes in Computer Sci-
+ence, vol. 435, pp. 239–252. Springer, Heidelberg, Germany, Santa Barbara, CA,
+USA (Aug 20–24, 1990).
+24. Schoenmakers, B.: A simple publicly verifiable secret sharing scheme and its appli-
+cation to electronic. In: Wiener, M.J. (ed.) Advances in Cryptology – CRYPTO’99.
+Lecture Notes in Computer Science, vol. 1666, pp. 148–164. Springer, Heidelberg,
+Germany, Santa Barbara, CA, USA (Aug 15–19, 1999).
+25. Shamir, A.: How to share a secret. Commun. ACM 22(11), 612–613 (1979). https:
+//doi.org/10.1145/359168.359176
+26. Shoup, V., Smart, N.P.: Lightweight asynchronous verifiable secret sharing with
+optimal resilience. IACR Cryptol. ePrint Arch. p. 536 (2023), https://eprint.
+iacr.org/2023/536
+27. Stadler, M.: Publicly verifiable secret sharing. In: Maurer, U.M. (ed.) Advances
+in Cryptology – EUROCRYPT’96. Lecture Notes in Computer Science, vol. 1070,
+pp. 190–199. Springer, Heidelberg, Germany, Saragossa, Spain (May 12–16, 1996).
+28. Tomescu, A., Chen, R., Zheng, Y., Abraham, I., Pinkas, B., Golan-Gueta, G., De-
+vadas, S.: Towards scalable threshold cryptosystems. In: 2020 IEEE Symposium on
+Security and Privacy. pp. 877–893. IEEE Computer Society Press, San Francisco,
+CA, USA (May 18–21, 2020).
+A Overview of Schoenmakers PVSS Scheme
+In Crypto 99, Schoenmakers [24] proposed a PVSS scheme, based on Feldman’s
+scheme, which allows a dealer to encrypt the shares under the public key of the
+parties, and then generate a publicly-verifiable non-interactive ZK proof to show
+that the secret sharing and encryptions are done correctly.
+Let g, h be two random generators of the group G. In the initialization step,
+si
+a party P generates a secret key s ←$ Z and registers y = g , as its pub-
+i i q i
+lic key. Then, given n and t, to share a high-entropy secret f , the dealer of
+0
+Schoenmakers’ construction proceeds as follows:
+32
+[page 32]
+1. Sample a uniformly random degree-t polynomial f (X) := f + a X + · · · +
+0 1
+t
+a X with coefficients in Z , subject to f (0) = f .
+t q 0
+f (i)
+′
+2. For i = 1, 2, · · · , n: set f := f (i) and y = y .
+i i i
+f a
+0 j
+3. Set c = h and c = h for j = 1, 2, · · · , t.
+0 j
+Q
+t j
+i
+4. Let x = c , for i = 1, 2, · · · , n. Then, the dealer shows that the
+i j=0 j
+′
+encrypted shares y are consistent by producing a proof of knowledge of the
+i
+f (i)
+f (i) ′
+unique f (X), 1 ≤ i ≤ n, satisfying: x = h ∧ y = y .
+i i i
+5. To generate the proof for above relation, the dealer uses an extended version
+of Chaum-Pedersen PoK scheme for DLEQ [12] and acts as follows:
+ri ri
+(a) For i = 1, 2, · · · , n, it samples r ←$ Z , and sets a = h and b = y .
+i q i i i
+′ n
+(b) Using Fiat-Shamir transform, feeds {a , b , x , y } into the random
+i i i i i=1
+oracle H, an obtains a challenge value d ∈ Zq .
+(c) For i = 1, 2, · · · , n: computes zi = ri − d · fi mod q.
+′
+6. Publish πShare := (h, cj , yi, y , d, zi) for 0 ≤ j ≤ t, and 1 ≤ i ≤ n.
+i
+′
+Verification. To verify the shares, given πShare := (h, cj , yi, y , d, zi) for 0 ≤ j ≤
+i
+t, and 1 ≤ i ≤ n, the verifier acts as follows:
+Q
+j
+t i
+- For 1 ≤ i ≤ n: computes x = c .
+i j
+j=0
+′
+- For 1 ≤ i ≤ n: using (h, d, xi, yi, y , zi), computes ai and bi, as follows
+i
+z d z ′ d
+i i
+ai := h x , bi := y (y )
+i i i
+′ n
+and checks if the hash of {a , b , x , y } matches the challenge value d. If
+i i i
+i i=1
+so returns true, otherwise returns false.
+f0
+Reconstruction. To reconstruct the secret g , the parties proceed as follows.
+f
+i
+1. They first use their secret key s , and obtain their share F := g from y
+i i i
+1/s
+i
+by computing Fi = y . Then, they publish Fi plus a NIZK proof that the
+i
+value Fi is a correct decryption of yi. To this end, the party Pi needs to
+s
+si i
+prove knowledge of an si such that, (hi = g ) ∧ (yi = F ), which is done
+i
+using Chaum-Pedersen [12] proof system for DLEQ (described in Fig. 1).
+2. Then, given any t+1 valid values of Fi, w.l.o.g. for i = 1, . . . , t+1, the secret
+f (0)
+g , can be obtained by Lagrange interpolation,
+Q Q P
+t+1
+t+1 λi t+1 f λ f λ f (0) f
+i i i=1 i i 0
+F = (g ) = g = g = g ,
+i
+i=1 i=1
+Q
+j
+where λi = is a Lagrange coefficient.
+j ̸=i j−i
+33
+[page 33]

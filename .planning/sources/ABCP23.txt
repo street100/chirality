@@ -1,0 +1,2575 @@
+VSS from Distributed ZK Proofs
+and Applications
+1 1 2,1 1
+Shahla Atapoor , Karim Baghery , Daniele Cozzo , and Robi Pedersen
+1
+COSIC, KU Leuven, Leuven, Belgium
+2
+IMDEA Software Institute, Madrid, Spain
+firstname.lastname@kuleuven.be
+Abstract. Non-Interactive Verifiable Secret Sharing (NI-VSS) is a tech-
+nique for distributing a secret among a group of individuals in a verifiable
+manner, such that shareholders can verify the validity of their received
+share and only a specific number of them can access the secret. VSS
+is a fundamental tool in cryptography and distributed computing. In
+this paper, we present an extremely efficient NI-VSS scheme using Zero-
+Knowledge (ZK) proofs on secret shared data. While prior VSS schemes
+have implicitly used ZK proofs on secret shared data, we specifically use
+their formal definition recently provided by Boneh et al. in CRYPTO
+2019. The proposed NI-VSS scheme uses a quantum random oracle and
+a quantum computationally hiding commitment scheme in a black-box
+manner, which ensures its ease of use, especially in post-quantum thresh-
+old protocols. Implementation results further solidify its practicality and
+superiority over current constructions. With the new VSS scheme, for
+parameter sets (n, t) = (128, 63) and (2048, 1023), a dealer can share a
+secret in less than 0.02 and 2.0 seconds, respectively, and shareholders
+can verify their shares in less than 0.4 and 5.0 milliseconds. Compared
+to the well-established Pedersen VSS scheme, for the same parameter
+sets, at the cost of slightly higher communication, the new scheme is
+respectively 22.5× and 3.25× faster in the sharing phase, and notably
+needs 271× and 479× less time in the verification. Leveraging the new
+NI-VSS scheme, we revisit several classic and PQ-secure threshold pro-
+tocols and improve their efficiency. Our revisions led to more efficient
+versions of both the Pedersen DKG protocol and the GJKR threshold
+signature scheme. We show similar efficiency enhancements and improved
+resilience to malicious parties in isogeny-based DKG and threshold sig-
+nature schemes. We think, due to its remarkable efficiency and ease of
+use, the new NI-VSS scheme can be a valuable tool for a wide range of
+threshold protocols.
+Keywords: Verifiable Secret Sharing · ZK Proofs on Secret Shared Data
+· Shamir Secret Sharing · DKG · Threshold Signatures · Isogenies.
+1 Introduction
+Secret sharing schemes are fundamental tools in the field of threshold cryptog-
+raphy and secure multi-party computation. Such schemes consist of a sharing
+[page 1]
+2 S. Atapoor, K. Baghery, D. Cozzo, and R. Pedersen
+phase, where a dealer shares a secret among the shareholders, followed by a re-
+construction phase where qualified shareholders collaborate to reconstruct the
+original secret. Standard secret sharing schemes, such as Shmair’s protocol [32],
+assume the presence of honest parties but do not provide security against ma-
+licious participants. Verifiable Secret Sharing (VSS) schemes [14, 19] have been
+developed to address the challenges posed by malicious players. These schemes
+aim to withstand various attacks, including incorrect share distribution by the
+dealer and malicious behavior by the shareholders (e.g., using incorrect shares)
+during the reconstruction phase. Depending on the communication model, to
+incorporate verifiability, typically interaction among the dealer and shareholders
+is required. It can however be shown that, assuming the dealer has a broadcast
+channel, a single message from the dealer to the shareholders can be sufficient.
+This is known as a Non-Interactive VSS (NI-VSS).
+Most existing constructions of VSS schemes are based on regular secret-
+sharing schemes, often starting with Shamir’s scheme [32], and then adding ver-
+ifiability features on top [4, 14, 19, 22–24, 28, 31]. The known discrete-logarithm
+(DL) based VSS schemes such as those by Feldman [19], Pedersen [28], Schoen-
+makers [31], and their variants, utilize Shamir secret sharing and achieve verifi-
+ability by having the dealer publish the shares and coefficients of the underlying
+secret polynomial in the group. Then, they leverage the homomorphic property
+of the group to convince the shareholders [19, 28], or an external verifier [31],
+that the secret sharing is performed correctly. DL-based VSS schemes are typi-
+cally non-interactive and support public verifiability, allowing both shareholders
+and external verifiers to verify the validity of the shares without interaction.
+However, due to the threat posed by Shor’s algorithm [33], discrete logarithm
+based VSS schemes are not suitable for cryptographic protocols (e.g., distributed
+key generation schemes, threshold signatures, etc.), that require post-quantum
+security. Gentry, Halevi, and Lyubashevsky [23] recently proposed a practical
+non-interactive publicly VSS scheme that relies on lattice-based and DL-based
+problems at the same time, unfortunately making it unsuitable for use in post-
+quantum secure threshold protocols. Given the limitations and vulnerabilities
+of existing NI-VSS schemes, it becomes imperative to develop an efficient post-
+quantum secure VSS scheme that can also address challenges of scalability and
+computational overhead. Such VSS schemes can pave the way for the realization
+of more efficient post-quantum threshold protocols.
+In the VSS scheme proposed by Ben-or, Goldwasser, and Wigderson (BGW) [4],
+a dealer employs a distributed Zero-Knowledge (ZK) proof scheme based on bi-
+variate polynomials to add (designated) verifiability to the Shamir secret sharing
+scheme. The BGW VSS scheme achieves Information-Theoretical (IT) security
+and can be employed in both classical and post-quantum secure threshold pro-
+tocols. However, in their (non-interactive) ZK proof scheme the verifiers need to
+interact two-by-two for share validation and to achieve (perfect) soundness their
+scheme requires at least two-thirds of the designated verifiers to be honest.
+In Crypto 2019, Boneh et al. [10] provided a formal definition for ZK proofs
+over secret shared data and presented several feasibility and infeasibility results.
+[page 2]
+VSS from Distributed ZK Proofs and Applications 3
+In a ZK proof scheme over secret shared data, there is a single prover P and
+n
+n (designated) verifiers {V } , and each verifier V holds a piece (share) x of
+i i i
+i=1
+an input (statement) x, which is distributed among n participants. The prover’s
+task is to convince the (designated) verifiers that the main input x belongs to
+a specific language L. Essentially, the prover P possesses full knowledge of x,
+while each verifier V possesses a secret share denoted as x . In their best feasi-
+i i
+bility (and positive) result, Boneh et al. [10] demonstrated that, in the majority
+honest setting, using a robust encoding scheme, any multi-round public-coin
+linear Interactive Oracle Proof (IOP) for a non-distributed relation R can be
+L
+compiled into a secure ZK proof scheme over secret shared data. The result-
+ing distributed ZK proof scheme satisfies (computational) soundness against the
+prover and t < n/2 malicious verifiers. Moreover, it guarantees ZK even if t of
+the verifiers collude [10, Section 6.3], where t represents a threshold parameter
+in the underlying encoding scheme. Boneh et al. [10] coined the term “Strong
+zero-knowledge” to describe this variant of ZK, which ensures that even if up
+to t verifiers collude, they learn nothing about the witness. We will refer to this
+3
+notion as “threshold zero-knowledge” (TZK) in this paper. Based on the for-
+mal definitions, we can restate that the BGW VSS scheme [4] has been proven
+to achieve TZK and (perfect) soundness against the prover, given that at least
+two-thirds of the (designated) verifiers are honest.
+Consequently, a generic approach for constructing a ZK proof scheme over
+secret shared data for n-distributed relations R involves first developing a multi-
+i
+round public-coin IOP for the non-distributed relation R. Subsequently, Boneh
+et al.’s compiler can be utilized to transform it into a distributed ZK proof
+n
+scheme, featuring a single prover P and n designated verifiers {V } . However,
+i i=1
+it is worth noting that generic approaches are typically less efficient compared to
+ad-hoc constructions tailored for specific purposes in practical implementations.
+Our Contributions. We summarize the contributions of this paper as follows:
+An Efficient Post-Quantum Secure NI-TZK for the Shamir Relation. Consider-
+ing the feasibility result of Boneh et al. [10], we directly (without using their com-
+piler [10]) construct an efficient Non-Interactive TZK (NI-TZK) proof scheme
+for the n-distributed relations R , . . . , R , where
+1 n
+R = {(x , f (X))|f (i) = x }. (1)
+i i i
+Here f (X) ∈ Z [X] is a secret polynomial in X of degree (at most) t and
+N t
+with coefficients defined over the ring Z . The proposed construction is built
+N
+in the majority honest setting (i.e., the majority of the verifiers are honest) and
+utilizes a quantum computationally hiding commitment scheme. We prove (in
+Theorem 1) that in the Quantum Random Oracle Model (QROM), the proposed
+3
+This choice is done for two main reasons. First, strong ZK might lead to misunder-
+standings, as the majority of verifiers is actually honest in our cases. Second, we
+risk confusion by using the abbreviation SZK, which usually stands for statistical
+zero-knowledge.
+[page 3]
+4 S. Atapoor, K. Baghery, D. Cozzo, and R. Pedersen
+NI-TZK proof scheme satisfies completeness, TZK, and soundness against the
+prover and t malicious verifiers, as formally defined in [10].
+NI-VSS Schemes from NI-TZK Proofs and a Quantum Secure Scheme. We fur-
+ther show how one can use a secure NI-TZK proof scheme for the n-distributed
+relations given in equation (1), and build a computationally secure NI-VSS
+scheme based on Shamir secret sharing in the majority honest setting. Building
+upon that, we use the proposed NI-TZK proof scheme and present an extremely
+efficient computationally secure NI-VSS scheme that works over general rings,
+and is proven to be secure in the QROM. One notable factor contributing to the
+efficiency of new VSS scheme is using lightweight cryptographic operations such
+as hashing and polynomial evaluation, in the underlying NI-TZK proof scheme.
+Within the new VSS scheme, we introduce a novel reconstruction approach that,
+in scenarios where the dealer is one of the parties (e.g., as in the DKG proto-
+cols and threshold signatures), can lead to the development of more efficient
+threshold protocols.
+Our resulting NI-VSS scheme serves as a post-quantum secure alternative to
+the classical Pedersen VSS scheme [28] (or Feldman’s VSS scheme [19]) when
+public verifiability is unnecessary. We later show that this scenario often occurs
+in various threshold protocols. It can also be considered an alternative to the
+Information-Theoretically (IT) secure BGW VSS [4] in cases where quantum
+computational security suffices and there is a desire to reduce communication
+between parties, or when assuming two-thirds of the parties are honest among
+the shareholders is challenging. Table 1 provides a comprehensive summary of
+the key features of our proposed NI-VSS scheme, comparing it to the well-known
+Pedersen [28] and BGW [4] VSS schemes from various perspectives.
+To assess the empirical performance of new VSS scheme, we implemented
+a prototype of it alongside the Pedersen scheme [28] using SageMath. Imple-
+mentation results show that using the new NI-VSS scheme a dealer can share a
+secret with 2048 parties in 2 seconds, and shareholders can verify the validity
+of their shares in less than 5 milliseconds. When considering the same num-
+ber of parties and aiming for 128-bit quantum security, the dealer broadcasts a
+Table 1. A comparison among BGW [4], Pedersen [28] and the new NI-VSS schemes.
+BGW VSS [4] Pedersen VSS [28] This Work
+uses bivariate polynomials based on discrete logarithm based on hash functions
+(lightweight operations) (heavy operations) (lightweight operations)
+achieves Information achieves IT and classic achieves post-quantum
+Theoretical (IT) security (computational) security (computational) security
+2 1 1
+needs ≥ honest parties needs ≥ honest parties needs ≥ honest parties
+3 2 2
+verification is designated
+verification is designated
+and to verify the shares the verification is designated
+(but can also be made
+verifiers need to interact and to verify the shares
+public) and to verify the
+two-by-two, which induces the verifiers do not need
+shares the verifiers do not
+O(n) communication to interact two-by-two
+need to interact two-by-two
+for each shareholder
+[page 4]
+VSS from Distributed ZK Proofs and Applications 5
+proof of approximately 130KB and privately sends less than 32B to each share-
+holder. Our empirical analysis affirm the superiority of our NI-VSS scheme over
+the well-known Pedersen scheme in both sharing and verification steps, in addi-
+tion to post-quantum security. The new NI-VSS scheme demonstrates significant
+efficiency improvements in the verification phase, achieving speedups of approxi-
+mately 271×, 437×, and 498× compared to the Pedersen scheme for (n, t) values
+of (128, 63), (512, 255), and (8194, 4095), respectively. In the sharing phase un-
+der the same settings, our scheme is about 22.6×, 9.3×, and 1.57× faster than
+the Pedersen scheme. In terms of communication costs, when compared to the
+Pedersen scheme, our VSS scheme results in a slight increase in broadcast com-
+munication for the dealer. On the positive side, it reduces the dealer’s private
+communication.
+We believe, the simplicity and efficiency of our new NI-VSS scheme can make
+it an attractive choice for various large-scale threshold protocols, especially those
+that require post-quantum security.
+A Concurrent Work in the Asynchronous Setting. In concurrent work, Shoup
+and Smart [34] also introduced a novel VSS scheme that employs lightweight
+cryptographic operations, such as polynomial evaluation and hashing (for a ran-
+dom oracle/beacon). Shoup and Smart’s scheme supports batched secret sharing,
+is tailored for the asynchronous setting, and requires the participation of at least
+2/3 of the parties to be honest. Batched secret sharing, allows the dealer to save
+on computational and communication costs in case of sharing multiple secrets
+with the same parties. In this study, our focus is on the case where the dealer
+shares a single secret with the parties. When comparing our scheme to BGW [4]
+and the Shoup-Smart scheme [34], there are certain trade-offs that can be sum-
+marized as follows:
+- Ben-Or, Goldwasser, and Wigderson (BGW) [4]:
+(i) Utilizes lightweight operations, specifically polynomial evaluations.
+(ii) Designed for the synchronous communication model.
+(iii) Achieves Information-Theoretic (IT) Security.
+(iv) Requires at least 2/3 honest parties.
+(v) To verify the shares, verifiers need to interact pairwise, which induces
+O(n) communication for each shareholder.
+- This Work (Section 3.2):
+(i) Utilizes lightweight operations, i.e., polynomial evaluations and hashing.
+(ii) Designed for the synchronous communication model.
+(iii) Achieves Post-Quantum (PQ) Computational Security.
+(iv) Requires 1/2 honest parties
+(v) Verifiers do not need to interact pairwise to verify the shares, leading to
+shorter communication compared to BGW.
+- Shoup-Smart [34]:
+(i) Utilizes lightweight operations, i.e., polynomial evaluations and hashing.
+(ii) Designed for the asynchronous communication model.
+(iii) Achieves Post-Quantum (PQ) Computational Security.
+(iv) Requires at least 2/3 honest parties.
+(v) Verifiers do not need to interact pairwise to verify the shares, resulting
+in shorter communication compared to BGW.
+[page 5]
+6 S. Atapoor, K. Baghery, D. Cozzo, and R. Pedersen
+Application Examples of New NI-VSS Scheme. As our next major contribution,
+we leverage the new NI-VSS scheme and revisit several threshold protocols based
+on discrete logarithm and isogenies, and improve their efficiency, and in some
+cases also decrease the lower bound on the number of honest parties.
+More Efficient Threshold Protocols in the DL Setting. As mentioned previously,
+the new VSS scheme serves as a more efficient alternative to the well-established
+Pedersen VSS scheme [28] when public verifiability is not required. Our observa-
+tions indicate that this scenario commonly arises in Distributed Key Generation
+(DKG) protocols and threshold signatures. In light of this insight, we revisit
+Pedersen’s DKG protocol [27] in conjunction with the robust threshold signa-
+ture scheme proposed by Gennaro, Jarecki, Krawczyk, and Rabin (GJKR) [21],
+which employs Schnorr’s signature for signing and Pedersen’s DKG protocol for
+the generation of (secret, public, and ephemeral) keys. To this end, we first build
+an NI-TZK proof scheme for the following set of n-distributed relations,
+f (0)
+R = (y, x , f (X))|y = g ∧ f (i) = x , i = 1, . . . , n (2)
+i i i
+where f (X) ∈ Z [X] is a secret polynomial in X of degree (at most) t with
+q t
+coefficients defined over the field Z . This NI-TZK proof scheme serves as the
+q
+main component for our revisions and holds potential interest in other DL-based
+threshold protocols that utilize Shamir secret sharing. Subsequently, we present
+a new DKG protocol and a Schnorr-based threshold signature scheme, which
+can be considered as more efficient alternatives to Pedersen’s DKG protocol [27]
+and the GJKR threshold signature [21].
+When comparing our resulting variants to the original schemes, there are cer-
+tain trade-offs. While our variants slightly increase communication costs, they
+improve computational efficiency in both schemes. In summary, in our proposed
+DKG protocol, each party needs to perform approximately 2n exponentiations in
+the group, 5n (short) hashes, and 3n degree-t polynomial evaluations in the field.
+This represents a factor of t ≈ n/2 improvement compared to the secure version
+of Pedersen DKG protocol [21], which demands roughly 2tn+2n exponentiations
+in the group and 2n degree-t polynomial evaluations in the field. While incur-
+ring slightly higher communication costs, our new threshold signature scheme
+offers similar improvements over the GJKR threshold signature scheme [21]. The
+detailed comparisons are provided in Sec. 4 (and Table 4).
+More Efficient Threshold Protocols from Isogenies. As previously discussed, the
+new NI-VSS scheme can also be integrated into various post-quantum secure
+threshold protocols. Notably, it can serve as an alternative to the BGW VSS [4]
+in certain scenarios. By adopting the new VSS scheme in place of BGW, it
+becomes possible to reduce communication costs and improve tolerance for ma-
+licious parties, albeit at the expense of transitioning from information-theoretic
+(IT) security to quantum computational security. Taking this into considera-
+tion, we revisit the isogeny-based DKG protocol developed by Atapoor, Bagh-
+ery, Cozzo, and Pedersen [2], alongside the CSI-FiSh-based threshold signature
+scheme introduced by Campos and Muth [12].
+[page 6]
+VSS from Distributed ZK Proofs and Applications 7
+Currently, their DKG protocol [2] stands as the most efficient scheme in terms
+of isogeny computations within the CSIDH (Commutative Supersingular Isogeny
+Diffie-Hellman) setting [13]. We show that by integrating the new NI-VSS scheme
+into the VSS step of their DKG protocol, we can address two bottlenecks present
+in their scheme. Specifically, we reduce the requirement from needing at least
+2/3 honest shareholders to a more practical threshold of just 1/2. Additionally,
+we eliminate the need for pairwise interactive verification, which was a primary
+reason to the high communication overhead in the VSS step of their DKG pro-
+tocol. While these enhancements do come at the cost of sacrificing IT security
+in the VSS step in favor of quantum computational security, it’s worth noting
+that the DKG protocols proposed in [2] rely on quantum computational secu-
+rity from the outset. These improvements can make the revisited DKG protocol
+highly appealing for use in CSIDH-based threshold settings. The resulting DKG
+protocol retains the same efficiency in terms of isogeny computations.
+The threshold signature scheme proposed by Campos and Muth [12] is based
+on the basic version of the CSI-FiSh signature [8], which features shorter public
+keys but longer signature sizes, as well as slower signing and verification algo-
+rithms. To enhance the efficiency of their threshold signature, we introduce two
+key modifications. First, we adapt their scheme to work with the CSI-SharK sig-
+nature [1], which has been demonstrated to outperform CSI-FiSh in the thresh-
+old setting. This modification enables us to leverage our revisited DKG protocol,
+resulting in more efficient key generation for the resulting robust threshold signa-
+ture scheme. Furthermore, we apply a similar strategy used in the construction
+of the revisited DKG protocol to improve the efficiency of ephemeral key gener-
+ation in the resulting threshold signature. This further enhances the efficiency of
+the distributed signing protocol, leading to the development of a new and more
+efficient isogeny-based threshold robust signature scheme.
+Outline. In Sec. 2, we provide an overview of some preliminary concepts. In
+Sec. 3, we first present our NI-VSS scheme, and then evaluate its performance
+through a prototype implementation. Leveraging the proposed NI-VSS scheme,
+in Sec. 4, we revisit the well-known Pedersen DKG protocol [28] and the GJKR
+threshold signature scheme [21], introducing new variants that offer improved
+efficiency. Similarly, in Sec. 5, we revisit two isogeny-based DKG protocols [2]
+and a threshold signature scheme [12], and present two new versions that offer
+improved efficiency. Finally, in Sec. 6, we conclude the paper.
+2 Preliminaries
+Notation. We let λ denote a security parameter. A function is called negligible
+in X, written negl(X), if for any constant c, there exists some X , such that
+0
+−c
+f (X) < X for X > X . A function that is negligible in the security param-
+0
+eter λ is simply called negligible. We use the assignment operator ← to denote
+uniform sampling from a set Ξ, e.g. x ← Ξ. We write Z := Z/N Z and Z [X]
+N N t
+for polynomials of degree t in the variable X and with coefficients in Z . For
+N
+[page 7]
+8 S. Atapoor, K. Baghery, D. Cozzo, and R. Pedersen
+n ∈ N, we write [n] = {1, . . . , n}. Finally all logarithms are in base 2.
+We also introduce the notion of exceptional sets, which occur naturally when
+working over rings Z .
+N
+Definition 1 (Exceptional set [3, 9, 15]). An exceptional set (modulo N )
+is a set Ξ = {c , . . . , c } ⊆ Z , where the pairwise difference of all distinct
+k 1 k N
+elements is invertible modulo N . If further the pairwise sum of all elements is
+invertible modulo N , Ξ is called a superexceptional set (modulo N ).
+k
+2.1 Zero-Knowledge Proofs on Secret Shared Data
+In typical NIZK (non-interactive zero-knowledge) arguments for NP languages,
+there is a single prover P and a single verifier V , where P knows both a statement
+x and witness for the statement w, while V only knows the statement x. In
+CRYPTO 2019, Boneh et al. [10], presented formal definitions for distributed
+n
+ZK proofs which a prover interacts with several verifiers {Vi} over a network
+i=1
+that includes secure point-to-point channels. In such a model, each verifier Vj
+(j) lj
+holds a piece (share) x ∈ F of an input (statement) x, and the prover’s task
+l
+is to convince the verifiers that the main input x is in some language L ⊆ F .
+Similar to the typical cases, such proof systems must be complete, meaning
+that if x ∈ L, an honest prover will be able to convince honest verifiers. Similarly,
+they should satisfy soundness, meaning that if x ̸∈ L, then all verifiers will
+reject the verification except for a negligible probability. However, in certain
+settings, including ours, a limited number of verifiers may be malicious and
+collude with the adversarial prover. In such cases, the malicious verifiers might
+accept a fake proof. Finally, the proof system must satisfy a variant of ZK, so
+called threshold ZK, as introduced (as strong ZK) by Boneh et al. [10]. TZK
+implies that any subset of the verifiers up to a certain bound should learn no
+additional information about statement x, beyond their own shares and the fact
+that x ∈ L. Note that in standard ZK, the verifier learns the statement x and
+the fact that x ∈ L, but in threshold ZK, a single verifier only learns his share
+of x and the fact that x ∈ L. In other words, a set of verifiers only learn that
+they are jointly holding pieces (shares) of x ∈ L.
+Definition 2 (Distributed Inputs, Languages, and Relations [10]). Let
+n be a number of parties, F be a finite field, and l, l , l , · · · , l ∈ N be length
+1 2 n
+parameters, where l = l + l + · · · + l . An n-distributed input over F (or just
+1 2 n
+(1) (2) (n) l (i) l
+i
+distributed input) is a vector x = x ∥ x ∥ · · · ∥ x ∈ F where x ∈ F ,
+and it refers to a piece (or share) of x. An n-distributed language L is a set of
+n-distributed inputs. A distributed NP relation with witness length h is a binary
+h
+relation R(x, w) where x is an n-distributed input and w ∈ F . We assume that
+all x in L and (x, w) ∈ R share the same length parameters. Finally, we let
+L = {x : ∃w(x, w) ∈ R}.
+R
+Next, we recall the formal definition provided by Boneh et al. [10] for ZK
+proofs over shared data which originally are defined over a field. In some cases,
+[page 8]
+VSS from Distributed ZK Proofs and Applications 9
+we employ an extended version of their definitions that naturally encompasses
+rings. In this model, parties can have synchronous communication over secure
+point-to-point channels.
+Definition 3 (n-Verifier Interactive Proofs [10]). An n-Verifier Interactive
+Proof protocol over F is an interactive protocol Π = (P, V1, V2, · · · , Vn) involving
+n
+a prover P and n verifiers {Vi} . The protocol proceeds as follows.
+i=1
+- In the beginning of the protocol the prover P holds an n-distributed input
+(1) (2) (n) l h
+x = x ∥ x ∥ · · · ∥ x ∈ F , a witness w ∈ F , and each verifier V holds
+j
+(j)
+an input piece (or share) x .
+- The protocol allows the parties to communicate in synchronous rounds over
+secure point-to-point channels. While honest parties send messages according
+to Π, malicious parties (i.e., adversary) can send arbitrary messages.
+- At the end, each verifier outputs either 1 (accept) or 0 (reject) based on its
+(j) (j)
+view, where the view of V consists of its input piece x , random input r ,
+j
+and messages it received during the protocol execution.
+In the rest, Π(x, w) denotes running Π on shared input x and witness w, and
+says that Π(x, w) accepts (respectively, rejects) if at the end all verifiers output
+1 (resp., 0). V iew (x, w) denotes the (joint distribution of) views of verifiers
+Π,T
+{V } in the execution of Π on the distributed input x and witness w.
+j j∈T
+Let R(x, w) be a k-distributed relation over finite field F. We say that an n-
+verifier interactive proof protocol Π = (P, V , · · · , V ) is a distributed threshold
+1 n
+ZK proof protocol for R with t-security against malicious prover and malicious
+verifiers, and with soundness error ϵ, if Π satisfies the following properties [10]:
+(1) (2)
+Definition 4 (Completeness). For every n-distributed input x = x ∥ x ∥
+(n) l h
+· · · ∥ x ∈ F , and witness w ∈ F , such that (x, w) ∈ R, the execution of
+(1) (2) (n)
+Π(x ∥ x ∥ · · · ∥ x , w) accepts with probability 1.
+Definition 5 (Soundness Against Prover and t Verifiers.). For every
+T ⊆ [n] of size |T | ≤ t, an A controlling the prover P and verifiers {Vj }j∈T ,
+(1) (2) (n) l h
+n-distributed input x = x ∥ x ∥ · · · ∥ x ∈ F , and witness w ∈ F the fol-
+′ ′
+lowing holds. If there is no n-distributed input x ∈ LR such that x = xH , where
+H
+⋆
+H = [n]/T , the execution of Π (x, w) rejects except with at most ϵ probability,
+⋆
+where here Π denotes the interaction of A with the honest verifiers.
+Definition 6 (Threshold ZK). For every T ⊆ [n] of size |T | ≤ t and an A
+controlling {V } , there exists a simulator S such that for every n-distributed
+j j∈T
+(1) (2) (n) l h
+input x = x ∥ x ∥ · · · ∥ x ∈ F , and witness w ∈ F such that (x, w) ∈ R,
+(j) ⋆
+we have S((x ) ) ≡ V iew ⋆ (x, w). Here, Π denotes the interaction of
+j∈T Π ,T
+adversary A with the honest prover P and the honest verifiers {V } .
+j j∈T
+Remark 1 (Threshold Honest-Verifier ZK). In the context of Threshold ZK, one
+may consider a relaxed definition, Threshold Honest-Verifier ZK, that retains
+the same properties as the original definition, with the added requirement that
+the subset of verifiers, {V } , is stipulated to follow the protocol honestly.
+j j∈T
+[page 9]
+10 S. Atapoor, K. Baghery, D. Cozzo, and R. Pedersen
+2.2 Verifiable Secret Sharing
+Secret sharing is a technique for securely distributing a secret among a group of
+parties, where no single party can learn the secret individually. However, when a
+sufficient number of parties come together and combine their ‘shares’, the original
+secret can be reconstructed. Throughout the paper, our studied protocols use
+Shamir Secret Sharing [32] for securely sharing a secret, which we review below.
+Shamir Secret Sharing. A (t + 1, n)-Shamir secret sharing scheme [32] allows
+n parties to individually hold a share x of a common secret x , such that any
+i 0
+subset of t parties or less are not able to learn any information about the secret
+x , while any subset of at least t + 1 parties are able to efficiently reconstruct the
+0
+common secret x . In more detail, this is achieved via polynomial interpolation
+0
+over the ring Z . A common polynomial f (x) ∈ Z [x] is chosen, such that
+N N t
+the secret x is set to be its constant term, namely x = f (0). Each party
+0 0
+P for i ∈ {1, · · · , n} is assigned the secret share x = f (i). Then any subset
+i i
+Q ⊆ {1, . . . , n} of at least t parties can reconstruct the secret x via Lagrange
+0
+P
+Q
+interpolation by computing x = f (0) = x · L , where
+0 i
+i∈Q 0,i
+Q
+Q j
+L := (mod N ).
+0,i j∈Q\{i} j−i
+are the Lagrange basis polynomials evaluated at 0. Any subset of less than t
+parties are not able to find x = f (0), as this is information theoretically hidden
+0
+from the other shares. In the case where Z is a ring, the difference of any
+N
+elements in {1, . . . , n} must be invertible modulo N , thus {1, . . . , n} must be
+an exceptional set. This is only the case if n is smaller than the smallest prime
+divisor q of N . In the case where more than q parties want to participate in the
+protocol, we would have to work in a subgroup Z ′ ⊂ Z such that the smallest
+N N
+′
+divisor of N is larger than q.
+Verifiable Secret Sharing (VSS). A standard secret sharing scheme is de-
+signed to be resilient against passive attacks. In many applications, a secret
+sharing scheme needs to be secure against the malicious dealer or parties with
+active attacks. This is achieved through VSS schemes, which were first intro-
+duced in 1985 [14]. Shamir secret sharing scheme by default does not qualify as
+a VSS scheme, as it does not provide protection against malicious participants
+(i.e., the dealer and shareholders).
+2.3 Threshold Signatures
+A threshold signature scheme enables a group of authorized parties to collectively
+sign a message m, generating a signature σ that can be verified using a single
+public key pk. Specifically, a threshold signature scheme, in terms of an (t+1, n)-
+threshold access structure, is defined as follows:
+Definition 7. A threshold digital signature scheme consists of three probabilis-
+tic algorithms: KeyGen, Sign, and Verify.
+[page 10]
+VSS from Distributed ZK Proofs and Applications 11
+  
+λ
+- KeyGen 1 : Given the security parameter as input and returns the public
+key pk along with a set of secret keys sk - one secret key per party. (For
+i
+simplicity, we limit ourselves to the case where each party has a single share
+of the secret, focusing on Shamir and full-threshold secret sharing.)
+- Sign ({sk } , m): Given as input a qualified set of private keys and a mes-
+i∈Q
+i
+sage and returns a signature on the message.
+- Verify (pk, (σ, m)): Given pk and a signature σ on a message m, and outputs
+a bit that is equal to one if and only if the signature on m is valid.
+In essence, security for a threshold signature scheme means that an unquali-
+fied group of parties cannot forge a signature on a new message. In addition, for
+distributed signatures, we require that a valid output signature is indistinguish-
+able from the signature produced by the signing algorithm of the underlying
+non-thresholdized scheme with the same public key.
+3 VSS from ZK Proofs Over Shared Data
+In this section, we propose a novel Non-Interactive Verifiable Secret Sharing (NI-
+VSS) scheme that utilizes ZK proofs over secret shared data [7, 10] to prove the
+validity and consistency of the individual shares. The proposed scheme does not
+rely on a concrete cryptographic hard problem, rather than a random oracle and
+a collapsing (quantum) computationally hiding commitment scheme.
+To build the NI-VSS scheme, we first construct a non-interactive proof scheme
+which allows a single prover to convince a set of verifiers that they have each
+4
+received a distinct evaluation of a polynomial f (X) ∈ Z [X] . It is worth noting
+N t
+that to achieve soundness, the number of honest verifiers is supposed to exceed
+t. On the other hand, to achieve threshold zero-knowledge, we assume that an
+adversarial prover can corrupt at most t verifiers. Thus, we assume the number
+of verifiers to be greater than or equal to 2t + 1. We then demonstrate that our
+proposed scheme satisfies completeness (Def. 4), soundness against the prover
+and t malicious verifiers (Def. 5), and threshold ZK (Def. 6). We subsequently use
+the resulting Non-Interactive Threshold ZK (NI-TZK) proof scheme and build
+an efficient NI-VSS scheme based on Shamir secret sharing.
+3.1 A NI-TZK Proof Protocol for Shamir Secret Sharing
+As the key building block for our novel NI-VSS scheme, in this section, we
+present an efficient NI-TZK proof scheme that can be used to build a NI-VSS
+based on Shamir secret sharing. The new NI-TZK proof scheme is built for
+a collection of relations R , . . . , R with the same witness space, where each
+1 n
+statement can be verified independently by individual verifiers. Given the shared
+input x = x ∥ x ∥ ... ∥ x , the prover proves the existence of a witness w that
+1 2 n
+satisfies (x , w) ∈ R for every i ∈ 1, . . . , n. The proof includes proof pieces
+i i
+4
+In general ZN will constitute a ring. In later applications, we sometimes choose N
+to be a prime, so that Z becomes a field.
+N
+[page 11]
+12 S. Atapoor, K. Baghery, D. Cozzo, and R. Pedersen
+Prover: Given, a witness polynomial f (X) ∈ Z [X] , an input x = (x , · · · , x ),
+N t 1 n
+proceed as follows and output a proof π of the relations in eq. (3).
+1. Sample b(X) ← ZN [X]t uniformly at random;
+′ λ
+2. For i = 1, . . . , n: Sample y , y ← {0, 1} uniformly at random;
+i i
+′ ′
+Set Ci ← C(b(i), yi) and Ci ← C(xi, yi);
+′ ′ ′ ′
+3. Set d ← H(C, C ), where C = (C , . . . , C ), C = (C , . . . , C );
+1 n 1 n
+4. Set r(X) ← b(X) − d · f (X) mod N ;
+′ n ′
+5. Set π := (C, C , r(X), {π } ), where π = (y , y );
+i i=1 i i i
+′ ′ n
+6. Publish (C, C , r(X)); Send individual proof {π = (y , y )} to verifier V .
+i i i i=1 i
+Verification: For i = 1, · · · , n, each verifier (shareholder) i has a statement xi ∈
+′ ′
+Z , and a proof ((C, C , r(X)), (y , y )). Given the set of statements and proofs
+N i i
+for i ∈ 1, . . . , n the verifiers (i.e., shareholders) proceed as follows:
+1. Verifier i acts as below and outputs true or false.
+′ ′
+(a) If C ̸= C(xi, y ) return false;
+i i
+′
+(b) Set d ← H(C, C );
+(c) If Ci == C(r(i) + d · xi, yi) return true; otherwise false;
+2. Return true if all the verifiers return true; otherwise returns false.
+Fig. 1. A NI-TZK Proof Scheme for Shamir Secret Sharing.
+{π } , where π allows the verifier V to check the validity of x in relation
+i i∈1,...,n i i i
+to R . The prover has a secret polynomial f (X) ∈ Z [X] , and wants to prove
+i N t
+the following n-distributed relations,
+Ri = {(xi, f (X))|f (i) = xi}, (3)
+where i = 1, . . . , n. For the sake of convenience, we will refer to the relation
+mentioned above as the Shamir relation throughout the rest of the paper.
+Fig. 1 describes the proof generation and verification of the new NI-TZK
+∗
+proof scheme for the Shamir relation given in equation (3), where H : {0, 1} →
+5 ∗
+Ξ is a random oracle with Ξ an exceptional set of size k, and C : {0, 1} ×
+k k
+λ 2λ
+{0, 1} → {0, 1} is a commitment scheme that is collapsing [37, Def. 12] and
+quantum computationally hiding. Next, we show the proposed NI-TZK proof
+scheme (given in Fig. 1) satisfies the key security requirements of a ZK proof
+protocol over shared data, as defined in Sec. 2.1.
+Remark 2. The challenge space of the protocol in Fig. 1 is |Ξk| = k. When ZN
+is a cryptographically sized field, we can easily choose Ξk = ZN to achieve a
+−λ
+negligible soundness error, i.e. below 2 . In the case where Z is a ring, we
+N
+λ
+might have the case that the largest exceptional set has size k < 2 . In that
+case the protocol from Fig. 1 would have to be repeated in the standard fashion:
+defining S = ⌈λ/ log k⌉, we would have to sample S different b (X) and construct
+j
+S responses r (X) = b (X) − d f (X), sampling the d using the hash function
+j j j j
+∗ S
+H : {0, 1} → (Ξ ) .
+k
+5
+Such a hash function can easily be implemented by hashing into a set {1, . . . , k} and
+then using the output value i ∈ {1, . . . , k} as an index in Ξ , i.e. c ∈ Ξ .
+k i k
+[page 12]
+VSS from Distributed ZK Proofs and Applications 13
+Theorem 1 (NI-TZK Proof Scheme for Shamir Secret Shares). Let L
+be an n-distributed language for the list of relations given in equation (3), t ≥ 0
+be a security threshold such that n ≥ 2t + 1, and h = n − t. Assuming that the
+commitment scheme C is collapsing and quantum computationally hiding, for
+any potential set I ⊆ [n] of size |I| ≥ h, the protocol given in Fig. 1 is a non-
+interactive distributed proof scheme for L that satisfies completeness, threshold
+ZK, and soundness against the prover and t malicious verifiers in the QROM.
+Completeness. If the protocol is followed honestly and if the input was a valid
+statement-witness pair (x, w) ∈ R, where each verifier V , 1 ≤ i ≤ n, has an
+i
+input piece (share) x , then the verification will always accept the proof. Note
+i
+that, the prover commits to the evaluations of f (i) and b(i) for i = 1, · · · , n, and
+given x and r(X) = b(X) − d · f (X), the verifier V computes r(i) + dx = b(i) −
+i i i
+df (i) + dxi = b(i), if xi = f (i). So if the witness is valid, then the commitments
+′
+Ci and C match and the verification (i.e., all the shareholders) will return true
+i
+and accept the proof.
+Soundness Against the Prover and t Malicious Verifiers. The NI-TZK scheme
+presented in Fig. 1 is made non-interactive using a variant of Fiat-Shamir trans-
+form which is proposed by Boneh et al. [10] for proofs on distributed data, and
+its security is also proven formally in [7] for a particular protocol. The commonly
+used transform of Fiat-Shamir [20], which is analysed in the (Quantum) Random
+Oracle model [18,38], is applied on a public coin interactive proof systems. Such
+that, instead of getting the challenge from the verifier, in the non-interactive
+protocol the prover applies a random oracle H to the concatenation of the input
+(i.e., the statement), and the communication transcript up to that point. In the
+case of sigma protocols the communication transcript is the commitment made
+in the first round. But in this variant of the Fiat-Shamir transform, the challenge
+is public, but the input (i.e., the statement) is shared among the verifiers and
+cannot be revealed to any single verifier. To deal with this concern, the idea is
+to generate the random challenge using the joint view of the verifiers in previous
+rounds [10]. Namely, the prover obtains the random challenge value as the hash
+of concatenation of n public commitments to the individual shares (i.e., shares
+of statement), and n public commitments produced in the initial round of the
+sigma protocol. Note that in this variant, each individual secret share is linked
+to a public commitment which satisfies (perfect) binding and (computational)
+hiding and can be verified by the corresponding shareholder.
+The following Lemma is proven in [7], which proves the soundness of a NI-
+TZK argument that is built using the above variant of Fiat-Shamir transform.
+Lemma 1. Suppose Σ = (P , V , P , V ) is a sigma protocol for the relation R
+1 1 2 2
+with super-polynomially sized challenge space Ch, special soundness, and quan-
+′ ′ ′ ′ ′
+tum computationally unique responses. Let Σ = (P , V , P , V ) be the following
+1 1 2 2
+sigma protocol:
+′ λ
+P (x, w) : y ← {0, 1} , C ← C(x, y),
+1 x
+[page 13]
+14 S. Atapoor, K. Baghery, D. Cozzo, and R. Pedersen
+′
+com ← P (x, w), com = (C , com)
+1 x
+′ ′
+V (com ) : ch ← Ch
+1
+′ ′
+P (ch) : rsp ← P (ch), rsp ← (x, y, rsp)
+2
+2
+′ ′ ′
+V (x, com , ch, rsp ) : accept if C = C(x, y) and V (x, com, ch, rsp) = 1
+2 x 2
+′
+Then the non-interactive version of Σ , transformed by the mentioned variant of
+Fiat-Shamir transform is a non-interactive quantum proof of knowledge for the
+same relation R, assuming that C is a collapsing commitment.
+In the rest, we prove the protocol (given in Fig. 1) satisfies soundness against
+an adversarial prover and t malicious verifiers. Note that we structure our proof
+along the lines of [7, Theorem 2], but do this for a different relation, which has
+very different implications.
+Lemma 2. The proof system given in Fig. 1 constitutes a NI-TZK argument in
+the QROM for the list of relations of equation (3) if the deployed commitment
+scheme is collapsing.
+Proof. The results from Boneh et al. [10] show that in a NI-TZK proof scheme
+over secret shared data, the best combination of soundness and ZK that we can
+achieve is threshold zero-knowledge combined with soundness against prover
+and t malicious verifiers. To achieve this, we require to have at least t + 1 honest
+parties among n ≥ 2t+1 verifiers, i.e. be in the honest majority setting. Achieving
+these combinations means that in the target NI-TZK proof scheme, the prover
+can collude with t malicious verifiers to break the soundness, and at most t
+verifiers are allowed to collude to break the ZK and learn about the witness.
+As a result, we need to prove that for any set I ⊂ {1, · · · , n} of honest
+RO
+parties where |I| > t and any poly-time quantum adversary A , the following
+6
+advantage is negligible:
+ 
+RO
+∀i ∈ I : V (i, x , π, πe ) = 1
+sound i i RO λ
+Adv (λ) = Pr {(x , π )} ← A (1 ) .
+A,I i i i∈I
+∄w∀i : (xi, w) ∈ Ri
+For compactness, we use the index I to denote the set of elements with index
+i ∈ I, e.g. x = {x } . We further define the function F , which on the input
+I i i∈I
+of the data available to the set I, outputs the commitments as follows.
+|I| λ|I| 2λ
+F : Ξ × Z × {0, 1} × Z [X] → {0, 1}
+k N ≤t
+N
+(d, x , y , r(X)) 7→ {C(r(i) + dx , y )} ,
+I I i i i∈I
+′ ′ ′ ′ ′
+Let us define the following protocol Σ = (P , V , P , V ).
+1 1 2 2
+′ ′ λ ′ ′
+P (x , w) : ∀i ∈ I : y , y ← {0, 1} , C ← Ξ(x , y )
+1 I i i i i i
+b(X) ← ZN [X]≤t, CI = F (0, xI , yI , b(X))
+′ ′
+V (C , C ) : d ← Ξ
+1 I I k
+6
+For |I| ≤ t, there always exists a witness that satisfies the relation.
+[page 14]
+VSS from Distributed ZK Proofs and Applications 15
+′ ′ ′
+P (c) : r(X) = b(X) − dw, rsp = (y , y , r(X))
+I
+2 I
+′ ′
+V (rsp) : accept if C = C(x , y ) and C = F (d, x , y , r(X)).
+2 I I I I I I
+′ ′ ′
+It is clear that, if F (RO(C, C ), x , y , r(X)) = C and C = C(x , y ), then
+I I I I
+I I
+sound
+RO 7
+V (I, xI , π, πe I ) = 1. This implies that Adv (λ) is indeed negligible if the
+A,I
+′
+previously discussed variant of the Fiat-Shamir transform of Σ is a (quantum)
+computationally sound proof of RI as per [18, Definition 9]. This, in turn, is
+implied by proving that the transformed protocol is a quantum proof of knowl-
+edge as per [18, Definition 14]. We prove this last step by using Lemma 1, which
+implies the soundness of our protocol from Figure 1, when the following pro-
+tocol has super-polynomially sized challenge space Ξk, special soundness, and
+quantum computationally unique responses.
+λ
+P (x , w) : ∀i ∈ I : y ← {0, 1} ,
+1 I i
+b(X) ← Z [X] , C = F (0, x , y , b(X))
+N ≤t I I I
+V (C ) : d ← Ξ
+1 I k
+′
+P (c) : r(X) = b(X) − dw, rsp ← (y , r(X))
+2 I
+V2(rsp) : accept if CI = F (d, xI , yI , r(X))
+We end this proof by discussing that these three properties are satisfied.
+- Challenge space: In the case where Z is a field, the exceptional set Ξ
+N k
+is simply the field itself, which by definition has size superpolynomial in λ.
+Otherwise, the maximal size of Ξ is limited by the smallest divisor of N .
+k
+In that case, as mentioned in Remark 2 we can amplify the challenge space
+λ
+size to above 2 by repeating the protocol ⌈λ/ log k⌉ times.
+′ ′ ′
+- Special Soundness: Let (x , C , d, r(X)) and (x , C , d , r (X)) with d ̸= d
+I I I I
+be two accepting transcripts. Now, if for some i ∈ I, we have r(i) + dx ̸=
+i
+′ ′
+r (i) + d x , then we have found a collision in C. Otherwise, we can compute
+i
+′
+r(X)−r (X) ′
+a witness for x via . Note that d − d is invertible because they
+I ′
+d −d
+are distinct elements from an exceptional set Ξ .
+k
+- Unique responses: Using the results from [7, Section A.2], this property
+is guaranteed in case C is collapsing and that r(X) are unique. The latter
+follows from the fact that the function (r, d, x) 7→ r + dx is injective if d is
+an element from an exceptional set. ⊔⊓
+Threshold zero-knowledge. We begin this section by stating the following Lemma.
+Lemma 3. The protocol in Fig. 1 satisfies the TZK property in the QROM for
+the list of relations of (3) if the used commitment scheme is quantum computa-
+tionally hiding and collapsing, and if the underlying sigma protocol has honest-
+verifier zero-knowledge, completeness, and unpredictable commitments.
+We skip the proof of Lemma, as it immediately follows from the discussion in [7,
+Section A.3]. There, the authors show that it suffices to show zero-knowledge for
+7 ′ ′
+Read component-wise, e.g. ∀i ∈ I : C = C(x , y ).
+i i i
+[page 15]
+16 S. Atapoor, K. Baghery, D. Cozzo, and R. Pedersen
+8
+any I ⊂ {0, . . . , n}. The case i = 0 is not relevant in this work and for the cases
+i = 1, . . . , n, we can readily apply the results of their Lemmas 4 and 5 to our
+protocol. By definition, our commitment is quantum computationally hiding and
+collapsing. We can therefore finish the proof by showing that the sigma protocol
+underlying Fig. 1 is complete, HVZK, and has unpredictable commitments.
+- Completeness: It follows from the completeness of our protocol.
+′ λ
+- HVZK: We can define a simulator that samples y , y ← {0, 1} , r(X) ←
+I I
+Z [X] and d ← Ξ uniformly at random, then sets C = F (d, x , y , r(X))
+N t k I I i
+′ ′
+and C = C(x , y ). Since these sampled elements are also uniformly random
+I I I
+in the real execution of the protocol, the transcripts are indistinguishable.
+- Unpredictable commitments: By [38, Definition 4], unpredictable com-
+mitments imply that for every (x , w) ∈ R , finding two different commit-
+I I
+(1) ′(1) (2) ′(2)
+ments (C , C ) and (C , C ) that satisfy the probability
+I I I I
+" #
+(1) ′(1)
+(C , C ) ← P (x , w)
+(1) ′(1) (2) ′(2) 1 I
+I I
+Pr (C , C ) = (C , C )
+I I I I (2) ′(2)
+(C , C ) ← P (x , w)
+1 I
+I I
+is negligible in the security parameter λ. There are two options to get such
+a collision, either the inputs to C are equal, or we find a collision in C.
+The former happens with negligible probability, since the inputs to C are
+λ
+uniformly distributed in Z × {0, 1} and the latter is prevented by the fact
+N
+that C is collapsing. ⊔⊓
+This completes the proof of Theorem 1.
+3.2 A NI-VSS Scheme from NI-TZK Proofs
+Next, we use the NI-TZK proof scheme proposed in the last subsection and con-
+struct a NI-VSS scheme based on Shamir secret sharing. Our scheme operates on
+the assumption that each shareholder has a secure communication channel with
+the dealer, which can be achieved through a public key infrastructure. Therefore,
+the shares will only be hidden computationally. The proposed scheme works in
+the majority honest setting, and the validity of secret shares cannot be publicly
+verified (as in [4, 31]), and it requires (non-interactive) collaboration among the
+shareholders to verify them. We demonstrate later that this is sufficient in many
+Shamir-based threshold protocols (e.g. DKGs, threshold signatures, etc.) that
+also work in the majority-honest setting.
+Our Definitions. Before going through the proposed construction to build a
+NI-VSS scheme, we review our formal definitions of VSS schemes which are a
+minimally modified version of the ones from previous works [28, 31].
+Definition 8. An (n, t, x0) non-interactive VSS consists of four PPT Algo-
+rithms of (Initialization, Share, Verification, Reconstruction) as follows:
+8
+Actually, the authors implicitly prove TZK, but do not call it as such.
+[page 16]
+VSS from Distributed ZK Proofs and Applications 17
+1. Initialization: In this phase, the system parameters are generated and shared
+with the parties.
+2. Share(n, t, x ) → (x , · · · , x , π): Given the number of parties n, threshold
+0 1 n
+t, and the secret x , the algorithm secret shares x and outputs the shares
+0 0
+{x , · · · , x } and a proof π to prove that it has done the sharing correctly.
+1 n
+3. Verification(n, t, x , · · · , x , π) → true/false: Given the number of parties
+1 n
+n, threshold t, and the shares x , · · · , x (or encryption of them), and the
+1 n
+proof π, generated by Share, the algorithm outputs either true or false.
+4. Reconstruction(n, t, x , · · · , x ) → x /{true/false}: Given any t + 1 of the
+1 t+1 0
+shares, e.g., {x , · · · , x }, it reconstructs and returns x . Alternatively,
+1 t+1 0
+given a candidate value for x (or in general a function of it) and t (or
+0
+in general t + 1) of the shares, the algorithm confirms the validity of the
+candidate secret x (or the function of it), and returns either {true/false}.
+0
+A verifiable secret sharing scheme further has two requirements as follows [31].
+- Verifiability constraint: A shareholder must be able to determine whether
+a share of the secret is valid or not. If it is valid, then Reconstruction should
+produce a unique secret x when run on any t + 1 distinct valid shares.
+0
+Alternatively any t (or in general t + 1) shareholders should be able to check
+the validity of a potential value of x (or in general a function of it).
+0
+- Unpredictability: The protocol must be unpredictable, meaning that there
+is no strategy for selecting t shares of the secret that would enable someone
+to predict the secret x with a significant advantage.
+0
+We highlight that our definition of VSS differs slightly from current ones [28,
+31]. Our definitions utilize a ZK proof scheme over secret shared data for proving
+the validity of the shares, ensures the existence of a polynomial-time verification
+algorithm that can validate the shares, and also introduces a novel approach for
+reconstruction of the main secret. The first two features already are implicitly
+built in any VSS scheme, however the third one is new in our framework. In our
+Reconstruction algorithm, in addition to enabling the reconstruction of the secret
+x using Largange interpolation by any t + 1 shareholders, we also consider a
+0
+scenario where the dealer disclose a candidate value for x (or in general a
+0
+function of it) and t (or in general t + 1) of the shareholders can validate the
+validity of the disclosed secret (or the correctness of a computation performed on
+x ). Later, we demonstrate that the new reconstruction approach is commonly
+0
+used in practice, and shareholders typically do not reconstruct the plain value
+of x . Instead, each shareholder acts as a dealer once and subsequently employs
+0
+their shared secret to perform certain computations. They then provide a ZK
+proof to prove the correctness of their actions. In some cases, these proofs may
+only be verifiable by the shareholders themselves.
+Our Construction. In a VSS scheme, a dealer aims to distribute shares of a secret
+x among n parties P , . . . , P . Such that depending on the underlying access
+0 1 n
+structure, a subset of shareholders are qualified to recover the secret x . In our
+0
+case, which is based on Shamir secret sharing, the secret can be recovered by any
+[page 17]
+18 S. Atapoor, K. Baghery, D. Cozzo, and R. Pedersen
+subset of more than t shareholders, where t < n. On the other hand, any subset of
+size ≤ t will not gain any information about x , unless the security of underlying
+0
+NI-TZK proof scheme is broken. The complexity of our VSS scheme is linear
+in the security parameter and also linear in the number of shareholders which
+is essentially optimal, but notably our scheme only uses lightweight operations
+(such as hashing and polynomial evaluations). It achieves computational security,
+which is proven in the (Q)ROM, using a secure commitment scheme. We present
+our protocol in Fig. 2.
+It is important to note that in the Reconstruction with the new approach,
+unlike the Lagrange interpolation based approaches, the parties do not perform
+any decryption or proof generation to show the correctness of their actions.
+Instead, the dealer calculates and publishes the reconstructed secret value f (0) =
+x (or a function thereof) along with a NI-TZK proof for the distributed relation
+0
+R = {(x , f (X))|f (i) = x }, for i = 0, 1, . . . , n. Then, any t (or in general t + 1
+i i i
+if a function of x is reconstructed) shareholders use their secret shares to verify
+0
+the validity of the disclosed secret value x (or a function of it). If the verification
+0
+process returns true, this confirms that the disclosed value x (or a function of
+0
+it) represents the main secret f (0) (or a function thereof). Note that as in other
+schemes, if we have t + 1 shares, we only can achieve a reconstruction with abort,
+while with n shares we can have a robust reconstruction phase.
+It’s important to highlight that, similar to the first reconstruction approach,
+where any subset of qualified sets can recover the secret f (0) and fewer than a
+threshold number of them gain no knowledge about f (0), the new reconstruc-
+tion approach also allows only a qualified subset of the shareholders to confirm
+the soundness of the underlying NI-TZK proof scheme and the validity of the
+disclosed value x . Conversely, relaying on the TZK property of the underlying
+0
+NI-TZK proof scheme, any group of parties that is smaller than the threshold
+value will be unable to confirm the authenticity of the revealed value x (or any
+0
+function derived from it) and gain information about the original secret f (0) (or
+any computation involving the original secret f (0)).
+In practical distributed protocols, the dealer typically does not reveal the
+main secret f (0). Instead, they disclose the results of specific computations car-
+f (0)
+ried out with it, such as h = g in the context of distributed generation of
+0
+a DL tuple. In these cases, the dealer is required to publish a proof that the
+f (0)
+computation was conducted using f (0), e.g., h = g ∧ f (i) = x in the con-
+0 i
+text of distributed key generation for signature schemes such as Schnorr and
+BLS. At first glance, this may seem unconventional. However, as we will show
+later, it is actually sufficient and common practice in many threshold protocols,
+e.g., DKGs and threshold signatures. In the upcoming section, we will explore
+some applications and types of NI-TZK proof systems that one might need in
+the Reconstruction phase.
+Theorem 2 (VSS from NI-TZK Proof Schemes). If the proof scheme given
+in Fig. 1 is a secure NI-TZK protocol for the relations in equation (3), then,
+the non-interactive VSS scheme (given in Fig. 2) is secure. That is, (i) the
+Reconstruction protocol results in the secret distributed by the dealer for any
+[page 18]
+VSS from Distributed ZK Proofs and Applications 19
+Initialization: Parties P1, · · · , Pn generate system parameters and each one registers
+a PK to facilitate secure communications.
+Share: Given n and t, to share x0, the dealer proceeds as follows:
+1. Sample a uniformly random polynomial f (X) of degree t with coefficients
+in a ring R, subject to f (0) = x0.
+2. For i = 1, 2, · · · , n: set x := f (i).
+i
+3. Given f (X) and x = (x1, · · · , xn), run the prover of NI-TZK scheme in
+′ n
+Fig. 1, and obtain the proof π := (C, C , r(X), {π } ).
+i i=1
+4. Send the share and the individual proof (xi, πi) privately to party Pi and
+′
+broadcast the elements (C, C , r(X)) as the proof.
+n
+Verification: To verify the received shares, P1, · · · , Pn utilize their shares {xi}i=1
+and run the verifier of the NI-TZK proof scheme given of Fig. 1. If the veri-
+fication of Pi fails, then Pi broadcasts a complain against the dealer. If more
+than t shareholders complain against the dealer, then the Verification returns
+false. If P complains that his part of proof does not verify, the dealer broad-
+i
+′
+casts (xi, πi := (yi, y )) so that everyone can verify it using the verification
+i
+algorithm of the NI-TZK scheme. If it passed the verification, the protocol con-
+tinues as normal, otherwise the parties disqualify the dealer and Verification
+returns false. Since disqualifying the dealer or parties happens on the basis of
+only broadcasted information, at the end all the honest shareholders will agree
+on the same set of qualified parties Q ⊆ {1, 2, · · · , n} or will reject the final
+verification. At the end, if the verification returns true, all honest shareholders
+are sure that they have received a valid share of x = f (0), and any subset of
+0
+size larger than t of them can retrieve the secret x0.
+Reconstruction: This can be done through two approaches: either by using Lagrange
+interpolation as in previous works or by employing a novel approach outlined
+below. In the new approach, the dealer reconstructs (i.e., reveals) the secret x
+0
+and also proves its validity, and for that the process proceeds as follows:
+1. Given the witness f (X), the dealer computes (reconstructs) x = f (0).
+0
+2. Using f (X) and x = (x0, x1, · · · , xn), run the prover of the NI-TZK scheme
+in Fig. 1 for i = 0, 1, . . . , n, to prove that f (0) = x ∧ f (i) = x for i =
+0 i
+′ ′ n n
+1, . . . , n, and obtain (x0, y0, y0, {Ci, Ci}i=0, r(X), {πi}i=1). This allows the
+dealer to convince the shareholders that their shares come from a polynomial
+of degree t with free term x0 = f (0).
+′
+3. Send the individual proof π := (y , y ) privately to party P , and broadcast
+i i i i
+′ ′ n
+the elements (x0, y0, y0, {Ci, Ci}i=0, r(X)).
+′
+4. Each shareholder P has secret values (x , π := (y , y )), and a public proof
+i i i i i
+′ ′ n
+(x , y , y , {C , C } , r(X)). Given the set of statements and proofs, the
+0 0 0 i i i=0
+shareholders run the verification of the NI-TZK scheme in Fig. 1 and return
+either true or false. Note that in this case, each shareholder P additionally
+i
+′ ′
+checks if C = C(x0, y ) ∧ C0 == C(r(0) + d · x0, y0).
+0 0
+5. At the end, the algorithm return true if all the shareholders return true;
+otherwise return false. Returning true, confirms that the value x0 is the
+reconstruction of the main secret value f (0).
+Fig. 2. The proposed NI-VSS scheme.
+qualified set of shareholders, (ii) any non-qualified set of shareholders is unable
+to recover the secret (i.e., unpredictability).
+[page 19]
+20 S. Atapoor, K. Baghery, D. Cozzo, and R. Pedersen
+Proof. In Theorem 1, we showed that the protocol presented in Fig. 1 is a NI-
+TZK scheme for L, that is an n-distributed language for the list of relations given
+in equation (3), satisfies completeness, threshold ZK, and soundness against the
+prover and t malicious verifiers in the QROM.
+Completeness of the NI-TZK scheme implies that if the parties P1, · · · , Pn
+follow the protocol, then at the end of the Sharing phase, each of them obtain a
+distinct evaluation of a polynomial degree t, where t < n. Relaying on the fact
+that any degree t polynomial is uniquely determined by t+1 distinct evaluations,
+any t + 1 of n shareholders can use Lagrange interpolation and reconstruct f (X)
+and retrieve the value f (0), which is the secret value in the NI-VSS scheme.
+Similarly, any t (or in general any t + 1) shareholders can also verify the proof
+given by dealer in the Reconstruction phase, and ensure that the secret value x0
+revealed by the dealer, is equal to the secret shared value f (0).
+The NI-TZK scheme’s soundness against prover and t malicious verifiers im-
+′ ′
+plies that if there is no n-distributed input x ∈ L such that x = x , for
+R i i
+all honest parties P , then the protocol (honest verifiers) will reject the proof
+i
+except with negligible probability. Therefore, a malicious dealer would have to
+either break the soundness of the underlying NI-TZK proof scheme or it will be
+caught with an overwhelming probability. It is important to note that, during
+the verification process any conflicts between the dealer and shareholders are
+resolved using the method outlined in the Verification algorithm. In the scenario
+where the majority of shareholders are honest, this enables the parties to achieve
+robustness within the resulting NI-VSS scheme.
+For unpredictability, the threshold ZK property of the underlying NI-TZK
+scheme guarantees that any polynomial-time adversary A that controls up to t
+verifiers cannot learn anything about the secret polynomial f (x), including the
+value f (0). As a result, any non-qualified set of shareholders is unable to recover
+the secret x = f (0). In other words, if an adversary who controls a non-qualified
+0
+set of shareholders can learn about the secret value f (0), they can be used as an
+adversary against the threshold ZK property of the NI-TZK proof scheme. ⊔⊓
+3.3 Asymptotic Costs and Empirical Performance
+Next, we first summarize the efficiency metrics for our proposed NI-VSS scheme,
+and then assess its empirical performance through a prototype implementation.
+To gauge the efficiency of new scheme, we also conduct a comparative analysis
+with the widely used VSS scheme of Pedersen [28].
+Asymptotic Costs. As in Shamir secret sharing, to share a secret x among
+0
+n parties with threshold value t, the dealer first computes n evaluations of a
+degree-t polynomial f (X). Then, it runs the prover of NI-TZK scheme outlined
+in Fig. 1 and generates a proof for the correctness of the shearing phase. To this
+end, the dealer needs to compute n evaluations of a new degree-t polynomial
+b(X), compute 2n commitments, query one time to the RO, and perform t sub-
+tractions between the coefficients of f (X) and b(X). To verify their shares, the
+[page 20]
+VSS from Distributed ZK Proofs and Applications 21
+shareholders participate in the verification of the NI-TZK proof system (out-
+lined in Fig. 1) and disseminate the final output to the network. As part of this
+process, each shareholder must compute two commitments, one evaluation of a
+random oracle, one polynomial evaluation of degree t, and one addition over Z .
+N
+′
+In terms of communication, the dealer broadcasts (C, C , r(X)) to the network,
+which consists of 2n commitments and t polynomial coefficients. It also sends the
+individual proof (x , π ) privately to party P , which consists of 3 Z elements.
+i i i N
+In Pedersen VSS scheme, to share a secret, a dealer needs to evaluate a degree-
+t polynomial 2n times (i.e., n times with f (X) and n times with b(X)), compute
+n exponentiations and t ≈ n/2 multiplications in the underlying group G. Then,
+the dealer needs to broadcast t ≈ n/2 group elements as the commitments, and
+also privately send 2 field elements to each party P , as their shares. Then, to
+i
+verify the shares, each verifier needs to compute t ≈ n/2 exponentiations in the
+group G. Table 2, summarizes the asymptotic costs of our proposed protocol
+and compares it with Pedersen’s scheme [28]. As a crucial optimization in our
+scheme, we eliminate the need for additional randomness, represented as y and
+i
+′
+y within the hashes (i.e., the commitments). This optimization results in shorter
+i
+private communication from the dealer to the parties in the table.
+Table 2. Asymptotic costs in Pedersen [28] and our proposed NI-VSS schemes. DL:
+Discrete Logarithm, BC: Broadcast, n: Number of parties, E : Exponentiation in group
+G
+G, MG: Multiplication in group G, PE: degree-t Polynomial Evaluation, H: Hashing,
+|G|: G element size, |Z |: Z element size, |Z |: Z element size, |H|: Output size of
+q q N N
+H, DV: Designated Verifier, FS: Fiat-Shamir.
+VSS Scheme Assumption Sharing Dealer’s Communication Verification (DV)
+Pedersen DL-based 1n E Private: 2n |Z | t ≈ 0.5n E
+G q G
+[28] (IT & Classic) 2n PE BC: t ≈ 0.5n |G|
+This work Hash-based 2n H Private: 1n |Z | 1 PE + 3 H
+N
+Sec. 3.2 (PQ) 2n PE BC: 2n |H| + 0.5n |ZN | (1 H is for FS)
+Empirical Performance. To assess the practical performance of the new VSS
+scheme, we implemented a prototype of it alongside the Pedersen scheme us-
+ing SageMath. In the new VSS scheme, we employed a SHA256 hash function
+for instantiating the commitment scheme C and the random oracle H. For the
+Pedersen scheme implementation, we utilized Curve 25519, and optimized the
+implementation through Montgomery x-arithmetic. Additionally, we relied on
+SageMath’s built-in functions for handling polynomials and hash operations.
+To evaluate their performance, we conducted experiments where we varied
+the number of parties and the threshold value. Specifically, we report the run
+times of the Sharing and Verification phases, along with the communication size
+for different numbers of parties, i.e., n, and threshold values, i.e., t. To conduct
+these experiments, we ran our code on a laptop with Ubuntu 22.04 LTS, a 11th
+Gen Intel(R) Core(TM) i9-11950H at base frequency 2.60GHz, and 64GB of
+memory. All the operations in the sharing and verification phases are done in
+a single-thread mode. The performance results with different values of (n, t),
+ranging from (32, 15) to (16384, 8191) are summarized in Table 3.
+[page 21]
+22 S. Atapoor, K. Baghery, D. Cozzo, and R. Pedersen
+Table 3. Empirical performance of NI-VSS schemes Pedersen [28] and our proposed
+scheme for various numbers of parties and threshold values (n, t). n: Number of parties,
+t: Threshold value, BC: Broadcast, |Zq | = |ZN | = |G| = |H| = 256 bits.
+(n, t) Scheme Sharing Dealer’s Communication Verification
+Pedersen [28] 78.1 msec Private: 2.0 KB + BC: 0.5 KB 10.2 msec
+(32, 15)
+This Work 2.40 msec Private: 1.0 KB + BC: 2.5 KB 0.12 msec
+Pedersen [28] 310 msec Private: 8.0 KB + BC: 2.0 KB 97.6 msec
+(128, 63)
+This Work 13.7 msec Private: 4.0 KB + BC: 10.0 KB 0.36 msec
+Pedersen [28] 1.310 sec Private: 32.0 KB + BC: 8.0 KB 525 msec
+(512, 255)
+This Work 0.140 sec Private: 16.0 KB + BC: 40.0 KB 1.20 msec
+Pedersen [28] 6.53 sec Private: 128 KB + BC: 32 KB 2.35 sec
+(2048, 1023)
+This Work 2.00 sec Private: 64 KB + BC: 160 KB 4.90 msec
+Pedersen [28] 48.1 sec Private: 512 KB + BC: 128 KB 9.47 sec
+(8192, 4095)
+This Work 30.6 sec Private: 256 KB + BC: 640 KB 0.019 sec
+Pedersen [28] 153.6 sec Private: 1024 KB + BC: 256 KB 19.2 sec
+(16384, 8191)
+This Work 121.7 sec Private: 512 KB + BC: 1280 KB 0.039 sec
+The implementation results solidify the advantage of our NI-VSS scheme
+over the Pedersen scheme in both sharing and verification phases, in addition
+to post-quantum security. Specifically, our NI-VSS scheme demonstrates a re-
+markable speedup in the verification phase, achieving 271×, 437×, and 498×
+faster verification times than the Pedersen scheme for (n, t) equal to (128, 63),
+(512, 255), and (8194, 4095), respectively. Similarly, in the sharing phase, for the
+same settings, our scheme is approximately 22.6×, 9.3×, and 1.57× faster than
+the Pedersen scheme. In terms of communication costs, our scheme has a broad-
+cast cost for the dealer that is five times higher than the Pedersen scheme, but
+the private communication size is halved. These implementation results also af-
+firm the practicality and scalability of the new NI-VSS scheme for deployment
+in various threshold protocols. One notable factor contributing to our improve-
+ments in the sharing and verification phases is using lightweight cryptographic
+operations such as hashing and polynomial evaluation, in the underlying NI-TZK
+proof scheme.
+We highlight that our implementation remains relatively naive, operating in
+a single-threaded fashion without specific optimizations. A potential optimiza-
+tion strategy could involve adopting algorithms from [36], which offer improved
+computational complexity for evaluating a polynomial at multiple points, thus
+improving the efficiency of the sharing (and also verification in some cases).
+4 More Efficient Threshold Protocols in the DL Setting
+In this section, we leverage our new VSS scheme from Section 3 and revisit the
+well-known Pedersen DKG protocol [27] along with the threshold signature of
+Gennaro, Jarecki, Krawczyk, and Rabin [21], which uses Schnorr’s signature [30]
+for signing and Pedersen’s DKG protocol for generating the (ephemeral) keys.
+[page 22]
+VSS from Distributed ZK Proofs and Applications 23
+4.1 An Efficient DKG Protocol for DL
+Pedersen DKG protocol [27] allows a group of parties to generate a DL instance,
+sk
+e.g., pk = g , in a fully distributed manner, where g is the generator of the DL
+group, and (sk, pk) are a pair of secret and public keys, respectively.
+In the following, we present an efficient robust DKG protocol for distributed
+generation of a DL instance, which can outperform Pedersen’s protocol. To this
+end, we first construct an efficient NI-TZK proof scheme for the DL problem that
+acts as a building block in our proposed DKG protocol (and threshold signature).
+The NI-TZK proof scheme allows a prover to convince a set of verifiers (i.e.,
+f (0)
+shareholders) that h = g ∧ f (i) = x , for the shared input x = x ∥ x ∥
+i 1 2
+· · · ∥ x , a secret polynomial f (X) ∈ F [X] and a secret input x = f (0). One
+n p t 0
+usually can face with a similar scenario in the DL-based threshold protocols (e.g.,
+threshold variants of El Gamal, ECDSA, etc.). The new NI-TZK proof scheme
+is built for the following n-distributed relations,
+f (0)
+R = {(g, h, x , f (X))|h = g ∧ f (i) = x }, (4)
+i i i
+where i = 1, . . . , n. Fig. 3 describes the algorithms of our proposed NI-TZK proof
+scheme for the DL relation, where H is a random oracle and C is a computation-
+ally hiding commitment scheme. Roughly speaking, the protocol is obtained by
+slightly modifying the conjunction of the Schnorr ID protocol with the NI-TZK
+scheme presented in Fig. 1. This is another instance of different NI-TZK proof
+schemes that one may need in the Reconstruction phase of the new VSS scheme,
+f (0)
+where parties reconstruct a function of the main secret f (0), namely h = g ,
+rather than the plain value of it.
+f (0)
+Prover: Given, f (X) ∈ Fp[X]t, and the input x = (g, h := g , x1, · · · , xn),
+proceed as follows and output a proof π of the relations in equation (4).
+1. Sample b(X) ← Fp[X]t uniformly at random;
+′ λ
+2. For i = 1, . . . , n: Sample yi, y ← {0, 1} uniformly at random and
+i
+′ ′
+set C = C(b(i), y ) and C = C(x , y );
+i i i i i
+′ λ b(0) ′ ′
+3. Sample y0, y ← {0, 1} and set C0 = C(g , y0), C = C(g∥h, y )
+0 0 0
+′ ′ ′ ′ ′
+4. Set d ← H(C, C ), where C = (C , C , . . . , C ), C = (C , C , . . . , C );
+0 1 n 0 1 n
+5. Set r(X) ← b(X) − d · f (X) mod p;
+′ ′ n ′
+6. Return π := (g, h, C, C , r(X), y , y , {π } ), where π = (y , y );
+0 0 i i=1 i i i
+′ ′ ′ n
+Verification: Given π := (g, h, C, C , r(X), y0, y0, {πi := (yi, y )} ), the verifiers
+i i=1
+n
+{V } use their shares and individual proofs (x , π ), and the verification pro-
+i i=1 i i
+ceeds as follows:
+1. Verifier i acts as below and outputs true or false.
+′ ′ ′ ′
+(a) If Ci ̸= C(xi, yi) or C0 ̸= C(g∥h, y0) return false
+′ ′
+(b) Set d ← H(C, C );
+′ r(0) d
+(c) Compute h = g · h .
+′
+(d) If C == C(r(i) + d · x , y ) ∧ C == C(h , y ) return true; otherwise
+i i i 0 0
+false;
+2. Return true if all the verifiers return true; otherwise returns false.
+Fig. 3. A NI-TZK proof scheme for discrete logarithm.
+[page 23]
+24 S. Atapoor, K. Baghery, D. Cozzo, and R. Pedersen
+Round 1 (VSS and Committing): Each party Pi proceed as follows:
+(i) (i) (i)
+1. Sample f (X) ← F [X] subject to f (0) = x and set x = f (j)
+p t i ij
+xi n
+2. Using (g, hi := g , {xij }j=1), run the prover of NI-TZK proof scheme in Fig. 3,
+′ ′ n ′
+and obtain π := (g, h , C, C , r(X), y , y , {π } ), where π = (y , y ).
+i i0 i0 ij j=1 ij ij ij
+′ ′ n
+3. Publish (g, C, C , r(X)) and store (h , y , y , {x , π } ) for next round.
+i i0 i0 ij ij j=1
+Round 2 (Opening, Verification, PK Computation):
+n xi ′
+1) Opening: Each party {Pi}i=1 broadcasts (hi = g , yi0, yi0) and sends (xij , πij )
+privately to party P . If a party refuses to open a commitment, then that party
+j
+is disqualified.
+n ′
+2) Verification: Each party {P } uses (π , y , y ) and verifies the correctness
+j j=1 ij i0 i0
+xi
+of the share xij it got from Pi with respect to g, hi = g for i ̸= j, by running
+the verifier of NI-TZK proof scheme given in Fig. 1. If the verification fails, then
+P broadcasts a complaint against P . Any player with at least t + 1 complaints
+j i
+is disqualified. If Pj complains that Pi’s proof does not verify, then Pi broadcasts
+′
+(x , y , y ), so that everyone can verify it using the verification algorithm of
+ij ij ij
+NI-TZK scheme. If this verification succeeds, the protocol continues as normal,
+otherwise P is disqualified. Since disqualifying the parties happens on the basis
+i
+of only broadcasted information, at the end, all parties will agree on the same
+P
+Q Q
+set of qualified parties Q ⊆ {1, . . . , n} such that x = L x , where L =
+i
+i∈Q 0,i 0,i
+Q
+j
+is a Lagrange coefficient.
+j∈Q, j ̸=i j−i
+Q
+Q
+x L x
+0,i i
+3) PK Computation: Parties compute the public key as g = g .
+i∈Q
+Fig. 4. Designated verifier DKG protocol for DL-based schemes.
+Theorem 3 (NI-TZK Proofs for DL). Let L be an n-distributed language
+for the list of relations given in equation (4), t ≥ 1 be a security threshold such
+that n ≥ 2t + 1. Assuming that the commitment scheme C is computationally
+hiding, for any potential set I ⊆ [n] of size |I| ≥ n − t, the protocol described in
+Fig. 3 is a non-interactive distributed threshold ZK protocol for L that satisfies
+completeness, threshold ZK, and soundness against the prover and t malicious
+verifiers in the ROM.
+Proof. The proof is analogous to the proof of Theorem 1 which is omitted. We
+highlight that in this case, in the soundness proof, one reduces the security of
+scheme to the DL problem, thus this scheme only achieves classical security. ⊔⊓
+Now, we can use the general NI-VSS of Fig. 2 and the NI-ZSK proof scheme
+given in Fig. 3, and construct a DKG protocol with designated verifiers for DL.
+The resulting DKG is described in Fig. 5 and can be considered as an adaption
+of the Pedersen DKG protocol version from [21] to work with NI-TZK proofs
+and the new VSS scheme.
+Theorem 4. Under the DL assumption, the protocol in Fig. 4 is a secure DKG
+protocol, namely it satisfies the correctness and secrecy properties against a ma-
+licious adversary corrupting up to t parties, with t < n/2.
+Proof. The proof is analogous to the ones in [7,21], but in this case the simulator
+of DKG scheme runs the simulator of NI-TZK proof scheme as a subroutine. ⊔⊓
+[page 24]
+VSS from Distributed ZK Proofs and Applications 25
+KeyGen: Parties run the DKG protocol of Fig. 4. At the end, each party holds a
+x
+verified secret share xi of x. The resulting public key is g . We assume Q0 =
+{1, . . . , n} to be the qualified set at the end of this step.
+Sign(m, ⟨x ⟩): To sign a message m, the parties in Q act as follows.
+i 0
+b
+1. Parties run the DKG protocol of Fig. 4 to compute g . Malicious parties
+might be disqualified, so we end up with a set Q ⊆ Q . Only the parties
+1 0
+in Q1 continue the protocol. Each party Pi in Q1 holds a share bi of b.
+b
+2. The parties compute the challenge d ← H(g ||m).
+3. Parties in Q1 behave as follows.
+(i) (i) (i)
+(a) Each party P computes and broadcasts r (X) = b (X) − ds (X).
+i
+(b) Using the shared values from VSS phase, each other party Pj verifies
+(i) ? (i) (i)
+r (j) = b (j) − ds (j) .
+(c) Whenever one of these checks fails, Pj broadcasts a complaint against
+P . When a player P has t + 1 or more complaints against them, they
+i i
+(i)
+are disqualified. The remaining players can then construct r (0) by
+(i) (i)
+reconstructing both b (0) and s (0). This is always possible when
+there are at least t + 1 honest parties.
+(i) (i)
+(d) For each party P in Q = Q \Q , set and reconstruct r (0) = s (0).
+i 0 1
+l dl
+P
+(i) (i)
+(e) Using {r (0)}i=1,...,n, parties build the response r = r (0) .
+i∈Q
+4. Finally, parties output the signature ((r, d), m).
+x
+Verify((r, d), m, pk): To verify a signature (r, d) on m using the public key pk = g ,
+the verifier proceeds as follows.
+r x −d
+1. Compute h = g · (g ) .
+′
+2. Compute d ← H(h||m).
+′
+3. If d = d , return valid, otherwise invalid.
+Fig. 5. A novel robust threshold signature scheme based on GJKR scheme [21].
+4.2 More Efficient Threshold Signatures from Schnorr’s Scheme
+Next, using the DKG protocol given in Fig. 4, we modify the Schnorr-based
+threshold signature scheme of Gennaro, Jarecki, Krawczyk, and Rabin [21], and
+present a new variant of it that can be more efficient in practice. Fig. 5 represents
+the description of our proposed robust threshold signature scheme that uses
+b
+Fig. 4 for the DKG and the distributed generation of the ephemeral key g .
+Theorem 5. Under the DL problem the threshold signature described in Fig. 5,
+is secure against a static adversary corrupting up to t parties, with t < n/2.
+We refer to App. A, for the security proof of the scheme.
+Security Against Wagner’s Attack. The threshold signature in Fig. 5 is secure
+against the concurrent attack using Wagner’s algorithm [5, 40]. Intuitively, the
+attack crucially relies on the fact that an adversary can open ℓ sessions of the
+protocol in parallel, that is in the same round. At each session r the adversary
+b b
+i j
+gets g from the honest parties and computes its commitment shares g , j ∈ A,
+b
+based on the honest parties’ commitment shares, before submitting g to the RO.
+For big enough ℓ this is enough for the adversary to forge a signature [5]. As
+[page 25]
+26 S. Atapoor, K. Baghery, D. Cozzo, and R. Pedersen
+mentioned in the same paper [5], a countermeasure is to let parties commit
+bi
+to the shares g and only after a round of broadcast they open them. This
+clearly prevents the adversary to compute his shares adaptively. A typical way
+for implementing this is using PK-based commitments such as Pedersen’s, as
+done for example in [21, 26]. We have a similar approach in our protocol, and
+reveal the commitments and opening at the beginning of the second round.
+4.3 Efficiency of New Protocols
+Next, we summarize the efficiency of the proposed DKG protocol (Fig. 4) and
+the threshold signature (Fig. 5) and compare them with the ones proposed by
+Pedersen [28] and Gennaro et al. [21].
+Comparing our DKG protocol to the variant of Pedersen DKG presented
+in [21], we observe asymptotic improvements in computational cost of parties.
+In our DKG protocol, each party is required to perform approximately 2n expo-
+nentiations within the group, conduct 3n evaluations of degree-t polynomials in
+the field, and execute 5n hash operations for commitment purposes. While, in
+the Pedersen DKG each party needs to compute (2tn+n) exponentiations in the
+group, 2n degree-t polynomial evaluations in the field, and a single hash opera-
+tion. Regarding communication, our DKG protocol entails each party privately
+sending n field elements to other participants, along with broadcasting approxi-
+mately 2n images generated through hash functions (i.e., the commitments) and
+t field elements (i.e., coefficients of r(X)). Conversely, in the Pedersen DKG pro-
+tocol, each party privately sends 2n field elements to the other participants and
+then broadcast 2t group elements. We refer Table 4 for a summarized comparison
+of the asymptotic costs in both DKG protocols.
+When evaluating the efficiency of threshold signatures, as outlined in our
+protocol (described in Fig. 5), in addition to executing our DKG protocol with
+associated costs summarized in Table 4, each participants is required to perform
+n evaluations of degree-t polynomials in the field (for the verification of partial
+openings) and broadcast t field elements (representing the coefficients of the
+(i)
+polynomial r (X)). In the GJKR [21] signature, alongside the Pedersen DKG
+protocol with its cost breakdown provided in Table 4, each party must conduct
+2n group exponentiations and broadcast a single field element (for the opening).
+In line with the efficiency trends observed in the VSS and DKG protocols, we
+anticipate that our threshold signature scheme can have significantly improved
+performance compared to the construction presented by Gennaro et al. [21].
+Table 4. Asymptotic costs in the GJKR [21] variant of Pedersen DKG [28] and
+our proposed scheme. DL: Discrete Logarithm, BC: Broadcast, n: Number of parties,
+t ≈ n/2: Threshold value, EG: Exponentiation in group G, PE: degree-t Polynomial
+Evaluation, H: Hashing, |G|: G element size, |Z |: Z element size, |H|: H image size.
+q q
+DKG Scheme Assumption Parties’ Computation Communication
+GJKR [21] DL-based (2nt + n) EG + 2n PE + 1 H Private: 2n |Zq |
+(Pedersen [28]) (2nt E is for verify) BC: 2t ≈ n |G|
+G
+This work DL & 2n EG + 3n PE + 5n H Private: 1n |Zq |
+Sec. 4.1 Hash-based (2n E + n PE + 3n H is for verify) BC: 2n |H| + t |Z |
+G q
+[page 26]
+VSS from Distributed ZK Proofs and Applications 27
+5 More Efficient Threshold Protocols from Isogenies
+Our VSS construction from Section 3 can be seamlessly integrated into current
+isogeny-based DKG protocols and threshold signatures present in the litera-
+ture [1, 2, 7, 12]. The resulting protocols outperform the current state-of-the-art
+in terms of communication and/or computational cost.
+In the interest of clarity and conciseness, we defer a brief introduction to
+isogenies and of the state-of-the-art protocols to App. B. Here, we only present
+the modifications to these protocols to achieve the better performance results.
+5.1 More Efficient DKG Protocols for CSIDH
+In this section, we revisit the DKG protocols recently proposed in [2] for CSIDH-
+based primitives, which can be considered variants of CSI-RAShi [1,7] and Struc-
+tured CSI-RAShi [1]. We only focus on the structured case (i.e. where the target
+k k
+public key has the structure {E = [c x ]E } for public integers {c } ),
+i i 0 0 i
+i=1 i=1
+as it is generally more efficient and a single public key is a special case of this
+(for k = 1). The extended (non-structured) case (i.e. public keys of the type
+k
+{E = [x ]E } ) can be inferred from the latter.
+i i 0 i=1
+Structured CSI-RAShi++ DKG Protocol. Both DKG protocols proposed
+in [2] are new variants of the protocols in [1, 7] with lower computational cost
+which in terms of isogeny computations. This is achieved at the cost of higher
+communication complexity, a reduced number of corrupted parties to n/3, and
+an interactive share verification in the final DKG protocols.
+We revisit these protocols in Fig. 10 of App. B.2. They consist of two stages:
+a VSS step and a computationally secure public key computation step. During
+the VSS step, the parties engage in the BGW VSS scheme [4] and share a secret
+x (i.e., the secret key) among themselves. Then, in the (public key) computation
+0
+step, they use their shares obtained from the first step and compute the target
+k
+public key {E = [c x ]E } in a round-robin fashion.
+i i 0 0
+i=1
+In this section, we show that by integrating our new NI-VSS scheme into the
+VSS step of their DKG protocols, we can resolve all of the drawbacks mentioned
+above at the same time. Our protocols achieve lower communication, allow n/2
+corrupted parties and are non-interactively verifiable, while achieving the same
+computational complexity as the fastest protocols from [2].
+In Fig. 6, we present a new variant of the structured DKG protocol from [2,
+Section 4], by replacing the BGW VSS scheme used in their protocol with our
+NI-VSS scheme. This replacement results in a reduction of IT security in the VSS
+step to computational security, but overall, as in the original case, the resulting
+DKG protocol achieves quantum computational security.
+We discuss security below. For formal definitions of the security properties
+of DKGs, we refer to [7, 21].
+Theorem 6 (Structured CSI-RAShi++ DKG Protocol). If the VSS scheme
+given in Fig. 2 is a secure verifiable secret sharing scheme in the QROM, then
+the DKG protocol of Fig. 6 is secure in the QROM. That is correct, robust, and
+satisfies the secrecy property.
+[page 27]
+28 S. Atapoor, K. Baghery, D. Cozzo, and R. Pedersen
+Verifiable Secret Sharing Step: This is done using the NI-VSS scheme presented
+in Fig. 2 in a standard distributed manner. Namely, each party Pi one time plays
+(i)
+the role of the dealer in Fig. 2, samples f (X), and then in a verifiable manner
+(i)
+shares f (0) with other parties. In the end, all the shareholders get a share of the
+P
+(i)
+joint secret key x , where implicitly is defined as x = f (0) for a qualified
+0 0 i∈Q
+P
+(i)
+set Q. Each party Pj obtains its share of x0 as xj = f (j).
+i∈Q
+SPK Computation Step: This is done as in the structured public key computation
+step of the DKG protocol presented in [2, Section 4], which is reviewed in Fig. 10.
+k
+At the end, the parties return the structured public key {Ei = [cix0]E0} .
+i=1
+Fig. 6. Structured CSI-RAShi++: an efficient DKG protocol for a structured public
+k
+key {E = [c x ]E } .
+i i 0 0 i=1
+Proof. The proof is almost identical to the proof of [2, Theorem 4.1], except that
+in this case we will rely on the security of the new NI-VSS, proven in Theorem 2,
+rather than the security of the BGW VSS scheme [4] which is employed in the
+secret sharing step of their DKG protocol. ⊔⊓
+Efficiency of the Revised DKG Protocols. In Tables 5 and 6, we summarize
+the computational and communication costs of our proposed DKG protocols,
+CSI-RASHI++ and Structured CSI-RAShi++ (both from Fig. 6, the former for
+the choice k = 1), and compare them with current DKG protocols in the CSIDH
+setting. To have a fair comparison we express the computational cost as the
+sequential runtime of the protocol steps, i.e. the total runtime from start to finish,
+including when some of the parties are idle. We quantify the communication
+cost as the amount of outgoing communication per party. Our cost analysis
+methodology builds on that of [2] with some optimizations from [1].
+Table 5. Sequential computational costs (including idle time) of the different DKGs
+from [2] and from this work, in terms of polynomial evaluations, isogeny computations
+and calls to the commitment scheme and random oracle. For compactness, we assume
+gcd(k, n) = min{k, n} and do not explicitly write down the gains through the twist
+trick. See [2] for more details.
+Polynomial Eval. Isogenies Commitments RO queries
+Basic
+2
+2(n − 1) + nλ(n + 2) 2nλ + n 2n(n + 3) 2n
+DKG [2]
+ 
+2 k
+ 
+Extended 2(n − 1) k+ 2n((n − 1) +
+k n
+ 
+k n(nλ + 1) nk
+n
+DKG [1, 2] nλ(n + k) 2k)
+n
+2
+ 
+Structured 2(n − 1) +
+k 2
+n(nλ + 1) 2n(3n − 1) n
+n
+DKG [2] nλ(2n + 1)
+Our Basic
+(3n − 1) + nλ(n + 2) 2nλ + n 2n(n + 5) − 2 3n
+DKG
+ 
+  k
+Our Extended (3n − 1)k+ 2n((n − 2) +
+k
+  n
+n(nλ + 1) 2nk
+k
+n
+DKG nλ(n + k) +4k) − 2k
+n
+ 
+Our Structured 2 k
+(3n − 1) + 2n λ n(nλ + 1) 2n(3n + 1) − 2 n(n + 1)
+n
+DKG
+[page 28]
+VSS from Distributed ZK Proofs and Applications 29
+Table 6. Communication costs of different DKGs from [2] and this work, in terms of
+elements in Z and E, and the number of commitments and proof pieces (i.e. elements
+N
+of size 2λ). The cost represents the outgoing cost per party. The cost of the basic DKG
+follows by setting k = 1.
+Element of ZN Element of E Commitment/Proof Piece
+Extended 2k(n − 1)(n + t − 1)
+nk nk(3n + 2)
+DKG [1, 2] +knλ(t + 1)
+Structured 2(n − 1)(n + t − 1)
+nk n(3n + 2)
+DKG [2] +nλ(t + 1)
+Our Extended
+k(nλ(t + 1) + n + t) nk k(n(3n + 5) − 1)
+DKG
+Our Structured
+nλ(t + 1) + n + t nk n(3n + 5) − 1
+DKG
+6
+k = 2 6
+1e6 k = 2
+2.00 5
+10
+1.75
+4
+10
+1.50
+1.25
+103
+1.00
+102
+0.75
+extended CSI-RAShi [1,7]
+Isogeny computations structured CSI-RAShi [1]
+0.50
+Communication cost (kB)
+101 extended bivariate [2]
+Extended CSI-RAShi [1,7] structured bivariate [2]
+0.25
+Structured CSI-RAShi [1] Section 4.1
+This work and ABCP [2]
+Section 4.2
+0.00 100
+0 20 40 60 80 100 120 140 0 20 40 60 80 100
+Number of parties n Number of parties n
+Fig. 7. Computational and communication costs of the DKG protocols [1, 2, 7] for the
+6
+CSIDH-512 parameter set, shown as a function of the number of parties for k = 2 .
+In Fig. 7, we further plot the computational and communication costs of
+our protocols and compare them to the literature. We note that the number of
+isogeny computations coincides exactly with [2], currently the fastest in the lit-
+erature. In terms of communication, both the extended and structured versions
+of our protocols outperform their counterparts from the literature. For asymp-
+totically large n, the communication cost of our protocols tend towards the
+communication cost of CSI-RAShi, as the commmunication cost of underlying
+NI-TZK proof schemes starts to dominate in these regions.
+5.2 Threshold, Efficient, and Robust CSI-SharK
+Next, we revisit the CSI-FiSh-based threshold signing protocol of Campos and
+Muth [12], and construct ThreshER SharK, which is a Threshold, Efficient and
+Robust signature scheme based on CSI-SharK [1]. Campos-Muth threshold
+signature [12] is based on the basic version of CSI-FiSh [8], with its public key
+and the ephemeral keys being sampled by the CSI-RAShi DKG protocol [7]. The
+basic version of CSI-FiSh is based on an ID scheme that has a binary challenge
+space, leading to long signing and verification times. By using larger public keys
+[page 29]
+30 S. Atapoor, K. Baghery, D. Cozzo, and R. Pedersen
+KeyGen: Given an integer k, as the design parameter in CSI-SharK signature, the
+parties first agree on a public exceptional set Ξk = {c0 = 0, c1 = 1, c2, . . . , ck−1}.
+Structured CSI-RAShi++
+Then, they engage in the DKG protocol (refer to Fig. 6) to
+sample the public key pk := (E0, . . . , Ek−1), where Ei = [cix]E0. At the end,
+we have a qualified set, which w.l.o.g. we assume to be Q := {P , P , . . . , P }.
+0 1 2 n
+Sign(m, ⟨x ⟩): To generate a signature on m, the parties in Q act as follows.
+i 0
+CSI-RAShi++
+1. For l = 1, . . . , tk , parties run (bl, Fl, Bl) ← DKG (E0). Note that
+at each invocation, malicious parties might be disqualified. We assume to
+end every step with a set Ql ⊆ Ql−1. Only the parties in Qt continue the
+k
+protocol.
+2. The parties compute the challenge d1, . . . , dt ← H(F1, . . . , Ft ||m).
+k k
+3. For l = 1, . . . , t , the parties in Q behave as follows.
+k tk
+(i) (i)
+(i)
+(a) each party P computes r (X) = b (X) − d s (X).
+i l
+l l
+(b) using their secret values shared during the NI-VSS protocol, namely
+(i) (i)
+s and b , each other party P verifies
+l j
+?
+(i) (i) (i)
+r (j) = b (j) − d s (j)
+l l l
+(c) Whenever one of these checks fails, P broadcasts a complaint against
+j
+Pi. When a player Pi has t + 1 or more complaints against them, they
+(i)
+are disqualified. The remaining players can then construct r (0) by
+l
+(i)
+(i)
+reconstructing both b (0) and s (0) using the information from the
+l
+DKGs. This is always possible when there are at least t + 1 honest
+parties.
+(i)
+(d) For each party P in Q \Q , reconstruct r (0) in the same way.
+i l tk l
+(i)
+(i)
+(e) For each party P in Q \Q , set and reconstruct r (0) = s (0).
+i 0 l
+l
+P
+(i) (i)
+(f) Using {r (0)}i=1,...,n, parties build the responses rl = r (0) .
+l i∈Q l
+4. Finally, parties output the signature (r, d), where r = (r , . . . , r ).
+1 tk
+Verify((r, d1, . . . , dt ), m, pk): To verify a signature (r, d1, . . . , dt ) on m using the
+k k
+public key pk = (E , . . . , E ), the verifier proceeds as follows.
+1 k−1
+1. For l = 1, . . . , tk , compute Fl = [rl]Ed , where
+l
+′ ′
+2. Compute d , . . . , d ← H(F , . . . , F ||m)
+1 t 1 tk
+k
+′ ′
+3. If d = d ∧ · · · ∧ d = d , return valid, otherwise invalid.
+1 1 t t
+k k
+Fig. 8. ThreshER SharK: a Threshold, Efficient, and Robust signature scheme based
+on CSI-SharK.
+(e.g. extended or structured ones) of k elements, less repetitions are needed and
+the signatures become faster and smaller.
+Similarly, one can extend the robust threshold signing protocol of Campos
+and Muth to work with the extended version of CSI-FiSh [8] or its structured
+counterpart CSI-SharK [1]. Based on the comparisons presented in Tables 5-
+6 and Fig. 7, we know that the latter has faster DKG protocols to gener-
+ate the public key. Considering this, we propose two modifications to enhance
+the efficiency of Campos and Muth’s robust threshold signature scheme [12].
+First, we adapt their threshold signature scheme to work with CSI-SharK [1].
+Consequently, the parties can use the Structured CSI-RAShi++ DKG proto-
+col to sample the keys and need to store only a single secret key. As the sec-
+ond modification, we employ the (non-structured) extended variant of our pro-
+[page 30]
+VSS from Distributed ZK Proofs and Applications 31
+posed CSI-RAShi++ DKG protocol to sample the ephemeral keys for the re-
+vised threshold signature scheme. Fig. 8 describes the algorithms of the result-
+ing robust threshold signature, which is called ThreshER SharK. In the figure,
+∗ tk
+H : {0, 1} → (Ξ ) is a random oracle which returns t elements from an
+k k
+exceptional set Ξ = {c = 0, c = 1, c , . . . , c } of size k. ThreshER SharK
+k 0 1 2 k−1
+uses the new NI-VSS scheme in both the key generation and singing protocols.
+Efficiency. ThreshER SharK, utilizing an SPK, benefits from the ability to
+sample keys more efficiently using Structured CSI-RAShi++. While it is pos-
+sible to extend Campos and Muth’s robust threshold signature scheme [12] to
+accommodate the extended version of CSI-FiSh and gain efficiency through our
+proposed DKG protocols, it should be noted that the result would be less effi-
+cient than ThreshER SharK (We refer to Tables 5-6 for a detailed comparison).
+Security. We discuss security of our scheme in App. B.3.
+6 Conclusion
+In this paper, we presented a general construction for building a NI-VSS scheme
+using a ZK proof scheme over secret shared data, as formally defined by Boneh
+et al. [10]. Leveraging this construction, we proposed a practical post-quantum
+secure NI-VSS scheme based on Shamir secret sharing.
+The proposed NI-VSS scheme can be viewed as a modification of the variant
+of the Pedersen VSS scheme used in the GJKR DKG protocol [21], where we
+replace the Pedersen commitment with a hash-based commitment scheme. The
+later modification pushes the protocol to the designated verifier setting, requires
+a ZK proof over secret shared data, but enables the attainment of Post-Quantum
+(PQ) security and notably improved efficiency. Consequently, our NI-VSS scheme
+presents a more efficient and PQ-secure alternative to the Pedersen [28] (or
+Feldman [19]) VSS scheme in scenarios where public verifiability is not necessary.
+This holds true for various (post-quantum secure) threshold protocols such as
+DKG schemes and threshold signatures. To assess the performance of the new
+NI-VSS scheme alongside the well-established Pedersen scheme, we conducted a
+prototype implementation, yielding promising results. Compared to the Pedersen
+scheme, while incurring a 2.5× higher broadcast cost for the dealer, our scheme
+demonstrates significantly faster sharing times, ranging from 32.5 − 3.25× faster
+for different values of (n, t), spanning from (32, 15) to (2048, 1023). Moreover,
+verification times are substantially reduced, with the new scheme requiring 85 −
+479× less time. Using our scheme, a dealer can share a secret with 2048 parties
+in approximately 2 sec, while parties can verify their shares in less than 5 msec.
+A key advantage of new PQ-secure NI-VSS scheme, when compared to the
+IT-secure BGW VSS scheme [4], is its reduced communication overhead and
+improved robustness. Specifically, our scheme requires half of the shareholders
+to be honest, as opposed to two-thirds in the BGW VSS scheme.
+Leveraging the new NI-VSS scheme we revisited and improved various clas-
+sic and PQ-secure DKG and threshold signing protocols [1, 2, 7, 12, 21]. Through
+[page 31]
+32 S. Atapoor, K. Baghery, D. Cozzo, and R. Pedersen
+our revisions, we have not only improved their performance but also relaxed the
+requirements on the number of honest parties in some cases. We have introduced
+a new variants of the Pedersen DKG [28] combined with the GJKR threshold
+signature scheme [21] that can outperform the original versions in terms of com-
+putational cost. One notable factor contributing to these improvements is the
+practical advantage of using a hash function for commitment, which often out-
+performs the Pedersen commitment. Our results show that, in practice, DKG
+and threshold signing protocols with designated verifiers suffice for constructing
+a threshold signature scheme with public-verifier. Our revisions also have led to
+the development of two DKG protocols and a threshold signature scheme based
+on isogenies that surpass the state-of-the-art constructions [2, 12]. Our isogeny-
+based threshold signature scheme builds upon the CSI-SharK signature [1], but it
+can also be adapted to work with the CSI-FiSh [8], although with lower efficiency
+in the key generation phase.
+The remarkable efficiency and simplicity of the NI-VSS scheme render it a
+valuable tool for various classic and PQ-secure threshold protocols, extending
+beyond those revisited in this paper. Future research can explore the integration
+of the new NI-VSS scheme and the revised protocols into other settings and
+threshold protocols, while evaluating their impact on overall efficiency.
+Acknowledgments
+We would like to express our gratitude to the anonymous reviewers for their
+valuable insights and suggestions. We also extend our thanks to Navid Ghaedi
+Bardeh for his valuable assistance during the implementation of VSS schemes.
+This work has been supported in part by the Defense Advanced Research
+Projects Agency (DARPA) under contract No. HR001120C0085, by the FWO
+under an Odysseus project GOH9718N, by the European Research Council
+(ERC) under the European Union’s Horizon 2020 research and innovation pro-
+gramme (Grant agreement No. 101020788 - Adv-ERC-ISOCRYPT), by Cyber-
+Security Research Flanders with reference number VR20192203, by the Euro-
+pean Research Council (ERC) under the European Union’s Horizon 2020 re-
+search and innovation program under project PICOCRYPT (grant agreement
+No. 101001283), by the Spanish Government under project PRODIGY (TED2021-
+132464B-I00), and by the Madrid Regional Government under project BLO-
+QUES (S2018/TCS-4339). The last two projects are co-funded by European
+Union EIE, and Next Generation EU/PRTR funds.
+References
+1. Shahla Atapoor, Karim Baghery, Daniele Cozzo, and Robi Pedersen. CSI-SharK:
+CSI-FiSh with Sharing-friendly Keys. In Leonie Simpson and Mir Ali Rezazadeh
+Baee, editors, Information Security and Privacy - 28th Australasian Conference,
+ACISP 2023, Brisbane, QLD, Australia, July 5-7, 2023, Proceedings, volume 13915
+of Lecture Notes in Computer Science, pages 471–502. Springer, 2023.
+[page 32]
+VSS from Distributed ZK Proofs and Applications 33
+2. Shahla Atapoor, Karim Baghery, Daniele Cozzo, and Robi Pedersen. Practical
+robust DKG protocols for CSIDH. In Mehdi Tibouchi and Xiaofeng Wang, edi-
+tors, Applied Cryptography and Network Security - 21st International Conference,
+ACNS 2023, Kyoto, Japan, June 19-22, 2023, Proceedings, Part II, volume 13906
+of Lecture Notes in Computer Science, pages 219–247. Springer, 2023.
+3. Karim Baghery, Daniele Cozzo, and Robi Pedersen. An isogeny-based ID protocol
+using structured public keys. In M.B. Paterson, editor, Cryptography and Coding
+- 18th IMA International Conference, IMACC 2021, Oxford, UK, December 14-
+15, 2021, Proceedings, volume 13129 of Lecture Notes in Computer Science, pages
+179–197. Springer, 2021.
+4. Michael Ben-Or, Shafi Goldwasser, and Avi Wigderson. Completeness theorems
+for non-cryptographic fault-tolerant distributed computation (extended abstract).
+In 20th Annual ACM Symposium on Theory of Computing, pages 1–10, Chicago,
+IL, USA, May 2–4, 1988. ACM Press.
+5. Fabrice Benhamouda, Tancr`ede Lepoint, Julian Loss, Michele Orr`u, and Mariana
+Raykova. On the (in)security of ROS. In Anne Canteaut and Fran¸cois-Xavier
+Standaert, editors, Advances in Cryptology – EUROCRYPT 2021, Part I, volume
+12696 of Lecture Notes in Computer Science, pages 33–53, Zagreb, Croatia, Octo-
+ber 17–21, 2021. Springer, Heidelberg, Germany.
+6. Daniel Bernstein, Luca De Feo, Antonin Leroux, and Benjamin Smith. Faster
+computation of isogenies of large prime degree. arXiv preprint arXiv:2003.10118,
+2020.
+7. Ward Beullens, Lucas Disson, Robi Pedersen, and Frederik Vercauteren. CSI-
+RAShi: Distributed key generation for CSIDH. In Jung Hee Cheon and Jean-
+Pierre Tillich, editors, Post-Quantum Cryptography - 12th International Workshop,
+PQCrypto 2021, Daejeon, South Korea, July 20-22, 2021, Proceedings, volume
+12841 of Lecture Notes in Computer Science, pages 257–276. Springer, 2021.
+8. Ward Beullens, Thorsten Kleinjung, and Frederik Vercauteren. CSI-FiSh: Efficient
+isogeny based signatures through class group computations. In Steven D. Galbraith
+and Shiho Moriai, editors, Advances in Cryptology – ASIACRYPT 2019, Part I,
+volume 11921 of Lecture Notes in Computer Science, pages 227–247, Kobe, Japan,
+December 8–12, 2019. Springer, Heidelberg, Germany.
+9. Anurag Bishnoi, Pete L Clark, Aditya Potukuchi, and John R Schmitt. On zeros of
+a polynomial in a finite grid. Combinatorics, Probability and Computing, 27(3):310–
+333, 2018.
+10. Dan Boneh, Elette Boyle, Henry Corrigan-Gibbs, Niv Gilboa, and Yuval Ishai.
+Zero-knowledge proofs on secret-shared data via fully linear PCPs. In Alexan-
+dra Boldyreva and Daniele Micciancio, editors, Advances in Cryptology –
+CRYPTO 2019, Part III, volume 11694 of Lecture Notes in Computer Science,
+pages 67–97, Santa Barbara, CA, USA, August 18–22, 2019. Springer, Heidelberg,
+Germany.
+11. Xavier Bonnetain and Andr´e Schrottenloher. Quantum security analysis of CSIDH.
+In Anne Canteaut and Yuval Ishai, editors, Advances in Cryptology – EURO-
+CRYPT 2020, Part II, volume 12106 of Lecture Notes in Computer Science, pages
+493–522, Zagreb, Croatia, May 10–14, 2020. Springer, Heidelberg, Germany.
+12. Fabio Campos and Philipp Muth. On actively secure fine-grained access structures
+from isogeny assumptions. In Jung Hee Cheon and Thomas Johansson, editors,
+Post-Quantum Cryptography - 13th International Workshop, PQCrypto 2022, Vir-
+tual Event, September 28-30, 2022, Proceedings, volume 13512 of Lecture Notes in
+Computer Science, pages 375–398. Springer, 2022.
+[page 33]
+34 S. Atapoor, K. Baghery, D. Cozzo, and R. Pedersen
+13. Wouter Castryck, Tanja Lange, Chloe Martindale, Lorenz Panny, and Joost Renes.
+CSIDH: An efficient post-quantum commutative group action. In Thomas Peyrin
+and Steven Galbraith, editors, Advances in Cryptology – ASIACRYPT 2018,
+Part III, volume 11274 of Lecture Notes in Computer Science, pages 395–427,
+Brisbane, Queensland, Australia, December 2–6, 2018. Springer, Heidelberg, Ger-
+many.
+14. Benny Chor, Shafi Goldwasser, Silvio Micali, and Baruch Awerbuch. Verifiable
+secret sharing and achieving simultaneity in the presence of faults (extended ab-
+stract). In 26th Annual Symposium on Foundations of Computer Science, pages
+383–395, Portland, Oregon, October 21–23, 1985. IEEE Computer Society Press.
+15. Anders Dalskov, Eysa Lee, and Eduardo Soria-Vazquez. Circuit amortization
+friendly encodings and their application to statistically secure multiparty compu-
+tation. In International Conference on the Theory and Application of Cryptology
+and Information Security, pages 213–243. Springer, 2020.
+16. Luca De Feo. Mathematics of isogeny based cryptography. arXiv preprint
+arXiv:1711.04062, 2017.
+17. Luca De Feo, Tako Boris Fouotsa, P´eter Kutas, Antonin Leroux, Simon-Philipp
+Merz, Lorenz Panny, and Benjamin Wesolowski. SCALLOP: Scaling the CSI-FiSh.
+In Alexandra Boldyreva and Vladimir Kolesnikov, editors, PKC 2023: 26th Inter-
+national Conference on Theory and Practice of Public Key Cryptography, Part I,
+volume 13940 of Lecture Notes in Computer Science, pages 345–375, Atlanta, GA,
+USA, May 7–10, 2023. Springer, Heidelberg, Germany.
+18. Jelle Don, Serge Fehr, Christian Majenz, and Christian Schaffner. Security
+of the Fiat-Shamir transformation in the quantum random-oracle model. In
+Alexandra Boldyreva and Daniele Micciancio, editors, Advances in Cryptology –
+CRYPTO 2019, Part II, volume 11693 of Lecture Notes in Computer Science,
+pages 356–383, Santa Barbara, CA, USA, August 18–22, 2019. Springer, Heidel-
+berg, Germany.
+19. Paul Feldman. A practical scheme for non-interactive verifiable secret sharing. In
+28th Annual Symposium on Foundations of Computer Science, pages 427–437, Los
+Angeles, CA, USA, October 12–14, 1987. IEEE Computer Society Press.
+20. Amos Fiat and Adi Shamir. How to prove yourself: Practical solutions to identifi-
+cation and signature problems. In Andrew M. Odlyzko, editor, Advances in Cryp-
+tology – CRYPTO’86, volume 263 of Lecture Notes in Computer Science, pages
+186–194, Santa Barbara, CA, USA, August 1987. Springer, Heidelberg, Germany.
+21. Rosario Gennaro, Stanislaw Jarecki, Hugo Krawczyk, and Tal Rabin. Secure dis-
+tributed key generation for discrete-log based cryptosystems. Journal of Cryptol-
+ogy, 20(1):51–83, January 2007.
+22. Rosario Gennaro, Michael O. Rabin, and Tal Rabin. Simplified VSS and fast-track
+multiparty computations with applications to threshold cryptography. In Brian A.
+Coan and Yehuda Afek, editors, 17th ACM Symposium Annual on Principles of
+Distributed Computing, pages 101–111, Puerto Vallarta, Mexico, June 28 – July 2,
+1998. Association for Computing Machinery.
+23. Craig Gentry, Shai Halevi, and Vadim Lyubashevsky. Practical non-interactive
+publicly verifiable secret sharing with thousands of parties. In Orr Dunkelman
+and Stefan Dziembowski, editors, Advances in Cryptology – EUROCRYPT 2022,
+Part I, volume 13275 of Lecture Notes in Computer Science, pages 458–487, Trond-
+heim, Norway, May 30 – June 3, 2022. Springer, Heidelberg, Germany.
+24. Jens Groth. Non-interactive distributed key generation and key resharing. Cryptol-
+ogy ePrint Archive, Report 2021/339, 2021. https://eprint.iacr.org/2021/339.
+[page 34]
+VSS from Distributed ZK Proofs and Applications 35
+25. Alexei Y. Kitaev. Quantum measurements and the abelian stabilizer problem.
+Electron. Colloquium Comput. Complex., TR96-003, 1996.
+26. Chelsea Komlo and Ian Goldberg. FROST: flexible round-optimized schnorr
+threshold signatures. In Orr Dunkelman, Michael J. Jacobson Jr., and Colin
+O’Flynn, editors, Selected Areas in Cryptography - SAC 2020 - 27th International
+Conference, Halifax, NS, Canada (Virtual Event), October 21-23, 2020, Revised
+Selected Papers, volume 12804 of Lecture Notes in Computer Science, pages 34–65.
+Springer, 2020.
+27. Torben P. Pedersen. A threshold cryptosystem without a trusted party (extended
+abstract) (rump session). In Donald W. Davies, editor, Advances in Cryptology –
+EUROCRYPT’91, volume 547 of Lecture Notes in Computer Science, pages 522–
+526, Brighton, UK, April 8–11, 1991. Springer, Heidelberg, Germany.
+28. Torben P. Pedersen. Non-interactive and information-theoretic secure verifiable
+secret sharing. In Joan Feigenbaum, editor, Advances in Cryptology – CRYPTO’91,
+volume 576 of Lecture Notes in Computer Science, pages 129–140, Santa Barbara,
+CA, USA, August 11–15, 1992. Springer, Heidelberg, Germany.
+29. Chris Peikert. He gives C-sieves on the CSIDH. In Anne Canteaut and Yuval Ishai,
+editors, Advances in Cryptology – EUROCRYPT 2020, Part II, volume 12106 of
+Lecture Notes in Computer Science, pages 463–492, Zagreb, Croatia, May 10–14,
+2020. Springer, Heidelberg, Germany.
+30. Claus-Peter Schnorr. Efficient identification and signatures for smart cards. In
+Gilles Brassard, editor, Advances in Cryptology – CRYPTO’89, volume 435 of
+Lecture Notes in Computer Science, pages 239–252, Santa Barbara, CA, USA,
+August 20–24, 1990. Springer, Heidelberg, Germany.
+31. Berry Schoenmakers. A simple publicly verifiable secret sharing scheme and its
+application to electronic. In Michael J. Wiener, editor, Advances in Cryptology –
+CRYPTO’99, volume 1666 of Lecture Notes in Computer Science, pages 148–164,
+Santa Barbara, CA, USA, August 15–19, 1999. Springer, Heidelberg, Germany.
+32. Adi Shamir. How to share a secret. Commun. ACM, 22(11):612–613, 1979.
+33. Peter W. Shor. Algorithms for quantum computation: Discrete logarithms and
+factoring. In 35th Annual Symposium on Foundations of Computer Science, pages
+124–134, Santa Fe, NM, USA, November 20–22, 1994. IEEE Computer Society
+Press.
+34. Victor Shoup and Nigel P. Smart. Lightweight asynchronous verifiable secret shar-
+ing with optimal resilience. Cryptology ePrint Archive, Paper 2023/536, 2023.
+https://eprint.iacr.org/2023/536.
+35. Joseph H Silverman. The arithmetic of elliptic curves, volume 106. Springer Science
+& Business Media, 2009.
+36. Alin Tomescu, Robert Chen, Yiming Zheng, Ittai Abraham, Benny Pinkas, Guy
+Golan-Gueta, and Srinivas Devadas. Towards scalable threshold cryptosystems.
+In 2020 IEEE Symposium on Security and Privacy, pages 877–893, San Francisco,
+CA, USA, May 18–21, 2020. IEEE Computer Society Press.
+37. Dominique Unruh. Computationally binding quantum commitments. In Marc
+Fischlin and Jean-S´ebastien Coron, editors, Advances in Cryptology – EURO-
+CRYPT 2016, Part II, volume 9666 of Lecture Notes in Computer Science, pages
+497–527, Vienna, Austria, May 8–12, 2016. Springer, Heidelberg, Germany.
+38. Dominique Unruh. Post-quantum security of Fiat-Shamir. In Tsuyoshi Takagi
+and Thomas Peyrin, editors, Advances in Cryptology – ASIACRYPT 2017, Part I,
+volume 10624 of Lecture Notes in Computer Science, pages 65–95, Hong Kong,
+China, December 3–7, 2017. Springer, Heidelberg, Germany.
+[page 35]
+36 S. Atapoor, K. Baghery, D. Cozzo, and R. Pedersen
+39. Jacques V´elu. Isog´enies entre courbes elliptiques. CR Acad. Sci. Paris, S´eries A,
+273:305–347, 1971.
+40. David Wagner. A generalized birthday problem. In Moti Yung, editor, Advances in
+Cryptology – CRYPTO 2002, volume 2442 of Lecture Notes in Computer Science,
+pages 288–303, Santa Barbara, CA, USA, August 18–22, 2002. Springer, Heidel-
+berg, Germany.
+A Security of the Schnorr-based Threshold Signature
+The proof is analogous to that of Gennaro et al. [21]. Let A be an adversary that
+breaks the unforgeability of the threshold signing protocol in Fig. 5. Then we
+construct a simulator Sim that uses A as a subroutine to break the DL problem.
+Specifically, the challenger for the DL problem gives h to Sim which needs
+T
+xT
+to find x such that h = g . The strategy is to embed h into the public
+T T T
+9
+key computation of the protocol in Fig. 5. For simplicity , assume that the
+set of malicious parties is A = {P , . . . , P } while the set of honest parties is
+1 t
+H = {P , . . . , P }.
+t+1 n
+Sim simulates the parties in H correctly except one, say P . In other words,
+n
+for P , . . . , P it follows the DKG protocol as an honest party would, there-
+t+1 n−1
+fore producing a partial public key h . While for party P , it simulates the
+i n
+NI-TZK in such a way that h is the partial public key of P .
+T n
+To sign a message m, Sim samples r , c ← Z uniformly at random, and
+n p
+r −c
+n
+sets z := g h . Then Sim simulates the DKG protocol for computing the
+n
+T
+ephemeral key z the same way as it did for the public key, by forcing the con-
+tribution of P to be z . It finally programs the RO so that c = H(z∥m). The
+n n
+simulation of the ephemeral key succeeds except when the query (z, m) is queried
+to the RO before Sim gets the value z. One can prove that this only happens
+with negligible probability. After that, Sim simply follows the protocol normally,
+using the shares r that it computed honestly and r to compute the response
+i n
+P
+r = r , therefore simulating the transcripts of the protocol.
+i i
+If the adversary is able to forge a signature, say (c, r) on a message m with
+non-negligible probability ε, then Sim re-winds A to the point where it asked the
+r −c
+query (z∥m) to H, where z = g y . From that point, the simulator keeps simu-
+lating the protocol with fresh randomness and eventually will get a new forgery
+′ ′ ′
+(c , r ) on m with (c ̸= c). The probability that this happens is non-negligible in
+ε by the forking lemma. This means that, with non-negligible probability, Sim
+′ ′
+gets two pairs (c, r), (c , r ) such that
+′ ′
+r −c r −c
+z = g h = g h ,
+or, by expanding each factor,
+! !
+n−1 n−1
+Y Y
+′ ′ ′
+r x −c −c r x −c −c
+i i
+g (g ) · h = g (g ) · h
+T T
+i=1 i=1
+9
+This is without loss of generality in that the protocol is symmetric for all parties
+[page 36]
+VSS from Distributed ZK Proofs and Applications 37
+′
+r−r
+from which Sim can compute the discrete logarithm of h as x = −
+T T ′
+c −c
+P
+n−1
+x , given that it has all the shares x for i ̸= n.
+i=1 i i
+B More Efficient Threshold Protocols from Isogenies
+In this section, we first start with a brief introduction to isogeny-based cryptog-
+raphy and then present the current CSIDH-based DKG protocols and threshold
+signatures scattered throughout the literature [1, 2, 7, 12].
+B.1 Isogeny-based Cryptography
+Isogenies are rational maps between elliptic curves that are also homomorphisms
+with respect to the natural group structure on these curves. Our investigation is
+limited to the set E of supersingular elliptic curves over prime fields F and sepa-
+p
+rable F -rational isogenies defined between them (the so-called CSIDH setting).
+p
+Isogenies from an elliptic curve to itself are called endomorphisms. Under the
+addition and composition operations, the endomorphisms of elliptic curves form
+a ring. The subring of F -rational endomorphism rings of curves in E is always
+p
+√
+isomorphic to an order O in the quadratic imaginary field Q( −p). Separable
+isogenies are uniquely defined by their kernel, which can be identified with the
+kernels of ideal classes in the ideal-class group cl(O). As a result, we can see the
+class group as acting on the set E via a free and transitive group action.
+To ensure efficient computation of isogenies, the prime p is usually chosen
+Q
+such that p − 1 = 4 ℓi, where the ℓi are small prime factors. The factor 4
+i
+2 3
+ensures that p ≡ 3 mod 4 and that the special elliptic curve E0 : y = x + x
+is supersingular. Throughout this work, we assume that the class group cl(O)
+is known, enabling the transformation of arbitrary ideals into efficiently com-
+putable isogeny chains of degrees li using the relation lattice. We note that this
+is not a trivial assumption as current class group computations in reach fall
+short of realistic security levels [8, 11, 29] or lead to very slow protocols [17]. We
+point out, however, that there are polynomial-time quantum algorithms to this
+end [25]. We refer to [6, 8, 13, 39] for more details on the explicit computations
+of isogenies. For a more thorough introduction to isogenies and isogeny-based
+cryptography, we recommend [13, 16, 35].
+Finally, we note that class groups are generally of composite order. By work-
+ing in cyclic subgroups of cl(O) with generator g and order N | #cl(O), we can
+a
+redefine the group action as [ ] : Z × E → E, where ideals of the form g for
+N
+a ∈ Z can be reduced modulo the relation lattice and efficiently computed. To
+N
+′
+N/N
+work in a subgroup Z ′ ⊂ Z , we can simply use the generator g . For the
+N N
+rest of this work, we always assume the choice of the subgroup Z to be such
+N
+that {1, . . . , n} defines an exceptional set modulo N , i.e. that n is smaller than
+the smallest divisor of N .
+[page 37]
+38 S. Atapoor, K. Baghery, D. Cozzo, and R. Pedersen
+B.2 (Structured) PVPs and DKG Protocols
+(Structured) Piecewise Verifiable Proofs. We provide a brief overview of
+Piecewise Verifiable Proofs (PVPs) [7], as well as two available constructions
+that are utilized in the various threshold schemes from [1, 2, 7, 12]. PVPs are
+particular ZK proofs over secret shared data [10] that similarly consist of a
+collection of distributed relations R0, . . . , Rn, with the same witness space, where
+each statement can be verified independently. The goal of a PVP is to prove the
+existence of a witness w that satisfies (xi, w) ∈ Ri for every i ∈ {0, . . . , n}, given
+a list of statements x0, . . . , xn. The proof itself takes the form of (˜π, πi) ,
+i∈{0,...,n}
+where (˜π, π0) enables verification of x0 in relation to R0 (also known as the main
+or central proof), and πi for i ∈ {1, . . . , n} enables verification of xi in relation
+to Ri. Roughly speaking, PVPs [7] can be considered as a special case of NI-
+TZK proofs over shared data [10], when the proof piece (˜π, π0) associated to
+R0 is named the central proof, and the (˜π, πi)i∈{0,...,n} are the proof pieces that
+are only relevant for {R } . In [2, 7], the authors have presented PVP
+i i∈{0,...,n}
+schemes for the following list of n-distributed relations R = (R , . . . , R ),
+0 n
+′ ′ ′ k
+R = {((Ξ , F , F , . . . , F , F ), f (x)) | (F = [c f (0)]F ) },
+0 k 1 k l l
+1 k l l=1
+∀i = 1, . . . , n : R = {(x , f (x))|f (i) = x } (5)
+i i i
+10
+where the statement of R0 consists of a public exceptional set Ξk = {c1 =
+′ ′ 2k
+1, c2, . . . , ck} and a set of curves (F1, F , . . . , Fk, F ) ∈ E , and the statements
+1 k
+for the relations {Ri}i=1,··· ,n are elements of ZN . The witnesses for both PVP
+schemes is a secret polynomial f (X) ∈ ZN [X]t, which is a polynomial in the
+variable X with coefficients defined over ZN and have a maximum degree of t.
+In fact, the PVP scheme proposed in [7], is a special case of the PVP scheme
+11
+proposed in [2], when k = 1, i.e., Ξ1 = {c1 = 1} .
+Fig. 9 describes the prover and verification algorithms of the PVP schemes
+∗ λ
+proposed in [2, 7], where H : {0, 1} → {0, 1} is a random oracle and C :
+∗ λ 2λ
+{0, 1} × {0, 1} → {0, 1} is a commitment scheme that is collapsing [37,
+Definition 12] and quantum computationally hiding [7, Definition 2]. In [2, 7],
+the authors show that their PVP schemes are correct, sound (against the prover
+and t malicious verifiers) and ZK (i.e., TZK, ZK against t malicious verifiers),
+for the relation in equation (5) Their PVP schemes [2, 7] have a binary/ternary
+challenge space, and allow a prover to convince a set of verifiers that she knows
+the secret element f (0) ∈ Z that connects a pair or a set of elliptic curves with
+N
+correct factors through the group action [f (0)], and where each verifier has a
+share of f (0).
+Robust DKG Protocols for CSIDH. DKG protocols allow a group of parties
+to generate a secret and public key pair in a fully distributed manner. The
+10
+We can use superexceptional sets in the case, where all F = · · · = F = E , where
+1 k 0
+2 3
+E0 : y = x + x, see [3].
+11
+Note that a PVP scheme is a NI-TZK proof for its underlying n-distributed relation,
+and actually in both PVP schemes [2, 7], the authors implicitly prove the TZK and
+soundness against the prover and t malicious verifiers, but do not call them as such.
+[page 38]
+VSS from Distributed ZK Proofs and Applications 39
+Prover: Given, a witness polynomial f (X) ∈ Z [X] and a statement x =
+N t
+′ ′
+((Ξk , F1, F , . . . , Fk , F ), x1, · · · , xn)), outputs a non-interactive piecewise proof
+1 k
+π of the relations in equation (5).
+1. Parse Ξk = {c1, c2, . . . , ck }.
+2. For j = 1, . . . , λ: sample b ← Z [X] and compute
+j N t
+1 k
+ˆ ˆ
+F = [c1bj (0)]F1 , . . . , F = [ck bj (0)]Fk
+j j
+′ λ
+3. Sample y , y ← {0, 1} uniformly at random;
+0 0
+1 k 1 k
+ˆ ˆ ˆ ˆ
+4. Set C0 = C( F , · · · , F ∥ · · · ∥ F , . . . , F , y0),
+1 1 λ λ
+′ ′ ′ ′
+5. Set C = C(F , F ∥ · · · ∥ F , F , y ).
+0 1 1 k k 0
+′ λ
+6. For i = 1, . . . , n: sample yi, y ← {0, 1} and set
+i
+′ ′
+C = C(b (i) ∥ · · · ∥ b (i), y ) and C = C(x , y );
+i 1 λ i i i i
+′ ′ ′ ′
+7. d = d1 . . . dλ = H(C, C ), where C = (C0, . . . , Cn), C = (C0, . . . , Cn);
+8. For j = 1, . . . , λ: compute r (x) = b (x) − d f (x) mod N
+j j j
+′ ′ n
+9. Return ˜π = (C, C , r) and {πi = (yi, yi)}i=0, where r = (r1, . . . , rλ).
+Verification: Given, an index i ∈ {0, . . . , n}, a statement piece xi of the form
+′ ′
+x = (Ξ , F , F , · · · , F , F ) if i = 0, or x ∈ Z if i ̸= 0, as well as a proof
+0 k 1 1 k k i N
+′ ′
+piece (π, πe i) = ((C, C , r), (yi, y )), outputs true or false.
+i
+′ ′
+1. If C ̸= C(x , y ), then return false
+i i i
+′
+2. d1 . . . dλ = H(C, C );
+3. If i == 0:
+- For j = 1, . . . , λ:
+1 k
+e e
+- If d == 0: F ← [c r (0)]F , . . . , F ← [c r (0)]F ,
+j j 1 j 1 j k j k
+e1 ′ ek ′
+- else F j ← [c1rj (0)]F 1, . . . , F j ← [ck rj (0)]F
+k
+1 k 1 k
+e e e e
+- return C0 == C( F , · · · , F ∥ · · · ∥ F , · · · , F , y0)
+1 1 λ λ
+4. Else, return C == C(r (i) + d x ∥ · · · ∥ r (i) + d x , y )
+i 1 1 i λ λ i i
+Fig. 9. The prover and verification algorithms of the PVP schemes proposed in [7]
+(when k = 1, i.e., Ξ = {c = 1}) and [2].
+1 1
+property of robustness implies that this key pair generation always succeeds, even
+in the presence of malicious parties that can behave arbitrarily. In [7], Beullens,
+Disson, Pedersen, and Vercauteren constructed the first robust DKG protocol
+for CSIDH, called CSI-RAShi, that allows a set of parties to sample public key
+F = [x ]E in a distributed manner, with x being their Shamir secret shared
+1 0 0 0
+value. CSI-RAShi works in the majority honest setting and consists of two steps.
+In the first step, each party P samples a polynomial f (X) ∈ Z [X] , where
+i i N t
+n−1
+t ≤ ⌊ ⌋, and publishes F = [f (0)]F , while sharing the values f (j) among
+i i 0 i
+2
+the other parties {P } . To ensure the correctness of the shared values, parties
+j j∈[n]
+publish a PVP (i.e., a NI-TZK proof) for the relations R , . . . , R as described
+0 n
+earlier (in Fig. 9 for k = 1, i.e., Ξ = {c = 1}). Then, each other party P verifies
+1 1 j
+“their” relation R as well as the main relation R . In an honest-majority setting,
+j 0
+if all parties agree that their shares are correct, they can be certain that each
+one of them possesses a share of a unique polynomial f (X) of degree t, whose
+i
+evaluation in 0 is in committed in F = [f (0)]F . In the next step, parties use
+i i 0
+their committed values and in a round-robin manner compute the final public
+key [x ]E and attach a ZK proof for their correct action (i.e., updating the PK
+0 0
+correctly).
+[page 39]
+40 S. Atapoor, K. Baghery, D. Cozzo, and R. Pedersen
+In follow-up work [1], Atapoor, Baghery, Cozzo, and Pedersen presented a
+new variant of the CSI-RAShi DKG protocol (so-called Structured CSI-RAShi),
+that allows a set of parties to sample a structured public key (SPK), i.e. a
+k
+public key of the type {[c x ]E } , where Ξ := {c = 1, c , · · · , c } is an
+i 0 0 k 1 2 k
+i=1
+exceptional set, in a distributed manner. Structured CSI-RAShi also works in
+the majority-honest setting and allows a set of parties to sample an SPK at least
+3× faster than the case that one uses the extended and optimized version of CSI-
+RAShi [1]. Similar to CSI-RAShi, the structured CSI-RAShi also consists of two
+phases. Its first phase is the same as in the basic CSI-RAShi, but in the second
+phase, parties use multiples of their committed values f (0) and in a round-robin
+i
+manner compute the final SPK and attach a ZK proof for their correct action
+(i.e., updating the SPK correctly). Using multiples of the same secret allows to
+summarize multiple related statements into a single ZK proof.
+In a different work [2], the same authors presented two new DKG protocols
+for CSIDH-based primitives, but using the BGW VSS scheme [4]. The latter uses
+bivariate polynomials and is very efficient and achieves information-theoretical
+security, but it needs at least 2/3 of the parties to be honest and also requires
+interaction between the verifiers (shareholders) to check the validity of the shares.
+Then, in the second phase of their DKG protocols, parties use their secret shared
+value from the previous phase, namely f (0), and engage in a round-robin public
+i
+key computation protocol. In order to prove correct action, parties can now
+use PVPs instead of ZK proofs. The authors propose two protocols, one using
+(extended) public keys, and one using SPKs. For the latter, the structured PVPs
+from Fig. 9 are used. Fig. 10 summarizes both their DKG protocols and highlights
+the differences. Note that the first phases (the VSS) are identical.
+B.3 On the Security of ThreshER SharK
+Here we give an intuitive proof of the security of the protocol in Fig. 8. The proof
+is a reduction-based argument, which means that we show that given an adver-
+sary that breaks the sEU-CMA security of the signing protocol in Fig. 8, then we
+can construct an efficient algorithm S that solves a hard problem. The problem
+will be the one behind the CSI-SharK signature scheme, which is the Vectoriza-
+tion Problem with Auxiliary Inputs (VPwAI) [3]. The proof is analogous to the
+DL-based one given in [21, Theorem 2].
+Assume A is an adversary controlling up to t parties in the protocol in Fig. 8
+and that breaks the unforgeability property of the threshold signature. The sim-
+ulator S receives a set of k structured supersingular elliptic curves along with
+the exceptional set Ξ = {c = 0, c = 1, · · · , c },
+k 0 1 k−1
+
+∗ ∗ ∗ ∗
+Ξ , E , E = [c x ]E , · · · , E = [c x ]E
+k 0 1 1 0 k−1 k−1 0
+∗
+from the challenger. He needs to find the secret isogeny x . The simulator embeds
+the elliptic curves he got from the challenger into the protocol for computing
+the public key. Specifically, he simulates the DKG protocol, so that the resulting
+∗ ∗ ∗ ∗
+public key is E , E = [c x ]E , · · · , E = [c x ]E . To do this, like in the
+0 1 1 0 k−1 k−1 0
+[page 40]
+VSS from Distributed ZK Proofs and Applications 41
+Verifiable Secret Sharing (BGW VSS) [4]:
+1. For i = 1, . . . , n, player P
+i
+(i) (i) (i)
+(a) samples q (Z) ← ZN [Z]t and sets x = q (0),
+(i) (i) (i)
+(b) samples S (X, Y ) ← Z [X, Y ] with S (0, Z) = q (Z),
+N t
+(i) (i) (i) (i)
+(c) for j = 1, . . . , n, defines f (X) = S (X, j) and g (Y ) = S (j, Y ) and
+j j
+(i) (i)
+sends {f (X), g (Y )} privately to party Pj .
+j j
+(k) (k)
+2. For k = 1, . . . , n, each pair of players Pi, Pj checks that f (j) = g (i) and
+i j
+(k) (k)
+g (j) = f (i). Whenever one of these checks fails, the concerned player runs
+i j
+the conflict resolution procedure of BGW VSS scheme (reviewed in [2, Section
+3.1]. In case the procedure outputs ⊥, the dealer Pk of the concerned polynomials
+is disqualified, otherwise the protocol continues normally.
+3. In the end, all the honest players agree on the same set of qualified players
+Q ⊆ {1, . . . , n}, and the shared secret key x is given as the sum of the individual
+P
+(i)
+secrets of the qualified players x = x , while the parties’ shares of x can
+i∈Q
+P
+(i)
+be constructed as x = f (0).
+j
+i∈Q j
+Computing the Single /Structured Public Key:
+′
+4. Let Q = {1, . . . , n }. Given a superexceptional set Ξ = { c = 1 , c , . . . , c }, a
+k 1 2 k
+qualified set of parties engage in a round-robin protocol, and party Pi computes
+1 (i) 1 2 (i) 2 k (i) k
+F ← [x ]F , F ← [c2x ]F , . . . , F ← [ck x ]F ,
+i i−1 i i−1 i i−1
+1 2 k
+where F = F = · · · = F = E . At each step, party P also uses the
+0 0 0 0 i
+Structured PVP scheme given in Fig. 9, and creates and publishes a PVP proof,
+  
+(i) (i) (i) (i) 1 1 k k (i)
+π = (˜π , π , . . . , π ) ← Prover Ξ , ( F , F , · · · , F , F ); q (Z)
+1 ′ k i−1 i i−1 i
+n
+(i) (i) (i)
+which includes a main proof (˜π , π ) as well as individual proof pieces π for
+0 j
+each other player P . Note that in a single public key generation, they run the
+j
+PVP scheme in Fig. 9 for k = 1, i.e., Ξ1 = {c1 = 1} .
+(i) (i)
+(i)
+5. Each other player P verifies both Prover(j, f (0), π˜ , π ) and
+j
+j j
+1 1 k k (i) (i)
+Verifier(0, (Ξ , ( F , F , · · · , F , F )), π˜ , π ). Whenever a verifica-
+k i−1 i i−1 i 0
+(i) (i)
+tion of π fails, the verifier P broadcasts f (X). All other parties verify the
+j j
+(i)
+correctness of f (X) as in step 2. If it is correct, since there are at least t
+j
+(i)
+honest players, they will be able to reconstruct q (0), compute F and proceed
+i
+with the protocol (and potentially disqualify Pi). Otherwise, if the checks of
+(i)
+f (0) fail, the complaint can be ignored (or Pj disqualified). In the latter case,
+j
+the shares of P can also be reconstructed by the at least t honest players.
+j
+6. At the end of the round-robin, the parties return the structured public key
+1 2 k
+F ′ = [x0]E0 , F ′ = [c2x0]E0, · · · , F ′ = [ck x0]E0 .
+n n n
+Fig. 10. The DKG protocols of Atapoor, Baghery, Cozzo, and Pedersen for a single [2,
+Section 3] and an SPK generation [2, Section 4]. Both schemes use the BGW VSS [4]
+for secret sharing. The highlighted terms are particular for single PK computation.
+proof of the protocol in Fig. 6, he follows the protocol faithfully for all honest
+j ∗
+parties except one, say P ∗ , for which he sets E = E for i = 1, · · · , k − 1. This
+j i i
+P ∗
+∗ j −1
+way, the contribution of party P ∗ is implicitly set to be x − x .
+j i
+i=1
+[page 41]
+42 S. Atapoor, K. Baghery, D. Cozzo, and R. Pedersen
+1 tk
+After the key generation, the simulator samples d = (d , · · · , d ) and r =
+(1) (tk ) (i)
+(r , · · · , r ) uniformly at random. Then, he computes F = [d ]E for each
+i d
+i
+i = 1, · · · , t and programs the random oracle so that
+k
+d = H(F ∥ · · · ∥F ∥m).
+1 t
+k
+Then the simulator plays the role of the honest parties in step 1 of Fig. 8 so as to
+force the ephemeral curves to be F , · · · , F , for each one following exactly
+(1) (t )
+k
+the same strategy as in the proof of Fig. 6. This succeeds except if the query
+(F , · · · , F , m) was already asked the RO and the output was not d , · · · , d .
+1 t 1 t
+k k
+One can prove that this probability is negligible.
+After successfully simulating the ephemeral keys, the simulator can easily
+(j)
+∗
+simulate the partial responses. For r with i ̸= j , j = 1, · · · , t , the simulator
+i k
+(j)
+computes it by using the shares x and b it either chose or got from the
+i i
+P
+(j) (j) (j)
+(j)
+adversary. For r ∗ , the simulator simply computes r ∗ = r − r . This
+j j ∗ i
+i ̸=j
+concludes the simulation part.
+∗
+In order to extract the secret isogeny x , the simulator follows the following
+(1) (t )
+k
+strategy. After getting a forgery (d , · · · , d ), (r , · · · , r ) on a message m, he
+1 tk
+rewinds the adversary to the point where he makes the query (F ∥ · · · , F ∥m) to
+1 tk
+H. Then he continues to simulate from that point on with fresh randomness. By
+the forking lemma, with non-negligible probability, the adversary will produce
+(1) (t )
+˜ ˜ k
+a new forgery ( d , · · · , d ), (˜r , · · · , r˜ ), for the same message m. Then, the
+1 tk
+simulator computes
+(l) (l) X
+r − r˜
+∗
+x = − x ,
+j
+˜(l) (l)
+d − d
+∗
+j ̸=j
+which is a solution for the VPwAI.
+[page 42]

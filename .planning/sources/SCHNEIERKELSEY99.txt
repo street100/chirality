@@ -1,0 +1,1188 @@
+Secure Audit Logs to Supp
+Bruce Schneier
+fschneier,kelsey
+Counterpane Systems, 101 East Minnehaha
+Abstract
+In many real-world applications, sensitive informa-
+tion must b e kept in log les on an untrusted ma-
+chine. In the event that an attacker captures this
+machine, we would like to guarantee that he will
+gain little or no information from the log les and to
+limit his ability to corrupt the log les. We describ e
+a computationally cheap metho d for making all log
+entries generated prior to the logging machine's com-
+promise imp ossible for the attacker to read, and also
+imp ossible to undetectably mo dify or destroy.
+1 Intro duction
+A Description of the Problem We have an un-
+trusted machine, U , which is not physically secure
+or suciently tamp er-resistant to guarantee that it
+cannot b e taken over by some attacker. However,
+this machine needs to b e able to build and maintain
+a le of audit log entries of some pro cesses, measure-
+ments, events, or tasks.
+With a minimal amount of interaction with a trusted
+machine, T , we want to make the strongest security
+guarantees p ossible ab out the authenticity of the log
+on U . In particular, we do not want an attacker who
+gains control of U at time t to b e able to read log
+entries made b efore time t, and we do not want him
+to b e able to alter or delete log entries made b efore
+time t in such a way that his manipulation will b e
+undetected when U next interacts with T .
+It is imp ortant to note that U , while \untrusted,"
+isn't generally exp ected to b e compromised. How-
+ever, we must b e able to make strong statements
+ab out the security of previously-generated log en-
+tries even if U is compromised.
+In systems where the owner of a device is not the
+same p erson as the owner of the secrets within the
+
+A version of this pap er app eared in [SK98].
+
+ort Computer Forensics
+John Kelsey
+g@counterpane. com
+Parkway, Minneap olis, MN 55419
+device, it is essential that audit mechanisms b e in
+place to determine if there has b een some attempted
+fraud. These audit mechanisms must survive the
+attacker's attempts at undetectable manipulation.
+This is not a system to prevent all p ossible manip-
+ulations of the audit log; this is a system to detect
+such manipulations after the fact.
+Applications for this sort of mechanism ab ound.
+Consider U to b e an electronic wallet|a smart card,
+a calculator-like device, a dongle on a PC, etc.|
+that contains programs and data protected by some
+kind of tamp er resistance. The tamp er resistance is
+exp ected to keep most attackers out, but it is not
+100% reliable [AK96, McC96]. However, the wallet
+o ccasionally interacts with trusted computers (T )
+in banks. We would like the wallet to keep an au-
+dit log of b oth its actions and data from various
+sensors designed to resp ond to tamp ering attempts.
+Moreover, we would like this log to survive success-
+ful tamp ering, so that when the wallet is brought in
+for insp ection it will b e obvious that the wallet has
+b een tamp ered with.
+There are other examples of systems that could b en-
+e t from this proto col:
+ A computer that logs various kinds of network
+activity needs to have log entries of an attack
+undeleteable and unalterable, even in the event
+that an attacker takes over the logging machine
+1
+over the network.
+ An intrusion-detection system that logs the en-
+try and exit of p eople into a secured area needs
+to resist attempts to delete or alter logs, even af-
+ter the machine on which the logging takes place
+has b een taken over by an attacker [SK99].
+ A secure digital camera needs to guarantee
+the authenticity of pictures taken, even if it is
+reverse-engineered sometime later [KSH96].
+1
+In [Sto89 ], Cli Stoll attached a printer to a network com-
+puter for just this purp ose.
+[page 1]
+ A computer under the control of a marginally-
+trusted p erson or entity needs to keep logs that
+can't b e changed after the fact, despite the
+intention of the p erson in control of the ma-
+chine to \rewrite history" in some way. This
+also comes up when a secure copro cessor, or
+\dongle," is attached to an untrusted computer
+[KS96, SK97b].
+ A computer that is keeping logs of con dential
+information needs to keep that information con-
+dential even if it is taken over for a time by
+some attacker.
+ Mobile computing agents could b ene t from the
+ability to resist alteration of their logs even
+when they're running under the control of a ma-
+licious adversary [RS98].
+Limits on Useful Solutions A few moments' re-
+ection will reveal that no security measure can pro-
+tect the audit log entries written after an attacker
+has gained control of U . At that p oint, U will write
+to the log whatever the attacker wants it to write.
+All that is p ossible is to refuse the attacker the abil-
+ity to read, alter, or delete log entries made before
+he compromised the logging machine.
+If there is a reliable, high-bandwidth channel con-
+stantly available b etween T and U , then this prob-
+lem won't come up. U will simply encrypt each log
+entry as it is created and send it to T over this chan-
+nel. Once logs are stored by T , we are willing to
+trust that no attacker can change them.
+Finally, no cryptographic metho d can b e used to ac-
+tually prevent the deletion of log entries: solving
+that problem requires write-only hardware such as
+a writable CD-ROM disk, a WORM disk,or a pa-
+p er printout. The only thing these cryptographichic
+proto cols can do is to guarantee detection of such
+deletion, and that is assuming U eventually manages
+to communicate with T .
+These three statements de ne the limits of useful so-
+lutions to this problem. We are able to make strong
+statements only ab out log entries U made b efore
+compromise, and a solution to do so is interesting
+only when there is no communications channel of
+sucient reliability, bandwidth, and security to sim-
+ply continuously store the logs on T .
+In essense, this technique is an implementation of
+an engineering tradeo b etween how \online" U is
+and how often we exp ect U to b e compromised. If
+we exp ect U to b e compromised very often|once a
+minute, for example|then we should send log en-
+tries to T at least once or twice every minute; hence
+U will need to b e online nearly all the time. In many
+systems, U is not exp ected to b e compromised nearly
+as often, and is also not online nearly as continu-
+ously. Therefore, we only need U to communicate
+log entries to T infrequently, at some p erio d related
+to the frequency with which you exp ect that U may
+b e compromised. The audit log technique in our pa-
+p er enables this tradeo . It provides a \knob" that
+the system architect can adjust based on his judge-
+ment of this tradeo ; furthermore, the knob can b e
+adjusted during the op eration of the system as ex-
+p ectations of the rate of compromise change.
+Organization of This Pap er The remainder of
+this pap er is divided into sections as follows: In Sec-
+tion 2 we discuss notation and to ols. In Section 3
+we present our general scheme. Then, in Section 4
+we discuss some extensions and variations on the
+scheme. Finally, in Section 6 we provide a summary
+of what we've done and interesting directions for fur-
+ther research in this area.
+2 Notation and To ols
+In the remainder of this pap er, we will use the fol-
+lowing notation:
+1. I D represents a unique identi er string for an
+x
+entity, x, within this application.
+2. P K E (K ) is the public-key encryption, un-
+P K
+x
+der x's public key, of K , using an algorithm such
+as RSA [RSA78] or ElGamal [ElG85].
+3. S I GNS K (Z ) is the digital signature, under x's
+x
+private key, of Z , using an algorithm such as
+RSA or DSA [NIST94].
+4. E (X ) is the symmetric encryption of X un-
+K0
+der key K , using an algorithm such as DES
+0
+[NBS77], IDEA [LMM91], or Blow sh [Sch94].
+5. M ACK (X ) is the symmetric message authenti-
+0
+cation co de (HMAC or NMAC [BCK96]), under
+key K0 , of X .
+6. hash(X ) is the one-way hash, using an algo-
+rithm such as SHA-1 [NIST93] or RIPE-MD
+[DBP96], of X .
+7. X ; Y represents the concatenation of X with Y .
+[page 2]
+Descriptions of most of these algorithms are in
+[Sti95, Sch96, MOV97].
+Note that all authenticated proto col steps in this pa-
+p er should include some nonce identifying the sp e-
+ci c application, version, proto col, and step. This
+nonce serves to limit damaging proto col interactions,
+either accidental or intentional [And95, KSW98]. In
+our proto cols, we will use p to represent this unique
+step identi er.
+Additionally, many of the proto cols require the two
+parties to establish a secure connection, using an
+authentication and key-agreement proto col that has
+p erfect forward secrecy, such as authenticated Die-
+Hellman. The purp ose of this is for the two parties to
+prove their identity to each other, and to generate
+a shared secret with which to encrypt subsequent
+messages in the proto col.
+In the remainder of this pap er, we will use the fol-
+lowing players:
+1. T is the trusted machine. It may typically
+b e thought of as a server in a secure lo cation,
+though it may wind up b eing implemented in
+various ways: a tamp er-resistant token, a bank
+ATM machine, etc.
+2. U is the untrusted machine, on which the log is
+to b e kept.
+3. V is a mo derately-trusted veri er, who will b e
+trusted to review certain kinds of records, but
+not trusted with the ability to change records.
+Note that not all of our implementations will b e
+able to supp ort V .
+In this pap er, we assume that U has b oth short-
+term and long-term storage available. The long-
+term storage will store the audit log, and we as-
+sume that it is suciently large that lling it up is
+not a problem. We assume that U can irretrievably
+delete information held in short-term memory, and
+that this is done each time a new key is derived.
+We also assume that U has some way of generating
+random or cryptographically strong pseudorandom
+values. Finally, we assume the existence of several
+cryptographic primitives, and a well-understo o d way
+to establish a secure connection across an insecure
+medium. Metho dologies for all of these are describ ed
+in great detail elsewhere: see [Sti95, Sch96, MOV97].
+3 A Description of Our
+Metho d
+Our system leverages the fact that the untrusted ma-
+chine creating the log le initially shares a secret key
+with a trusted veri cation machine. With this key,
+we create the log le.
+The security of our log le comes from four basic
+facts:
+1. The log's authentication key is hashed, using a
+one-way hash function, immediately after a log
+entry is written. The new value of the authenti-
+cation key overwrites and irretrieveably deletes
+the previous value.
+2. Each log entry's encryption key is derived, using
+a one-way pro cess, from that entry's authentica-
+tion key. This makes it p ossible to give encryp-
+tion keys for individual logs out to partially-
+trusted users or entities (so that they can de-
+crypt and read entries), without allowing those
+users or entities to make undetectable changes.
+3. Each log entry contains an element in a hash
+chain that serves to authenticate the values of
+all previous log entries [HS91, SK97a]. It is
+this value that is actually authenticated, which
+makes it p ossible to remotely verify all previ-
+ous log entries by authenticating a single hash
+value.
+4. Each log entry contains its own p ermission
+mask. This p ermission mask de nes roles in
+a role-based security scheme; partially-trusted
+users can b e given access to only some kinds of
+entries. Because the encryption keys for each
+log entry are derived partly from the log entry
+typ e, lying ab out what p ermissions a given log
+entry has ensures that the partially-trusted user
+simply never gets the right key.
+3.1 Log Entry De nitions and Con-
+struction Rules
+All entries in the log le use the same format, and are
+constructed according to the following pro cedure:
+1. Dj is the data to b e entered in the j th log en-
+try of I Dlog . The sp eci c data format of D
+is not sp eci ed in our scheme: it must merely
+b e something that the reader of the log entries
+[page 3]
+W E (D )
+j  1 Kj  1 j  1
+W -
+j
+K = H (W ; A
+j j
+
+- 
+E (D )
+ K j
+j
+-
+Y =
+j
+D
+j
+? ?
+W E (D )
+j Kj j
+Figure 1: Adding
+will unambiguously understand, and that can
+b e distinguished in virtually all cases from ran-
+dom gibb erish. (If we are dealing with raw bi-
+nary data here, we may add some structure to
+the data to make detection of garbled informa-
+tion likely, though this is seldom going to b e
+imp ortant.)
+2. W is the log entry typ e of the j th log entry.
+j
+This typ e serves as a p ermissions mask for V ; T
+will b e allowed to control which log entry typ es
+any particular V will b e allowed to access.
+3. A is the authentication key for the j th entry
+j
+in the log. This is the core secret that provides
+all of this scheme's security. Note that U must
+generate a new A b efore starting the log le;
+0
+A can b e given to U by T at startup, or U can
+0
+randomly generate it and then securely transmit
+it to T .
+4. K = hash(\Encryption Key"; W ; A ). This is
+j j j
+the key used to encrypt the j th entry in the
+log. Note that Wj is used in the key derivation
+to prevent the Veri er getting decryption keys
+for log entry typ es to which he is not p ermitted
+access.
+5. Yj = hash(Yj  1 ; EK (Dj ); Wj ). This is
+j
+the hash chain which we maintain, to allow
+partially-trusted users, V s, to verify parts of the
+log over a low-bandwidth connection with the
+Y Z A
+j  1 j  1 j
+?
+  
+
+)
+j
+     
+? ?
+H (Y ; E (D ); W )
+j  1 K j j
+j
+?
+- 
+MAC (Y ) A = H (A )
+Aj j j +1 j
+? ? ?
+Y Z A
+j j j +1
+an entry to the log.
+trusted machine, T . Yj is based on EK (Dj )
+j
+instead of Dj so that the chain can b e veri-
+ed without knowing the log entry. At startup,
+Y 1 is de ned as a twenty-byte blo ck of binary
+2
+zeros.
+6. Z = M AC (Y ).
+j A j
+j
+7. L = W ; E (D ); Y ; Z , where L is the j th
+j j Kj j j j j
+log entry.
+8. Aj +1 = hash(\Increment Hash"; Aj ).
+Note that when A and K are computed, the
+j +1 j
+previous A and K values are irretrieveably de-
+j j  1
+stroyed; under normal op eration there are no copies
+of these values kept on U . Additionally, K is de-
+j
+stroyed immediately after use in Step (4). (Natu-
+rally, an attacker will probably store A values after
+j
+he takes control of U .)
+The ab ove pro cedure de nes how to write the j th
+entry into the log, given A , Y , and D . Fig-
+j  1 j  1 j
+ure 1 gives an illustration of this pro cess.
+If an attacker gains control of U at time t, he will
+have a list of valid log entries, L ; L ; : : : ; L , and
+1 2 t
+the value A . He cannot compute A for any
+t+1 t n
+n  t, so he cannot read or falsify any previous
+entry. He can delete a blo ck of entries (or the entire
+log le), but he cannot create new entries, either
+2
+There is no security reason for this; it has to b e initialized
+as something.
+[page 4]
+past entries to replace them or future entries. The
+next time U interacts with T , T will realize that
+entries have b een deleted from the log and that 1)
+U may have committed some invalid actions that
+have not b een prop erly audited, and 2) U may have
+committed some valid actions whose audit record
+3
+has b een deleted.
+3.2 Startup: Creating the Log le
+In order to start the log le, U must irrevo cably com-
+mit A to T . Once A has b een committed to, there
+0 0
+must b e a valid log on U , prop erly formed in all
+ways, or T will susp ect that someone is tamp ering
+with U .
+In the simplest case, T is able to reliably receive
+a message (but p erhaps not in realtime) from U . U
+knows T 's public key, and has a certi cate of her own
+public key from T . The proto col works as follows:
+1. U forms:
+K , a random session key.
+0
+d, a current timestamp.
++
+d , timestamp at which U will time out.
+I D , a unique identi er for this log le.
+log
+C , U 's certi cate from T .
+U
+A , a random starting p oint.
+0
+X = p; d; C ; A .
+0 U 0
+She then forms and sends to T :
+M = p,I D , P K E (K ),
+0 U P KT 0
+E (X ; S I GN (X )),
+K0 0 S KU 0
+where p is the proto col step identi er.
+2. U forms the rst log entry, L0 , with
+W0 = Log leInitializationTyp e and D0 =
++
+d; d ; I Dlog ; M0 . Note that U do es not store
+A0 in the clear, as this could lead to replay at-
+tacks: an attacker gets control of U and forces
+a new audit log with the same A0 . U also stores
+hash(X ) lo cally while waiting for the resp onse
+0
+message.
+3. T receives and veri es the initialization mes-
+sage. If it is correct (i.e., it decrypts correctly,
+U 's signature is valid, U has a valid certi cate),
+then T forms:
+3
+If the attacker gains control of U b efore Step (8), he can
+learn At . In this case the tth log entry is not secured from
+deletion or manipulation.
+X = p; I D ; hash(X )
+1 log 0
+T then generates a random session key, K1 , and
+forms and sends:
+M = p, I D , P K E (K ),
+1 T P KU 1
+E (X ; S I GN (X )).
+K1 1 S KT 1
+4. U receives and veri es M . If all is
+1
+well, then U forms a new log entry,
+L , with W =Resp onseMessageTyp e and
+j j
+D = M . U also calculates A =
+j 1 1
+hash(\Increment Hash"; A ).
+0
+If U do esn't receive M by the timeout time
+1
++
+d , or if M is invalid, then U forms a new log
+1
+entry with W = AbnormalCloseTyp e and
+j
+D = the current timestamp and the reason for
+j
+closure. The log le is then closed.
+Dep ending on the application, we may or may not
+allow U to log anything b etween the time it sends
+M and the time it receives M . In high-security
+0 1
+applications, we might not want to take the chance
+that there are any problems with T or the communi-
+cations. In other applications, it might b e allowable
+for U to p erform some actions while waiting for T
+to resp ond.
+The purp ose of writing the ab ort-startup message
+is simply to prevent there ever b eing a case where,
+due to a communications failure, T thinks there is a
+log le b eing used even though none exists. Without
+this protection, an attacker could delete U 's whole
+log le after compromise, and claim to simply have
+failed to receive M during the startup. In imple-
+1
+mentations where U waits for the resp onse message
+b efore writing any log entries, M will b e the second
+1
+message written in the log as well as the last. Other-
+wise, when T sees this message, he will b elieve either
+that U didn't receive the resp onse message, or that
+U was compromised b efore the resp onse message.
+3.3 Closing the Log le
+Closing the log le involves three op erations: Writ-
+ing the nal-record message, Df , (the entry co de
+is NormalCloseMessage and the data is a times-
+tamp), irretrieveably deleting Af and Kf , and
+(in some implementations) actually closing the le.
+Note that after the le has b een prop erly closed, an
+attacker who has taken control of U cannot make
+any alteration to the log le without detection. Nor
+can an attacker delete some entries (and p ossibly
+add others) and then create a valid close- le entry
+[page 5]
+earlier in the log. Finally, the attacker cannot delete
+the whole log le, b ecause of the earlier interaction
+b etween U and T . Any of these changes will b e de-
+tected when T sees the nal log le.
+3.4 Validating the Log
+When T receives the complete and closed log, he
+can validate it using the hash chain and Zf (since
+it already knows D0 ). He can also derive all the
+encryption keys used, and thus read the whole audit
+log.
+3.5 Veri cation, Veri ers, and
+Querying Entries
+At times, a mo derately-trusted p erson or machine,
+called V , may need to verify or read some of the
+log le's records while they are still on U . This is
+made p ossible if T has sent M1 to U (see Section
+3.3, and if V has a high-bandwidth channel available
+to and from U . Note that this can o ccur b efore T
+has received a copy of the log from U , and b efore U
+has closed the log le.
+1. V receives a copy of the audit log,
+L0 ; L1 ; L2 ; : : : ; Lf , where f is the index value
+of the last record, from U . Note that U do es
+not have to send V a complete copy of the au-
+dit log, but it must send V all entries from L
+0
+through some L , including the entry with M .
+f 1
+2. V go es through the hash chain in the log entries
+(the Y values), verifying that each entry in the
+i
+hash chain is correct.
+3. V establishes a secure connection with T .
+4. V generates a list of all the log entries she wishes
+to read, from 0 to n. This list contains a rep-
+resentation of the log entry typ e and index of
+each entry to which the veri er is requesting
+access. (Typically, only some log entry typ es
+will b e allowed, in accordance with V 's p ermis-
+sion mask.) This list is called Q[0::n], where
+Q = j; W .
+i j
+5. V forms and sends to T :
+M = p; I D ; f ; Y ; Z ; Q[0::n]:
+2 log f f
+6. T veri es that the log has b een prop erly created
+on U , and that V is authorized to work with log.
+T knows A so he can calculate A ; this allows
+0 f
+him to veri es that Z = M AC (Y )). If there
+f A f
+f
+is a problem, T sends the prop er error co de to V
+and records that there is a problem with I D
+log
+on U or a problem with V .
+7. If there are no problems, T forms a list, R [1::n],
+of resp onses to the requests in Q. Each entry
+in Q gets a resp onding entry in R : either giving
+the veri er the decryption key for that record,
+or else giving it an error co de describing the rea-
+son for the refusal of access. (Typically, this will
+b e b ecause the log entry typ e isn't allowed to
+b e read by this veri er.) Note that T computes
+these keys based on the log entry typ e co des
+given. If V provides incorrect co des to T , the
+keys will b e incorrect and V will b e unable to
+decrypt the log entries. Additionally, V will not
+b e able to derive the right key from the key he
+has b een given.
+8. T forms and sends to V :
+M = p; R [0::n].
+3
+9. V is now able to decrypt and read, but not to
+change, the log entries whose keys were sent in
+M . V is also convinced that the log entries are
+4
+authentic, since a correct MAC on any hash-
+chain value is essentially a MAC on all previous
+entries as well.
+10. V deletes the key it established with T in Step
+(3). This guarantees that an attacker cannot
+read U 's log le if V is compromised later.
+Of course, if V is compromised at the start of this
+proto col with T , it will b e able to read U 's log le.
+Presumably, V will have its own authenticated log-
+les and will b e regularly audited to reduce the like-
+liho o d of this problem o ccuring.
+4 Applications and Extensions
+4.1 Abnormal Shutdowns
+In some systems, abnormal shutdowns (e.g., caused
+by a system crash or p ower outage) are a normal part
+of op erations. The mechanism for closing the log le
+do esn't work in this situation{it will b e imp ossible
+to distinguish the log of a system that crashed at
+12:10 PM and the log of a system that was taken
+over at 2:00 PM, and then had all records entered
+since 12:10 PM truncated.
+[page 6]
+To deal with this, we change our routine after writ-
+ing a log entry slightly: After we compute the new
+A key value, we generate a sp ecial Abnormal Shut-
+j
+down message and store it in nonvolatile storage. At
+the same time as we write the next log entry, we irre-
+trieveably delete this message from nonvolatile stor-
+age. (It is critical that it b e irretrieveably deleted;
+otherwise, an attacker can silently truncate the log.)
+When U \wakes up" after a system crash, it copies
+the Abnormal Shutdown message to the log le. An
+attacker who takes U over is able to do the same
+thing, but is not able to delete any log entries in this
+way. (He can always delete the log entries, but he
+cannot do so without the fact b eing detected later.)
+Note that in real-world systems, there will proba-
+bly not b e an atomic op eration to delete the pre-
+vious Abnormal Shutdown message, write the next
+log entry, and generate and store a new Abnormal
+Shutdown message. However, this can b e made to
+happ en in a very short time window, so that the
+likeliho o d of a system crash during the op eration is
+very small.
+Real-world systems may also have to deal with the
+diculty of really deleting data from some non-
+volatile media. If this is a ma jor issue, we may end
+up storing these Abnormal Shutdown messages en-
+crypted, and also storing the keys. We can then
+attempt to overwrite the stored key many times in
+succession after each new log entry is written.
+4.2 An Oine Variant
+In the proto cols and message formats given in Sec-
+tion 3.3, we left the sp eci cs of the timing of M from
+1
+T to U op en. This allows us to create a completely
+oine variant using couriers as the only communi-
+cations medium. Thus, M and M can b e sent via
+0 1
+courier on diskettes. If a voice channel is available,
+someone can also read the hash of M from U over
+0
+the line for additional security.
+4.3 Voice Line Only
+It is also p ossible to reduce the proto cols for start-
+ing up a log le and to verify messages that can
+b e sent over a voice line directly, either by read-
+ing them over the line or by using DTMF tones.
+For the rst proto col, I DU ; I Dlog ; hash(M0 ) must
+b e read over the line. In practice, this can proba-
+bly b e reduced down to 22 digits (with the SHA-1
+4
+hash reduced to only 20 digits). This will provide
+resistance against practical attacks that do not in-
+volve compromise of U b efore the log le is created.
+For the second proto col, we must send the last entry
+of the hash chain (ab out 40 digits) and 20 digits of
+the MAC. This would b e impractical for a human to
+handle via a phone keypad, but might b e done by
+voice-recognition, p erhaps involving some additional
+correction digits.
+This variant might b e useful for applications in
+which some piece of equipment do esn't have any
+direct access to communications with the outside
+world, but which has a keyb oard and display. A
+human user using a telephone, cellphone, or satellite
+phone could then start up the audit logs. For exam-
+ple, we might have the pro cessor inside a vending
+machine maintain such logs. It might b e useful to
+allow a user to verify the contents of the log le with
+a Palm Pilot and a cellphone.
+4.4 Cross-Peer Linkages: Building a
+Hash Lattice
+If there are multiple instances of U executing this
+same proto col, they can cross-link their audit logs
+with each other. In applications where there are
+many instances of T and with di erent instances
+of U authenticating their log les with di erent
+instances of T , this cross-linking can make back-
+alteration to audit logs impractical, even with one
+or more compromised instances of U or even (in
+some cases) T . This will also decrease the freedom
+of any compromised U machine to alter logs, b ecause
+it keeps having to commit to its log's current state
+on other uncompromised machines.
+This cross-authentication is done in addition to the
+rest of the scheme as describ ed ab ove. To cross-
+authenticate b etween two untrusted machines, U
+0
+and U , we execute the following proto col.
+1
+1. U and U exchange identities and establish a
+0 1
+secure connection.
+2. U forms and enters into its own log an entry,
+0
+in p osition j , with:
+Wj = \Cross Authentication Send",
+Dj = \Cross Authentication Send",
+I DU ; d0 ,
+1
+4
+We get mo derate resistance to targeted collision attacks,
+but not to free collision atacks, with messages of 20 decimal
+digits.
+[page 7]
+where d is U 's timestamp.
+0 0
+3. U forms and sends to U :
+0 1
+M = p; Y ; d .
+4 j 0
+Recall that Y is the current value of U 's hash
+j 0
+chain.
+4. U receives this message, and veri es that the
+1
+timestamp is approximately correct. If so, U
+1
+writes a log entry in p osition i with:
+W = \Cross Authentication Re-
+i
+ceive",
+D = \Cross Authentication Receive",
+i
+I D , d , Y .
+U0 0 j
+Then U forms and sends to I D
+1 U0
+M = p; Y .
+5 i
+If U do esn't agree with the timestamp, it writes
+1
+a log entry in p osition i with:
+W = \Cross Authentication Receive
+i
+Error,
+D = \Cross Authentication Receive Er-
+i
+ror", I D , d , d , Y ,
+U 0 1 j
+0
+where d is U 's timestamp. Then U forms and
+1 1 1
+sends to U :
+0
+M = p; Y ; E r r or C ode.
+6 i
+The proto col is then terminated.
+5. U receives M and pro cesses it. If there was
+0 6
+no error in receiving M , and if M was not an
+6 6
+error message, then U writes an entry to the
+0
+log at p osition j + 1 with:
+W = \Cross Authentication Re-
+j +1
+ply",
+D = \Cross Authentication Reply",
+j +1
+I DU , Yi .
+1
+If it was an error, or if the exp ected message
+do esn't arrive b efore timeout, then U0 writes
+an entry to the log at p osition j + 1 with:
+W = \Cross Authentication Reply
+j +1
+Error",
+D = \Cross Authentication Reply Er-
+j +1
+ror", I D , ErrorCo de.
+U1
+If mutual cross-p eer linking is required, U could
+1
+then initiate this same proto col with U .
+0
+Cross linkages are a way to interweave the audit logs
+of di erent U s, so that it would b e harder to erase
+the history of a particular U . For example, consider
+i
+a network of electronic wallets: smart cards, PC-
+Cards, PalmPilot-like PDAs, etc.. The wallets, U s,
+would each keep their own audit log, and download
+it to a banking terminal, T , whenever the two inter-
+acted. (Presumably, the wallets would only interact
+with the banking terminals o ccasionally: to upload
+or download money, as part of a regular audit cycle,
+etc.)
+A wallet-to-wallet transfer proto col could make use
+of this system of cross-p eer linkages, and exchange
+audit entries every time two wallets interacted.
+Pieces of the resulting hash lattice would b e down-
+loaded to T whenever a wallet interacted with T .
+Even if a particular wallet, U , did not interact with
+0
+T for a long time, the other wallets that it did in-
+teract with would interact with T , allowing T to
+at least partially reconstruct what happ end to U .
+0
+And if the tamp er-resistance in U was defeated, the
+0
+other entries in the hash lattice would help the bank
+reconstruct any fraudulant transactions and trace
+what had happ ened.
+This system of cross-linking audit trails also has ap-
+plications where multiple audit trails are on the same
+physical device. For examp e, a smart card might
+run several di erent commerce applications. Or a
+rewall might run several di erent security applica-
+tions. In this situation, it would make sense for each
+application to keep its own audit log (the hardware
+itself might keep a sep erate audit log), and that they
+would all interact using the hash lattice proto col. In
+this way, the interacting audit logs could provide evi-
+dence even in the event of one audit log b eing altered
+or destroyed.
+4.5 Replacing T with a Network of
+Insecure Peers
+We can run this whole scheme using multiple un-
+trusted machines, U0 ; U1 ; :::; Un , to do all the tasks
+of T . Since T is a huge target, this could p oten-
+tially increase security. Basically, this involves an
+extension of the hash lattice ideas from the previous
+section.
+Let U0 and U1 b oth b e untrusted machines, with U0
+ab out to start an audit log. U1 will serve as the
+trusted server for this audit log.
+[page 8]
+1. U and U establish a secure connection.
+0 1
+2. U forms:
+0
+d, a current timestamp.
++
+d , timestamp at which U0 will time out.
+I Dlog , a unique identi er for this log le.
+A , a random starting p oint.
+0
+I D ; I D are unique identi ers for U
+U0 U1 0
+and U , resp ectively.
+1
+X = p; I D ; I D ; d; I D ; A .
+0 U U log 0
+0 1
+She then forms and sends to U
+1
+M = X .
+0 0
+3. U forms the rst log entry with:
+0
+W = Log leInitializationTyp e,
+0
++
+D = d; d ; I D ; M .
+0 log 0
+Again, U do es not store A in the clear to pro-
+0 0
+tect against a replay attack. U also calculates
+0
+and stores hash(X ) lo cally while waiting for
+0
+the resp onse message from U .
+1
+4. U receives and veri es that M is well formed.
+1 0
+If it is, then U forms:
+1
+X1 = p; I Dlog ; hash(X0 )
+U then forms and sends to U :
+1 0
+M1 = X1 .
+5. U receives and veri es M . If all is well, then
+0 1
+U forms a new log entry with:
+0
+W = Resp onseMessageTyp e,
+0
+Dj = M1 :
+If U do esn't receive M by the timeout time
+0 1
++
+d , or if M is invalid, then U forms a new log
+1 0
+entry with:
+W0 = AbnormalCloseTyp e,
+D = the current timestamp and the rea-
+j
+son for closure.
+The log le is then closed.
+One p otential issue here is that an attacker may
+compromise U1 , allowing the wholesale alteration of
+entries in the log le. There are two imp erfect solu-
+tions to this:
+U should log the same data in several parallel
+0
+log les, with each log le using a di erent un-
+trusted server as its trusted server.
+U may commit, in the rst proto col message,
+0
+to a numb er N that will b e the index numb er
+of its nal log entry. U then computes A and
+1 N
+K , stores these values, and deletes A . If an
+0::N 0
+attacker compromises U , he will learn what he
+1
+needs to read and to close the log le on U , but
+0
+not what he needs to alter any other log entries.
+It is worth noting that these measures do not protect
+the secrecy of a log le once an attacker has compro-
+mised b oth U and U . An improved solution is for
+0 1
+U to use a secret-sharing scheme to store A among
+0 0
+n untrusted machines, any m of which could then
+recover it.
+Another solution is for U to keep parallel log les
+0
+in the manner describ ed ab ove on n machines, but
+generating (for each log entry that needed to b e kept
+secret) n   1 random bit strings, Pi of length equal to
+that of Dj . U0 then stores Dj  P0  P1  :::  PN  2
+in one log le, and each pad value in another log le.
+In practice, these kinds of distributed schemes seem
+to work b etter for authenticating the log entries than
+for protecting their secrecy.
+This kind of redundancy has considerable b ene ts in
+applications where even the trusted computers are
+not very trusted: e.g., electronic wallet applications
+where the U s are customer cards and the T s are mer-
+chant terminals, vending applications where the U s
+are customer cards and the T s are vending machines
+(or parking garage machines, or public transp orta-
+tion terminals, or pay telephones) that may b e in
+remote lo cations. It also can serve as an extra mea-
+sure of security in applications where T s are trusted.
+5 Using the Audit Log as a
+Forensic To ol
+The primary b ene t of our complicated proto col for
+generating audit logs and audit-log entries is that
+it aids in forensic analysis [Wil97, SK99]. The fol-
+lowing discussion assumes that audit log entries de-
+tect an intrusion (record the op ening of a do or, the
+removal of a tamp er-resistant coating, access of a
+normally secret le, and so on). If an attacker can
+gain control of U without triggering an alarm condi-
+tion and asso ciated audit-log entry, then this system
+cannot help.
+[page 9]
+Audit logs are useless unless someone reads them.
+Hence, we rst assume that there is a software pro-
+gram whose job it is to scan all audit logs and lo ok
+for suspicious entries. In our system, there are two
+typ es of suspicious entries. First, there are valid
+entries that indicate an intrusion (for example, any
+of the alarm conditions mentioned in the previous
+paragraph). Second, there are invalid entries that
+indicate that the audit log has b een tamp ered with.
+Since an attacker who gains access to a device with
+this typ e of logging has only two options{leave the
+incriminating log entries in the log or deleting them
+and insuring that the deletion will b e noticed{one
+of these two suspicious entry typ es will indicate a
+break-in.
+After that, the details are completely dep endent on
+the particular log entries. If there is an invalid entry,
+one can immediately assume that all entries afer the
+last valid one are susp ect and that all entries b efore
+the rst invalid one are genuine.
+6 Summary and Conclusions
+Many security systems, whether they protect pri-
+vacy, secure electronic-commerce transactions, or
+use cryptography for something else, do not directly
+prevent fraud. Rather, they detect attempts at fraud
+after the fact, provide evidence of that fraud in or-
+der to convict the guilty in a court of law, and
+assume that the legal system will provide a \back
+channel" to deter further attempts. We b elieve that
+elded systems should recognize this fundamental
+need for detection mechanisms, and provide audit
+capabilities that can survive b oth successful and un-
+successful attacks. Additionally, an unalterable log
+should make it dicult for attackers to cover their
+tracks, meaning that the victims of the attack can
+quickly learn that their machine has b een attacked,
+and take measures to contain the damage from that
+attack. The victims could then revoke some pub-
+lic key certi cates, inform users that their data may
+have b een compromised, wip e the machine's storage
+devices and restore it from a clean backup, or im-
+prove physical and network security on the machine
+to prevent further attacks.
+In this pap er, we have presented a general scheme
+that allows keeping an audit log on an insecure ma-
+chine, so that log entries are protected even if the
+machine is compromised. We have shown several
+variations to this scheme, including one that is suit-
+able for multiple electronic wallets interacting with
+each other but not connected to a central secure net-
+work. This scheme, combined with physical tamp er-
+resistance and p erio dic insp ection of the insecure
+machines, could form the basis for highly trusted
+auditing capabilities.
+Our technique is strictly more p owerful than sim-
+ply p erio dically submitting audit logs and log entries
+to a trusted time-stamping server [HS91]: the p er-
+record encryption keys and p ermission masks p er-
+mit selective disclosure of log information, and there
+is some protection against dential-of-service attacks
+against the communications link b etween the inse-
+cure machine and the trusted server.
+The primary limitation of this work is that an at-
+tacker can sieze control of an insecure machine and
+simply continue creating log entries, without trying
+to delete or change any previous log entries. In any
+real system, we envision log entries for things like
+\Tamp er-resistance breach attmpt" that any suc-
+cessful attacker will want to remove. Even so, the
+p ossibility of an unlogged successful attack make it
+imp ossible to b e certain that a machine was uncom-
+promised b efore a given time. A suciently sneaky
+attacker might even create log entries for a phony
+attack hours after the real, unlogged, compromise.
+In future work, we intend to expand this scheme to
+deal with the multiparty situation more cleanly. For
+example, we might like to b e able to sp ecify any
+three of some group of ve no des to play the part of
+the trusted machine. While this is clearly p ossible,
+we have not yet worked out the sp eci c proto cols.
+We also might to use ideas from the Rampart system
+[Rei96] to facilitate distributed trust. Also, it would
+b e useful to anonymize the communications and pro-
+to cols b etween an untrusted machine and several of
+its p eers, which are playing the part of the trusted
+machine in our scheme. This would make it harder
+for an attacker to compromise one machine, and then
+learn from it which other machines to compromise
+in order to b e able to violate the log's security on
+the rst compromised machine.
+7 Acknowledgments
+The authors would like to thank Hilarie Orman and
+David Wagner, as well as the anonymous USENIX
+Security Sump osium and TISSEC referees, for their
+helpful comments; and David Wagner, again, for the
+LaTeX gure. This work is patent p ending in the
+United States and other countries.
+[page 10]
+References
+[And95] R. Anderson, \Robustness Princi-
+ples for Public Key Proto cols," Ad-
+vances in Cryptology | CRYPTO
+'95, Springer-Verlag, 1995, pp. 236{
+247.
+[AK96] R. Anderson and M. Kuhn, \Tam-
+p er Resistance: A Cautionary Note,"
+Proceedings on the Second USENIX
+Workshop on Electronic Commerce,
+Nov 1996, pp. 1{11.
+[BCK96] M. Bellare, R. Canetti, and H.
+Krawcyzk, \Keying Hash Functions
+for Message Authentication," Ad-
+vances in Cryptology | CRYPTO
+'96, Springer-Verlag, 1996, pp. 1{15.
+[DBP96] H. Dobb ertin, A. Bosselaers, and B.
+Preneel, \RIPEMD-160: A Strength-
+ened Version of RIEPMD," Fast Soft-
+ware Encryption, Third International
+Workshop, Springer-Verlag, 1996, pp.
+71{82.
+[ElG85] T. ElGamal, \A Public-Key Cryp-
+tosystem and a Signature Scheme
+Based on Discrete Logarithms," IEEE
+Transactions on Information Theory,
+V. IT-31, n. 4, 1985, pp. 469{472.
+[HS91] S. Hab er and W.S. Stornetta, \How
+to Time Stamp a Digital Do cument,"
+Advances in Cryptology | Crypto '90,
+Springer-Verlag, 1991, pp. 437{455.
+[KS96] J. Kelsey and B. Schneier, \Authenti-
+cating Outputs of Computer Software
+Using a Cryptographic Copro cessor,"
+Proceedings 1996 CARDIS, Sep 1996,
+pp. 11-24.
+[KSW98] J. Kelsey, B. Schneier, and D. Wagner,
+\Proto col Interactions and the Cho-
+sen Proto col Attack," 1997 Protocols
+Workshop, Springer-Verlag, 1998, pp.
+91{104.
+[KSH96] J. Kelsey, B. Schneier, and C. Hall,
+\An Authenticated Camera," Twelfth
+Annual Computer Security Applica-
+tions Conference, IEEE Computer So-
+ciety Press, 1996, pp. 24{30.
+[LMM91] X. Lai, J. Massey, and S. Mur-
+phy, \Markov Ciphers and Di erential
+Cryptanalysis," Advances in Cryptol-
+ogy | CRYPTO '91, Springer-Verlag,
+1991, pp. 17{38.
+[McC96] J. McCormac, European Scrambling
+Systems, Waterford University Press,
+1996.
+[MOV97] A.J. Menezes, P.C. van Oorschot, and
+S.A. Vanstone, Handbook of Applied
+Cryptography, CRC Press, 1997.
+[NBS77] National Bureau of Standards, NBS
+FIPS PUB 46, \Data Encryption
+Standard," National Bureau of Stan-
+dards, U.S. Department of Commerce,
+Jan 1977.
+[NIST93] National Institute of Standards and
+Technology, NIST FIPS PUB 180,
+\Secure Hash Standard," U.S. De-
+partment of Commerce, May 1993.
+[NIST94] National Institute of Standards and
+Technologies, NIST FIPS PUB 186,
+\Digital Signature Standard," U.S.
+Department of Commerce, May 1994.
+[Rei96] M. K. Reiter, \Distributing trust with
+the Rampart to olkit," Communica-
+tions of the ACM, v. 39, n. 4, Apr
+1996, pp. 71{74.
+[RS98] J. Riordan and B. Schneier, \Environ-
+mental Key Generation towards Clue-
+less Agents," Mobile Agents and Se-
+curity, G. Vigna, ed., Springer-Verlag,
+1998, pp. 15-24.
+[RSA78] R. Rivest, A. Shamir, and L. Adle-
+man, \A Metho d for Obtaining Digi-
+tal Signatures and Public-Key Cryp-
+tosystems," Communications of the
+ACM, v. 21, n. 2, Feb 1978, pp. 120{
+126.
+[Sch94] B. Schneier, \Description of a New
+Variable-Length Key, 64-Bit Blo ck Ci-
+pher (Blow sh)," Fast Software En-
+cryption, Cambridge Security Work-
+shop Proceedings, Springer-Verlag,
+1994, pp. 191-204.
+[Sch96] B. Schneier, Applied Cryptography,
+Second Edition, John Wiley & Sons,
+1996.
+[page 11]
+[SK97a] B. Schneier and J. Kelsey, \Auto-
+matic Event-Stream Notorization Us-
+ing Digital Signatures," Security Pro-
+tocols, International Workshop, Cam-
+bridge, United Kingdom, April 1996
+Proceedings, Springer-Verlag, 1997,
+pp. 155{169.
+[SK97b] B. Schneier and J. Kelsey, \Remote
+Auditing of Software Outputs Using a
+Trusted Copro cessor," Journal of Fu-
+ture Generation Computer Systems,
+v.13, n.1, 1997, pp. 9-18.
+[SK98] B. Schneier and J. Kelsey, \Crypto-
+graphic Supp ort for Secure Logs on
+Untrusted Machines," The Seventh
+USENIX Security Symposium Pro-
+ceedings, USENIX Press, Jan 1998,
+pp. 53-62.
+[SK99] B. Schneier and J. Kelsey, \Tam-
+p erpro of Audit Logs as a Foren-
+sics To ol for Intrusion Detection Sys-
+tems," Computer Networks and ISDN
+Systems, 1999, to app ear.
+[Sto89] C. Stoll, The Cuckoo's Egg, Double-
+day, New York, 1989.
+[Sti95] D.R. Stinson, Cryptography: Theory
+and Practice, CRC Press, 1995.
+[Wil97] E. Wilding, \Computer Forensics:
+Trends and Concerns," Information
+Security Bul letin, v. 2, n. 6, Dec 1997,
+pp. 15{18.
+[page 12]
