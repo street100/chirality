@@ -15,49 +15,200 @@ updated: 2026-10-03
 
 ## 1. Deliverable
 
-- **After this runs:** <the one-sentence observable delta, carried from the
-  design's §5 call>.
-- **Chosen shape:** <the design's call, cited. Do not re-argue it>.
-- **Non-goals:** <what this run does not build. Residue lives in §5>.
+- **After this runs:** `lib/crypto/domain.chiral` holds three closed sums by
+  entry kind, `DigestUse`, `DeriveUse` and `DuplexUse`, and an encoder and a
+  length function for each, so every label the tree uses has one byte string,
+  `T || left_encode(L) || F`, that no other label's string equals or begins, and
+  a gate at phase 40 prints all twelve and checks them.
+- **Chosen shape:** Shape B, three sums over one tag byte split by quarter
+  (`docs/arcs/parts/crypto-primitives-K23.md:107-117`, the call at `:142-149`),
+  encoded as `:151-175` states, with the nine arms of the table at `:177-192`.
+- **Builds on today's tree.** Both steps of §3 wait on nothing. The encoder
+  emits `Bytes` through the prelude's byte layer and needs no `Bits n`, measured
+  in §2.
+- **Non-goals:** wiring a label into any entry point. `start`, `digest` and
+  `derive` absorbing `enc(u)` are `E206`'s steps 2, 3 and 5
+  (`docs/elements/specs/E206-keccak-sponge-SPEC.md:152-198`), and the duplex's
+  placement of the label is `K19`'s (`docs/arcs/parts/crypto-primitives-K23.md:225-234`).
+  Each arm's final length is `K27`'s; the table's values are the working ones
+  (`:259`). A key type indexed by a label is `K36`'s (`:263`). An export form that
+  hides a constructor is GAP-28's (`records/lenses/gaps.md:383`). Ruled out before
+  any shape and not reopened here: cSHAKE, whose `00` suffix
+  `records/author-calls.md:673` refuses; KMAC, refused at `:639`; one sum for
+  every use, the design's Shape A (`docs/arcs/parts/crypto-primitives-K23.md:97-105`);
+  a width other than 1600.
 
 ## 2. What the code forces
 
-The design chose a shape against structural outlines. This is where the live
-files push back.
+Measured 2026-10-03 against the working tree at `cfafbab`. The probes were a
+scratch `lib/crypto/domain.chiral` of 45 lines under a scratch root, put first
+on the search path, `chirality_blob_file "<scratch>/lib:lib:prog" <fixture>`
+(`bin/chirality-resolve.sh:269`), compiled with `bin/chirality-bin` and run, as
+`build_raw` does at `tools/test/crypto.sh:226-234`. The files are removed.
 
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
-| `file:line` | <assumption> | <what is actually there> | agrees / constrains / **refuses** |
+| the byte layer | an encoder over `bcat`, `bslice` and `pack-u16` (`docs/arcs/parts/crypto-primitives-K23.md:64`) | `Bytes` with `bcat`, `bslice`, `blen`, `bget`, `pack-u16` at `lib/prelude/prelude.chiral:96-103`. Probe E1 printed all twelve labels and `left_encode` at five boundaries (below). The `Bits n` family ruled at `records/author-calls.md:626` (option (c), `Bits n` beside `I64`) has no row and no code, and nothing here needs it: a label is a whole number of bytes, every value fits `I64`, and its consumer absorbs bytes | agrees: the module builds on today's tree |
+| one byte from an integer | `(bslice (pack-u16 x) 0 1)` (`:65`) | `pack-u16` writes its low byte first: E1 printed `192` for `g-seam-name`'s length byte. `lib/crypto/chacha.chiral:134` does the same over `pack-u32` | constrains: one private byte helper, and the empty `Bytes` as a zero-length slice, as `lib/crypto/chacha.chiral:131` |
+| tag spelling | tags `0x00` to `0xBF` (`docs/arcs/parts/crypto-primitives-K23.md:155-157`) | hex does not lex (`lib/crypto/chacha.chiral:18`); `records/author-calls.md:626` rules hex into `SY6`, unbuilt | constrains: tags written in decimal, 0, 1, 64, 65, 66, 128 to 131, each with its hex in a comment |
+| `left_encode` | AUSP800185:458-466, sized at the design for lengths below 2^16 bits (`docs/arcs/parts/crypto-primitives-K23.md:290`) | the definition is general: `n` the least positive integer with 2^(8n) > x (AUSP800185:461), `O0 = enc8(n)` (`:465`), the base-256 digits most significant first (`:462-463`, `:466`). E1 over a general width loop printed `1 0`, `1 255`, `2 1 0`, `2 255 255`, `3 1 0 0` at 0, 255, 256, 65535 and 65536 | constrains: the general form, for any non-negative `I64`, costs no more lines than the bounded one and removes a bound nobody checks |
+| the publication's bit order | AUSP800185:468-469 written bit 0 first, read as `01 00` (`docs/arcs/parts/crypto-primitives-K23.md:298-299`) | `enc8(i)` has "bit 0 being the low-order bit of the byte" (AUSP800185:408-409), so `10000000 00000000` is the bytes `01 00`, which E1 printed | agrees |
+| the twelve encodings, 3 to 5 B | the table at `docs/arcs/parts/crypto-primitives-K23.md:177-192`; context budget 98 B (`:173-175`) | E1, decimal: `g-commit` 0 2 2 0; `g-seam-name` 1 1 192; `d-link` 64 2 1 0; `d-route` 65 2 1 0; `d-slice` 66 2 1 0 then 0, 1 or 2; `x-seal` 128 1 128; `x-tag t64` 129 1 64; `x-tag t128` 129 1 128; `x-keystream` 130 1 0; `x-wrap` 131 1 128. Twelve strings, pairwise prefix-free, the longest 5 B, so 103 − 5 = 98 B | agrees |
+| `x-tag`'s field | "none, `t` read by `L`" (`:187`) | an arm with a field of a two-arm sum whose value enters only through the length function compiled and printed two strings that differ at byte 2 | agrees: the field sum is `TagLen`, `t64` and `t128`, the 8 B and 16 B of `records/author-calls.md:637` |
+| the type refusal | a function over one sum refuses another sum's arm (`docs/arcs/parts/crypto-primitives-K23.md:142-145`) | probe N1: `(enc-digest d-link)` failed to load, `load: d-link checked against a different data type`; its twin `(enc-derive d-link)` compiled | agrees, bounded by the next row |
+| what the type proves | the partition holds at the entry points and for a key held in custody (`:236-250`) | a module exports every def and every data declaration it holds, by kind, with no form that hides one (`lib/module/loader.chiral:198-206`). GAP-28 is the last entry of `records/lenses/gaps.md` (`:383`), open and unreviewed | agrees: the limit is the design's and §5 carries it |
+| exported names | the design names the module's defs freely | every helper is exported (the row above), so a helper's name reaches each importer. No def or data in `lib/` or `prog/` is named `left-encode`, `enc-digest`, `enc-derive`, `enc-duplex`, `digest-bits`, `derive-bits`, `duplex-bits`, `Aud`, `TagLen` or any of the sums (grep, 2026-10-03) | constrains: private helpers take a `dm-` prefix |
+| the extension rule | an arm added to a sum is named unencoded by the compiler (`docs/arcs/parts/crypto-primitives-K23.md:211-213`) | probe N2: with `g-extra` added to `DigestUse` and to both of its functions, the module compiled, and a fixture holding a `case` over `DigestUse`'s two original arms failed, `load: non-exhaustive case` | constrains: the fixture's enumeration is made total by the same refusal (§4, check N2), so a new arm cannot pass the gate unprinted |
+| the module and its category | `(module crypto/domain (cat A) (alt upper))`, chacha's form (`lib/crypto/chacha.chiral:15`) | E1's module carried that header and loaded; it imports only `prelude/prelude` | agrees |
+| the build rule | outside the compiler's closure (`docs/arcs/parts/crypto-primitives-K23.md:293-296`) | `chirality_blob_file "lib:prog" prog/compiler.prog \| grep -c '(module crypto/'` prints 0. The one importer of `crypto/` is `lib/crypto/poly1305.chiral` | agrees: no generations owed; each step re-runs the count |
+| the gate harness | `tools/test/crypto.sh`'s printing fixture and bash assertions (`:13-16`) | the fixture prints and bash asserts; a module mutant is a `sed` over a scratch `lib/` copy, refused when it changes nothing (`tools/test/crypto.sh:55-61`); `tools/test/keccak-p.sh:8-11` adds the pin check against its `.meta`. Phase 38 is registered for `E205` (`tools/test/run-tests.sh:395`, uncommitted), 39 is `E206`'s (`docs/elements/specs/E206-keccak-sponge-SPEC.md:221`); no spec, arc or gate names 40. `registration.sh` reddens a script on disk with no `run_phase` line (`tools/test/registration.sh:22-29`) | constrains: the gate takes phase 40, and its script and its `run_phase` line land in one commit |
+| the pin | AUSP800185, `.planning/sources/AUSP800185.meta` | both files tracked; the `.meta` carries a sha256 and 1503 lines | agrees |
+| the hand-off | `E206` step 3 under option L or N of `records/author-calls.md:675` (`docs/arcs/parts/crypto-primitives-K23.md:306-312`) | `E206` is `blocked` on two refusals and on `E205` (`docs/elements/specs/E206-keccak-sponge-SPEC.md:99-129`); `:675` is `unreviewed`. The encoders return `Bytes` whatever the state carrier, and nothing in this module names a state | agrees: no step here waits on `E206` or `:675` |
 
-- **Constraints carried into §3:** <an ordering, an extra helper, a name already
-  taken>.
-- **Refusals:** <a target that will not admit the chosen shape. Do NOT re-decide
-  it here: that is a `revisit` on the design with this run as the trigger. Name
-  the design artifact and set `status: blocked`.>
+- **Constraints carried into §3:** decimal tags with hex comments; the general
+  `left_encode`; `dm-`-prefixed helpers; `TagLen` as `x-tag`'s field sum; the
+  fixture holds one total `case` per sum; the gate script and its phase line in
+  one commit.
+- **Refusals:** none.
 
 ## 3. Change plan (ordered, commit-sized)
 
-### Step 1: <name>
-- **Target:** `<file>`, at <symbols>
-- **Change:** <precise description>
-- **Size:** ~<S / M / L>
+Both steps touch `lib/crypto/domain.chiral` or `tools/test/`, outside the
+compiler's closure (§2), so `docs/definitions/working-discipline.md`'s
+generations clause does not reach them: no compiler is rebuilt or promoted. Each
+step re-runs the closure count and expects 0. Each module mutant runs in a
+scratch `lib/` copy, `tools/test/crypto.sh:55-61`.
 
-> A step touching `lib/` or `prog/` is compiler source and owes the build rule in
-> [[working-discipline]]: build-new, test, promote, generations from the same
-> blob until two consecutive agree, a non-empty check before every `cmp`, a stop
-> at `C4`. A comment-only edit counts.
+**Sequencing, no blocker.** `tools/test/run-tests.sh` is held by the session
+building `E205` step 1, with phase 38 uncommitted in it. Step 1's `run_phase 40`
+line lands after that session commits, so the two edits do not meet in one
+working file.
+
+### Step 1: the module and the byte checks. Builds on today's tree
+- **Target:** new `lib/crypto/domain.chiral`; new `tools/test/domain.sh`; one
+  line `run_phase 40 "the use label (E207)" domain.sh` in `tools/test/run-tests.sh`.
+- **Change:**
+  - `(module crypto/domain (cat A) (alt upper))`, importing `prelude/prelude`
+    only.
+  - Two field sums: `(data Aud () (a-hop) (a-holder) (a-asker))` and
+    `(data TagLen () (t64) (t128))`, with `aud-ix` giving 0, 1, 2 and
+    `tag-bits` giving 64, 128.
+  - The three sums: `DigestUse` with `g-commit`, `g-seam-name`; `DeriveUse` with
+    `d-link`, `d-route`, `d-slice (aud Aud)`; `DuplexUse` with `x-seal`,
+    `x-tag (tlen TagLen)`, `x-keystream`, `x-wrap`.
+  - `left-encode (-> I64 Bytes)`, AUSP800185:458-466 for any non-negative
+    `I64`, over `dm-b1`, the one-byte helper, and a width loop.
+  - `digest-bits`, `derive-bits`, `duplex-bits`, each `(-> <Sum> I64)` by a
+    total `case`, carrying the table's `L`: 512, 192; 256, 256, 256; 128,
+    `tag-bits t`, 0, 128.
+  - `enc-digest`, `enc-derive`, `enc-duplex`, each `(-> <Sum> Bytes)` by a total
+    `case`: the arm's tag through `dm-b1`, then `left-encode` of the sum's length
+    function, then for `d-slice` one byte of `aud-ix`. Tags in decimal with hex
+    comments, 0, 1; 64, 65, 66; 128, 129, 130, 131.
+  - The fixture, inline in the gate as `tools/test/crypto.sh:92-140` does,
+    prints each label's bytes in one `==BEGIN label==` block per arm and field
+    value, twelve blocks, and `left-encode` at 0, 64, 128, 192, 255, 256, 512,
+    65535, 65536.
+- **Gate rows:** P1, C1, G1 to G5 of §4, mutants M1 to M6.
+- **Size:** M. The module about 60 lines, measured from the 45-line probe plus
+  comments; the gate about 220 lines on `tools/test/keccak-p.sh`'s layout; one
+  phase line.
+- **Waits on:** nothing. The phase line follows the `E205` session's commit.
+
+### Step 2: the compile rows. Builds on today's tree; waits on step 1
+- **Target:** `tools/test/domain.sh` only.
+- **Change:**
+  - N1: three scratch programs that must fail to load, each handing one sum's
+    function an arm of another: `(enc-digest d-link)`, `(enc-derive x-seal)`,
+    `(enc-duplex g-commit)`. Each row reads the diagnostic, `<arm> checked
+    against a different data type`, and each has a positive twin that compiles.
+  - N2: the step 1 fixture gains `cov-digest`, `cov-derive`, `cov-duplex`, each a
+    total `case` over its sum returning the arm's block count, and prints their
+    sum over one value of each arm. The row asserts the fixture compiled and the
+    printed count is 12, equal to G1's block count.
+- **Gate rows:** N1, N2 of §4, mutants M7, M8.
+- **Size:** S, about 80 gate lines.
+- **Waits on:** step 1.
 
 ## 4. Conformance gate
 
-- **Baseline:** <what the gate reads today>.
-- **Expected:** <what it reads after>.
-- **Named phase:** <the phase in `tools/test/run-tests.sh`>.
-- **Mutant:** <the mutant that is actually run, and what it breaks. A gate with
-  no run mutant passes by looking at nothing>.
-- **Done when:** <one sentence an executor can verify>.
+The design's four checks (`docs/arcs/parts/crypto-primitives-K23.md:297-305`)
+are G1 to G4. G5, N1 and N2 are added here: G5 measures the budget `E206` step
+5 asserts, N1 the type refusal the call rests on (`:142-145`), N2 the
+enumeration G3 quantifies over. The fixture prints and asserts nothing; bash
+asserts.
+
+| row | checks | mutant |
+|---|---|---|
+| P1 | AUSP800185's sha256 equals its `.meta`, and `:469` reads `yield 10000000 00000000` | none; a pin row |
+| C1 | `chirality_blob_file "lib:prog" prog/compiler.prog \| grep -c '(module crypto/'` prints 0 | none; a measurement |
+| G1 | each of the twelve blocks equals the bytes bash builds from the design table's `T`, `L` and `F` columns (`:181-189`) with its own `left_encode` | M1, M2, M4, M5 |
+| G2 | `left-encode 0` equals P1's line read bit 0 first (AUSP800185:408-409), `01 00`; the other eight values equal bash's `left_encode` | M3 |
+| G3 | twelve blocks, and no block equals or begins another, over all 132 ordered pairs | M1, M2 |
+| G4 | `DigestUse` tags in 0 to 63, `DeriveUse` in 64 to 127, `DuplexUse` in 128 to 191, none in 192 to 255 | M4 |
+| G5 | every block is 3 to 5 B, so `103 − max` is at least 98 | M6 |
+| N1 | the three cross-sum programs fail with the `checked against a different data type` diagnostic naming the arm; their twins compile | M7 |
+| N2 | the fixture compiles with its three total `case`s and prints 12 | M8 |
+
+Mutants, each a `sed` over the scratch copy, refused when it changes nothing:
+
+- **M1** `d-route`'s tag 65 made 64: `d-link` and `d-route` print one string. G3
+  and G1 go red.
+- **M2** `d-slice`'s field byte dropped: three `d-slice` blocks print one
+  string. G3 and G1 go red.
+- **M3** `left-encode`'s length byte `O0` omitted. G2 goes red, and G1.
+- **M4** `x-wrap`'s tag 131 made 63, into the digest quarter. G4 goes red, and
+  G1.
+- **M5** `g-seam-name`'s length 192 made 512, `g-commit`'s. G1 alone goes red;
+  the tags still differ, so G3 and G4 hold. This is the mutant that shows G1
+  reads `L`.
+- **M6** `d-slice`'s field byte written twice. G5 goes red, and G1.
+- **M7** `enc-digest` declared over `DeriveUse` with its body handed to
+  `enc-derive`, Shape A's admission at one entry. `(enc-digest d-link)` compiles,
+  so N1 goes red.
+- **M8** a third arm added to `DigestUse` with its length and its encoder case,
+  so the module still loads. The fixture's `cov-digest` is refused,
+  `load: non-exhaustive case`, as probe N2 measured, and N2 goes red.
+
+- **Baseline:** no `lib/crypto/domain.chiral`, no `tools/test/domain.sh`, no
+  phase 40.
+- **Expected:** after step 1, phase 40 prints P1, C1 and G1 to G5 `ok` and M1 to
+  M6 each red where the table says; after step 2, N1 and N2 `ok` and M7, M8 red.
+  `registration.sh` stays green.
+- **Named phase:** "the use label (E207)", `domain.sh`, phase 40.
+- **Done when:** `tools/test/domain.sh` prints every row `ok` with all eight
+  mutants run and each reddening its rows, and `run-tests.sh` dispatches it as
+  phase 40.
 
 ## 5. Residue and links
 
-- **Deliberately unbuilt:** <each item with the home that owns it>.
-- **Follow-on:** <roster rows, or already-minted elements>.
-- **Related:** [[links]].
+- **Deliberately unbuilt:**
+  - the label at the entry points: `E206` steps 2, 3 and 5
+    (`docs/elements/specs/E206-keccak-sponge-SPEC.md:152-198`), which import
+    `crypto/domain`; once it lands they wait on their own blockers alone; the hand-off reads under either answer to `records/author-calls.md:675`
+    (`docs/arcs/parts/crypto-primitives-K23.md:306-312`);
+  - `E206` step 4's row, `digest` handed a `DeriveUse` fails to elaborate:
+    `E206`'s, N1 here measures the same refusal on the encoders;
+  - the duplex's placement of the label: `K19` (`:225-234`), which receives
+    `DuplexUse` as built;
+  - each arm's final length: `K27` (`:259`);
+  - the tree's node labels: `K6` (`:261`);
+  - a derivation context's fields and their framing past one field, `encode_string`
+    on all but the last (`:173-175`): `K35` (`:262`);
+  - a label as an erased index on keyed output: `K36` (`:263`), with the limit
+    below;
+  - the module's position class: `K33` (`:264`);
+  - an export form that keeps a constructor inside its module: GAP-28
+    (`records/lenses/gaps.md:383`), and PRB-112 for the reach of a module later
+    in the blob (`records/lenses/problems.md:1574`). Until it exists the label
+    types separate the entry points only, as the catalog row states;
+  - hex tag literals: `SY6` under `records/author-calls.md:626`. A respelling is
+    a source change outside the closure and owes no generations;
+  - the bank for domain separation the design reported owed
+    (`docs/arcs/parts/crypto-primitives-K23.md:41-45`): no home named.
+- **Follow-on:** roster rows `K19`, `K27`, `K6`, `K35`, `K36`, `K33`, `K48`
+  (`K48`'s encoding and generator become a field of their arm,
+  `docs/arcs/parts/crypto-primitives-K23.md:205-206`); `E206`, already minted.
+- **Related:** [[arcs/parts/crypto-primitives-K23]], [[arcs/crypto-primitives-arc]],
+  [[translations/keccak-sponge]], [[elements/specs/E206-keccak-sponge-SPEC]],
+  [[elements/specs/E205-keccak-p-1600-nr-five-SPEC]].
