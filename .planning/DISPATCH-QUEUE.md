@@ -713,3 +713,37 @@ A new session on this track reads this block, then `.planning/protocol/dispatch.
 5. Then the integration pass, serial: `CI1` to `CI24`, `CI7`'s FD-78 rows, the `NG1` to `NG12` new-ground items each as its own pipeline item, and last `CI25`, the register's block-form conversion, which repoints every line citation once.
 
 **Ruled this stretch, each in its row.** The register reviewed whole (every open row on this track carries a plain summary and a recommendation); calls `:52`, `:74`, `:85`, `:115`, `:116`, `:119`, `:121`, `:545` to `:548`, `:552`, `:553`, `:555` to `:558`, `:564`, `:625`, `:626`, `:641` to `:646`, `:654` ruled; `:59`, `:93`, `:114` dissolved; `:561`, `:563` ruled from the program-kinds decision. Directions recorded in queue rows `CI13` to `CI25`, `CL1` to `CL16` (for the crypto lane) and `NG1` to `NG12`. Findings FD-76, FD-78 to FD-82, FD-84, FD-85, FD-87, FD-89, FD-90; [[bug-classes]] 66 to 101 classes with a crypto cell on every row (EN-45, EN-46).
+
+## Enforcement calls track, resume here (written 2026-10-04, wound down for a sandbox rebuild)
+
+This block supersedes the one above. A new session reads it, then `.planning/protocol/dispatch.md`, then works. The cadence is at most three agents per session, under the sharing conditions in `docs/decisions/decision-dispatch-cadence.md` (one writer per file, one agent on the gate, no tree-wide git, and each commit checked on the branch). The crypto lane (session "MAJOR CRYPTO STUFF") has agreed not to run `tools/test/run-tests.sh` until `E208` lands. Tell it when `E208` is built, and give it the native gate form from the SPEC.
+
+**The phase-1 order is the author's** (`:260` above): gates and assurance features, then bug classes, then raw form, then optimizations, then crypto, then `RE1` (widened to every verification under the canonical profile, `:269`), then phase 2.
+
+**Landed this stretch.**
+- Findings FD-93 (`CI23`, budgets) and FD-94 (`CL5`, wire padding).
+- Revisits: `CI1` (N10 EN-47; N11 EN-48, EN-49, EN-51, EN-52) and `CI6` (checker-core CK-08, `CK29`/`CK30`).
+- Minted: `E208` N10 the judge floor, `E209` N38 the ledger check, `E210` N48 the gate derivation, `E211` N49 the mutant derivation, `E213` N11 the mutant witness.
+- The `E208` SPEC at `d243607`.
+- `N35`'s design audit PASS at `cbeccad`, not minted.
+- Rulings recorded: `:546` no new shell gate (`b1567cb`), and `:547` (b) every comparator ports (`959f22f`).
+
+**Stopped mid-run at the wind-down, so each goes out again from the start.** Their partial diffs are saved outside the tree at `/root/.claude/projects/-workspace-chirality/wip-2026-10-04/`. Read them for what the run had found, and do not apply them blind.
+1. The `E208` SPEC audit (`pipeline-audit` SPEC level). On PASS, `--mark audited`, then the implement run, serial by step, the suite this lane's alone.
+2. The `CI4` revisit of `docs/arcs/enforcement-arc.md` against `:552`, `:553` and `:556` to `:558`. It also clears these stale arc lines: N39 waiting on N10 Q5, N45's `OWED`, the disposition list's N10/N11 Q5 to Q7, N38's rung-split note and its `req` cell `1, 6`, and `mutant.sh:144` → `:146`. Mint nothing while it holds the arc.
+3. The `N13` design audit: Q6's `.planning` citation, Q8's `not-a-phase:` route, and the seam to `N35`'s `r-halt`/`v-bytes`.
+
+**Then, in order.**
+- Mint `N35` after `CI4`.
+- The SPECs for `E209`, `E210`, `E211` and `E213`, on the `lib/evidence/` homes the `E208` SPEC sets.
+- The remaining floor and tooling designs and audits of step 1.
+
+**Calls with the author, one at a time, in full.**
+- Call 3 is open and was put in full: `records/author-calls.md:656`, speculative reads, with FD-91. Recommended (b): an index mask on every checked access, a barrier where a mask cannot reach, sealing as a separate layer, and the register-file leaks as a named limit.
+- Then:
+  - `:625`'s `.m.case` storage against phase-1 file kinds
+  - judges as `.prog` while the coder-view `.prog` is phase 2
+  - `:55` with `:54` and `:633`, with FD-93
+  - `:647` to `:655`
+  - the two unanswered questions: `N43`'s generated inputs and differential checks, and `CL6`'s third row
+  - what follows phase 1: phase 2, rung 2, or both
