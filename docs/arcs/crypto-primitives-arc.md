@@ -177,7 +177,7 @@ Three, and an ordering with no back-edges reads as a schedule.
    at `lib/memory/mem-linear.chiral:15`, and nothing anywhere is indexed by a
    data term. So this requirement is new carrier work rather than a second
    customer for a built idiom, and the honest reading of what it buys is refusal
-   on the **binding** a ciphertext was produced under, not on the key's value.
+   on the **binding** a ciphertext was produced under, not on the key's value. ⚑ **AMENDED 2026-10-04 against GAP-29 (`records/lenses/gaps.md:397-408`).** "Nothing anywhere is indexed by a data term" holds for `lib/` and is wrong for the checker. The checker accepts a data-term index and refuses a mismatch at it: `(Tag t128)` handed `(Tag t64)` fails `load: type mismatch`, and a def generic over a bare index or a whole label lowers and runs. What is unbuilt is lowering. A def whose signature names a concrete index loads and fails `call target not lowered` at `lib/lowering/upper/lower.chiral:45-49`, a def generic over a constructor applied to an erased variable does not lower, and nothing in `lib/` uses such an index. So the new carrier work is that lowering and the first use in `lib/`. The observable's refusal at a different key binding or domain is measurable at load today, and a gate row that also runs the accepted case waits on GAP-29.
 
 ### The ladder requirement 3 runs
 
