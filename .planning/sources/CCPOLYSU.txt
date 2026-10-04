@@ -1,0 +1,404 @@
+A Security Analysis of the Composition of
+ChaCha20 and Poly1305
+Gordon Procter
+Information Security Group, Royal Holloway,
+University of London, London, UK
+gordon.procter.2011@live.rhul.ac.uk
+Abstract. This note contains a security reduction to demonstrate that Langley’s composition of Bern-
+stein’s ChaCha20 and Poly1305, as proposed for use in IETF protocols, is a secure authenticated encryp-
+tion scheme. The reduction assumes that ChaCha20 is a PRF, that Poly1305 is -almost-∆-universal,
+and that the adversary is nonce respecting.
+1 Introduction
+There has recently been a proposal to the CFRG to consider a combination of ChaCha20 and Poly1305
+for inclusion in future IETF protocols [11]. This proposal has come about, in part, due to concern over the
+reliance of existing IETF protocols on AES and the risk that advances in the cryptanalysis of AES could
+leave users without a good choice for a symmetric cryptographic primitive. A similar concern lead to the
+SHA-3 competition; improvements to attacks against SHA-1 lead NIST to transition to the SHA-2 family
+of hash functions and to announce the SHA-3 competition, with the aim of choosing an alternative hash
+function to ‘improve the robustness of NISTs overall hash algorithm toolkit’ [12].
+ChaCha20 is a stream cipher designed by Bernstein [4], based on the Salsa family of stream ciphers [5];
+in both of these ciphers, the keystream is generated using a ‘block function’ in a mode reminiscent of the
+counter mode of operation for block ciphers. This note will assume that the ChaCha20 block function is a
+256 128 512
+PRF with signature CC : {0, 1} × {0, 1} → {0, 1} , that is, 32-byte keys, 16-byte input, and 64-byte
+output. A few papers have attacked reduced round versions for ChaCha20 (for example, [1,9,14]) however
+this analysis has not contradicted the PRF security of ChaCha20. Poly1305 is a universal hash function [7]
+based on polynomial evaluation [6,8,16], also designed by Bernstein [3].
+This note gives a reduction from the security of the proposed combination of ChaCha20 and Poly1305
+to the PRF-security of the ChaCha20 block function. Although both primitives are believed to be secure,
+it is possible to combine secure primitives in a way that is insecure (for a discussion and formal treatment
+of this issue, see [2]); for this reason, a security analysis of the combined scheme is important. Note that
+the generic results of Bellare and Namprempre [2] do not apply in this case as those results assume that
+independent keys are used in the component primitives. The analysis presented in this note does not concern
+the assumption that ChaCha20 behaves as a PRF. The proof will also make use of the fact that Poly1305
+128
+is an -almost-∆-universal (-A∆U) hash function [15] where ∆ represents addition modulo 2 , which
+8dL/16e
+Bernstein [3] has shown to be the case for  = for messages of length at most L bytes.
+106
+2
+Notation For brevity, the ChaCha20 block function will be denoted by CC, Poly1305 by Poly, and the
+composition as defined in draft-irtf-cfrg-chacha20-poly1305-00 [11] by CC&Poly. The key will be denoted by
+k and the per-message nonce by N . Associated data, plaintext, and ciphertext will be denoted by A, P, and
+C respectively. The concatenation of strings x and y will be denoted by x||y and trunc (x) will represent the
+n
+truncation of a string x to n bytes. The byte length of a string x will be denoted len ; in the computation of
+x
+Poly (A, C), len will represent the 16-byte block consisting of a 8-byte representation of the length of A
+r A,C
+in bytes, concatenated with a 8-byte block corresponding to the length of C. The ChaCha20 block function
+outputs blocks of keystream that are 64 bytes wide, so the plaintext and ciphertext will be encrypted and
+[page 1]
+decrypted in blocks of 64 bytes. These blocks of plaintext and ciphertext will be denoted P and C with
+i i
+P = P || . . . ||P and |P | = 64 bytes, except perhaps for P which may be shorter (similarly for C). When A
+1 p i p
+and C are zero padded to fill 16-byte blocks, this will be denoted A and C. The notation x ←$ X should be
+128
+interpreted as the element x being uniformly sampled from the set X. Addition modulo 2 will be denoted
+by +, with the corresponding subtraction operation denoted by −.
+2 Specification
+2.1 The Algorithms
+ChaCha20 is a stream cipher proposed by Bernstein [4], which is designed following similar principles as
+Salsa20 [5] (an eSTREAM finalist). ChaCha20 generates a keystream by applying the ChaCha20 block
+function to the key, nonce, and a block counter. Plaintext is then encrypted using this keystream, with block
+i of the plaintext xored with the output of the ChaCha20 block function, evaluated using block counter i.
+Poly1305 is a polynomial-based universal hash function [6,7,8,16], also designed by Bernstein [3].
+The syntax of the ChaCha20 block function and Poly1305 is given below:
+256 32 96 512
+CC : {0, 1} × {0, 1} × {0, 1} → {0, 1}
+128 ? 128
+Poly : {0, 1} × {0, 1} → {0, 1}
+That is, the ChaCha20 block function takes as input a 32-byte key, a 4-byte block number, and a 12-byte
+nonce, and outputs 64 pseudo-random bytes; Poly1305 takes as input a 16-byte key (with some specific bits
+set to zero) and a message of arbitrary length and outputs a 16-byte digest of the message. The output of
+Poly1305 is the truncation (to 16 bytes) of a polynomial evaluated in F 130 at the key r (which first has
+2 −5
+certain bits ‘clamped’ to zero); the polynomial’s coefficients are determined by the message (each 16-byte
+130
+message block is encoded to an integer modulo 2 − 5). When encrypted with a one-time pad, the digest
+output from Poly1305 forms an information-theoretic message authentication code (see [10] and [15]).
+The internal details of these algorithms are not relevant to this note and readers are referred to papers
+such as [3] and [4] for further details.
+2.2 The Composition
+The composition defined in Section 2.8 of draft-irtf-cfrg-chacha20-poly1305-00 [11] has three main parts,
+0 0
+informally given below and more precisely described by E and D of Figure 2:
+k k
+key-derivation A one-time Poly1305 key, r, and pseudo-one-time-pad, s, are derived from k and N using
+the ChaCha20 block function and a block counter of 0.
+encryption The plaintext is encrypted using ChaCha20, with block i of the plaintext xored with the output
+of ChaCha20 block function on input (k, i, N ).
+tag generation Poly1305 is evaluated using the one time key r, which has certain bits set to zero. The
+input to Poly1305 is a message consisting of: associated data (padded with zeros to the next 16-byte
+block boundary), ciphertext (padded similarly), and a 16-byte block containing 8-byte representations
+of the length (in bytes) of both the associated data and the ciphertext. The pseudo-one-time-pad is then
+128
+added (modulo 2 ) to the resulting digest.
+3 Security Analysis
+3.1 Security Model
+The objective of this section is to demonstrate that the combination of ChaCha20 and Poly1305 described
+above is a secure authenticated encryption scheme. The accepted definition for a secure authenticated en-
+cryption scheme is one that provides both Indistinguishably under Chosen Plaintext Attacks (IND-CPA) and
+2
+[page 2]
+the Integrity of Ciphertexts (INT-CTXT). These notions were introduced by Bellare and Namprempre [2]
+and together these these properties imply IND-CCA security. In fact, the stronger notion of IND$-CPA
+security [13] can be shown to be achieved by this composition.
+To model these two notions the adversary is given access to an encryption oracle and a decryption oracle
+and permitted to make at most q queries to these oracles. The proof proceeds via a series of games and the
+i i
+encryption and decryption oracles in Game i are denoted E and D respectively. An adversary breaks the
+0
+IND$-CPA security of the scheme if they can distinguish (C, T ) generated by E from a random bitstring
+of the same length (generated by an oracle denoted by $); the adversary’s advantage against the IND$-CPA
+0
+CC&Poly
+E $
+security of a scheme is measured by Adv = | Pr[A → 1] − Pr[A → 1]|. An adversary breaks
+ind$−cpa
+the INT-CTXT security of a scheme if they can forge a ciphertext, i.e. output a tuple (N, A, C, T ) with
+D (N, A, C, T ) = (N, A, P) 6=⊥ where (N, A, C, T ) is not the output from an encryption query and D
+k
+outputs ⊥ to signify that the input was not a valid ciphertext. The advantage of this adversary is measured
+0 0
+CC&Poly
+E ,D
+by Adv = Pr[A forges]. A combined measure of the adversary’s advantage against both IND$-
+int−ctxt
+0 0
+CC&Poly E ,D $,⊥
+CPA and INT-CTXT can be defined as Adv = | Pr[A → 1] − Pr[A → 1]|, where ⊥ is an
+ae
+oracle that simply returns ⊥ (representing an invalid ciphertext) an all inputs.
+The adversaries that are considered in this section will be restricted to nonce-respecting adversaries. This
+is a standard restriction for nonce-based authenticated encryption schemes and means that an adversary will
+′ ′ ′ ′
+never ask encryption queries (N, A, P) and (N, A , P ) for (A, P) 6= (A , P ). There are no restrictions on the
+adversary’s use of nonces for decryption queries, however without loss of generality, it is assumed that an
+adversary makes no redundant queries; no query is repeated and the output from an E query is never input
+to the D oracle, or vice versa.
+3.2 Reduction
+′ ′
+It is assumed in this security analysis that no pair (k, N ) is ever repeated, where N is the 12-byte nonce
+that is input to the ChaCha20 block function; this assumption is critical to the security of CC&Poly. The
+draft recognises that not all protocols will use 12-byte nonces and ‘it is up to the protocol document to define
+how to transform the protocol nonce into a 12-byte nonce’ [11, Sect. 2.8]; one suggestion is that prepending
+a constant value could provide a way to expand a shorter nonce to 12 bytes.
+If an implementation permits both 12-byte nonces and shorter nonces and an adversary is able to predict
+how a short nonce will be expanded to 12 bytes (for example, by guessing the value that will be prepended),
+′
+then a nonce collision could be forced by querying the encryption oracle using a short N and a 12-byte N
+which is the expanded version of N . In what follows, we will assume that all nonces are 12 bytes long and
+that no (key,nonce) pair is ever repeated to the encryption oracle; the protocol specification therefore must
+prevent nonce collisions of this form.
+256 128 512
+This section will assume that ChaCha20 is a PRF with signature CC : {0, 1} × {0, 1} → {0, 1} ,
+that is, 32-byte keys, 16-byte input, and 64-byte output. This assumption has not been contradicted by
+any of the existing cryptanalysis of ChaCha20 and the analysis presented in this note does not concern this
+assumption. The proof will also make use of the fact that Poly1305 is an -almost-∆-universal hash function.
+The proof proceeds via a series of games, specified in Figures 1 and 2. Game 0 defines a combined IND-
+CPA and INT-CTXT game, with oracles that realise CC&Poly. The scheme specified in Game 4 clearly gives
+no adversary any advantage in either of the IND$-CPA and INT-CTXT games: the ciphertext and tag are
+512
+sampled independently of P and uniformly at random from {0, 1} (as they would be if generated by $)
+and it is impossible for an adversary to query D4 with anything returning (N, A, P) 6=⊥.
+The transitions between these games are justified as follows:
+Games 0 and 1 If an adversary is able to distinguish between these two games, then they can distinguish
+128
+ChaCha20 from a function chosen uniformly at random from the set of all functions with domain {0, 1}
+512
+and range {0, 1} . However, we assume that ChaCha20 is a PRF so no adversary gains a significant
+advantage through the transition between these games.
+Games 1 and 2 These games are identical, on the condition that the inputs to URF in Game 1 never
+repeat. The inputs to URF are all of the form (i||N ); for each query, N is constant, but i is never reused
+3
+[page 3]
+and no two encryption queries use the same value for N , therefore the random variables in Games 1 and
+2 are identically distributed.
+Games 2 and 3 These games are identical unless an adversary submits (N, A, C, T ) to their decryption
+oracle and D returns (N, A, P) 6=⊥. However, for each query that an adversary makes, this happens
+1
+with probability at most  (because Poly is -A∆U) (see [10] and [15] for a proof of this). By a standard
+hybrid argument, the probability that an adversary making at most q queries successfully forges is at
+most q.
+Games 3 and 4 The random variables in these games are sampled in different orders, however the joint
+distributions are identical and therefore these games are identical.
+G(i−1)
+A standard game-hopping argument allows the probability Pr(A → 1) to be bounded in terms of
+Gi
+Pr(A → 1):
+G0 G1 CC
+Pr(A → 1) ≤ Pr(A → 1) + Adv (B)
+prf
+G1 G2
+Pr(A → 1) = Pr(A → 1)
+G2 G3
+Pr(A → 1) ≤ Pr(A → 1) + q
+G3 G4 $,⊥
+Pr(A → 1) = Pr(A → 1) = Pr(A → 1)
+8dL/16e
+Bernstein [3] demonstrates that Poly1305 is -almost-∆-universal for  = , where L denotes the
+106
+2
+lenA
+maximum byte length of messages. For this construction L is the largest possible value of 16(d e +
+16
+len
+C
+d e + 1), because the specification of CC&Poly pads A and C to 16-byte blocks and adds an extra 16
+16
+bytes of message denoting the length of additional data and ciphertext.
+Therefore it can be concluded that for every adversary A there is an adversary B against the PRF security
+of the ChaCha20 block function such that:
+∣ ∣
+CC&Poly ∣ ∣ 8(dL/16e)
+G0 G4 CC
+Adv (A) = ∣Pr(A → 1) − Pr(A → 1)∣ ≤ Adv (B) + q .
+AE prf 106
+2
+Game i:
+n
+k ←$ {0, 1}
+i i
+E ,D
+k k
+b ← A
+return (b = 1)
+i i
+Fig. 1. Games used to reduce the security of CC&Poly to the PRF security of CC. Oracles E and D are defined in
+Figure 2
+References
+1. Jean-Philippe Aumasson, Simon Fischer, Shahram Khazaei, Willi Meier, and Christian Rechberger. New Features
+of Latin Dances: Analysis of Salsa, ChaCha, and Rumba. In Kaisa Nyberg, editor, Fast Software Encryption,
+volume 5086 of Lecture Notes in Computer Science, pages 470–488. Springer Berlin Heidelberg, 2008.
+2. Mihir Bellare and Chanathip Namprempre. Authenticated Encryption: Relations among Notions and Analysis of
+the Generic Composition Paradigm. In Tatsuaki Okamoto, editor, Advances in Cryptology ASIACRYPT 2000,
+volume 1976 of Lecture Notes in Computer Science, pages 531–545. Springer Berlin Heidelberg, 2000.
+3. Daniel J. Bernstein. The Poly1305-AES Message-Authentication Code. In Henri Gilbert and Helena Handschuh,
+editors, Fast Software Encryption, volume 3557 of Lecture Notes in Computer Science, pages 32–49. Springer
+Berlin Heidelberg, 2005.
+4
+[page 4]
+0 0
+E (N, A, P): D (N, A, C, T ):
+k k
+r||s ← trunc (CC (0||N )) r||s ← trunc (CC (0||N ))
+32 k 32 k
+′
+for i = 1, . . . , p − 1 do T ← Poly (A||C||lenA,C ) + s
+r
+′
+Z ← CC (i||N ) if T 6= T return ⊥
+i k
+Ci ← Zi ⊕ Pi
+for i = 1, . . . , p − 1 do
+?
+Z ← trunclen (CCk (p||N )) Z ← CC (i||N )
+p Pp i k
+?
+C ← Z ⊕ P
+p p p Pi ← Zi ⊕ Ci
+?
+T ← Poly (A||C||lenA,C ) + s
+r Z ← trunclen (CCk (p||N ))
+p Cp
+?
+return (N, A, C, T )
+P ← Z ⊕ C
+p p p
+return (N, A, P)
+1 1
+E (N, A, P): D (N, A, C, T ):
+k k
+r||s ← trunc32(URFk (0||N )) r||s ← trunc32(URFk (0||N ))
+′
+for i = 1, . . . , p do T ← Poly (A||C||len ) + s
+A,C
+r
+′
+Zi ← URFk (i||N ) if T 6= T return ⊥
+C ← Z ⊕ P
+i i i for i = 1, . . . , p − 1 do
+?
+Z ← trunc (URF (p||N ))
+p len k Zi ← URFk (i||N )
+Pp
+?
+Cp ← Z ⊕ Pp P ← Z ⊕ C
+p i i i
+?
+T ← Poly (A||C||len ) + s
+r A,C Z ← trunc (URF (p||N ))
+p lenCp k
+?
+return (N, A, C, T )
+Pp ← Zp ⊕ Cp
+return (N, A, P)
+2 2
+E (N, A, P): D (N, A, C, T ):
+k k
+256 256
+r||s ←$ {0, 1} r||s ←$ {0, 1}
+′
+for i = 1, . . . , p do T ← Poly (A||C||lenA,C ) + s
+r
+512 ′
+Z ←$ {0, 1} if T 6= T return ⊥
+i
+Ci ← Zi ⊕ Pi
+for i = 1, . . . , p − 1 do
+? 8lenPp 512
+Z ←$ {0, 1} Z ←$ {0, 1}
+p i
+?
+C ← Z ⊕ P
+p p p Pi ← Zi ⊕ Ci
+? 8lenCp
+T ← Poly (A||C||lenA,C ) + s $
+r Zp ← {0, 1}
+?
+return (N, A, C, T )
+P ← Z ⊕ C
+p p p
+return (N, A, P)
+3 3
+E (N, A, P): D (N, A, C, T ):
+k k
+256
+r||s ←$ {0, 1} return ⊥
+for i = 1, . . . , p − 1 do
+512
+Zi ←$ {0, 1}
+C ← Z ⊕ P
+i i i
+? 8len
+Pp
+Z ←$ {0, 1}
+p
+?
+Cp ← Z ⊕ Pp
+p
+T ← Poly (A||C||len ) + s
+r A,C
+return (N, A, C, T )
+4 4
+E (N, A, P): D (N, A, C, T ):
+k k
+256
+r||T ←$ {0, 1} return ⊥
+for i = 1, . . . , p − 1 do
+512
+C ←$ {0, 1}
+i
+Zi ← Ci ⊕ Pi
+8len
+Pp
+$
+Cp ← {0, 1}
+?
+Z ← Pp ⊕ Cp
+p
+s ← T − Poly (A||C||len )
+A,C
+r
+return (N, A, C, T )
+Fig. 2. Oracles used in the games introduced in Figure 1.
+5
+[page 5]
+4. Daniel. J. Bernstein. ChaCha, a variant of Salsa20. http://cr.yp.to/papers.html#chacha, 2008. Document
+ID: 4027b5256e17b9796842e6d0f68b0b5e.
+5. Daniel J. Bernstein. The Salsa20 family of stream ciphers. In Matthew Robshaw and Olivier Billet, editors,
+New Stream Cipher Designs, volume 4986 of Lecture Notes in Computer Science, pages 84–97. Springer Berlin
+Heidelberg, 2008.
+6. J¨urgen Bierbrauer, Thomas Johansson, Gregory Kabatianskii, and Ben Smeets. On Families of Hash Functions
+via Geometric Codes and Concatenation. In Douglas R. Stinson, editor, Advances in Cryptology CRYPTO 93,
+volume 773 of Lecture Notes in Computer Science, pages 331–342. Springer Berlin Heidelberg, 1994.
+7. J. Lawrence Carter and Mark N. Wegman. Universal classes of hash functions (extended abstract). In Proceedings
+of the Ninth Annual ACM Symposium on Theory of Computing, STOC ’77, pages 106–112, New York, NY, USA,
+1977. ACM.
+8. Bert den Boer. A simple and key-economical unconditional authentication scheme. Journal of Computer Security,
+2:65–72, 1993.
+9. Tsukasa Ishiguro. Modified version of latin dances revisited: New analytic results of Salsa20 and ChaCha.
+Cryptology ePrint Archive, Report 2012/065, 2012. http://eprint.iacr.org/.
+10. Hugo Krawczyk. LFSR-based hashing and authentication. In Yvo G. Desmedt, editor, Advances in Cryptology
+CRYPTO 94, volume 839 of Lecture Notes in Computer Science, pages 129–139. Springer Berlin Heidelberg,
+1994.
+11. Y. Nir and A. Langley. ChaCha20 and Poly1305 for IETF protocols. https://datatracker.ietf.org/doc/
+draft-irtf-cfrg-chacha20-poly1305/, Jul 2014.
+12. National Institute of Standards and Technology. Announcing request for candidate algorithm nominations for
+a new cryptographic hash algorithm (SHA3) family. Federal Register, 72(212):62212–62220, Nov 2007. http:
+//csrc.nist.gov/groups/ST/hash/documents/FR_Notice_Nov07.pdf.
+13. Phillip Rogaway, Mihir Bellare, and John Black. OCB: A block-cipher mode of operation for efficient authenticated
+encryption. ACM Trans. Inf. Syst. Secur., 6(3):365–403, August 2003.
+14. Zhenqing Shi, Bin Zhang, Dengguo Feng, and Wenling Wu. Improved key recovery attacks on reduced-round
+Salsa20 and ChaCha. In Taekyoung Kwon, Mun-Kyu Lee, and Daesung Kwon, editors, Information Security
+and Cryptology ICISC 2012, volume 7839 of Lecture Notes in Computer Science, pages 337–351. Springer Berlin
+Heidelberg, 2013.
+15. D. R. Stinson. On the Connections Between Universal Hashing, Combinatorial Designs and Error-Correcting
+Codes. Electronic Colloquium on Computational Complexity (ECCC), 2(52), 1995.
+16. Richard Taylor. Near optimal unconditionally secure authentication. In Alfredo Santis, editor, Advances in
+Cryptology EUROCRYPT’94, volume 950 of Lecture Notes in Computer Science, pages 244–253. Springer Berlin
+Heidelberg, 1995.
+6
+[page 6]
