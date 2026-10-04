@@ -1,0 +1,632 @@
+---
+element: E208
+slug: gate-judge-floor-adopted-native
+title: "**The gate judge floor, adopted: a native judge built by the promoted binary reads the artifacts a shell front end built, observes them …"
+design: arcs/parts/enforcement-N10.md
+status: draft
+updated: 2026-10-03
+---
+
+# E208 SPEC: **The gate judge floor, adopted: a native judge built by the promoted binary reads the artifacts a shell front end built, observes them …
+
+> The build half, produced by the `design-to-spec` run. The design at
+> `docs/arcs/parts/enforcement-N10.md` made the design decisions and an audit gated
+> them before this element minted. An implementation run follows THIS file.
+
+## 1. Deliverable
+
+- **After this runs:** `tools/test/registration.sh` judges nothing. It lists
+  its inputs and hands them on stdin to `prog/gate-registration.prog`, a native
+  judge built by `bin/chirality-bin` whatever `CHIRALITY_COMPILE` says. That
+  judge carries G1 to G6 and M1 to M7 as today, and it reddens on four more
+  things: a judge program no run script reaches, a judge built by anything
+  other than the promoted binary, a floor module inside the compiler's import
+  closure, and a census site nobody accounted for. It prints condition 5's
+  reach census and the tally that `tools/test/run-tests.sh:421` already
+  parses. The floor it is written on, `lib/evidence/gate-judge.chiral`, has a
+  phase of its own whose judgment is native too.
+- **Chosen shape:** Shape J, the design's §5 call
+  (`docs/arcs/parts/enforcement-N10.md:263`, shape at `:215-251`): a judge
+  floor beside the test floor, the build half left in shell, the witness as
+  the floor's first consumer, the reach census riding the witness, and the port
+  protocol (a) to (d) at `:237-246`, applied first to the witness itself.
+- **Names and rules this SPEC fixes,** which the design left to the build:
+  - **`lib/evidence/expect.chiral`**, new: the pure core of the test floor,
+    moved out of `lib/evidence/test-floor.chiral` unchanged. It holds `ExProv`,
+    `prov-rank`, `Obs`, `CheckR`, `obs-cmp`, `ObsKey`, `obk-show`, `Expect`,
+    `ex-check` and `obs-show`, and imports `prelude/prelude`, `prelude/list`,
+    `prelude/string` and `evidence/ddc` only. §2 gives the reason.
+  - **The stdout arm** (design Q2, `enforcement-N10.md:272`, *"The SPEC names the arm"*):
+    `(ob-stdout (b Bytes))` on `Obs`, compared by `ddc`'s `bytes=?` like
+    `ob-bytes`. It is a separate arm because `ob-bytes` reads *"the emitter
+    produced these bytes"* (`lib/evidence/test-floor.chiral:91`) and a child's
+    stdout is a different observation.
+  - **`lib/evidence/gate-judge.chiral`**, new, every top-level name prefixed
+    `gj-`. It imports `evidence/expect`, `runtime/proc`, `ports/ports` and the
+    preludes, and gives a judge five things: a file read (`gj-read-path`, an
+    `openat` plus a 64K read loop of its own), the stdin line list
+    (`gj-stdin-lines`), a run of a pre-built ELF by path (`gj-run`, over
+    `proc-spawn` and `wait`, returning a sum `gj-ran (exit Obs) (out Obs)`,
+    `gj-signaled (sig I64) (out Bytes)` or `gj-spawn-err (e SpawnErr)`, with no
+    sentinel exit code), a row check (`gj-row`, an `Expect` against an `Obs`,
+    printing the suite's `  ok    ` and `  FAIL  ` forms), and the residue
+    accounting of [[decisions/decision-census-gates]] (`gj-residue`: sites
+    against entries, giving unlisted, stale, and unreasoned or unowned). It
+    ends in `gj-tally`, which prints `<name>: <p> passed, <f> failed` and
+    returns the exit code.
+  - **`lib/evidence/dispatch-table.chiral`**, new, every top-level name
+    prefixed `dt-`. It reads the dispatch table and script headers, and every
+    judge that reads the table imports it. It is pure text to values and
+    imports only the preludes. It exports:
+    - `dt-phases`, which turns `run-tests.sh`'s text into a list of
+      `(data Phase () (ph-dispatched (num I64) (title Str) (script Str) (line I64)) (ph-inline (num I64) (title Str) (line I64)))`.
+      A `ph-dispatched` comes from a line opening `run_phase <digits>`, with
+      the script as its last field, which is `registration.sh:87-89`'s rule.
+      A `ph-inline` comes from a line opening `echo "=== Phase <digits>:`,
+      which is how phases 1, 2 and 7 are dispatched (`run-tests.sh:73`, `:92`,
+      `:172`).
+    - `dt-declares-out` and `dt-reason`, the `not-a-phase:` line read at line
+      start, for both `#` and `;` comment leaders.
+    - `dt-judge-builds`, which gives the `judge_build` calls on a script's
+      non-comment lines.
+    - Its needles are assembled. The registration witness is its first
+      importer and `enforcement/N38`'s ledger judge its second.
+  - **`tools/test/judge.sh`**, new, a sourceable library declared out with
+    `# not-a-phase:` on the precedent of `tools/test/mutant.sh` (registration
+    prints its reason as *"a sourceable library plus a matrix driver"*). It
+    holds one function, `judge_build <root.prog> <out>`, which resolves the
+    root with `chirality_blob_file "lib:prog:tools/test/census"` and compiles
+    it with `"$JB_REPO/bin/chirality-bin"` under `ulimit -s unlimited`. It
+    checks the ELF is non-empty and reads neither `CHIRALITY_COMPILE`,
+    `CHIRALITY_MUTANT_BASE` nor `$CC`. Every judge is built through it, so the
+    builder rule has one site.
+  - **A judge** is a `.prog` whose source carries
+    `(import "evidence/gate-judge")` at the start of a line. The witness scans
+    every `prog/*.prog` and `tools/test/samples/*.prog` it is handed.
+  - **The run set** is every script a dispatch line names, plus
+    `registration.sh` (invoked at `tools/test/run-tests.sh:414-419`), plus
+    `run-tests.sh` itself (it builds `prog/test-runner.prog` at `:95`). A
+    `.prog` is **reached** when a non-comment line of a run-set script names
+    its basename. A judge is reached only through a `judge_build` call.
+  - **File kinds: phase 1 only.** Every file this element writes is
+    `.chiral`, `.port`, `.profile`, or plain bytes the judge reads. The author
+    put file types beyond `.chiral`, `.port` and `.profile` after phase 1
+    (`.planning/DISPATCH-QUEUE.md:238-250`). The manifest realm was re-ruled
+    as the `<name>.m.<facet>` kinds (`records/author-calls.md:56`), and
+    `MAP.md:15-21` says the `.manifest` row's amendment is owed. So this
+    element writes no `.manifest` and no `.m.<facet>`. Each file:
+    - **The census residue** is `tools/test/census/gate-reach.chiral`, a
+      `.chiral` data module. It is declared by hand (site, why it stands,
+      owning roster row) and imported by the judge as the key `gate-reach`
+      under the `tools/test/census` root `judge_build` adds. The directory
+      follows `docs/arcs/parts/enforcement-N48.md:226-228`, the one census
+      residue the tree has designed. That part names a `.manifest` there,
+      which these rulings now place in phase 2.
+    - **The dated reading** is derived, since the witness computes it. A
+      `.manifest` is *"declared in the file, not derived"* (`MAP.md:13`), and a
+      phase-1 `.chiral` is declared source too. So the reading goes in the
+      records tier as plain bytes: a `###` row in `records/census-readings.md`
+      (new), in `records/README.md:43-55`'s six-field format. `MAP.md:159-161`
+      makes `records/` the measured tier, *"a claim beside its measurement,
+      with a state"*. `MAP.md:178-183` makes it the mutable tier, *"extended
+      and amended in place by whoever measures something"*, while *"every
+      other doc tier is written once and audited"*. That last clause also
+      rules out `docs/benchmarks/` (`MAP.md:158`).
+      - The row id is `CR-<census>-<n>`. This census writes `CR-reach-<n>`
+        with `measured: shell=<n> native=<n> reached=<n>` and the commit.
+      - Only the witness writes it, through `registration.sh --record`, which
+        hands the judge `record`, `date` and `commit` lines. The judge reads
+        the file, appends its own computed row, and writes the file whole with
+        `open-create` (`lib/ports/file.port:15`). A plain suite run only reads
+        it, so the tree stays clean, and no number is typed by hand
+        ([[decisions/decision-census-gates]] `:44`).
+      - **`enforcement/N11`'s witness uses the same home** under its own
+        census name, which is the open question EN-52 left to the SPECs.
+    - **Constants under `ExProv`** live in the judge source that compares
+      against them, or in a `.chiral` data module beside it. A constant
+      derived outside the compiler is plain bytes with a `pv-fixed` label
+      (path and digest).
+    - **The registration inputs** are plain bytes on stdin, as now. The seed
+      list of shell gates (step 7) is a constant in
+      `prog/gate-registration.prog`.
+    - **FLAG, for the author: judges are `.prog`.** The phase-1 row lists
+      `.chiral`, `.port`, and `.profile` *"as the typed compiler entrypoint"*,
+      and puts *"the coder view `.prog`"* in phase 2
+      (`.planning/DISPATCH-QUEUE.md:248-249`). Today `.prog` is the only built
+      entry kind (`MAP.md:10`), and every probe, census and runner the suite
+      reaches is one. This element writes `prog/gate-registration.prog` and
+      `tools/test/samples/e208_floor_judge.prog` as entries of today's kind,
+      and does not take the coder-view rework. If the author wants judges on
+      the `.profile` entry once it is built, that move is the same for every
+      program, and this SPEC does not make it.
+- **Non-goals.** Any gate port other than the witness. Those are
+  `enforcement/N39`. The build half native, which is `enforcement/N40`.
+  `prose-lint`'s switch, which is `text-tools/A2`. Phase 12, which is
+  `lowering-and-emit/LE22`. Unifying the tree's three read loops, which is
+  `binary-split/B1`. An `openat` in `lib/ports/`, which is `tool-authority/TA1`.
+  Whether Phase 2's runner should be built by `$CC` (`enforcement-N10.md:153-155` leaves
+  it outside the row).
+
+## 2. What the code forces
+
+Measured 2026-10-03 at `bbb4fb8`. **The copy of `tools/test/run-tests.sh` this
+plan was made against is HEAD's.** The edits another session had in the
+working copy were committed at `82f6ce0` before this run read the file, and
+`git status` showed it clean. The crypto session adds `run_phase` lines above
+the witness block, so citations below `:391` move with each one. Each is given
+with its anchor.
+
+| target | the design assumed | the file admits | verdict |
+|---|---|---|---|
+| `prog/compiler.prog`'s closure, by `chirality_blob_file lib:prog prog/compiler.prog` and its `(end-module "<key>")` markers | the floor sits outside the closure, beside the test floor (`enforcement-N10.md:217-218`, `enforcement-N10.md:320-321`) | 61 modules, the figure the design read. No `evidence/` key is among them: `ddc`, `harness`, `interp` and `test-floor` are all outside, and so are `runtime/proc` and `module/resolve`. Inside are `prelude/*` (7), `ports/*` (10), `surface/*` (6), `typing/*` (7), `memory/*` (2), `module/load-batch`, `module/loader`, and `lowering/*` | agrees. The closure claim holds today, and §3 checks it per step and §4 gates it with a run mutant |
+| `lib/evidence/test-floor.chiral:23-44` | a judge reuses the floor's labelled expectations and observation sum (`enforcement-N10.md:220`, Q2 at `enforcement-N10.md:272`) | `ExProv` (`:51`), `Obs` (`:89`), `obs-cmp` (`:108`) and `Expect` (`:151`) live in a file that imports `lowering/compile-all` (`:34`) and `module/resolve` (`:44`). A judge importing it carries the whole compiler in its closure. That breaks Q5's closure condition (`enforcement-N10.md:275`, `records/author-calls.md:545`, *"its import closure holds no module that defines what it judges"*) for every later port that judges compiler output (`enforcement/N39`). The file's own header says the pure core and the orchestration should be split (`:18-21`, citing `ddc.chiral:1-5`) and it has not been | **constrains**: step 1 moves the pure core to `lib/evidence/expect.chiral`, which imports only the preludes and `evidence/ddc` (whose sole import is `prelude/prelude`, `ddc.chiral:24`). It adds one module the design's §6 table did not list |
+| 47 citations of `test-floor.chiral:<line>` in 31 files (`grep -rhoE 'test-floor\.chiral:[0-9]+' docs records`) | the floor is untouched (§6 table, `enforcement-N10.md:313-319`) | the move shifts every line after `:46` | **constrains**: step 1 repoints the `docs/` citations in the same commit. `records/` rows are dated history and stay |
+| `lib/lowering/compile-all.chiral:47-54`, `lib/module/resolve.chiral:57-64` | a judge reads its files with `read-fd-all`, the probes' idiom (`prog/prose-lint.prog:42`, `:249`) | `read-fd-all` is in the compiler's closure, which is `binary-split/B1`'s subject. `slurp-fd` in `module/resolve` was renamed to avoid a `duplicate label` against it (`:57-62`). `module/resolve` imports `surface/sexp`, which is also in the closure | **constrains**: the floor carries its own read loop, `gj-read-path`, under a prefixed name. It is the tree's third copy, and `binary-split/B1` owns unifying them. A side effect is that a judge on the floor does not carry the compiler, so the 1.3 MB size the design read at `enforcement-N10.md:166-171` does not apply to it |
+| `lib/evidence/test-floor.chiral:183-186` | the floor opens files | *"a duplicate extern is `load: extern redeclared: openat` (measured)"*. `openat` is declared outside `lib/ports/` in six places (`lib/module/resolve.chiral:49`, `prog/prose-lint.prog:45`, `prog/shape-census.prog:58`, `prog/paren-audit.prog:36`, `prog/wield.prog:14`, `prog/samples/e106_drain_control.prog:18`) | **constrains**: `gate-judge.chiral` declares `openat` and `close` once, and no judge on the floor declares either. `module/resolve` and the floor can never meet in one blob (both declare `openat`, and `nul-byte` is defined at `lib/runtime/proc.chiral:91` and `lib/module/resolve.chiral:54`). `tool-authority/TA1` (`docs/arcs/tool-authority-arc.md:199`) moves `openat` into `lib/ports/file.port`, which removes this declaration with the other six |
+| `lib/runtime/proc.chiral:32-33`, `:110`, `:117`, `:124-129` | a child-stdout observation is carried as bytes from `proc-spawn` (`enforcement-N10.md:218-219`) | `proc-spawn` returns `Child (reap, io)`, with `io` the captured stdout, and `wait` consumes the linear `Reap` into `exited` or `signaled`. The child inherits the judge's stdin, which the judge has already read to EOF. `prog/samples/a5_proc_spawn.prog` is the working use | agrees. A pre-built ELF and a child's stdout are one primitive, `gj-run`, over the path as `argv[0]` |
+| `lib/evidence/test-floor.chiral:89-92`, `:83-87` | `Obs` has no stdout arm (`enforcement-N10.md:174-175`) | three arms and no default in `obs-cmp` (`:108-121`) or `obs-show` (`:795-800`). Constructions at `:227` and `:366` build `ob-exit` and `ob-bytes` only | agrees. Adding `ob-stdout` forces those two functions, both of which are in the moved core |
+| `tools/test/pretty.sh:533-539` G8(e), `:540-544` M26 | `run-tests.sh`'s witness block is rewritten to build the judge (§6 table, `enforcement-N10.md:318`, 5 to 15 lines) | G8(e) requires `registration.sh` to exist and `run-tests.sh` to contain both `registration.sh` and `bash "$REG"`. G8(c)'s eight sha256 pins (`:475-482`) cover neither `run-tests.sh` nor `registration.sh` | **constrains**: the judge is built in the front end through `judge_build`, which is where every later port builds its own. The block at `tools/test/run-tests.sh:414-432` (anchor `REG="$HERE/registration.sh"`) stays byte for byte, so G8(e) stays green unedited. `run-tests.sh` changes by one comment line (`:409`, *"costs no compiler"*) and one `run_phase` line |
+| `tools/test/run-tests.sh:125-143`, `:134`, `:419-427` | the judge prints the tally `run_phase` parses (`enforcement-N10.md:174-175`) | both parsers take the last `[0-9]+ passed, [0-9]+ failed` of the log, and both fail the run on a non-zero exit | agrees. `registration.sh` ends by running the judge as its last command and returns its exit code |
+| `tools/test/registration.sh:77-82`, `:87-95` | G1 to G6 port as text against text (`enforcement-N10.md:229`) | the needles are assembled (`"run""_phase"`, a `#` held apart) so the witness's own source cannot satisfy them. `dispatched` takes the second and last whitespace fields of a line opening `run_phase <digits>`. `declares_out` matches at line start | **constrains**: the reader assembles its needles with `str-cat` and matches `not-a-phase:` at line start, so the judge's source, which it reads as a `prog/*.prog` input, cannot declare itself out by accident |
+| `enforcement-N10.md:317`, the §6 table row for `prog/gate-registration.prog` | the dispatch-table parse lives in the witness's `.prog` | a `.prog` cannot be imported. `MAP.md:30`: *"a `.prog` defines an entry, and two entries in one blob is a duplicate label"*. `enforcement/N38`'s ledger judge reads the same table, including inline phases 1, 2 and 7 (`docs/arcs/parts/enforcement-N38.md:82-85`, inline at `run-tests.sh:73`, `:92`, `:172`). `enforcement/N11`'s packet puts its trace parser in a `.prog` the same way (`docs/arcs/parts/enforcement-N11.md:280`) | **constrains**: the reader moves to `lib/evidence/dispatch-table.chiral`, step 4, and the witness imports it. N11's parser is §5's |
+| `tools/test/registration.sh:190`, `:199-291` | M1 to M7 move in memory and the scratch-tree copy goes away (`enforcement-N10.md:231-233`) | every mutant edits one file's text and recomputes a six-token verdict over the directory and the table. M1 asserts the reddened count equals the number of dispatch lines (`:197-198`, `:213`) | agrees. The judge holds `(path, text)` pairs and each mutant substitutes one pair |
+| `enforcement-N10.md:230-231` against `enforcement-N10.md:179-182` and `enforcement-N10.md:249` | an unreached judge *"else `PEND`"* | `enforcement-N10.md:179-182` names the defect as *"Nothing reddens when a native judge exists and no dispatch line reaches it"*, and the Forbids line at `enforcement-N10.md:249` reads *"a native judge nobody dispatches (the witness reddens)"*. In the shell witness `PEND` means declared out, neither pass nor failure (`registration.sh:42-45`) | **constrains**: the SPEC reads `enforcement-N10.md:231` by `enforcement-N10.md:249`. An undeclared unreached judge is G7 bad. A judge whose own header carries `; not-a-phase: <reason>` prints `PEND` |
+| `tools/test/*.sh` and `prog/*.prog` on disk, and [[decisions/decision-census-gates]] `:32-51` | the reach census prints three figures (`enforcement-N10.md:234-236`) | the decision was ruled after the design's figures were taken, and it reaches *"every counting gate after them"* (`:64-68`): every site fixed or listed with a reason and an owner, and the gate blocks on unlisted, stale and unowned entries. Today 4 of 14 `prog/*.prog` are unreached by the run set: `paren-audit` 244, `resolve` 104, `wield` 44, and `shape-census` 671, whose front end is declared out. That leaves 1,494 of 2,557 native lines reached, against 12,927 shell lines over 32 scripts | **constrains**: the census is a counting gate under the decision. It accounts every unreached `.prog` and every shell script that is not a judge front end in the residue module, and prints the decision's tree view (`:48-51`). This turns the Q6 rule into a mechanical block (§3 step 7) |
+| `tools/test/run-tests.sh:175`, `:181-182` | none | Phase 7 compiles every `prog/` root with `$CC`, so `prog/gate-registration.prog` is compiled by the candidate there, compile-only | agrees. Nothing Phase 7 builds is run or used to judge |
+| `lib/evidence/harness.chiral:1-28` | the audit added it to §2 (`enforcement-N10.md:124`) | 28 lines, no importer (`grep -rn 'evidence/harness' lib prog tools bin` finds none), not a root (it defines `harness-main` and no `compile-main`), so nothing compiles it. Its one behaviour spawns `python3 -m unittest discover -s tests`, the suite the tree cut. Its header calls itself *"the chirality test orchestrator"* | **constrains**: step 8 deletes it. §3 gives the reason |
+
+- **Constraints carried into §3:** the pure core moves before the floor is
+  written. The floor reads files with its own loop and declares `openat` and
+  `close` once. No judge declares either. Every judge is built through
+  `judge_build`. The dispatch-table reader is a `lib/` module, so later judges
+  can import it. The witness block in `run-tests.sh` stays byte-identical. An
+  unreached judge is red and a declared-out one is `PEND`. The census is a
+  counting gate under [[decisions/decision-census-gates]].
+- **Refusals:** none. Shape J stands. The one new module, `evidence/expect`,
+  is the split the floor's own header prescribes, made because Q5's closure
+  condition reaches every later port.
+
+## 3. Change plan (ordered, commit-sized)
+
+**The closure check at every step.** No step touches a module inside
+`prog/compiler.prog`'s closure, so no step owes the build rule's generation
+cycle ([[working-discipline]], *"When the compiler's own sources changed"*).
+That is checked rather than assumed. Before and after each step, resolve
+`chirality_blob_file lib:prog prog/compiler.prog` into a file, check both are
+non-empty, and `cmp` them. Identical blobs mean the compiler's sources did not
+change. A differing blob stops the step, and from then on it owes the full
+recipe up to `C4`.
+
+**Order and the author flags.** Q6 is ruled (`records/author-calls.md:546`, the
+⚑ at `b1567cb`): no new gate is written in shell, and a gate needed before E208
+lands waits for it. Q7 is ruled (b) (`records/author-calls.md:547`, the ⚑ at
+`959f22f`): every comparator ports and condition 5 counts no exception bucket.
+Both flags are ruled, and this plan carries those branches only. Step 5 and
+step 7 are where they bind.
+
+### Step 1: the test floor's pure core, moved out. Waits on nothing
+
+- **Target:** `lib/evidence/expect.chiral` (new), and
+  `lib/evidence/test-floor.chiral` at `:46-176` and `:795-800`.
+- **Change:** move `ExProv`, `prov-rank`, `Obs`, `CheckR`, `obs-cmp`,
+  `ObsKey`, `obk-show`, `Expect`, `ex-check` and `obs-show` with their
+  comments, byte for byte, into `expect.chiral`. Its imports are
+  `prelude/prelude`, `prelude/list`, `prelude/string` and `evidence/ddc`.
+  `test-floor.chiral` gains `(import "evidence/expect")` and loses the moved
+  forms. No definition changes. Repoint the `docs/` citations of moved and
+  shifted `test-floor.chiral` lines in the same commit.
+- **Check:** compiler blob identical (above). Phase 2's runner rebuilt by
+  `bin/chirality-bin` prints byte-identical output before and after. Every
+  `tools/test/samples/e168_*` and `e170_*` fixture compiles, or is refused, the
+  same way before and after under `bin/chirality-bin`, with the counts in the
+  commit message. `python3 tools/ledger-lint/ledger-lint.py` names no new
+  stale citation of `test-floor.chiral`.
+- **Size:** M. About 130 lines moved, and citations repointed across up to 31
+  files.
+
+### Step 2: the floor. Waits on step 1
+
+- **Target:** `lib/evidence/expect.chiral` (`Obs`, `obs-cmp`, `obs-show`), and
+  `lib/evidence/gate-judge.chiral` (new).
+- **Change:** add `(ob-stdout (b Bytes))` to `Obs`, with its arm in `obs-cmp`
+  (by `bytes=?`, constructors mismatched fail, as the other arms do) and in
+  `obs-show`. Write `gate-judge.chiral` with the five pieces §1 names. Its
+  header states the closure rule: imports are `evidence/expect`,
+  `runtime/proc`, `ports/ports` and the preludes, and nothing under
+  `lowering/`, `typing/`, `surface/`, `module/` or `memory/`. It declares
+  `openat` and `close` and defines no `nul-byte`, using
+  `lib/runtime/proc.chiral:91`'s. `gj-run`'s result is the three-armed sum, so
+  a signal or a failed spawn is a failing row with its reason and never an
+  exit code.
+- **Check:** compiler blob identical. Phase 2 green, since its runner imports
+  the floor whose `Obs` gained an arm. The floor has no consumer until step 3,
+  which lands in the same session.
+- **Size:** M. About 180 to 260 lines.
+
+### Step 3: the builder library and the floor's own phase. Waits on step 2
+
+- **Target:** `tools/test/judge.sh` (new), `tools/test/gate-judge.sh` (new),
+  `tools/test/samples/e208_probe.prog` (new),
+  `tools/test/samples/e208_floor_judge.prog` (new), and one `run_phase` line in
+  `tools/test/run-tests.sh`.
+- **Change:**
+  - `judge.sh` as §1 fixes it, with the `# not-a-phase:` line *"a sourceable
+    library: builds a native judge with the promoted binary, and judges
+    nothing"*.
+  - `e208_probe.prog` is a probe that prints a fixed byte string and exits with
+    a fixed code. `gate-judge.sh` builds it with `$CC`, as every probe is built.
+  - `e208_floor_judge.prog` is a fixture judge. `gate-judge.sh` builds it
+    through `judge_build` and hands it the probe ELF's path and the mutant
+    probes' paths on stdin. It holds rows F1 to F5, each a constant under a
+    `pv-meaning` label citing the probe's source:
+    - F1: the exit code.
+    - F2: the stdout bytes, compared with `bytes=?`.
+    - F3: a mutant probe printing one byte more is F2 red, with F1 still green.
+    - F4: a mutant probe with a different exit code is F1 red, with F2 still
+      green.
+    - F5: a nonexistent path is `gj-spawn-err` and reads red.
+  - `gate-judge.sh` also carries the poison row G-P. It runs `judge_build`
+    with `CHIRALITY_COMPILE`, `CHIRALITY_MUTANT_BASE` and `CC` all set to
+    `/bin/false`, and the fixture judge is still built and still prints its
+    tally. Its mutant M-P runs the same call against a scratch copy of
+    `judge.sh` whose compiler line reads `${CHIRALITY_COMPILE:-…}`, and the
+    build must fail.
+  - The floor mutant M-F builds the fixture judge from a scratch `lib/` in
+    which `obs-cmp`'s `ob-stdout` arm returns `ck-pass` unconditionally. F3
+    must then read green, so M-F kills the comparison.
+  - The phase takes the first number free when it lands, under the 2026-09-06
+    ruling (`tools/test/run-tests.sh:347-351`). Today 34 (`shape-census.sh`),
+    35 (E202's SPEC) and 39 (E206's SPEC) are claimed, so 40 reads first free.
+- **Check:** compiler blob identical. The new phase is green. The shell
+  `registration.sh`, still live, stays green: G2 sees `judge.sh` declared out
+  and `gate-judge.sh` dispatched.
+- **Size:** M. About 60 shell lines in `judge.sh` and `gate-judge.sh`, and
+  about 120 chirality lines of fixtures.
+
+### Step 4: the dispatch-table reader. Waits on step 3
+
+- **Target:** `lib/evidence/dispatch-table.chiral` (new),
+  `tools/test/samples/e208_table.txt` (new), and
+  `tools/test/samples/e208_floor_judge.prog` and `tools/test/gate-judge.sh`
+  (rows added).
+- **Change:**
+  - Write the reader as §1 fixes it.
+  - `e208_table.txt` is a fixture table holding every form the reader must
+    tell apart, each counted by hand:
+    - three `run_phase` lines, one with a multi-word quoted title;
+    - two inline `echo "=== Phase N:` headers;
+    - a `# run_phase 9 x.sh` comment;
+    - a `run_phase` line with no number;
+    - the function's own definition line, `run_phase() {`, which
+      `run-tests.sh:125` carries and which must not read as a dispatch;
+    - an indented `run_phase` call inside a function body;
+    - a script header with `# not-a-phase: <reason>`;
+    - one with `# not-a-phase:` and no reason;
+    - a `; not-a-phase:` `.prog` header;
+    - a `judge_build` call;
+    - a commented `judge_build`.
+  - The fixture judge gains five rows. Each is a constant under a
+    `pv-meaning` label citing the fixture line:
+    - D1: the exact `ph-dispatched` list (number, script, line).
+    - D2: the exact `ph-inline` list.
+    - D3: the declared-out and reason readings, empty reason included.
+    - D4: the `judge_build` calls, with the commented one absent.
+    - D5: the reader over the live `run-tests.sh` gives inline phases 1, 2
+      and 7, and as many `ph-dispatched` as the table has `run_phase` lines at
+      line start. The second figure is the one the witness's M1 count asserts
+      in step 5, so the two rows read one fact two ways.
+  - Mutant M-D runs a scratch `lib/` in which `dt-phases` stops skipping
+    comment lines, and D1 must go red. Mutant M-D2 runs a scratch `lib/` in
+    which `dt-declares-out` matches anywhere on a line, and D3 must go red.
+- **Check:** compiler blob identical. The floor phase is green with D1 to D5,
+  and M-D and M-D2 are killed.
+- **Size:** M. About 120 to 160 chirality lines, a 20-line fixture, and 10 to
+  15 shell lines.
+
+### Step 5: the witness switched, under the port protocol. Waits on step 4
+
+- **Target:** `prog/gate-registration.prog` (new), `tools/test/registration.sh`
+  (reduced), the comment at `tools/test/run-tests.sh:409`, and one row
+  appended at the end of `records/enforcement-arc.md`.
+- **Change:**
+  - The judge reads stdin sections: `table <path>`, `script <path>` for each
+    `tools/test/*.sh`, `prog <path>` for each `prog/*.prog` and
+    `tools/test/samples/*.prog`, and `builder <path>` for `judge.sh`. It reads
+    each file with `gj-read-path` and parses the table and the headers with
+    `evidence/dispatch-table`. It parses nothing itself. It carries these
+    rows:
+    - G1 to G6, the verdict function of `registration.sh:103-153` ported over
+      `dt-phases`' `ph-dispatched` arm.
+    - G7, reach: every judge is named by a `judge_build` call on a non-comment
+      line of a run-set script, or carries `; not-a-phase: <reason>` at a line
+      start of its own header, which prints `PEND`. Anything else is bad.
+    - G8, builder: every non-comment line of a run-set script that names a
+      judge's basename is a `judge_build` call, and `judge_build`'s body in
+      `judge.sh` names `bin/chirality-bin` and none of `CHIRALITY_COMPILE`,
+      `CHIRALITY_MUTANT_BASE` or `$CC`.
+    - M1 to M7 in memory, each pinned on the full six-token line as today,
+      with M1's count asserted.
+    - M8: delete `gate-judge.sh`'s dispatch line. That pins G2 and G7 bad,
+      because the fixture judge loses its only reach.
+    - M9: `registration.sh`'s `judge_build` line rewritten to
+      `"$CC" <"$blob" >"$elf"` pins G8 bad.
+    - M10: `judge.sh`'s compiler line rewritten to read `CHIRALITY_COMPILE`
+      pins G8 bad.
+    - M11: a fixture judge with its `judge_build` line removed and no
+      declaration pins G7 bad.
+    - A leak row, as at `registration.sh:294-296`.
+    - Needles assembled per §2.
+  - `registration.sh` keeps its header, sources `bin/chirality-resolve.sh` and
+    `judge.sh`, lists its inputs, builds the judge with `judge_build`, and runs
+    it last. It keeps its `# not-a-phase:` line, whose reason stays true.
+  - The comment at `run-tests.sh:409` changes *"costs no compiler"* to the
+    judge build it now costs.
+- **The port protocol** (`enforcement-N10.md:237-246`), applied to this switch:
+  - (a) Before the commit, run the shell `registration.sh` at HEAD and the
+    native judge from the working tree on the same inputs. The inputs are the
+    base tree and a scratch tree per shell mutant: each of the 25 dispatch
+    lines deleted, the ghost script, the stripped reason, the dispatched and
+    declared-out script, the duplicate number, the missing script, and the
+    reserved band. That is 32 trees. On each, both tools print their base
+    six-token verdict. The two vectors must agree on every tree, and on the
+    base tree the native judge's row list must contain all nine of the
+    shell's rows.
+  - (b) Append a row at the end of `records/enforcement-arc.md` with the
+    command, the commit, and both 32-entry vectors.
+  - (c) One commit adds the judge, reduces `registration.sh` to its front end
+    (the shell `findings`, `verdict` and mutant blocks go), and changes nothing
+    in the invocation at `run-tests.sh:414-419`. No commit carries both
+    judgments.
+  - (d) G7 holds the judge's reach from this commit on.
+- **Q6.** The design's rule counted new native gates from this commit (`enforcement-N10.md:282-285`).
+  The author struck that clause (`records/author-calls.md:546`,
+  ⚑ at `b1567cb`): no gate is written in shell at any commit. A gate work
+  needs before this commit waits for it, and step 7's G9 makes the ruling
+  mechanical.
+- **Check:** compiler blob identical. The vectors in (a) agree. The native
+  witness prints `registration: <p> passed, 0 failed`, with `<p>` at least 9
+  plus G7, G8 and M8 to M11. `pretty.sh` G8(e) and M26 stay green with
+  `pretty.sh` unedited.
+- **Size:** L. About 350 to 450 chirality lines in, `registration.sh` going
+  from 300 lines to between 40 and 60, and one record row.
+
+### Step 6: the closure rows. Waits on step 5
+
+- **Target:** `prog/gate-registration.prog` and `tools/test/registration.sh`.
+- **Change:**
+  - The front end resolves two blobs, `prog/compiler.prog` and
+    `prog/gate-registration.prog`, and hands their `(end-module "<key>")` keys
+    as `compiler-closure <key>` and `judge-closure <key>` lines.
+  - C1: no module under `evidence/` and no module a judge imports appears in
+    the compiler closure.
+  - C2: the judge closure's intersection with the compiler closure contains
+    only `prelude/*` and `ports/*` keys.
+  - The two mutants run for real, in scratch trees, and cost blob resolves
+    only, with no compiler build. The front end resolves both and hands the
+    keys in `mut-c1-closure` and `mut-c2-closure` sections.
+    - MC1: `lib/lowering/compile-all.chiral` gains
+      `(import "evidence/gate-judge")`. C1 must read bad.
+    - MC2: `lib/evidence/gate-judge.chiral` gains
+      `(import "lowering/compile-all")`. C2 must read bad.
+- **Check:** compiler blob identical. C1 and C2 green, and MC1 and MC2 each
+  pinned red on their own row alone.
+- **Size:** S to M. About 60 to 90 chirality lines and 15 to 25 shell lines.
+
+### Step 7: the reach census and its residue. Waits on step 6
+
+- **Target:** `prog/gate-registration.prog`,
+  `tools/test/census/gate-reach.chiral` (new), `records/census-readings.md`
+  (new, its first `CR-reach-1` row written by `--record`), and
+  `registration.sh` (the `tools/test/census` root is already in
+  `judge_build`'s ROOTSPEC; the `--record` mode is added here).
+- **Change:**
+  - The census sites are every `prog/*.prog`, reached or not, and every
+    `tools/test/*.sh` that is not a judge front end.
+  - G9 is `gj-residue` over the sites against `gate-reach`'s entries. It is
+    bad on an unlisted site, a stale entry, or an entry without a reason or an
+    owner.
+  - The view follows [[decisions/decision-census-gates]] `:48-51`. On failure
+    the judge prints a tree, directory then file, of the blocking items only,
+    each with why it is iffy and the one line to add or delete. On a pass it
+    prints the full tree and `census shell=<n> native=<n> reached=<n>`, each
+    with its change since the last `CR-reach-<n>` row in
+    `records/census-readings.md`. A missing file or row prints `first
+    reading` and fails nothing.
+  - The mutants run in memory:
+    - M12: a ghost unreached `.prog` pins G9 bad as unlisted.
+    - M13: an entry dropped pins G9 bad as unlisted.
+    - M14: an entry for a missing site pins G9 bad as stale.
+    - M15: an entry with an empty owner pins G9 bad as unowned.
+  - Seed entries, each owner read and cited by the implement run:
+    - `paren-audit.prog`: `zero-python/Z6` (`docs/arcs/zero-python-arc.md:74`).
+    - `resolve.prog`: `lowering-and-emit/LE16`
+      (`docs/arcs/lowering-and-emit-arc.md:261`).
+    - `shape-census.prog`: E201's own registration, whose hold at
+      `tools/test/shape-census.sh:3` waits on its revisit against
+      [[decisions/decision-census-gates]].
+    - `wield.prog`: a grep of every arc roster found no row naming it. The
+      implement run registers a row for it or returns the gap. It does not
+      invent an owner.
+    - Every remaining shell script: owner `enforcement/N39`, except the
+      declared-out tooling (`map-integrity.sh`, `mutant.sh`, `judge.sh`,
+      `run-tests.sh`), each with its reason.
+- **Q6, ruled: no new gate in shell.** The author struck the transitional
+  clause (`records/author-calls.md:546`, the ⚑ added at `b1567cb`): *"no new
+  gate is written in shell"*, a gate needed before E208 lands waits for E208,
+  and the gates already in shell port under `enforcement/N39`. So the shell
+  entries are a closed list:
+  - The seed is every `tools/test/*.sh` at `b1567cb`, the ruling's commit,
+    that is not a judge front end. That includes `keccak-p.sh` (phase 38).
+    Owner `enforcement/N39`.
+  - `judge.sh` and `gate-judge.sh` are this element's and judge nothing in
+    shell: the first is a library and the second names a judge.
+  - On an unlisted shell script, G9's view prints the fix as *"port its
+    judgment to a native judge (`records/author-calls.md:546`)"*. It never
+    offers the entry to add, so the convenient handling of
+    [[decisions/decision-census-gates]] `:44-46` is closed for this class.
+  - An entry may only leave the list, when its gate ports and the entry goes
+    stale.
+  - Mutant M16 adds a shell script that names no judge, with a matching entry
+    whose reason is new. G9 must still read bad, because a shell entry absent
+    from the seed list the judge holds as a constant is refused.
+  - The implement run checks the seed against
+    `git ls-tree --name-only b1567cb tools/test/` and states the result in
+    the commit message.
+  - No step of this SPEC lands a gate in shell. The floor's own phase (step 3)
+    judges natively, and its shell front end only builds.
+- **Q7, ruled (b): every comparator ports and the census has no bucket.**
+  The author confirmed the reading (`records/author-calls.md:547`, ⚑ at
+  `959f22f`). The entry type carries site, reason and owner, and has no bucket
+  column, so a retained comparator cannot be written into the residue.
+  `mul-widen.sh`'s bash reference is one more `N39` entry. When its gate
+  ports, the reference either moves to a native path that never calls what it
+  checks, or its constants come from a constant file under an `ExProv` label,
+  produced by a swappable data tool. The census prints `shell`, `native` and
+  `reached` only. A data tool that derives constants is not a gate and is no
+  census site, since it lives outside `tools/test/` and is named by the
+  constant file's label.
+- **Check:** compiler blob identical. G9 green on the seeded residue, and M12
+  to M16 each pinned. The census line printed and cited in the commit message
+  with its date.
+- **Size:** M to L. About 150 to 220 chirality lines and a residue module of about
+  40 entries.
+
+### Step 8: the dead orchestrator deleted. Waits on step 5
+
+- **Target:** `lib/evidence/harness.chiral` (deleted), and
+  `docs/examples/INDEX.md:80`, which cites it as E33's importer.
+- **Change:** delete the file. Repoint the INDEX claim to
+  `prog/samples/a5_proc_spawn.prog`, a Phase 7 root, and to
+  `lib/evidence/gate-judge.chiral`, the floor that spawns through E33.
+- **Why delete:** it is reached by nothing and compiled by nothing. Its one
+  behaviour runs a Python suite the tree cut. Its header names it the test
+  orchestrator, which from step 5 on is the floor and the witness, so keeping
+  it leaves a reader two orchestrators, one dead. The shape
+  `records/lane-a-record.md:274-276` asks to be re-verified (a linear `Reap`
+  consumed by `wait`) survives in `lib/runtime/proc.chiral:136-148` and in
+  `a5_proc_spawn.prog`, which Phase 7 compiles. `harness.chiral` gives that
+  check nothing, since nothing compiles it. Records citing it stay as dated
+  history.
+- **Check:** compiler blob identical. `grep -rn 'evidence/harness' lib prog
+  tools bin` returns nothing. `ledger-lint` names no new dangling citation in
+  `docs/`.
+- **Size:** S.
+
+### Owed alongside, by the implement run
+
+- Every step updates the E208 ledger row (`docs/elements/ledger.md`) and its
+  rung in `docs/definitions/status-ledger.md`.
+- The roster row moves `specced` to `building` to `built`.
+- `docs/goals/enforcement.md:61-63`'s condition-5 figures cite the census by
+  date in place of a hand count (`PRB-68`).
+
+## 4. Conformance gate
+
+- **Baseline** (`bbb4fb8`, run this session):
+  - `bash tools/test/registration.sh` prints `25 dispatch lines in
+    run-tests.sh, 32 scripts`, `7 of 32 scripts are outside the dispatch
+    table`, and `registration: 9 passed, 0 failed`.
+  - Its judgment is bash, and no native judge exists.
+  - No floor phase exists.
+  - The compiler closure is 61 modules with no `evidence/` key.
+- **Expected:**
+  - The registration block at `tools/test/run-tests.sh:414-432` prints, from
+    `prog/gate-registration.prog` built by `bin/chirality-bin`, rows G1 to G9,
+    C1 and C2, mutants M1 to M16 and MC1 to MC2 each killed on its pinned
+    line, the leak row, the census tree, and `registration: <p> passed, 0
+    failed`.
+  - The floor phase prints F1 to F5, D1 to D5, G-P, M-P, M-F, M-D and M-D2,
+    and
+    `gate-judge: <p> passed, 0 failed`.
+  - `registration.sh` holds no verdict code.
+- **Named phase:** the registration block, which has no number and is run
+  because `run-tests.sh` runs (`:397-413`). The floor's phase is the first
+  free number at step 3's commit, 40 as read today.
+- **Mutants:**
+  - **M1 to M7** are run in memory on every suite run. Each breaks one of G1
+    to G6 and pins the full verdict line. A judge whose verdict function
+    always answers ok fails M1 to M7 together.
+  - **M8 and M11** break reach. Dropping the floor phase's dispatch line, or a
+    judge's `judge_build` line, leaves a judge nobody runs, and G7 must catch
+    it. This is the defect the design exists for (`enforcement-N10.md:179-182`).
+  - **M9 and M10** break the builder rule by putting the candidate compiler in
+    the build path. **G-P and M-P** check the same rule by behaviour, with a
+    poisoned `$CC` and a poisoned `judge.sh` copy.
+  - **MC1 and MC2** break the closure claim in a real scratch tree. One puts
+    the floor inside the compiler's closure and the other puts the compiler
+    inside the floor's. Because both are run, the closure claim is checked.
+  - **M12 to M15** break the census's accounting. **M16** tries to bring a
+    new shell gate in by adding its own entry. Under `records/author-calls.md:546`
+    that must stay red.
+  - **M-D and M-D2** break the dispatch-table reader in a scratch `lib/`. One
+    reads a commented `run_phase` line as a dispatch and the other finds a
+    declaration mid-line. D1 and D3 must catch each. Because the witness and
+    E209's judge both import the reader, its gate is the floor phase's, and
+    neither consumer's.
+  - **M-F** breaks the floor's comparison itself. With the `ob-stdout` arm
+    always passing, F3 goes green, and the row must see it.
+- **Done when:** `bash tools/test/run-tests.sh` ends `gate PASSED`, with
+  `registration.sh` reduced to a front end and its tally coming from the
+  native judge with every M and MC row killed, the floor phase green with M-F,
+  M-P, M-D and M-D2 killed, `pretty.sh` G8(e) green unedited, and a compiler blob
+  byte-identical to `bbb4fb8`'s.
+
+## 5. Residue and links
+
+- **Deliberately unbuilt:**
+  - Every other gate port is `enforcement/N39`
+    (`docs/arcs/enforcement-arc.md:593`). It starts on this floor, and the
+    census's `N39` entries are its worklist.
+  - Blob resolution and the `$CC` and mutant builds without shell are
+    `enforcement/N40` (`:594`).
+  - `prose-lint`'s switch is `text-tools/A2`.
+  - Phase 12 and a `MutRun` per gate row are `lowering-and-emit/LE22`
+    (`docs/arcs/lowering-and-emit-arc.md:267`). The design asks that it land
+    before this implement stage (`enforcement-N10.md:321-323`). Nothing this SPEC builds depends
+    on it, and step 1's check stands in for the floor's unrun gate only over
+    the move.
+  - One read loop for the tree is `binary-split/B1`
+    (`docs/arcs/binary-split-arc.md:111`).
+  - `openat` in the ports floor is `tool-authority/TA1`
+    (`docs/arcs/tool-authority-arc.md:199`).
+  - An owner for `prog/wield.prog` is unrostered and is handed to the implement
+    run (step 7).
+- **Follow-on:**
+  - `enforcement/N11` (`:565`) is the floor's second consumer, native with no
+    shell witness first (`records/author-calls.md:548`). It needs the floor
+    from step 2 and the residue accounting from step 7.
+  - `enforcement/N38`, minted E209 at `0c4c956`, is the floor's third
+    consumer. Its ledger judge imports `evidence/dispatch-table` (step 4) for
+    the `run_phase` lines and the inline phases 1, 2 and 7. It parses no table
+    of its own.
+  - **N11's trace parser is owed by N11's SPEC.** Its packet puts the parser
+    in a `.prog` (`docs/arcs/parts/enforcement-N11.md:280`), and a `.prog`
+    cannot be imported. The trace line's format is N11's to fix and is unfixed
+    while N11 is unminted, so this SPEC writes no parser. The seam it leaves:
+    - the parser goes in a `lib/evidence/` module beside
+      `evidence/dispatch-table`, prefixed and importing only the preludes, so
+      step 6's C1 and C2 cover it with no new row;
+    - its row-id grammar reuses the reader's line rule (assembled needles,
+      matches at line start);
+    - its owner is N11's SPEC, which names the module.
+    This is handed to N11's SPEC as an owed decision. It is neither built nor
+    deferred to a phantom.
+  - E201's hold on phase 34 becomes a census entry at step 7.
+- **Revisits this run turned up**, against the design, none blocking:
+  - §6's file table omits the core split (`evidence/expect`), the
+    dispatch-table reader (`enforcement-N10.md:317` puts the parse in a `.prog` nothing can
+    import), `judge.sh`, the floor phase and the census residue. It puts the
+    judge build in `run-tests.sh`, which `pretty.sh` G8(e) makes the wrong
+    place.
+  - The new-gate rule at `enforcement-N10.md:279-290` still carries the transitional clause the
+    author struck at `records/author-calls.md:546` (`b1567cb`).
+  - `:231`'s *"else `PEND`"* contradicts `:179-182` and `:249`.
+  - [[decisions/decision-census-gates]] reaches the reach census, and the
+    design predates applying it.
+  - These are recorded here for the SPEC audit and an `N10` revisit, and the
+    part file is left alone.
+- **Related:** [[arcs/parts/enforcement-N10]] · [[arcs/enforcement-arc]] ·
+  [[goals/enforcement]] condition 5 · [[decisions/decision-census-gates]] ·
+  [[decisions/decision-primitive-with-consumer]] · [[working-discipline]] ·
+  `records/author-calls.md:545`, `:546`, `:547`, `:548` · E33, E168, E201,
+  E202, E206, E209.
