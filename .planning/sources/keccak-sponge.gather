@@ -1,0 +1,5 @@
+construction	FIPS202	run	FIPS 202, transcribed, minus signs and Greek letters lost. The sponge (Algorithm 8), pad10*1 (Algorithm 9), Keccak[c], the SHA-3 and SHAKE suffixes, the strength table. Section 1 of the artifact carries the transcription caveat
+properties	SPONGEFUNCS	run	Cryptographic sponge functions, transcribed. Domain separation, keying, state precomputation, the generic attacks of chapter 5, the duplexing-sponge lemma
+limits	KECCAKREF	run	The Keccak reference 3.0, transcribed. The flat sponge claim at section 1.5 and the root state duty at section 1.3. SPONGEINDIFF stands beside it for the indifferentiability proof, records/findings.md FD-61
+known-gaps	KECCAKCRYPT	run	keccak.team third-party cryptanalysis, raw. The unkeyed attack record on Keccak-f[1600] and its reduced-round members, records/findings.md FD-54
+vectors	KATSHAKE256	run	Keccak team SHAKE256 known answers, raw. 2048 entries, message lengths 0 to 2047 bits, 512 bytes squeezed each, so the commitment at 64 bytes is the first 64 bytes of every entry. KATSHA3256, KATSHA3512 and KATSHAKE128 stand beside it, records/findings.md FD-86
