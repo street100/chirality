@@ -225,3 +225,47 @@ Each item is work the survivor queues. None is a reason to build less.
   edits.
 - **`turn.chiral`'s copy** of `Child` and of the extern. B changes it with the
   layout, unless `tool-authority/TA2` has retired it first.
+
+## 9. The check
+
+Run 2026-10-04 under `.planning/protocol/reconcile.md` §What keeps a
+dissolution honest, against this note and the register row at
+`records/author-calls.md:703`. **Result: `C2` revived, so the verdict reads
+`NARROWED`, with `B` and `C2` left.** Both build the same code in place. What
+remains is which arc seats the row.
+
+**`C2` comes back.** §3 removes it by `docs/arcs/README.md:98`, whose predicate
+is *"A row serving none is out of scope"*. A concurrency row for the primitive
+serves requirement 3, whose gate completes *"under a timeout"*
+(`docs/arcs/concurrency-arc.md:116-121`), so the predicate is false of it. That
+the same row also carries a stderr half no concurrency requirement names is
+nowhere a ground in `README.md:96-99`. The same requirement makes `CC6` a second
+consumer of the deadline: under `:546` its gate is chirality, and its fixture
+child must complete under a timeout (`concurrency-arc.md:152`). §5's seat
+argument rests on [[decisions/decision-primitive-with-consumer]] `:126-128`
+leaving a cross-arc pair unruled. `records/lenses/problems.md` PRB-85 records
+that those lines argue from a one-arc rule the author struck, and an unruled
+case removes no option. `records/author-calls.md:557` called the seat of a
+gate row *"clerical"* once. Whether that reaches this row is the author's.
+
+| attacked | result |
+|---|---|
+| `N` | holds. `:546` and `:549` read as quoted, and E207's stop mutant needs the bound (`.planning/DISPATCH-QUEUE.md:764`) |
+| `W` | holds. The inventory names both halves interims that do not close the gap (`.scratch/E208-crypto-gate-inventory.md:88`, `:97-98`) |
+| `A` | holds on `decision-primitive-with-consumer.md:89-91`. Its second ground is read too strongly: E208 SPEC `:191-198` stops a step whose blob differs and then puts it under the full recipe to `C4`, and `enforcement-N10.md:217-218` places the floor module outside the closure. Neither forbids a step from changing the closure |
+| `C1` | holds. `CC6`'s kind is `law` (`concurrency-arc.md:152`) |
+| `C2` | revived, above |
+| `D` | holds. Requirement 4 asks for a descriptor set the caller supplies (`tool-authority-arc.md:172-175`). A stderr pipe fixed by the routine is no such value |
+| `H` | holds. `Z4` is `built` (`zero-python-arc.md:72`), and requirements 1 to 4 (`:30-36`) name no spawn behaviour |
+| `I` | holds. Requirement 6 is about declare-only stubs (`sys-face-arc.md:163-168`), and the new numbers are `syscall-custody/SC1`'s |
+| `E` | holds, on a narrower reading. §3 says that in place *"the bounded run is the only routine"*. `nb-run-elf` forks and calls `wait4` unbounded (`lib/lowering/tal/sys.chiral:440-452`), and the test floor runs every ELF through it (`lib/evidence/test-floor.chiral:192`, `:227`). P4 still separates in place from beside, because `E` leaves `nb-run-cmd` itself unbounded. Whether the bound reaches `nb-run-elf` is unlisted and belongs in §8 |
+| a source assumption | none found. FD-100's pins (`PYSUBPSRC`, `GOEXEC`, `LITUTIL`, `CUTIMEOUTC`) place code and say nothing of rosters, as §6 states |
+| `B`'s `req` cells | match. Requirement 5 is at `enforcement-arc.md:319` and 6 at `:376` |
+| `B`'s `origin` | `pair` fits only loosely. `README.md:74` makes a `pair` row name both halves as its work, and here the consumer half, `gj-run`'s timed-out arm and stderr observation, is E208's SPEC revision (§8). The row reads as `new` with its consumer named, or as `pair` with that dependency stated |
+| the group kill | safe if the kill precedes the reap. An unreaped child keeps its pid, so the kernel cannot hand its group id to another process. A grandchild that calls `setsid`, as `nb-spawn-in-pty` does (`sys.chiral:700`), leaves the group and escapes the kill. That limit goes in the design |
+| the four syscalls | overclaimed. In the child, `setsid` (manifest `:58`) also makes a new group led by the child's pid, so `setpgid` is optional. `waitid` and `pidfd_open` are one branch of FD-100 §7's open choice, and §4 of that row gives `WNOHANG` beside a `poll` timeout as the other. Only `kill` is required whichever branch the design picks. The register row's *"Four syscalls the run needs"* should read that way |
+| §7's measurements | re-read and they hold: `nb-sys-fork`'s body at `:424` and calls at `:452`, `:696`, `:1183`; manifest `poll` 7 `:38`, `fork` 57 `:52`, `wait4` 61 `:53`, `setsid` 112 `:58`; no row for 62, 109, 247 or 434; no `enforcement/N52` in the tree |
+
+Owed research, for the design and not for this verdict: `setpgid.2` and
+`setsid.2` pinned, as FD-100's evidence line left `setpgid.2` fetched and
+unpinned. The choice between them needs a pin.
