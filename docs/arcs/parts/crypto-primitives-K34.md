@@ -210,33 +210,63 @@ real one.
 - **Costs:** nothing against requirement 5. It fits the 4 KB floor.
 - **Forbids:** memory hardness, which is the row's title. An attacker's cost per
   guess becomes time alone, cheapest on parallel hardware. It is a candidate
-  only for the floor target of Q4, and never in place of A on a host.
-
-Another language enters only as the source of B and C: both are libsodium's and
-OpenSSL's defaults, from memory and unpinned. Neither changes the measurement.
+  only for the floor target of Q2, and never in place of A on a host.
 
 ## 5. The call
 
-- **Chosen:** <Shape X>, because <the reason>.
+- **Chosen:** Shape A. Of the published memory-hard functions, it is the only one
+  that keeps `records/author-calls.md:639`'s one permutation, and its paper names
+  the sponge case (FD-113 §2). B and C each owe imported-primitive rows against
+  that ruling. D gives up the row's whole property. Two numbers the shape needs
+  are not derivable from any settled document. One is the cost floor on a host
+  (Q1). The other is what a target at the 4 KB floor does instead (Q2). Both are
+  the author's, so the row is `blocked`.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 1 | <q> | RESOLVED / DEFERRED(row or minted E#) / NEEDS-AUTHOR | <the settled doc cited, the row it waits on, or the author call owed> |
-
-RESOLVED cites a settled doc. DEFERRED points at something that already exists.
-NEEDS-AUTHOR sets `status: blocked` and earns a row in [[records/author-calls]].
+| 1 | What are the floor memory cost and floor time cost for a password factor on a host, `s_cost` blocks of 64 B and `t_cost` rounds, below which a declared cost is refused? | **NEEDS-AUTHOR** | No pin gives a parameter set for Balloon over Keccak-p[1600] (FD-113 §5b). `SP80063B4:953` asks for a cost factor *"as high as practical"* and names no figure. RFC 9106's two recommended settings are 2 GiB and 64 MiB (`RFC9106:583`, `:587`) and do not transfer to another function. The cost multiplies by the number of bundles a person opens (`.planning/KEY-STALL-CONTENTS.md:82`). **Recommended:** declare the floor per profile, with the canonical profile's floor at the largest buffer its declared hosts can hold during unlock, and refuse any lower declared cost. Leave the number open until a measured derivation time on a named host exists. |
+| 2 | At the 4 KB floor, where no memory-hard function gives meaningful hardness (FD-113 §4, the session's reading), does a password factor (a) not exist on that target, (b) derive on a larger host and arrive as a full-length answer, or (c) run Shape D, time cost only, as a named limit? | **NEEDS-AUTHOR** | `records/author-calls.md:628` rules 4 KB the minimum, and the row's own refusal clause (`docs/arcs/crypto-primitives-arc.md:235`) covers a target that cannot pay. Which of the three replaces the derivation there is ruled nowhere. (b) moves the password to a second device, which is K60's Q2 territory (`records/author-calls.md:711`). **Recommended:** (a), refusal: the target states it holds no password factor, and the ceremony takes its factors from elsewhere. (c) only as a named limit that is never silent, as K60's Q1 frames it. |
+| 3 | Which construction? | RESOLVED | Shape A, by `records/author-calls.md:639` (one permutation) read with FD-113 §2-3. The ruling decides it, so no author call is opened. A new ruling on `:639` reopens B. |
+| 4 | Requirement 5's reading for this row: what is "no allocation in an inner loop"? | RESOLVED, with the in-place write DEFERRED(`memory-discipline/M8`) | Requirement 5 measures *"the resident cost ... against the declared budget"* (`docs/arcs/crypto-primitives-arc.md:139`). The one buffer is that resident cost, allocated before the loop. The mix writes into it in place, so the per-block allocation is zero. This is K20's offered reading (`docs/arcs/parts/crypto-primitives-K20.md:208`), taken. K20's own call on the built kernels (`records/author-calls.md:715`) is not answered here. Until `M8` lands, a gate row reads `heap-allocated` (`lib/ports/process.port:36`) around the mix and holds the delta to the buffer's size. |
+| 5 | The salt | RESOLVED | `KC31`'s challenge `r`, fresh per bundle and per open (`.planning/KEY-STALL-CONTENTS.md:76`, `:79`), drawn through E215. It is at least 32 bits as `SP80063B4:955` requires. The cost is stored beside it, as `:955` recommends, under Q1's refusal. |
+| 6 | Position | RESOLVED | Off-path, with frequency one per bundle per open. A custody open at login is off-path (`docs/arcs/crypto-primitives-arc.md:154-161`; `docs/arcs/parts/crypto-primitives-K33.md:236`). |
+| 7 | The output's index and provenance | DEFERRED(E214; `crypto-primitives/K55`) | The derived key sits under E214's key-and-context index and E216's tree (requirements 6 and 8), and its source class is `s-pwd`, whose carrier is K55's open call (`docs/arcs/parts/crypto-primitives-K55.md:244`). |
+| 8 | Does this derivation close the offline oracle at the check `c`? | DEFERRED(`crypto-primitives/K60`) | No. It slows the oracle and leaves it in place (`docs/arcs/parts/crypto-primitives-K60.md:132`). The remedy and its two author calls (`records/author-calls.md:710-711`) stay with K60 and are not answered here. |
+| 9 | NIST's keyed extra iteration under a secret held apart (`SP80063B4:957`) | DEFERRED(`crypto-primitives/K60`) | That is K60's register-key candidate (Shape A there), not this row's construction. |
+| 10 | Balloon's exposure to the Alwen-Blocki attacks, a proof in an ideal-permutation model, and known-answer vectors for this instance | research owed | FD-113 §5 (a), (b) and (c). No pin holds a known-answer vector for Balloon over SHAKE256 at capacity 512, so requirement 3's vectors are owed, or else the gate rests on the differential alone. This run opens no `KG` row: the arc file is outside its write surface. |
+| 11 | The translation requirement 1 asks for | owed | `docs/translations/` holds no Balloon artifact. It is a `translate` run against the `BALLOON` pin, before implement. |
 
 ## 6. The mint packet
 
-- **Elements:** <one, or several with the reason they split. Where two parts
-  constrain each other, one element covers both>.
-- **Band:** <`E<a>-E<b>` per [[decisions/decision-lane-split]], or `UNASSIGNED`>.
-- **Catalog row:**
-  `| E<NN> | <title> | <kind> | <ref> | <refclass> | <rationale> | <track> |`
-- **Ledger row:**
-  `| E<NN> | <category> | <module> | design | <track> |`
-- **Size:** <files touched, lines, and the basis for the estimate>.
-- **Related:** [[links]].
+The packet is held: the row is `blocked` on Q1 and Q2. It can be executed once
+they are ruled, with Q1's floor written into the catalog row's title.
 
-Every `E#` named here is already minted. Where one is owed, this names a roster
-row instead.
+- **Elements:** one. The construction, the declared cost and its refusal
+  constrain each other: the refusal reads the declared floor, and the floor is
+  priced in the construction's blocks. The in-place buffer is `M8`'s. The salt
+  is `KC31`'s. The index is E214's.
+- **Band:** `UNASSIGNED`. The arc holds no reserved block
+  (`docs/arcs/crypto-primitives-arc.md`, its header), so the mint takes the next
+  free number tree-wide. That is E222 at this run, since
+  `docs/elements/catalog.md:670` holds E221, the last.
+- **Catalog row:**
+  `| E<NN> | **The memory-hard derivation: a password factor's answer from the password and a fresh salt at a declared memory and time cost.** Balloon hashing (Fig. 1, δ = 3) over E206's SHAKE256 at capacity 512, used two-to-one and read out to 64 B, each call under an E207 label. The cost is two refined parameters, blocks and rounds, with a declared floor: a literal below it fails at load, and a stored cost passes a check that refuses it. One buffer of 64 B per block, allocated before the mix and written in place. The salt is the bundle's challenge. The output is an s-pwd key under E214's index. Off-path, once per bundle per open. A target that cannot hold the floor is refused. | primitive | Boneh, Corrigan-Gibbs, Schechter, Balloon hashing, ePrint 2016/027 (BALLOON:266-290, :1675-1676); NIST SP 800-63B-4 (SP80063B4:953-957); \`records/findings.md\` FD-113 | PAPER | FD-113: of Argon2, scrypt and Balloon, only Balloon is proven over a generic hash and names the sponge case, so it alone keeps records/author-calls.md:639's one permutation. The proof is random-oracle and sequential, and no parameter set at this instance is published | SH |`
+- **Ledger row:**
+  `| E<NN> | balloon | design | the memory-hard derivation: Balloon over SHAKE256, the refined cost pair and its floor, the one in-place buffer, the stored-cost check, and the floor-target refusal | E206, E207, E214, E215, M8 | SH |`
+- **Size:** `unmeasured`. The estimate is one `lib/crypto/` module of about 80
+  to 140 lines: Fig. 1 is 25 lines of pseudocode (`BALLOON:266-290`), plus the
+  two-to-one framing, the cost check and the refusal. One gate fixture of
+  similar size carries the refusal rows, the `heap-allocated` delta, the
+  differential against a form written from Fig. 1, and mutants: δ changed, the
+  counter dropped, the salt dropped from step 2b, and a read of a block in the
+  output in place of the capacity. The basis is the pseudocode's line count and
+  the E206 SPEC's shape. No probe beyond §2's refinement probe was run.
+- **Related:** `crypto-primitives/K60`, `K55`, `K20`, `K33`, `K35` (E216), `K36`
+  (E214), `K18` (E215), `K4` (E206), `K23` (E207); `memory-discipline/M8`;
+  `key-custody/KC31`, `KC42`; `records/author-calls.md:628`, `:639`, `:670`,
+  `:710-711`, `:715`; FD-113.
+
+Every `E#` named here is already minted. Two things are owed and have no row:
+the research in Q10, and the translation in Q11, which is a `translate` run and
+needs no row. The session that carries this row opens the research as a `KG`
+row.
