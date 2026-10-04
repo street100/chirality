@@ -5,7 +5,7 @@ title: the sponge module: hash, XOF, MAC and KDF as configurations of `K2`, one 
 kind: primitive
 origin: new
 req: 2, 4, 8, 9
-status: draft
+status: blocked
 updated: 2026-10-03
 ---
 
@@ -191,7 +191,7 @@ state's quantity. The surface follows from the pair chosen.
   (`docs/translations/keccak-sponge.md:318`); a state holding an absorbed key
   copied out of custody; absorbing after squeezing, by the two types alone
   (`:317`); a second live copy of the 200 B state, which is the premise `K52`
-  states at `docs/arcs/crypto-primitives-arc.md:937`. ⚑ **2026-10-03, against the E206 SPEC §2.** None of the four holds against a caller that binds a state at ω, since no load path registers the record as linear (`:91`): one state squeezes twice, compiles and reads the same output twice (probe P1), and a kept copy of an absorbing state absorbs after `finish`. They hold once a load-time rule registers a record with a quantity-1 field as linear.
+  states at `docs/arcs/crypto-primitives-arc.md:937`. ⚑ **2026-10-03, against the E206 SPEC §2.** None of the four holds against a caller that binds a state at ω, since no load path registers the record as linear (`:91`): one state squeezes twice, compiles and reads the same output twice (probe P1), and a kept copy of an absorbing state absorbs after `finish`. They hold once a load-time rule registers a record with a quantity-1 field as linear. ⚑ **2026-10-03, the rerun CP-16 owes.** Shape L's carriers are three language-lane pieces, none on any roster: a load-time call of `linear-ty` on every `data` declaration that registers a linear result in `ldatas` (`records/lenses/problems.md` PRB-113), which carries the four forbids above; an export control that exports a type and keeps its constructors (`records/lenses/gaps.md` GAP-28), which carries `start` at `:245`; and a load-time refusal of a name its module neither defines nor imports (PRB-112), without which a kept constructor still reaches a module later in the blob. On a floor target the form holds one 200 B state and one piece of input or output at a time, so a commitment and a stream of any length run within 4 KB. Transient copies from `E205`'s call are unmeasured (`docs/elements/specs/E206-keccak-sponge-SPEC.md` §2).
 
 #### Shape M: unrestricted for the unkeyed uses, linear for key derivation
 - **Form:** two state families, one free to copy for public input, one linear
@@ -201,7 +201,7 @@ state's quantity. The surface follows from the pair chosen.
   families is drawn by which entry point a caller picked, so a key absorbed
   through the public family's absorb leaves custody with nothing to stop it until
   the secrecy label lands.
-- **Forbids:** repeated output on the keyed path alone.
+- **Forbids:** repeated output on the keyed path alone. ⚑ **2026-10-03, the rerun.** Its linear family needs Shape L's carriers and waits on the same three pieces (`:194`).
 
 #### Shape N: no state leaves the module
 - **Form:** one-shot entry points only: digest of a whole message, derivation of
@@ -211,11 +211,11 @@ state's quantity. The surface follows from the pair chosen.
   the whole message must be held. The incremental laws the translation states at
   `docs/translations/keccak-sponge.md:359-360` have no surface to bind.
 - **Forbids:** every misuse of a state by holding none, and the commitment on a
-  floor target with it.
+  floor target with it. ⚑ **2026-10-03, the rerun.** Shape N builds on today's tree. Its entries hand out a digest, a stream read whole and a derived key, and each is correct for what it hands out, since no state crosses its surface. On a floor target it holds the whole message and the whole output at once. Every derivation fits, under §4's 103 B bound, and a digest or a stream fits while message and output together stay inside what 4 KB leaves after the state. Past that, a commitment and §1's "output stream of any length" have no spelling there. Gate check 4 has no surface. The module still exports its state record and its helper defs (GAP-28), which hands a caller nothing `E205`'s exported permutation does not. It is complete as a final form only under a reading of `records/author-calls.md:628` in which a floor target never commits to or streams more than it holds whole. Shape L would replace its surface, so it is no stage toward L.
 
 ## 5. The call
 
-- **Chosen: Shape A with Shape L.**
+- **Chosen: Shape A. C12 is NEEDS-AUTHOR at question 3, with Shape L recommended (`:239`).**
 
 **Shape A, on three grounds.** `records/author-calls.md:673` already puts the
 commitment on SHAKE256 with uses separated by a prefix inside the message, and
@@ -233,16 +233,16 @@ encoded message, so `KATSHAKE256` checks what ships for every use, the property
 state as the hash under Shape A, so the one state type is linear or the keyed
 path is unguarded. The 4 KB floor of `records/author-calls.md:628` reads one
 200 B state held once, and `K52`'s in-place update at `:937` names a linear
-state as what gives it. Shape N leaves the commitment unbuildable on a floor
-target. **C12 is decided for `K4`'s state: linear.** `K19`'s duplex state stays
+state as what gives it. Shape N leaves a commitment past the floor's RAM unbuildable on a floor
+target. **C12 for `K4`'s state is recommended linear, and the call is the author's at question 3.** `K19`'s duplex state stays
 `K19`'s to decide (`docs/arcs/crypto-primitives-arc.md:1147`), and `:700` reads
-a keyed state as key material. ⚑ **2026-10-03, against the E206 SPEC §2.** The decision was weighed with Shape L's carrier rated built, and it is unbuilt (`:91`); `start`'s guarantee has none either (`:245`). Shape L waits on two language-lane elements that no roster holds, the linear record of PRB-113 and a constructor a module can keep to itself, while Shape N at `:206-214` hands no state out on today's tree at the floor commitment's cost. The weighing reruns at `element-design` with that cost counted.
+a keyed state as key material. ⚑ **2026-10-03, against the E206 SPEC §2.** The decision was weighed with Shape L's carrier rated built, and it is unbuilt (`:91`); `start`'s guarantee has none either (`:245`). Shape L waits on two language-lane elements that no roster holds, the linear record of PRB-113 and a constructor a module can keep to itself, while Shape N at `:206-214` hands no state out on today's tree at the floor commitment's cost. The weighing reruns at `element-design` with that cost counted. ⚑ **2026-10-03, the rerun CP-16 owes.** C12 goes to the author as question 3. The choice turns on `records/author-calls.md:628` and on the language lane's order. Option L: E206 waits on the three pieces at `:194` and ships with absorb and squeeze in pieces, its floor cost one 200 B state. Option N: E206 ships on today's tree as the final form at `:214`, and §1's stream of any length and a commitment over a value past the floor's RAM leave the floor target. Recommended L. `:628` reads the floor as running the whole stack, the commitment in it, and the keyed state `K44` and `K19` read as key material (`docs/arcs/crypto-primitives-arc.md:700`) needs the same carriers, so the three pieces are owed whatever E206 does and waiting moves only when E206 lands. Shape N now and Shape L later would be a stand-in, and this design offers no such mix.
 
 **The surface this fixes.**
 
 | entry | takes | gives |
 |---|---|---|
-| start | a use label (`K23`'s type) | an absorbing state at the root with the label absorbed, so no caller starts from a state of its choosing (`docs/translations/keccak-sponge.md:316`) or skips the label ⚑ **2026-10-03, against the E206 SPEC §2.** No carrier holds this. A module exports every def and every data constructor by kind (`lib/module/loader.chiral:198-206`), so a caller builds a state from lanes it picks, skips the label, and cases a squeezing state to read its lanes. The opaque pure state type is unbuilt (`docs/translations/keccak-sponge.md:261`), and a name reaches modules that never import it by blob order (`records/lenses/problems.md` PRB-112) |
+| start | a use label (`K23`'s type) | an absorbing state at the root with the label absorbed, so no caller starts from a state of its choosing (`docs/translations/keccak-sponge.md:316`) or skips the label ⚑ **2026-10-03, against the E206 SPEC §2.** No carrier holds this. A module exports every def and every data constructor by kind (`lib/module/loader.chiral:198-206`), so a caller builds a state from lanes it picks, skips the label, and cases a squeezing state to read its lanes. The opaque pure state type is unbuilt (`docs/translations/keccak-sponge.md:261`), and a name reaches modules that never import it by blob order (`records/lenses/problems.md` PRB-112) ⚑ **2026-10-03, the rerun.** Under Shape L the row holds once GAP-28's control keeps the state records' constructors and PRB-112's fix bounds a name to its importers (`:194`), and check 7 carries its rows. Under Shape N the row leaves the surface, and `digest` and `derive` absorb the label first inside the module |
 | absorb | an absorbing state, quantity 1, and bytes | the absorbing state; pieces compose as one message (`:359`) |
 | finish | an absorbing state, quantity 1 | a squeezing state, after the suffix `1111` and pad10*1 are applied inside the module (`:315`) |
 | squeeze | a squeezing state, quantity 1, and a count | bytes and the squeezing state; reads are prefixes of one stream (`:360`) |
@@ -296,13 +296,13 @@ owed at `records/crypto-primitives.md:146`, outside this run.
 | 4 | absorb split at every point of each pinned input equals the one-shot answer | `:359` | each piece padded on its own |
 | 5 | every prefix length of a 512-byte squeeze equals the shorter squeeze | `:360` | the unread tail of a rate block dropped |
 | 6 | a derivation reproduces byte for byte and equals SHAKE256 of its encoded input; two labels over one input differ | requirement 4 at `docs/arcs/crypto-primitives-arc.md:137-138`; check 1 | the label left unabsorbed |
-| 7 | negative compile rows: absorb after finish; one state squeezed twice; a capacity, suffix or round count supplied | `docs/translations/keccak-sponge.md:364` | the state's field made quantity ω, under which the double-squeeze row compiles ⚑ **2026-10-03, against the E206 SPEC §2.** This mutant convicts nothing today: the double-squeeze row is refused when the caller writes its binder `(1 q …)` and compiles when it does not, with the field at 1 or at ω (probe P2). It convicts once a record with a quantity-1 field registers as linear |
+| 7 | negative compile rows: absorb after finish; one state squeezed twice; a capacity, suffix or round count supplied | `docs/translations/keccak-sponge.md:364` | the state's field made quantity ω, under which the double-squeeze row compiles ⚑ **2026-10-03, against the E206 SPEC §2.** This mutant convicts nothing today: the double-squeeze row is refused when the caller writes its binder `(1 q …)` and compiles when it does not, with the field at 1 or at ω (probe P2). It convicts once a record with a quantity-1 field registers as linear ⚑ **2026-10-03, the rerun.** Rewritten per option at question 3. Under Shape L each state row takes probe P1's form, the caller binding the state with no quantity, since P2 shows a `(1 q …)` binder refused whatever the field holds. One state squeezed twice, and a kept absorbing state absorbed after `finish`, are each refused at load once PRB-113's fix registers the record as linear; the mutant is the state's field made quantity ω, which leaves the record unregistered so both rows compile. Two rows join for `start`: a module importing the sponge that builds an absorbing state from its constructor, and one that cases a squeezing state, each refused once GAP-28's control keeps the constructors, and each repeated from a module later in the blob that does not import the sponge (PRB-112); the mutant is the constructors exported, under which all four compile. Under Shape N the state rows have no spelling, and the check reads every exported entry's arrow for a state record; its mutant is `finish` exported returning its state. The capacity, suffix and round-count rows stand under either |
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
 | 1 | Which instances the module runs | RESOLVED | Shape A, SHAKE256 alone, on `records/author-calls.md:639` and `:673` and `docs/translations/keccak-sponge.md:207` and `:212` |
 | 2 | Key derivation's capacity, deferred here by `docs/arcs/parts/crypto-primitives-K3.md:330` | RESOLVED | 512, by question 1, the choice `docs/translations/keccak-sponge.md:405` assigns this row. `KATSHAKE128` is read by no gate, answering `:388`. No ruling states the capacity in words, as `records/author-calls.md:670` finds of the commitment's and the keyed mode's, so 512 for key derivation is this design's reading |
-| 3 | C12 for the unkeyed state | RESOLVED | linear, Shape L, on `docs/arcs/crypto-primitives-arc.md:1147`, `records/author-calls.md:628` and `docs/arcs/crypto-primitives-arc.md:700` and `:937`. `K19`'s state is `K19`'s ⚑ **2026-10-03, against the E206 SPEC §2.** Reopened: the carrier at `:91` is unbuilt, and the call reruns at `element-design` (`:239`) |
+| 3 | C12 for the unkeyed state | NEEDS-AUTHOR | read RESOLVED until the rerun: linear, Shape L, on `docs/arcs/crypto-primitives-arc.md:1147`, `records/author-calls.md:628` and `docs/arcs/crypto-primitives-arc.md:700` and `:937`. `K19`'s state is `K19`'s ⚑ **2026-10-03, against the E206 SPEC §2.** Reopened: the carrier at `:91` is unbuilt, and the call reruns at `element-design` (`:239`) ⚑ **2026-10-03, the rerun.** The author's: whether E206 waits on the language lane for Shape L (`:194`) or ships as Shape N (`:214`) with the floor target held to messages and streams it holds whole. It turns on `records/author-calls.md:628` and the language lane's order. Options and the recommendation, Shape L, at `:239` |
 | 4 | How absorb-then-squeeze is carried | RESOLVED | two record types, both built forms, in place of the closed-sum index `docs/translations/keccak-sponge.md:262` calls new |
 | 5 | The derivation's input order and block layout | RESOLVED | label, key, context, length in one block, on SPONGEFUNCS:606 at `docs/translations/keccak-sponge.md:185` and row 37 at `:202`; the choice precondition row 14 at `:270` leaves to `K35` and this row, departed from as §5 states |
 | 6 | The label's encoding, its arm set, its extension point, and the injective encoding of the derivation input | DEFERRED, `K23` | `docs/arcs/crypto-primitives-arc.md:224`; RFC9861:1020 at `docs/translations/keccak-sponge.md:75` |
@@ -317,7 +317,7 @@ owed at `records/crypto-primitives.md:146`, outside this run.
 | 15 | A published KEM or signature whose own formulas call SHA3-256, SHA3-512 or SHAKE128 | DEFERRED, `K7` and `K10` | ML-KEM calls those instances in its published formulas, from memory and unpinned. Adopting such a scheme widens question 1 by a revisit of this design under `records/author-calls.md:621`, since its formulas stay as published |
 | 16 | Whether refusal by absence meets requirement 2 | residue, outside this row | this module's part, no capacity with a spelling, is question 1's. Whether that meets requirement 2's observable is the arc's, the revisit owed at `records/crypto-primitives.md:146`. An answer that it does not reopens §5's requirement 2 paragraph and the gate's check 7 |
 
-No question is NEEDS-AUTHOR, and the frontmatter reads `draft`. The residue
+Question 3 is NEEDS-AUTHOR since the rerun, and the frontmatter reads `blocked`. The residue
 this design first named is closed: `K31`'s cell at `docs/arcs/crypto-primitives-arc.md:232`
 names `K19`'s duplex for the MAC since `09f9a22`, and `docs/arcs/parts/crypto-primitives-K2.md`
 carries `:671`'s binder under `records/crypto-primitives.md` CP-15.
@@ -332,7 +332,7 @@ carries `:671`'s binder under `records/crypto-primitives.md` CP-15.
   allocator gives.
 - **Catalog row**, on the header at `docs/elements/catalog.md:93`:
 
-  `| E<NN> | **The sponge over Keccak-p[1600, 24]: SHAKE256 alone, every use a label inside the message.** Hash, output stream and key derivation are one instance, Keccak[512] with the suffix `1111` and rate 136 B (`records/author-calls.md:670`, `:673`), with capacity, suffix and round count constants of the module. The state is linear, an absorbing and a squeezing record each holding the permutation's state at quantity 1, which decides `C12` for the unkeyed state. A derivation absorbs label, key, context and length in one block and returns a key type, so no entry point yields a tag (`records/author-calls.md:639`) | Not built | FIPS 202 SHAKE256 (`SPEC`) | SH |`
+  `| E<NN> | **The sponge over Keccak-p[1600, 24]: SHAKE256 alone, every use a label inside the message.** Hash, output stream and key derivation are one instance, Keccak[512] with the suffix `1111` and rate 136 B (`records/author-calls.md:670`, `:673`), with capacity, suffix and round count constants of the module. The state is linear, an absorbing and a squeezing record each holding the permutation's state at quantity 1 and built only by `start`, once a record with a quantity-1 field registers as linear and a module keeps its constructors (`records/lenses/problems.md` PRB-113, `records/lenses/gaps.md` GAP-28), which decides `C12` for the unkeyed state. A derivation absorbs label, key, context and length in one block and returns a key type, so no entry point yields a tag (`records/author-calls.md:639`) | Not built | FIPS 202 SHAKE256 (`SPEC`) | SH |` ⚑ **2026-10-03, the rerun.** The state sentence is Shape L's, recommended at question 3 and the author's to rule. Under Shape N it reads "No state leaves the module: every entry is one shot over a whole message, which decides `C12` by holding no state."
 
 - **Ledger row:**
 
