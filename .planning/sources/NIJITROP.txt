@@ -1,0 +1,1091 @@
+                                          2013 IEEE Symposium on Security and Privacy
+
+
+
+                                 Just-In-Time Code Reuse:
+        On the Effectiveness of Fine-Grained Address Space Layout Randomization
+
+
+                 Kevin Z. Snow, Fabian Monrose                                      Lucas Davi, Alexandra Dmitrienko,
+                Department of Computer Science                                 Christopher Liebchen, Ahmad-Reza Sadeghi
+        University of North Carolina at Chapel Hill, USA                   CASED/Technische Universität Darmstadt, Germany
+              Email: {kzsnow,fabian}@cs.unc.edu                                  Email: {lucas.davi,alexandra.dmitrienko,
+                                                                           christopher.liebchen,ahmad.sadeghi}@trust.cased.de
+
+
+
+    Abstract—Fine-grained address space layout randomization               the stack (e.g., a function’s return address) and redirect the
+ (ASLR) has recently been proposed as a method of efﬁciently               logical ﬂow of a vulnerable application to arbitrary code
+ mitigating runtime attacks. In this paper, we introduce the               (coined shellcode), an attack strategy which became known
+ design and implementation of a framework based on a novel
+ attack strategy, dubbed just-in-time code reuse, that undermines          as smashing the stack [3]. To mitigate stack smashing, a
+ the beneﬁts of ﬁne-grained ASLR. Speciﬁcally, we derail the               so-called canary (i.e., a random value) was introduced on
+ assumptions embodied in ﬁne-grained ASLR by exploiting the                the stack preceding the return value, and compilers added
+ ability to repeatedly abuse a memory disclosure to map an                 a veriﬁcation routine to function epilogues that terminates
+ application’s memory layout on-the-ﬂy, dynamically discover               programs when the canary is modiﬁed [16]. As was to be
+ API functions and gadgets, and JIT-compile a target program
+ using those gadgets—all within a script environment at the                expected, attackers quickly adapted their exploits by over-
+ time an exploit is launched. We demonstrate the power of                  writing alternative control-ﬂow constructs, such as structured
+ our framework by using it in conjunction with a real-world                exception handlers (SEH) [36].
+ exploit against Internet Explorer, and also provide extensive                In response, a no-execute (NX) bit was introduced into
+ evaluations that demonstrate the practicality of just-in-time             the x86 architecture’s paging scheme that allows any page
+ code reuse attacks. Our ﬁndings suggest that ﬁne-grained
+ ASLR may not be as promising as ﬁrst thought.                             of memory to be marked as non-executable. DEP leverages
+                                                                           the NX bit to mark the stack and heap as non-executable
+                       I. I NTRODUCTION                                    and terminates a running application if control ﬂow is
+                                                                           redirected to injected code. Not wanting to be outdone,
+          Plus ça change, plus c’est la même chose                       attackers then added code reuse attacks to their playbook.
+         — Jean-Baptiste Alphonse Karr (1808-1890).                        This new strategy utilizes code already present in memory,
+    Today’s security landscape paints a disturbing scene.                  instead of relying on code injection. The canonical example
+ Underground economies that seem to thrive on an unlimited                 is return-to-libc [41, 54], in which attacks re-direct
+ supply of compromised end-user systems (e.g., for monetary                execution to existing shared-library functions. More recently,
+ gains from a myriad of illicit activities) are as vibrant as ever         this concept was extended by Shacham [52] to chain together
+ before. Perhaps more worrying is the trend towards targeting              short instruction sequences ending with a ret instruction
+ speciﬁc entities (e.g., Fortune 500 companies) with valuable              (called gadgets) to implement arbitrary program logic. This
+ intellectual property and trade secrets that are then sold to             approach was dubbed return-oriented programming. To date,
+ competitors. Many of these targets are compromised via so-                return-oriented programming has been applied to a broad
+ called runtime attacks that exploit vulnerabilities in popular            range of architectures (including Intel x86 [52], SPARC [10],
+ applications (e.g., browsers or document readers).                        Atmel AVR [20], ARM [25, 31], and PowerPC [35]).
+    Despite differences in the style and implementation of                    This early form of code reuse, however, relies on gadgets
+ these exploits, they all share a common goal: the ability                 being located at known addresses in memory. Thus, address-
+ to redirect program logic within the vulnerable application.              space layout randomization [19], which randomizes the
+ Sadly, the history of security vulnerabilities enabling these             location of both data and code regions, offered a plausi-
+ exploits now stretches well into a third decade, and still                ble defensive strategy against these attacks. Code region
+ poses a signiﬁcant threat to modern systems [59]. Indeed,                 layout randomization hinders code reuse in exploits; data
+ although numerous defenses have been implemented to limit                 randomization impedes the redirection of control-ﬂow by
+ the scope of these attacks, such as Address Space Lay-                    making it difﬁcult to guess the location of injected code.
+ out Randomization (ASLR) and Data Execution Prevention                    Not to be outdone, attackers soon reconciled with an oft
+ (DEP), the cat and mouse games plays on.                                  neglected class of vulnerabilities: the memory disclosure.
+    In the early days of exploitation, the lack of proper                  Indeed, disclosing a single address violates fundamental
+ bounds checking was misused to overwrite information on                   assumptions in ASLR and effectively reveals the location of
+
+1081-6011/13 $26.00 © 2013 IEEE                                      574
+DOI 10.1109/SP.2013.45
+every piece of code within a single library, thus re-enabling                        which involves an adversary redirecting the program exe-
+the code reuse attack strategy.                                                      cution to an existing library function [41, 54]. More gener-
+   In light of this new code reuse paradigm (whether return-                         ally, Shacham [52] introduced return-oriented programming
+oriented, jump-oriented [9], or some other form of “bor-                             (ROP) showing that attacks may combine short instruction
+rowed code” [32]), skilled adversaries have been actively                            sequences from within functions, called gadgets, allowing an
+searching for ever more ingenious ways to leverage memory                            adversary to induce arbitrary program behavior. Recently,
+disclosures (e.g., [33, 51, 56, 60]) as part of their arsenal.                       this concept was generalized by removing the reliance on
+At the same time, defenders have been busily working to                              actual return instructions [12]. However, for simplicity, we
+fortify perimeters by designing “enhanced” randomization                             highlight the basic idea of code reuse using ROP in Figure 1.
+strategies [7, 22, 23, 29, 45, 62] for repelling the next gen-
+eration of wily hackers. In this paper, we question whether
+this particular line of thinking (regarding ﬁne-grained code
+randomization) offers a viable alternative in the long run. In                                               1                           Stack
+particular, we examine the folly of recent exploit mitigation                                Adversary
+                                                                                                                     SP
+techniques, and show that memory disclosures are far more
+damaging than previously believed. Just as the introduction
+                                                                                                              4
+of SEH overwrites shattered the illusion of protection pro-                                                                        Return Address 3
+                                                                                                                                   Return Address 2
+vided by stack canaries, code reuse undermines DEP, and
+                                                                                                                                   Return Address 1
+memory disclosures deﬁed the basic premise of ASLR, we                                             2
+                                                                                                                     SP
+
+assail the assumptions embodied by ﬁne-grained ASLR.                                                                               Heap Vulnerability
+   Our primary contribution is in showing that ﬁne-grained                                                                               Heap
+ASLR for exploit mitigation, even considering an ideal im-
+plementation, may not be any more effective than traditional                                                                       Code (Executable)
+ASLR implementations that are already being bypassed —
+in short, the more things change, the more they stay the
+                                                                                                                                        Libraries
+same1 . We provide strong evidence for this by implementing                                                                  7
+                                                                                                                                 ADD Gadget         ret
+a framework wherein we automatically adapt an arbitrary                                                                  6
+memory disclosure to one that can be used multiple times                                                                         LOAD Gadget        ret
+to reliably map a vulnerable application’s memory layout,                                                            5
+                                                                                                                                 STORE Gadget       ret
+then just-in-time compile the attacker’s program, re-using                                                       3
+(ﬁnely randomized) code. The workﬂow of our framework                                                                            Stack Pivot        ret
+takes place entirely within a single script (e.g., as used
+                                                                                                                                    Program Memory
+by browsers) for remote exploits confronting application-
+level randomization, or a single binary for local privilege
+                                                                                     Figure 1. Basic principle of code reuse attacks. For simplicity, we highlight
+escalation exploits battling kernel-level randomization.                             a ROP attack on the heap using a sequence of single-instruction gadgets.
+   In light of these ﬁndings, we argue that the trend toward
+ﬁne-grained ASLR strategies may be short-sighted. It is our
+hope that, moving forward, our work spurs discussion and
+                                                                                        First, the adversary writes a so-called ROP payload into
+inspires others to explore more comprehensive defensive
+                                                                                     the application’s memory space, where the payload mainly
+strategies than what exists today.
+                                                                                     consists of a number of pointers (the return addresses) and
+                          II. BACKGROUND                                             any other data that is needed for running the attack (Step x).
+                                                                                     In particular, the payload is placed into a memory area that
+   We ﬁrst review the basics of important concepts (namely,                          can be controlled by the adversary, i.e., the area is writable
+the code reuse attack strategy and ﬁne-grained memory                                and the adversary knows its start address. The next step
+and code randomization) that are vital to understanding the                          is to exploit a vulnerability of the target program to hijack
+remainder of this paper.                                                             the intended execution-ﬂow (Step y). In the example shown
+   Code Reuse Attacks: The general principle of any code                             in Figure 1, the adversary exploits a heap vulnerability by
+reuse attack is to redirect the logical program ﬂow to instruc-                      overwriting the address of a function pointer with an address
+tions already present in memory, then use those instructions                         that points to a so-called stack pivot sequence [65]. Once the
+to provide alternative program logic. There exist countless                          overwritten function pointer is used by the application, the
+methods of orchestrating such an attack, the simplest of                             execution ﬂow is redirected (Step z).
+  1 Translation of the original quote, “Plus ça change, plus c’est la même           Loosely speaking, stack pivot sequences change the value
+chose,” by French novelist Jean-Baptiste Alphonse Karr.                              of the stack pointer (%esp) to a value stored in another
+
+
+
+                                                                               575
+register. Hence, by controlling that register2 , the attacker can                                    Execution i                       Execution i + 1
+arbitrarily change the stack pointer. Typically, the stack pivot                              0x08000000:
+directs the stack pointer to the beginning of the payload                                             Executable                  0x07000000:
+(Step {). A concrete example of a stack pivot sequence                                          ADD Gadget         ret                    Executable
+is the x86 assembler code sequence mov %esp,%eax;                                                                                   Stack Pivot        ret
+                                                                                                LOAD Gadget        ret
+ret. The sequence changes the value of the stack pointer
+                                                                                                                                    STORE Gadget       ret
+to the value stored in register %eax and afterwards invokes                                     STORE Gadget       ret
+a return (ret) instruction. The x86 ret instruction simply                                                                          LOAD Gadget        ret
+                                                                                                Stack Pivot        ret
+loads the address pointed to by %esp into the instruction                                                                           ADD Gadget         ret
+pointer and increments %esp by one word. Hence, the                                               Program Memory
+execution continues at the ﬁrst gadget (STORE) pointed to                                                                             Program Memory
+by Return Address 1 (Step |). In addition, the stack pointer
+is increased and now points to Return Address 2.                                               Figure 2.      Fine-Grained Memory and Code Randomization
+   A gadget represents an atomic operation such as LOAD,
+ADD, or STORE, followed by a ret instruction. It is exactly
+the terminating ret instruction that enables the chained                                  loaded library) loaded in memory. Since current ASLR
+execution of gadgets by loading the address the stack pointer                             implementations only randomize on a per-module level,
+points to (Return Address 2) in the instruction pointer and                               disclosing a single address within a module effectively
+updating the stack pointer so that it points to the next                                  reveals the location of every piece of code within that
+address in the payload (Return Address 3). Steps | to ~ are                               module. Therefore, any gadgets from a disclosed module
+repeated until the adversary reaches her goal. To summarize,                              may be determined manually by the attacker ofﬂine prior
+the combination of different gadgets allows an adversary to                               to deploying the exploit. Once the prerequisite information
+induce arbitrary program behavior.                                                        has been gathered, the exploit script simply builds a payload
+                                                                                          from a pre-determined template by adjusting offsets based
+   Randomization for Exploit Mitigation: A well-accepted
+                                                                                          on the module’s disclosed location at runtime.
+countermeasure against code reuse attacks is the randomiza-
+                                                                                             To confound these attacks, a number of ﬁne-grained
+tion of the application’s memory layout. The basic idea of
+                                                                                          ASLR and code randomization schemes have recently ap-
+address space layout randomization (ASLR) dates back to
+                                                                                          peared in the academic literature [7, 23, 29, 45, 62]. We
+Forrest et al. [19], wherein a new stack memory allocator
+                                                                                          elaborate on these techniques later (in §VI), but for now
+was introduced that adds a random pad for stack objects
+                                                                                          it is sufﬁcient to note that the underlying idea in these
+larger than 16 bytes. Today, ASLR is enabled on nearly
+                                                                                          works is to randomize the data and code structure, for
+all modern operating systems such as Windows, Linux,
+                                                                                          instance, by shufﬂing functions or basic blocks (ideally
+iOS, or Android. For the most part, current ASLR schemes
+                                                                                          for each program run [62]). As shown in Figure 2, the
+randomize the base (start) address of segments such as the
+                                                                                          result of this approach is that the location of all gadgets
+stack, heap, libraries, and the executable itself. This basic
+                                                                                          is randomized. The assumption underlying all these works
+approach is depicted in Figure 2, where the start address
+                                                                                          is that the disclosure of a single address no longer allows
+of an executable is relocated between consecutive runs of
+                                                                                          an adversary to deploy a code reuse attack.
+the application. As a result, an adversary must guess the
+location of the functions and instruction sequences needed
+                                                                                               III. A SSUMPTIONS AND A DVERSARIAL M ODEL
+for successful deployment of her code reuse attack.
+   Unfortunately, today’s ASLR realizations suffer from two                                  We now turn to our assumptions and adversarial model. In
+main problems: ﬁrst, the entropy on 32-bit systems is too                                 general, an adversary’s actions may be enumerated in two
+low, and thus ASLR can be bypassed by means of brute-                                     stages: (1) exercise a vulnerable entry point, and (2) exe-
+force attacks [37, 53]. Second, all ASLR solutions are                                    cute arbitrary malicious computations. Similar to previous
+vulnerable to memory disclosure attacks [51, 56] where                                    work on runtime attacks (e.g., the original paper on return-
+the adversary gains knowledge of a single runtime address                                 oriented programming [52]), our assumptions cover defense
+and uses that information to re-enable code reuse in her                                  mechanisms for the second stage of runtime attacks, i.e., the
+playbook once again. Many of today’s most sophisticated                                   execution of malicious computations. Modern stack and heap
+exploits use JavaScript or ActionScript (hereafter referred to                            mitigations (such as heap allocation order randomization)
+as a script) and a memory-disclosure vulnerability to reveal                              do eliminate categories of attack supporting stage one, but
+the location of a single code module (e.g., a dynamically-                                these mitigations are not comprehensive (i.e., exploitable
+                                                                                          vulnerabilities still exist). Thus, we assume the adversary
+   2 To control the register, the adversary can either use a buffer overﬂow
+                                                                                          is able to exercise one of these pre-existing vulnerable
+exploit that overwrites memory areas that are used to load the target register,
+or invoke a sequence that initializes the target register and then directly calls         entry points. Hence, a full discussion of the ﬁrst stage of
+the stack pivot.                                                                          attack is out of scope for this paper. We refer the interested
+
+
+                                                                                    576
+reader to [26] for an in-depth discussion on stack and heap            undermine the security provided by these techniques. In fact,
+vulnerability mitigations.                                             an adversary utilizing our framework—whether bypassing
+   In what follows, we assume that the target platform uses            ASLR or ﬁne-grained mitigations—will enjoy a simpler and
+the following mechanisms (see §II) to mitigate the execution           more streamlined exploit development process than ever
+of malicious computations:                                             before. As will become apparent in the next section, our
+                                                                       framework frees the adversary from the burden of manually
+  • Non-Executable Memory: We assume that the security
+                                                                       piecing together complicated code reuse payloads and, be-
+    model of non-executable memory (also called NX or
+                                                                       cause we build the entire payload on-the-ﬂy, it can be made
+    DEP) is applied to the stack and the heap. Hence, the
+                                                                       compatible with all OS revisions. We only assume that the
+    adversary is not able to inject code into the program’s
+                                                                       adversary can (1) conform a memory disclosure vulnerability
+    data area. Further, we assume that the same mechanism
+                                                                       to our interface that reveals values at an absolute address,
+    is applied to all executables and native system libraries,
+                                                                       and (2) discover a single code pointer, e.g., as typically found
+    thereby preventing one from overwriting existing code.
+                                                                       via function pointers described by a heap or stack-allocated
+  • JIT Mitigations: We assume a full-suite of JIT-
+                                                                       object. We ﬁnd these assumptions to be quite practical, as
+    spraying mitigations, such as randomized JIT pages,
+                                                                       existing exploits that bypass standard ASLR have nearly
+    constant variable modiﬁcations, and random NOP in-
+                                                                       identical requirements (see e.g., [50]).
+    sertion. As our approach is unrelated to JIT-spraying
+    attacks, these mitigations provide no additional protec-                IV. OVERVIEW OF J UST-I N -T IME C ODE R EUSE
+    tion against our code reuse attack.
+                                                                          Unfortunately, nearly all ﬁne-grained exploit mitigations
+  • Export Address Table Access Filtering: We assume
+                                                                       to-date fail to precisely deﬁne an adversarial model or are
+    code outside of a module’s code segment cannot access
+                                                                       based on a model that fails to consider multiple memory-
+    a shared library’s export table (i.e. as commonly used
+                                                                       disclosures. This is problematic for a number of reasons,
+    by shellcode to lookup API function addresses). As
+                                                                       the least of which is that discrediting multiple memory
+    our approach applies code-reuse from existing modules
+                                                                       disclosures is impractical. Our key observation is that by
+    for 100% of malicious computations, this mitigation
+                                                                       exploiting a memory disclosure multiple times we violate
+    provides no additional protection.
+                                                                       implicit assumptions of the ﬁne-grained exploit mitigation
+  • Base Address Randomization: We assume that the
+                                                                       model and enable the adversary to iterate over mapped mem-
+    target platform deploys base address randomization
+                                                                       ory to search for all necessary gadgets on-the-ﬂy, regardless
+    by means of ASLR and that all useful, predictable,
+                                                                       of the granularity of code and memory randomization. It is
+    mappings have been eliminated.
+                                                                       our conjecture that if ﬁne-grained exploit mitigations became
+  • Fine-Grained ASLR: We assume that the target plat-
+                                                                       common-place, then attackers would simply modularize,
+    form enforces ﬁne-grained memory and code random-
+                                                                       automate, and incorporate a similar approach into existing
+    ization on executables and libraries. In particular, we
+                                                                       exploitation toolkits (e.g., metasploit [39]).
+    assume a strong ﬁne-grained randomization scheme,
+                                                                          To evaluate the hypothesis that multiple memory dis-
+    which (i) permutes the order of functions [7, 29] and
+                                                                       closures are an effective means to bypass ﬁne-grained ex-
+    basic blocks [62], (ii) swaps registers and replaces
+                                                                       ploit mitigation techniques, we have designed and built a
+    instructions [45], (iii) randomizes the location of each
+                                                                       prototype exploit framework that aptly demonstrates one
+    instruction [23], and (iv) performs randomization upon
+                                                                       instantiation (called JIT-ROP) of our idea. The overall
+    each run of an application [62].
+                                                                       workﬂow of an exploit using our framework is given in
+   Notice that our assumptions on deployed protection mech-            Figure 3. An adversary constructing a new exploit need
+anisms go beyond what current platforms typically provide.             only conform their memory disclosure to our interface and
+For instance, ASLR is not usually applied to every exe-                provide an initial code pointer in Step , then let our
+cutable or library, thereby allowing an adversary to leverage          framework take over in Steps  to  to automatically
+the non-randomized code parts for a conventional code reuse            (and at exploit runtime) harvest additional code pages, ﬁnd
+attack. Further, current systems do not enforce ﬁne-grained            API functions and gadgets, and just-in-time compile the
+randomization. That said, there is a visible trend toward              attacker’s program to a serialized payload useable by the
+enabling ASLR for all applications, even for the operating             exploit script in Step .
+system kernel (as recently deployed in Windows 8). Fur-                   The implementation was highly involved, and successful
+thermore, current thinking is that ﬁne-grained randomization           completion overcame several challenges. With that in mind,
+has been argued to be efﬁcient enough to be considered as              we also remind the reader that the current implementation of
+a mechanism by which operating system vendors can tackle               our framework represents but one instantiation of a variety
+the deﬁciencies of base address randomization.                         of advanced techniques that could be applied at each step,
+   Nevertheless, even given all these fortiﬁed defenses, we            e.g., one could add support for jump-oriented program-
+show that our framework for code reuse attacks can readily             ming [9], use more advanced register allocation schemes
+
+
+
+                                                                 577
+                                    Vulnerable Application                          relying on any prior knowledge of module load addresses,
+                                 (w/ ﬁne-grained randomization)                     which would be unreliable to obtain in face of ﬁne-grained
+                                          Scripting Facility
+                                                                                    ASLR and non-continuous memory regions.
+                                         Deﬁne Target Program
+                            LoadLibraryW(L'kernel32');                                 To overcome this hurdle, we note that knowledge of
+                            GetProcAddress(@, 'WinExec');
+       Exploit Writer       @('calc', 1);                                           a single valid code pointer (e.g., gleaned from the heap
+        (Adversary)         LoadLibraryW(L'kernel32');
+                                                                                    or stack) reveals that an entire 4 kilobyte-aligned page
+                        
+                            GetProcAddress(@, 'ExitProcess');
+                            @(1);
+                                                                                    of memory is guaranteed to be mapped. In Step , we
+                               Initialize Memory         Initial Code
+                                   Disclosure              Pointer                  require the exploit writer to conform the single memory
+                                                        DiscloseByte()
+                                                                                    disclosure to an interface named DiscloseByte that,
+                             Exploit-Speciﬁc
+                                                           Interface                given an absolute virtual address, disclosures one byte of
+                            Runtime Framework                                       data at that address (see §IV-E). One approach, therefore,
+                                                                                    is to use the DiscloseByte method to implement a
+                               Map Memory
+                                                                                    DisclosePage method that, given an address, discloses
+                                                        Code Pages
+                                                                                    an entire page of memory data. The challenge then is to
+                                                                                    enumerate any information found in this initial page of code
+                                 Find API
+                                Function Ptrs
+                                                         LoadLibraryA
+                                                        GetProcAddress
+                                                              ...
+                                                                                    that reliably identiﬁes additional pages of code.
+                                                         LoadLibraryW
+                                                                                       One reliable source of information on additional code
+                                                        API Functions
+                                                                                    pages is contained within the control-ﬂow instructions of
+                                                                                    the application itself. Since code typically spans thousands
+                               Find Gadgets            MoveRegG
+                                                                                    of pages, there must be control-ﬂow links between them.
+                                                        Gadget Set                  In Step , we apply static code analysis techniques (in
+                                                                                    our case, at runtime) to identify both direct and indirect
+                                               JIT Compile                          call and jmp control-ﬂow instructions within the initial
+                                     Parse                 Assign
+                                                                                    code page. We gather new code pages from instructions
+                                    Build
+                                   Abstract
+                                                     - Select Instr's
+                                                     - Schedule
+                                                     - Alloc Regs
+                                                                                    disassembled in the initial code page. Direct control-ﬂow
+                                  Syntax Tree
+                                                                                    instructions yield an immediate hint at another code location,
+                            Runtime Framework
+
+                             Exploit-Speciﬁc
+                                                                                    sometimes in another page of memory. Indirect control-ﬂow
+                                 Build Exploit           Redirect                  instructions, on the other hand, often point to other modules
+                                     Buffer            Instruction Ptr.
+                                                                                    (e.g., as in a call to another DLL function), and so we can
+                                                                                    process these by disclosing the address value in the Import
+Figure 3. Overall workﬂow of a code injection attack utilizing just-in-time         Address Table (IAT) pointed to by the indirect instruction
+code reuse against a script-enabled application protected by ﬁne-grained            (i.e., we implement a DisclosePointer method on top
+memory (or code) randomization.
+                                                                                    of DiscloseByte). In practice, we may be able to derive
+                                                                                    additional code pointers from other entries found around the
+from compiler theory, etc. Nevertheless, we show in §V that                         address disclosed in the IAT, or read past page boundaries
+our implementation of JIT-ROP is more than sufﬁcient                                if code regions are contiguous. However, we choose not to
+for real-world deployment, both in terms of stability and                           use this information as our assumptions on the application
+performance. In the remainder of this section, we elaborate                         of ideal ﬁne-grained randomization forbid us from doing so.
+on the necessary components of our system, and conclude                                By applying this discovery technique iteratively on each
+with a concrete example of an exploit using our framework.                          code page found, we can map a signiﬁcant portion of the
+                                                                                    code layout of the application instance’s virtual address
+A. Mapping Code Page Memory                                                         space. Algorithm 1 is a recursive search over discovered
+                                                                                    code pages that results in the set of unique code page virtual
+   Prior to even considering a code reuse attack, the adver-
+                                                                                    addresses along with associated data. The Disassemble
+sary must be made aware of the code already present in
+                                                                                    routine performs a simple linear sweep disassembly over
+memory. The ﬁrst challenge lies in developing a reliable
+                                                                                    the entirety of the code page data. As compilers sometimes
+method for automatically searching through memory for
+                                                                                    embed data (e.g. a jump table) and padding (e.g. between
+code without causing a crash (e.g., as a result of reading an
+                                                                                    functions) within code, disassembly errors may arise. More
+unmapped memory address). On 32-bit Microsoft Windows,
+                                                                                    deliberate binary obfuscations may also be used by a vul-
+applications may typically address up to 3 GB, while on
+                                                                                    nerable program to make this step more difﬁcult, although
+64-bit Microsoft Windows this can be several terabytes.
+                                                                                    obfuscations of this magnitude are not typically applied
+Applications, however, typically use less than a few hun-
+                                                                                    by reputable software vendors. To minimize these errors,
+dred megabytes of that total space. Thus, simply guessing
+                                                                                    however, we ﬁlter out both invalid (or privileged) instruc-
+addresses to disclose is likely to crash the vulnerable appli-
+                                                                                    tions and valid instructions in the immediate vicinity of
+cation. Furthermore, our assumptions in §III forbid us from
+
+
+                                                                              578
+Algorithm 1 HarvestCodePages: given an initial code                       one may consider emulating the traditional PEB parsing
+page, recursively disassemble pages and discover direct and               strategy using gadgets (rather than shellcode), this approach
+indirect pointers to other mapped code pages.                             is problematic because gadgets reading the PEB are rare,
+  Input: P {initial code page pointer}, C {visited set}                   and thus cannot be reliably applied to code reuse attacks.
+  Output: C {set of valid code pages}                                     Moreover, requisite function pointers typically used in ROP-
+  if ∃(P ∈ C) {already visited} then                                      style exploits may not be present on the stack or heap,
+     return
+  end if                                                                  and the IAT may be randomized by ﬁne-grained exploit
+  C(P ) ← true {Mark page as visited}                                     mitigations.
+  P = DisclosePage(P ) {Uses DiscloseByte() internally to fetch             Our code page harvesting in Step  gives us unfettered
+  page data}
+  for all ins ∈ Disassemble(P   ) do                                     access to a large amount of application code, which presents
+     if isDirectControlFlow(ins) then                                     a unique opportunity for automatically discovering a diverse
+         {e.g. JMP +0xBEEF}                                               set of API function pointers. Luckily, API functions desir-
+         ptr ← ins.of f set + ins.ef f ective address
+         HarvestCodePages(ptr)
+                                                                          able in exploit payloads are frequently used in application
+     end if                                                               code and libraries. On Windows, for example, applications
+     if isIndirectControlFlow(ins) then                                   and libraries that re-use code from shared libraries usually
+         {e.g. CALL [-0xFEED]}
+         iat ptr ← ins.of f set + ins.ef f ective address
+                                                                          obtain pointers to the desired library functions through the
+         ptr     ←      DisclosePointer(iat ptr) {Internally uses         combination of LoadLibrary (to get the library base ad-
+         DiscloseByte() to fetch pointer data}                            dress) and GetProcAddress (to get the function address)
+         HarvestCodePages(ptr)
+     end if
+                                                                          functions. In this way, a running process is able to easily
+  end for                                                                 obtain the runtime address of any API function. By ﬁnding
+                                                                          these API functions, we would only need to accurately
+                                                                          initialize the arguments (i.e., the strings of the desired library
+any invalid instruction. While more advanced static analysis              and function) to LoadLibrary and GetProcAddress
+could certainly be employed (e.g. recursive descent), our                 to retrieve the address of any other API function.
+approach has proven effective in all our tests.                              Our approach to ﬁnd these API functions is to create
+   In short, as new code pages are discovered, static code                signatures based on opcode sequences for call sites of the
+analysis can be applied to process and store additional                   API functions, then match those signatures to call sites in the
+unique pages. Iteration continues only until all the requisite            pages we traverse at run-time. Our prototype implementation
+information to build a payload has been acquired. That said,              uses static signatures, which we generate a-priori, then match
+automatically building a practical payload requires that we               at runtime during code page traversal. This implementation
+obtain some additional information, which we elaborate on                 would fail to work if individual instruction transformations
+in the next sections.                                                     were applied to each call site. However, just as antivirus
+                                                                          products use fuzzy or semantic signatures, we too may utilize
+B. API Function Discovery                                                 such a technique if code has been metamorphosed in this
+   The second challenge lies in the fact that an exploit will             way by ﬁne-grained exploit mitigations. Once a call site has
+inevitably need to interact with operating system APIs to                 been identiﬁed, we use DisclosePointer to reveal the
+enact any signiﬁcant effect. The importance of this should                API function pointer in the IAT and maintain the unique set
+not be understated: while Turing-complete execution is not                of functions identiﬁed.
+needed for a practical payload that reuses code, specialized              C. Gadget Discovery
+OS interoperability is required. One method of achieving
+this is through direct interaction with the kernel via interrupt             Thus far we have automatically mapped a signiﬁcant por-
+(int 0x80) or fast (syscall) system call instruction                      tion of the vulnerable application’s code layout and collected
+gadgets. Payloads using hardcoded system calls, however,                  API function pointers required by the exploit writer’s des-
+have been historically avoided because of frequent changes                ignated program. The next challenge lies in accumulating a
+between even minor revisions of an OS. The favored method                 set of concrete gadgets to use as building blocks for the just-
+of interacting with the OS is through API calls (e.g., as in              in-time code reuse payload. Since ﬁne-grained exploit mit-
+kernel32.dll), the same way benign programs interact,                     igations may metamorphose instructions on each execution,
+because of the relative stability across OS revisions.                    we do not have the luxury of searching for gadgets ofﬂine
+                                                                          and hardcoding the requisite set of gadgets for our payload.
+   Thus, in Step , we must discover the virtual addresses
+                                                                          Hence, in contrast to previous works on ofﬂine gadget
+of API functions used in the attacker-supplied program.
+                                                                          compilers [24, 48], we must perform the gadget discovery at
+Past exploits have managed this by parsing the Process
+                                                                          the same time the exploit runs. Moreover, we must do this as
+Environment Block (PEB), as in traditional shellcode, or by
+                                                                          efﬁciently as possible in practice because Steps  through
+manually harvesting an application-speciﬁc function pointer
+                                                                           must all run in real-time on the victim’s machine. As time-
+from the heap, stack, or IAT in ROP-based exploits. While
+
+
+                                                                    579
+                                                                                 Gadget Type Name      Semantic Deﬁnition        Example
+Algorithm 2 VerifyGadget: Automatically match a se-                                  MovRegG          OutReg ← InReg          mov edi,eax
+quence of instructions to a gadget’s semantic deﬁnition.                            LoadRegG           OutReg ← const           pop ebx
+                                                                                  ArithmeticG     OutReg ← InReg1  InReg2    add ecx,ebx
+  Input: S {sequence of consecutive instructions}, D {gadget semantic               LoadMemG         OutReg ← M [InReg]    mov eax,[edx+0xf]
+  deﬁnitions}                                                                   ArithmeticLoadG     OutReg ←M [InReg]     add esi,[ebp+0x1]
+  Output: G {gadget type, or null}                                                  StoreMemG       M [InReg1] ← InReg2      mov [edi],eax
+  head ← S(0) {ﬁrst instruction in sequence}                                    ArithmeticStoreG M [InReg1] ←InReg2         sub [ebx],esi
+  if G ← LookupSemantics(head) ∈    / D {implemented as a single table-            StackPivotG          ESP ← InReg           xchg eax,esp
+  lookup} then                                                                        JumpG             EIP ← InReg              jmp edi
+     return null                                                                      NoOpG               N oEf f ect             (ret)
+  end if                                                                                                   Table I
+  for i ∈ 1...|S| {ensure semantics are not violated by subsequent                  S EMANTIC DEFINITIONS FOR GADGET TYPES USED IN OUR
+  instructions} do                                                              FRAMEWORK . T HE  SYMBOL DENOTES ANY ARITHMETIC OPERATION .
+     ins ← S(i)
+     if HasSideEffects(ins)  RegsKilled(ins) ∈ RegsOut(head)
+     then
+         return null
+     end if                                                                     that is interpreted in a script-based environment.
+  end for
+  return G {valid, useful gadget}
+                                                                                   Instead, we opt for a heuristic (Algorithm 2) based on
+                                                                                the observation that a single instruction type (or sub-type)
+                                                                                fulﬁlls a gadget’s semantic deﬁnitions. For example, any
+                                                                                instruction of the form mov r32, [r32+offset] meets
+of-exploit increases, so does the possibility of the victim (or                 the semantic deﬁnition of a LoadMemG gadget. Thus, for
+built-in application watchdog) terminating the application                      any instruction sequence we perform a single table lookup
+prior to exploit completion.                                                    to check if the ﬁrst instruction type in the sequence meets
+   Unfettered access to a large number of the code pages                        one of the gadget semantic deﬁnitions. If it does, we add
+enables us to search for gadgets not unlike an ofﬂine                           the gadget to our unique set only if the initial instruction’s
+approach would3 , albeit with computational performance as                      OutReg is not nulliﬁed by subsequent instructions, and
+a primary concern. Thus, in Step we efﬁciently collect se-                      those instructions do not have adverse side-effects such as
+quences of instructions by adapting the Galileo algorithm                       accessing memory from an undeﬁned register or modifying
+proposed by Shacham [52] to iterate over the harvested code                     the stack pointer. In practice, we found that this heuristic
+pages from Step  and populate an instruction preﬁx tree                        ﬁnds mostly the same gadget instruction sequences as the
+structure. As instruction sequences are added to the preﬁx                      program veriﬁcation approach.4
+tree, they are tested to indicate whether they represent a
+useful gadget. Our criteria for useful gadgets is similar to                    D. Just-In-Time Compilation
+Schwartz et al. [48], wherein we bin gadgets into types with                       The ﬁnal challenge lies in using the dynamically discov-
+a unique semantic deﬁnition. Table I provides a listing of the                  ered API function pointers and collection of concrete gadgets
+gadget types we use, along with their semantic deﬁnitions.                      to satisfy the exploit writer’s target program (Step  of
+Higher-order computations are constructed from a composite                      Figure 3), then generate a payload to execute (Step ). Since
+of these gadget type primitives during compilation. For                         each instantiation of a vulnerable application may yield
+example, calling a Windows API function using position-                         a completely different set of concrete gadgets when ﬁne-
+independent code-reuse may involve a MovRegG to get the                         grained exploit mitigations are used, a dynamic compilation
+value of the stack pointer, an ArithmeticG to compute                           is required to ensure we can use a plethora of gadget types
+the offset to a pointer parameter’s data, a StoreMemG or                        to build the ﬁnal payload. Fundamentally, our just-in-time
+ArithmeticStoreG to place the parameter in the correct                          gadget compiler is like a traditional compiler, except that
+position on the stack, and a JumpG to invoke the API call.                      compilation is embedded directly within an exploit script,
+   Unlike semantic veriﬁcation used in prior work, we avoid                     and we only have a subset of concrete instructions (and
+complex program veriﬁcation techniques like weakest pre-                        register combinations) available for code generation. We
+condition, wherein a theorem prover is invoked to verify                        use syntax directed parsing to process the exploit writer’s
+an instruction sequence’s post-condition meets the given                        program, which is written to conform to a simple custom
+semantic deﬁnition [48]. We also discard the idea of so-                        grammar (see Step  for example).
+called concrete execution, wherein rather than proving a                           Our grammar supports arbitrary sequences of API func-
+post-condition is met, the instructions in the sequence are                     tion calls with an arbitrary number of parameters that may be
+emulated and the simulated result is compared with the                          static, dynamic, or pointers to data embedded in the payload.
+semantic deﬁnition. These methods are simply too heavy-                         Pointers to data (such as ‘kernel32’) are implemented with
+weight to be considered in a runtime framework like ours                        position independent gadgets. Using these primitives we are
+  3 See                                                                           4 Based on sample gadget output provided by Schwartz et al. [48] and
+         ofﬂine gadget tools such as mona (http://redmine.corelan.be/
+projects/mona) or ropc (http://github.com/pakt/ropc).                           available at http://plaid.cylab.cmu.edu:8080/∼ed/gadgets/
+
+
+
+                                                                          580
+able to support a variety of payload types, including equiva-                         We use the Clang front-end to parse our code, and then
+lents to Metasploit’s code injection-style execute, download                       process it with the LLVM compiler infrastructure to generate
+and execute, and message box payloads. An abstract syntax                          library code in a variety of supported output formats. Obvi-
+tree (AST) is extended for each program statement, wherein                         ously, we can generate an x86 (or ARM) version, as well as
+each node corresponds to a set of gadget types (each with                          ActionScript and JavaScript. These scripting languages cover
+their own child edges), any of which can implement the                             support for the vast majority of today’s exploits, but we
+current grammar rule in terms of a tree of gadget types                            could easily generate the framework library for any output
+represented by AST nodes. Therefore, each node is actually                         format supported by LLVM. The native binary versions could
+a set of AST subtrees, any of which performs the same                              also be used to locally bypass kernel-level ﬁne-grained
+operation, but with different gadgets. We use this structure                       exploit mitigations. Each outputted format needs a small
+to efﬁciently perform a lazy search over all possible gadget                       amount of bootstrap code. For example, x86 code needs an
+combinations that implement a program statement, as well                           executable to use the framework, and our JavaScript output
+as a search over all schedules and register combinations. To                       required a small amount of interfacing code (∼ 230 lines).
+do so, we adapted the algorithms from Schwartz et al. [48]                         For the purposes of our evaluation in the next section, the
+to suit our AST data structure.5                                                   end result of our compilation process is a single JavaScript
+   Lastly, the ﬁnal payload is serialized to a structure ac-                       ﬁle that could be included in any HTML or document-format
+cessible from the script, and control is returned to the                           supporting JavaScript, such as Adobe’s PDF Reader.
+exploit writer’s code (Step ). As some individual gadgets
+                                                                                      Proof of Concept Exploit: To demonstrate the power
+that are not part of the ﬁnal payload are likely required
+                                                                                   of the framework, we used it to exploit Internet Explorer
+to build the exploit buffer (e.g., StackPivotG, NoOpG),
+                                                                                   (IE) 8 running on Windows 7 using CVE-2012-1876. The
+our framework also makes those available to the exploit
+                                                                                   vulnerability is used to automatically load the Windows
+writer from the gadget collection. Next, we describe how
+                                                                                   calc application upon browsing a HTML page. We choose
+we architected the overall implementation, which turned out
+                                                                                   this vulnerability because a technical analysis [60] provides
+to be a signiﬁcant engineering challenge of its own.
+                                                                                   details on construction of an exploit that bypasses ASLR.
+                                                                                   Since our framework has similar requirements (albeit with
+E. Implementation
+                                                                                   more serious implications), construction is straight-forward.
+   By now, the astute reader must have surely realized that                        Nevertheless, as we describe in §VII, there are a number
+accomplishing this feat requires a non-trivial architectural                       of other IE vulnerabilities that we could have exploited to
+design, whereby we disassemble code, recursively traverse                          develop a proof of concept exploit. The various steps in
+code pages, match API function signatures, build an instruc-                       Figure 3 were accomplished as follows.
+tion preﬁx tree and semantically verify gadgets, and just-in-                         First, we setup the memory disclosure interface and reveal
+time compile gadgets to a serialized payload useable by the                        an initial code pointer (Step ). To do so, we apply heap
+exploit—all performed at runtime in a script environment.                          Feng Shui [55] to arrange objects on the heap in the
+While true, we can use modern compiler infrastructures to                          following order: (1) buffer to overﬂow, (2) string object,
+help with most of the heavy lifting. Figure 4 depicts the                          (3) a button object (speciﬁcally, CButtonLayout). Next,
+overall architecture of our implementation of JIT-ROP. The                         we perform an overﬂow to write a value of 232 into the
+framework is ∼ 3000 lines of new C++ code, and addition-                           string object’s length. This allows us to read bytes at any
+ally uses the libdasm library as a 3rd-party disassembler.                         relative memory address (e.g., using the charCodeAt()
+                                                                                   function). We use the relative read to harvest a self-reference
+   C/C++
+   Framework Lib        Clang C/C++       Platform-speciﬁc                         from the button object, and implement a DiscloseByte
+        Interface         Frontend           Bootstrap                             interface that translates a relative address to an absolute
+         Memory                                                                    address. The JavaScript code sample in Figure 5 begins with
+       Harvesting                                                Glue
+      API Function                         X86 Code                                the implementation of DiscloseByte on line 6.
+         Finding          LLVM             Generator
+                                            ActionScript
+     Gadget Finding      Optimizer           Generator
+                                               JavaScript
+                                                                                      Following that, we deﬁne our target program (which
+      JIT-Compiler                              Generator                          launches calc with 100% code reuse) in a simple high-
+                                                                                   level language on lines 15-21. Note that ‘@’ is a shorthand
+       3rd-Party
+     Disassembler
+                           framework.{js, swf, exe, pdf, doc, etc.}                for ‘the last value returned’ in our JIT-ROP language,
+                                                                                   which may be referenced as a variable or called as a
+Figure 4.    Overall architecture. Since we have no platform-speciﬁc               function. Next, the ﬁrst function pointer harvested from the
+dependencies, we can support multiple platforms.
+                                                                                   button object is given to HarvestCodePages (line 24),
+  5 While Schwartz et al. [48] released source code, the ML language it is
+                                                                                   which automatically maps code pages (Step ), ﬁnds the
+written in is incompatible with our framework and AST data structure. For          LoadLibrary and GetProcAddress functions (Step
+our purposes, we reimplemented the approach suggested in their paper.              ), and discovers gadgets (Step ).
+
+
+
+                                                                             581
+                     Exploit Code Sample                                     function pointers on the heap. Starting from this initial page,
+ // ... snip ...
+ // The string object is overwritten, and initial code
+                                                                  1
+                                                                  2
+                                                                             we harvested 301 code pages from the Internet Explorer
+ // pointer harvested prior to this snippet of code               3          process (including those pages harvested from library mod-
+ // Step 1, implement DiscloseByte interface
+                                                                  4
+                                                                  5
+                                                                             ules). However, since the ﬁnal set of harvested pages differ
+ framework.prototype.DiscloseByte = function(address) {           6          based on the initial page, we opted for an ofﬂine empirical
+    var value = this.string_.charCodeAt(                          7
+                                                                             evaluation to more thoroughly analyze our performance.
+        (address - this.absoluteAddress_ - 8)/2);                 8
+    if (address & 1) return value >> 8;    // get upper           9             The ofﬂine evaluation allows us to test initial code pages
+    return value & 0xFF; // value is 2 bytes, get lower           10
+                                                                             that would not normally be found by our proof of concept,
+ };                                                               11
+                                                                  12         since other exploits may indeed begin harvesting with those
+ // Define target program (’@’ is shorthand                       13
+                                                                             pages. To perform the evaluation, we use memory snapshots
+ // for ’last value returned’)                                    14
+ var program =                                                    15         created using a custom library. Our library enables us to
+  ”LoadLibraryW(L’kernel32’);” +                                  16
+                                                                             attach to an application process and store memory contents
+  ”GetProcAddress(@, ’WinExec’);” +                               17
+  ”@(’calc’, 1);” +                                               18         using the functionality provided by the Windows debug
+  ”LoadLibraryW(L’kernel32’);” +                                  19
+                                                                             library (DbgHelp). The snapshots contain all process mem-
+  ”GetProcAddress(@, ’ExitProcess’);” +                           20
+  ”@(1);”;                                                        21         ory, metadata indicating if a page is marked as executable
+ // Steps 2-4, harvest pages, gadgets, functions
+                                                                  22
+                                                                  23
+                                                                             code, and auxiliary information on which pages belong to
+ framework.HarvestCodePages(this.initialCodePtr_);                24         the application or a shared library. The native x86 version of
+ // Step 5, 6 - jit-compile and build exploit buffer
+                                                                  25
+                                                                  26
+                                                                             the framework (see §IV-E) is used to load the snapshots and
+ var exploitBuffer =                                              27         test the effectiveness of HarvestCodePages (Algorithm
+   repeat(0x3E, unescape("%u9191%u9191")) + // Id                 28
+                                                                             1) by independently initializing it from each individual code
+   repeat(0x19, framework.NoOpG()) +        // Sled               29
+   unescape(framework.Compile(program)) +   // Payload            30         page within the snapshot. Since using snapshots gives us the
+   repeat(0x12, unescape("%u4545%u4545")) + // Pad                31
+                                                                             ability to evaluate applications without requiring an exploit-
+   repeat(0x32, framework.StackPivotG());   // Redirect           32
+                                                                  33         in-hand to setup a memory disclosure, we are able to analyze
+ // overwrite with the exploit buffer                             34
+                                                                             the framework’s performance from many angles.
+ // ... snip ...                                                  35
+                            End Code
+
+Figure 5. A JavaScript code sample from our proof of concept exploit                                  800
+illustrating each of the steps from our workﬂow.
+                                                                                                      700
+                                                                                 No. of Pages Harvested
+
+
+
+
+                                                                                                      600
+   Finally, we JIT-compile the target program (Step , line
+                                                                                                      500
+30) inline with exploit buffer construction. We redirect
+program ﬂow (Step ) using the same heap layout as in                                                 400
+Step . As a result, one of button object’s function pointers
+                                                                                                      300
+is overwritten with the stack pivot constructed in line 32 of
+the exploit buffer. The StackPivotG switches the stack                                                200
+to begin execution of the NoOpG gadget sled, which in turn                                            100
+begins execution of our program (lines 15-21) that was JIT-
+                                                                                                          0 msword   msppt    msexcel   msie8 chrome23   ff16   acro_x
+compiled to a series of gadgets in line 30.
+                                                                                                                             Application Evaluated
+                        V. E VALUATION
+                                                                             Figure 6. Box and Whisker plot showing the number of unique code pages
+   We now evaluate the practicality of our framework by                      harvested from different initial pages.
+using it in conjunction with our real-world exploit against
+Internet Explorer (described in §IV) in Windows 7 and a                         The boxplot in Figure 6 depicts our results on different
+number of other applications. We also provide empirical                      popular applications. Each box represents thousands of runs
+evaluations of components  through  in our just-in-time                    of HarvestCodePage, where each run uses a different
+code reuse framework.                                                        initial code page for harvesting. The results for Internet Ex-
+                                                                             plorer (msie8), for example, indicate that for over half of the
+A. On Code Page Harvesting                                                   initial starting points we harvest over 300 pages (i.e., nearly
+   The success of our code reuse framework hinges on the                     2MB of code). The top 25th percentile for FireFox (ff16) and
+ability to dynamically harvest memory pages consisting of                    Adobe Acrobat Pro X (acro x) harvest over 1000 pages. The
+executable code, thereby rendering ﬁne-grained randomiza-                    logical explanation for this variability is two-fold. First, code
+tion ineffective. As alluded to earlier, the adversary provides              that is well connected (i.e., uses many API calls) naturally
+a starting point for the code page harvesting algorithm                      allows us to achieve better coverage. Second, compilers
+by supplying an initial pointer. In the proof of concept,                    sometimes insert data and padding into code segments (e.g.,
+we accomplished this via the CButtonLayout object’s
+
+                                                                       582
+specialized arrays for compiler optimizations). Therefore, if
+pages containing such data are used as initialization points,
+the ﬁnal set of pages will be lower since there would likely
+be fewer calls that index into the IAT in those regions.
+
+   Module              No. Pages (% of library)   No. Gadgets
+   gdi32.dll                         36 (50%)             31
+   imm32.dll                         16 (69%)             22
+   kernel32.dll                      52 (26%)             61
+   kernelbase.dll                    12 (17%)             22
+   lpk.dll                             5 (83%)              0
+   mlang.dll                           5 (16%)              8
+   msvcrt.dll                           5 (3%)              6
+   ntdll.dll                        109 (50%)            205
+   user32.dll                        47 (45%)             57
+   uxtheme.dll                       20 (35%)             23
+                                                                       Figure 7. The number of gadgets (of each type) discovered in an Internet
+                            Table II                                   Explorer 8 process as we explore from 7,398 distinct starting pages. NoOpG
+    L OCATION OF CODE PAGES HARVESTED IN A SINGLE - RUN OF             and LoadRegG gadget types are not displayed due to their abundance.
+         HarvestCodePages ON I NTERNET E XPLORER .
+
+
+                                                                          To reinforce the point that gadget discovery is not hin-
+   To gain additional insight on exactly what libraries the            dered by ﬁne-grained mitigation techniques, we conducted
+harvested code pages were from, we used the auxiliary                  an experiment using the in-place binary code randomizer
+information in our memory snapshot to map the coverage                 (called ORP [45])6 . ORP was designed as a practical (i.e.,
+of a single average-case run (307 pages harvested total) of            it does not require access to source code or debug sym-
+HarvestCodePages on Internet Explorer. Table II enu-                   bols) defense against code reuse attacks. ORP randomizes
+merates results of the analysis. These results vary depending          instructions within a basic block by reordering or replacing
+on the initial code pointer used, but this single instance             instructions with various narrow-scope code transformations.
+serves to highlight the point that we harvest pages from a             Thus, a gadget set created using the adversary’s instance of
+variety of well-connected libraries.                                   an application will be different than the victim’s instance—
+                                                                       thereby thwarting traditional code reuse attacks. Pappas et al.
+B. On Gadget Coverage                                                  [45] show they effectively eliminate about 10%, and proba-
+   Obviously, the number of recovered code pages is only               bilistically break about 80%, of useful instruction sequences
+meaningful if the pages contain usable gadgets. To evaluate            via their code transformation technique.
+how well our gadget discovery process works, we examine                   We attempted to use ORP to randomize a number of
+the number of gadgets of each type found in a particular set           applications, but unfortunately were unable to run those ap-
+of harvested code pages. While we are able to ﬁnd all the              plications afterwards due to runtime exceptions7 . However,
+gadgets (spanning 5 to 6 gadget types) required in our proof           we were nevertheless able to use our memory snapshotting
+of concept exploit, we also demonstrate that regardless of the         facility to instrument a test. To do so, we created a test
+initial code page used by a particular exploit, we still ﬁnd           program that simply loads any given set of libraries (via
+enough gadgets to build a payload. In fact, we found that we           LoadLibrary). We used a subset of DLLs commonly
+could generate a payload from 78% of the initial code pages,           loaded by Internet Explorer that ORP was able to success-
+and 67% of the initial starting points additionally yielded a          fully randomize. There were 52 such DLLs in total. One
+StackPivotG, which is required for many exploits.                      snapshot was taken on a run loading randomized DLLs,
+   Figure 7 depicts the number of each type of gadget                  while the other used the original unmodiﬁed DLLs. We then
+discovered across multiple runs in an ofﬂine evaluation. For           ran our ofﬂine evaluation on both scenarios (omitting any
+brevity, we only show the results from Internet Explorer.              unrandomized system DLLs). Ironically, our framework dis-
+Each of these runs is initialized with one of the 7,398                covers slightly more gadgets in the randomized libraries than
+different code pages in the snapshot. Gadgets were only                the original unmodiﬁed DLLs, as code that ORP adjusts may
+considered that (1) had at most 5 instructions in the sequence         inadvertently add new gadgets as old gadgets are eliminated.
+(excluding RET), and (2) pop at most 40 bytes off the stack.           Our success did not come as a surprise since we discover
+The pop-limit is a matter of practicality—for each additional
+                                                                         6 We used ORP v0.2 at http://nsl.cs.columbia.edu/projects/orp/orp-0.2.zip.
+byte popped, the ﬁnal payload needs an equivalent amount
+                                                                          7 While the authors of ORP are aware of the issues we encountered, and
+of padding that increases payload size. We argue that 40
+                                                                       are working with us on a solution, they were unfortunately unable to resolve
+bytes (or 10 gadget slots) is a reasonable threshold, but this         the problem before the camera ready version.
+value can be adjusted to accommodate other exploits.
+
+
+
+                                                                 583
+gadgets on-the-ﬂy and can therefore ﬁnd even transformed                           Note that current prevention mechanisms implemented in
+or newly introduced gadgets — unlike the ofﬂine gadget                             Windows only protect against (uncontrolled) memory writes
+discovery tools against which ORP was originally evaluated.                        through a format string attack. The fourth scenario uses a
+                                                                                   rudimentary document reader program, called doxreader,
+C. On API Function Discovery
+                                                                                   that we created to support testing during development of our
+   Without API calls to interact with the OS, a JIT-ROP                            framework. The doxreader program contains embedded
+payload would be nothing more than a toy example. Today, it                        JavaScript support provided by Chrome’s V8 engine. We
+is commonly assumed that the most direct way to undermine                          also embedded a memory disclosure vulnerability within
+non-executable memory is by calling VirtualProtect                                 doxreader that we exploit to trigger code page harvesting.
+in a ROP exploit, then transferring control to a second-stage                      The ﬁfth scenario demonstrates the native performance of
+payload composed of traditional shellcode. However, to our                         JIT-ROP, which is run as a Linux executable (as described
+surprise, we found that within the Internet Explorer 8 process                     in §V-A).
+memory (including all libraries), there were only 15 distinct
+call sites to VirtualProtect. Therefore, searching for                                                           
+a call-site of this function in face of ﬁne-grained ASLR is                                                                                                  -./*#
+likely to be unreliable in most scenarios.                                                                                                                   $&*#$*
+                                                                                                                 
+   On the other hand, we found that call sites for                                                                                                           $+ 
+
+
+
+
+                                                                                         $*,+ '#
+LoadLibrary and GetProcAddress functions were
+readily available within the Internet Explorer memory–                                                           
+391 instances of GetProcAddress and 340 instances of
+LoadLibrary. During code page harvesting, we com-
+                                                                                                                 
+monly ﬁnd 10 or more instances of each function when
+starting from any initial address, and often ﬁnd both within
+100 pages. Note that the code page traversal strategy may be                                                      
+tuned (e.g., depth vs. breadth-ﬁrst ordering, direct vs. indi-
+rect disclosure ordering, etc.) to possibly ﬁnd API references
+                                                                                                                  
+in fewer code pages on a per-exploit basis.                                                                                                      '
+                                                                                                                          !"#$ %&  * +
+D. On Runtime Performance
+   Recall that every step of our framework occurs on-
+                                                                                        Figure 8.                       Overall runtime performance for end-to-end tests.
+demand, at the time of exploitation. While we have demon-
+strated that we obtain enough code pages and gadgets under
+                                                                                      In our tests, the input to both IE and doxreader is a
+most circumstances, we have yet to discuss how long it takes
+                                                                                   single JavaScript ﬁle that contains the entire framework and
+before a payload may be successfully constructed.
+                                                                                   exploit-speciﬁc bootstrap to setup the memory disclosures.
+   To assess our runtime performance, we performed ﬁve
+                                                                                   As in our ofﬂine tests, the input to the native executable is a
+end-to-end tests of the framework. The ﬁrst scenario uses
+                                                                                   memory snapshot of IE. For each end-to-end experiment we
+the proof of concept exploit against Internet Explorer 8 to
+                                                                                   use JIT-ROP to produce a payload that launches the Win-
+launch an arbitrary sequence of commands on the victim’s
+                                                                                   dows calculator program, then exits the exploited process
+machine; similar to most existing proof of concept exploits,
+                                                                                   via the ExitProcess API call. The payloads generated
+we chose to open the Windows calculator program. The
+                                                                                   are 100% ROP gadgets (i.e., no injected code or secondary
+second and third scenarios exploit a custom Internet Explorer
+                                                                                   shellcode payloads) based on the memory content at time of
+10 plugin on Windows 8. As no IE proof of concept exploits
+                                                                                   exploit. Figure 8 depicts the results.
+(stage one) have been publicly disclosed on this platform at                          In our ﬁrst scenario with Internet Explorer 8, code page
+the time of this writing, we embed both a straightforward                          harvesting was not very expeditious, averaging only 3.3
+ReadByte function into our plugin to disclose a byte                               pages/second. Regardless, JIT-ROP was able to locate a
+of memory, as well as a buggy DebugLog function that                               pivot within 10 pages, all required APIs in 19 pages, and
+contains a format string vulnerability. The code causing this                      the requisite gadgets for a payload within 50 pages—a
+vulnerability uses the secure family of printf functions8 ,                        total running time of 22.5 seconds. In our second sce-
+produces no compiler warnings in Visual Studio 2012, and is                        nario (ie10/win8 (fmt string)), exercising a format
+used by JIT-ROP to both read arbitrary memory via the %s                           string vulnerability to disclose memory (e.g., swprintf_s
+modiﬁer (see [49, Section 3.3.2]) and obtain the initial code                      is invoked for every two bytes disclosed) is a costly opera-
+pointer by reading up the stack to obtain the return address.                      tion. In addition to requiring many more computations per
+  8 For an overview of secure printf functions, see http://msdn.microsoft.         byte disclosed, non-printable byte values cannot be disclosed
+com/en-US/library/ce3zzk1k(v=vs.80).aspx                                           at all, resulting in more pages being traversed because of
+
+
+
+                                                                             584
+missed gadgets and API call sites. Regardless, we still see an                   static analysis phase wherein the application is loaded in
+increase in performance over the IE8 scenario with an overall                    a virtual machine-like environment at runtime—resulting in
+runtime of 15.4 seconds and memory traversal averaging                           high performance penalties that render the scheme imprac-
+22.4 pages/second, primarily because the JavaScript engine                       tical. Additionally, neither ORP nor ILR can randomize an
+of IE10 uses JIT and typed arrays9 . In comparison, when                         application each time it runs. That limitation, however, is
+using the ReadByte disclosure in place of the format                             addressed by Wartell et al. [62], wherein a binary rewriting
+string vulnerability, we observe that the vast majority of                       tool (called STIR) is used to perform permutation of basic
+overhead is caused by the type of memory disclosure itself.                      blocks of a binary at runtime.
+Under the ie10/win8 (readbyte) case, the exploit                                    Recently, Giuffrida et al. [22] presented a ﬁne-grained
+completes in only 2.3 seconds while traversing memory at                         memory randomization scheme that is speciﬁcally tailored
+an average of 84 pages/second. The doxreader exploit,                            to randomize operating system kernels. The presented
+using the V8 engine without typed arrays, completes in                           solution operates on the LLVM intermediate representa-
+just under 10 seconds. Finally, notice that our framework                        tion, and applies a number of randomization techniques.
+runs incredibly fast when natively compiled—code pages                           The authors present an ASLR solution that performs live
+are traversed, gadgets are collected, APIs are resolved, and                     re-randomization allowing a program module to be re-
+a payload is compiled in a fraction of a second. While the                       randomized after a speciﬁed time period. Unfortunately, re-
+exact performance of JIT-ROP varies signiﬁcantly between                         randomization induces signiﬁcant runtime overhead, e.g.,
+JavaScript engine and exploit details, we believe the overall                    nearly 50% overhead when applied every second, and over
+efﬁciency of our approach demonstrates the realism of the                        10% when applied every 5 seconds. A bigger issue, however,
+threat posed by our Just-in-Time code reuse framework.                           is that the approach of Giuffrida et al. [22] is best suited to
+                                                                                 microkernels, while most modern operating systems (Win-
+                      VI. R ELATED W ORK                                         dows, Linux, Mac OSX) still follow a monolithic design.
+   As discussed earlier, exploit mitigation has a long and sto-                     With regard to compiler-based approaches, several re-
+ried history (see [59] for an in-depth analysis). For brevity,                   searchers have extended the idea of software diversity
+we highlight the work most germane to the discussion at                          ﬁrst put forth by Cohen [15]. More recently, Franz [21]
+hand; speciﬁcally, we ﬁrst review the ﬁne-grained memory                         explored the feasibility of a compiler-based approach for
+and code transformation techniques that have been proposed                       large-scale software diversity in the mobile market. An
+to date. In general, these techniques can be categorized into                    obvious downside of these approaches is that compiler-based
+binary instrumentation-based or compiler-based approaches.                       solutions typically require access to source code—which is
+   As the name suggests, binary instrumentation-based ap-                        rarely available in practice. Further, the majority of existing
+proaches operate directly on an application binary. In par-                      solutions randomize the code of an application only once,
+ticular, Kil et al. [29] introduced an approach called address                   i.e., once the application is installed it remains unchanged.
+space layout permutation (ASLP), that performs function                          Finally, Bhatkar et al. [7] present a randomization solution
+permutation without requiring access to source code. Their                       that operates on the source code, i.e., they augment a
+approach statically rewrites ELF executables to permute all                      program to re-randomize itself for each program run.
+functions and data objects of an application. Kil et al. [29]                       More distantly related is the concept of JIT-spraying
+show how the Linux kernel can be instrumented to increase                        [8, 47] which forces a JIT-compiler to allocate new exe-
+the entropy in the base address randomization of shared li-                      cutable memory pages with embedded code; a process which
+braries, and discuss how re-randomization can be performed                       is easily detected by techniques such as JITDefender [14].
+on each run of an application. However, a drawback of                            We also note that because scripting languages do not permit
+ASLP is that it requires relocation information, which is not                    an adversary to directly program x86 shellcode, the attacker
+available for all libraries. To address this limitation, several                 must carefully construct a script so that it contains useful
+proposals have emerged [23, 45, 62]. Pappas et al. [45],                         ROP gadgets in the form of so-called unintended instruction
+for example, present an in-place binary code randomizer                          sequences (e.g., by using XOR operations [8]). In contrast,
+(ORP) that diversiﬁes instructions within a basic block by                       our technique does not suffer from such constraints, as we
+reordering or replacing instructions and swapping registers.                     do not require the injection of our own ROP gadgets.
+   In contrast, instruction location randomization (ILR) [23]                                  VII. P OTENTIAL M ITIGATIONS
+randomizes the location of each instruction in the virtual
+address space, and the execution is guided by a so-called                          A knee-jerk reaction to mitigate the threat outlined in this
+fall-through map. However, to realize this support, each                         paper is to simply re-randomize code pages at a high rate;
+application must be analyzed and re-assembled during a                           doing so would render our attack ineffective as the disclosed
+                                                                                 pages might be re-randomized before the just-in-time pay-
+  9 For more information on typed arrays, see http://msdn.microsoft.com/         load executes. While this may indeed be one way forward,
+en-us/library/ie/br212485(v=vs.94).aspx                                          we expect that the re-randomization costs [62] would make
+
+
+
+                                                                           585
+such a solution impractical. In fact, re-randomization is yet          but require access to source code and a re-compilation phase.
+to be shown as an effective mechanism for user applications.              A more promising approach to prevent control-ﬂow at-
+   Another JIT-ROP mitigation strategy could be to fortify             tacks is the enforcement of control-ﬂow integrity (CFI) [1].
+defenses that hinder the ﬁrst stage (i.e., the entry point) of         CFI mitigates runtime attacks regardless of whether the
+a runtime attack. For instance, the plethora of works that             program suffers from vulnerabilities. To do so, CFI generates
+improve heap layouts (e.g., by separating heap metadata                the control-ﬂow graph of an application and extends all in-
+from an application’s heap data) [2, 5, 28], use sparse page           direct branch instructions with a control-ﬂow check without
+layouts [38, 40] and heap padding [6], use advanced memory             requiring the application’s source code. However, CFI still
+management techniques (e.g., randomized [58] and type-safe             has practical constraints that must be addressed before it
+memory re-cycling [2, 18]), heap canaries [46, 64], or a               can gain widespread adoption. For instance, the original
+combination of these countermeasures in a single solution,             CFI proposal required debug symbols (which are not always
+which is exactly the approach taken by DieHard [5] and                 available), and was based on an instrumentation frame-
+DieHarder [43]. Our proof of concept exploit (see §IV-E), for          work (“Vulcan”) that is not publicly available. Moreover,
+example, would be prevented by randomizing heap alloca-                compiler-based follow-up works such as HyperSafe [61] or
+tion order in such a way that heap Feng Shui is not possible.          BGI [11] require a recompilation phase and the source code.
+On the other hand, there are a number of other heap and                But most importantly, prior work on CFI does not protect
+information leakage vulnerabilities10 that can be exploited            applications that deploy just-in-time code generation, which
+to instantiate JIT-ROP and execute arbitrary malicious                 is the standard case for all modern browsers. Nevertheless,
+computations. Moreover, format string vulnerabilities, as              we hope our work encourages others to explore new ways
+demonstrated in §V-D, are a prominent class of attack that             to provide practical control and data-ﬂow integrity.
+bypass these stage one defenses. A more in-depth overview
+of modern exploits that enable memory disclosures (in face                                 VIII. C ONCLUSION
+of many of these defenses) is provided by Serna [51]. While               Fine-grained randomization ([7, 23, 29, 45, 62]) has been
+stage one defenses certainly reduce the exposure of the                recently introduced as a method of tackling the deﬁciencies
+initial vulnerable entry point, the functionality provided by          of ASLR (e.g., low entropy and susceptibility to information
+JIT-ROP is orthogonal in that we bypass defenses against               leakage attacks). In particular, today’s ﬁne-grained random-
+the execution of malicious computations (stage two).                   ization defenses claim to efﬁciently mitigate code reuse
+   Another potential mitigation technique is instruction set           attacks; a strategy used in nearly every modern exploit.
+randomization (ISR) (e.g., [4, 27]), which mitigates code                 In this paper, we introduce a novel framework that un-
+injection attacks by encrypting the binary’s code pages with           dermines ﬁne-grained randomization techniques by using
+a random key and decrypting them on-the-ﬂy. Although ISR               a just-in-time code reuse strategy. Speciﬁcally, we exploit
+is a defense against code injection, it complicates code reuse         the ability to repeatedly abuse a memory disclosure to
+attacks when it is combined with ﬁne-grained ASLR. In                  map an application’s memory layout on-the-ﬂy, dynamically
+particular, it can complicate the gadget discovery process             discover API functions and gadgets, and JIT-compile a
+(see §IV-C), because the entire memory content is encrypted.           target program using those gadgets—all within a script
+On the other hand, ISR has been shown to be vulnerable to              environment at the time an exploit is launched.
+key guessing attacks [57, 63]—that become more powerful
+                                                                          In closing, one might question whether it is prudent to
+in the face of memory disclosure attacks like ours,—suffers
+                                                                       release details of a framework like ours given its ability
+from high performance penalties [4], or requires hardware
+                                                                       to bypass both contemporary and next-generation defenses
+assistance that is not yet present in commodity systems [27].
+                                                                       in a reliable manner. After much deliberation among the
+   Besides randomization-based solutions, a number of tech-            authors about ethical responsibilities, in the end, we believe
+niques have been proposed to mitigate the second stage of              that shedding light on fundamental weaknesses in current
+a runtime attack, namely the execution of malicious compu-             ways of thinking about exploit mitigation outweighs the
+tations. However, most of these solutions have deﬁciencies             potential downside of helping the next generation of hackers.
+which impede them from being deployed in practice. For                 If history serves any lesson it is that attackers will adapt and
+instance, dynamic binary instrumentation-based tools used              so must we in order to stay one step ahead. It is our hope
+for taint analysis [42] or for the sake of preventing code             that this work will inspire those more clever than ourselves
+reuse attacks [13, 17, 30] can impose slow downs of more               to design more comprehensive defenses.
+than 2x. On the other hand, compiler-based approaches
+against return-oriented programming such as G-Free [44] or                              IX. ACKNOWLEDGMENTS
+return-less kernels [34] induce low performance overhead,
+                                                                         The authors would like to thank Stefan Nürnberger, Teryl
+  10 For
+       instance, CVE-2012-2418, CVE-2012-1876, CVE-2010-1117,          Taylor and Andrew White for fruitful discussions about this
+CVE-2009-2501, CVE-2008-1442 to name a few.                            work. We also thank the anonymous reviewers for their
+
+
+
+                                                                 586
+insightful comments. This work is funded in part by the               [15] F. B. Cohen. Operating system protection through
+National Science Foundation under award number 1127361.                    program evolution. Computer & Security, 12(6), 1993.
+                                                                      [16] C. Cowan, C. Pu, D. Maier, H. Hintony, J. Walpole,
+                       R EFERENCES
+                                                                           P. Bakke, S. Beattie, A. Grier, P. Wagle, and Q. Zhang.
+ [1] M. Abadi, M. Budiu, U. Erlingsson, and J. Lig-                        StackGuard: Automatic adaptive detection and preven-
+     atti. Control-ﬂow integrity: Principles, implementa-                  tion of buffer-overﬂow attacks. In USENIX Security
+     tions, and applications. ACM Transactions on Infor-                   Symposium, 1998.
+     mation and Systems Security, 13(1), Oct. 2009.                   [17] L. Davi, A.-R. Sadeghi, and M. Winandy. ROPde-
+ [2] P. Akritidis. Cling: A memory allocator to mitigate                   fender: A detection tool to defend against return-
+     dangling pointers. In USENIX Security Symposium,                      oriented programming attacks. In ACM Symp. on Info.,
+     2010.                                                                 Computer and Communications Security, 2011.
+ [3] Aleph One. Smashing the stack for fun and proﬁt.                 [18] D. Dhurjati, S. Kowshik, V. Adve, and C. Lattner.
+     Phrack Magazine, 49(14), 1996.                                        Memory safety without runtime checks or garbage col-
+ [4] E. G. Barrantes, D. H. Ackley, T. S. Palmer, D. Ste-                  lection. In ACM SIGPLAN Conference on Language,
+     fanovic, and D. D. Zovi. Randomized instruction set                   Compiler, and Tool for Embedded Systems, 2003.
+     emulation to disrupt binary code injection attacks. In           [19] S. Forrest, A. Somayaji, and D. Ackley. Building
+     ACM Conf. on Computer and Communications Secu-                        diverse computer systems. In Hot Topics in Operating
+     rity, 2003.                                                           Systems, 1997.
+ [5] E. D. Berger and B. G. Zorn. DieHard: probabilistic              [20] A. Francillon and C. Castelluccia. Code injection
+     memory safety for unsafe languages. In ACM Confer-                    attacks on harvard-architecture devices. In ACM Conf.
+     ence on Prog. Lang. Design and Impl., 2006.                           on Computer and Communications Security, 2008.
+ [6] S. Bhatkar, D. C. DuVarney, and R. Sekar. Address                [21] M. Franz. E unibus pluram: massive-scale software
+     obfuscation: an efﬁcient approach to combat a board                   diversity as a defense mechanism. In New Security
+     range of memory error exploits. In USENIX Security                    Paradigms Workshop, 2010.
+     Symposium, 2003.                                                 [22] C. Giuffrida, A. Kuijsten, and A. S. Tanenbaum. En-
+ [7] S. Bhatkar, R. Sekar, and D. C. DuVarney. Efﬁcient                    hanced operating system security through efﬁcient and
+     techniques for comprehensive protection from memory                   ﬁne-grained address space randomization. In USENIX
+     error exploits. In USENIX Security Symposium, 2005.                   Security Symposium, 2012.
+ [8] D. Blazakis. Interpreter exploitation: Pointer inference         [23] J. D. Hiser, A. Nguyen-Tuong, M. Co, M. Hall, and
+     and jit spraying. In Black Hat DC, 2010.                              J. W. Davidson. ILR: Where’d my gadgets go? In
+ [9] T. Bletsch, X. Jiang, V. W. Freeh, and Z. Liang.                      IEEE Symposium on Security and Privacy, 2012.
+     Jump-oriented programming: a new class of code-                  [24] R. Hund, T. Holz, and F. C. Freiling. Return-oriented
+     reuse attack. In ACM Symp. on Info., Computer and                     rootkits: bypassing kernel code integrity protection
+     Communications Security, 2011.                                        mechanisms. In USENIX Security Symposium, 2009.
+[10] E. Buchanan, R. Roemer, H. Shacham, and S. Savage.               [25] V. Iozzo and C. Miller. Fun and games with Mac OS
+     When good instructions go bad: Generalizing return-                   X and iPhone payloads. In Black Hat Europe, 2009.
+     oriented programming to RISC. In ACM Conf. on                    [26] K. Johnson and M. Miller. Exploit mitigation improve-
+     Computer and Communications Security, 2008.                           ments in Windows 8. In Black Hat USA, 2012.
+[11] M. Castro, M. Costa, J.-P. Martin, M. Peinado, P. Akri-          [27] G. S. Kc, A. D. Keromytis, and V. Prevelakis. Coun-
+     tidis, A. Donnelly, P. Barham, and R. Black. Fast                     tering code-injection attacks with instruction-set ran-
+     byte-granularity software fault isolation. In ACM                     domization. In ACM Conf. on Computer and Commu-
+     Symposium on Operating Systems Principles, 2009.                      nications Security, 2003.
+[12] S. Checkoway, L. Davi, A. Dmitrienko, A.-R. Sadeghi,             [28] M. Kharbutli, X. Jiang, Y. Solihin, G. Venkataramani,
+     H. Shacham, and M. Winandy. Return-oriented pro-                      and M. Prvulovic. Comprehensively and efﬁciently
+     gramming without returns. In ACM Conf. on Computer                    protecting the heap. In ACM Conf. on Arch. Support
+     and Communications Security, 2010.                                    for Prog. Languages and OSes, 2006.
+[13] P. Chen, H. Xiao, X. Shen, X. Yin, B. Mao, and L. Xie.           [29] C. Kil, J. Jun, C. Bookholt, J. Xu, and P. Ning.
+     DROP: Detecting return-oriented programming mali-                     Address space layout permutation (ASLP): Towards
+     cious code. In International Conference on Information                ﬁne-grained randomization of commodity software. In
+     Systems Security, 2009.                                               Annual Computer Security Applications Conference,
+[14] P. Chen, Y. Fang, B. Mao, and L. Xie. JITDefender:                    2006.
+     A defense against jit spraying attacks. In IFIP Inter-           [30] V. Kiriansky, D. Bruening, and S. P. Amarasinghe.
+     national Information Security Conference, 2011.                       Secure execution via program shepherding. In USENIX
+                                                                           Security Symposium, 2002.
+
+
+
+                                                                587
+[31] T. Kornau. Return oriented programming for the ARM               [48] E. J. Schwartz, T. Avgerinos, and D. Brumley. Q:
+     architecture. Master’s thesis, Ruhr-University, 2009.                 exploit hardening made easy. In USENIX Security
+[32] S. Krahmer. x86-64 buffer overﬂow exploits and the                    Symposium, 2011.
+     borrowed code chunks exploitation technique. http://             [49] Scut/team teso. Exploiting format string vulnerability.
+     users.suse.com/∼krahmer/no-nx.pdf, 2005.                              http://crypto.stanford.edu/cs155old/cs155-spring08/
+[33] H. Larry and F. Bastian. Andriod exploitation primers:                papers/formatstring-1.2.pdf, 2001.
+     lifting the veil on mobile offensive security (vol.1).           [50] F. Serna. CVE-2012-0769, the case of the perfect info
+     Subreption LLC, Research and Development, 2012.                       leak, 2012.
+[34] J. Li, Z. Wang, X. Jiang, M. Grace, and S. Bahram.               [51] F. J. Serna. The info leak era on software exploitation.
+     Defeating return-oriented rootkits with return-less ker-              In Black Hat USA, 2012.
+     nels. In European Conf. on Computer systems, 2010.               [52] H. Shacham. The geometry of innocent ﬂesh on the
+[35] F. Lindner. Cisco IOS router exploitation. In Black                   bone: Return-into-libc without function calls (on the
+     Hat USA, 2009.                                                        x86). In ACM Conf. on Computer and Communications
+[36] D. Litchﬁeld. Defeating the stack based buffer over-                  Security, 2007.
+     ﬂow exploitation prevention mechanism of microsoft               [53] H. Shacham, E. jin Goh, N. Modadugu, B. Pfaff,
+     windows 2003 server. In Black Hat Asia, 2003.                         and D. Boneh. On the effectiveness of address-
+[37] L. Liu, J. Han, D. Gao, J. Jing, and D. Zha. Launching                space randomization. In ACM Conf. on Computer and
+     return-oriented programming attacks against random-                   Communications Security, 2004.
+     ized relocatable executables. In IEEE International              [54] Solar Designer. Return-to-libc attack. Bugtraq, 1997.
+     Conference on Trust, Security and Privacy in Com-                [55] A. Sotirov. Heap Feng Shui in JavaScript. In Black
+     puting and Communications, 2011.                                      Hat Europe, 2007.
+[38] V. B. Lvin, G. Novark, E. D. Berger, and B. G. Zorn.             [56] A. Sotirov and M. Dowd. Bypassing browser memory
+     Archipelago: trading address space for reliability and                protections in Windows Vista, 2008.
+     security. In ACM Conf. on Arch. Support for Prog.                [57] A. N. Sovarel, D. Evans, and N. Paul. Where’s the
+     Languages and OSes, 2008.                                             FEEB? the effectiveness of instruction set randomiza-
+[39] D. Maynor. Metasploit Toolkit for Penetration Test-                   tion. In USENIX Security Symposium, 2005.
+     ing, Exploit Development, and Vulnerability Research.            [58] C. Valasek. Windows 8 heap internals. In Black Hat
+     Syngress, 2007.                                                       USA, 2012.
+[40] O. Moerbeek. A new malloc(3) for openbsd. In                     [59] V. van der Veen, N. dutt Sharma, L. Cavallaro, and
+     EuroBSDCon, 2009.                                                     H. Bos. Memory errors: The past, the present, and the
+[41] Nergal. The advanced return-into-lib(c) exploits: PaX                 future. In Symposium on Recent Advances in Attacks
+     case study. Phrack Magazine, 58(4), 2001.                             and Defenses, 2012.
+[42] J. Newsome and D. Song. Dynamic taint analysis for               [60] VUPEN Security. Advanced exploitation of internet
+     automatic detection, analysis, and signature generation               explorer heap overﬂow (pwn2own 2012 exploit), 2012.
+     of exploits on commodity software. In Symposium on               [61] Z. Wang and X. Jiang. Hypersafe: A lightweight
+     Network and Distributed System Security, 2005.                        approach to provide lifetime hypervisor control-ﬂow
+[43] G. Novark and E. D. Berger. DieHarder: securing the                   integrity. In IEEE Symposium on Security and Privacy,
+     heap. In ACM Conf. on Computer and Communications                     2010.
+     Security, 2010.                                                  [62] R. Wartell, V. Mohan, K. W. Hamlen, and Z. Lin.
+[44] K. Onarlioglu, L. Bilge, A. Lanzi, D. Balzarotti, and                 Binary stirring: Self-randomizing instruction addresses
+     E. Kirda. G-Free: defeating return-oriented program-                  of legacy x86 binary code. In ACM Conf. on Computer
+     ming through gadget-less binaries. In Annual Computer                 and Communications Security, 2012.
+     Security Applications Conference, Dec. 2010.                     [63] Y. Weiss and E. G. Barrantes. Known/chosen key
+[45] V. Pappas, M. Polychronakis, and A. D. Keromytis.                     attacks against software instruction set randomization.
+     Smashing the gadgets: Hindering return-oriented pro-                  In Annual Computer Security Applications Conference,
+     gramming using in-place code randomization. In IEEE                   2006.
+     Symposium on Security and Privacy, 2012.                         [64] Q. Zeng, D. Wu, and P. Liu. Cruiser: concurrent heap
+[46] W. Robertson, C. Kruegel, D. Mutz, and F. Valeur.                     buffer overﬂow monitoring using lock-free data struc-
+     Run-time detection of heap-based overﬂows.            In              tures. In ACM Conference on Programming language
+     USENIX Conference on System Administration, 2003.                     design and implementation, 2011.
+[47] C. Rohlf and Y. Ivnitskiy. Attacking clientside JIT              [65] D. D. Zovi. Practical return-oriented programming.
+     compilers. In Black Hat USA, 2011.                                    Invited Talk, RSA Conference, 2010.
+
+
+
+
+                                                                588
+

@@ -1,0 +1,954 @@
+Approved for Public Release; Distribution Unlimited
+Case # 11-4921
+
+
+
+
+                                            New Results for Timing-Based Attestation
+
+
+                         Xeno Kovah, Corey Kallenberg, Chris Weathers, Amy Herzog, Matthew Albin, John Butterworth
+                                                          The MITRE Corporation
+                                                             Bedford, MA, USA
+                                    {xkovah,ckallenberg,cweathers,aherzog,malbin,butterworth}@mitre.org
+
+
+              Abstract—In this paper we present a comprehensive timing-        similar to previous research [20] despite a number of relaxed
+           based attestation system suitable for typical enterprise use, and   assumptions and additional checks: Our implementation
+           evidence of that system’s performance. This system, similar to      does not rely on open-source network drivers; it functions
+           Pioneer [20] but built with relaxed assumptions, successfully
+           detects attacks on code integrity over 10 links of an enterprise    in the presence of Address Space Layout Randomization
+           network, despite an average of just 1.7% time overhead for          (ASLR)-like kernel module loading within Windows XP, and
+           the attacker. We also present the first implementation and          real ASLR in Windows 7; it functions well even when the
+           evaluation of a Trusted Platform Module (TPM) hardware              timing messages are sent over 10 network links (6 switches,
+           timing-based attestation protocol. We describe the design and       3 routers); it includes an implementation of a self-check
+           results of a set of experiments showing the effectiveness of our
+           timing-based system, thereby providing further evidence of the      timing measurement based on the TPM’s tickstamp counter.
+           practicality of timing-based attestation in real-world settings.    This system is described in Section III.
+           While system measurement itself is a worthwhile goal, and              While preparing this capability for deployment, we per-
+           timing-based attestation systems can provide measurements           formed numerous experiments on 31 homogenous enterprise
+           that are equally as trustworthy as hardware-based attestation       hosts to which we had temporary access; in Section IV
+           systems, we feel that Time Of Check, Time Of Use (TOCTOU)
+           attacks have not received appropriate attention in the liter-       we discuss the experimental set-up and results. The data
+           ature. To address this topic, we present the three conditions       show the effectiveness of timing-based attestation for code
+           required to execute such an attack, and how past attacks and        integrity within an enterprise setting.
+           defenses relate to these conditions.                                   Throughout the paper, we discuss possible attacks on
+              Keywords-remote attestation; software-based attestation;         timing-based attestation and how we addressed these attacks
+           timing-based attestation; trusted platform module; TOCTOU           within our system. We also discuss the often misunderstood
+           attack                                                              problem of Time Of Check, Time Of Use (TOCTOU)
+                                                                               attacks against code integrity in Section V and how remote
+                                 I. I NTRODUCTION                              attestation systems must adapt their designs to defend against
+              While a plethora of commercial security products are             them.
+           available today, the vast majority do not make use of existing         Based on our experimental data and our early deployment
+           academic work in the area of remote attestation. Over-              experience, we believe that timing-based attestation systems
+           whelmingly, security tools protect themselves with access           like Checkmate can provide strong code integrity guarantees
+           control mechanisms such as file permissions, sandboxes,             today, and strong control flow integrity guarantees with more
+           user-kernel separation, or OS-hypervisor separation. The            work.
+           ineffectiveness of this approach can be seen in the decades-
+           long history of successful techniques for bypassing access                              II. R ELATED W ORK
+           control mechanisms.                                                    This work was undertaken specifically to determine
+              Mechanisms are needed that can ensure security software          whether timing-based attestation systems built for general
+           continues to behave correctly even in the presence of an            purpose PCs, like Pioneer [20] and PioneerNG [17], behaved
+           equally-privileged attacker. Previous work on timing-based          as described when adapted to a different environment. Pio-
+           attestation [20] [17] [16] attempted to address this need,          neer runs on x86-64 Linux and is implemented by inserting
+           but failed to provide experimental data for typical enterprise      the attestation code into an open source network driver ker-
+           systems. In this paper, we present a comprehensive view             nel module. PioneerNG runs in System Management Mode
+           of a timing-based attestation system designed for typical           (SMM), is implemented as 16 bit x86 assembly, and attests
+           enterprise use and experimental evidence of its performance.        to a verifier via USB rather than via the network. In contrast
+              The system, implemented within our Checkmate tool                our code is implemented in 32 bit Windows XP making use
+           suite, offers a number of contributions to the state of             of the existing network driver abstraction layer. We did not
+           the art. First, we have produced a timing-based attesta-            implement DMA protection as PioneerNG did because we
+           tion implementation that functions within typical enterprise        consider that to be one of many TOCTOU attacks requiring
+           environments. Second, we have shown its performance is              more generic countermeasures, as described in Section V.
+   Software designed to provide timing-based attestation has
+also been applied to embedded systems beginning with
+SWATT [21] and then expanding into areas such as verifying
+peripherals [10] [9], wireless sensors [18] [23] [4] and
+SCADA systems [22].
+   An interesting recent result which straddles the boundary
+of general purpose PCs and embedded systems is Jakobsson
+& Johansson’s work [7] which shows the practicality of
+software-based attestation on mobile phones. However, we
+believe that their core technique of memory printing, when
+applied to the increased RAM on desktops, would lead to
+computation times of tens of seconds. We do not consider it
+acceptable to lock a user’s system for this amount of time,
+and we strive to keep attestation runtime in the 100ms range,
+so that it is not noticeable to users.
+                                                                           Figure 1.   NDIS Architecture diagram from [12]
+   For attacks on timing-based attestation systems, Castelluc-
+cia et al. [3] provide an example control flow based attack
+against a software-based attestation system using return         A. Networking
+oriented programming. They also outlined a compression
+attack which is not applicable to this work, because they            CMA is implemented as a kernel module for 32 bit Win-
+admitted it is detectable by a change in timing. Wurster et      dows XP/7 (with a 64 bit Windows 7 port underway). This
+al. [27] & Shankar et al. [24] have also suggested a type of     paper describes primarily the Windows XP implementation.
+attack which exhibits TOCTOU characteristics in the way          It is built as a Network Driver Interface Specification (NDIS)
+that it changes virtual to physical mappings for the duration    version 5.1 Intermediate Driver (IM), sometimes called a
+of measurement. Only during measurement the attacker             network filter driver. In Figure 1, “NDIS miniport” drivers
+points a virtual memory address to clean physical memory,        are the device-specific drivers written by NIC manufacturers.
+and when not measured the virtual address points to attacker-    The box labeled “Lan Protocols” are “NDIS protocol”
+modified physical memory. Yan et al. [28] also recently          drivers implementing generic higher level drivers such as
+proposed an attack which exploits pipeline parallelism, and      tcpip.sys (which implements TCP/IP) or npf.sys (which
+suggested a countermeasure of introducing backwards data         implements WinPcap.) Normally a miniport driver talks to
+dependency within checksum loops. This is an easy condi-         a protocol driver through the NDIS abstraction layer. How-
+tion to achieve, and will be added to our implementation.        ever, an NDIS intermediate driver exposes a protocol driver
+They also proposed a TOCTOU attack predicated on control         interface to miniports, and a miniport interface to protocol
+flow integrity violation. They use an idle CPU to change a       drivers. In this way it can receive incoming and outbound
+function pointer (such as the return address) just in time       network traffic while residing at the lowest possible layer
+after the self-check function has run, but before secondary      that is not hardware-specific. Showing that the system works
+measured code has run.                                           while not being NIC-specific like past work is an important
+                                                                 improvement to the system’s practicality.
+
+         III. S ELF - CHECKING I MPLEMENTATION                   B. Self-check assembly
+                                                                    Because of limited space, we can only give an abbreviated
+   Our attestation system is part of a project called Check-     background description and readers must have familiarity
+mate, which performs both attestation and Windows kernel         with [20] [17]. As with past work in timing-based attestation,
+integrity measurement. To distinguish the two components,        our system is composed of two parts. A server/verifier that
+we will refer to the attestation system as CMA and the           requests attestations that are a function of a server-supplied
+measurement system as CMM. The primary purpose of this           nonce, and a client that responds to requests by computing
+paper is to focus on CMA, as CMM is described in a sep-          a self-checksum and sending it back to the server. The
+arate paper under submission. Our current implementation         server/client use the existing Pioneer Protocol [20]. The
+does not deal with attackers residing in system management       verifier must be capable of re-computing the checksum as it
+mode or utilizing hardware support for virtualization. That      believes the client would have. If a naive attacker modifies
+is ongoing research, but some existing work [17] already         any of the memory checked by CMA, this will cause the
+indicates that virtualization-based malware will cause timing    checksum to be incorrect, and the verifier will know that
+anomalies that will be detected ”for free” by timing-based       the system is untrustworthy. A sophisticated attacker can
+attestation.                                                     alter the checksum computation to yield a correct checksum
+even in the presence of modified CMA memory, however                      ENT RET, or the return address that would return to
+the construction of the self-checksum function is designed                the grandparent, GRANDPARENT RET. Whichever
+specifically so that a forged checksum takes more time                    value is selected is mixed with the PRN, so that the
+to compute than a genuine one. This is because the self-                  attacker cannot hardcode the expected value.
+checksum is composed of millions of reads over its own                The incorporation of the parent and grandparent saved re-
+code. If an attacker is forced to put in even one extra            turn instructions is in part in response to the ROP TOCTOU
+instruction to create the forgery, this will lead to millions of   attack presented in [3]. But it is also in response to having
+instructions of overhead to compute the forged checksum.           had an external group attempt to attack our self-check, and
+The client code and the number of loops are tuned so that the      having one person independently come up with a simpler
+verifier can detect over the network the delay in responding       form of this attack. It is because this independent assess-
+to the attestation request.                                        ment leveraged multiple TOCTOU attacks that we realized
+   Like past work our self-check function incorporates multi-      the real-world importance of taking them into account in
+ple pieces of system state in order to attest to code integrity.   designing measurement systems.
+
+  1) EIP DST - The inclusion of the instruction pointer                                           Table I
+                                                                                  H IGH LEVEL : S ELF - CHECK FUNCTION
+     helps to indicate that the memory being executed ex-
+     ists in the expected memory range. This is the address         Prolog
+     of the start of the next block that will be pseudo-            Block Variant 0
+     randomly called to. This cannot be used alone because          Block Variant 1
+     an attacker could hardcode, rather than calculate, the
+     value. It is therefore included only because it is readily     Block Variant 2
+     available and costs only a single add or xor instruction.      Block Variant 3
+  2) EIP SRC - This is like EIP DST, but instead indicates
+     the location where the calling block resides. Unlike           Block Variant 4
+     EIP DST, an attacker cannot precompute or hardcode             Small Block Variant 0
+     this value, since it will differ according to the pseudo-      Minichecksum Fragment 0
+     random jump order.                                             Small Block Variant 1
+                                                                    Minichecksum Fragment 1
+  3) DP - The data pointer helps to indicate that the               Small Block Variant 2
+     memory being read exists in the expected memory                Minichecksum Fragment 2
+     range.                                                         epilog
+  4) *DP - This is the 4 bytes of data read from memory by
+     dereferencing DP. It is included so that the checksum            As shown in Table I our code has eight blocks variants.
+     is reading its own memory, so that the final checksum         The figure is not to scale, as the first five “large” blocks
+     will change if there are any code integrity attacks on        have nine sub-blocks, and the last three “small” blocks
+     its own memory.                                               have seven sub-blocks. The two extra sub-blocks in the
+  5) PRN - We include the pseudo-random number which               large blocks were only added to the increase the block
+     is derived from the nonce sent by the server in the           size. This allowed the size of a small block plus the size
+     Pioneer Protocol, and updated in each block. We use           of a minichecksum fragment to equal the size of a large
+     the same PRNG as Pioneer.                                     block, for easier block start address calculation. The use
+  6) EFLAGS - Included so that any changes to flags                of a minichecksum is borrowed from PioneerNG. It allows
+     such as the trap flag, interrupt flag, or the various         the primary checksum, as implemented by the blocks, to
+     conditional code flags, will have to be fixed by the          read memory only in the memory range of the self-check
+     attacker.                                                     function itself, which includes the minichecksum fragments.
+  7) DR7 - We place the lower 16 bits of the nonce into the        This inter-mixed construction optimizes cache behavior. The
+     upper 16 bits of the DR7 hardware debug breakpoint            minichecksum fragments together implement code that can
+     control register. The lower 16 bits of DR7 are set to         read from arbitrary memory ranges outside of the verification
+     0, which disables all hardware breakpoints. This is           function and incorporate data into the checksum. In this
+     read in each block to help ensure hardware breakpoints        way the blocks check the minichecksum, the minichecksum
+     are still disabled, or makes the attacker incur fixing        checks the CMM Windows memory integrity measurement
+     overhead in each block if he is still using hardware          code, and the CMM code checks elsewhere on the system
+     breakpoints.                                                  for evidence of compromise. An attacker wishing to hide
+  8) PARENT RET & GRANDPARENT RET - We                             from the CMM code must modify the earlier stages of the
+     pseudo-randomly include either the return address             dynamic chain of trust, finally modifying the calculation
+     on the stack that would return to the parent, PAR-            of the blocks, which leads to a time overhead in their
+calculation.                                                                   random location. After the READ UEE STATE* sub-block,
+   Our checksum is treated as an array of six 4-byte values                    ecx holds (EIP SRC + EIP DST ⊕ PRN + DP ⊕ *DP +
+and is stored on the stack below all local variables. Like                     DR7 ⊕ EFLAGS). In READ RAND RETURN ADDRESS
+Pioneer, we store part of the checksum below esp so that                       ecx will be updated to add in either PARENT RET ⊕ PRN
+any interrupts that occur while computing the result will                      or GRANDPARENT RET ⊕ PRN depending on bit 0 of the
+destroy part of the checksum. The checksum is organized so                     PRN. In CHECKSUM UPDATE the accumulated value in
+that checksum[0] is at [esp-8], a gap for storing temporary                    ecx is mixed with the 192 bit checksum stored on the stack.
+values on the stack is located at [esp-4], and checksum[1]-[5]                 Finally, in INTERBLOCK TRANSFER the code exits if
+are stored at [esp] through [esp+16] respectively. Although                    the loop counter is zero, or pseudo-randomly picks the next
+we only use a 32 bit nonce/PRN, there is still value in                        block to jump to based on the bottom 3 bits of PRN.
+having the checksum be 192 bits. An attacker wanting to
+precompute all possible responses to all possible nonces                                                     Table II
+would require 232 * 6 * 4 (96G) bytes of memory for this                                        M ID -L EVEL : B LOCK VARIANT 0
+table. While this could reasonably be stored on a single                        EXAMPLE BLOCK(codeStart, memRange, addressTable)
+server system, or across multiple client systems, it would not                  MIX EIP
+fit on a single typical client system. Additionally, because                    UPDATE PRN VAR0
+Windows loads our module at different addresses across                          READ AND UPDATE DP VAR0(codeStart, memRange)
+                                                                                UPDATE PRN VAR1
+reboots, as described in Section III-C, the attacker would
+                                                                                READ AND UPDATE DP VAR1(codeStart, memRange)
+have to recompute this table every time the system was                          READ UEE STATE VAR0
+rebooted. Given that TOCTOU and proxy attacks are more                          READ RAND RETURN ADDRESS
+effective currently, as described in Sections IV-H and V, we                    CHECKSUM UPDATE
+believe this is a reasonable design optimization for the time                   INTERBLOCK TRANSFER(addressTable)
+being, as updating a larger PRN requires more instructions.
+   The overall structure of a block is shown in Table II, with
+the details of one variant of each of the sub-blocks being
+shown in Table III. Typically the only difference between                      C. Windows-specific design considerations
+*VAR0 and *VAR1 versions of code is a reordering of add
+and xor instructions in order to maintain the strongly ordered                    Because we did not implement our code as a standalone
+checksum property. As described in Pioneer, this construct                     addition to a network driver as the original Pioneer did,
+of adds and xors is used to prevent parallelization of the self-               our kernel module has some dependencies on external code.
+check function, because if the sequence is not computed in                     Specifically we import functions from ndis.sys (the NDIS
+the same order, e.g. (A+B) ⊕ (C+D) instead of ((A+B) ⊕ C)                      abstraction interface driver, hereafter referred to as ndis),
++ D, then the result will be different with high probability. In               ntkrnlpa.exe (the kernel utilizing Physical Address Exten-
+Tables II and III, “codeStart” is the address of the beginning                 sions, nt), and hal.dll (hal). Therefore we must consider
+of the self-check function, “memRange” is the size of the                      these three modules to be part of CMA’s dynamic root of
+self-check function, and “addressTable” is a precomputed                       trust as shown in Figure 2. We achieve this by modifying
+table of the start addresses of each block. In Table III the                   our minichecksum to run over arbitrary memory ranges,
+following long-lived register conventions are in place: eax                    unlike in PioneerNG. This is done with a switch statement
+and edx are scratch registers, ebx holds the checksum loop                     that feeds range information into the start and end registers
+counter, edi holds DP, and esi holds the PRN. In the body                      used by the minichecksum. The ability to run over multiple
+of the code, ecx is used to accumulate the mixing of values                    independent memory ranges is useful for including portions
+before they are mixed with the overall checksum. And before                    of these modules, while avoiding certain areas within them.
+inter-block transfer, ecx is loaded with EIP DST.                              For instance, the System Service Descriptor Table (SSDT)
+   In Tables II and III the MIX EIP sub-block starts by                        is a table of function pointers that are often modified by 3rd
+accumulating the value (EIP SRC + EIP DST) into ecx.                           party software (despite this being discouraged by Microsoft.)
+Then in an UPDATE PRN*1 sub-block, the PRN is up-                              This table is measured by the CMM code, and not called
+dated so that each block has a fresh PRN, and ecx is                           directly or indirectly by CMA code. Therefore we do not
+updated to hold (EIP SRC + EIP DST ⊕ PRN ). In a                               think it should be incorporated into the self-checksum, as
+READ AND UPDATE DP* sub-block DP and *DP are                                   that needlessly complicates checksum appraisal. Instead we
+accumulated so that ecx holds (EIP SRC + EIP DST ⊕                             separately read the portions of nt’s .text section before and
+PRN + DP ⊕ *DP), and then DP is updated to a new pseudo-                       after the SSDT. Similarly there is a complication with hal
+                                                                               in that it has a region within its .text section where data is
+  1 A * at the end of a block name is meant to be interpreted like a regular   changed from zeros for the binary on disk, to stack garbage
+expression, meaning any variation of characters from that point.               left over from code that transitions into the “Virtual 8086”
+                           Table III
+L OW LEVEL : SINGLE BLOCK WITH EXPANDED SUB - BLOCKS ( VARIANT
+                       BLOCKS REMOVED )
+
+
+                        MIX EIP
+add ecx, [esp]          EIP SRC ([esp]) + EIP DST (ecx)
+                        ecx is then used as an accumulator
+add esp, 4              Reset stack after EIP SRC push
+                        UPDATE PRN VAR0
+mov eax, esi            Create a copy of x before squaring
+mul eax                 eax = x*x
+or eax, 5               eax = (x*x OR 5)
+add esi, eax            PRN = x + (x*x OR 5)                                Figure 2.   Checkmate kernel module dependencies
+xor ecx, esi            Mix PRN with the accumulator ecx
+                        READ AND UPDATE DP VAR0
+add ecx, edi            Mix DP with accumulator ecx
+xor ecx, [edi]          Mix *DP with accumulator ecx
+                                                                 CPU mode.2 This region can be skipped because the verifier
+mov eax, esi            Move PRN to eax                          will not be able to reconstruct the expected values. There are
+xor edx, edx            Clear edx                                no such complications with reading the code from ndis.
+div memRange            edx = PRN modulo memRange                   The inclusion of the external modules means that in order
+add edx, codeStart      edx=codeStart+(PRN mod memRange)
+                                                                 for the appraiser to reconstruct the self-checksum, it will
+mov edi, edx            Update DP to new value
+                        READ UEE STATE VAR0                      have to reconstruct the state of memory for these modules
+mov eax, dr7            Copy the DR7 register                    too. This capability is also necessary for verification of the
+add ecx, eax            Mix DR7 with accumulator ecx             CMM code’s measurement of binaries. To achieve this, the
+xor ecx, [esp]          Mix EFLAGS with accumulator ecx          appraiser must have a trusted copy of the file that was loaded
+add esp, 4              Reset stack after EFLAGS push
+                        READ RAND RETURN ADDRESS
+                                                                 in memory on the client system. The file is then memory
+test esi, esi           AND PRN with self and set flags          mapped and processed in the same manner it would have
+mov eax, [ebp+4]        Move PARENT RET to eax                   been by the OS loader, starting with applying relocations
+JP(6)                   Hardcoded bytes for if(PF) jump 6        based on the base address where the module was loaded.
+                        PF is parity flag set by test esi, esi   Verification also requires reconstructing the import address
+                        The jump would land at the next xor
+mov edx, [ebp]          If not jumped over,                      table (IAT), because in these modules the IAT is in the .text
+mov eax, [edx+4]        move the GRANDPARENT RET to eax          section. This is why in Figure 2 we point out nt and hal’s
+xor eax, esi            Xor saved ret with PRN                   dependence on bootvid.dll and kdcom.dll. The appraiser
+add ecx, eax            Mix xored saved ret with accumulator     must also have trusted copies of those files in order to
+                        CHECKSUM UPDATE
+                                                                 accurately fill in the reconstructed IATs for nt and hal.
+mov eax, ebx            Copy loop counter to eax
+and eax, 3              Use bottom 2 bits of loop counter           An important element of implementation on Windows
+                        to specify which checksum memory         rather than Linux is that the appraiser cannot assume it
+                        entry to directly update.                knows exactly where in memory the client is. This is because
+xor [esp+eax*4], ecx    Xor checksum[eax+1], accumulator         on Windows XP SP3 the OS loader does not respect the
+                        (+1 because checksum[0] is below esp)
+bt [esp+0x10], 1        Set carry flag based on LSB              preferred base address listed in the binary header for kernel
+                        of checksum[5]                           modules. This is despite the fact that officially ASLR support
+rcr [esp-0x08], 1       Rotate right with carry checksum[0]      only begins in Windows Vista and later. By default for .sys
+rcr [esp], 1            Rotate right with carry checksum[1]      kernel module files, even if the preferred base address is not
+rcr [esp+0x04], 1       Rotate right with carry checksum[2]
+                                                                 already taken, the OS loader will not load it at that address.
+rcr [esp+0x08], 1       Rotate right with carry checksum[3]
+rcr [esp+0x0C], 1       Rotate right with carry checksum[4]      Implementation in the presence of this behavior on Windows
+rcr [esp+0x10], 1       Rotate right with carry checksum[5]      XP led us to believe that our implementation would work
+                        INTERBLOCK TRANSFER                      equally well in the presence of ASLR on newer Windows
+sub ebx, 1              Decrement loop counter                   systems, and a subsequent Windows 7 port confirmed this.
+test ebx, ebx           Check if loop counter is 0
+jz setRange             If 0, jump to minichecksum switch
+                                                                 The inability of the verifier to know the address where the
+lea edx, addressTable   Otherwise, prepare to jump               CMA module will be located a priori necessitates that a
+                        to next block. Load address of table     client send back its base address with attestations. However
+                        holding start address of each block      this means that the attacker can forge the base address that
+mov eax, esi            Copy PRN to eax                          is returned. We take advantage of this fact for our reference
+and eax, 7              Use bottom 3 bits to decide which
+                        block to call to next
+                                                                 attacker in Section III-E.
+mov ecx, [edx+eax*4]    Move EIP DST to ecx
+                                                                    2 This hal self-modification is absent in Windows 7. But Windows 7 also
+call ecx                Call to next block
+                        Implicitly push EIP SRC                  added 3 new modules which nt depends on. They were easily dealt with
+                                                                 through 3 new cases in the minichecksum switch statement.
+   Our module originally used Windows API calls in order          binary from disk and copies it into dynamically allocated
+to make the other CPUs spinlock while our code ran with           kernel heap space as shown in Figure 3. The attacker code
+exclusive access to a single CPU. What we ultimately              processes the relocations of the clean client copy so that it
+found is that this code was introducing up to 16ms in             looks as it would if the OS had loaded it at the given base
+non-deterministic delays in our observed network RTT. We          address. When the attack is activated, it places an inline
+believe this is because the APIs used Windows Deferred            jump instruction as the very first instruction called in the
+Procedure Calls (DPCs) to schedule the spinlocks on the           self-check function. This jump redirects to the attacker code.
+other CPUs. We believe that these functions are using             The attacker then sets the data pointer to the address in the
+inter-processor interrupts (IPIs) underneath, and we could        clean memory range. He does not have to incur performance
+reintroduce the locking behavior in the future by using           overhead fixing DP in every loop because he will ultimately
+IPIs directly. However because any attacks that leveraged         be lying about the base address when the response is sent.
+the fact that we weren’t locking the other CPUs would                The attacker cannot simply invoke the clean self-check
+be TOCTOU attacks, we think it will be more beneficial            function with a corrupted data pointer in order to avoid
+to utilize the multiple CPUs to implement a randomized            forging the EIP. This is because when the appraiser is
+overlapping scheme as outlined in Section V-C.                    reconstructing the self-checksum, it will reconstruct both
+                                                                  the expected DP and EIP to be within the range where it
+D. Microarchitectural optimizations                               was told the module is based. If the attacker invoked the
+   Past work such as Pioneer has suggested the need to            clean self-check, with correct stack pointers, it would return
+optimize the self-check function with awareness of mi-            to invoke clean CMM code, un-modified to hide attacker
+croarchitectural details in order to fully occupy all sub-        changes. Therefore the attacker must still run separate code
+units of the processor. This attempts to ensure there are         that forges the EIP components of the checksum to be within
+no empty slots where additional attacker code does not            the range where he is lying that the module is loaded.
+incur overhead. However, as past authors have made clear,            Currently our attacker requires 14 instructions to the
+there is still no mechanism to prove the optimality of a          defender’s 5 for computing EIP SRC, EIP DST, and tran-
+self-check implementation. Therefore, while we did make           sitioning between blocks, as shown by comparing Table IV
+attempts to optimize our self-check through guess-and-test        to the last sub-block of Table III. The first 3 instructions of
+reconfiguration of code, we cannot guarantee the optimality       both sub-blocks are the same check for the exit condition.
+of our implementation, or our attack. However, in general         The next 3 instructions are the attacker looking up the
+we do not think it is reasonable to expect security software      original EIP SRC from a table he computes in his prolog.
+vendors to gain deep expertise in every microarchitecture         This EIP SRC is pushed onto the stack as it would be by
+variant of x86 processors. We believe that as timing-based        the clean code’s “call ecx”. The next 8 instructions serve
+attestation becomes more mature it is more beneficial to          a dual purpose. They calculate the EIP DST that would
+work directly with chip manufacturers to provide a single         be put in ecx in the clean code, and they also update the
+reference implementation per microarchitecture. We will be        currentIndex variable which helps the attacker with lookup
+making our self-check code widely available as a starting         of the next block to jump to. While the attack may not seem
+reference implementation from which future improvements           optimal, we experimented with variants to try to decrease
+and reference attacks can be built, hopefully in cooperation      the attacker overhead. For instance we tried forging the
+with chip vendors and other researchers who have deep             EIP DST by moving a precomputed immediate to ecx at
+systems knowledge.                                                the beginning of each block. The performance remained
+                                                                  unchanged. We also tried replacing the attacker’s EIP DST
+E. Self-checksum forgery attack                                   forgery with a precomputed table as is done with EIP SRC
+   It is important to remember that while timing-based at-        forgery, instead of computing it with the multiply and add.
+testation systems are useful to an enterprise, they are not in-   This actually increased attacker time overhead. We will be
+fallible. They can be thought of as providing robust tamper-      making multiple reference attacks available with our public
+evidence, rather than tamper-proofing, for security software.     reference implementation. These will include attacks that are
+Our reference attack takes advantage of the requirement           less efficient than the attack we have used, so that other
+on Windows for the client to send back the base address           researchers can potentially improve their effectiveness in
+where it says the Checkmate driver is loaded. For simplicity      ways we have not considered.
+of testing, we implemented our attack in an experimental
+branch of the same kernel module where the normal CMA             F. TPM tickstamp-based timing measurement
+code resides. This allowed us to toggle the attack on/off in         Schellekens et al. proposed to create a hybrid system
+our experiments.                                                  using the existing Pioneer Protocol, but using a TPM for
+   As setup for the attack, when the legitimate module            trustworthy timing of the self-check function [16]. On
+is loaded, the embedded attacker code reads the client            the face of it, this is somewhat contradictory; the whole
+   Attacker Modified:                                         Clean Copy:
+   Base = 0x90000000                                  Base = 0xA0000000
+   Nonce:
+   0xf005ba11
+                  Network                                                   Network
+                  Listener                                                  Listener
+                                                                        )
+                Jump Hook                                         e   ry
+                                                               rg
+                                                             fo
+                 Normal                                ad             )      Normal
+                                                 he               ry
+                Self-check
+                                            v  er             rg
+                                                                 e          Self-check
+                                          (o                fo
+                                      P                 e
+  Base:                            EI                re
+  0xA0000000 Attacker
+                                                   (f
+                                               P                             Attacker
+  Result:                                 D
+  0x2bad101...
+               Self-check                                                   Self-check
+
+
+              Figure 3.     Visualizing the reference attack
+
+
+                           Table IV                                                              Figure 4.   Network topology for timing experiments
+ATTACKER INTER - BLOCK TRANSFER FORGES EIP SRC AND EIP DST
+
+                                 INTERBLOCK TRANSFER ATTACK
+                                                                                                       IV. E XPERIMENTS & R ESULTS
+ sub ebx, 1                      Decrement loop counter
+ test ebx, ebx                   Check if loop counter is 0                              A. Configuration
+ jz attackSetRange               If 0, jump to minichecksum switch                          The server system that requested self-check measurements
+ lea edx, origEipSrcArray        Get address of array of                                 was running 64 bit Windows 2008 SP2 Server on an IBM
+                                 forged EIP SRC addresses                                x3650 M2 with 8GB RAM, an Intel Xeon X5570 CPU at
+ mov eax, currentIndex           Get index of current block                              2.93GHz, and a Broadcom BCM5709C Gigabit NIC. Our
+ push [edx+eax*4]                Push the EIP SRC that the original                      server software is implemented in C++ and uses WinPcap
+                                 call instruction would have pushed                      in order to determine the round trip times. We set a filter
+ xor edx, edx                    Clear edx for use in upcoming mul                       so that WinPcap calls back to the server whenever it sees
+ mov eax, esi                    Move PRN to eax                                         one of our measurements outbound or inbound. When an
+ and eax, 7                      Keep the bottom 3 bits of PRN in eax                    outbound measurement request is seen, the software updates
+ mov currentIndex, eax           Store this as the next index                            a pending measurement database entry with the timestamp
+                                 where the code will be executing                        in microseconds according to WinPcap. When an inbound
+ mov dl, BLOCK SIZE              Move size of block to dl
+                                                                                         measurement is seen, the software looks up the pending
+ mul dl                          This will perform ax = al * dl
+                                                                                         record, subtracts the sent from received time, and stores the
+ mov ecx, cleanBlockZero         Get address of start of clean blocks
+                                                                                         RTT in the database.
+ add ecx, eax                    Ecx = base + sizeofblock * (PRN & 7)
+                                                                                            The client systems were all 32 bit Windows XP SP3
+                                 This sets ecx to the expected EIP DST
+                                                                                         running on Dell Optiplex 960 systems with 4GB of RAM,
+ lea edx, attackEipDstArray      Now the attacker prepares to jump
+                                                                                         an Intel Core 2 Quad CPU Q9650 at 3.00GHz, and Intel
+                                 to his own next block
+                                                                                         82567LM-3 Gigabit NIC.
+ mov eax, currentIndex           Get the index of the next block
+                                                                                            The network topology for the experiments is shown in
+ jmp [edx+eax*4]                 Jump to the address of the next block
+                                                                                         Figure 4. The switches are a mix of Cisco 3750/3750Gs, and
+                                                                                         the routers are Cisco 6500s. For the multi-hop experiments,
+                                                                                         we physically moved the same two hosts to each of the 1, 2,
+point of Pioneer originally was to propose a mechanism                                   3, 8, and 10 link distances from the server and measured at
+to create a dynamic root of trust on ”legacy systems” that                               each location. For the experiments involving 31 systems, the
+did not have a TPM. However we believe the system is                                     lab where the systems resided was at the 10 link location.
+worth investigating given what experiments tell us about                                    For our self-checksum loop we used 2.5 million iterations,
+the prohibitively expensive amount of time that a software-                              for no reason other than that is how many the original
+only timing-based attestation system would need to run to                                Pioneer used, and also because on the test machines this
+overcome network jitter on WANs. When we asked the                                       yielded a time around 100ms. Generally speaking it is
+authors for their prototype implementation, we had found                                 desirable to keep the self-checksum around 100ms because
+they hadn’t actually implemented or tested it. Therefore we                              that is the commonly accepted threshold beneath which
+created an implementation, and share the surprising results                              human eyes cannot perceive changes, and it is desirable to
+in Section IV-F.                                                                         not lock the user’s system long enough for them to detect
+                         116000                                                                                      3.45e+08
+
+
+
+
+                                                                                      Measurement runtime (cycles)
+                         115000
+  Measurement RTT (us)
+
+
+
+
+                                                                                                                      3.4e+08
+                         114000
+
+                         113000
+                                  Attack            Attack           Attack                                          3.35e+08
+                                                                                                                                Attack         Attack        Attack
+                         112000 Absent              Present          Absent
+                                                                                                                                Absent         Present       Absent
+
+                         111000                                                                                       3.3e+08
+                         110000
+
+                         109000                                                                                      3.25e+08
+                                  0        100          200         300       400                                               0    50   100 150 200 250 300     350   400
+                                                 Measurement number                                                                          Measurement number
+
+Figure 5. Network round trip time for 31 Dell Optiplex 960s over 10                 Figure 6. Rdtsc-computed runtime for 31 Dell Optiplex 960s. 2 second
+links. 2 second measurement frequency.                                              measurement frequency.
+
+
+
+UI jitter. That said, the subsequent measurement which is                           of the outliers are due to variations in runtime, rather than
+performed by the CMM component of Checkmate will add                                any other host or network effects. From a comparison of
+to the time that the system is locked up. For instance hashing                      network RTT to CPU-computed runtime we can see clear
+a small kernel module might take 1ms, but hashing the                               correlation in most of the outliers. We are continuing to
+largest module, nt itself, can take around 50ms.                                    analyze our self-check function to understand what could
+                                                                                    cause outliers to exhibit faster and slower runtimes. However
+B. Timing results for 31 systems over 10 links                                      the faster outliers are only around 600 to 800µs faster that
+   We have been running various versions of the self-check                          their hosts’ averages. So even if they were exhibited by the
+function on many different hosts for around 2 years, and this                       attack data, they would not be low enough to fall within the
+is our 6th iteration. During that time we had anecdotally                           expected runtime bounds. Overall this data clearly indicates
+confirmed that different hosts of the same hardware type                            the ability to discriminate attacker timing overhead over 10
+exhibited the same timing characteristics. However in order                         network links, a result that has not been previously shown.
+to more rigorously confirm homogenous timing behavior on
+homogenous hardware, we were temporarily granted access                             C. Analyzing variation of timing behavior between hosts
+to a lab of Optiplex 960s.                                                              Another aspect we wanted to evaluate within the all-host
+   In Figure 5, we can see that all of the hosts’ measurement                       data set was whether it was realistic to automatically set
+times cluster very tightly. The maximum standard deviation                          alerting limits from the measurements collected from one
+for a host’s clean measurements was 436µs, but the second                           host, and apply those limits to all other hosts of the same
+highest was only 139µs. There is a one measurement partial                          hardware type. For increased practicality of deployment in
+overlap visible at the beginning and end of the attack data.                        commercial software there must be some way to generate
+This is because we did not wait until all hosts had the exact                       the expected baseline timing for hosts. This could take the
+same number of measurements before pausing and toggling                             form of a software vendor keeping a master list of expected
+the attack.                                                                         runtimes on a per cpu/frequency basis. It could be profiled
+   In order to validate the overhead of the attacker, and                           and set on the first run, under the assumption that attackers
+to be able to confirm in our data exactly when the attack                           are not sitting in wait to attack a self-checksum system when
+was installed, we also collected data about the self-reported                       it is installed. Or it could be done by requiring the customer
+runtime of the checksum. Our experimental branch of the                             to install and generate a baseline client timing on a known-
+code includes the use of rdtsc (read timestamp counter)                             clean machine one time per hardware configuration deployed
+instructions so that the client can calculate and report to the                     in their environment. In this latter case, there is the need
+server its own perspective on the self-check code runtime.                          to understand how many false positives would be incurred
+This would never be used in the real system, because                                by collecting baseline timing limits from a single host and
+an attacker could trivially forge the value, however it is                          applying those limits as the alerting threshold on all other
+useful during experimentation to provide insight into timing                        hosts.
+variation due to host effects vs. network effects. The data is                          We generate a baseline a system by taking about 200
+shown in Figure 6.                                                                  measurements, and then generate upper and lower control
+   Being able to contrast these graphs helps clarify that most                      limits (average ± 3 standard deviation) for use in a control
+                                                                                                      Table VI
+chart. Our server then has the ability to send an alert to                            P ER HOST CONTROL LIMITS IN MICROSECONDS
+an analyst when a pre-specified number of consecutive data
+points are out of control. Therefore we want to know what                             lower      upper               lower      upper
+this threshold should be set to.                                                      limit µs   limit µs            limit µs   limit µs
+                                                                             host1    110847     111317     host2    110738     111403
+                                 Table V                                     host3    110635     111472     host4    110850     111315
+ C OMPARISON OF DATA FROM HOST SPECIFIED IN THE ROW AGAINST
+       LIMITS DERIVED FROM HOST SPECIFIED IN THE COLUMN                      host5    110728     111453     host6    110789     111407
+                                                                             host7    110733     111405     host8    110773     111410
+            host 17    host 18    host 19    host 20   host 21               host9    110844     111356     host10   110750     111473
+ host 15    1/190,1    6/190,1    9/190,1    9/190,1   9/190,1               host11   109786     112403     host12   110825     111308
+ host 16    1/190,1    2/190,1    4/190,1    2/190,1   2/190,1               host13   110855     111340     host14   110661     111396
+ host 17    1/190,1    3/190,1    4/190,2    4/190,2   3/190,2               host15   110740     111395     host16   110705     111415
+ host 18    0/190,0    4/190,1    6/190,1    5/190,1   4/190,1               host17   110814     111282     host18   110876     111302
+ host 19    0/190,0    0/190,0    0/190,0    0/190,0   0/190,0               host19   110853     111304     host20   110841     111295
+ host 20    0/189,0    4/189,1    4/189,1    2/189,1   3/189,1               host21   110845     111321     host22   110818     111260
+ host 21    0/189,0    0/189,0    2/189,1    1/189,1   1/189,1               host23   110849     111330     host24   110827     111348
+ host 22    1/190,1    1/190,1    1/190,1    1/190,1   1/190,1               host25   110746     111451     host26   110755     111417
+ host 23    0/190,0    1/190,1    3/190,1    1/190,1   1/190,1               host27   110839     111314     host28   110824     111330
+ host 24    0/189,0    3/189,1    2/189,1    2/189,1   2/189,1               host29   110714     111407     host30   110758     111362
+ host 25    0/190,0    4/190,1    8/190,1    6/190,1   3/190,1               host31   110837     111295
+
+
+   Due to a lack of space, we show only a subset of the
+                                                                               An interesting observation is that there is very little
+comparison of all hosts to each other in Table V. The hosts
+                                                                            difference between the measurements that traversed one
+in a row has each of its data points evaluated to determine
+                                                                            router vs. those that traversed none. However once the traffic
+whether it falls within the control limits generated from
+                                                                            traverses 3 routers, the RTT increases. In the future we
+the data for the host given in the column. Entries are of
+                                                                            will test the hypothesis that the jump is primarily due to
+the form X/Y,Z. X/Y is the ratio of total number of out
+                                                                            traversing the site’s core router.
+of control measurements to total number of measurements.
+                                                                               The procedure to set the bounds for a particular hardware
+Z is the maximum number of consecutive out of control
+                                                                            type is to measure it at 1 link and at the maximum number
+measurements out of X. The maximum Z value for the entire
+                                                                            of links on the LAN. From our previous section we know
+table suggests a threshold that could be set by the server as
+                                                                            that using the limits from any host of the particular hardware
+the number of out of control measurements it should see
+                                                                            type will work for the other hosts. So we can use the upper
+before it alerts, in order for it to have had no false positives
+                                                                            limit from a host at 11 links, and the lower limit from the
+in this training set. So for instance, if we generated a baseline
+                                                                            host at 1 link, to obtain a very tightly bound for expected
+and applied host 20’s limits to host 17, we would have seen
+                                                                            response times for this hardware type at any location on the
+4/190 measurements that fell outside of the limits, with a
+                                                                            LAN.
+maximum of 2 of those 4 data points being consecutive. The
+maximum consecutive out of control data points across all                   E. Performance measurement
+comparisons was 2. This is in stark contrast to the behavior                   Because timing-based attestation mechanisms should have
+in the presence of an attacker, where there will be many out                exclusive control of the system while they are performing
+of control data points. The control limits for all hosts are                their self-check, this lockup of the system could lead to de-
+show in Table VI.                                                           creased performance. We wanted to know what performance
+                                                                            effects would be caused by taking control of a system during
+D. Measurement of two hosts at different network locations
+                                                                            attestation. We tested this with 2 measurement frequencies.
+   We expect the number of hops that the client is away                     The first was a measurement every 2 seconds, which is the
+from the server will affect the measured RTT. Therefore we                  fastest we allow our server to request measurements. The
+tested to see how much this affected the time by measuring                  second was measurement every 2 minutes, which is the
+at vantage points from 1 direct link (connected via Ethernet                maximum frequency we have ever used on volunteer end
+crossover cable) to 10 links (the maximum link count on the                 users, due to previously not having had performance mea-
+testing campus.) Figure 7 shows the results of measuring two                surements. The data indicate there is negligible performance
+hosts when moved to different link counts.3                                 effects for all tests except CPU performance when measuring
+  3 There were nine outliers below the clean measurements that were
+                                                                            every 2 seconds.
+cropped to provide better visibility of the gap in timing between traffic      AOGenMark [6] tests the CPU by performing a series
+over 8 links vs 10 links.                                                   of complex calculations on a polygon mesh; the higher the
+                                            113500
+                                                           "host1_1link"
+                                                           "host2_1link"
+                                            113000        "host1_2links"
+
+
+
+                     Measurement RTT (us)
+                                                          "host2_2links"
+                                            112500        "host1_3links"
+                                                          "host2_3links"
+                                            112000        "host1_8links"
+                                                          "host2_8links"
+                                                         "host1_10links"
+                                            111500                              Attack                  Attack
+                                                         "host2_10links"
+                                                                                Absent                  Present
+                                            111000
+
+                                            110500
+
+                                            110000
+                                                     0                     50               100                   150               200
+                                                                                     Measurement number
+
+       Figure 7.   Network RTT for two Dell Optiplex 960s. 2 second measurement frequency, 2.5 million loops, varying network link counts.
+
+
+
+benchmark, the faster the CPU. Additionally, the user can
+increase the computational load by increasing the number
+of samples, although the term samples is not well defined
+in the documentation. AOGenMark was run with 4 threads
+each simultaneously executing on a different core. Each
+thread had its number of samples set to 16. Ten tests
+were performed, and the mean for these tests is shown
+in Figure 8. This shows that for 2 minute measurement
+the CPU performance overhead is negligible (it was less
+than one standard deviation, .15 benchmark units), and
+with 2 second measurements the overhead is 4.8%. This is
+statistically signficant, but is in the expected range based on
+how much time the self-check is excluding all other code
+access, because the 111ms measurement duration is 5.55%
+of a 2 second measurement period.
+   For network throughput testing, we used iperf [25]. We set
+up an iperf server application on a non-target machine that                                Figure 8. Normalized performance overhead for file system, network
+                                                                                           throughput, and CPU benchmarks. Values >1 indicate decreased perfor-
+communicated with a client iperf program running on the                                    mance, values < 1indicate improved performance.
+test machine. The iperf server communicated with the client
+machine every two seconds to determine the throughput
+capacity, in Megabits/sec, between the host and the client
+over a 180-second interval. Ten 180-second interval tests                                  the mean was calculated over the two thousand samples.
+were measured. The mean and standard deviation of the                                      Because the means for the 2-minute measurements and 2-
+throughput capacities was calculated for each 180-second                                   second measurements fall well within one standard deviation
+run. The mean of the means was calculated over all ten of                                  (7.07 seconds) of the test run without measurement, there
+the 180-second runs. Because the means for the 2-minute                                    was negligible read or write performance impact. The nor-
+measurements and 2-second measurements fall well within                                    malized file IO performance is shown in Figure 8.
+one standard deviation (6.32 Mbps) of the test run with-                                      Overall, measuring with either 2 minute or 2 second
+out measurement, there was negligible network throughput                                   frequency did not significantly affect these performance
+impact. The normalized network performance is shown in                                     measures. Although these measurements were meant to
+Figure 8.                                                                                  determine the impact on measurement on the endpoint, they
+   Iozone [13] tests the time taken to write to a new file                                 also provide data about the effect of the endpoint’s load on
+and read from a file. The test file size and memory record                                 the observed RTT. We confirmed that the timing baseline
+size used by system memory were set to 3,072 bytes. Two                                    for the benchmarked host under load differed less than a
+thousand measurements were taken for each of the tests, and                                standard deviation from the host not being benchmarked.
+                                                                    a single initial “hands-on” provisioning process, then another
+                                                                    tool can create a baseline for the number of TPM ticks to
+                                                                    compute the self-check. This initial baseline can be used
+                                                                    to bootstrap any future updates that occur to the self-check
+                                                                    function. It is only necessary to include a special “update
+                                                                    tickstamp” action in the client. This would invoke the
+                                                                    previous version tickstamp-wrapped self-checksum, send the
+                                                                    results, then invoke the new tickstamp-wrapped checksum,
+                                                                    and send the results. If the server validates that the previous
+                                                                    version tickstamp timing is within the expected range, then
+                                                                    it will accept in the integrity of the new version, and can
+                                                                    use multiple results to set a new TPM ticks baseline.
+                                                                       There is one further complication for practical use. Due to
+                                                                    latency with the communication and processing performed
+                                                                    by the TPM, the absolute time it takes to perform a
+                                                                    tickstamp-based attestation is approximately 1.3 seconds for
+Figure 9.  TPM tickstamp time for 32 Dell Optiplex 960s. 2 second   these TPMs and these hosts. From the previous experiment
+measurement frequency, 2.5 Million self-check loops.
+                                                                    we know the absolute runtime for this self-check function
+                                                                    with this number of iterations on these systems to be
+                                                                    approximately .1 seconds. Therefore we are left to conclude
+F. TPM tickstamp-based timing measurement for 32 hosts
+                                                                    that there is at least 1 second of overhead for performing
+   All of the hosts for these experiments had a TPM vendor          the two tickstamp operations on these TPMs. In which case
+ID that corresponded to STMicroelectronics, and the chip            there is no way that we can decrease the number of iterations
+was labeled on the motherboard as N18FPVLR. There are               of the checksum loop in order to make the time significantly
+32 hosts rather than 31 for the previous experiment, because        less perceptible to the user.
+one host had the wrong software version for the timing tests,          Thus, while the TPM tickstamp method gives us higher
+but the software still was correct for TPM tests.                   confidence in the detectability of an attacker than simply
+   We requested TPM tickstamp measurements from the                 hashing our code and extending it into a Platform Control
+same machines used in the timing measurements. Note that            Register, it is constrained in the situations in which it can
+the 5th line from the top in Figure 9 corresponds to a host         be used. Past work that had attestation times on the order
+for which the TPM tickstamp times are far more variable.            of seconds [21] [7] have suggested use cases where the
+We had used this host extensively in previous experiments,          attestation is only invoked in response to special events such
+and the times that were previously reported had much lower          as an authentication attempt, where a user may be more
+variation. Therefore the only explanation that we can offer at      willing to wait a short duration of the processing.
+this time is that we may have “worn out” this TPM through
+overuse.                                                            G. Variation in TPM behavior per manufacturer
+   From this data we can conclude that while the attacker is           When trying to understand the reason for the variation
+potentially detectable, contrary to expectations, each host’s       in timings between hosts with the same TPMs, we reasoned
+TPM has slightly different timing despite being the same            that one of the main differences between each of the hosts is
+hardware. Thus we cannot set a single baseline for the              that they did not have the same keys. Therefore we wanted
+expected number of TPM ticks for the self-checksum across           to see if the timing behavior was in any way dependent on
+different hosts. We are not aware of this behavior having           the signing key used by the TPM. To test this we scripted
+been previously reported, and this is one of the key results        tools to rekey the TPM, perform 10 tickstamp timing mea-
+derived from actually implementing the proposed TPM                 surements, average the resulting delta ticks, and then repeat.
+tickstamp protocol. However we still believe there is room          Due to the latency incurred from rekeying the TPMs and
+for utilizing the tickstamp timing on real systems. This            performing the tickstamp operations, and the fact that we
+is because in the ideal case a TPM is provisioned when              had only temporary access to the lab machines, we were only
+it first enters an organization. A conservative provisioning        able to do this for 50 keys on 10 hosts. Overall the results
+process will also boot into a dedicated environment such            did not seem to indicate per-key variability, and an example
+as a Linux boot CD in order to communicate with the                 distribution is shown in Figure 10. However, we also tested
+TPM with a significantly reduced possibility of a man-              this theory on some of our Dell Latitude laptops and found
+in-the-middle attack occurring where an attacker reports a          anecdotally that the Broadcom TPM on these machines
+public key for a private key that he, rather than the TPM           exhibited differing tickstamp times depending on the key.
+controls. It is reasonable to expect that if the TPM requires       An example for a Latitude D820 is shown in Figure 11.
+                                                                                                  Table VII
+                                                                           AVERAGE RTT S IN MICROSECONDS , WITH AND WITHOUT PROXY
+                                                                                     ATTACKS , 100 MEASUREMENTS EACH
+
+
+                                                                                                  Average RTT        Average RTT, proxied to
+                                                                                                  No attack          Host 3 (Optiplex 960)
+                                                                                                                     Q9650 at 3GHz
+                                                                          Host 1, Optiplex 960    109897µs           111455µs
+                                                                          Q9650 at 3GHz
+                                                                          Host 2, Latitude D630   128282µs           111320µs
+                                                                          T8300 @ 2.4GHz
+Figure 10. TPM tickstamp frequency distribution for 50 keys. STMicro-
+electronics TPM in Dell Optiplex 960.                                                              Table VIII
+                                                                            AVERAGE RUNTIME IN TPM TICKS , WITH AND WITHOUT PROXY
+                                                                                      ATTACKS , 100 MEASUREMENTS EACH
+
+
+                                                                                                  Average ticks         Average ticks, proxied to
+                                                                                                  No attack             Host 3, Optiplex 960
+                                                                                                                        Q9650 @ 3GHz
+                                                                          Host 1, Optiplex 960    844.25 tpm ticks      844.87 tpm ticks
+                                                                          Q9650 @ 3GHz
+                                                                          Host 2, Latitude D630   16141 tpm ticks       15720 tpm ticks
+                                                                          T8300 @ 2.4GHz
+
+
+
+                                                                         the paper, when the latency is on the order of 1ms as it
+                                                                         is in our results, application of their system as-is will be
+Figure 11. TPM tickstamp frequency distribution for 100 keys. Broadcom   difficult, so it will require modification. We also believe
+TPM in Dell Latitude D820.                                               that proxy attacks are currently detectable on LANs with
+                                                                         host-to-host network visibility. Because the attesting system
+                                                                         should be locked up during attestation, any communication
+We believe more work should be done to understand why                    seen destined to and returning from another host during the
+different TPMs are exhibiting different timing behavior.                 attestation time window is immediately suspicious.
+H. Proxy attacks against timing-based attestation
+                                                                             V. “T HE ONLY WINNING MOVE IS NOT TO PLAY ”
+   Proxy attacks are the second most effective attacks against
+                                                                                        OR “E T TU TOCTOU?”
+timing-based attestation systems, behind TOCTOU attacks.
+This is because it is difficult to achieve message origin                   As we have shown above, Checkmate can provide prac-
+authentication when it is assumed that an attacker has full              tical timing-based attestation of code integrity for COTS
+access to any cryptographic keys in memory. We have                      OSes like Windows. The ability to say “This code ran
+implemented a proxy attack to understand how much latency                unmodified.” is a powerful capability not found in today’s
+is incurred by a host resending its measurement request to               commercial security software that we think needs to be
+another host. We performed these tests for the best-case                 added. Unfortunately this is not enough to make the software
+situation for the attacker, where the clean host and the                 trustworthy.
+proxying host are on the same ethernet segment. The results                 The problem of Time Of Check, Time Of Use
+are shown in Table VII. There is about a 1.5ms overhead                  (TOCTOU) attacks has been briefly mentioned implic-
+visible when the attacker is proxying to a host of the same              itly or explicitly in numerous trusted computing pa-
+speed. However when the attacker proxies to a faster host,               pers [20] [17] [21] [7] [9] [10] [28], but it is not often
+this overhead is easily negated. The results of Table VIII               addressed head on. The only paper we are aware of which
+indicate that the granularity of TPM ticks for these TPMs                did explicitly try to tackle one facet of this problem was
+is too coarse to effectively detect the 1.5ms overhead.                  “TOCTOU, Traps, and Trust” [2], however it was concerned
+And again, when the attacker forwards to a significantly                 only with the gap between load-time and runtime measure-
+faster machine, the timing decreases, allowing an attacker               ment and how load time measurement was insufficient. It
+to transparently forge results.                                          did not deal with the more subtle attacks that can target
+   We believe there is potential for applying VIPER’s [10]               runtime attestation. We believe that the effects of TOCTOU
+system for detecting the latency inherent in proxying com-               attacks are currently under-stated when dealing with remote
+munications to our work. However, as was mentioned in                    attestation systems where the attacker is assumed to be at the
+same privilege as the defender. Attestation always requires      on the path immediately prior to the self-check reading
+some amount of measurement, and all measurement systems          any of its own memory. The problem is one of obvious
+can potentially fall victim to TOCTOU attacks due to control     and deterministic control flow paths to the self-check code.
+flow violation which occurs at a strategic point before or       Even if the code’s capability could be expanded to guarantee
+during the attestation code execution.                           runtime control flow integrity, as we have started to do, it
+   There are 3 requirements for a TOCTOU attack to be            can no more guarantee control flow integrity before it runs
+performed against a trusted computing system:                    than it can guarantee code integrity before it runs.
+   1) The attacker must know when the measurement is                An example of future work to counter this requirement
+      about to start.                                            would be to augment control flow with a system like
+   2) The attacker must have some un-measured location to        TEAS [5]. By injecting agents on the fly, an attacker cannot
+      hide in for the duration of the measurement.               automatically analyze the code fast enough to recognize that
+   3) The attacker must be able to reinstall as soon as          they are providing new control flow to the existing self-
+      possible after the measurement has finished.               check mechanism. These agents could perform the prolog
+   These requirements are a useful conceptual framework for      of a self-check, and incorporate an initial measurement of
+examining trusted computing systems, because if any one          the existing self-check agent before jumping into a random
+of these conditions is broken, the TOCTOU attack will not        block of the existing self-check function and allowing it to
+succeed with 100% probability. We differentiate guaranteed       run to completion. In this way the agent which is pushed
+success TOCTOU attacks vs. probabilistic TOCTOU attacks          to a system just in time would be able to detect the code
+because real world guaranteed attacks more devastatingly         integrity modifications that the existing self-check function
+undercut the trustworthiness of trusted computing. And           cannot detect itself.
+when the attacker can be forced into a probabilistic TOC-        B. Countering requirement 2
+TOU attack, defenders are forcing a race condition back
+on the attacker. Because whatever capability the attacker           Some approaches have implicitly attempted to counter
+temporarily removes degrades his control, and the possibility    requirement 2 by measuring or proposing to measure all of
+of detection increases. For instance an attacker who was         memory [21] [4] [7]. It was also suggested [7] to page out
+capturing keystrokes may miss important characters; an           and overwrite all memory that is not used for the verification
+attacker who was hiding files may have them detected by 3rd      function. On the face of it, this would seem to counter
+party on-access scanning; or an attacker who was denying         requirement 2. However that assumes that every single page
+execution to security programs by terminating them before        of memory that is subsequently checked when it is read back
+they launch could have an execution slip through.                in can be validated. In practice we do not believe it will
+                                                                 be possible to apply whitelisting to dynamically allocated
+A. Countering requirement 1                                      memory pages, which can contain attacker code, and we do
+   Virtualized security systems [8] [26] [19] or those us-       not think it is likely that a blacklist would exist for malware
+ing System Management Mode (SMM) [17] [1] typically              sophisticated enough to be targeting self-check functions.
+counter requirement 1 only by their assumptions. They               For attestation of desktop systems this would not require
+assume the attacker cannot reside at the same privilege          abandoning the kernel, but may require augmenting a ker-
+level as the defender (that is the hypervisor layer). They       nel agent with another smaller root of trust. Systems like
+utilize the opportunity for the VM to be frozen in place and     PioneerNG are implemented in SMM. While conceptually
+measured at intervals unknown to the attacker. On the other      SMRAM is meant to be used as a small, isolated memory
+hand, when measurement takes place on demand in response         region, it is only isolated from the outside. An attacker inside
+to actions performed inside the virtualized environment, it      can access all system memory. That would mean even self-
+may be possible for the attacker to remove modifications         checking code in these locations would still be vulnerable to
+before the event is triggered. Tools like Copilot [15], which    an inline hook placed at their start, followed by the attacker
+perform measurement from outside of the CPU and have             removing himself to a safe location in physical memory. A
+direct memory access can also measure memory in a way            single un-measured function pointer used by 3rd party code
+where the attacker cannot know when the measurement is           would then allow the attacker back into SMM.
+about to take place.                                                Therefore approaches which attempt to measure all of
+   For self-checking systems where the attacker is assumed       memory to prevent TOCTOU attacks would seem to only
+to be at the same privilege as the defender, we do not believe   work when all memory under measurement can be isolated
+it is possible to fully counter requirement 1 with just the      and controlled. Systems like Flicker [11] which use Intel
+techniques proposed to date. This is because it is seemingly     Trusted Execution Technology, or SecVisor [19] which uses
+always possible for an attacker to know when and what type       hardware support for virtualization plus an I/O Memory
+of measurement is about to begin. This can be achieved by        Management Unit, may be required to counter the attacker
+placing an inline hook into the self-check code at a location    having an unmeasured location to hide in.
+C. Countering requirement 3                                      to use TOCTOU attacks with course granularity reinstall
+                                                                 (e.g. a conceptual “sleep(10)”), if the defender can force
+   Because kernel-mode self-checksumming systems have            the attacker to temporarily relinquish control, it is a higher
+difficulty with countering the previous two requirements         measure of success than is achieved today. The defender has
+without significant assumption changes, we have made some        then opened a window of time in which the attacker is more
+improvements for countering requirement 3. We focused on         vulnerable to detection and removal.
+removing as many generic, deterministic, TOCTOU rein-
+stallation avenues as possible. The ability for an attacker                               VI. C ONCLUSION
+to corrupt return addresses and have our code return to
+                                                                    In this paper we have shown the results of independent
+attacker code undetected was one area we mitigated. Because
+                                                                 implementations of both software and hardware timing-
+of our use of imported functions, an attacker could gain
+                                                                 based attestation systems. We have shown that an attestation
+control soon after the self-check is done by placing an inline
+                                                                 system for a commodity OS can compensate for ASLR
+hook or an IAT hook into code we call. Our extension
+                                                                 effects, does not need to know how to talk directly to NIC
+of the minichecksum mechanism to cover arbitrary ranges
+                                                                 hardware, and has attacker overhead which is detectable
+helped mitigate this. And the existing technique of placing
+                                                                 over 11 network links. We have also shown that contrary
+checksum data onto the stack so that interrupts destroy it
+                                                                 to expectations, TPMs of the same model and manufacturer
+is another mechanism that tries to maintain control flow
+                                                                 return a different number of ticks for computing the same
+integrity in addition to the existing code integrity. Although
+                                                                 function. This means that unlike software timing-based
+software-based attestation constructions are built primarily
+                                                                 attestation, no single “expected” baseline can be set for
+for code integrity [14], if they do not make these inclusions
+                                                                 different hosts; each host must be baselined independently.
+of control flow integrity, they remain vulnerable to TOCTOU
+                                                                 We have also clarified that the majority of generic attacks
+attacks.
+                                                                 against timing-based attestation systems to date are in fact
+   However there still remain other mechanisms for the           TOCTOU attacks. We described the conditions necessary for
+attacker to perform a TOCTOU and regain control soon after       an attacker to achieve a TOCTOU attack, as well as areas
+our code releases control of the processor. For instance we      of future work to create generic countermeasures against
+have implemented a TOCTOU attack which uses a Windows            TOCTOU attacks.
+DPC to schedule attacker code to run. The attacker places           We currently consider timing-based remote attestation to
+himself as first to be removed from the DPC queue, which         be in its infancy, and it looks much like the early days
+begins emptying very soon after control is released by our       of cryptography, where heuristics abounded. Even though
+kernel module. When the attacker code runs, it reinstalls        cryptography has been formalized to the point of having
+the hook that allows him to gain control when attestation        provably secure systems, these are not actually the systems
+is about to begin. This is a simple and effective way for        being used on a day to day basis. Instead, algorithms like
+the attacker to never have his modifications detected by         Rijndael were accepted for the AES standard based on
+the attestation mechanism. It is of course a losing game to      its resistance to established attack techniques, as well as
+engage in an arms race and have the attestation mechanism        tradeoffs such as performance. In the same way we believe
+measure the DPC queue and every other way the attacker           that timing-based attestation mechanisms can be made more
+can reinstall himself.                                           robust through increased research and implementation in this
+   Future work can combat this by making it difficult for        area. To this end we will be making our current reference
+the attacker to know the true end time of the self-check         implementation openly available4 , in the hope that others
+function. Such an approach could be achieved by having           will help further improve the state of the art for remote
+multiple CPUs invoking the same self-check function in           timing-based attestation.
+parallel. Existing approaches such as PioneerNG & MT-
+SRoT [28] try to have multiple CPUs finish their checksum                                     R EFERENCES
+as close to the same time as possible. Instead checksum
+                                                                  [1] A. M. Azab, P. Ning, Z. Wang, X. Jiang, X. Zhang, and
+completion could be displaced in time so that when one self-
+                                                                      N. C. Skalsky. Hypersentry: enabling stealthy in-context
+check completes, others are still running on other CPUs. If           measurement of hypervisor integrity. In Proceedings of the
+an attacker has set himself to reinstall as soon as possible          ACM conference on Computer and Communications Security,
+after the self-check is done on one CPU, the other CPUs               CCS, pages 38–49, 2010.
+may end up reading his reinstallation of his modifications.
+It would then also be desirable to randomize the order in         [2] S. Bratus, N. D’Cunha, E. Sparks, and S. W. Smith. TOC-
+                                                                      TOU, traps, and trusted computing. In Proceedings of the
+which CPUs are invoked, so that the attacker cannot know              International Conference on Trusted Computing and Trust in
+which CPU will finish last, and simply schedule himself               Information Technologies, Trust, pages 14–32, 2008.
+to only reinstall after that CPU’s self-check finishes. While
+we believe there will always be the possibility for attacks        4 http://code.google.com/p/timing-attestation
+ [3] C. Castelluccia, A. Francillon, D. Perito, and C. Soriente.     [17] A. Seshadri. A Software Primitive for Externally-verifiable
+     On the difficulty of software-based attestation of embedded          Untampered Execution and its Applications to Securing Com-
+     devices. In Proceedings of the ACM conference on Computer            puting Systems. PhD thesis, Carnegie Mellon University,
+     and Communications Security, CCS, pages 400–409, 2009.               2009.
+
+ [4] Y. Choi, J. Kang, and D. Nyang. Proactive code verification     [18] A. Seshadri, M. Luk, A. Perrig, L. van Doorn, and P. Khosla.
+     protocol in wireless sensor network. In Proceedings of the           SCUBA: Secure code update by attestation in sensor net-
+     International Conference on Computational Science and its            works. In Proceedings of the ACM workshop on Wireless
+     Applications - Volume Part II, ICCSA, pages 1085–1096,               security, WiSe, pages 85–94, 2006.
+     2007.
+                                                                     [19] A. Seshadri, M. Luk, N. Qu, and A. Perrig. Secvisor: a
+ [5] J. A. Garay and L. Huelsbergen. Software integrity protection        tiny hypervisor to provide lifetime kernel code integrity for
+     using timed executable agents. In Proceedings of the ACM             commodity oses. In Proceedings of ACM SIGOPS symposium
+     Symposium on Information, Computer and Communications                on Operating systems principles, SOSP, pages 335–350, 2007.
+     Security, ASIACCS, pages 189–200, 2006.
+
+ [6] Geeks3D.      Aogenmark 1.3.0: Simple multi-core cpu            [20] A. Seshadri, M. Luk, E. Shi, A. Perrig, L. van Doorn, and
+     benchmark.       2011, http://www.geeks3d.com/20110513/              P. Khosla. Pioneer: verifying code integrity and enforcing
+     aogenmark-1-3-0-simple-multi-core-cpu-benchmark.    Ac-              untampered code execution on legacy systems. In Proceed-
+     cessed: 10/21/2011.                                                  ings of the ACM symposium on Operating systems principles,
+                                                                          SOSP, pages 1–16, 2005.
+ [7] M. Jakobsson and K.-A. Johansson. Practical and secure
+     software-based attestation. In Workshop on Lightweight Secu-    [21] A. Seshadri, A. Perrig, L. van Doorn, and P. Khosla. SWATT:
+     rity Privacy: Devices, Protocols and Applications (LightSec),        Software-based attestation for embedded devices. In Proceed-
+     pages 1 –9, March 2011.                                              ings of the IEEE Symposium on Security and Privacy, May
+                                                                          2004.
+ [8] X. Jiang, X. Wang, and D. Xu. Stealthy malware detection
+     through VMM-based ”out-of-the-box” semantic view recon-         [22] A. Shah, A. Perrig, and B. Sinopoli. Mechanisms to provide
+     struction. In Proceedings of the ACM conference on Computer          integrity in SCADA and PCS devices. In Proceedings of
+     and Communications Security, CCS, pages 128–138, 2007.               the International Workshop on Cyber-Physical Systems -
+                                                                          Challenges and Applications (CPS-CA), June 2008.
+ [9] Y. Li, J. M. McCune, and A. Perrig. SBAP: Software-Based
+     Attestation for Peripherals. In Proceedings of the 3rd In-      [23] M. Shaneck, K. Mahadevan, V. Kher, and Y. Kim. Remote
+     ternational Conference on Trust and Trustworthy Computing            software-based attestation for wireless sensors. In ESAS,
+     (Trust), June 2010.                                                  pages 27–41, 2005.
+[10] Y. Li, J. M. McCune, and A. Perrig. VIPER: Verifying the        [24] U. Shankar, M. Chew, and J. D. Tygar. Side effects are not
+     integrity of peripherals’ firmware. In Proceedings of the            sufficient to authenticate software. In Proceedings of the
+     ACM Conference on Computer and Communications Security               conference on USENIX Security Symposium, SSYM, pages
+     (CCS), October 2011.                                                 7–7, 2004.
+[11] J. M. McCune, B. Parno, A. Perrig, Michael K. Reiter, and
+                                                                     [25] L. Ventura. Iperf on windows. 2010, http://linhost.info/2010/
+     Hiroshi Isozaki. Flicker: An execution infrastructure for
+                                                                          02/iperf-on-windows/. Accessed: 10/21/2011.
+     tcb minimization. In Proceedings of the ACM European
+     Conference in Computer Systems (EuroSys), April 2008.
+                                                                     [26] Zhi Wang, Xuxian Jiang, Weidong Cui, and Peng Ning.
+[12] Microsoft.     Ndis drivers (ndis 5.1) (windows driver               Countering kernel rootkits with lightweight hook protection.
+     kit). September 7th 2011, http://msdn.microsoft.com/en-us/           In Proceedings of the 16th ACM conference on Computer
+     Library/ff556938(v=VS.85).aspx. Accessed: 11/01/2011.                and communications security, CCS ’09, pages 545–554, New
+                                                                          York, NY, USA, 2009. ACM.
+[13] W. D. Norcott and D. Capps. Iozone filesystem benchmark.
+     20106, http://www.iozone.org/. Accessed: 10/21/2011.            [27] G. Wurster, P. C. van Oorschot, and A. Somayaji. A generic
+                                                                          attack on checksumming-based software tamper resistance. In
+[14] A. Perrig and L. van Doorn.             Refutation of on             Proceedings of the IEEE Symposium on Security and Privacy,
+     the difficulty of software-based attestation of embed-               pages 127–138, 2005.
+     ded devices. 2010, http://sparrow.ece.cmu.edu/group/pub/
+     perrig-vandoorn-refutation.pdf. Accessed: 11/01/2011.           [28] Q. Yan, J. Han, Y. Li, R. H. Deng, and T. Li. A software-based
+                                                                          root-of-trust primitive on multicore platforms. In Proceedings
+[15] N. L. Petroni, Jr., T. Fraser, J. Molina, and W. A. Arbaugh.         of the ACM Symposium on Information, Computer and Com-
+     Copilot - a coprocessor-based kernel runtime integrity mon-          munications Security, ASIACCS, pages 334–343, 2011.
+     itor. In Proceedings of the 13th conference on USENIX
+     Security Symposium - Volume 13, SSYM, pages 13–13, 2004.
+
+[16] D. Schellekens, B. Wyseur, and B. Preneel. Remote attestation
+     on legacy operating systems with trusted platform modules.
+     Electron. Notes Theor. Comput. Sci., 197:59–72, February
+     2008.
+

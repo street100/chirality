@@ -1,0 +1,982 @@
+                    TRESOR Runs Encryption Securely Outside RAM
+
+      Tilo Müller     Felix C. Freiling                                Andreas Dewald
+      Department of Computer Science                     Laboratory for Dependable Distributed Systems
+           University of Erlangen                                   University of Mannheim
+
+
+
+Abstract                                                           away gradually over time. This allows to restore RAM
+                                                                   contents after a short power-down by rebooting the ma-
+Current disk encryption techniques store necessary keys            chine with a boot device that directly reads out memory.
+in RAM and are therefore susceptible to attacks that tar-          Widespread disk encryption systems like BitLocker [1]
+get volatile memory, such as Firewire and cold boot at-            (Windows), FileVault (MacOS), dm-crypt [30] (Linux),
+tacks. We present TRESOR, a Linux kernel patch that                and TrueCrypt [36] (multi-platform) do not protect
+implements the AES encryption algorithm and its key                against such attacks. The current technological response,
+management solely on the microprocessor. Instead of us-            namely to keep the key in RAM but obfuscate its pres-
+ing RAM, TRESOR ensures that all encryption states as              ence by using dispersal techniques, only partly counters
+well as the secret key and any part of it are only stored          the threat of memory attacks.
+in processor registers throughout the operational time of
+the system, thereby substantially increasing its security.
+Our solution takes advantage of Intel’s new AES-NI in-             1.1   TRESOR
+struction set and exploits the x86 debug registers in a
+non-standard way, namely as cryptographic key storage.             In this paper, we present the design and implementa-
+TRESOR is compatible with all modern Linux distribu-               tion of TRESOR (pronounced [trε:zoa]), a Linux kernel
+tions, and its performance is on a par with that of stan-          patch for the x86 architecture that implements AES in a
+dard AES implementations.                                          way that is resistant to the attacks mentioned above and
+                                                                   hence, allows for disk drive encryption with improved
+                                                                   security.
+1   Introduction                                                      TRESOR runs encryption securely outside RAM. Its
+                                                                   underlying idea is to avoid RAM usage completely by
+Disk encryption is an increasingly used method to protect          both storing the secret key in CPU registers and running
+confidential information in computer systems. It is par-           the AES algorithm entirely on the microprocessor. To-
+ticularly effective for mobile systems, such as laptops,           wards this goal, TRESOR (mis)uses the debug registers
+since these are frequently lost or stolen [29]. With the           as secure cryptographic key storage. While the princi-
+growing availability of disk encryption systems, crimi-            ple of TRESOR is basically applicable to most x86 com-
+nals and law enforcement alike have started to explore             patible CPUs, we focus on an implementation exploiting
+ways to circumvent this protection. Since current disk             Intel’s new AES-NI [31] extensions. The new AES in-
+encryption techniques store keys in main memory, one               structions, currently available on all Core i7 processors
+approach to access the encrypted data is to acquire the            and most Core i5, allow for accelerated AES using short
+key physically.                                                    and efficient code which implements most of the crypto-
+   When physical access to the machine is given, keys              graphic primitive in hardware.
+can be extracted from main memory of running and sus-                 On systems running TRESOR, setting hardware
+pended machines without privileged user access. Such               breakpoints is no longer possible because the breakpoint
+attacks can broadly be classified into DMA attacks and             registers are occupied with key data. However, as there
+cold boot attacks. DMA attacks use direct memory ac-               are only four breakpoint registers, debuggers like GDB
+cess through ports like Firewire [4, 3, 5], PCI [6, 28, 13],       must deal with the possibility that all of them are busy
+or PC Card [8, 17] to access RAM, while cold boot at-              anyway, for example, when more than four are set in par-
+tacks [14] exploit the fact that memory contents fade              allel.
+
+
+                                                               1
+1.2    Related Work                                                 does not mean that AES-NI based implementations of
+                                                                    AES withstand memory attacks out-of-the-box. A typ-
+TRESOR is the successor of AESSE [24], which was                    ical AES-NI based implementation uses RAM to store
+our prototype implementation but not well applicable in             the secret key and, for reasons of performance, the key
+practice because it incurred two major problems. First,             schedule. The AES key schedule is required by the indi-
+the Streaming SIMD Extension (SSE) [34] were used                   vidual AES rounds and is generally computed only once
+as key storage, breaking binary compatibility with many             and then stored inside RAM to speed up the encryption
+multimedia, math, and 3d applications. Second, AESSE                process. In contrast, TRESOR implements AES using
+was a pure software implementation and, due to the                  AES-NI without leaking any key-related data to RAM.
+shortage of space inside CPU registers, the algorithm                  The contributions of this paper are:
+performed about six times more slowly than comparable
+standard implementations of AES.                                        • We implement AES without storing any sensitive
+   During the work on TRESOR, Simmons indepen-                            information in RAM.
+dently developed a system called Loop-Amnesia [27]
+                                                                        • To this end, we present a kernel patch (TRESOR)
+which pursues the same idea of holding the crypto-
+                                                                          that is binary compatible with all Linux distribu-
+graphic key solely in CPU registers. In difference to
+                                                                          tions.
+TRESOR, Loop-Amnesia stores the key inside machine
+specific registers (MSRs) rather than in debug registers.               • We show that by using Intel’s new AES-NI instruc-
+Currently, it does not support the AES-NI instruction set                 tions, the performance of TRESOR is as fast (even
+and only a 128-bit version of AES. However, it allows to                  slightly faster) than standard AES implementations
+store multiple disk encryption keys securely inside RAM                   that use RAM.
+by scrambling them with a master key.
+   With BitArmor [23] there exists a commercial solution                • By running TRESOR in a virtual machine and con-
+that claims to be resistant against cold boot attacks in par-             stantly monitoring its main memory, we demon-
+ticular. But as BitArmor does not generally avoid storing                 strate that TRESOR can withstand considerable ef-
+the secret key in RAM, it cannot protect from other at-                   forts to compromise the encryption key. The only
+tacks against main memory. Consequently, its cold boot                    method to access the key with reasonable effort is
+resistance is not perfect, too (though quite good to resist               compromising the system space, using a loadable
+the most common attacks of this kind).                                    kernel module, for example. Many other attacks,
+   Additionally, Pabel proposed a solution called Frozen                  such as hardware attacks targeting processor regis-
+Cache [21, 22] that exploits CPU caches rather than reg-                  ters, are defeated by TRESOR.
+isters as secure key storage outside RAM. To our knowl-               Overall, TRESOR is a disk encryption system that is
+edge, this project is currently work in progress at an early        both secure against main memory attacks and well appli-
+development stage. Although it is a nice idea, a secure             cable in practice.
+and efficient implementation is very difficult, if possible
+at all, because x86 caches can hardly be controlled by the
+system programmer.                                                  1.4     Outline
+   Last, hardware solutions like Full Disk Encryption               The rest of this paper is structured as follows: In Sec-
+Hard Drives (HDD-FDE) [16, 35] use specialized crypto               tion 2 we explain our design choices and give imple-
+chips for encryption instead of the system CPU and                  mentation details. We have evaluated TRESOR regard-
+RAM. Indeed, this is an effective method to defeat mem-             ing three aspects: compatibility (Section 3), performance
+ory attacks, but it does not compete with TRESOR as a               (Section 4) and, most importantly, its security (Sec-
+software solution. In our opinion, software solutions are           tion 5). We conclude in Section 6.
+not obsolete as they have several advantages: they are
+cheaper, highly configurable, vendor independent, and,
+last but not least, quickly employable on many existing             2     Design and Implementation
+machines.
+                                                                    We now give an overview over design choices regarding
+                                                                    the interface and the implementation of TRESOR.
+1.3    Contributions
+                                                                    2.1     Security Policy
+The central innovations of TRESOR are storing the se-
+cret key in CPU registers and utilizing AES-NI for en-              The goal of TRESOR is to run AES entirely on the mi-
+cryption. AES-NI offers encryption (and decryption)                 croprocessor without using main memory. This implies
+primitives directly on the processor. This, however,                that neither the secret key, nor the key schedule, nor any
+
+
+                                                                2
+intermediate state should ever get into RAM. With this            possible, only seldom used registers are qualified to act
+restrictive policy, any attacks against main memory be-           as cryptographic key storage. Frequently used registers,
+come useless. But such an implementation cannot be                like the general purpose registers (GPRs), are not an op-
+achieved simply in user space for two reasons:                    tion since all computer programs need to read from and
+                                                                  write to those registers. The loss of registers occupied by
+  • First of all, user space is affected by scheduling,           TRESOR should not break binary compatibility.
+    meaning that CPU registers are frequently swapped                Another requirement is that the key registers should
+    out to RAM due to context switching. That is the              not be readable from user space as this would allow any
+    key and/or intermediate states of AES would reg-              unprivileged process to read or write the secret key. A
+    ularly enter RAM – even though AES was imple-                 key stored in GPRs, for example, could not be hidden
+    mented to run solely on the microprocessor.                   from userland as the GPRs are an unprivileged resource,
+                                                                  available to all processes.
+  • Second, the key storage registers should not be ac-
+                                                                     Last but not least, the register set must be large enough
+    cessible from unprivileged tasks. Otherwise a local
+                                                                  to hold AES keys, i.e., 128 bits for AES-128, 192 bits
+    attacker could easily read out and overwrite the key.
+                                                                  for AES-192, and 256 bits for AES-256, respectively. A
+   Both problems can only be solved by implementing               single register is too small to hold AES keys – on both
+TRESOR in kernel space. To suppress context switching,            32- and 64-bit systems and thus, we have to use a set of
+we run AES atomically. The atomic section is entered              registers.
+just before an input block is encrypted and left again               Summarizing, a register set must satisfy four require-
+right afterwards. Therefore, we can use arbitrary CPU             ments to act as cryptographic key storage. The key reg-
+registers to encrypt a block; we just have to reset them          isters must be:
+before leaving the atomic section. This guarantees that
+no sensitive data leaks into RAM by context switches.               1. seldom used by everyday applications,
+Between the encryption of two blocks, scheduling and                2. well compensable in software,
+context switches can take place as usual, so that the in-           3. a privileged resource, and
+teractivity of multitasking environments is not affected.           4. large enough to store at least 128, better 256 bits.
+   To restrain userland from reading out the secret key, it
+is stored inside a CPU register set accessible only with             After considering all x86 registers we chose the de-
+ring 0 privileges. Any attempt to read or write the debug         bug registers, because they meet these requirements as
+registers from other privilege levels generates a general-        we explain now.
+protection exception [18]. This defeats attackers who                The debug register set comprises four breakpoint reg-
+gained local user privileges and try to read out the key          isters dr0 to dr3, one status register dr6 and one con-
+on software layer.                                                trol register dr7. Depending on the operating mode,
+   Due to the necessity to implement TRESOR in sys-               dr4 and dr5 are reserved or just synonyms for dr6 and
+tem space, we choose Linux for our solution because of            dr7. Thus, the only registers which can be freely set to
+its open source kernel. But in general our approach is            any value, are the four breakpoint registers dr0 to dr3.
+portable to any x86 operating system.                             On 32-bit systems these have 4 × 32 = 128 bits in to-
+                                                                  tal, just enough to store the secret key of AES-128. But
+2.2    Key management                                             on 64-bit systems these have 4 × 64 = 256 bits in total,
+                                                                  enough to store any of the defined AES key lengths 128,
+AES uses a symmetric secret key for encryption and de-            192, and 256 bits. 1
+cryption. We now show how this key is managed by                     The actual intention of breakpoint registers is to hold
+TRESOR.                                                           hardware breakpoints and watchpoints – features which
+                                                                  are only used for debugging. And even for debugging
+Key storage                                                       their functionality can be compensated quite well in soft-
+                                                                  ware, because software breakpoints can be used instead
+The first question regarding key management is: In                of hardware breakpoints. TRESOR reserves all four
+which registers is the key stored within the proces-              x86 breakpoint registers exclusively as key storage, i.e.,
+sor? We now discuss several requirements these registers          TRESOR reduces the number of available breakpoint
+should meet.                                                      registers for other applications from at most 4 to always
+   Since the key registers are exclusively reserved over              1 Although the principle of TRESOR is applicable to 32-bit systems,
+the entire uptime of the system, they will not be avail-          we recommend the usage of 64-bit CPUs to support full AES-256. In-
+able for their designated use. Hence, to preserve bi-             tel’s Core-i processors are such 64-bit CPUs; these processors are also
+nary compatibility with as many existing applications as          recommended because of their AES-NI support.
+
+
+                                                              3
+0. Since the breakpoint registers may be in use anyhow,                    multi-core processors, we copy the key bits into the de-
+by debuggers for example, unavailability of them can                       bug registers of all CPUs. Otherwise we constantly had
+happen regularly as well, and thus, applications should                    to ensure that encryption runs on the single CPU which
+be able to tolerate lack of them. This ensures binary com-                 holds the key. In terms of performance such migration
+patibility with almost all user space programs.                            steps are very costly and it is more efficient to duplicate
+   Debug registers are a privileged resource of ring 0,                    the AES key onto all CPUs once. Furthermore, this al-
+meaning that none of the user space applications running                   lows us to run several TRESOR tasks in parallel.
+in ring 3 can access debug registers directly. Any such
+access is done via system calls, namely via ptrace.                        2.3    AES implementation
+As we show later, we patched the ptrace system call
+to return -EBUSY whenever a breakpoint register is re-                     The challenge we faced was implementing the AES algo-
+quested, to let the user space know all of them are busy.                  rithm without using main memory. This implies we were
+                                                                           not allowed to store runtime variables on the stack, heap
+                                                                           or anywhere else in the data segment. Naturally, our im-
+Key derivation                                                             plementation was written in assembly language, because
+                                                                           neither the usage of debug registers as key storage nor
+The key we store in debug registers is derived from a user
+                                                                           the avoidance of the data segment is supported by any
+password by computing a SHA-256 based message di-
+                                                                           high-level language compiler.
+gest. To resist brute force attacks, we strengthen the key
+by applying 2000 iterations of the SHA-256 algorithm.
+The password consists of 8 to 53 printable characters2                     Encryption algorithm
+and is read from the user early during boot by an ASCII                    Storing only the secret key in CPU registers would al-
+prompt, directly in kernel space. Only in kernel space                     ready defeat common attacks on main memory, but fol-
+we have full control over side effects like scheduling and                 lowing our security policy mentioned above, absolutely
+context switching.                                                         no intermediate state of AES and its key schedule should
+   But how do we actually compute the key and get it into                  get into RAM. This aims to thwart future attacks and
+debug registers without using RAM? The answer is, that                     cryptanalysis. In other words, after a plaintext block is
+we do use RAM for this transaction – but only for a very                   read from RAM, we write nothing but the scrambled out-
+short time frame during system startup. Although there                     put block back. No valuable information about the AES
+is a predefined implementation of SHA-256 in the ker-                      key or state is visible in RAM at any time.
+nel, we implemented our own variant to ensure that all                        From earlier experiments with AESSE [24], we were
+memory lines holding sensitive information, like parts of                  concerned about the performance penalty of encryption
+the key or password, are erased after usage. That is, dur-                 methods implemented without RAM. We therefore in-
+ing boot, password and key do enter RAM very briefly.                      vestigated the utilization of the AES-NI instruction set
+But immediately afterwards, the key is copied into debug                   of new Intel processors [31]. AES-NI allows for hard-
+registers and all memory traces of it are overwritten. All                 ware accelerated implementations of AES by providing
+this happens before any userland process comes to life.                    the instructions aesenc, aesenclast, aesdec, and
+   Once the key has been entered and the machine is up                     aesdeclast. Each of them performs an entire AES
+and running, it cannot be changed from user space dur-                     round with a single instruction, exclusively on the pro-
+ing runtime as it would be impossible to do so without                     cessor without involving RAM. Hence, they are compat-
+polluting RAM. The password must only be re-read upon                      ible with our design.
+ACPI wakeup, because during suspend mode, the CPU is                          Overall, utilizing AES-NI has several advantages:
+switched off and its context is copied into main memory.
+Naturally, we bar the debug registers from being copied                      • The code is clear and short.
+into RAM, and hence, the key is lost during suspension                       • It runs without RAM usage.
+and the password must be re-entered. Again, this hap-                        • It is highly efficient.
+pens early in the wakeup process, directly in kernel space
+before any user mode process is unfrozen.                                     The four AES instructions mentioned above work on
+   On 64-bit systems, like Intel’s Core-i series, we copy                  two operands, the AES state and an AES round key; the
+always 256 key bits into the debug registers and each                      round key is used to scramble the state. Instead of using
+of the AES variants (AES-128, AES-192, and AES-256)                        memory locations for these operands, the AES instruc-
+takes as many bits from the key storage as it needs. On                    tions work on SSE registers. On 64-bit systems there
+                                                                           are sixteen 128-bit SSE registers xmm0 to xmm15. AES
+   2 More characters do not add to security as it becomes easier to        states and AES round keys exactly fit into one SSE reg-
+attack the key itself rather than the password because 9553  2256 .       ister as they encompass 128 bits, too.
+
+
+                                                                       4
+       pxor                 %xmm0, %xmm15                          this period.
+       aesenc               %xmm1, %xmm15                             Fortunately, the AES-NI extensions comprise an in-
+       aesenc               %xmm2, %xmm15                          struction for hardware accelerated round key generation,
+       aesenc               %xmm3, %xmm15                          namely aeskeygenassist. Apparently, recomput-
+       aesenc               %xmm4, %xmm15                          ing the entire key schedule again and again is a signifi-
+       aesenc               %xmm5, %xmm15                          cant performance drawback compared to standard imple-
+       aesenc               %xmm6, %xmm15                          mentations of AES. By using this specialized instruction,
+       aesenc               %xmm7, %xmm15                          key generation is relatively efficient, as we show later in
+       aesenc               %xmm8, %xmm15                          this paper.
+       aesenc               %xmm9, %xmm15
+       aesenclast           %xmm10,%xmm15                          .macro key_schedule last next rcon
+                                                                     pxor            %xmm14,%xmm14
+     Figure 1: AES-128 encryption using AES-NI                       movdqu          \last,\next
+                                                                     shufps          $0x1f,\next,%xmm14
+                                                                     pxor            %xmm14,\next
+   Figure 1 shows assembly code of the AES-128 encryp-               shufps          $0x8c,\next,%xmm14
+tion algorithm. Each line performs one of the ten encryp-            pxor            %xmm14,\next
+tion rounds. The second parameter (xmm15) represents                 aeskeygenassist $\rcon,\last,%xmm14
+the AES state and the first ten (xmm1 to xmm10) the AES              shufps          $0xff,%xmm14,%xmm14
+round keys. Writing a plaintext block into xmm15, the                pxor            %xmm14,\next
+secret key into xmm0, and the round keys into their re-            .endm
+spective registers xmm1 to xmm10, these ten lines of as-
+sembly code suffice to generate an AES encrypted output                    Figure 2: AES-128 round key generation
+block in xmm15.
+   The decryption algorithm of AES-128 basically looks                Figure 2 lists assembly code to generate the next
+the same, just utilizing aesdec instead of aesenc and              round key of AES-128. As each round key computa-
+applying the round keys in reverse order. The imple-               tion is based on slightly different parameters, we de-
+mentations of AES-192 and AES-256 basically look the               fine a macro called key schedule awaiting these pa-
+same, too, just performing twelve or 14 rounds instead of          rameters: last is an SSE register containing the pre-
+ten.                                                               vious round key, next is one that is free to store
+                                                                   the next round key and rcon is an immediate byte,
+Round key generation                                               the round constant. Inside this macro xmm14 is uti-
+                                                                   lized as temporary helping register. To generate the
+The difficulty to implement AES completely within the              ten round keys of AES-128, key schedule has to
+microprocessor stems from the structure of the AES al-             be called ten times: key schedule %xmm0 %xmm1
+gorithm. As shown in Figure 1, encryption works with               0x1, key schedule %xmm1 %xmm2 0x2, and so
+round keys which we assumed to be stored in xmm1 to                on. Initially the secret key has to be copied from debug
+xmm10. In conventional AES implementations, these                  registers into xmm0.3
+round keys are calculated once and then stored inside                 Using AES-NI it is more complex to generate round
+RAM over the entire lifetime of the system. Only when              keys than to actually scramble or unscramble blocks, be-
+needed, they are copied from RAM into SSE registers to             cause with aeskeygenassist Intel provides an in-
+be used in combination with AES-NI.                                struction to assist the programmer in key generation, but
+   In TRESOR we cannot calculate the AES key sched-                none to perform it autonomously. We conjecture that
+ule beforehand and store it inside RAM as this would               this is because key generation of the three AES variants
+obviously violate our security policy. On the other hand,          AES-128, AES-192, and AES-256 differs slightly (for
+we cannot store the entire key schedule in CPU registers           details see the original standard on AES [12]).
+either, because debug registers are too small to hold it and
+we do not want to occupy further registers for TRESOR.
+Consequently, we have to use an on-the-fly key schedule            2.4     Kernel patch
+that recalculates the round keys each time when enter-
+                                                                   Many operating system issues have to be solved when
+ing the atomic section. This means the round keys must
+                                                                   implementing encryption solely on processor registers.
+be recalculated for each input block. Inside the atomic
+section we can safely store the round keys inside SSE                 3 A full source code listing including all steps can be found in Ap-
+
+registers as they are known not to be swapped out during           pendix A.1.
+
+
+                                                               5
+As mentioned above, we have to patch the OS kernel for          ptrace; running a TRESOR patched kernel, we filter
+two reasons: First, we have to run parts of AES atomi-          this access.
+cally in order to ensure that no intermediate state leaks           Figures 3 and 4 list patches we applied to
+into memory during context switches. Second, only in            functions of the ptrace implementation in
+kernel space we can protect the debug registers from be-        /arch/x86/kernel/ptrace.c: ptrace set
+ing overwritten or read out by unprivileged user space          debugreg and ptrace get debugreg. The first
+threads. We chose the most recent Linux kernel at that          patch returns -EBUSY whenever the user space attempts
+time (version 2.6.36) to implement these changes.               to write into breakpoint registers and -EPERM whenever
+                                                                it tries to write into debug control registers. The second
+                                                                patch returns just 0 for any read access to debug
+Key protection
+                                                                registers.
+For the security of TRESOR it is essential to protect the
+key storage against malicious user access. Even if no lo-       long ptrace_get_debugreg(tsk_struct *t, int n)
+cal attacker would read the debug registers on purpose,         {
+the risk remains that a debugger is started accidentally            thread_struct *thread = &(t->thread);
+                                                                    unsigned long val = 0;
+and pollutes the key storage. With a disk encryption sys-       +   #ifndef CONFIG_CRYPTO_TRESOR
+tem being active in parallel, such a situation would im-            if (n < HBP_NUM) {
+mediately lead to data corruption. Hence, the kernel must               struct perf_event *bp;
+be patched in a way that it denies any attempt to access                bp = thread->ptrace_bps[n];
+                                                                        if (!bp) return 0;
+debug registers from user space.                                        val = bp->hw.info.address;
+                                                                    }
+                                                                    else if (n == 6)
+int ptrace_set_debugreg                                                 val = thread->debugreg6;
+              (tsk_struct *t,int n,long v)                          else if (n == 7)
+{                                                                      val = thread->ptrace_dr7;
+    thread_struct *thread = &(t->thread);                       +   #endif
+    int rc = 0;                                                     return val;
+    if (n == 4 || n == 5)                                       }
+         return -EIO;
++   #ifdef CONFIG_CRYPTO_TRESOR
++   else if (n == 6 || n == 7)                                        Figure 4: Patched getter for debug registers
++        return -EPERM;
++   else
++        return -EBUSY;
+                                                                   Additionally, we patched elementary functions in
++   #endif                                                      /arch/x86/include/asm/processor.h to pre-
+    if (n == 6) {                                               vent kernel internals other than ours from accessing
+         thread->debugreg6 = v;                                 the debug registers: native set debugreg and
+         goto ret_path;
+    }                                                           native get debugreg. While the ptrace patches
+    if (n < HBP_NUM) {                                          prevent user space threads from accessing debug regis-
+         rc=ptrace_set_breakpoint_addr(t,n,v);                  ters, these patches prevent the kernel itself from access-
+         if (rc) return rc;                                     ing them, e.g., during context switching and ACPI sus-
+    }
+    if (n == 7) {                                               pend.
+          rc=ptrace_write_dr7(t, v);
+          if (!rc) thread->ptrace_dr7 = v;
+    }                                                           Atomicity
+    ret_path: return rc;
+}                                                               The operating system regularly performs context
+                                                                switches where processor contents are written out to
+      Figure 3: Patched setter for debug registers              main memory. When TRESOR is active, the CPU con-
+                                                                text encompasses sensitive information because our im-
+   The debug registers can only be accessed from priv-          plementation uses SSE and general purpose registers to
+ilege level 0, i.e., from kernel space but not from user        store round keys and intermediate states. These registers
+space. Only the ptrace system call allows user space            are not holding sensitive data persistently, like the debug
+applications like GDB to read from and write to them in         registers do, but they hold them temporarily for the pe-
+order to debug a traced child. This makes it effectively        riod of encrypting one block. Thus, although our AES
+possible to control access to debug registers centrally,        implementation runs solely on registers and although we
+i.e., on system call level. Running an unpatched Linux          have patched the kernel to protect debug registers, sen-
+kernel, user space threads can access debug registers via       sitive data may still be written to RAM whenever the
+
+
+                                                            6
+scheduler decides to preempt AES in the middle of an                 • We do not have to implement cipher modes of op-
+encryption phase.                                                      eration, like ECB and CBC, ourselves since the
+   We solved this challenge by making the encryption of                Crypto-API handles them automatically. We have
+individual blocks atomic. Resetting the contents of SSE                to provide the code to encrypt a single input block
+and general purpose registers before leaving the atomic                only and encrypting larger messages is done by the
+section is an effective method to keep their contents away             API.
+from context switching. Our atomicity does not only
+concern scheduling, but interrupt handling, too, because             • Existing software, most notably the disk encryption
+interrupt handlers, spontaneously called by the hardware,              solution dm-crypt, is based on the Crypto-API and
+can write the CPU context into RAM as well.                            open to new cipher modules. That is, we do not have
+   Hence, to set up an atomic section we have to disable               to patch dm-crypt to support TRESOR, but it is sup-
+interrupts. On multi-core systems it is sufficient to dis-             ported out-of-the-box. (Only third party encryption
+able interrupts locally, i.e., on the CPU the encryption               systems which do not rely on the Crypto-API, like
+task actually takes place on. Other CPUs can proceed                   TrueCrypt, cannot benefit from TRESOR without
+with their tasks as a context switch on one CPU does not               further ado.)
+affect registers of another.                                        All in all, integrating TRESOR into the Crypto-API
+                                                                 simplifies design. However, there is also a little draw-
+      preempt_disable();                                         back of the Crypto-API: It comes with its own key man-
+      local_irq_save(*irq_flags);                                agement which is too insecure for our security policy
+      // ... (encrypt block)                                     because it stores keys and key schedules inside RAM.
+      local_irq_restore(*irq_flags);                             To overcome this difficulty without changing the Crypto-
+      preempt_enable();                                          API, we pass on a dummy key and look after the real key
+                                                                 ourselves. Setting up an encryption system, the end user
+   Figure 5: AES block encryption runs atomically                can pass on an arbitrary bit sequence as dummy key, but
+                                                                 for apparent reasons it should not be equal to the real key.
+   Figure 5 illustrates how to set up an atomic sec-
+tion in the Linux kernel that meets our needs. First             3     Compatibility
+preempt disable is called to pause kernel pre-
+emption, meaning that running kernel code cannot                 We evaluated TRESOR regarding its compatibility with
+be interrupted by scheduling anymore.          Second,           existing software (Section 3.1) and hardware (Sec-
+local irq save is called to save the local IRQ                   tion 3.2).
+state and to disable interrupts locally. Next we are
+safe to encrypt an AES block as we are inside the
+atomic section. SSE and general purpose registers                3.1     Software compatibility
+are only allowed to contain sensitive data within this           Running on a 64-bit CPU, TRESOR is compatible with
+section and must be reset before it is left. Once                all three variants of AES, i.e., with AES-128, AES-192,
+they are reset, local interrupts can be re-enabled (by           and AES-256. To verify that no mistake slipped into
+local irq restore) and kernel preemption can be                  the implementation we show its compatibility to standard
+continued (by preempt enable).                                   AES: First of all we used official test vectors as defined in
+                                                                 FIPS-197 [12]. TRESOR is integrated into the Crypto-
+Crypto API                                                       API in such a way that a test manager proves its cor-
+                                                                 rectness based on these vectors each time the TRESOR
+We integrated TRESOR into the Linux kernel Crypto-
+                                                                 module is loaded. Second, we scrambled a partition
+API, an interface for cryptographic ciphers, hash func-
+                                                                 with TRESOR, unscrambled it with standard AES and
+tions and compression algorithms. Besides a coherent
+                                                                 vice versa. Along with structured data like text files and
+design for cryptographic primitives, the Crypto-API pro-
+                                                                 the filesystem itself, we created large random files and
+vides us with several advantages:
+                                                                 compared both plaintext versions, i.e., before scrambling
+  • It allows ciphers to be dynamically (un)loaded as            with AES and after unscrambling with TRESOR. We
+    kernel modules. We left support for the standard             compared these files and found them to be equal. This in-
+    AES module untouched and inserted TRESOR as a                dicated the correctness of our implementation – not only
+    completely new cipher module. This enables end               in terms of single, predefined blocks (as test vectors do)
+    users to choose between TRESOR and standard                  but also regarding a great amount of random data.
+    AES, to run them in parallel, to compare their per-             Thanks to the Crypto-API, TRESOR is compatible
+    formance, etc.                                               with all kernel and user space applications relying on
+
+
+                                                             7
+> cryptsetup create tr /dev/sdb1 -c tresor                        3.2    Hardware compatibility
+  Enter passphrase: ******
+                                                                  TRESOR is only compatible with real hardware. Run-
+> mkfs.ext2 /dev/mapper/tr
+                                                                  ning TRESOR as guest inside a virtual machine is gen-
+> mount /dev/mapper/tr /media/tresor/
+                                                                  erally insecure as the guest’s registers are stored in the
+ Figure 6: Create TRESOR partition using cryptsetup               host’s main memory.
+                                                                     On hardware level, TRESOR’s compatibility is fur-
+                                                                  ther restricted to the x86 architecture. It is possible to
+this API. Among others these are the kernel-based disk            run AES entirely on the microprocessor, even without
+encryption solution dm-crypt and all its user space fron-         an AES-NI instruction set (given that your CPU sup-
+tends, e.g., cryptsetup and cryptmount. Figure 6                  ports at least SSE2, which is the case for Pentium 4 and
+lists shell instructions to set up a TRESOR encrypted par-        later CPUs). But in order to run full AES efficiently,
+tition on the device /dev/sdb1. The password can be               processor compatibility is restricted to Intel’s Core-i se-
+any arbitrary string as it is only used to create the dummy       ries at present. More clearly, we recommend the usage
+key; it has no effect on the actual encryption process.           of 64-bit CPUs supporting the AES-NI instruction set.
+Consequently, a partition can be encrypted with the pass-         More and more processors will fall into this category in
+word “foobar” and decrypted with the password “magic”             the future. Intel supports AES-NI since its mircoarchi-
+(as long as the TRESOR key stays the same).                       tecture code-named Westmere. AMD announced to sup-
+    TRESOR is expected to be compatible with all Linux            port AES-NI starting with its Bulldozer core; processors
+distributions, meaning that all prepackaged user mode             based on this core are going to be released in 2011 [20].
+binaries are expected to run on top of the TRESOR ker-            All in all, many, if not most, upcoming x86 CPUs will
+nel. For “normal” user mode applications like a shell,            support AES-NI.
+the desktop environment, your web browser, etc., this is
+pretty much self-evident – for a debugger it is not. But
+even for debuggers like GDB, binary compatibility is not          4     Performance
+broken because access to debug registers is handled via
+                                                                  We present performance measurements running a 64-bit
+ptrace and we intercept this system call to inform the
+                                                                  Linux on an Intel Core i7-620M. The two performance
+user space that all breakpoint registers are busy – a sit-
+                                                                  aspects we evaluated are encryption speed and system
+uation which could occur without TRESOR as well. To
+                                                                  reactivity. The latter may be affected because we halt the
+be more precise, we have to distinguish breakpoints and
+                                                                  scheduler and run AES atomically.
+watchpoints:
+ 1. Breakpoints: Calling break, GDB does not use
+    hardware breakpoints by default. Instead it uses
+                                                                  4.1    Encryption benchmarks
+    software breakpoints because their performance                We expected a performance penalty of TRESOR because
+    penalty is negligible and they can be defined in              of its recomputation of the key schedule for each input
+    any quantity. Hardware breakpoints must explic-               block – a substantial computing overhead compared to
+    itly be invoked by calling hbreak which fails on              standard implementations which calculate the round keys
+    TRESOR with “Couldn’t write debug register: De-               only once. As shown in Section 2.3, round key gener-
+    vice or resource busy.”                                       ation is a heavy operation compared to the rest of the
+                                                                  AES algorithm; and we are running through the entire
+ 2. Watchpoints: Unlike breakpoints, watchpoints can-
+                                                                  key schedule for each 128-bit chunk, even when encrypt-
+    not be implemented well in software and run about
+                                                                  ing megabytes of data.
+    a hundred times slower than normal execution [33].
+                                                                     To measure the throughput of TRESOR in practice,
+    Thus, GDB sets hardware watchpoints by default.
+                                                                  we performed several disk encryption benchmarks. For
+    Calling watch fails on TRESOR with “Couldn’t
+                                                                  disk benchmarking we mounted four partitions, one en-
+    write debug register: Device or resource busy.”
+                                                                  crypted with TRESOR, one encrypted with generic AES,
+    as well. To use software watchpoints instead,
+                                                                  one encrypted with common AES-NI, and a plain one
+    set can-use-hw-watchpoints 0 must be
+                                                                  that was not encrypted at all. We mounted all of them
+    run before.
+                                                                  with the sync option, meaning that I/O to the filesys-
+   Admittedly, not being able to use hardware break-              tem is done synchronously. We did this to avoid unre-
+points may be a reasonable drawback for malware ana-              alistically high speed measurements that arise from disk
+lysts and software reverse engineers. Here we must limit          caching. Caching would falsify our results because en-
+the target audience to end-users and “normal” develop-            cryption does not take place before the data is actually
+ers.                                                              going to disk.
+
+                                                              8
+ Key     Generic AES          AES-NI        TRESOR          Plain       and the impact of an on-the-fly round key generation is
+ 128        14.67              15.63         17.04                      negligible.
+ 192        14.89              15.40         16.47         47.32
+ 256        15.04              15.92         15.77
+                                                                        4.2      Interactivity benchmarks
+            Table 1: dd throughput (in MB/s)
+                                                                        Performing heavy TRESOR operations in background,
+                                                                        the OS reactivity to interactive events may be affected
+                                                                        because TRESOR disables interrupts in order to run en-
+   Table 1 lists average values over 24 dd runs, each writ-             cryption atomically. In a desktop environment, for in-
+ing a 400M file.4 TRESOR-128 is faster than TRESOR-                     stance, mouse and keyboard events are raising interrupts
+192 which again is faster than TRESOR-256, because                      which are now delayed until the end of a TRESOR oper-
+with an increasing key size, more rounds are performed                  ation. Furthermore, automatic scheduling is disabled for
+(10, 12 and 14, respectively) and thus, more round keys                 this period.
+must be calculated on-the-fly.
+                                                                           Hence, to preserve the reactivity of the system, we set
+   The table also shows that TRESOR performs well in
+                                                                        the scope of atomicity to the smallest reasonable unit,
+comparison to conventional AES variants: TRESOR is
+                                                                        namely to the encryption of a single 128-bit input block.
+faster than the generic implementation of AES and even
+                                                                        Between processing two 128-bit blocks, interrupt pro-
+slightly faster than common AES-NI implementations.
+                                                                        cessing and scheduling can take place as usual. Thereby
+We were surprised by this ourselves and double-checked
+                                                                        interactivity is hardly affected because – as mentioned in
+the results – once with the AES-NI module shipped with
+                                                                        the last section – it takes only 500 ns on average to en-
+Linux 2.6.36 and additionally with a self-written vari-
+                                                                        crypt a single block. Assuming it never takes more than
+ant. Currently, we have no good explanation for this ef-
+                                                                        1000 ns, interrupt handling and scheduling can take place
+fect. One possibility is that TRESOR gains advantage
+                                                                        each microsecond if needed. But only delays greater
+over other threads due to its atomic sections. Another
+                                                                        than 150 milliseconds are perceptible by humans [10]
+possibility is that linear key generation on registers per-
+                                                                        and Linux scheduling slices are commonly between 50
+forms generally better than fetching round keys one after
+                                                                        and 200 milliseconds as well.
+another from RAM.
+                                                                         Crypto         Add. Load          AVG        MAX      STD
+          Generic AES         AES-NI        TRESOR          Plain
+                                                                         Generic        None              1.40        34.2    4.96
+ read        2.10              2.54           2.80          7.95
+                                                                         AES            X                 6.73        43.0   11.30
+ write       6.92              8.39           9.26          26.23
+                                                                                        Compile          26.80        64.7   30.30
+Table 2: Postmark benchmarks for AES-256 (in MB/s)                       TRESOR         None              0.93        37.3    3.99
+                                                                                        X                 6.65        44.3   11.30
+                                                                                        Compile          26.40        79.2   30.30
+   Besides measuring the throughput of dd, we uti-                       Plain          None              0.14        26.2    1.51
+lized the disk drive benchmarking utility Postmark [19].                                X                 0.40        23.8    2.34
+Postmark creates, reads, changes, and deletes many                                      Compile           0.74        32.4    3.47
+small files rather than just writing a single large file.
+                                                                                   Table 3: Interbench (latencies in ms)
+As shown in Table 2, TRESOR has an advantage over
+generic AES and common AES-NI here as well.
+   Additionally, to measure the exact time needed to en-
+crypt a single block, we wrote a kernel module named                       To prove that interactivity is indeed not affected in
+tresor-test. Inserting this module, diverse perfor-                     practice, we draw upon measurements from the bench-
+mance tests can be run for AES-128, AES-192, and                        marking utility Interbench [9]. We used Interbench to
+AES-256. Findings from this module confirm our as-                      simulate a video player trying to get the CPU 60 times
+sumption that TRESOR runs faster than standard AES.                     per second, i.e., simulating 60 fps. Table 3 lists a se-
+For example, with TRESOR an AES-128 block is en-                        lection of interactivity benchmarks running on an Intel
+crypted in about 440 nanoseconds (ns), while standard                   Core i7-620M under different loads.5 We disabled all but
+AES needs about 538 ns (but these values fluctuate heav-                the first CPU core to get a more convincing test set-up.
+ily in practice, by more than 100%, and thus, we consider               As shown by the table, latencies introduced by TRESOR
+disk benchmarks as more reliable).                                      do not differ much from those introduced by generic
+   Overall, TRESOR involves no performance penalty                      AES: Average latencies are slightly better for TRESOR,
+  4 The underlying series of tests can be found in Appendix A.2.          5 Full benchmarks are listed in Appendix A.3.
+
+
+
+
+                                                                    9
+maximum latencies are slightly better for generic AES,              key itself has no structure; it is just a random bit se-
+and standard deviations are almost the same.                        quence). As shown in Section 2.3, key schedules are not
+   Overall, the atomic sections introduced with TRESOR              persistently stored under TRESOR and thus, key recov-
+are too short to have any measurable effect to the reac-            ery must fail – it would even fail if the key actually leaks
+tivity of the Linux kernel.                                         to RAM.
+                                                                       Unlike real attackers, we are aware of the secret key.
+                                                                    We took advantage of this knowledge and searched for
+5     Security                                                      the key bit pattern. Overall, we could find a bit sequence
+                                                                    matching the key of generic AES but none matching that
+Although it performs quite well, the ultimately decisive            of TRESOR. However, even these findings do not nec-
+factor to employ TRESOR should not be its performance               essarily imply that the key is not present in RAM, be-
+but its security qualities. Therefore we prove TRESOR’s             cause it could be stored discontinuously. This is not even
+resistance against attacks on debug registers and, above            unlikely, because inside the CPU it is stored discontinu-
+all, attacks on main memory.                                        ously as well (in four breakpoint registers, 64-bit each).
+                                                                    Context switching may store each register separately, for
+                                                                    example.
+5.1    Memory attacks
+                                                                       Consequently, we had to perform more meaningful
+We have implemented AES in a way that nothing but                   tests taking fractions of the key into account. And thus,
+the scrambled output block is actively written into main            we sought after the longest match of the key pattern and
+memory. However, this alone does not guarantee the se-              its reverse and any parts of those, in little and in big en-
+curity of TRESOR, because sensitive data may be copied              dian. We did not observe any case under TRESOR where
+passively into RAM by side effects of the OS or hard-               the longest match exceeded three bytes. And matches
+ware, such as interrupt handling, scheduling, swapping,             of no more than three bytes can be explained purely by
+ACPI suspend modes, etc. For example, we cannot di-                 probabilities (as also attested by searching for random bit
+rectly exclude the possibility that there is a piece of ker-        sequences instead of real key fractions).
+nel code reading from debug registers in assembly rather               This further raised our confidence that neither the se-
+than calling our patched native get debugreg in                     cret key nor any part of it was in RAM – at the time we
+C. To minimize this risk, we performed extensive tests              took the memory dump. This leads us to the immediately
+observing the main memory of a TRESOR system at run-                next problem: How can we ensure that main memory
+time.                                                               does not hold any part of the key at other times? In prin-
+   The problem we faced was how to observe main                     ciple, this question is impossible to answer fully because
+memory reliably and efficiently. Just reading from                  of the intricacies of information leakage. In practice, it is
+/proc/kcore or /dev/mem in a running Linux sys-                     hardly feasible to put the Linux kernel into all its possible
+tem was not an option as the reading process itself in-             states and to take a memory dump at the precise moment.
+vokes kernel code which may falsify the result. On the                 We tried to analyze at least the in our view most rele-
+other hand, performing real attacks on main memory, like            vant states concerning swapping and suspend. Both are
+cold boot attacks, to read out what is physically left in           of special interest for TRESOR as they swap CPU reg-
+RAM is very time consuming. Thus, we decided to run                 isters into RAM or even further onto disk. We induced
+TRESOR as guest inside a virtual machine and to exam-               swapping by creating large data structures in RAM. Once
+ine its “physical” memory from the host.                            Linux began to swap data onto disk we took a mem-
+   As VM we chose Qemu/KVM [11, 2] because it is                    ory dump and a disk dump and analyzed both with
+lightweight, has a debug console and – last but not least           the methods mentioned before. Parts of the secret key
+– is compatible with TRESOR (many other VMs are not;                could neither be traced on disk nor in RAM. (Also for
+VirtualBox [25], for instance, does not support AES-NI).            generic AES, we never found sensitive information on
+The debug console of Qemu allows to read CPU regis-                 disk because kernel space memory is not swappable un-
+ters and to take physical memory dumps in a comfortable             der Linux.)
+way.                                                                   To examine TRESOR’s behavior for ACPI S3 (sus-
+   We started to browse the VM memory of an ac-                     pend to RAM) we performed tests in Qemu and addi-
+tive disk encryption system with key recovery tools like            tionally on real hardware because Qemu fails to wake up
+AESKeyFind [15] and Interrogate [7]. As was expected,               after S3. ACPI S4 (suspend to disk) on the other hand
+these tools successfully reconstructed the key of standard          works just fine under Qemu. Our findings indicate that
+AES but not that of TRESOR. However, this alone is not              knowledge about the secret key is lost during both sus-
+a meaningful result because AES key recovery is com-                pend modes, because again, neither in RAM nor on disk
+monly based on the AES key schedule (since the secret               we could trace the key. As the CPU is switched off dur-
+
+
+                                                               10
+                                    Active AES         Generic                  TRESOR                    None
+                                    Kernel state       normal         normal    swapping suspend         normal
+                  Key recovery (AESKeyFind)              yes            no         no       no             no
+                          Dummy key matches               –             yes       yes*     yes             –
+                             Real key matches            yes            no         no       no             no
+               Longest match of real key (bytes)         32              3         3        3              3
+                                                       *) found in RAM, not on disk
+                                       Table 4: AES-256 key tracing, an overview
+
+
+
+ing suspension, the key is irretrievably lost. We also ver-          leges there should be no way to read out the key. As de-
+ified this by looking into the CPU registers before, dur-            bug registers are only accessible from kernel space and
+ing, and after suspension. After suspension, the CPU                 as the only way for standard users to execute kernel code
+context is restored completely except for the debug reg-             are system calls, unprivileged attackers are successfully
+isters. (Therefore, TRESOR prompts the user to re-enter              defeated by the ptrace patch. We verified this with a
+the password upon wakeup).                                           user space utility making ptrace calls to read out de-
+   Table 4 summarizes our findings of tracing an                     bug registers; as was expected, only 0 is returned to user
+AES-256 key in RAM and disk storage. Only using                      space. Overwriting the key via ptrace is not possible
+Linux’ generic implementation of AES, the secret key                 either; here -EBUSY (dr0 to dr3) and -EPERM (dr6 and
+can be recovered by AESKeyFind and Interrogate. Us-                  dr7) are returned.
+ing TRESOR, or no disk encryption system at all, no                     For root the situation is different, because for root
+key can be recovered. Indeed, we can trace the dummy                 there are more ways to execute kernel code: via mod-
+key of TRESOR as it is stored in RAM by the Crypto-                  ules (LKMs) and via /dev/kmem. If Linux is compiled
+API, but the dummy key is of absolutely no importance.               with LKM or KMEM support, root can insert arbitrary
+AESKeyFind cannot even recover the dummy key be-                     code into a running kernel and execute it with ring 0 priv-
+cause no key schedule of it is ever computed or stored               ileges. To demonstrate this for LKMs, we have created a
+in RAM. The full 256-bit pattern of the real key can                 small malicious module reading out the debug registers
+only be traced running generic AES. Under TRESOR,                    and writing them into the kernel log file. A similar attack
+the longest sequence matching the real key has no more               is possible by writing to /dev/kmem. Thus, if com-
+than three bytes in all kernel states we tested.                     piled with LKM or KMEM support, root can gain full
+   Concluding, we searched for the secret AES key with               access to the TRESOR key. On the other hand, if com-
+different methods in different situations and neither the            piled without LKM and KMEM support, even root has
+entire key, nor any parts of it, could ever be traced in             no ability to access the secret key – an advantage over
+RAM. While this proves that we are successfully keep-                conventional disk encryption systems where root can al-
+ing the key away from RAM in general, we have no per-                ways read and write the secret key from RAM. Running
+suasive argument that the key never enters RAM. Admit-               TRESOR without LKM and KMEM support, the key can
+tedly, it is unlikely that a piece of code other than context        be set once upon boot but never be retrieved or manipu-
+switching swaps debug registers into RAM, but it can-                lated while the system is running.
+not be ruled out. Anyhow, even for the hypothetical case                Besides the software layer, the hardware layer is crit-
+where such a piece of code exists, we are quite confident            ical. With physical access to the machine, new possibil-
+that we can patch it. Hence, the feasibility of a system             ities open up for the attacker. First of all, for advanced
+like TRESOR and its fundamental idea to store secret                 electrical engineers it may be possible to read out regis-
+keys in debug registers is not at risk.                              ters of a running CPU with an oscilloscope, by measur-
+                                                                     ing the electromagnetic field around the CPU or what-
+                                                                     ever else. But we are not aware of any successful attacks
+5.2    Processor attacks
+                                                                     of this type.
+Now that the key is stored inside the CPU and never en-                 Instead, we focus on a simpler scenario: it may be
+ters RAM, attackers may target processor registers rather            possible to reboot the machine with a malicious boot de-
+than RAM. Basically there are two ways to attack pro-                vice reading out what is left in CPU registers (similar
+cessor registers: on software and on hardware layer.                 to cold boot attacks [14]). Performing such an attack,
+   On software layer we distinguish attackers who could              the interesting question is whether CPU registers are re-
+gain root access and attackers with an unprivileged ac-              set to zero upon reboot or keep their contents until they
+cess. Naturally, for attackers with standard user privi-             are used otherwise. Besides the BIOS version and CPU
+
+
+                                                                11
+reinitialization code, the answer may depend on whether            ourselves but that of Intel, or, to be more precise, that of
+the machine was rebooted by a software interrupt (e.g.,            AES-NI. Intel states: “Beyond improving performance,
+by pressing CTRL-ALT-DEL) or by pressing a hardware                the AES instructions provide important security bene-
+reset button. While the former method keeps the CPU on             fits. By running in data-independent time and not us-
+power, the latter switches it off briefly.                         ing tables, they help in eliminating the major timing and
+   To investigate the practical impact of such an at-              cache-based attacks that threaten table-based software
+tack, we developed a malicious boot device called Cobra            implementations of AES.” [31] Based on this statement
+(Cold Boot Register Attack). First tested on virtual ma-           and the fact that there are no input dependent branches in
+chines, Cobra revealed that debug registers are reset on           the control flow of our code, we argue that TRESOR is
+hardware reboots but not on software reboots. On soft-             resistant to side channel attacks, too.
+ware reboots, Cobra was able to restore debug regis-
+ters; all tested virtual machines (Qemu, Bochs, VMware
+and VirtualBox) showed this behavior. If real hardware             6     Conclusions and Future Work
+showed this behavior as well, the consequences would
+be fatal. It would be an ease to read out the secret key           In the face of known attacks against main memory (above
+and hence, TRESOR would be practically useless. For-               all, DMA and cold boot attacks) we consider RAM as too
+tunately, it turned out that all VMs have a little imple-          insecure to guarantee the confidentiality of secret disk
+mentation flaw regarding this attack. On real hardware,            encryption keys today. Thus we presented TRESOR, an
+debug registers are always reset to zero – also upon soft-         approach to prevent main memory attacks against AES
+ware reboots. We verified this by testing different ma-            by implementing the encryption algorithm and its key
+chines with different processors and BIOS versions. Ta-            management entirely on the microprocessor, solely using
+ble 5 gives an overview of our findings.                           processor registers. We first explained important design
+                                                                   choices of TRESOR and the key aspects of its imple-
+                 BIOS        Soft Reboot     Hard Reset            mentation. We then discussed how we integrated it into
+  Athlon 64      AMI              -              -                 the Linux kernel. Eventually we showed that it performs
+  Pentium 4      Phoenix          -              -                 well in comparison to the generic version of AES and,
+  Pentium M      First            -              -                 most importantly, that it satisfies our security policy.
+  Celeron M      Phoenix          -              -
+  Core2 Duo      First            -              -
+  Core i5        Phoenix          -              -
+                                                                   6.1    Conclusions
+  Core i7        Lenovo           -              -                 Our primary security goal was to prevent tracing of the
+  Qemu           Bochs            x              -                 secret key in volatile memory, effectively making attacks
+  Bochs          Bochs            x              -                 on main memory pointless. Despite considerable effort,
+  VMware         Phoenix          x              -                 we were not able to retrieve the key in RAM. Therefore,
+  VirtualBox     N/A              x              -                 we are confident that TRESOR is a substantial improve-
+                 [x] = vulnerable   [-] = not vulnerable           ment compared to conventional disk encryption systems.
+      Table 5: Cobra (Cold Boot Register Attack)                   As we took perfectly intact memory images of a run-
+                                                                   ning TRESOR VM and knew the key beforehand, we
+                                                                   had an advantage over real attackers trying to retrieve an
+   Overall, we argue that TRESOR is secure against                 unknown key. This strengthens our test results, because
+local, unprivileged attacks in any case. Beyond that,              if we cannot retrieve the known key in an unscathed im-
+TRESOR is even secure against attackers who could gain             age, it is even more unlikely that an attacker can retrieve
+root access, if the kernel is compiled without LKM and             an unknown key in a partially damaged image.
+KMEM support. On hardware level, TRESOR with-                         Another security goal was, of course, not to intro-
+stands cold boot attacks against both main memory and              duce flaws which are not present in ordinary encryp-
+CPU registers. This does only hold for real hardware,              tion systems. Therefore, we showed that TRESOR is
+but running TRESOR inside a virtual machine is insecure            safe against local attacks on the software layer as well
+anyhow as register contents of the guest are simulated in          as on the hardware layer. Interestingly, if the kernel is
+the host’s main memory.                                            compiled without LKM and KMEM support, there is no
+                                                                   (known) way to retrieve the secret key even though privi-
+                                                                   leged root access is given – again, a substantial improve-
+5.3    Side channel attacks                                        ment compared to conventional disk encryption systems.
+Last, we want to mention briefly that TRESOR is resis-                Besides evaluating security aspects, we collected
+tant to timing attacks [26]. This is not the achievement of        performance benchmarks, revealing that TRESOR is
+
+
+                                                              12
+slightly faster than common versions of AES. Further-               Availability
+more, we showed that the reactivity of Linux is not af-
+fected by the atomicity of encryption and decryption.               TRESOR is free software published under the
+   Summarizing, TRESOR runs encryption securely out-                GNU GPL v2 [32].    Its source is available at
+side RAM and thereby it achieves a higher security than             www1.informatik.uni-erlangen.de/tresor.
+any disk encryption system we know – without losing
+performance or compatibility with existing applications.            References
+To conclude, it is possible to treat RAM as untrusted and
+                                                                     [1] Windows BitLocker Drive Encryption Frequently Asked Ques-
+to store secret keys in a safe place of today’s x86 standard             tions.   http://technet.microsoft.com/en-us/
+architecture.                                                            library/cc766200(WS.10).aspx, July 2009.
+                                                                     [2] KVM: Kernel Based Virtual Machine, 2010. http://www.
+                                                                         linux-kvm.org/.
+6.2    Future Work                                                   [3] B ECHER , M., D ORNSEIF, M., AND K LEIN , C. N. FireWire
+                                                                         - All Your Memory Are Belong To Us. In Proceedings of the
+Currently, TRESOR allows only to store a single, static                  Annual CanSecWest Applied Security Conference (Vancouver,
+                                                                         British Columbia, Canada, 2005), Laboratory for Dependable
+key, because the debug registers cannot hold a second                    Distributed Systems, RWTH Aachen University.
+one. Future versions of TRESOR may keep multiple disk                [4] B ÖCK , B. Firewire-based Physical Security Attacks on Windows
+encryption keys securely inside RAM by srambling them                    7, EFS and BitLocker. Secure Business Austria Research Lab,
+with a master key, like in Loop-Amnesia [27].                            Aug. 2009.
+   This idea may be extended to an even broader use case             [5] B OILEAU , A. Hit by a Bus: Physical Access Attacks with
+                                                                         Firewire. In Proceedings of Ruxcon ’06 (Sydney, Australia, Sept.
+in the future: Further AES keys to be used in conjunction
+                                                                         2006). Tool (2008): http://storm.net.nz/static/
+with IPSec or SSL, i.e., to be used in conjunction with the              files/winlockpwn.
+userland, could be encrypted with the TRESOR master                  [6] C ARRIER , B. D., AND G RAND , J. A Hardware-Based Memory
+key and stored securely inside RAM. Session keys could                   Acquisition Procedure for Digital Investigations. Digital Inves-
+be set and removed dynamically in any quantity. Using                    tigation 1, 1 (Feb. 2004), 50–60.
+such a session key to encrypt an input block, the user               [7] C ARSTEN M AARTMANN -M OE. Interrogate. http://
+space application would have to make a special system                    interrogate.sourceforge.net/, Aug. 2009.
+call that: 1) invokes TRESOR to read and decrypt the de-             [8] C HRISTOPHE D EVINE AND G UILLAUME V ISSIAN. Compro-
+                                                                         mission physique par le bus PCI. In Proceedings of SSTIC ’09
+sired key and 2) lets TRESOR use the recently decrypted                  (June 2009), Thales Security Systems.
+key to encrypt the input block. Between these steps, the             [9] C ON KOLIVAS.      Interbench: The Linux Interactivity
+session key may not leave the processor, meaning both                    Benchmark, 2006. http://users.on.net/˜ckolivas/
+steps need to happen inside the same atomic section. As                  interbench/.
+a downside, such a system would require user space sup-             [10] DABROWSKI , R., J., M UNSON , AND V., E. Is 100 Millisec-
+port and would induce a performance penalty.                             onds Too Fast? In Proceedings of the CHI Conference on Human
+                                                                         Factors in Computing Systems (2001), vol. 2 of Short talks: in-
+   Another future task is to move the secret key into reg-               teraction techniques, ACM, pp. 317–318.
+isters which are even less frequently used than the debug           [11] FABRICE B ELLARD. Qemu: Open Source Processor Emulator,
+registers, e.g., into machine specific registers (MSRs).                 2010. http://qemu.org.
+As a benefit, by using MSRs as cryptographic key stor-              [12] FIPS. Advanced Encryption Standard (AES). Federal Informa-
+age, debuggers would be able to use hardware break-                      tion Processing Standards Publication 197, National Institute for
+points and watchpoints again. However, the best way                      Standards and Technology, Nov. 2001.
+to get round this problem would be the introduction of              [13] G UILLAUME D ELUGRE. Reverse Engineering the Broadcom Ne-
+                                                                         tExtreme’s firmware. In Proceedings of HACK.LU ’10 (Luxem-
+a special key register into future versions of AES-NI by                 bourg, Nov. 2010), Sogeti ESEC Lab.
+Intel or AMD.
+                                                                    [14] H ALDERMAN , J. A., S CHOEN , S. D., H ENINGER , N., C LARK -
+   Last, we want to investigate the possibility of imple-                SON , W., PAUL , W., C ALANDRINO , J. A., F ELDMAN , A. J.,
+menting a TRESOR like system as third party applica-                     A PPELBAUM , J., AND F ELTEN , E. W. Lest We Remember:
+tion for Windows.                                                        Cold Boot Attacks on Encryptions Keys. In Proceedings of the
+                                                                         17th USENIX Security Symposium (San Jose, CA, Aug. 2008),
+                                                                         Princeton University, USENIX Association, pp. 45–60.
+                                                                    [15] H ENINGER , N., AND F ELDMAN , A. AESKeyFind. http:
+Acknowledgments                                                          //citp.princeton.edu/memory-content/src/,
+                                                                         July 2008.
+We would like to thank Hans-Georg Esser, Thorsten                   [16] H ITACHI G LOBAL S TORAGE T ECHNOLOGIES. Safeguarding
+                                                                         Your Data with Hitachi Bulk Data Encryption, July 2008.
+Holz, Ralf Hund, Stefan Vömel, and Carsten Willems                      http://www.hitachigst.com/tech/techlib.nsf/
+for reading a prior version of this paper and giving us                  techdocs/74D8260832F2F75E862572D7004AE077/
+valuable suggestions for improving it.                                   $file/bulk_encryption_white_paper.pdf.
+
+
+                                                               13
+[17] H ULTON , D. Cardbus Bus-Mastering: 0wning the Laptop.                 [34] T HAKKAR , S., AND H UFF , T. The Internet Streaming SIMD
+     In Proceedings of ShmooCon ’06 (Washington DC, USA, Jan.                    Extensions. IEEE Computer 32, 12 (Apr. 1999), 26–34. Intel
+     2006).                                                                      Corporation.
+[18] I NTEL C ORPORATION. Intel 64 and IA-32 Architectures Soft-            [35] T OSHIBA C ORPORATION.     Toshiba Self-Encrypting
+     ware Developer’s Manual, Volume 3A and 3B ed., Jan. 2011.                   Drive Technology at RSA Conference 2009,      Apr.
+     System Programming Guide.                                                   2009.        http://sdd.toshiba.com/techdocs/
+[19] J EFFREY K ATCHER. PostMark: A New File System Bench-                       WaveRSADemoFinalPressRelease4152009.pdf.
+     mark.       http://communities-staging.netapp.                         [36] T RUE C RYPT F OUNDATION. TrueCrypt: Free Open-Source Disk
+     com/servlet/JiveServlet/download/2609-1551/                                 Encryption Software for Windows, Mac OS and Linux. http:
+     Katcher97-postmark-netapp-tr3022.pd,            1997.                       //www.truecrypt.org/, 2010.
+     Network Appliance, Inc.
+[20] J OHN F RUEHE , D IRECTOR OF P RODUCT M ARKETING. Follow-
+     ing Instructions. http://blogs.amd.com/work/2010/                      A     Appendix
+     11/22/following-instructions/, Nov. 2010. AMD.
+[21] J ÜRGEN PABEL. Frozen Cache.    Blog:              http://            A.1     AES-128 Source Code
+     frozenchache.blogspot.com/, Jan. 2009.
+[22] J ÜRGEN PABEL.      FrozenCache Mitigating cold-boot at-
+                                                                            .set rstate, %xmm0 // AES state
+     tacks for Full-Disk-Encryption software. In 27th Chaos Com-
+     munication Congress (Berlin, Germany, Dec. 2010), CCC.                 .set rhelp, %xmm1 // helping reg
+     Video: http://blog.akkaya.de/jpabel/2010/12/                           .set rk0,    %xmm2 // round key 0
+     31/After-the-FrozenCache-presentation.                                 .set rk1,    %xmm3 // round key 1
+[23] M C G REGOR , P., H OLLEBEEK , T., VOLYNKIN , A., AND                  .set rk2,    %xmm4 // round key 2
+     W HITE , M. Braving the Cold: New Methods for Preventing               .set rk3,    %xmm5 // round key 3
+     Cold Boot Attacks on Encryption Keys. In Black Hat Security            .set rk4,    %xmm6 // round key 4
+     Conference (Las Vegas, USA, Aug. 2008), BitArmor Systems,              .set rk5,    %xmm7 // round key 5
+     Inc.                                                                   .set rk6,    %xmm8 // round key 6
+[24] M ÜLLER , T., D EWALD , A., AND F REILING , F. AESSE: A               .set rk7,    %xmm9 // round key 7
+     Cold-Boot Resistant Implementation of AES. In Proceedings of           .set rk8,    %xmm10 // round key 8
+     the Third European Workshop on System Security (EUROSEC)               .set rk9,    %xmm11 // round key 9
+     (Paris, France, Apr. 2010), RWTH Aachen / Mannheim Univer-
+                                                                            .set rk10,   %xmm12 // round key 10
+     sity, ACM, pp. 42–47.
+[25] O RACLE C ORPORATION. VirtualBox: x86 and AMD64 virtual-               .macro key_schedule r0 r1 rcon
+     ization, 2011. http://www.virtualbox.org.
+                                                                              pxor            rhelp,rhelp
+[26] O SVIK , D. A., S HAMIR , A., AND T ROMER , E. Cache Attacks             movdqu          \r0,\r1
+     and Countermeasures: the Case of AES. In Topics in Cryptol-              shufps          $0x1f,\r1,rhelp
+     ogy - The Cryptographers’ Track at the RSA Conference 2006
+                                                                              pxor            rhelp,\r1
+     (San Jose, CA, USA, Nov. 2005), Weizmann Institute of Science,
+     Springer, pp. 1–20.                                                      shufps          $0x8c,\r1,rhelp
+                                                                              pxor            rhelp,\r1
+[27] PATRICK S IMMONS. Security Through Amnesia: A Software-
+                                                                              aeskeygenassist $\rcon,\r0,rhelp
+     Based Solution to the Cold Boot Attack on Disk Encryption, Apr.
+     2011. University of Illinois at Urbana-Champaign.                        shufps          $0xff,rhelp,rhelp
+                                                                              pxor            rhelp,\r1
+[28] P ETRONI , N. L., F RASER , T., M OLINA , J., AND A RBAUGH ,
+                                                                            .endm
+     W. A. Copilot - a Coprocessor-based Kernel Runtime Integrity
+     Monitor. In Proceedings of the 13th USENIX Security Sympo-
+     sium (Aug. 2004), University of Maryland, USENIX Association,          movq               %db0,%rax
+     pp. 179–194.                                                           movq               %rax,\r0
+[29] P ONEMON , L.  Airport Insecurity: The Case of Miss-                   movq               %db1,%rax
+     ing & Lost Laptops.    Ponemon Institute, June 2008.                   movq               %rax,rhelp
+     http://www.dell.com/downloads/global/                                  shufps             $0x44,rhelp,\r0
+     services/dell_lost_laptop_study.pdf.                                   pxor               rk0,rstate
+[30] S AOUT, C. dm-crypt: a device-mapper crypto target, 2006.
+     http://www.saout.de/misc/dm-crypt/.                                    key_schedule            rk0    rk1 0x1
+[31] S HAY G UERON. Intel Advanced Encryption Standard (AES) In-            key_schedule            rk1    rk2 0x2
+     struction Set White Paper, Rev. 3.0 ed. Intel Corporation, Jan.        key_schedule            rk2    rk3 0x4
+     2010. Intel Mobility Group, Israel Development Center.                 key_schedule            rk3    rk4 0x8
+[32] S TALLMAN , R., AND C OHEN , J. GNU General Public License             key_schedule            rk4    rk5 0x10
+     Version 2. http://www.gnu.org/licenses/gpl-2.0.                        key_schedule            rk5    rk6 0x20
+     html, June 1991. Free Software Foundation.                             key_schedule            rk6    rk7 0x40
+[33] S TALLMAN , R., AND P ESCH , R. H. Debugging with GDB:                 key_schedule            rk7    rk8 0x80
+     The GNU Source-Level Debugger. Tech. rep., The Free Software           key_schedule            rk8    rk9 0x1b
+     Foundation, 2010. Ninth Edition.                                       key_schedule            rk9    rk10 0x36
+
+
+                                                                       14
+                                           410 MB copied, 24.5554 s, 16.7 MB/s
+aesenc       rk1,rstate                    410 MB copied, 23.5884 s, 17.4 MB/s
+aesenc       rk2,rstate                    410 MB copied, 24.2647 s, 16.9 MB/s
+aesenc       rk3,rstate                    410 MB copied, 25.1395 s, 16.3 MB/s
+aesenc       rk4,rstate                    410 MB copied, 25.0933 s, 16.3 MB/s
+aesenc       rk5,rstate                    410 MB copied, 24.8469 s, 16.5 MB/s
+aesenc       rk6,rstate
+aesenc       rk7,rstate                    --- Common AES-NI
+aesenc       rk8,rstate                    410 MB copied, 26.2926 s, 15.6 MB/s
+aesenc       rk9,rstate                    410 MB copied, 30.8604 s, 13.3 MB/s
+aesenclast   rk10,rstate                   410 MB copied, 26.1996 s, 15.6 MB/s
+                                           410 MB copied, 28.0075 s, 14.6 MB/s
+A.2   dd Benchmarks for AES-192            410 MB copied, 23.5519 s, 17.4 MB/s
+                                           410 MB copied, 27.0643 s, 15.1 MB/s
+--- Plain                                  410 MB copied, 30.2133 s, 13.6 MB/s
+410 MB copied, 6.30053 s, 65.0 MB/s        410 MB copied, 25.8206 s, 15.9 MB/s
+410 MB copied, 6.93762 s, 59.0 MB/s        410 MB copied, 22.3430 s, 18.3 MB/s
+410 MB copied, 10.0737 s, 40.7 MB/s        410 MB copied, 24.9686 s, 16.4 MB/s
+410 MB copied, 9.66396 s, 42.4 MB/s        410 MB copied, 25.1107 s, 16.3 MB/s
+410 MB copied, 8.20149 s, 49.9 MB/s        410 MB copied, 28.1641 s, 14.5 MB/s
+410 MB copied, 7.42723 s, 55.1 MB/s        410 MB copied, 23.6934 s, 17.3 MB/s
+410 MB copied, 7.16408 s, 57.2 MB/s        410 MB copied, 24.9228 s, 16.4 MB/s
+410 MB copied, 8.54818 s, 47.9 MB/s        410 MB copied, 25.4900 s, 16.1 MB/s
+410 MB copied, 9.91214 s, 41.3 MB/s        410 MB copied, 28.8577 s, 14.2 MB/s
+410 MB copied, 6.91875 s, 59.2 MB/s        410 MB copied, 31.2964 s, 13.1 MB/s
+410 MB copied, 10.3003 s, 39.8 MB/s        410 MB copied, 26.1635 s, 15.7 MB/s
+410 MB copied, 8.63959 s, 47.4 MB/s        410 MB copied, 29.8904 s, 13.7 MB/s
+410 MB copied, 10.3342 s, 39.6 MB/s        410 MB copied, 26.8250 s, 15.3 MB/s
+410 MB copied, 8.75659 s, 46.8 MB/s        410 MB copied, 26.8389 s, 15.3 MB/s
+410 MB copied, 8.12789 s, 50.4 MB/s        410 MB copied, 29.5131 s, 13.9 MB/s
+410 MB copied, 8.96658 s, 45.7 MB/s        410 MB copied, 24.2083 s, 16.9 MB/s
+410 MB copied, 7.90555 s, 51.8 MB/s        410 MB copied, 26.9091 s, 15.2 MB/s
+410 MB copied, 11.7209 s, 34.9 MB/s
+410 MB copied, 8.31128 s, 49.3 MB/s        --- Generic AES
+410 MB copied, 11.8716 s, 34.5 MB/s        410 MB copied, 28.6924 s, 14.3 MB/s
+410 MB copied, 9.90721 s, 41.3 MB/s        410 MB copied, 31.0992 s, 13.2 MB/s
+410 MB copied, 8.57025 s, 47.8 MB/s        410 MB copied, 31.5867 s, 13.0 MB/s
+410 MB copied, 9.34468 s, 43.8 MB/s        410 MB copied, 29.4021 s, 13.9 MB/s
+410 MB copied, 9.14162 s, 44.8 MB/s        410 MB copied, 28.9778 s, 14.1 MB/s
+                                           410 MB copied, 25.9368 s, 15.8 MB/s
+--- TRESOR                                 410 MB copied, 27.3885 s, 15.0 MB/s
+410 MB copied, 23.9045 s, 17.1 MB/s        410 MB copied, 26.5581 s, 15.4 MB/s
+410 MB copied, 24.1203 s, 17.0 MB/s        410 MB copied, 29.6886 s, 13.8 MB/s
+410 MB copied, 26.3410 s, 15.5 MB/s        410 MB copied, 29.4497 s, 13.9 MB/s
+410 MB copied, 22.1279 s, 18.5 MB/s        410 MB copied, 27.6539 s, 14.8 MB/s
+410 MB copied, 24.9356 s, 16.4 MB/s        410 MB copied, 24.9992 s, 16.4 MB/s
+410 MB copied, 25.0071 s, 16.4 MB/s        410 MB copied, 26.6642 s, 15.4 MB/s
+410 MB copied, 23.5777 s, 17.4 MB/s        410 MB copied, 24.2744 s, 16.9 MB/s
+410 MB copied, 27.8006 s, 14.7 MB/s        410 MB copied, 26.0460 s, 15.7 MB/s
+410 MB copied, 24.8987 s, 16.5 MB/s        410 MB copied, 31.6460 s, 12.9 MB/s
+410 MB copied, 25.8959 s, 15.8 MB/s        410 MB copied, 26.6546 s, 15.4 MB/s
+410 MB copied, 25.7694 s, 15.9 MB/s        410 MB copied, 24.6940 s, 16.6 MB/s
+410 MB copied, 26.5178 s, 15.4 MB/s        410 MB copied, 27.0945 s, 15.1 MB/s
+410 MB copied, 25.3663 s, 16.1 MB/s        410 MB copied, 26.8366 s, 15.3 MB/s
+410 MB copied, 25.0566 s, 16.3 MB/s        410 MB copied, 29.6911 s, 13.8 MB/s
+410 MB copied, 25.4963 s, 16.1 MB/s        410 MB copied, 29.4740 s, 13.9 MB/s
+410 MB copied, 24.3083 s, 16.9 MB/s        410 MB copied, 25.5362 s, 16.0 MB/s
+410 MB copied, 23.9965 s, 17.1 MB/s        410 MB copied, 24.3959 s, 16.8 MB/s
+410 MB copied, 25.2287 s, 16.2 MB/s
+
+
+                                      15
+A.3   Interbench for AES-256
+
+--- Plain
+Load    Latency +/- SD (ms)    Max Latency   % Desired CPU   % Deadlines Met
+None      0.143 +/- 1.51          26.2             100            99.3
+X         0.399 +/- 2.34          23.8             100            98.6
+Burn       0.23 +/- 1.93            39            99.9            99.2
+Write      0.16 +/- 0.852         20.7             100            99.9
+Read      0.118 +/- 0.772         20.2             100            99.9
+Compile   0.738 +/- 3.47          32.4             100              97
+Memload   0.009 +/- 0.027        0.498             100             100
+
+--- TRESOR
+Load    Latency +/- SD (ms)    Max Latency   % Desired CPU   % Deadlines Met
+None       0.926 +/- 3.99         37.3            99.9            94.9
+X           6.65 +/- 11.3         44.3            99.6            64.8
+Burn          28 +/- 31           66.6            48.6            2.45
+Write        1.9 +/- 5.87         33.7            99.8            89.9
+Read        2.41 +/- 6.32         27.8             100            86.2
+Compile     26.4 +/- 30.3         79.2            50.1            4.73
+Memload     9.24 +/- 13.2         48.7            98.3            48.7
+
+--- Generic AES
+Load    Latency +/- SD (ms)    Max Latency   % Desired CPU   % Deadlines Met
+None        1.4 +/- 4.96          34.2            99.9            92.3
+X          6.73 +/- 11.3            43            99.2            63.5
+Burn       29.2 +/- 32.4          66.5            45.8            2.22
+Write     0.657 +/- 3.39          36.5            99.8            96.9
+Read       3.05 +/- 7.18          36.9            99.9            82.5
+Compile    26.8 +/- 30.3          64.7            48.9            4.09
+Memload    9.34 +/- 13.4          45.3            97.7            48.5
+
+
+
+
+                                        16
+

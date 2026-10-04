@@ -1,0 +1,519 @@
+            TRESOR-HUNT: Attacking CPU-Bound Encryption
+
+                                Erik-Oliver Blass                                                 William Robertson
+                             Northeastern University                                             Northeastern University
+                              blass@ccs.neu.edu                                                     wkr@ccs.neu.edu
+
+
+
+
+ABSTRACT                                                                             for Microsoft Windows, FileVault [1] for Mac OS X, and dm-
+Hard disk encryption is known to be vulnerable to a num-                             crypt [4] for Linux. A similar functionality is provided by
+ber of attacks that aim to directly extract cryptographic key                        prominent third-party applications such as TrueCrypt [28]
+material from system memory. Several approaches to pre-                              and PGP [26].
+venting this class of attacks have been proposed, including                             However, it has been shown previously that an adver-
+Tresor [18] and LoopAmnesia [25]. The common goal of                                 sary with physical access to a machine can circumvent disk
+these systems is to confine the encryption key and encryp-                           encryption and access sensitive data. For instance, by at-
+tion process itself to the CPU, such that sensitive key ma-                          taching a malicious device to a running target machine, the
+terial is never released into system memory where it could                           adversary can perform a so-called DMA attack [5, 2, 13,
+be accessed by a DMA attack.                                                         3, 20, 12].1 Certain peripheral hardware busses—such as
+   In this work, we demonstrate that these systems are never-                        FireWire, Thunderbolt, or ExpressCard—give direct, un-
+theless vulnerable to such DMA attacks. Our attack, which                            fettered access to a system’s main memory. As such, the
+we call Tresor-Hunt, relies on the insight that DMA-capable                          malicious device simply reads out the encryption key used
+adversaries are not restricted to simply reading physical                            to encrypt the hard disk using a DMA transfer. Know-
+memory, but can write arbitrary values to memory as well.                            ing the secret key, the adversary can decrypt the hard disk
+Tresor-Hunt leverages this insight to inject a ring 0 attack                         and access data. Such DMA attacks are not only academic,
+payload that extracts disk encryption keys from the CPU                              but have already been seen in the real world [22]. As of
+into the target system’s memory, from which it can be re-                            today, there are password-recovery toolkits available that
+trieved using a normal DMA transfer.                                                 render DMA attacks accessible to everyone [21]. In conclu-
+   Our implementation of this attack demonstrates that it                            sion, DMA attacks pose a major threat to any unattended
+can be constructed in a reliable and OS-independent manner                           machine.
+that is applicable to any CPU-bound encryption technique,                               To mitigate the problem of DMA attacks, recent work [18,
+IA32-based system, and DMA-capable peripheral bus. Fur-                              25] has suggested moving the encryption key from RAM to
+thermore, it does not crash the target system or otherwise                           the CPU, which is inaccessible via DMA. Additionally, en-
+significantly compromise its integrity. Our evaluation sup-                          cryption is solely performed using CPU registers, thwarting
+ports the OS-independent nature of the attack, as well as its                        any attempts to reveal sensitive key material using DMA
+feasibility in real-world scenarios. Finally, we discuss several                     transfers. We refer to cryptographic systems with this prop-
+countermeasures that might be adopted to mitigate this at-                           erty as CPU-bound.
+tack and render CPU-bound encryption systems viable.                                    In this paper, we show that CPU-bound hard disk en-
+                                                                                     cryption is insecure as presented in prior work. We present
+                                                                                     a novel, realistic, and concrete attack, where an adversary
+1. INTRODUCTION                                                                      with access to a DMA-capable hardware bus can access en-
+   Hard disk encryption is an increasingly popular set of tech-                      cryption keys of a CPU-bound encryption system. The crit-
+niques for preserving the confidentiality of persistent data.                        ical observation underlying our work is that attackers are
+In such approaches, each block is encrypted before writing                           not only able to read from a system’s memory, but are also
+it to disk, and blocks are decrypted after reading them from                         able to write arbitrary code and data into memory. Using
+disk. Disk encryption is completely transparent from the                             this capability, we demonstrate that an attacker can expose
+user’s perspective, and virtually all major operating sys-                           a CPU-bound encryption key by injecting a small piece of
+tems support this security mechanism—e.g., BitLocker [16]                            code into the operating system kernel. This code transfers
+                                                                                     the encryption key from the CPU into RAM, from which it
+                                                                                     can be accessed using a standard DMA transfer.
+                                                                                        To summarize, our contributions are the following:
+Permission to make digital or hard copies of all or part of this work for
+personal or classroom use is granted without fee provided that copies are                • We demonstrate that by leveraging the write capability
+not made or distributed for profit or commercial advantage and that copies           1
+bear this notice and the full citation on the first page. To copy otherwise, to        DMA, or Direct Memory Access, refers to the capability of
+republish, to post on servers or to redistribute to lists, requires prior specific   peripheral system hardware to transfer data to or from main
+permission and/or a fee.                                                             memory without the involvement of the CPU. This feature
+ACSAC ’12 Dec. 3-7, 2012, Orlando, Florida USA                                       is intended to improve system performance, but comes at
+Copyright 2012 ACM 978-1-4503-1312-4/12/12 ...$15.00.                                the expense of centralized memory access enforcement.
+     of DMA transfers, an attacker can bypass the protec-          As Tresor is intended to prevent most realistic physical
+     tions afforded by CPU-bound disk encryption systems         attacks against hard disk encryption, attackers can exam-
+     such as Tresor [18] and LoopAmnesia [25].                   ine the contents of memory using a number of techniques,
+                                                                 including hardware bus inspection, cold boot attacks, and
+   • We experimentally validate the feasibility of the at-       DMA transfers initiated by peripheral devices. It is assumed
+     tack by implementing it against Tresor in an OS-            that directly inspecting CPU state is difficult, for instance by
+     independent way that only depends upon details of the       attaching JTAG debuggers or specialized hardware probes.
+     IA32(e) architecture. The resulting attack is capable
+     of circumventing Tresor in a matter of seconds with-        2.2    Implementation
+     out crashing or otherwise significantly compromising           Tresor, and other CPU-bound disk encryption systems,
+     the integrity of the target system.                         maintains the confidentiality of the encryption key by con-
+     We note that while we concretely focus on Tresor and        fining it and the encryption process to the CPU. In the fol-
+     FireWire-based DMA, our attack is directly applicable       lowing, we discuss the specifics of how Tresor accomplishes
+     to all CPU-bound disk encryption systems, all IA32(e)-      this.
+     based systems, and all peripheral busses with DMA
+     capabilities such as Thunderbolt or ExpressCard.            Key Storage.
+                                                                    Because CPU registers are not directly accessible by DMA
+   • We discuss potential mitigation strategies for our at-      transfers, Tresor uses them to store the encryption key.
+     tack that improve the security of CPU-bound disk en-        However, even though CPU registers cannot be directly ac-
+     cryption.                                                   cessed through DMA, they could be indirectly read without
+                                                                 taking extra precautions. Software running in user space can
+   The remainder of this paper is structured as follows. In      be preempted, and user space registers will automatically be
+Section 2, we present relevant background information on         persisted to memory as part of a context switch. Using user
+CPU-bound disk encryption, and on Tresor in particular.          space registers would therefore be prone against a well-timed
+We present our specific attack on Tresor in Section 3, and       DMA attack against the process control blocks of the ker-
+evaluate its efficacy in Section 4. We discuss the feasibility   nel. This automatically disqualifies pure user space-based
+of our attack and of CPU-bound encryption in Section 5.          approaches.
+Finally, we present related work and briefly conclude in Sec-       Therefore, Tresor uses the debug registers dr0, dr1, dr2,
+tions 6 and 7.                                                   and dr3, giving a total of 4 · 32 = 128 bits of storage for 32-
+                                                                 bit machines, or 4 · 64 = 256 bits of storage for 64-bit ma-
+                                                                 chines. This is enough to accommodate AES-128 or AES-
+2. BACKGROUND                                                    256, respectively. In addition, the IA32 hardware specifica-
+  CPU-bound disk encryption systems are intended to ren-         tion ensures that the debug registers are inaccessible outside
+der normal disk encryption systems resilient to evil maid at-    of ring 0 code.
+tacks [23], cold boot attacks [7], and other scenarios where        An ASCII passphrase is initially entered at system boot
+attackers might gain physical access to a running target         time. The kernel then derives an AES key from the user’s
+system. In this section, we describe the threat model, as-       input using SHA-256 applied a number of times, and stores
+sumptions, and implementation of Tresor [18], a recent,          the resulting key into the debug registers. The kernel im-
+representative example of CPU-bound disk encryption. We          mediately wipes the memory used for the initial passphrase
+stress, however, that while we ground our discussion in the      and AES key derivation. On multi-core machines, the same
+example of Tresor, the main ideas directly carry over to         key is written in the debug registers of all cores.
+similar proposals such as LoopAmnesia. Where appropri-              Other CPU-bound encryption schemes use different regis-
+ate, we highlight details specific to Tresor.                    ters for the same purpose. For instance, LoopAmnesia uses
+                                                                 Intel Machine Specific Registers (MSRs), and the previous
+2.1 Threat Model                                                 version of Tresor uses the Intel Streaming SIMD Exten-
+   Tresor adopts a strong adversarial model, in which at-        sion (SSE) registers [17].
+tackers can execute arbitrary code in ring 3 on IA32 systems.
+Therefore, attackers can execute code with root privileges on    AES Implementation.
+UNIX-like systems, or as ADMINISTRATOR or SYSTEM                    Tresor relies upon the Intel AES-NI instruction set to
+on Windows-based systems. However, attackers should not          perform AES encryption. Recent Intel CPUs—e.g., Core i5
+be able to execute code in ring 0, and Tresor takes several      and Core i7—implement this instruction set to support AES
+steps to prevent this from occurring—even when such execu-       encryption and decryption in hardware. The aesenc(x,y)
+tion would normally be allowed—that are described below.         CPU instruction performs one round of AES encryption
+Similarly, attackers should not be able to access kernel mem-    (SubBytes, ShiftRows, MixColumns, and AddRoundKey) in
+ory.                                                             one CPU cycle. Here, (x,y) are drawn from the set of
+   Tresor assumes that it is run directly on the hardware,       sixteen SSE registers xmm0 to xmm15. The first register x
+and not as a virtualized guest that could be introspected by     contains the current round key, and the second register y
+a privileged host operating system.                              contains the current state of the AES encryption. The out-
+   Tresor does not guarantee that legitimate ring 0 code         put of aesenc, the AES state, is written into the destination
+will not leak information about the encryption key from the      register y. Therewith, Tresor encrypts one plaintext block
+CPU, e.g., by copying values from debug registers or exe-        completely outside of RAM.
+cuting program paths that are dependent on debug register           To generate the different round keys completely outside of
+values.                                                          RAM, Tresor uses the aeskeygenassist instruction. The
+                                                                                             Target Memory
+                                                                 IDT Entry
+
+
+
+
+                                         FireWire                                          Attack
+                                                                 Interrupt                Payload
+                                                                 Handler
+                         Attacker
+                                                                                          Enc. Key
+
+
+
+
+Figure 1: Overview of Tresor-Hunt. The attacker overwrites physical memory in the target system to hook an interrupt
+handler. Then, an attack payload is executed that extracts the disk encryption key from the CPU into memory. The attacker
+can then initiate a DMA transfer to obtain the key.
+
+
+AES key is copied from the debug registers into the first SSE      if the above assumptions hold and kernel integrity can be
+register xmm0. Using aeskeygenassist, the 13 subsequent            guaranteed against any local attacker with full user space
+round keys can be derived from xmm0 and are written into           privileges, DMA-based attacks are powerful enough to cir-
+xmm1 to xmm13.                                                     cumvent all of the above protection mechanisms.
+  To enable access to SSE registers during encryption, Tre-
+sor defines the complete 14 round AES encryption within            3.     A CPU-BOUND ENCRYPTION ATTACK
+an atomic block in the kernel. This block cannot be in-
+terrupted, and SSE registers are saved while entering this           While CPU-bound disk encryption systems like Tresor
+block and restored before leaving. Being atomic, neither           increase the difficulty for an adversary to compromise disk
+preemption by scheduling nor interrupts can disturb AES            encryption keys, they are not impervious to attack under
+encryption and potentially leak the content of the registers       the threat model discussed in Section 2. In this section, we
+to RAM.                                                            present an end-to-end attack against Tresor, which we call
+  Finally, Tresor exports its AES interface to the Linux           Tresor-Hunt. Note that while we focus on Tresor as a
+Crypto-API. This makes it available to standard Linux disk         case study, the techniques we employ generalize to any com-
+encryption software such as dm-crypt.                              bination of CPU-bound disk encryption scheme, IA32-based
+                                                                   OS, and DMA-capable hardware bus. In particular, while
+                                                                   incorporating OS-specific knowledge would greatly simplify
+Kernel Integrity.                                                  the attack—and would clearly be desirable should this infor-
+   As dictated by the threat model, Tresor assumes that at-
+                                                                   mation be confirmed for a particular target—we show that
+tackers cannot run arbitrary code in ring 0. To enforce this,
+                                                                   OS-specific details are not required, and that the attack is
+Tresor takes additional steps to prevent the otherwise-
+                                                                   equally applicable to Windows, Mac OS X, and Linux with-
+allowed execution of attacker-controlled code in a kernel con-
+                                                                   out a priori knowledge of which OS is deployed on the tar-
+text.
+                                                                   get.
+  1) The ptrace system call is modified to disallow access         3.1       Attack Overview
+     to the debug registers. Normally, ptrace allows user
+                                                                     Figure 1 presents a graphical overview of the attack. We
+     space programs such as debuggers to read and write
+                                                                   outline the individual steps here.
+     debug registers, e.g., to set hardware breakpoints.
+
+  2) Kernel memory introspection from user space, enabled               1) First, the attacker gains physical access to the running
+     by special devices such as /dev/kmem, is disallowed.                  IA32-based target system and attaches a device to a
+     Otherwise, an attacker with sufficient ring 3 privileges              DMA-capable bus, e.g., FireWire.
+     could trivially read and write into kernel space, modi-
+                                                                        2) The device initiates a DMA transfer to recover the
+     fying, e.g., the atomic block within the kernel to read
+                                                                           contents of physical memory.
+     out debug registers.
+                                                                        3) The device analyzes the physical memory dump, and
+  3) Similarly, support for loadable kernel modules (LKMs)                 identifies the kernel paging structures and interrupt
+     is removed. Otherwise, an attacker can insert a kernel                descriptor table (IDT).
+     module that reads out the debug registers.
+                                                                        4) Using information derived from these structures, the
+  These assumptions can be generalized to a kernel integrity               device prepares an attack payload.
+property. Essentially, any CPU-bound encryption system
+depends on the integrity of kernel code, which is difficult to          5) The device performs a DMA transfer to inject the at-
+guarantee in general. We will now demonstrate that, even                   tack payload into the memory of the target system.
+  6) The payload executes within a kernel context—i.e.,           In the following discussion, we refer to the IA32e—i.e., 64
+     ring 0—and copies the Tresor encryption key from             bit—representation of these structures. Since it is relatively
+     the CPU into a predetermined location in physical            straightforward to heuristically infer the machine word size
+     memory.                                                      for a target architecture by examining a physical memory
+                                                                  dump, we assert that this is without loss of generality.
+  7) The device initiates a final DMA transfer to obtain the
+     disk encryption key from memory.
+                                                                  IA32e Interrupt Descriptor Table (IDT).
+   Note that each of the above steps makes no assumptions            The IDT is an IA32-specific structure that allows software
+on the target system aside from the presence of a DMA-            to register handlers for system events such as interrupts and
+capable bus and an IA32-derived architecture. In particular,      exceptions. The IDT itself is a contiguous array of descrip-
+virtually any modern OS for this architecture will make use       tors that map an interrupt vector to an interrupt service
+of hardware paging for features such as process isolation and     routine (ISR). Each vector serves as an index into the ar-
+virtual memory, as well as interrupt handling for features        ray. Examples of standard interrupt vectors for the IA32
+such as device service requests and scheduling.                   architecture include the breakpoint exception #BP (3), the
+   In the following, we discuss details of the individual steps   general protection exception #GP (13), and page fault excep-
+of the attack.                                                    tion #PF (14). In addition, system-specific handlers can be
+                                                                  mapped for vectors 32-255.
+3.2 Accessing System Memory                                          The CPU refers to the IDT’s location in memory through
+   In our instantiation of the attack, we use a FireWire bus      the IDTR register, the value of which is loaded from memory
+to perform DMA transfers to and from system memory.               and stored to memory using the lidt and sidt instructions,
+FireWire, or IEEE 1394, is a hardware specification for           respectively. The IDTR specifies both the size of the IDT
+high-speed peer-to-peer device communication. Most im-            (minus 1), and the base of the table in memory.
+portantly for our purposes, since FireWire is DMA-capable,           The IDT serves as an ideal, OS-agnostic mechanism for lo-
+it allows for unimpeded access to main memory.                    cating code on IA32-based systems with the following prop-
+   Our prototype extends Inception [13], an existing tool         erties: a) the code executes in ring 0, and b) it is potentially
+for gaining privileged access to machines with an accessible      executed very often. While directly overwriting an IDT in
+FireWire bus. The tool’s main purpose is to attack common         memory is inadvisable due to the certain consequence that
+(non-CPU-bound) disk encryption systems by using physi-           the machine will reset itself, each IDT entry does point to a
+cal memory overwrites to grant root access to an attacker.        function that can be hooked.
+The particular overwrites to perform are guided by a set of          In particular, the approach we adopt is to select a system-
+hardcoded signatures for a set of popular Linux-based oper-       specific interrupt vector, resolve its handler, and extract the
+ating systems. However, we merely build upon Inception’s          first 16 bytes. We save these for later restoration. Then, we
+ability to read and write to physical memory. The remain-         inject a jump to the location of our attack payload. This
+der of our attack is built as a novel extension to the tool,      payload will be responsible for implementing our attack, as
+and bears only superficial resemblance to its approach.           well as removing the hook and restoring the original initial
+   A notable limitation of FireWire is that it is limited to      ISR instruction sequence.
+accessing the first 4 GB of memory. This limitation, how-
+ever, did not impede the ability of our attack to successfully    Identifying the IDT.
+compromise Tresor keys. This is due to the fact that the            While the attack is, in principle, straightforward, there
+memory of interest resides at a relatively low physical ad-       are several difficulties that arise. The first has to do with
+dress for the systems we attacked. Additionally, given the        identifying the location of the IDT in memory. Recall that
+nature of the data structures we target, there is little reason   the standard means for accomplishing this is to execute the
+to expect that this condition will not hold in other environ-     sidt instruction, which stores the value of the IDTR register
+ments.                                                            into a specific location in memory. For instance, the follow-
+                                                                  ing assembly routine would place the contents of IDTR in the
+3.3 Hijacking Kernel Control Flow                                 memory location specified by the first argument in rdi.
+  Given a physical memory dump of the system obtained
+by Inception, the objective is then to analyze the dump in                  ; extern void __sidt(void *idtr)
+order to successfully execute code in ring 0—i.e., within the
+kernel context. An obvious approach here would be to use                    bits 64
+standard kernel hooking techniques; that is, to overwrite                   section .text
+a known kernel function pointer to redirect control flow to
+code that we inject into physical memory. This approach,                    global __sidt
+however, requires OS-specific knowledge to identify these
+function pointers and, therefore, is not suitable when the                  __sidt:
+target OS is not known a priori.                                                sidt [rdi]
+  Instead, the approach we adopt is to rely only upon data                      ret
+structures present in the target system’s memory that are
+required by the IA32 architecture specification. In partic-          Unfortunately, this is a chicken-and-egg problem: to exe-
+ular, our attack uses a combination of the kernel paging          cute our attack, we need to locate the IDT, but before we
+structures and interrupt descriptor table (IDT) to identify       gain control of the system, we cannot execute any instruc-
+suitable locations to a) inject an attack payload to execute      tions. Similarly, our DMA-based access to the system does
+in ring 0, and b) to redirect control flow to that payload.       not allow us to directly examine the state of the CPU.
+   Instead, we utilize a technique for heuristically identifying        6) Reserved bits in each entry at each node of the tree
+an IDT by scanning a physical memory dump. Our heuris-                     are properly set to zero.
+tics rely both on architectural constraints on IDTs as well
+as the fact that there exists much regularity in the values             7) The ratio of pages with only ring 0 access to those with
+for each field of each IDT entry. While these constraints are              ring 3 access is above a fixed threshold.
+certainly not foolproof, our experiments demonstrate that               8) The number of mapped pages is above a fixed thresh-
+our heuristics are effective in practice.                                  old.
+   In particular, our scan searches for a block of contiguous
+memory that satisfies the following properties.                      The first two properties above are architectural constraints;
+                                                                   the second two are universal characteristics of kernel mem-
+  1) The memory region is page-aligned to a 4 KB bound-            ory maps (most pages should only be accessible to the ker-
+     ary.                                                          nel, and a minimum number of pages should be mapped
+  2) The high-order bits of each entry’s ISR are self-similar.     into physical memory). As in case of the IDT identification
+                                                                   heuristics, the above was sufficient to uniquely identify the
+  3) The type of each entry is one of the three permissible        kernel paging structures in our experiments.
+     values—i.e., 5, 6, or 7.
+                                                                   3.4      Preparing an Attack Payload
+  We found that this approach was sufficient to reliably              After resolving the location of the IDT and kernel paging
+identify IDT locations in our experiments. For more details,       structures, the next step is to construct the actual attack
+please refer to Section 4.                                         payload—i.e., the code that will be injected into the system
+                                                                   to execute with ring 0 privileges. Given the address of the
+Identifying IA32e Paging Structures.                               ISR to hook and the first 16 bytes of that ISR, this is quite
+  Locating the IDT in memory is not the only challenge,            simply accomplished by patching a compiled attack template
+unfortunately. A second obstacle arises from the fact that         such as shown in Figure 2. In particular, INT_ADDR_MARK is
+interrupt vector handlers are specified as linear addresses,       a special byte sequence that marks the location of the attack
+while the attacker’s device is restricted to a physical view       payload to patch with the address of the original ISR. Sim-
+of memory. That is, the target kernel is executing in pro-         ilarly, INST_BUF_MARK is a special byte sequence that marks
+tected mode, with a set of paging structures mapping linear        the location to save the original initial instruction sequence
+addresses to physical addresses. In contrast, the attacker’s       for the target ISR.
+device addresses physical memory. Therefore, without the
+ability to associate linear addresses with physical addresses,     3.5      Executing the Attack Payload
+the device is unable to perform (at least) three critical tasks:      Execution of the attack payload requires two additional
+a) locate the physical address of a particular ISR given its       steps: a) injecting the payload into a writable and exe-
+virtual addresses in the IDT, b) hook the ISR with the vir-        cutable page in kernel memory, and b) patching the target
+tual address of the attack payload, and c) construct the at-       ISR to redirect control flow to the location of the injected
+tack payload such that it refers to the virtual address of the     payload.
+original ISR in order to remove the hook.                             Our attack prototype accomplishes the first task by travers-
+  Therefore, in addition to locating the IDT, it is necessary      ing the kernel memory map to discover a suitable physical
+to parse the kernel memory map as specified by the kernel          page. The second task is completed by selecting a tar-
+paging structures. However, we face a similar situation to         get ISR and replacing its initial instructions with a jmp
+the case of the IDT and sidt instruction. The root of the          ATTACK_PAYLOAD_ADDR instruction. At that point, the next
+paging structures is usually contained in the cr3 register,        time that the selected interrupt is raised, control of the sys-
+but accessing that value requires execution of multiple mov        tem will be redirected to the attack payload. It will copy the
+instructions. Of course, the attacker is unable to do so at        contents of the debug registers to a predetermined location
+this point.                                                        in RAM, unhook the targeted ISR, and continue execution
+  Accordingly, we adopt a similar approach of heuristically        of that ISR. The attacker’s device will then copy out the en-
+identifying the kernel’s paging structures. Here, we rely on a     cryption key, defeating the CPU-bound property of the disk
+combination of architectural constraints and OS-independent        encryption system.
+characteristics of kernel memory maps. In particular, we
+scan physical memory for a hierarchical paging structure           4.     EVALUATION
+that exhibits the following properties.
+                                                                     In the following section, we report on an evaluation of
+  1) The paging structure tree is rooted at a valid page map       Tresor-Hunt. In particular, we focus on two key aspects of
+     level 4 (PML4) table.                                         the attack: a) how effective are the heuristics used to identify
+                                                                   IDTs and kernel paging structures, and b) how effective is
+  2) PML4 entries, if present, point to valid page directory       the attack in practice.
+     pointer tables (PDPTs).
+                                                                   4.1      Data Structure Identification
+  3) PDPT entries, if present, point to valid page directo-           The goal of this experiment is to quantify the accuracy
+     ries (PDs).                                                   of the heuristics we use to identify IDTs and kernel pag-
+  4) PD entries, if present, point to valid page tables (PTs).     ing structures. Accordingly, we extracted physical memory
+                                                                   dumps for several IA32-based operating systems, including
+  5) Each node in the tree is page-aligned to a 4 KB bound-        Linux 3.3.7, FreeBSD 9.0, and Mac OS X 10.7.3, and ap-
+     ary.                                                          plied our heuristics. In each case, we successfully identified
+         global extract_key                                       cess to cr3 is architecturally restricted to ring 0 code. In
+                                                                  all cases, our heuristics were able to uniquely identify the
+         ; extract the disk encryption key                        correct location of the PML4 table.
+         extract_key:                                                As a result, while it is certainly possible to falsely iden-
+             ; copy debug registers                               tify an IDT or kernel paging structure, we conclude that
+             mov rax, dr0                                         our heuristics are effective in practice. We speculate that
+             mov [dbg_regs.dr0 wrt rip], rax
+                                                                  this might be partially attributable to the fact that we per-
+             mov rax, dr1
+                                                                  form our scan as a linear sweep from low to high physical
+             mov [dbg_regs.dr1 wrt rip], rax
+                                                                  addresses. Since the data structures of interest tend to be
+             mov rax, dr2
+                                                                  initialized early in the boot process, they also tend to reside
+             mov [dbg_regs.dr2 wrt rip], rax
+                                                                  in low physical memory and are therefore discovered before
+             mov rax, dr3                                         false positives might be encountered.
+             mov [dbg_regs.dr3 wrt rip], rax
+                                                                  4.2      Performance
+              ; restore original instructions
+              mov rdx, INT_ADDR_MARK                                 In this experiment, we validate that Tresor-Hunt is able
+              mov rax, [inst_buf.x0 wrt rip]                      to efficient and successfully extract disk encryption keys
+              mov [rdx], rax                                      from the CPU. Since Tresor is only available for Linux,
+              mov rax, [inst_buf.x1 wrt rip]                      we performed this experiment solely for that OS, although
+              mov [rdx+0x08], rax                                 we speculate that the results of this experiment would not
+                                                                  differ significantly in other environments.
+              ; jump to original handler                             We performed 10 trials of the attack against a Linux
+              jmp [rdx]                                           3.0.31 kernel patched with Tresor on machine with an In-
+                                                                  tel Core i7 CPU and 16 GB of memory. In each case, the
+         ; original instruction buffer                            time to perform the attack was dominated by the time to
+         inst_buf:                                                extract the initial physical memory dump, which was on the
+             .x0 dq INST_BUF_MARK                                 order of several minutes. In comparison, the time required
+             .x1 dq 0x00                                          to analyze the memory dump, construct the attack payload,
+                                                                  inject the payload, and extract the key was negligible.
+         ; debug register dump                                       As a result, we conclude that the attack is highly feasible
+         dbg_regs:                                                for the threat model described in Section 2, where an adver-
+             .dr0 dq 0x00                                         sary can gain unobserved physical access to a DMA-capable
+             .dr1 dq 0x00                                         bus on an unattended target machine.
+             .dr2 dq 0x00
+             .dr3 dq 0x00                                         5.     DISCUSSION
+         global attack_len                                           We have demonstrated that CPU-bound encryption is in-
+         attack_len dq $-extract_key                              sufficient to securely encrypt a hard disk in the face of DMA
+                                                                  attacks. However, we will now discuss other techniques that
+                                                                  allow efficient, realistic protection against such attacks.
+Figure 2: Example Tresor-Hunt attack payload template.
+                                                                  Disabling DMA.
+                                                                     The most intuitive way to prevent DMA attacks is to
+                        OS    Handler MSBs
+                                                                  simply disable DMA. Microsoft suggests this, for example
+              Linux 3.3.7     0xffffffff81000000                  to protect BitLocker full disk encryption [15]. Similarly,
+            FreeBSD 9.0       0xffffffff80b00000                  the “old” Linux FireWire protocol stack ieee1394 (until
+         Mac OS X 10.7.3      0xffffff80002d0000                  2010 [10]) offered a command line parameter phys_dma=0
+                                                                  when loading the FireWire kernel module to completely dis-
+Table 1: Common bits for IDT entry handler addresses for          able DMA [8].
+a selection of IA32-based operating systems.                         While disabling DMA is an effective protection of DMA
+                                                                  attacks, this solution is not acceptable in many scenarios
+                                                                  due to the implied performance penalty.
+the IDT for each operating system when compared to the               A more sophisticated way of disabling DMA for FireWire
+ground truth of executing the sidt instruction.                   is used in Mac OS X Lion with FileVault 2 [1]: FireWire is
+  Table 1 displays the results of one aspect of the heuristics,   only disabled is the host machine enters “sleep” mode, e.g.,
+namely the check for common bits of potential ISR handler         the lid of a laptop is closed. To re-enable DMA, the user
+addresses. For each OS tested, it is clear that many of the       password has to be entered on wake-up of the machine. This
+most-significant bits are shared, and they clearly correspond     protection helps against DMA attacks, e.g., if a laptop is left
+to kernel linear addresses, which tend to be located high in      somewhere “unattended”, but does not offer any defense in
+virtual memory.                                                   case of desktop or server machines that are running most of
+  A similar experiment was performed for the heuristics to        the time unattended.
+resolve the location of the kernel paging structures. In this
+case, kernel drivers were written to directly access cr3 as       Device Whitelisting.
+appropriate, since (as opposed to the sidt instruction) ac-            The DMA attack we have demonstrated requires attach-
+ing a malicious device to a target machine’s FireWire port.           Consequently, by using an IOMMU, the kernel could ex-
+The malicious device initiates DMA transfers to carry out          plicitly protect certain memory regions against reading or
+the attack. To do so, however, the target machine’s FireWire       writing. The availability of an IOMMU would not only
+controller has to generally enable DMA transfer for this de-       protect against DMA-based attacks, but also render CPU-
+vice. By default, today’s operating systems enable DMA for         bound encryption superfluous. As memory regions contain-
+any device attached.                                               ing a cryptographic key can be protected using the IOMMU,
+   Consequently, one way to mitigate DMA attacks would             there would be no need to perform encryption outside RAM
+be to authenticate any DMA device to the kernel before al-         anymore.
+lowing to perform DMA transfer, i.e., enabling DMA at the             In practice, only recently Intel and AMD have introduced
+FireWire controller. Only valid, benign FireWire devices           IOMMUs (“VT-d” and “AMD-Vi”) for their latest chipsets.
+trusted by the user will get permission to use DMA. How-           Currently IOMMUs are used in hypervisors to allow safe
+ever, the FireWire standard does not support device-host           DMA transfers between attached devices and guest operat-
+authentication. Enabling strong cryptographic authentica-          ing systems. As a matter of fact, today none of the popular
+tion would require deep changes in the FireWire firmware           operating systems supports IOMMU, and enabling support
+on devices and host controllers.                                   for IOMMUs requires significant changes to the operating
+   Still, a weaker form of authentication, simple “identifica-     system.
+tion” is possible even with standard FireWire devices and
+firmwares. Each FireWire device comes with a 64 bit Glob-
+ally Unique IDentifier (GUID) readable by the kernel. As
+                                                                   6.   RELATED WORK
+soon as a new FireWire device is attached to the FireWire             TreVisor [19] is a CPU-bound encryption system that
+bus, kernel and host controller reset and re-initialize the        isolates the encryption process in a hypervisor (BitVisor)
+FireWire bus. As part of the initialization, the host con-         on top of Linux. In addition, TreVisor uses Intel’s VT-d
+troller can enable DMA for all attached devices.                   IOMMU technology to restrict memory regions accessible by
+   For increased security, instead of simply enabling DMA by       DMA to protect the integrity of the hypervisor. While effec-
+default, the kernel can check in advance the GUID of the at-       tive, this approach has several drawbacks that render it im-
+tached FireWire device. If the GUID is part of a “whitelist”       practical in the real world. First, the use of a hypervisor au-
+of allowed FireWire devices, the kernel will allow DMA for         tomatically disables virtualization software such VirtualBox
+the host controller, otherwise the kernel will disable DMA.        and VMware, as well as rendering debug registers inacces-
+The only requirement for this is a kernel accessible whitelist     sible. Second, although the authors use Intel’s AES-NI [11]
+where the user stores the GUID of his trusted FireWire de-         technology to compute individual AES rounds in hardware,
+vices. Using the FireWire stack of current Linux kernels, this     performance decreases by up to 50% in this setup. Finally,
+whitelisting technique can be implemented in a straightfor-        Intel’s recent VT-d IOMMU is not used by any major oper-
+ward manner by modifying the host controller initialization        ating system today, and we do not conjecture its availability
+code in init_ohci1394_dma.c and ohci.c.                            in the near future since using an IOMMU requires major
+   The above identification is clearly not authentication: if      changes to an operating system and its kernel.
+an attacker can spoof or guess the GUID of a trusted device,          Mac OS X’s FileVault 2 [1] has been reported to dis-
+an impersonation attack is possible. Still, if the user protects   able FireWire and Thunderbolt DMA whenever the com-
+access to his trusted FireWire devices, the GUID can provide       puter goes into “sleep mode” (standby), for example as soon
+sufficient protection against DMA attacks.                         as the user closes the lid of a laptop [14, 6]. If the user
+                                                                   wakes up the computer from sleep, an “unlock password”
+Hardware Disk Encryption.                                          has to be entered to resume normal operation and re-enable
+   With hardware disk encryption techniques, the actual en-        DMA. While in theory this is an effective countermeasure
+cryption and decryption of data is performed by the hard           against any DMA attack, it is not applicable to a running
+disk itself and not by the host machine. Only during an ini-       system. Along the same lines, to protect BitLocker disk en-
+tial phase at, e.g., boot time the host exchanges an encryp-       cryption again DMA attacks, Microsoft suggests disabling
+tion key with the hard disk. DMA attacks are impossible            DMA transfer completely [15].
+against hardware disk encryption. Many hard disk manufac-             A related hardware attack against disk encryption sys-
+turers offer hard disk with hardware disk encryption [24, 9,       tems is the cold boot attack [7]. A cold boot attack exploits
+27]. Although using hardware disk encryption successfully          the fact that contents of DRAM memory usually survives
+protects against DMA attacks, current solutions only fill a        for some amount of time without power. An attacker can
+niche: they are (hardware) specific, only support the Win-         physically remove memory modules from a target machine,
+dows operating system, often require support for Trusted           analyze them, and recover sensitive data. Contrary to DMA
+Computing hardware on the host computer, and are expen-            attacks, cold boot attacks can be mitigated with CPU-bound
+sive compared to software-based solutions.                         encryption.
+
+IOMMU.                                                             7.   CONCLUSIONS
+   Similar to a traditional memory management unit (MMU),            CPU-bound encryption systems, such as LoopAmnesia
+an IOMMU is a piece of hardware that controls access to            and Tresor, attempt to prevent the disclosure of disk en-
+physical memory for peripheral devices. Located between            cryption keys from powerful adversaries that have full ring 3
+DMA-capable devices and the physical memory, it trans-             privileges and physical access to the machine. In this paper,
+lates virtual addresses as used by DMA devices into physi-         we present Tresor-Hunt, a novel, realistic, and concrete
+cal memory addresses. Moreover, an IOMMU controls which            attack that bypasses the protection afforded by one such
+device can read or write to which physical memory address.         system.
+   Our attack relies on the insight that DMA-capable adver-        [12] N. P. Jr., T. Fraser, J. Molina, and W. Arbaugh.
+saries are not restricted to simply reading physical memory,            Copilot – a Coprocessor-based Kernel Runtime
+but can write arbitrary values to memory as well. Tresor-               Integrity Monitor. In Proceedings of USENIX Security
+Hunt leverages this insight to inject a ring 0 attack payload           Symposium, pages 179–194, San Diego, USA, 2004.
+that extracts disk encryption keys from the CPU into the           [13] C. Maartmann-Moe. Inception.
+target system’s memory, from which it can be retrieved using            http://www.breaknenter.org/projects/inception/,
+a normal DMA transfer.                                                  2011.
+   Our implementation of this attack demonstrates that it          [14] C. Maartmann-Moe. Adventures with Daisy in
+can be constructed in a reliable and OS-independent manner              Thunderbolt-DMA-land: Hacking Macs through the
+that is applicable to any CPU-bound encryption technique,               Thunderbolt interface.
+IA32-based system, and DMA-capable peripheral bus. Fur-                 http://www.breaknenter.org/, 2012.
+thermore, it does not crash the target system or otherwise         [15] Microsoft. Blocking the SBP-2 driver to reduce 1394
+significantly compromise its integrity. Our evaluation sup-             DMA threats to BitLocker.
+ports the OS-independent nature of the attack, as well as its           http://support.microsoft.com/kb/2516445, 2011.
+feasibility in real-world scenarios. Finally, we discuss several
+                                                                   [16] Microsoft. BitLocker Drive Encryption Overview.
+countermeasures that might be adopted to mitigate this at-
+                                                                        http://technet.microsoft.com/en-
+tack and render CPU-bound encryption systems viable.
+                                                                        us/library/cc732774.aspx, 2012.
+                                                                   [17] T. Müller, A. Dewald, and F. Freiling. A Cold-Boot
+8. REFERENCES                                                           Resistant Implementation of AES. In Proceedings of
+ [1] Apple. FileVault 2.                                                European Workshop on System Security, Paris, FR,
+     http://support.apple.com/kb/HT4790, 2012.                          2010.
+ [2] B. Böck. Firewire-based Physical Security Attacks on         [18] T. Müller, F. Freiling, and A. Dewald. TRESOR runs
+     Windows 7, EFS and BitLocker.                                      encryption securely outside RAM. In Proceedings of
+     http://www.securityresearch.at/publications/                       USENIX Security Symposium, San Francisco, CA
+     windows7_firewire_physical_attacks.pdf, 2009.                      USA, 2011. USENIX Association.
+ [3] A. Boileau. Hit by a Bus: Physical Access Attacks             [19] T. Müller, B. Taubmann, and F. Freiling. TreVisor –
+     with Firewire. Ruxcon,                                             OS-Independent Software-Based Full Disk Encryption
+     http://www.security-assessment.com/files/                          Secure Against Main Memory Attacks. In Proceedings
+     presentations/ab_firewire_rux2k6-final.pdf,                        of the Conference on Applied Cryptography and
+     2006.                                                              Network Security, Singapore, 2012. To appear.
+ [4] dm-crypt developers. dm-crypt: a device-mapper                [20] P. Panholzer. Physical Security Attacks on Windows
+     crypto target.                                                     Vista. https://www.sec-
+     http://www.saout.de/misc/dm-crypt/, 2012.                          consult.com/files/Vista_Physical_Attacks.pdf,
+ [5] M. Dornseif. Owned by an iPod: Firewire/1394 Issues.               2008.
+     PacSec, http://md.hudora.de/presentations/                    [21] Passware. Passware Kit Forensic 11.7.
+     firewire/PacSec2004.pdf, 2004.                                     http://www.lostpassword.com/kit-forensic.htm,
+ [6] T. Garrison. Firewire Attacks Against Mac OS Lion                  2012.
+     FileVault 2 Encryption. http://www.frameloss.org/,            [22] K. Poulsen. Kingpin: How One Hacker Took Over the
+     2011.                                                              Billion-Dollar Cybercrime Underground. Crown, 2011.
+ [7] J. Halderman, S. Schoen, N. Heninger, W. Clarkson,            [23] B. Schneier. Evil Maid Attacks on Encrypted Hard
+     W. Paul, J. Calandrino, A. Feldman, J.Appelbaum,                   Drives. http://www.schneier.com/blog/archives/
+     and E. Felten. Lest We Remember: Cold Boot Attacks                 2009/10/evil_maid_attac.html, October 2009.
+     on Encryption Keys. In Proceedings of USENIX                  [24] Seagate. Momentus 5400 FDE.2.
+     Security Symposium, pages 45–60, San Jose, CA USA,                 http://www.seagate.com/docs/pdf/marketing/po_
+     2008. USENIX Association.                                          momentus_5400_fde.pdf, 2008.
+ [8] U. Hermann. Physical memory attacks via                       [25] P. Simmons. Security Through Amnesia: A
+     Firewire/DMA – Part 1: Overview and Mitigation                     Software-Based Solution to the Cold Boot Attack on
+     (Update) . http://www.hermann-                                     Disk Encryption. In Proceedings of Annual Computer
+     uwe.de/blog/physical-memory-attacks-via-                           Security Applications Conference, pages 73–82,
+     firewire-dma-part-1-overview-and-mitigation,                       Orlando, FL USA, 2011.
+     2008.                                                         [26] Symantec. PGP Whole Disk Encryption.
+ [9] Hitachi. Safeguarding Your Data with Hitachi Bulk                  http://www.symantec.com/whole-disk-encryption,
+     Data Encryption.                                                   2012.
+     http://www.hgst.com/tech/techlib.nsf/techdocs/                [27] Toshiba. Toshiba Debuts Self-Encrypting Drive
+     74D8260832F2F75E862572D7004AE077, 2008.                            Technology. http://www.prnewswire.com/news-
+[10] IEEE 1394 FireWire WiKi. JuJu Migration.                           releases/toshiba-debuts-self-encrypting-drive-
+     https://ieee1394.wiki.kernel.org/index.php/                        technology-at-rsa-conference-2009-
+     Juju_Migration, 2012.                                              61822062.html, 2009.
+[11] Intel. Intel Advanced Encryption Standard                     [28] TrueCrypt. Free Open-Source On-the-Fly Encryption.
+     Instructions (AES-NI). http://www.intel.com/, 2010.                http://www.truecrypt.org/, 2012.
+

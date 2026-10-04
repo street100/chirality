@@ -1,0 +1,704 @@
+             On the Difficulty of Software-Based Attestation of
+                             Embedded Devices
+
+          Claude Castelluccia, Aurélien Francillon,                                                 Claudio Soriente
+                      Daniele Perito                                                          University of California, Irvine
+                                INRIA Rhône-Alpes                                                csorient@ics.uci.edu
+               {ccastel,francill,perito}@inrialpes.fr
+
+
+ABSTRACT                                                                             compromised nodes to isolate them from the network. This
+Device attestation is an essential feature in many security pro-                     is performed through code attestation, i.e., the base station
+tocols and applications. The lack of dedicated hardware and                          verifies that each of the nodes is still running the initial ap-
+the impossibility to physically access devices to be attested,                       plication and, hence, has not been compromised. Attestation
+makes attestation of embedded devices, in applications such                          techniques based on tamper-resistant hardware [7], while
+as Wireless Sensor Networks, a prominent challenge. Several                          possible [13] are not generally available, nor are foreseen to
+software-based attestation techniques have been proposed                             be cost effective for lightweight WSNs nodes.
+that either rely on tight time constraints or on the lack of                            Software-based attestation [23, 26, 28] is a promising solu-
+free space to store malicious code. This paper investigates                          tion for verifying the trustworthiness of inexpensive, resource
+the shortcomings of existing software-based attestation tech-                        constrained sensors, because it does not require dedicated
+niques. We first present two generic attacks, one based on                           hardware, nor physical access to the device.
+a return-oriented rootkit and the other on code compres-                                Previously proposed techniques are based on a challenge-
+sion. We further describe specific attacks on two existing                           response paradigm. In this paradigm, the verifier (usually
+proposals, namely SWATT and ICE-based schemes, and ar-                               the base station) challenges a prover (a target device) to com-
+gue about the difficulty of fixing them. All attacks presented                       pute a checksum of its memory. The prover either computes
+in this paper were implemented and validated on commodity                            the checksum using a fixed integrity verification routine or
+sensors.                                                                             downloads it from the verifier right before running the proto-
+                                                                                     col. In practice, memory words are read and incrementally
+                                                                                     loaded to the checksum computation routine. To prevent
+Categories and Subject Descriptors                                                   replay or pre-computation attacks, the verifier challenges
+K.6.5 [Operating Systems]: Security and Protection                                   the prover with a nonce to be included in the checksum
+                                                                                     computation. Since the verifier is assumed to know the exact
+                                                                                     memory contents and hardware configuration of the prover, it
+General Terms                                                                        can compute the expected response and compare it with the
+Experimentation,Security                                                             received one. If values match, the node is genuine, otherwise,
+                                                                                     it has most likely been compromised.
+Keywords
+Software-Based Attestation, Return-Oriented Programming,
+                                                                                     Contributions.
+                                                                                        This paper highlights shortcomings of several attestation
+Code Compression, Embedded Systems, Wireless Sensor
+                                                                                     techniques for embedded devices and shows practical attacks
+Networks, Indisputable Code Execution, SWATT
+                                                                                     against them. First, we present a Rootkit for embedded
+                                                                                     systems – a malicious program that allows a permanent
+1. INTRODUCTION                                                                      and undetectable presence on a system [12] – that circum-
+  Embedded systems are employed in several critical environ-                         vents attestation by hiding itself in non-executable memories.
+ments where correct operation is an important requirement.                           The implementation of this attack uses a technique called
+Malicious nodes in a Wireless Sensor Network (WSN) can be                            Return-Oriented Programming (ROP) [27, 4], a generaliza-
+used to disrupt the network operation by deviating from the                          tion of return-into-libc [30, 20, 18]. ROP can be used by the
+prescribed protocol or to launch internal attacks. Preventing                        adversary to compromise the node and perform arbitrary
+node compromise is difficult; it is therefore desirable to detect                    computations without injecting code. Node compromise is
+                                                                                     achieved by reusing and controlling pieces of code already
+                                                                                     present in the device’s memory. Second, we present an attack
+                                                                                     that uses code compression to free memory space which can
+Permission to make digital or hard copies of all or part of this work for            be used to hide malicious code.
+personal or classroom use is granted without fee provided that copies are               We then describe some specific attacks against previously
+not made or distributed for profit or commercial advantage and that copies           proposed attestation protocols, ultimately showing the diffi-
+bear this notice and the full citation on the first page. To copy otherwise, to
+republish, to post on servers or to redistribute to lists, requires prior specific   culty of software-based attestation design.
+permission and/or a fee.
+CCS’09, November 9–13, 2009, Chicago, Illinois, USA.
+Copyright 2009 ACM 978-1-60558-352-5/09/11 ...$10.00.
+                                                                                             
+   
+                                                                                                            
+                                                                                  
+                                                                             
+                  !                                       
+                                                                                                                                       
+                    !                                                                                                               
+                                                                                                                                        
+                        "                    
+                                                                             
+                                                                                               
+             
+                          
+              
+                          
+                                                 
+                                                                                     Figure 2: Basic attestation challenge response pro-
+                                                                                     tocol
+Figure 1: Overview of memories on a MicaZ node;
+the EEPROM and external memories are accessed                                        Before attestation, the attacker has full control over all device
+from the I/O Registers.                                                              memories. It is therefore able to modify program and data
+                                                                                     memory or any other memories on the platform. However,
+                                                                                     we assume that at attestation time, while the malicious code
+Organization.                                                                        is still running, the attacker has no direct control on the
+   Section 2 introduces assumptions and surveys relevant
+                                                                                     device anymore. The attack succeeds if the device passes
+work in the area of attestation for embedded devices. Sec-
+                                                                                     the attestation protocol despite the presence of the malicious
+tion 3 presents two generic attacks that highlight flaws in
+                                                                                     code.
+several existing protocols, while Section 4 introduces details
+                                                                                        How the attacker installs its code on the device is be-
+of attacks implemented against SWATT [26] and ICE [22].
+                                                                                     yond the scope of this paper and is not discussed in detail.
+The paper concludes in Section 5.
+                                                                                     Malicious code installation could be performed via remote
+                                                                                     exploitation of a software vulnerability [9, 10, 11], a non
+2. ASSUMPTIONS AND OVERVIEW OF PRE-                                                  invasive hardware attack [2] or simply using an off-the-shelf
+   VIOUS WORK                                                                        JTAG programming adapter, if the feature is activated1 . Yet
+                                                                                     another possibility would be to use a non authenticated or
+2.1 Assumptions                                                                      vulnerable code update mechanism.
+                                                                                        Like in other proposals, we assume that the attested device
+Hardware platform description.                                                       cannot collude with malicious peers. This could be enforced,
+   Throughout the paper we use the MicaZ, an off-the-shelf                           for example, by restricting network access and discarding
+wireless sensor node. The MicaZ is an Atmel AVR based de-                            the result of the attestation if suspicious network activity
+vice with a Harvard memory architecture. Its memory layout                           is detected. Finally, we assume that the attacker does not
+is depicted in Figure 1, which includes program memory, data                         modify the device hardware. It is also assumed that the
+memory and external memory. Program memory is a flash                                verifier knows the hardware and memory configuration of
+memory that contains the application running on the sensor                           the prover.
+as well as the bootloader. The latter is a minimal program                           2.2 Software-based code attestation
+that is usually present on most devices to allow remote code
+update. Code updates are often required when, for example,                             All of the existing software-based attestation techniques
+a vulnerability is found and physically maintenance is not an                        are based on a challenge-response paradigm where the verifier
+option. Actually, most embedded devices are equipped with                            (usually the base station) challenges a prover (a target device)
+a bootloader [9], since devices without self-reprogramming                           to compute a checksum of its memory.
+capability would have limited value.                                                   This section describes the basic challenge-response protocol
+   The data memory contains the stack and statically al-                             and then presents how it is used by the existing software-
+located variables (Data sections) as well as CPU and I/O                             based attestation schemes.
+registers. The external memory is used to store data collected
+                                                                                     2.2.1 Challenge-response protocol
+from the environment.
+   While the presented attacks are validated on an experi-                              A challenge-response attestation routine uses a suitable
+mental platform composed of wireless sensor nodes, they are                          checksum function H(·) to compute the checksum of the
+not specific to WSNs. They exploit the characteristics of                            attested memory. A nonce provided by the verifier (Figure
+the micro-controller and device hardware. Proposed attacks                           2) is used as the first input to H(·); then memory words are
+are applicable to any embedded device that uses a similar                            sequentially read (from the first to the last) and incremen-
+micro-controller and communicates via an open channel. For                           tally input to the function. The output of the last iteration
+example, they could be applied to constrained systems embed-                         of the function is the result of the attestation. The nonce
+ded in cars [25], home automation and Advanced Metering                              provided by the verifier prevents pre-computation or replay
+Infrastructure (AMI) devices.                                                        attacks. Alternatively, the sequence of input memory words
+                                                                                     can be determined by a pseudo-random number generator,
+                                                                                     initialized with a seed provided by the verifier. In this case,
+Adversary model.
+                                                                                     to make sure that all memory words are used in the com-
+   As in other proposals [5, 21, 22, 23, 24, 26, 28, 33], the
+                                                                                     putation of the checksum with high probability, the number
+envisioned adversary has the objective of installing its ma-
+licious code in an executable memory of the target device                            1
+                                                                                       JTAG access can be deactivated before deployment, yet it
+and passing the attestation protocol without being detected.                         is often left active.
+of memory accesses increases from n to n ln(n), where n is        not aware of the attestation code and that the latter uses
+the total number of memory words2 . Pre-computation or            obfuscated predicates to prevent static code analysis. The
+replay attacks are prevented because it is not feasible for       protocol relies on the use of self modifying code to prevent
+the attacker to guess the seed ahead of time and learn the        analysis and modifications before the attestation code is
+sequence in which memory words are going to be input to           run. Self-modifying code is notoriously difficult to implement
+ H(·).                                                            and is therefore a questionable design choice for an attes-
+                                                                  tation protocol. Moreover, most embedded systems have
+2.2.2 Existing Proposals                                          their program memory on a flash memory which is usually
+                                                                  programmable by pages, after a page erase. It will therefore
+SWATT.                                                            be slow and complex, if not impossible, to implement self
+   SoftWare-based ATTestation (SWATT) by Seshadri et              modifying code on a flash based device3 .
+al. [26] relies on timing of sensor responses to identify com-
+promised nodes. In SWATT, the program memory is attested          ICE.
+by reading memory words in a pseudo-random fashion, using           Indisputable Code Execution (ICE) based schemes [23,
+a nonce provided by the verifier. If a compromised prover         24, 22] rely on an attestation procedure being performed on
+runs a modified version of the original code, some (or all)       the attestation routine itself, including the program counter
+memory accesses must be redirected to memory locations            in the computation. The idea behind it, is to prevent the
+where the original code words are, in order to compute a          adversary from mounting an attack where a modified attes-
+valid response. The authors claim that the overhead caused        tation routine located at a different place in memory is run.
+by redirection would be easily detected by the verifier. They     Unfortunately, not all platforms make the program counter
+claim to have implemented the fastest checksum function and       available to software. This is the case, for example, of the
+to have considered the fastest redirection routine and show       AVR family of micro-controllers 4 used on MicaZ devices.
+that it would still introduce a considerable overhead to check-   Porting ICE on this family of processors would require com-
+sum computation. Section 4.1.1 presents an implementation         plex changes or would just not be feasible. Additionally,
+of redirection that is faster than the one presented in [26],     Section 4.2 shows that weaknesses in the checksum function
+showing how difficult it is to design an attestation protocol     can be abused to mount a practical attack.
+based on tight timing constraints. Moreover, as SWATT
+does not attest data memory nor external storage, the prover      3. TWO GENERIC ATTACKS ON CODE AT-
+could store malicious code in one of those memories and
+restore it after attestation using ROP (Section 3.1).
+                                                                     TESTATION PROTOCOLS
+                                                                    This Section introduces two attacks that are applicable to
+Filling empty program memory.                                     several software-based code attestation protocols.
+   The authors of [33] introduce a protocol where sensors           The first attack circumvents malware detection by moving
+collaborate to attest the code authenticity of their peers. In    malicious code between program memory and non-executable
+their proposal, the free program memory space of each sensor      memory, during the code attestation procedure. This is
+is filled with randomness before deployment. The authors          achieved using a technique called Return-Oriented Program-
+claim that if the whole program memory is verified, the           ming. The second attack uses code compression to free space
+adversary would have no empty space to store its malware,         in the program memory in order to hide the malicious code.
+unless it deletes parts of the original memory contents (code     3.1 A Rootkit-based attack
+or random data). Section 3.2 shows that an attacker can
+compress the original code in program memory and gain               Recent work [27, 4, 15] showed that Return-Oriented Pro-
+enough free space to store and run its malicious program. As      gramming can be used to maliciously execute legitimate
+in SWATT, this protocol considers only program memory.            pieces of code on a system, even within the constraints im-
+   Choi et al. [5] take a similar approach to make sure that      posed by embedded systems [9]. These pieces of code are
+the prover is left with no space where to store the malicious     called gadgets and are sequences of instructions terminated
+code at attestation time. In their protocol, the prover uses a    by a return instruction. By crafting a stack and carefully
+random seed provided by the verifier to produce a pseudo-         controlling its return addresses an adversary can perform
+random bitstream and uses it to fill the empty memory             arbitrary computations5 . As a consequence, in order to de-
+locations. Hence, security is based on the prover’s compliance    termine the correct behavior of a device, it is not sufficient
+to the protocol. A malicious node would rather deviate            to verify the correctness of its code.
+from the original protocol, still trying to produce a valid         While ROP has been initially introduced to perform arbi-
+response. This could be achieved, for example, by generating      trary computations without injecting code and hence gain
+random bytes on the fly (e.g. using time-memory trade-offs),      control over a system, we demonstrate that it can also be
+instead of storing them in the program memory. Finally,           3
+                                                                    The MSP430 based Telosb mote with a Von Neumann mem-
+as in previous protocols, the authors consider only program       ory architecture can execute code present in data memory.
+memory.                                                           This makes self-modifying code easier to implement. How-
+                                                                  ever, the AVR based Mica family of motes can only execute
+                                                                  instructions from the flash memory.
+Self-modifying code based attestation.                            4
+                                                                    MIPS and 8051 suffer from the same limitation.
+  Shaneck et al. [28] perform attestation transferring the        5
+                                                                    If the malicious code has complete control over the data
+attestation code from the base station to the sensor at at-       memory, techniques such as memory safety [6] and stack
+testation time. The authors assume that the adversary is          canaries cannot prevent the usage of ROP. However, we
+                                                                  notice it could be prevented by Control Flow Integrity [1, 8,
+2
+    Using the Coupon Collector’s Problem.                         32].
+                        "
+                                                                                 void receive checksum request(uint8 t nonce){
+                                                   uint8 t checksum[8];
+                                                                     
+                                                                                   prepare checksum(nonce);
+                                     !
+                                                                                   do checksum(checksum);
+                                                               
+                                                                                   send(checksum);
+                                                                                   return;
+                                                                    
+                                                             }
+
+                                                                     
+                          
+                                                                                       Figure 4: Example of attestation function.
+                                                                      
+                                            
+                                                                                   Return-oriented programs: the ROP used to move the
+                         
+                                                                                 rootkit hiding code is composed of two gadgets chains (or
+                                                                                 return-oriented programs) in the data memory: the first
+ Figure 3: Return-Oriented Programming attack.                                   (ROP1) is used before attestation to erase the rootkit and
+                                                                                 restore the original program memory contents, while the
+                                                                                 second one (ROP2) is used after attestation to restore the
+used to implement a rootkit. We show that ROP can be                             rootkit.
+used to hide malware on an embedded system, and prevent
+its detection during the attestation procedure. We also show                     3.1.2 Attack description
+that ROP can be used to restore the malware after the at-                          When an attestation request is received (Initial State in
+testation procedure to re-gain control of the compromised                        Figure 3), the rootkit bootstrap code is called by the program
+device.                                                                          memory hook and performs the following operations:
+   The rootkit hiding code has been implemented on a MicaZ
+                                                                                     1. Copies ROP1 to data memory. The rootkit bootstrap
+sensor and only uses the instructions present in the device
+                                                                                        code is 620 bytes, hence it requires the gadget chain
+bootloader. It works by inserting a hook (a jump instruction)
+                                                                                        to use 3 reprogramming gadgets [9], each of them
+into the attestation routine. Upon attestation, the hook
+                                                                                        containing 256 bytes of the code to be restored. A
+triggers the rootkit hiding functionality that deletes the
+                                                                                        fourth reprogramming gadget is used to restore the pro-
+rootkit code from the program memory. In practice, the
+                                                                                        gram memory page where the program memory hook
+rootkit deletes its code from program memory executing
+                                                                                        is present.
+instructions (using ROP) stored in the bootloader. ROP
+is also used, once attestation is completed, to re-install the                       2. Writes ROP2 to data memory.
+rootkit and re-gain control over the device.
+   Figure 4 presents a generic attestation function. In our                          3. Copies the malicious payload to EEPROM (about 1
+prototype, we insert a hook to the rootkit bootstrap code, by                           KByte) where it will be temporarily stored until attes-
+replacing the first instruction of the attestation function with                        tation ends.
+a jump. When the latter is invoked the hook transfers execu-                         4. Places the data memory hook by changing the return ad-
+tion to the rootkit bootstrap code which deletes malicious                              dress (saved on stack) of the receive_checksum_request
+content (including itself) from the program memory. It then                             function.
+returns to the attestation code that runs on a clean program
+memory. Once attestation is over, the rootkit restores itself                        5. Removes the malicious payload from program memory.
+into program memory using ROP.                                                       6. Executes the first gadget chain (ROP1 ) that restores
+3.1.1 Rootkit description                                                               the program memory in its original state. Upon comple-
+                                                                                        tion ROP1 returns to the address of the receive_check-
+   Our rootkit requires two hooks: one in the program mem-                              sum_request function.
+ory at the beginning of the attestation routine and one in the
+data memory after the attestation function returns (Figure 3).                      The attestation function is therefore executed over a clean
+It is composed of different parts:                                               program memory (Attestation State in Figure 3). Its output
+   Rootkit bootstrap code: the code used to hide and re-                         is sent to the verifier and the receive_checksum_request
+store the malicious payload and itself from program memory.                      function returns. When the final ret instruction of this
+   Rootkit payload: the malicious code, i.e. the malware.                        function is executed the following actions are triggered:
+   Program memory hook: the hook installed in the
+                                                                                     1. The data memory hook launches the restoration gadget
+function receiving the attestation request message. Hook-
+                                                                                        chain (ROP2 ).
+ing is performed by replacing the first instruction of the
+receive_checksum_request function with a jump to the                                 2. The restoration gadget chain writes the rootkit bootstrap
+rootkit, so that the latter is called at each attestation re-                           code to program memory and executes it.
+quest.
+   Data memory hook: the second hook bootstraps the                                  3. The rootkit bootstrap code copies the malicious payload
+ROP that restores the rootkit in program memory. This                                   code from EEPROM to program memory.
+hook can not be included in program memory (e.g. at the                              4. The malicious payload re-installs the program memory
+end of the receive_checksum_request function) without                                   hook in the receive_checksum_request function; the
+being detected by the verifier. Therefore, it is added in                               device is therefore ready to receive a new attestation
+the stack, replacing the stored return address of the re-                               request (Initial State).
+ceive_checksum_request function.
+                                           Application         Size     Compression Gain (Bytes)
+                                                                                     (Bytes)    Huffman Gzip      PPM
+                         
+                                                     6LowPan Cli        23982      2669     8667    10180
+                                                                   Base Station       15778      1858     5400     7029
+                                                        Oscilloscope       13276      1679     4740     6091
+                                                                   ” Multi-hop        31836      4208     14241 16948
+                                                 ” Multi-hopLqi     23848      2952     9311    11611
+                                                                   Sense              2950        252      484     1124
+                                                                   Avg Gain (B)          -       2269     7186     8830
+                      
+                                                                   Avg Gain (%)          -       12.19    38.61   47.45
+             
+
+                                                                 Table 1: Compression results for Micaz applications
+           Figure 5: Compression Attack.                         (similar results where found for TelosB applications).
+
+
+3.1.3 Experimental results                                                         Sequential Access       Random Access
+  The rootkit detailed above was implemented on a MicaZ           Compression     Time Freed Space       Time Freed Space
+device and used to attack the attestation protocol presented       Algorithm      (Sec)    (Bytes)       (Sec)   (Bytes)
+in [26]. The entire rootkit fits in 1.6 KBytes, of which, only
+                                                                   Huffman          6        2220         269     1252
+620 bytes need to be stored in data memory to be re-installed
+                                                                     None           1          -          145       -
+with ROP. The remaining code is restored from EEPROM
+(or external flash memory). In our experimental setup, the
+                                                                 Table 2: Compression Attack, using Canonical Huff-
+time required to the rootkit to hide itself is less than 50
+                                                                 man encoding.
+milliseconds (Figure 7). Compared to the running time of
+SWATT, introduced overhead is about 0.3%.
+
+3.1.4 Discussion                                                 scheme that uses random data to fill empty memory space
+  In our implementation the attack relies on a single repro-     before deployment.
+gramming meta-gadget that is composed of more than a 100            The idea is to compress the original code in program
+instructions. Therefore, it does not require a Turing com-       memory in order to free enough space to store malicious
+plete gadget set 6 . It uses instructions that manipulate the    data (Figure 5). At attestation time, the malicious code
+code memory and that are very likely to be found in devices      can decompress the original program on-the-fly, retrieve the
+that are equipped with a bootloader. Additionally, as this       original program words and succeed in the attestation. As
+reprogramming meta-gadget is a part of the default TinyOS        our tests show on demo TinyOS applications, code size can
+bootloader, it is independent of the application executed on     be significantly compressed, reducing it by 11.6%, on average
+the device. The presence of this reprogramming meta-gadget       (Table 1). That translates to around 2.3 KBytes of free
+in the bootloader is sufficient to mount the attack.             space for the considered applications.
+                                                                    For the implementation of the compression attack, we used
+3.2 Compression attack                                           Canonical Huffman encoding [14] because of its simplicity and
+   Common sensor applications are appreciably smaller than       its ability to start decompression from arbitrary positions of
+the available program memory 7 . Empty memory locations          the compressed stream. Which is important if the attestation
+contain a fixed value, i.e. 0xFF, which is the default state     routine requires pseudo-random memory access.
+of non-programmed flash memory. Even if those locations             Our decompression routine uses a list of checkpoints in
+are considered for attestation, an adversary could just write    the compressed stream as a trade-off between space (to keep
+them with arbitrary data and “remember” the original value       the list in memory) and average speed to decompress an
+when it is requested by the attestation routine.                 arbitrary memory word. The decompression routine of the
+   Previously proposed schemes [33, 7] tried to prevent ma-      Canonical Huffman encoding was implemented on the Atmel
+licious empty memory usage, filling it with pseudo-random        AVR platform. It uses only 1707 bytes of program memory
+values at deployment time. Those values are generated, for       and 2565 bytes of data memory. Using Canonical Huffman
+example, using a stream cipher with a key only known to the      encoding, we were able to compress the code of Multi-hop
+verifier. The advantage of this approach is clear: random        Oscilloscope for Micaz (31836 bytes) to 27368 bytes. Using
+values do not hinder attestation, since the verifier knows       512 bytes for the Canonical Huffman tree and 995 bytes for
+them, and the attacker cannot simply overwrite those values      the checkpoints, we were left with 2961 bytes of free program
+because they are used in the computation of the checksum.        memory to install arbitrary code. Although this seems a
+   The following attack is effective against any attestation     small gain for the attacker, it is sufficient to implement the
+                                                                 attack we presented in Section 3.1.
+6
+   Without using a Turing complete gadget set the technique         Table 2 compares the time to access Multi-hop Oscilloscope
+we use could be refereed to as an hybrid between return-         code with and without compression for sequential and pseudo-
+oriented programming and the borrowed code chunk [18]            random access, respectively. For the latter, if compression is
+techniques. Nevertheless, the availability of a Turing com-      used, total time could be reduced incrementing the number
+plete gadget set would probably make the attack easier to
+implement without changing it’s effectiveness or it’s results.   of checkpoints. While incurred delay could be detected by
+7
+  For example, MicaZ motes have 128 KBytes of program            a verifier, previously proposed protocols that fills program
+memory while a typical application size is between 10 to 60      memory with randomness [33] do not rely on strict time
+KBytes.                                                          bounding.
+  original       added           comment                            4.1.1 A memory shadowing attack
+  instructions   instructions
+                                                                       The authors of [26], assumed that the best attack against
+  ...                            previous instr                     SWATT is to check each address generated in the pseudo-
+                 sbrs r31,7      skip next instruction if bit       random sequence. This test would be implemented by per-
+                                 7 is set in r31,                   forming a test and redirection using branch and compare
+                                 i.e. if address > 0x8000           instructions. They expect at least 3 machine code cycles for
+                 cbr r31, 6      clear bit 6 of address             test and redirection.
+  lpm Z                          read program memory                   Since their implementation of the attestation function main
+                                 at address (r31,r30)               loop is 23 cycles long, adding 3 cycles for test and redirection
+  ...                                                               would lead to a malicious attestation function that is 13%
+(a) Additional instructions of the memory shadowing attack;         slower than the original one. It is clear that this argument
+r31 holds high byte of random address, (Z is a 16 bit register
+and an alias to the 8 bit registers r30 and r31).                   holds assuming that (1) they have the fastest implementation
+                                                                    of the checksum function 8 and (2) they considered the fastest
+   Addr. expected            changed resulting                      implementation of the attack. Such assumptions might lead
+   MSB      address range    MSB         address range              to unexpected security flaws. Indeed, test and redirection
+                                                                    can be implemented with less than 3 machine cycles.
+   0 0      0x0000-0x3FFF 0 0            0x0000-0x3FFF
+                                                                       Our attack leverages the fact that most of the program
+   0 1      0x4000-0x7FFF 0 1            0x4000-0x7FFF
+                                                                    memory available on a sensor is usually empty (i.e., set to
+   1 0      0x8000-0xBFFF 1 0            0x8000-0xBFFF
+                                                                    0xFF). If the second half of the program memory (addresses
+   1 1      0xC000-0xFFFF 1 0            0x8000-0xBFFF
+                                                                    1xxx...x) is empty 9 , all accesses to the last quarter of the
+ (b) Address translation performed with the memory
+ shadowing attack in Figure 6(a); as the address range              memory (addresses 11xx...x) could be redirected to the
+ (0xC000,0xFFFF) is not included in the checksum, the               third quarter (addresses 10xx...x) just flipping one bit in
+ attacker could store the modified attestation code there.          the address. The last quarter of the program memory would
+                                                                    then be shadowed and could be used to hide malicious code.
+Figure 6: Outline of the memory shadowing attack,                      At each memory access by the attestation routine, the
+with inserted instructions and translated addresses.                adversary checks the highest bit of the address to load and,
+                                                                    if it is set, sets the second highest bit to zero (Figure 6(b)).
+                                                                    This can be implemented in an AVR micro-controller with
+                                                                    two instructions (Figure 6(a)). We used the instruction
+4. ON THE DIFFICULTY OF DESIGNING                                   sbrs R, k (skip next instruction if bit k is set in register R)
+                                                                    followed by a cbr R, k instruction (clear bit k in register
+   SECURE TIME-BASED ATTESTATION                                    R).
+   PROTOCOLS                                                           Those two instructions take exactly 2 cycles to execute
+  This section presents attacks on some specific code attes-        (irrespective of the result of the bit test). In our tests, we
+tation schemes. Our goal is to show that secure time-based          also needed to reorder some instructions to avoid corruption
+attestation schemes are hard to design. We first focus on           of the address pointer which is later included in the checksum
+SWATT [26] and describe an attack that questions its main           computation. Instruction reordering does not change the
+design assumption; we then show that SWATT can not be               global timing of the checksum algorithm.
+easily ported to devices others than the ones used in the orig-        The resulting modified checksum computation routine is
+inal implementation. Finally, we investigate how to extend          presented in Appendix A. We tested the attack on our com-
+SWATT to prevent those attacks.                                     plete TinyOS implementation of SWATT and found that
+  The second part of this section considers the ICE proto-          the new routine is only 7.4% slower than the original one
+col [23] and presents an attack that violates one of its security   (Figure 7). This result, on a practical implementation, leads
+features.                                                           to an attack that is 43% faster than the best attack expected
+                                                                    by the designers of SWATT (13% of overhead). While this
+                                                                    overhead could still be detected by the verifier, it shows that
+4.1 SWATT                                                           it is extremely difficult for protocol designers to assess what
+   The security of SWATT [26] relies on the time it takes           is the best attack against their protocols. Indeed, the best
+for the attested device to compute its memory checksum.             possible attack highly depends on the functionalities present
+Memory words, to be input to the checksum function, are             in the instruction set of the micro-controller and on the set
+chosen in a pseudo-random fashion using a seed provided             8
+by the verifier. To succeed in the checksum computation,              Speed requirements force implementation in assembly lan-
+a malicious device would need to test each memory access            guage, which is a very error-prone process. For example, we
+                                                                    found one bug in the original implementation of SWATT
+and, if it points to a location where the malware is stored,        provided in [26]: the assembly code is not performing the
+redirect it to the location where the original memory word          RC4 table swap properly. Although this is just a simple
+was copied, or alternatively “guess” its value. The authors         coding error, it has a dramatic effect on the quality of the
+claim that redirection incurs in a delay that can be easily         generated random numbers. In fact, this error decreases
+detected by the verifier. If response time is below a given         the entropy of the internal state of the stream cipher. At
+threshold, the verifier can be confident that the prover is not     each RC4 round, one position of the 256 bytes RC4 internal
+                                                                    state is overwritten with the value of a register that is not
+running malicious code. Precise estimation of the threshold         initialized.
+is therefore crucial to the security of SWATT, in order to          9
+                                                                      This attack would therefore not be possible if the free
+differentiate between modifications to the original checksum        program memory is used or filled with randomness (as in [5,
+function and transmission delays.                                   33]), but this is not the case with SWATT.
+                    Method                 Time of Execution (ms)     Attack Overhead (ms)      Attack Overhead (%)
+               Original SWATT                      11061                       -                           -
+            Original SWATT Attack                    -                         -                        13 %
+              Our Shadow Attack                    11879                      818                       7,4 %
+              SWATT 128 KBytes                     13103                       -                           -
+           Shadow Attack 128 KBytes                13956                      852                      6,51 %
+           Attack ROP (Hiding time)                  -                        42,3                     0,32 %
+
+Figure 7: Timing of different attacks. The timings collected on SWATT with 128 KBytes were performed
+with the same number of cycles that the original SWATT. On 128 KBytes the number of SWATT cycles
+should be increased, according to the Coupon’s Collector Problem; we have not done it in order to have easily
+comparable values.
+
+
+of available peripherals10 . We therefore cannot exclude the        overhead of the original attack is reduced from 13% to 10.7%
+existence of other implementations of a malicious checksum          and the memory shadowing attack overhead is reduced from
+computation function that would compute a valid checksum            7.4% to 6.5% (Figure 7).
+without any noticeable delay.                                         We conclude that the security of SWATT relies on some
+                                                                    unique characteristic of the devices considered by the au-
+ 4.1.2 Porting SWATT on MicaZ                                       thors to run their experiments. Porting SWATT on a new
+   SWATT was implemented for an early mica Berkeley mote,           device with a new instruction set or a different memory size,
+based on an ATMega163L micro-controller which has 16                dramatically changes the rules for both the attacker and the
+KBytes of program memory. The devices considered in this            verifier, which can undermine the security of the scheme.
+paper are the most recent Mica2 and MicaZ sensors that use
+an ATMega128L micro-controller [3] which has 128 KBytes
+of program memory. Although the two micro-controllers
+are very similar, using the original SWATT code on the
+ATMega128L micro-controller would fail to check half of             4.1.3 Preventing the rootkit attack
+the program memory. Running SWATT once for each half                  In [26] the authors do not consider attestation of data mem-
+of program memory would be fatal for the security of the            ory as the AVR architecture does not allow to execute code
+protocol as the attacker could copy its malicious code from         stored there. As seen in Section 3.1, an attacker could use
+one half of the program memory to the other in a constant           ROP to transfer malicious code between executable memory
+time between the two checks.                                        and non-executable ones. To prevent such attacks there are
+   Surprisingly, porting SWATT to the new device was not            two possible approaches: attesting data memory, or having
+straightforward and required a heavy redesign of the proto-         SWATT clean data memory at the end of the attestation
+col. On the Atmega163L micro-controller the whole program           protocol.
+memory can be addressed with a 16 bit pointer (the Z pointer)
+and a specific instruction “LPM” (Load from Program Mem-            Data memory attestation.
+ory). In SWATT this address is computed with one byte                  Modifying SWATT to check data memory as well is non-
+generated from RC4 pseudo-random stream and an extra                trivial and requires a deep redesign of the SWATT main loop.
+byte specific to the SWATT algorithm. The 16 bit address            One of the challenges is that program and data memory
+is sufficient to address 64 KBytes of program memory.               are not accessed with the same instructions and are located
+   In order to check the whole program memory of an AT-             in different address spaces. A possible solution would be
+Mega128L micro-controller, we need to use another instruc-          to check the program memory and the data memory in
+tion, “ELPM” (Extended Load from Program Memory), that              two consecutive steps. This would be risky as the attacker
+can access the whole memory byte-wise. This instruction             could move malicious data/instructions right between the
+uses the Z pointer plus another bit in a configuration register     two steps and avoid detection. Alternatively, SWATT could
+(RAMPZ) in order to build the 17 bit address needed to              be designed such that, at each iteration of the checksum
+access the whole program memory. We implemented this                function one of the two memories is chosen at random and
+solution by using, at each step of the partially unrolled loop,     then a random word is accessed within the selected memory.
+an extra random bit. As the unrolled loop contains 8 mem-           However, accessing one out of two memories per iteration
+ory accesses, the extra random bit is provided by a spare           would let the attacker insert its malicious instructions in a
+register loaded with one RC4 random byte. For each of the 8         branch executed every two memory loads, on average. As
+memory accesses, our modified implementation uses one bit           a result, the overhead of an attack such as the memory
+of the spare register to compute the 17-th bit of the address.      shadowing one (Section 4.1.1), would be divided by two, i.e.,
+   Changes to the original SWATT protocol have a non-               the malicious instructions would be executed half of the time.
+negligible side effect. The main loop of the SWATT attes-           Therefore, both memories must be attested at the same time
+tation routine is extended by 4.8 cycles on average, while          to guarantee the trustworthiness of the device.
+the original attack [26] as well as the memory shadowing one           Lastly, it is important to consider that the data address
+(Section 4.1.1) are possible in the same time. Therefore, the       space contains different regions (registers, I/O space and
+10
+ For example, AVR micro-controllers have powerful bit ma-           Data sections) that might not be included in the checksum
+nipulation instructions and a DMA engine is present on the          computation because their values are unpredictable to the
+MSP430 micro-controller used in Telosb motes.                       verifier.
+                                             
+                                                                   since additions discard the carry, a change of this bit does
+
+
+
+
+                                              
+                                                            not propagate to other bits. Another possibility to obtain the
+           
+
+
+
+
+                                               
+           
+                            
+                                                                   same result is to flip the MSB of the PC register (i.e. running
+                                     a copy of ICE at a different address) and the MSB of every
+                                   memory value accessed by ICE (i.e. mem[current address]).
+                                                                      Alteration to the PC leads to the attack depicted in Fig-
+Figure 8: While the legitimate ICE routine is stored               ure 8. It allows to store a copy of the ICE routine at a
+at address 0x9100, a malicious copy of the routine                 different position than it was intended to, violating one of
+is stored at address 0x1100. These two addresses                   the main security property that ICE is expected to guarantee.
+differ only in their most significant bit allowing the             This specific property is crucial for several protocols that rely
+attacker to run the malicious copy of ICE and still                on ICE, as they assume that after its execution, ICE will
+pass attestation.                                                  hand execution to an attested part of the code. Because the
+                                                                   displaced copy of the ICE routine is not modified, it runs in
+                                                                   exactly the same time as the original one and computes the
+Enforcing memory cleanup.                                          correct checksum. Therefore, it passes the attestation and it
+  SWATT can enforce memory cleanup at the end of the               is able to hand over execution to any code of its choice.
+attestation protocol, by erasing the whole data memory and
+rebooting the device without performing any function return.       5. CONCLUSION
+  The verifier has a copy of the original code on the device,
+so it can check if checksum computation has been performed            This paper investigated the security of existing software-
+without returning. Not executing a return instruction would        based device attestation protocols.
+prevent the attack presented in Section 3.1, but not the              Software based attestation on general purpose operating
+shadowing attack showed in Section 4.1.1.                          systems [16] has been previously shown to have serious weak-
+                                                                   nesses [29]. To our knowledge this paper presents the first
+4.2 ICE-based attestation schemes                                  security analysis of software based attestation schemes specif-
+   Indisputable Code Execution (ICE) based protocols (such         ically designed for low-end embedded systems.
+as, SCUBA [23], SAKE [22] and Message-in-a-bottle [19])               We presented two generic attacks on software code attesta-
+are a class of protocols that use the ICE routine to perform       tion. We also designed and implemented new specific attacks
+attestation. The ICE routine is a self-checksumming rou-           (and discussed possible fixes) against existing software attes-
+tine used to bootstrap trust on a remote device. The self          tation techniques, namely SWATT and ICE.
+checksumming code is based on a class of functions, called            From our experience, we can conclude that secure time-
+T-functions [17], used to generate a random permutation of         based attestation schemes are very difficult, if not impossible,
+memory locations. For each memory location traversed, a            to design correctly. Time-based attestation schemes must
+160 bit checksum value C composed of ten 16 bit registers          rely on very tight timing bounds. Their implementation must
+Cj (C = [C0 , ..., C9 ]) is updated as follows:                    therefore be small, simple and time-optimized. Those prop-
+                                                                   erties rule out cryptographic functions as they are complex
+                                                                   and time consuming. Design choices are then restricted to
+ Cj    =          Cj−1 + P C ⊕ mem[current address]                ad-hoc functions (usually based on permutations or bit-wise
+                  +j ⊕ Cj−1 + x ⊕ current address + Cj−2 ⊕ SR      exclusive or operations) which very often provide only weak
+                                                                   security. In fact, one of our attacks partially leverages on a
+                                                                   weakness of the functions used for checksum computation.
+                                                                   Moreover, speed requirements force implementation in assem-
+   where PC is the program counter, x is the last value re-        bly language, which is a very error-prone process. We also
+turned by the T-function, j is a loop counter, SR is the           stress that attesting only the code memory, as performed by
+status register, + denotes the addition of two 16 bit words        existing schemes, is not sufficient. As shown by our rootkit
+without carry and ⊕ is the 16 bit exclusive or operation.          attack, an attacker can still hide malicious code using Return-
+The program counter and the status register are included           Oriented Programming. We argue that all memories (RAM,
+to prevent a wide range of attacks detailed in the original        ROM, EEPROM) have to be attested. Designing an attesta-
+paper. To optimize the computations, these values are mixed        tion scheme that involves all the memories of the end device
+together only using bit-wise exclusive or operation and addi-      is quite challenging. Our future work will be to investigate
+tion, two functions that provide poor diffusion of the input       the feasibility of a software-based attestation protocol that
+bits.                                                              can guarantee security while being efficient and portable
+   As explained earlier, some micro-controllers do not make        across different architectures.
+the current program counter directly accessible to software.
+Unlike other protocols reviewed in this paper, ICE has
+been originally proposed for TelosB devices based on an            ACKNOWLEDGMENTS
+MSP430 [31] micro-controller with a Von Neumann memory             The authors would like to thank Karim El Defrawy for his
+architecture. On the MSP430 the program counter is directly        helpful feedback and editorial suggestions as well as our
+accessible as a special register.                                  shepherd Rob Johnson and the anonymous reviewers for
+   Our attack aims at altering two input values, such that         their insightful comments and help to improve this article.
+these two alterations would cancel out and therefore lead to       The work presented in this paper was supported in part by
+a correct checksum. This could be accomplished flipping the        the European Commission within the STREP WSAN4CIP
+most significant bit (MSB) of, for example, the PC and of the      project. The views and conclusions contained herein are those
+status register. Altering the MSB is the best choice because,      of the authors and should not be interpreted as representing
+the official policies or endorsement of the WSAN4CIP project          Software Encryption, 11th International Workshop,
+or the European Commission.                                           FSE 2004 (2004).
+                                                                 [18] Krahmer, S. x86-64 buffer overflow exploits and the
+6. REFERENCES                                                         borrowed code chunks exploitation technique. Tech.
+ [1] Abadi, M., Budiu, M., Erlingsson, U., and                        rep., suse, September 2005. available at
+     Ligatti, J. Control-flow integrity. In CCS ’05:                  http://www.suse.de/ krahmer/no-nx.pdf.
+     Proceedings of the 12th ACM conference on Computer          [19] Kuo, C., Luk, M., Negi, R., and Perrig, A.
+     and Communications Security (2005), ACM.                         Message-in-a-bottle: user-friendly and secure key
+ [2] Anderson, R., and Kuhn, M. Tamper resistance - a                 deployment for sensor nodes. In SenSys ’07:
+     cautionary note. In In Proceedings of the Second Usenix          Proceedings of the 5th international conference on
+     Workshop on Electronic Commerce (1996).                          Embedded networked sensor systems (2007), ACM.
+ [3] Atmel Corporation. Atmega128 datasheet.                     [20] Nergal. The advanced return-into-lib(c) exploits (pax
+     http://www.atmel.com/atmel/acrobat/doc2467.pdf.                  case study). Phrack Magazine 58, 4 (2001).
+ [4] Buchanan, E., Roemer, R., Shacham, H., and                       http://www.phrack.org/issues.html?issue=58&id=4.
+     Savage, S. When good instructions go bad:                   [21] Park, T., and Shin, K. G. Soft tamper-proofing via
+     generalizing return-oriented programming to RISC. In             program integrity verification in wireless sensor
+     Proceedings of CCS ’08 (2008), ACM.                              networks. IEEE Trans. Mob. Comput. 4, 3 (2005).
+ [5] Choi, Y.-G., Kang, J., and Nyang, D. Proactive              [22] Seshadri, A., Luk, M., and Perrig, A. SAKE:
+     code verification protocol in wireless sensor network. In        Software attestation for key establishment in sensor
+     ICCSA (2007), O. Gervasi and M. L. Gavrilova, Eds.,              networks. In DCOSS ’08: Proceedings of the 4th IEEE
+     vol. 4706 of Lecture Notes in Computer Science,                  international conference on Distributed Computing in
+     Springer.                                                        Sensor Systems (2008).
+ [6] Cooprider, N., Archer, W., Eide, E., Gay, D.,               [23] Seshadri, A., Luk, M., Perrig, A., van Doorn, L.,
+     and Regehr, J. Efficient memory safety for TinyOS.               and Khosla, P. SCUBA: Secure code update by
+     In SenSys ’07 (2007), ACM.                                       attestation in sensor networks. In WiSe ’06:
+ [7] England, P., Lampson, B., Manferdelli, J.,                       Proceedings of the 5th ACM workshop on Wireless
+     Peinado, M., and Willman, B. A trusted open                      security (2006), ACM.
+     platform. Computer 36, 7 (2003).                            [24] Seshadri, A., Luk, M., Shi, E., Perrig, A., van
+ [8] Ferguson, C., Gu, Q., and Shi, H. Self-healing                   Doorn, L., and Khosla, P. Pioneer: verifying code
+     control flow protection in sensor applications. In WiSec         integrity and enforcing untampered code execution on
+    ’09 (2009), ACM.                                                  legacy systems. In SOSP ’05: Proceedings of the
+ [9] Francillon, A., and Castelluccia, C. Code                        twentieth ACM symposium on Operating systems
+     injection attacks on Harvard-architecture devices. In            principles (2005), ACM.
+     ACM Conference on Computer and Communications               [25] Seshadri, A., Perrig, A., van Doorn, L., and
+     Security (2008), P. Ning, P. F. Syverson, and S. Jha,            Khosla, P. Using SWATT for verifying embedded
+     Eds., ACM.                                                       systems in cars. In Proceedings of Embedded Security in
+[10] Goodspeed, T. Exploiting wireless sensor networks                Cars Workshop (ESCAR 2004) (Nov. 2004).
+     over 802.15.4. In Texas Instruments Developper              [26] Seshadri, A., Perrig, A., van Doorn, L., and
+     Conference (2008).                                               Khosla, P. K. SWATT: SoftWare-based ATTestation
+[11] Gu, Q., and Noorani, R. Towards self-propagate                   for embedded devices. In IEEE Symposium on Security
+     mal-packets in sensor networks. In WiSec (2008), ACM.            and Privacy (2004), IEEE Computer Society.
+[12] Hoglund, G., and Butler, J. Rootkits : Subverting           [27] Shacham, H. The geometry of innocent flesh on the
+     the Windows Kernel. Addison-Wesley, 2005.                        bone: Return-into-libc without function calls (on the
+[13] Hu, W., Corke, P., Shih, W. C., and Overs, L.                    x86). In Proceedings of CCS 2007 (2007), ACM.
+     secfleck: A public key technology platform for wireless     [28] Shaneck, M., Mahadevan, K., Kher, V., and Kim,
+     sensor networks. In EWSN (2009), vol. 5432 of Lecture            Y. Remote software-based attestation for wireless
+     Notes in Computer Science, Springer.                             sensors. In ESAS (2005).
+[14] Huffman, D.A. A method for the constructionof               [29] Shankar, U., Chew, M., and Tygar, J. D. Side
+     minimum redundancy codes. Proceedings of the IRE 40              effects are not sufficient to authenticate software. In
+     (1962).                                                          Proceedings of the 13th USENIX Security Symposium
+[15] Hund, R., Holz, T., and Freiling, F. C.                          (August 2004).
+     Return-oriented rootkits: Bypassing kernel code             [30] Solar Designer. return-to-libc attack. Bugtraq
+     integrity protection mechanisms. In Proceedings of the           mailing list, August 1997.
+     18th USENIX Security Symposium (August 2009).               [31] Texas Instruments. Msp430 f1611 datasheet.
+[16] Kennell, R., and Jamieson, L. H. Establishing the           [32] Yang, X., Cooprider, N., and Regehr, J.
+     genuinity of remote computer systems. In SSYM’03:                Eliminating the call stack to save ram. In To appear in
+     Proceedings of the 12th conference on USENIX Security            LCTES 2009 (June 2009), ACM.
+     Symposium (Berkeley, CA, USA, 2003), USENIX                 [33] Yang, Y., Wang, X., Zhu, S., and Cao, G.
+     Association, pp. 21–21.                                          Distributed software-based attestation for node
+[17] Klimov, A., and Shamir, A. New cryptographic                     compromise detection in sensor networks. In SRDS
+     primitives based on multiword t-functions. In Fast               (2007), IEEE Computer Society.
+APPENDIX
+A. MODIFIED SWATT IMPLEMENTATION AND ATTACK
+                     Generate ith member of random sequence using RC4                              cycles
+              initialize high byte of array address        zh ← 2              ldi r31, 0x02       1
+       i++                                and R15 <= S[i] r15 ← *(x++)         ld r15, x+          2
+       j = j + S[i]                                        yl ← yl + r15       add r28, r15        1
+                                             (R30 <= S[j]) zl ← *y             ld r30, y           2
+       swap(S[i], S[j])                                    *y ← r15            st y, r15           2
+                                                           *x ← zl             st x, r30           2
+       tmp = S[i] + S[j]                index to read from zl ← zl + r15       add r30, r15        1
+       RC4i = S[tmp]                RC4 value, saved to zh zh ← *z             ld r31, z           2
+                                      Generate 16-bit memory address
+       Z = Zh|Zl = RC4i |Ck−1                   Ai <=> Z zl ← r6               mov r30, r6         1
+                         Load byte from memory and compute transformation
+       R0 = M em[Ai]                                       r0 ← *z             lpm r0, z           3
+       R0 = R0 ⊕ Ck−2                      Ck−2 <=> R13 r0 ← r0 ⊕ r13          xor r0, r13         1
+       R0 = R0 + RC4i−1                   RC4i−1 <=> R4 r0 ← r0 + r4           add r0, r4          1
+                          Incorporate output of transformation into checksum
+       Ck = Ck + R0                                        r7 ← r7 + r0        add r7, r0          1
+       Ck = rot(Ck )                                       r7 ← r7 ≪ 1         lsl r7              1
+                                                           r7 ← r7 + carry bit adc r7, r5          1
+                                                           r4 ← zh             mov r4, r31         1
+                                              total cycles                                         23
+
+      Figure 9: Original SWATT implementation on AVR micro-controller. In the original
+      paper, at the 6th line the instruction is st x, r16. r16 is never affected and r30 holds the
+      value to swap.
+
+
+                      Generate ith member of random sequence using RC4                             cycles
+              initialize high byte of array address            zh ← 2              ldi r31, 0x02   1
+       i++                                  and R15 <= S[i] r15 ← *(x++)           ld r15, x+      2
+       j = j + S[i]                                            yl ← yl + r15       add yl, r15     1
+                                               (R30 <= S[j]) zl ← *y               ld r30, y       2
+       swap(S[i], S[j])                                        *y ← r15            st y, r15       2
+                                                               *x ← zl             st x,r30        2
+       tmp = S[i] + S[j]                  index to read from zl ← zl + r15         add r30, r15    1
+       RC4i = S[tmp]                 RC4 value, saved to zh zh ← *z                ld r31, z       2
+                                        Generate 16-bit memory address
+       Z = Zh|Zl = RC4i |Ck−1                      Ai <=> Z zl ← r6                mov r30, r6     1
+                                   add r4 now (previous memory address)
+       Ck = Ck + RC4i−1                                        r7 ← r7 + r4        add r7, r4      1
+                                  backup the r31 to r4 before modifying it
+                                                               r4 ← zh             mov r4, r31     1
+                                  mangle two high bits of memory address
+                    skip next instr. if address starts with 0                      sbci r31,7      ¯
+                                                                                                    2
+                                             clear bit 6 of Zh                     cbr r31, 64
+                          Load byte from memory and compute transformation
+       R0 = M em[Ai]                                           r0 ← *z             lpm r0, z       3
+       R0 = R0 ⊕ Ck−2                        Ck−2 <=> R13 r0 ← r0 ⊕ r13            xor r0, r13     1
+                           Incorporate output of transformation into checksum
+       Ck = Ck + R0                                            r7 ← r7 + r0        add r7, r0      1
+       Ck = rot(Ck )                                           r7 ← r7 ≪ 1         lsl r7          1
+                                                               r7 ← r7 + carry bit adc r7, r5      1
+                                                total cycles                                       25
+
+      Figure 10: Malicious implementation of SWATT on a AVR micro-controller; main
+      loop is 2 cycles longer. This is possible because commutative operators are used in the
+      checksum computation (operator and and exclusive or).
+
