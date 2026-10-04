@@ -1,0 +1,3391 @@
+IACR Transactions on Symmetric Cryptology
+ISSN 2519-173X, Vol. 2023, No. 4, pp. 420–451.
+Committing Security of
+Cryptanalysis on Primitive and Proof on Mode
+1
+Yusuke Naito , Yu Sasaki
+1
+Mitsubishi Electric Corporation, Kanagawa, Japan
+Naito.Yusuke@ce.MitsubishiElectric.co.jp
+2
+NTT Social Informatics Laboratories, Tokyo, Japan
+yusk.sasaki@ntt.com
+3
+The University of Electro-Communications, Tokyo, Japan
+sugawara@uec.ac.jp
+Abstract. Context-committing security of authenticated encryption (AE) that pre-
+vents ciphertexts from being decrypted with distinct decryption contexts,
+comprising a key K, a nonce N , and associate data
+vated by several real-world attacks. In this paper, we study the context-committing
+security of Ascon, the lightweight permutation-based AE selected by the NIST LWC
+in 2023, for cryptanalysis on primitive and proof on mode.
+is to find a collision of a ciphertext and a tag with distinct decryption contexts
+in which an attacker can control all the parameters including the key.
+propose new attacks with primitives that inject differences in
+attack on Ascon-128 improves the number of rounds from 2 to 3 and practically
+generates distinct decryption contexts.
+complexity on 3 rounds of Ascon-128a. Second, we prove the context-committing
+security of Ascon with zero padding, namely
+{
+t+z n+
+model. Ascon-zp achieves min ,
+2
+z-bit padding, an n-bit state, a ν-bit nonce, and a
+{ }
+z
+sponds to min 64 + , 96 with Ascon-128 and
+2
+with Ascon-80pq. The original Ascon (
+a generic birthday attack. By appending zeroes to the plaintext, the security can be
+enhanced up to 96 bits for Ascon-128 and
+Keywords: Ascon · Authenticated Encryption
+Commitment · Differential Cryptanalysis
+1 Introduction
+Authenticated encryption with associated data (AE) methods that ensure confidentiality
+and authenticity are critical components in symmetric-key cryptography. The security of
+AE has been extensively studied, and the schemes often provide security proofs based on a
+formal security notion. However, AE schemes are sometimes abused in ways that go beyond
+their intended purpose, leading to security issues.
+security of AEs, which has been widely studied in recent years [
++
+LGR21, ADG 22, BH22, CR22, MLGR23, BCG
+A nonce-based AE encryption takes a key
+plaintext M to generate a ciphertext C and a tag
+triple (K, N, A) called the decryption context
+Licensed under Creative Commons License CC-BY 4.0.
+Received: 2023-09-01 Accepted: 2023-11-01
+DOI:10.46586/tosc.v2023.i4.420-451
+Ascon:
+2 3
+and Takeshi Sugawara
+(K, N, A)
+A is an active research field moti-
+The attacker’s goal
+First, we
+N and A. The new
+The new attack also works in a practical
+Ascon-zp, in the random permutation
+}
+t−k−ν c
+, -bit security with a t-bit tag, a
+2 2
+c-bit inner part. This bound corre-
+{ }
+z
+Ascon-128a, and min 64 + , 80
+2
+z = 0) achieves 64-bit security bounded by
+Ascon-128a and 80 bits for Ascon-80pq.
+· Key Commitment · Context
+· MILP · Security Proof · Zero Padding
+This category includes committing
+FOR17 , GLR17 , DGRW18,
++
+23].
+K, nonce N , associated data A, and a
+T . The decryption takes (C, T ) and the
+and outputs either the original plaintext M
+Published: 2023-12-08
+[page 1]
+Yusuke Naito, Yu Sasaki and Takeshi Sugawara
+1
+or the invalid symbol ⊥. An attacker wins the game of committing security by finding a
+ciphertext and a tag (C, T ) and the distinct decryption contexts
+such that decryption succeeds with both contexts. Farshim et al. initiated the field by
+′
+studying the cases with K ̸= K , now called
+The conventional AE security notions do not imply key-committing security, and there
+are attacks on popular schemes, including
+CCM [Dwo07 , MLGR23], and ChaCha20-Poly1305 [
+lead to application-level attacks, e.g., the multi-recipient integrity attack that targets
+a specific user and sends malicious content to them and the partitioning oracle attack
+that effectively performs password brute-force attacks [
+AE schemes with committing security to address the issue [
++
+ADG 22]. Meanwhile, standardization organizations are also starting to consider com-
+mitting security. For instance, key commitment appears in the RFC draft classifying the
+properties of AEAD algorithms [ Boz23]. Besides, NIST’s workshop on updating block-
+cipher modes explicitly mentions key commitment as an extra security feature [NIS23b].
+Bellare and Hoang [ BH22] proposed generalized security notions called
+CMT-3, and CMT-4. CMT-1 represents the conventional key commitment with
+′
+K ̸= K . Meanwhile, CMT-3 considers commitment to an entire decryption context, i.e.,
+′ ′ ′
+(K, N, A) ̸= (K , N , A ), called context commitment
+plaintext and a decryption context, which is shown to be equivalent to
+out this paper, we consider CMT-3 for cryptanalysis because it requires less attacker
+capability. Meanwhile, we consider the most general
+and Rogaway independently studied the generalized definitions of committing AEs [
+CMT-4 covers a broader range of misuses and is strictly more secure than
+Consequently, ensuring and building AEs with
+challenge [BH22, CR22, MLGR23].
+Besides the research on committing security, lightweight cryptography has been an
+important subject driven by the NIST LWC competition. The competition finally selected
+Ascon in 2023 [NIS23a]. Ascon is a family of cryptographic schemes using the
+permutation, including AEAD (Ascon-128,
+functions (Ascon-Hash and Ascon-Xof) [
+duplex construction [ BDPV11] but use a stronger keyed initialization and keyed finalization
+function [DEMS21]. NIST is going to standardize
+migrate to Ascon in the near future. Will migration to
+committing security? This research question is non-trivial because
+essential differences from the conventional standards.
+1.1 State-of-the-Art and Challenges
+Security Proof. Collision-resistant hash functions can be used to achieve committing se-
+curity [ DGRW18, BH22, CR22 ]. For permutation-based schemes, AEs based on the duplex
+construction can easily achieve the committing security because Bertoni et al. [
+showed that its security is reducible to the indifferentiability of the sponge construc-
+tion [BDPV08]. The duplex construction shown in Figure 1 absorbs an
+into the outer part, performs a permutation, and outputs the outer part. The output can
+be seen as that from a random oracle (RO) up to the
+of the sponge construction, where c is the capacity. For example, Dodis et al. proposed a
+concrete duplex-based scheme that satisfies the key-committing security [DGRW18].
+However, Ascon has essential differences from the duplex-based AE schemes. First,
+Ascon initializes the state using a ν-bit nonce and a
+1
+More generally, T can be considered as a part of a ciphertext.
+non-tag-based AE schemes such as AEZ [HKR15].
+421
+′ ′ ′
+(K, N, A) and (K , N , A )
+key commitment [FOR17, GLR17].
+GCM [ GLR17 , DGRW18], GCM-SIV [LGR21 ],
+GLR17, NL18]. These attacks even
+LGR21]. Researchers are studying
+GLR17, DGRW18, LGR21 ,
+CMT-1,
+. CMT-4 considers commitment to a
+CMT-3. Through-
+CMT-4 for security proofs. Chan
+CR22].
+CMT-1.
+CMT-4 security is an ongoing research
+Ascon
+Ascon-128a, and Ascon-80pq) and hash
+DEMS21]. Ascon AEADs are based on the
+Ascon, and real-world systems will
+Ascon solve the problems regarding
+Ascon has several
+BDPV11]
+r-bit data block
+c
+-bit bound by the indifferentiablity
+2
+k-bit key, enabling a CMT-4 attacker
+The generalized definition covers
+[page 2]
+422 Committing Security of Ascon: Cryptanalysis on Primitive and Proof on Mode
+data block
+⊕
+r bits
+state value defined by outer
+the previous duplex call
+inner c bits
+Figure 1: Duplex Construction [BDPV11].
+to control (ν + k) bits of the initial state, including the inner part. Second,
+t bits of the final inner part as a tag, in addition to the
+security of the duplex construction no longer ensures the
+guarantee unless there is a new proof.
+Besides the security proof, a generic attack upper-bounds the security to
+attacker computes the decryption function offline with a fixed ciphertext while changing
+(K, N, A) until getting a tag collision. This corresponds to 64 bits for
+128a, and Ascon-80pq with t = 128.
+Cryptanalysis on Primitives. There are many research works studying the attacks on the
+primitives of Ascon for AEAD or hashing. We would like to know if they can be used to
+attack the context-committing security with less than 64 bits of the generic attack. Table 1
+summarizes a part of the state-of-the-art attacks of the
+relevant to our paper.
+The conventional AEAD attacks include (i) key recovery, (ii) forgery, and (iii) state
+recovery. The key-recovery attacks aim at recovering a secret key [
+RHSS21]. In contrast, the CMT-3 attacker aims at generating colliding data by choosing
+keys. Those two goals are significantly different.
+Gerault et al.’s 3-round forgery attack on iteration that injects differences in consecutive
+117
+AD blocks succeeds with 2 complexity [
+security. Unlike the forgery attack, a CMT-
+a known key to find the paired values satisfying the differential trail more efficiently. This
+can significantly reduce the complexity from
+64
+becomes lower than 2 , i.e., the birthday bound by a generic attack. Although there are
+more efficient forgery attacks on finalization [
+attacking the CMT-3 security because (i) a difference in plaintexts generates different
+ciphertexts and (ii) the differences in the truncated part ignored in the finalization attacks
+are non-negligible in analyzing either initialization or iteration.
+The attacks on Ascon hashing are more relevant to the
+of the keyless setting. In particular, the collision attacks exploiting the internal state
++
+collision [ZDW19 , GPT21, YLW 23] can be used to break the
+AEAD forgery attack. The state-of-the-art in this category is the one by Yu et al. [
+that breaks 2 rounds of Ascon-Hash with
+applicable to 2 rounds of Ascon-128 and
+attacks are somewhat irrelevant to the CMT
++
+attack [ YLW 23] propagates the difference from the middle to the initial, which is efficiently
+prevented by the feed-forward structure in the initialization of the AEAD mode. Similarly,
+making a ciphertext that can be decrypted with different decryption contexts is non-trivial
+even if a preimage is available [DEMS21]. Moreover, applications of the preimage attacks
+on Ascon-Xof with 64-bit outputs to the committing security is unclear because of the
+differences of the finalization function in the AEAD mode and the hashing mode.
+In summary, the CMT-3 security of 2 rounds of
+62.6 +
+2 complexity [YLW 23 ], which is already better than the generic attack. Meanwhile,
+D output block Z ≈ output of RO
+i
+i
+new state value
+P
+P is a (r + c)-bit permutation.
+Ascon emits
+r-bit outer part. As a result, the
+CMT-4 security, and there is no
+t/2 bits. The
+Ascon-128, Ascon-
+Ascon family that is particularly
+LDW17 , Tez20, GPT21,
+GPT21 ] and potentially breaks the CMT-3
+3 attacker can observe the internal state using
+117
+2 , and the attack succeeds if the complexity
+DEMS15, GPT21 ], they are not useful for
+CMT-3 security because
+CMT-3 security like the
++
+YLW 23 ]
+62.6
+2 complexity. This attack is directly
+Ascon-128a. Meanwhile, the other hashing
+-3 security. The semi-free-start collision
+Ascon-128 can be attacked with
+[page 3]
+Yusuke Naito, Yu Sasaki and Takeshi Sugawara
+Table 1: New and conventional attacks on
+Target Type
+Ascon-128 Forgery, Finalization
+Ascon-128 Forgery, Finalization
+Ascon-128a Forgery, Iteration
+Ascon-128a Forgery, Finalization
+Ascon-Xof Collision
+Ascon-Hash Collision
+Ascon-Hash Collision
+Ascon-Hash Collision
+Ascon-Hash Semi-free-start collision
+Ascon-Xof Preimage
+Ascon-Xof Preimage
+Ascon-128, Ascon-80pq CMT-3
+Ascon-128a CMT-3
+Ascon-128, Ascon-80pq CMT-3
+Ascon-128a CMT-3
+†
+Validity of the attack has not been confirmed. It is valid only if the differential trail with probability
+64
+be satisfied with a complexity below 2 by using the knowledge of the internal state values.
+‡
+The actual attack complexity is based on the MILP solving algorithm and should be much smaller. However we
+refer to this number to provide certain convenience for future reference.
+the attack on 3 rounds of Ascon-128a with
+improvements, but it is far beyond practical.
+Security Enhancement. Even if there is a security proof, the offline security of
+128, Ascon-128a, and Ascon-80pq is upper bounded to 64 bits by the generic attack,
+which is significantly lower than that of the key-recovery attack. 64-bit offline security
+is insufficient in practice, and Chan and Rogaway recommended 80 bits or more [
+Therefore, achieving higher CMT-4 security by applying a blackbox conversion to
+is another important challenge.
+Two conventional approaches are Hash-then-Encrypt (HtE) [
+which add a hash function before or after an AE encryption to use collision resistance for
+improving the CMT-4 security. However, HtE’s security is limited by the same generic
+attack. Meanwhile, CTX requires an unverified tag for decryption and cannot be used as
+a blackbox conversion. Additional costs for a hash function are another concern.
+In contrast, Albertini et al.’s Padding Fix [
+checks them after decryption, which maintains compatibility with the original AE and can
+be more efficient. The security after padding should be evaluated for each scheme, and
+Albertini et al. proved that z-bit padding improves the
+z
+Chacha20-Poly1305 from 0 to bits. The security of
+2
+dedicated security evaluation, which includes the following open research questions: (i)
+the effectiveness of Padding Fix in the CMT
+z
+the security beyond bits by using a tag and zero padding.
+2
+1.2 Contributions
+Cryptanalysis on Primitives (Section 3). We propose new attacks that inject differences in
+the nonce and the first AD block. The setting of injecting differences in the nonce is specific
+to the CMT-3 security and was not considered by the state-of-the-art attacks [
+423
+Ascon relevant to the CMT-3 security.
+Round Complexity Ref.
+101
+4 2 [DEMS15]
+96.61
+4 2 [GPT21]
+117
+3 2 [GPT21]
+20
+3 2 [GPT21]
+15
+2 2 [ZDW19]
+125
+2 2 [ZDW19]
+103
+2 2 [GPT21]
+62.6 +
+2 2 [YLW 23]
++
+4 Practical [YLW 23]
+39
+2 2 [DEMS21]
+63.3
+6 2 [DEMS21]
+62.6 +
+2 2 [YLW 23]
+117†
+3 2 [GPT21]
+48‡
+3 2 This Work
+36‡
+3 2 This Work
+−116
+2 can
+117
+2 complexity [GPT21 ] has room for
+Ascon-
+CR22].
+Ascon
+BH22] and CTX [CR22],
++
+ADG 22 ] appends zeroes to a plaintext and
+CMT-1 security of AES-GCM and
+Ascon with zero padding needs a
+-4 (cf. CMT-1) security and (ii) improving
+GPT21 ,
+[page 4]
+424 Committing Security of Ascon: Cryptanalysis on Primitive and Proof on Mode
+Table 2: Ascon’s recommended parameters and the corresponding
+Name Key Nonce Tag State Rate
+†
+Parameter k ν t n r
+General — — — — —
+Ascon-128 128 128 128 320 64
+Ascon-128a 128 128 128 320 128
+Ascon-80pq 160 128 128 320 64
+†
+The state size n = 320 is not parameterized.
+‡
+z is the number of padded zero bits.
++
+YLW 23 ]. This approach enables a better differential trail because the attacker can
+directly control 256 bits of the state by choosing
+inject 128-bit differences to N while the controllable data size in the previous hash collision
+attacks was limited by the data block size (or rate), e.g., 64 bits in the outer part, and
+other state bits are the output of the previous block, which behaves only randomly.
+To search for differential trails, considering the resource available to us, we use the
+mixed integer linear programming (MILP). Simple applications of existing MILP modeling
+generate a too large problem to be solved. Hence, we add heuristics to finish the search in
+a reasonable time. Also, it is important to confirm validity of the trails. As [
+search for actual paired values with a tool, MILP in our case, by setting value conditions to
+satisfy the differential trail. It is interesting that our 3-round trail for
+be satisfied if the 64-bit IV constant defined in the specification,
+two bits of ‘1’ in bit position j and j − 12 for some
+in IV, it is fortunate for us that this configuration is satisfied. As summarized in Table 1,
+our attack breaks CMT-3 security up to 3 rounds with
+attack using the 2-round collision attack on
+practically generate a collision pair. With
+previous work is unclear, we successfully generate an actual collision pair for 3 rounds.
+Proof on Mode (Sections 4 and 5). We consider
+z
+padding that extends a plaintext M to M ∥0
+permutation (RP) model. We prove that Ascon
+CMT-4-security with an n-bit state and the relation
+represents the security of the original Ascon
+We directly prove the CMT-4 security of
+duplex-based schemes, the proof must take into account the
+an attacker can control the inputs to Ascon
+initial state is controllable; an attacker can obtain the
+of the outer part and t bits of the inner part are observable. These features might degrade
+n−max{k+ν,r+t}
+the security to bits. However, regarding the initial state, the key masking
+2
+in Ascon serves as the feed-forward operation of Davies-Meyer mode and prevents security
+degradation. Regarding the t-bit output, two permutations
+degradation. The attacker obtains only t bits from
+the remaining bits, including the outer part, are unavailable. In contrast, the attacker
+only obtains r bits in the outer part from
+forward and the use of the two permutations, we can prove the
+CMT-4-security.
+With the concrete parameters, the obtained bound becomes
+{
+Ascon-128 and Ascon-128a, and min 64 +
+CMT-4 bounds
+‡
+Capacity Rounds CMT-4 Bound
+c P1 P2
+{ }
+t+z n+t−k−ν c
+— — — min , ,
+2{ 2 }2
+z
+256 12 6 min 64 + , 96
+{ 2 }
+z
+192 12 8 min 64 + , 96
+{ 2 }
+z
+256 12 6 min 64 + , 80
+2
+K and N . Moreover, the attacker can
++
+YLW 23 ], we
+Ascon-128 can only
+80400c0600000000, has
+j ∈ {0, . . . , 63}. Because bit ‘1’ is sparse
+Ascon-128, which improves the
+Ascon-Hash by 1 round. Moreover, we
+Ascon-128a, while the applicability of the
+Ascon-zp, the Ascon with z-bit zero
+, and prove its CMT-4 security in the random
+{ }
+t+z n+t−k−ν c
+-zp achieves min , , -bit
+2 2 2
+k ≥ t. The bound with z = 0
+.
+Ascon-zp. Unlike the existing proofs of
+Ascon’s structural features:
+including the key, i.e., the (k + ν)-bit of the
+t bits of the inner part, i.e., r bits
+P and P prevent security
+1 2
+P used in initialization and finalization.
+1
+P used in the other processes. By the feed-
+2
+{ }
+t+z n+t−k−ν c
+min , , -bit
+2 2 2
+{ }
+z
+min 64 + , 96 for
+} 2
+z
+, 80 for Ascon-80pq, as summarized in
+2
+[page 5]
+Yusuke Naito, Yu Sasaki and Takeshi Sugawara
+b
+#p calls
+ASCON-128 w/ z=0
+for plaintext
+ASCON-128 w/ z=64
+processing
+6
+5
+4
+3
+2
+1
+64 128 192 256 320 384
+Message length including
+ASCON’s one-zero padding [bits]
+b
+Figure 2: The number of the primitive (p
+with (left) Ascon-128 and (right) Ascon-128a.
+Table 2. The original AEAD modes achieve 64-bit
+up to 96 (resp. 80) bits by adding 64 (resp. 32) zero bits for
+(resp. Ascon-80pq). Fig. 2 compares the number of primitive call with and without 64-bit
+zero padding for Ascon-128 and Ascon-128a. One additional primitive call is necessary
+for Ascon-128 with 64-bit padding because
+on the other hand, there is a chance of causing no extra primitive call when the original
+message has a 64-bit space until the block boundary.
+1.3 Organization
+We begin by recalling Ascon in Section 2. Section 3 gives the attacks on
+Ascon-128a, and Ascon-80pq. Then, CMT
+is described in Section 4, followed by the security proof in Section 5. Section 7 is conclusion.
+2 Specification of Ascon
+2.1 Ascon Mode
+The encryption of Ascon takes a key K, a nonce
+plaintext M as input and returns a ciphertext
+by the size of key k, nonce ν, tag t, and data block (rate)
+for the initialization and finalization a and for processing AD and plaintext
+state size n, r determines the size of non-data-block bits (capacity)
+recommended parameters. The instance for the primary and secondary choices are called
+Ascon-128 and Ascon-128a, respectively. Besides,
+for post-quantum security is specified. The recommended parameters are listed in Table 2.
+Ascon operates on a state of 320 bits. The encryption of
+parts: initialization, processing AD, processing plaintext/ciphertext, and finalization. A
+diagram of those operations are depicted in Fig. 3.
+Initialization. The 320-bit state S is formed by a key
+bits of constant IV including the parameter information of
+k,r,a,b
+written as an 8-bit integer. Specifically,
+is 80400c0600000000, 80800c0800000000
+128a, and Ascon-80pq, respectively. Then,
+320−k
+by S ← P (S) ⊕ (0 ∥K), where P
+1
+425
+b
+#p calls
+ASCON-128a w/ z=0
+for plaintext
+ASCON-128a w/ z=64
+processing
+6
+5
+4
+3
+2
+1
+64 128 192 256 320 384
+Message length including
+ASCON’s one-zero padding [bits]
+) calls with and without 64-bit zero padding
+CMT-4 security, which can be improved
+Ascon-128 and Ascon-128a
+r = 64. In case of Ascon-128a with r = 128,
+Ascon-128,
+-4 security bound of Ascon with zero padding
+N , associated data (AD) A, and a
+C and a tag T . Ascon is parameterized
+r, and the number of rounds
+b. With the
+c. Ascon specifies
+Ascon-80pq providing 80-bit security
+Ascon is divided into four
+K, a nonce N , and 320 − k − 128
+k, r, a, and b, each
+160−k
+IV is defined by k∥r∥a∥b∥0 , which
+k,r,a,b
+, and a0400c06 for Ascon-128, Ascon-
+S is set to IV ∥K∥N , and updated
+k,r,a,b
+is a rounds of the round transformation.
+1
+[page 6]
+426 Committing Security of Ascon: Cryptanalysis on Primitive and Proof on Mode
+Initialization Processing AD
+A A
+1 d
+⊕ ⊕
+r r r
+P
+IV||K||N P P 2
+1 2
+n
+⊕ ⊕
+c c
+c-k c-1
+0 ||K 0 ||1
+Skipped if |A|=0
+Figure 3: Encryption of
+Table 3: Ascon’s 5-bit S-box
+x 0 1 2 3 4 5 6 7 8 9 a b c d e f
+S(x) 4 b 1f 14 1a 15 9 2 1b 5 8 12 1d 3 6 1c 1e 13
+Processing AD. If A is non-empty, first A
+the smallest number of 0s to be a multiple of
+A , . . . , A . If A is empty, the padding is omitted. Then,
+1 d
+computed for i = 1, . . . , d, where S and
+r
+of S, respectively, and P is b rounds of the round transformation. After processing
+2
+A , a 1-bit domain separation constant is XORed to
+a
+Processing plaintext/ciphertext. Similarly to processing AD,
+of r bits by the one-zero padding, and then is split into
+For each block except the last one, the ciphertext block
+then S is updated with P (C ∥S ). For the last block
+2 i c
+the input plaintext length and the update by
+Finalization. In finalization, K is XORed to
+of the least significant 128 bits of S XORed with the last 128 bits of
+2.2 Ascon Permutations
+The 320-bit state S is split into five 64-bit words
+which is represented by a 5 × 64-bit two-dimensional array or a 320-bit one-dimensional
+array. S is iteratively updated by an SPN-based round transformation
+for P (resp. P ). The round transformation applies the three operations; round constant
+1 2
+addition p , a substitution layer p , and a linear layer
+C S
+• p : XOR an 8-bit constant value to the least significant 8 bits of
+C
+• p : Update S with 64 parallel applications of the 5-bit S-box
+S
+to each bit-slice of the five registers x
+• p : Apply a linear function defined below to each word
+L
+x ← x ⊕ (x ≫ 19) ⊕ (x ≫ 28)
+0 0 0 0
+x ← x ⊕ (x ≫ 61) ⊕ (x ≫ 39)
+1 1 1 1
+x ← x ⊕ (x ≫ 1) ⊕ (x ≫ 6)
+2 2 2 2
+Finalization
+Processing plaintext
+M C M C M C
+1 1 m-1 m-1 m m
+⊕ ⊕ ⊕
+r r
+P P
+2 2 P1
+⊕ ⊕
+T
+c c c
+t
+c-k
+lsb (K)
+K||0 t
+Ascon.
+S as a lookup table.
+10 11 12 13 14 15 16 17 18 19 1a 1b 1c 1d 1e 1f
+7 e 0 d 11 18 10 c 1 19 16 a f 17
+is padded by appending a single bit of 1 and
+r bits. It is then split into r-bit blocks
+S ← P ((S ⊕ A )∥S ) is
+2 r i c
+S are the first r bits and the last 320−r bits
+c
+319
+S: S = S ⊕ (0 ∥1).
+M is padded to a multiple
+r-bit blocks M , . . . , M .
+1 m
+C is computed by S ⊕ M ,
+i r i
+m, C is truncated to match
+m
+P is not computed.
+2
+S and S is updated by P1. The tag T consists
+K.
+x , i = 0, . . . , 4, hence S = x ∥x ∥x ∥x ∥x ,
+i 0 1 2 3 4
+a (resp. b) times
+p .
+L
+x .
+2
+S(x) defined in Table 3
+, . . . , x .
+0 4
+x .
+i
+x ← x ⊕ (x ≫ 10) ⊕ (x ≫ 17)
+3 3 3 3
+x ← x ⊕ (x ≫ 7) ⊕ (x ≫ 41)
+4 4 4 4
+[page 7]
+Yusuke Naito, Yu Sasaki and Takeshi Sugawara
+3 Reduced-Round Attacks to Break
+3.1 Framework
+Attacker’s goal to break CMT-3 security is to find a pair of input tuples
+′ ′ ′ ′
+(K , N , A , M ) that output the same C, T
+′
+paper, we set K = K because otherwise differential propagation needs to be controlled
+both in the initialization and the finalization. Then, there are two possible approaches.
+• Inject a difference to A and cancel it with a difference of
+i
+• Inject a difference to N and cancel it with a difference of
+The first approach has been taken by the previous 2-round collision attacks on
++
+Hash [ZDW19 , GPT21 , YLW 23] and the forgery attack on 3-round
+Table 22]. The 2-round collision attack on Ascon
+62.4
+requires 2 complexity, hence it immediately forms a valid
+2-round Ascon-128, Ascon-128a, and Ascon
+3-round forgery attack against Ascon-128a uses the differential trail with a probability
+−116
+of 2 . Hence, the straightforward application of the trail would exceed the generic
+64
+attack complexity of 2 based on the birthday-level security of the tag size.
+CMT-3 security operates in the keyless setting, the attack complexity could be improved
+117
+significantly from 2 . However, it would be expected that the attack complexity of both
+those 2-round and 3-round attacks remain quite expensive to be a practical attack.
+In this paper, we take the second approach. The main advantage is that the attacker
+can directly choose values of four rows, and have two rows to inject differences even for
+Ascon-128. The main drawback is that x
+constraint. To search for differential trails, using automated tools such as SAT, MILP, and
+CP is a popular approach. Considering the resource available to us, we use MILP.
+3.2 Basics of Mixed Integer Linear Programming
+The basic framework of differential trail search by MILP is well summarized in [
++
+SHW 14]. To be solved by MILP, we need to create the model that consists of declaration
+of variables, constraints defined by linear inequalities, and an objective function.
+Variables. For 3-rounds, we use 3 × 320 binary variables
+bit before p is active or not, where i = 0, 1, 2
+S
+the bit position. If the bit is active, X
+320i+j
+binary variables Y to denote whether each bit after
+320i+j
+use binary variables n , l = 0, . . . , 63 to denote if each S-box is active or not.
+64i+l
+Constraints by linear inequalities. We mainly need to set up three types of constraints:
+relationships between n64i+l and X320i+j , relationships between
+p , and relationships between Y and X
+S 320i+j
+For the first type, we set n64i+l to 0 when the
+namely, when X , X , X
+360i+l 360i+64+l 360i+128+
+set n to 1 otherwise. For simplicity, we explain the case with
+64i+l
+is defined based on 5 input bits X , h ∈ {0,
+h
+inequalities Σ X − n ≥ 0
+h∈{0,64,128,192,256} h 0
+For the second type, we model Ascon’s differential distribution table (DDT). Several
+researchers have proposed the way to model DDT. We follow
+cares whether each entry of DDT is zero or non-zero. In [
+because their goal is to identify the impossible differentials determined only by the
+427
+CMT-3 Security
+(K, N, A, M ) and
+′ ′ ′
+and satisfy (K, N, A) ̸= (K , N , A ). In this
+A after the permutation.
+i+1
+A after the initialization.
+1
+Ascon-
+Ascon-128a [ GPT21,
++
+-Hash with 64-bit rate [YLW 23 ] only
+CMT-3 attack against
+-80pq with the same complexity. The
+Because
+are fixed to IV , which behaves as a
+0 k,r,a,b
+MWGP11 ,
+X to denote whether each
+320i+j
+denotes the round and j = 0, . . . , 319 denotes
+is 1. Otherwise, it is 0. We also use 3 × 320
+p is active or not. Besides, we
+S
+X320i+j and Y320i+j over
+over p .
+320(i+1)+j L
+lth S-box in the ith round is inactive,
+, X , and X are all 0. We
+l 360i+192+l 360i+256+l
+i = 0 and l = 0, i.e. n
+0
+64, 128, 192, 256}. Our set up is achieved by 6
+and n − X ≥ 0, h ∈ {0, 64, 128, 192, 256}.
+0 h
+∗-DDT by [ ST17 ] which only
+ST17 ], ∗-DDT is introduced
+[page 8]
+428 Committing Security of Ascon: Cryptanalysis on Primitive and Proof on Mode
+possibility of differential transitions. CMT-
+notion. Thus, even if the probability is low, an attacker can choose paired values satisfying
+the differential transition as long as the probability is non-zero. This matches the goal of
+∗-DDT. How to derive inequalities to model DDT is the same as the previous work and we
+omit details. A set of linear inequalities is shown in Sect. A in Supplementary Material.
+For the third type, because pL only computes three-input XORs, the model is simple.
+The propagation over A ⊕ B ⊕ C = D can be modeled as follows;
+A + B + C − D ≥ 0, A + B − C + D ≥ 0
+−A − B − C + D ≥ −2, −A − B + C − D ≥ −2
+Finally, we set the conditions to restrict the active bit positions to generate a collision.
+Difference cannot be injected to IV and
+k,r,a,b
+Some difference needs to be injected to N , which derives
+difference to be canceled after three rounds, we need conditions
+for Ascon-128 and j = 768, . . . , 959 for Ascon
+Objective Function. In general, it is desired if the number of active S-boxes is small.
+Hence, the objective function is to minimize
+3.3 Sparse DDT for the First and Last Rounds
+Because the problem space is large, it is hard to efficiently find solutions with the straight-
+forward application of the basic model. One complex part is the S-box.
+al. [GPT21] observed that during the first and the last round, only a small fraction of
+can be exploited, thus there is no need to model the entire DDT. This strategy can also
+be applied to our setting. More specifically, the standard
+computed by
+#{x ∈ {0
+DDT := ∀∆ , ∀∆ ,
+i o
+In our setting, the MSB of the input is fixed to
+difference can only take 0, 1, 2, and 3. Hence, the following distribution table is considered.
+#{x
+b
+DDT := ∀∆i ∈ {0, 1, 2, 3}, ∀∆o,
+This makes the table significantly simple, and can be modeled with a few linear inequalities.
+0
+The comparison of DDT and DDT are given in Sect. B in Supplementary Material. The
+set of inequalities to model those tables are also compared in Sect. A.
+3.4 Practical 3-Round CMT-3 Attack on
+Search Strategy. Even with the sparse DDT
+reasonable time in our environment, which requires us to add heuristics. Considering the
+fast diffusion by pL, our strategy is to keep many 64-bit words
+limit that the number of active words at the beginning of the second round is 2 or less.
+This implies that the Hamming weight of the output difference of each S-box in the first
+round is 2 or less. Considering that the input difference can only be
+possible output differences are 01, 05, 09, 10
+in the second bit. Hence we further have a 64-bit condition
+S after p , and also have x = 0, i = 512, . . . ,
+S i
+divide-and-conquer approach [ZZDX19 ] to solve multiple models separately. We similarly
+limit that the number of active words at the beginning of the third round is 3 or less. The
+3 security studied in this paper is the keyless
+, A − B + C + D ≥ 0, −A + B + C + D ≥ 0,
+, −A + B − C − D ≥ −2, A − B − C − D ≥ −2.
+K, which derives X = 0 for j = 0, . . . , 191.
+j
+X + · · · + X ≥ 1. For the
+192 319
+Y = 0 for j = 704, . . . , 959
+j
+-128a.
+n + · · · + n .
+0 191
+Gerault et
+DDT
+DDT contains the information
+5
+, 1} |S(x) ⊕ S(x ⊕ ∆i) = ∆o}
+.
+5
+2
+b ∈ {0, 1} by IVk,r,a,b and the input
+4
+∈ {0, 1} |S(b∥x) ⊕ S(b∥x ⊕ ∆ ) = ∆ }
+i o
+.
+4
+2
+Ascon-128a
+b
+, the problem is too large to finish in a
+xi inactive. Specifically, we
+01, 02, or 03, the
+, 11, 14, or 18. None of them has a difference
+y = 0, i = 192, . . . , 255 on
+i
+575 on S after p . We then perform the
+L
+[page 9]
+Yusuke Naito, Yu Sasaki and Takeshi Sugawara
+Table 4: 3-Round Differential Trail for Ascon
+round ∆ before S-box ∆ after S-box
+0000000000000000 0000000000000000
+0000000000000000 0000000000000000
+1 0000000000000000 0000000000000000
+8008000080000200 0000000000000000
+8008000080000200 8008000080000200
+0000000000000000 0000100100400400
+0000000000000000 8148100181400604
+2 0000000000000000 0000000000000000
+0000000000000000 0000000000000000
+8148100181400604 8148000081000204
+0480500102412418 0c82400100432018
+880a10018242a600 8488500082018618
+3 0000000000000000 0000000000000000
+0000000000000000 0000000000000000
+880a10018242a600 0000000000000000
+derived 3-round differential trail is given in the left of Table 4, where the output difference
+after p in the third round is 6cb3401180670000
+L
+Regarding the search time, we limit it to 8 hours for each case in the divide-and-conquer
+approach. If efficient trails exist, the search is fast. Our trail was detected in 9 minutes,
+though it did not finish after 8 hours and thus the optimality is unknown.
+As pointed out by Liu et al. [LIM20 ] against the previous 2-round differential trail
+[ ZDW19 ], assuming the Markov property for the
+invalid trail. Hence, it is important to show the validity of our trail. Here, we adopt the
+same approach as one proposed by Liu et al. [
++
+Ascon in [YLW 23]. Namely, suppose that
+first impose linear conditions on the internal state value at the beginning of each round so
+that input bits to the active S-box can satisfy the desired differential transition. Then we
+use an automated tool to search for internal values of
+Deriving Conditions. We denote the j-th bit of
+input bits of an S-box in column j are x0[j]
+of the conditions along with the trail is available in Sect. C in Supplementary Material.
+In the first round, 64 bits of x0 are fixed to
+on x0[j] for all j. There are four active S-boxes where the input difference
+to 1 in columns 0, 12, 32, and 54. The corresponding paired input values are
+{1c, 1f}. Hence, regardless of the fixed MSB of
+x1[j] = 1, x2[j] = 1, and x3[j] = x4[j] for j
+In the second round, we have two transitions; from
+54, 61) and from 1 to 18 (columns 19, 31, 41, 53). The corresponding input values are
+{12, 13, 16, 17} and {1a, 1b, 1e, 1f}, respectively. Hence for the columns with differential
+transition from 1 to 9, we have three conditions
+columns with 1 to 18, we have three conditions
+In the third round, the input difference of active S-boxes are either
+12, 14, 32, 46, 48, 54), 10 (columns 5, 8, 17, 47, 59, 60), or
+50, 53). To be canceled with the difference in the next AD block, the output difference
+can only exist in the first two rows. For the input difference
+must be 18, which occurs with probability of
+x [j] ̸= x [j]. For the input difference 9, the output difference can be
+3 4
+−4
+occurs with probability of 2 and thus the sum is
+x [j] = 0, x [j] = 0, and x [j] ̸= x [j]. For the input difference
+0 3 1 4
+429
+-128a (left) and Ascon-128 (right).
+round ∆ before S-box ∆ after S-box
+0000000000000000 0000000000000000
+0000000000000000 0000140000401000
+1 0000000000000000 0000000000000000
+2140995204509144 0000000000000000
+2140995204509144 21409d5204509144
+0000000000000000 0000000000000000
+0000342002409028 0000342000489008
+2 0000000000000000 0000000000000000
+0000000000000000 0000000000000000
+0000342002489028 0000000002080020
+0000000000000000 40010400120c1020
+40010400120c1020 0000000000000000
+3 0000000000000000 0000000000000000
+0000000000000000 0000000000000000
+40010400120c1020 0000000000000000
+at x and a1ced308a304a67c at x .
+0 1
+Ascon permutation may result in an
+LIM20] and particularly demonstrated for
+′
+X and X are two paired values we want. We
+X satisfying all the conditions.
+xi from the left by xi[j]. Recall that 5
+, x1[j], x2[j], x3[j], x4[j]. Visual representation
+IVk,r,a,b, which directly defines the conditions
+3 is transferred
+{0c, 0f} and
+x0[j], we obtain three linear conditions;
+= 0, 12, 32, 54.
+1 to 9 (columns 0, 7, 9, 12, 32, 39,
+x0[j] = 1, x1[j] = 0, x3[j] = 1, and for the
+x0[j] = 1, x1[j] = 1, x3[j] = 1.
+9 (columns 0, 4,
+19 (columns 19, 31, 38, 41,
+10, the output difference
+−2
+2 and the conditions are x [j] = 0, and
+1
+8 or 10, where each
+−3
+2 . The corresponding conditions are
+19, the output difference
+[page 10]
+430 Committing Security of Ascon: Cryptanalysis on Primitive and Proof on Mode
+can be 8 or 10, where each occurs with probability of
+the conditions x3[j] = 0 and x0[j] = x4[j]. Note that if the state value is chosen randomly,
+the probability of the transition in the third round is
+Complexity analysis. As Liu et al. [ LIM20
+the above conditions in MILP. The S-box is viewed as a
+entries specified by the S-box are possible transitions. This table can be modeled in the
+same way as a DDT. The XOR operation is the same between values and differences,
+so p and p can be modeled easily. With Gurobi Optimizer provided by NEOS Server
+C L
+[CMM98, Dol01 , ZZDX19 ], we obtained the input value satisfying all the conditions in 25
+minutes. The generated paired values are shown in Table 6 in Sect. E.
+Evaluating the attack complexity is hard because the search procedure is based on the
+MILP solving algorithm, and is not a simple iterative test by randomly choosing values.
+The conditions for the first round S-boxes can be satisfied with complexity of 1. Then, we
+assume that the bits of inactive S-boxes in the first round can be used as the source to
+satisfy the second round conditions bit by bit, and the conditions on the third round is
+satisfied only randomly. With this assumption, the attack complexity is
+we found a solution only in 25 minutes, the actual complexity should be much smaller.
+However we refer to this complexity to provide certain convenience for future reference.
+3.5 Practical 3-Round CMT-3 Attack on
+Search Strategy. Finding an efficient trail for
+128a due to the smaller rate; i.e. rate of Ascon
+must be only in the top row. Ascon’s S-box requires at least 2 active bits to produce the
+output difference 10. Namely, as a result of
+in the third round must have active bits in multiple rows, which makes it hard to keep
+the differential trail sparse. Due to this strong constraints, we fix the number of active
+rows during p in the second round (and the beginning of the third round) to 2. On the
+L
+other hand, active S-boxes in the third round must produce the output difference
+from DDT, the possible input differences are
+combining them, the choices of differences at the beginning of the third round are reduced
+to 4; 03, 09, 0c, and 12, which are then searched by a divide-and-conquer approach.
+The discovered 3-round differential trail is given in the right of Table 4 and Sect. D,
+where the output difference after pL in the third round is
+set of the search time is the same as one for
+the divide-and-conquer approach, our trail wad detected in 66 minutes.
+Deriving Conditions. In the first round, 64 bits of
+active S-boxes where the input difference 3 is transferred to
+25, 27, 30, 37, 43, 48, 55, 57, 61). Conditions for those columns are the same as explained
+in Ascon-128a, thus we omit them. We also have three columns whose differences are
+transferred from 3 to 9 (columns 19, 41, 51) and one column from
+paired input values for 3 to 9 are {08, 0b} with 0 at
+conditions; x [j] = 1, x [j] = 0, and x [j] =
+1 2 3
+values for 1 to 9 are {12, 13} to have 0 in the MSB of the output, which is required to
+solve the contradiction explained in the next paragraph. Hence, we obtain three linear
+conditions; x [j] = 0, x [j] = 0, and x [j] = 1
+1 2 3
+In the second round, we have three differential transitions; from
+19, 21, 26, 41, 48, 51, 60), from 9 to 1 (columns 38, 58), and from
+Conditions for 9 to 8 are x [j] = 0, x [j] = 1
+0 2
+−3 −2
+2 and thus the sum is 2 with
+−2 12 −3 8 −48
+(2 ) × (2 ) = 2 .
+], we modeled the value propagation and
+32 × 32 table in which only 32
+48
+2 . Given that
+Ascon-128
+Ascon-128 is much harder than Ascon-
+-128 is 64 bits, thus the output difference
+p in the second round, each active S-box
+L
+10, and
+03, 09, 0c, 0d, 12, 16, 19, 1c, and 1d. By
+e2c40e04329c5260 at x0. The
+Ascon-128a. After choosing the right case of
+x are fixed to IV . There are 15
+0 k,r,a,b
+1 (columns 2, 7, 9, 16, 20, 23,
+1 to 9 (column 21). The
+x [j]. Hence, we obtain three linear
+0
+x [j] for j = 19, 41, 51. The paired input
+4
+for j = 21.
+9 to 8 (columns 18,
+1 to 9 (column 44).
+, x [j] = 0, and x [j] ̸= x [j], for 9 to 1
+3 1 4
+[page 11]
+Yusuke Naito, Yu Sasaki and Takeshi Sugawara
+are x0[j] = 0, x2[j] = 0, x3[j] = 0, and x1[
+Ascon-128a.
+In the third round, we have 9 active S-boxes that transfer the input difference
+10 (columns 1, 15, 21, 35, 38, 44, 45, 51, 58) with probability
+conditions for each column is x0[j] = 0, x2[j
+No existence of rotated trails. In Ascon
+because p and p are symmetric and asymmetric factors
+S L
+irrelevant to differential propagation. However, the rotated variants of our trail are invalid
+for any number because positions of ‘1’-bits in
+Invalidity comes from the contradiction of conditions. In our trail, active S-boxes in
+columns 19 and 21 in the second round impose two conditions
+at the input to p . On the other hand, active S-boxes in columns 21, 2, and 57 in the
+S
+first round impose x [21] = 0, x [2] = 1, x [57] = 1
+0 0 0
+x [21] = 0 after p , which matches the condition in the second round. Similarly, active
+0 L
+S-boxes in columns 19, 9, and 2 in the first round impose
+at the output of p and this results in x [19] = 0
+S 3
+To discuss rotated variants, let the conditions of the second round be
+x [ℓ − 2] = 0, ℓ ∈ {0, 1, . . . , 63}. To satisfy x
+3 0
+p is x [ℓ] ⊕ x [ℓ − 19] ⊕ x [ℓ − 29] = 0. Here,
+S 0 0 0
+the differential transitions of p in the first round. Hence, we have a condition
+S
+but this occurs only when the MSB of the S-box input (specified by
+x [ℓ−2] = 0, the conditions for the first round after
+3
+This occurs only when the MSB of the S-box input is 1 in one of those columns. Therefore,
+to avoid the contradiction, we have the necessary condition;
+IV has two bits of 1 in bit positions
+k,r,a,b
+IV of Ascon-128 is 80400c0600000000
+k,r,a,b
+distance 2 and distance 19. The only choice is
+of our trail. This concludes that any rotated variant of our trail is invalid.
+One may think that by slightly tweaking our trail, conditions on IV can be avoided. In
+fact, this was our first attempt when we found the contradiction of conditions for
+However, due to the strong constrains that all the third round S-boxes must have multiple
+active bits, we have not found any of such slightly tweaked variants of our trail so far.
+Complexity analysis. Similarly to Ascon
+satisfy the conditions for MILP. With Gurobi on NEOS Server, we obtained the input
+value satisfying all the conditions in 3 minutes. The generated paired values are shown in
+Table 7. With the same evaluation as for Ascon
+3.6 Remarks on Ascon-80pq
+The difference between Ascon-128 and Ascon
+of IV . For the CMT-3 security, this only gives advantages to the attacker, where
+k,r,a,b
+the key value can be chosen by the attacker while
+for Ascon-80pq is a0400c06 that also satisfies “two bits of 1 with the distance of 12 bits.”
+Hence, the 3-round trail of Ascon-128 can also be used for
+431
+j] = x4[j], and for 1 to 9 are as explained in
+9 to
+−4
+2 . The corresponding
+] = 0, x3[j] = 0, and x1[j] ̸= x4[j].
+, differential trails can generally be rotated
+IV and p are generally
+k,r,a,b C
+IV play an important role in our trail.
+k,r,a,b
+x [21] = 0 and x [19] = 0
+0 3
+at the output of p and this results in
+S
+x [19] = 1, x [9] = 1, x [2] = 0
+3 3 3
+after p ; no contradiction in our trail.
+L
+x [ℓ] = 0 and
+0
+[ℓ] = 0, the conditions for the first round after
+x [ℓ − 19] and x [ℓ − 29] are always 0 to satisfy
+0 0
+x [ℓ] = 0,
+0
+IV ) is 1. To satisfy
+k,r,a,b
+p is x [ℓ−2]⊕x [ℓ−12]⊕x [ℓ−19] = 0.
+S 3 3 3
+(ℓ, ℓ − 2), (ℓ, ℓ − 12), or (ℓ, ℓ − 19).
+. There is no ℓ having two bits of 1 with
+ℓ = 21 with distance 12, which is the choice
+ℓ ̸= 21.
+-128a, we modeled the value propagation to
+36
+-128a, the attack complexity is 2 .
+-80pq is the key size and the size and value
+IV is a fixed constant. IV
+k,r,a,b k,r,a,b
+Ascon-80pq.
+[page 12]
+432 Committing Security of Ascon: Cryptanalysis on Primitive and Proof on Mode
+4 Committing Security of Ascon
+In this section, we prove the committing security of the
+4.1 Basic Notations
+We use the following basic notations.
+• Let ε be an empty string and ∅ an empty set.
+i
+• For an integer i ≥ 0, let {0, 1} be the set of all
+∗
+{0, 1} the set of all bit strings.
+i
+• Let 0 be the bit string of i-bit zeros.
+j
+• For X ∈ {0, 1} , let |X| := j.
+• The concatenation of two bit-strings
+confusion is possible.
+c−1
+• Let 1 := 0 1, and ∅ an empty set.
+c
+• For integers 0 ≤ i, j, let [i, j] := {i, i
+[i, j] := ∅.
+• For integers 0 ≤ j ≤ i and X ∈ {0, 1
+(resp. least) significant j bits of X.
+n
+• For V ∈ {0, 1} , let ExtK(V ) := msb
+k
+be a function that extracts the k (resp.
+key (resp. IV ) of the initial state of Ascon
+∗
+• For V ∈ {0, 1} , let Len ∗ (V ) be the length of the
+10
+significant bit, i.e., if Len ∗ (V ) = j
+10
+Len ∗ (V ) := 0.
+10
+4.2 Ascon with Zero Padding
+Let Ascon[P , P ] be Ascon with n-bit permutations
+1 2
+the encryption algorithm of Ascon[P , P ]
+1 2
+k
+and a plaintext (K, N, A, M ) ∈ {0, 1} × {0
+|M |
+ciphertext and the tag (C, T ) ∈ {0, 1} × {
+Figure 3 (and the full specification of Ascon
+Material F).
+The generic attack on Ascon yields the birthday bound for the tag length that is less
+than the key size. To enhance the committing security, we extend the black-box technique
++
+by [ ADG 22 ] that appends zeros to plaintexts. Let
+the Ascon with the zero padding, i.e., for an input tuple
+cryption is defined as Ascon-zp[P , P ].Enc(
+1 2
+{
+t+z
+We prove that Ascon-zp achieves min
+2
+ing k ≥ t.
+2
+An n-bit RP is chosen uniformly at random from a set of all
+3
+Due to the different number of rounds and round constants,
+same input. Assuming independent RPs for different primitives is common in security proofs.
+Mode with Zero Padding
+2,3
+Ascon mode in the RP model.
+0
+i-bit strings, {0, 1} := {ε}, and
+X and Y is written as X∥Y or XY when no
++ 1, . . . , j} and [j] := [1, j]. If i > j then
+i
+} , let msb (X) (resp. lsb (X)) be the most
+j j
+◦ lsb (V ) (resp. ExtIV(V ) := msb (V ))
+k+ν n−k−ν
+n − k − ν) bits of V corresponding with the
+.
+∗
+10 part in V from the least
+j−1 |V |
+, then lsb (V ) = 10 . If V = 0 , then
+j
+P and P , and Ascon[P , P ].Enc
+1 2 1 2
+that on an input tuple of a key, a nonce, AD,
+ν ∗ ∗
+, 1} × {0, 1} × {0, 1} , returns a pair of the
+t
+0, 1} . The specification of Ascon is given in
+is also given in Algorithm 2 in Supporting
+z be the length of zeros and Ascon-zp
+(K, N, A, M ), the output of the en-
+z
+K, N, A, M ) := Ascon[P , P ].Enc(K, N, A, M ∥0 ).
+1 2
+}
+c n+t−k−ν
+, , -bit committing security, assum-
+2 2
+n-bit permutations.
+P1 and P2 have different outputs for the
+[page 13]
+Yusuke Naito, Yu Sasaki and Takeshi Sugawara
+4.3 Definition of Committing Security
+Regarding a committing security notion, we use the definitions given in [BH22].
+We define functions WiC (i ∈ {1, 3, 4
+i
+turns the first i elements to which a ciphertext is committed:
+WiC (K, N, A, M ) = (K, N, A), and WiC (K, N, A, M
+3 4
+In the CMT-i-security game where i ∈ {
+a computationally unbounded one, with access to RPs
+distinct input tuples with respect to WiC on which the outputs of
+i
+the same. The CMT-i-security advantage of an adversary
+[
+cmt-i † † †
+Adv (A) := Pr (K , N , A , M
+Ascon-zp[P1,P2]
+(
+†
+WiC (K , N
+i
+(
+∧ Ascon-zp[P
+We assume that the input-output pairs of RPs to calculate
+† † † † ‡ ‡ ‡ ‡
+(K , N , A , M ) and (K , N , A , M ) are defined by adversary’s queries. This assumption
+is valid since all the pairs are necessary to check the condition for
+it is natural to count the number of the pairs for calculating the
+number of queries by the adversary. The same assumption is used for proving collision
+resistance of hash functions in the ideal model, e.g., [LS15].
+Bellare and Hoang [BH22] proved that
+CMT-3 are equivalent.
+Lemma 1. For any CMT-4 adversary A
+adversary A3 making p queries such that Adv
+4.4 CMT-4-Security Bound
+The following theorem shows a CMT-4-security bound of
+4
+The proof is given in Section 5.
+Theorem 1. Let P and P be independent RPs. For any
+1 2
+−1 −1
+queries to P , P , P , or P , we have
+1 2
+1 2
+(
+2 2
+11p 5p
+cmt-4
+Adv (A) ≤ + +
+Ascon-zp
+c n−ν
+2 2
+( )
+2
+n/2 0.5p
+Assuming p ≤ 2 , the term 1 −
+n
+2
+bound shows that Ascon-zp is CMT-4-secure as long as
+{ }
+c t+z n+t−k−ν
+ensuring min , , -bit CMT-4
+2 2 2
+5 Proof of Theorem 1
+Let A be an adversary breaking the CMT
+−1
+be the number of queries to R or R (resp.
+1
+1
+4
+Note that the proof is longer than the previous proofs with zero padding [
+the proof considers CMT-4 security while the previous ones consider weaker
+433
+}) that on an input tuple (K, N, A, M ), re-
+WiC (K, N, A, M ) = K,
+1
+) = (K, N, A, M ).
+1, 3, 4}, the goal of an adversary A, which is
+−1 −1
+P , P , P , P is to return two
+1 1 2 2
+Ascon-zp[P , P ] are
+1 2
+A for i ∈ {1, 3, 4} is defined as
+−1 −1
+† ‡ ‡ ‡ ‡ P ,P ,P ,P
+1 2
+1 2
+), (K , N , A , M ) ← A s.t.
+)
+† † † ‡ ‡ ‡ ‡
+, A , M ) ̸= WiC (K , N , A , M )
+i
+† † † †
+, P ].Enc(K , N , A , M )
+1 2
+)]
+‡ ‡ ‡ ‡
+= Ascon-zp[P , P ].Enc(K , N , A , M ) .
+1 2
+Ascon’s outputs with inputs
+CMT-i-security, and
+Ascon’s outputs in the
+CMT-4 implies CMT-1, and CMT-4 and
+4 making p queries, there exists a CMT-3
+cmt-4 cmt-3
+(A4) ≤ Adv (A3).
+Ascon-zp[P1,P2] Ascon-zp[P1,P2]
+Ascon-zp in the RP model.
+CMT-4 adversary making p
+) ( )
+−1
+2 2 2
+0.5p 0.5p 0.5p
++ · 1 − .
+t+z n+t−k−ν n
+2 2 2
+−1
+is O(1). Then, assuming k ≥ t, the above
+{ }
+c t+z n+t−k−ν
+p ≪ min 2 2 , 2 2 , 2 2 ,
+security.
+-4-security of Ascon-zp. Let p (resp. p )
+1 2
+−1
+R or R ). Let p , p , p , and p be
+2 1f 1i 2f 2i
+2
++
+ADG 22]. This is because
+CMT-1 security.
+[page 14]
+434 Committing Security of Ascon: Cryptanalysis on Primitive and Proof on Mode
+Algorithm 1 Lazy Sampled RFs R for each
+i
+Initialization
+1: TR is initialized as an empty set for each
+i
+Forward query X to R for each i ∈ [2]
+i
+1: if ∃ j ≥ 1 s.t. (X, Y ), . . . , (X, Y ) ∈ T
+1 j R
+2: Y is chosen uniformly at random from
+3: else
+4: Y is chosen uniformly at random from
+5: end if
+6: TR ← TR ∪ (X, Y ); return Y
+i i
+−1
+Inverse query Y to R for each i ∈ [2]
+i
+1: if ∃j ≥ 1 s.t. (X , Y ), . . . , (X , Y ) ∈ T
+1 j R
+2: X is chosen uniformly at random from
+3: else
+4: X is chosen uniformly at random from
+5: end if
+6: TR ← TR ∪ (X, Y ); return X
+i i
+respectively the numbers of queries to R ,
+1
+p = p + p . For query-response pairs (X, Y
+2 2f 2i
+′ ′
+(resp. before) (X , Y ) is defined then the relation is denoted by
+′ ′
+(X, Y ) ≺ (X , Y )).
+5.1 Replacing Random Permutations with Random Functions
+We first replace RPs (P , P ) by lazy sampled random functions (RFs)
+1 2
+for each new query, the output is chosen uniformly at random from
+procedures are given in Algorithm 1. In this algorithm,
+R ). T is a table that keeps query-response pairs.
+2 R
+i
+fwd inv
+For i ∈ [2], let T (resp. T ) be the set of query-response pairs in
+Ri Ri
+by forward (resp. inverse) queries. For a new forward (resp. inverse) query to
+−1
+R ), it returns an n-bit random value. Hence, there probabilistically exist pairs whose
+i
+first or second elements are the same. For a query that is stored in
+corresponding value. If there exist multiple pairs, the response is chosen uniformly at
+random from the pairs.
+Let Coll be a collision event for R and
+1
+(X = X ∧ Y ̸= Y ) ∨ (X ̸= X ∧ Y =
+1 2 1 2 1 2 1
+bound.
+∑ ∑
+i − 1 i
+Pr[Coll] ≤ +
+n
+2
+i∈[p ] i∈[p ]
+1 2
+Let Win be an event that A breaks the CMT
+RFs behave as RPs as long as Coll does not occur, we have
+cmt-4
+Adv (A) = Pr[Win | ¬Coll
+Ascon-zp[P1,P2]
+≤ Pr[Win ∧ ¬Coll
+(
+n/2
+Note that assuming p ≤ 2 , the term
+i ∈ [2]
+i ∈ [2]
+∧ Y , . . . , Y are all distinct then
+i 1 j
+{Y , . . . , Y }
+1 j
+n
+{0, 1}
+∧ X , . . . , X are all distinct then
+i 1 j
+{X1, . . . , Xj }
+n
+{0, 1}
+−1 −1
+R , R , and R . Hence, p = p + p and
+2 1 1f 1i
+1 2
+′ ′
+), (X , Y ) of RPs„ if (X, Y ) is defined after
+′ ′
+(X, Y ) ≻ (X , Y ) (resp.
+(R , R ) where
+1 2
+n
+{0, 1} . The detail
+i = 1 (resp. i = 2) for R (resp.
+1
+T (resp. T ) is for R (resp. R ).
+R R 1 2
+1 2
+T that are defined
+R
+i
+R (resp.
+i
+T , it returns the
+R
+i
+R where ∃i ∈ [2], (X , Y ), (X , Y ) ∈ T s.t.
+2 1 1 2 2 Ri
+Y ). The RP-RF switch offers the following
+2
+2 2 2
+− 1 0.5p 0.5p 0.5p
+1 2
+≤ + ≤ .
+n n n n
+2 2 2 2
+-4-security of Ascon-zp[R , R ]. Since the
+1 2
+Pr[Win ∧ ¬Coll] Pr[Win ∧ ¬Coll]
+] = =
+Pr[¬Coll] 1 − Pr[Coll]
+( )
+−1
+2
+0.5p
+] · 1 − . (1)
+n
+2
+)
+−1
+2
+0.5p
+1 − n is O(1), and the above bound
+2
+[page 15]
+Yusuke Naito, Yu Sasaki and Takeshi Sugawara
+≠0
+Len
+10*
+Y X Y X Y
+1 2 2 d+1 d+1
+IV = ⊕
+⊕
+X
+1
+P P P2
+1 2
+⊕ ⊕
+X
+d+2
+c-1
+c-k 0 ||1
+0 ||ExtK(X )
+1
+Figure 4: Full Sequence S = {(
+is dominated by the bound of Pr [Win ∧ ¬Coll
+probability Pr [Win ∧ ¬Coll] that is bounded by the probability that
+occurs.
+5.2 Sequences with Ascon’s Structure
+In this evaluation, we consider sequences of input-output pairs
+of R or R that have the structure of Ascon
+1 2
+input-output pair of Ascon. The sequences are formally defined below. The structure of
+the sequence is depicted in Figure 4.
+Definition 1. A set of pairs {(X1, Y1), . . . ,
+input-output pairs have the structure of Ascon
+1. (X , Y ) ∈ T , (X , Y ) ∈ T for i ∈
+1 1 R1 i i R2
+c−k
+2. lsb (Y ⊕ X ) = 0 ∥ExtK(X ) if d ≥
+c 1 2 1
+c−k
+lsb (Y ⊕ X ) = (0 ∥ExtK(X )) ⊕ 1
+c 1 2 1 c
+c−k
+lsb (Y ⊕ X ) = (0 ∥ExtK(X )) ⊕ (ExtK
+c 1 2 1
+c
+3. lsbc(Yi ⊕ Xi+1) = 0 for i ∈ [2, d],
+4. Len ∗ (msb (Y ⊕ X )) ̸= 0 if d ≥ 1
+10 r d d+1
+5. lsbc(Yd+1 ⊕ Xd+2) = 1c if d ≥ 1 and m
+c−k
+lsbc(Yd+1 ⊕ Xd+2) = (ExtK(X1)∥0 )
+c
+6. lsb (Y ⊕ X ) = 0 for i ∈ [d + 2, d +
+c i i+1
+c−
+7. lsb (Y ⊕ X ) = ExtK(X )∥0
+c d+m d+m+1 1
+8. Len ∗ (msb (Y ⊕ X )) ̸= 0.
+10 r d+m d+m+1
+lsb (Y )⊕ExtK(X ) is called a “tag of the full sequence”.
+t d+m+1 1
+)
+Xd+3)∥ · · · ∥(Yd+m ⊕ Xd+m+1) is called a “plaintext of the full sequence” where
+(
+Len ∗ (msb (Y ⊕ X )). msb X
+10 r d+m d+m+1 rm−j
+text of the full sequence”.
+A set of pairs {(X , Y ), . . . , (X , Y
+1 1 d+m d+
+input-output pairs are of some Ascon’s process excluding the last block, i.e., these pairs
+satisfy the above conditions 1-6 (the last two conditions are excluded). The
+defined by using lsb (Y ), i.e.,
+c d+m
+c−k
+• lsb (Y ) ⊕ ExtK(X )∥0 if m ≥ 2
+c d+m 1
+435
+C
+F (S) = plaintext of S
+fs
+msb Len ≠0
+rm-j 10*
+X
+d+m+1 Y
+d+m+1
+⊕
+⊕
+P P
+2 2 P
+1
+T
+⊕ ⊕ F (S)
+is
+= tag of S
+Y X Y
+d+2 d+m d+m
+c-k
+ExtK(X )||0 lsb (ExtK(X ))
+1 t 1
+X , Y ), . . . , (X , Y )}.
+1 1 d+m+1 d+m+1
+]. In the following proof, we evaluate the
+Win occurs before Coll
+{(X , Y ), . . . , (X , Y )}
+1 1 d+m+1 d+m+1
+, i.e., for i ∈ [d + m + 1], (X , Y ) is the i-th
+i i
+(Xd+m+1, Yd+m+1)} is a full sequence if the
+, i.e.,
+[2, d + m], (X , Y ) ∈ T ,
+d+m+1 d+m+1 R1
+1;
+if d = 0 and m ≥ 2;
+c−k c−1
+(X )∥0 ) ⊕ 0 1 if d = 0 and m = 1,
+1
+,
+≥ 2,
+⊕ 1c if d ≥ 1 and m = 1,
+m − 1],
+k
+if d ≥ 1 and m ≥ 2,
+(
+msb (Y ⊕X )∥(Y ⊕
+rm−j d+1 d+2 d+2
+j =
+)
+∥X ∥ · · · ∥X is called a “cipher-
+d+2 d+3 d+m+1
+)} is an Ascon’s internal sequence if the
+m
+c-bit value
+;
+[page 16]
+436 Committing Security of Ascon: Cryptanalysis on Primitive and Proof on Mode
+c−k
+• lsbc(Yd+m) ⊕ (ExtK(X1)∥0 ) ⊕ 1c if
+c−k c−
+• lsb (Y ) ⊕ (ExtK(X )∥0 ) ⊕ (0
+c d+m 1
+is called an “output of the internal sequence”.
+Some definitions for the sequences are given below.
+• Let IS be the set of internal sequences.
+• Let FS be the set of full sequences.
+• For S ∈ IS (resp. S ∈ FS), let S[i] := (
+full) sequence.
+• We abuse the notations ExtK and ExtIV
+be the key (resp. IV ) element of S, i.e.,
+ExtIV(X )) where S[1] = (X , Y ).
+1 1 1
+∗
+• Let Fis : IS → {0, 1} be a function that on an input
+S.
+∗ t
+• Let F : FS → {0, 1} × {0, 1} be a function that on an input
+fs
+pair of the ciphertext and the tag of S
+T t
+• Let F : FS → {0, 1} be a function that on an input
+fs
+• For S ∈ IS or S ∈ FS, let ℓ := |S| be the number of pairs in
+S
+• For S ∈ IS or S ∈ FS, let Last(S)
+[ℓ ]\{Last(S)} : S[Last(S)] ≻ S[i].
+S
+5.3 Outline of Remaining Proof
+In the remaining proof, we evaluate the probability
+We first define bad events in Section 5.4. The bad events are defined so that if no bad
+event occur, for each full sequence S ∈ FS,
+1. S[1] ≺ S[2] ≺ · · · ≺ S[ℓS ], and
+Fwd Fwd
+2. S[2], . . . , S[ℓ − 1] ∈ T , S[ℓ ] ∈ T
+S S
+R2 R1
+and for each pair of distinct full sequences (
+3. the pairs of the tag and the ciphetext are independently defined if
+and
+4. the tags are independently defined if S
+The bad events are defined in Section 5.4. To ensure the above condition 1, we define bad
+events with the case where for some i, S[i]
+we define bad events with the case where for some
+the above conditions 3 and 4, we define bad events with the case where for some full
+sequences, a collision of some inner parts occur. The probabilities for the bad events are
+upper-bounded in Sections 5.7-5.16 with Lemmas 2 and 3 in Section 5.5.
+Assume that no bad event occur. For each pair of distinct full sequences
+′ ∗ Fwd
+• if S [1], S [1] ∈ T , then we have Pr[
+R1
+d ≥ 1 and m = 1;
+k
+∥ExtK(X )) ⊕ 1 if d = 0 and m = 1
+1 c
+X , Y ) be the i-th pair of the internal (resp.
+i i
+. For S ∈ FS, let ExtK(S) (resp. ExtIV(S))
+ExtK(S) = ExtK(X ) (resp. ExtIV(S) =
+1
+S ∈ IS, returns the output of
+S ∈ FS, returns a
+.
+S ∈ FS, returns the tag of S.
+S.
+∈ [ℓ ] be the block number such that ∀i ∈
+S
+Pr[Win ∧ ¬Coll].
+,
+2
+′ ∗
+S , S ) ∈ FS ,
+′ ∗ Fwd
+S [1], S [1] ∈ T ,
+R
+1
+′ Inv ∗ Inv
+[1] ∈ T or S [1] ∈ T .
+R1 R1
+≻ S[i + 1]. To ensure the above condition 2,
+Inv Inv
+i ≥ 2, S[i] ∈ T ∪ T . To ensure
+R R
+1 2
+′ ∗ 2
+(S , S ) ∈ FS ,
+1
+′ ∗
+F (S ) = F (S )] ≤ , and
+fs fs z+t
+2
+[page 17]
+Yusuke Naito, Yu Sasaki and Takeshi Sugawara
+MITM MITM
+1 2
+*
+X
+Y'
+*
+X' Y X
+1
+P
+1
+⊕
+?
+c-k
+V ∈ Set in Eq. (2) 0 ||ExtK
+Figure 5: Bad Events MITM
+Connect Connect
+f1 f2
+*
+Y' X
+*
+X' Y X
+1
+P
+1
+⊕
+⊕
+?
+c-k
+V ∈ Set in Eq.(3)
+0 ||ExtK
+Figure 6: Bad Events Connect
+Connect
+i1
+*
+Y' X
+?
+IV =
+*
+X' Y
+⊕
+?
+V ∈ Set in Eq.(4)
+Figure 7: Bad Events Connect
+′ Inv ∗ Inv
+• if S [1] ∈ T or S [1] ∈ T , then the response of the inverse query collides with
+R1 R1
+IV , and by the IV collision and the tag collision, we have
+1
+.
+n+t−k−ν
+2
+Lemma 3 shows that if no bad event occur, then we have
+A wins (the event is defined as Win) is at most
+The evaluation is given in Section 5.17, the first case is defined as an event
+second case is defined as an event Win2.
+Using these bounds, we have the upper-bound of
+in Eq. (9) in Section 5.6. Putting the bound in Eq. (9) into the one in in Eq. (1), we
+obtain the bound in Theorem 1.
+5.4 Bad Events
+The events MITM1 and MITM2 depicted in Figure 5 are meet-in-the-middle events for full
+sequences. MITM2 considers the last two pairs of full sequences of length
+considers the other adjacent pairs of full sequences. The events
+depicted in Figure 6 are connecting events for full sequences where two forward queries
+probabilistically connect. Connect considers the last two pairs of full sequences of length
+f2
+≥ 3. Connect considers the other adjacent pairs of full sequences. The event
+f1
+(resp. Connect ) depicted in Figure 7 is a connecting event for the first two pairs of full
+i2
+sequences where two inverse (resp. inverse and forward) queries probabilistically connect.
+The events Coll , Coll , and Coll depicted in Figure 8 are collision events for two outputs
+1 2 3
+437
+P P
+2 1
+⊕ ⊕
+?
+c-k
+(X ) V = ExtK(X )||0 (⊕ 1 )
+1 1 c
+1 (left) and MITM2 (right).
+P P
+2 1
+⊕
+?
+c-k
+(⊕ 1 )
+(X ) V = ExtK(X )||0 c
+1 1
+(left) and Connect (right).
+f1 f2
+Connect
+i2
+*
+Y'
+X
+?
+IV =
+*
+X' Y
+⊕
+?
+V ∈ Set in Eq.(5)
+(left) and Connect (right).
+i1 i2
+′ ∗
+Pr [F (S ) = F (S )] ≤
+fs fs
+|FS| ≤ p , and the probability that
+1f
+( ) ( ) 2 2
+p 0.5p 0.5p
+1f 1 1 1f 1f
+· z+t + n+t−k−ν ≤ z+t + n+t−k−ν .
+2 2 2 2 2
+Win1 and the
+Pr [Win ∧ ¬Coll]. The bound is given
+≥ 3. MITM1
+Connectf1 and Connectf2
+Connect
+i1
+[page 18]
+438 Committing Security of Ascon: Cryptanalysis on Primitive and Proof on Mode
+Coｌｌ Coｌｌ
+1 2
+Y'
+Y'
+?
+IV =
+X' X'
+P
+1
+* *
+⊕ V
+Y ∈ Y
+?
+* *
+X Set X
+in Eq.(6)
+Figure 8: Bad Events Coll1 (left),
+except for a collision in outputs of internal sequences whose size is
+a collision event for outputs of internal sequences whose size is
+′ ′ Fwd Fwd
+• MITM1: ∃(X , Y ) ∈ T ∪ T ∧ (
+R R
+1 2
+{
+′ ∗ c c−
+lsb (Y ⊕ X ) ∈ 0 , 1 , 0
+c c
+c−k
+(0 ∥ExtK
+• MITM : ∃S ∈ FS s.t. ℓ ≥ 3 ∧ S[ℓ
+2 S S
+′ ′ ∗ ∗ Fwd
+• Connect : ∃(X , Y ), (X , Y ) ∈ T
+f1
+R1
+{
+′ ∗ c c−
+lsbc(Y ⊕ X ) ∈ 0 , 1c, 0
+c−k
+(0 ∥ExtK
+• Connect : ∃S ∈ FS s.t. ℓ ≥ 3 ∧ S[
+f2 S
+′ ′ Inv ∗ ∗
+• Connect : ∃(X , Y ) ∈ T , (X , Y ) ∈ T
+i1
+R1
+{
+′ ∗ c−k
+lsbc(Y ⊕ X ) ∈ 0 ∥ExtK
+c−k
+(0 ∥ExtK
+′ ′ Inv ∗ ∗
+• Connect : ∃(X , Y ) ∈ T , (X , Y ) ∈ T
+i2 R
+1
+∗ ∗
+(X , Y ) ∧
+{
+′ ∗ c−k
+lsb (Y ⊕ X ) ∈ 0 ∥ExtK
+c
+c−k
+(0 ∥ExtK
+′ ′ ∗ ∗ Fwd Fwd
+• Coll1: ∃(X , Y ), (X , Y ) ∈ T ∪ T
+R1 R
+{
+′ ∗ c c−k
+lsb (Y ⊕ Y ) ∈ 0 , 1 , 0
+c c
+c−k
+0 ∥ExtK(X
+c−k
+(0 ∥ExtK(X
+′ ′ Inv ∗ ∗ Fwd
+• Coll : ∃(X , Y ) ∈ T , (X , Y ) ∈ T
+2
+R1 R
+{
+′ ∗ c−k
+lsb (Y ⊕ Y ) ∈ 0 ∥ExtK(X
+c
+c−k
+0 ∥ExtK(X
+c−k
+(0 ∥ExtK(X
+Coｌｌ
+3
+Y'
+?
+IV =
+X'
+P
+1
+⊕ * ⊕
+V Y V
+∈ ∈
+?
+? ?
+IV = *
+Set X Set
+P
+1
+in Eq.(7) in Eq.(8)
+Coll2 (middle), and Coll3 (right).
+≥ 2. The event Coll is
+4
+≥ 2.
+∗ ∗ Inv Inv
+X , Y ) ∈ T ∪ T s.t.
+R R
+1 2
+k ′ c−k ′
+∥ExtK(X ), (0 ∥ExtK(X )) ⊕ 1 ,
+c
+}
+′ ′ c−k
+(X )) ⊕ (ExtK(X )∥0 ) ⊕ 1 . (2)
+c
+Fwd Inv
+− 1] ∈ T ∧ S[ℓ ] ∈ T .
+S
+R2 R1
+Fwd ′ ′ ∗ ∗
+∪ T s.t. (X , Y ) ≻ (X , Y ) ∧
+R2
+k ′ c−k ′
+∥ExtK(X ), (0 ∥ExtK(X )) ⊕ 1c,
+}
+′ ′ c−k
+(X )) ⊕ (ExtK(X )∥0 ) ⊕ 1 . (3)
+c
+ℓ − 1] ≻ S[ℓ ]
+S S
+Fwd Fwd
+∧ S[ℓ − 1] ∈ T ∧ S[ℓ ] ∈ T .
+S S
+R2 R1
+Inv Inv ′
+∪ T s.t. ExtIV(X ) = IV ∧
+R1 R2
+′ c−k ′
+(X ), (0 ∥ExtK(X )) ⊕ 1c,
+}
+′ ′ c−k
+(X )) ⊕ (ExtK(X )∥0 ) ⊕ 1 . (4)
+c
+Fwd Fwd ′ ′ ′
+∪T s.t. ExtIV(X ) = IV ∧ (X , Y ) ≻
+R R
+1 2
+′ c−k ′
+(X ), (0 ∥ExtK(X )) ⊕ 1 ,
+c
+}
+′ ′ c−k
+(X )) ⊕ (ExtK(X )∥0 ) ⊕ 1c . (5)
+s.t.
+2
+′ c−k ′
+∥ExtK(X ), (0 ∥ExtK(X )) ⊕ 1
+c
+′ ∗ c−k ′ ∗
+⊕ X ), (0 ∥ExtK(X ⊕ X ) ⊕ 1 ,
+c
+}
+′ ∗ ′ ∗ c−k
+⊕ X )) ⊕ (ExtK(X ⊕ X )∥0 ) . (6)
+Fwd ′
+∪ T s.t. ExtIV(X ) = IV ∧
+1 R2
+′ c−k ′
+), (0 ∥ExtK(X )) ⊕ 1
+c
+′ ∗ c−k ′ ∗
+⊕ X ), (0 ∥ExtK(X ⊕ X ) ⊕ 1 ,
+c
+}
+′ ∗ ′ ∗ c−k
+⊕ X )) ⊕ (ExtK(X ⊕ X )∥0 ) . (7)
+[page 19]
+Yusuke Naito, Yu Sasaki and Takeshi Sugawara
+′ ′ ∗ ∗ Inv
+• Coll3: ∃(X , Y ), (X , Y ) ∈ T s.t. ExtIV
+R
+1
+{
+′ ∗ c−k
+lsb (Y ⊕ Y ) ∈ 0 ∥ExtK(X
+c
+c−k
+0 ∥ExtK(X
+c−k
+(0 ∥ExtK(X
+′ ∗ ′ ∗
+• Coll : ∃S , S ∈ IS s.t. S ̸= S ∧ ℓ ′
+4 S
+Let Bad := {Win, MITM , MITM , MITM , Connect
+1 2 3
+Coll }.
+4
+5.5 Useful Lemmas for Sequences
+The following lemma shows that each of internal or full sequences is defined in the order
+from the first pair to the last one, and all pairs except for the first pair are defined by
+forward queries. The proof is given in Subsection 5.18.
+Lemma 2. If the bad events in Bad do not occur, then
+• ∀S ∈ IS : (∀i ∈ [ℓ − 1] : S[i] ≺ S[i + 1])
+S
+• ∀S ∈ FS : (∀i ∈ [ℓ − 1] : S[i] ≺ S[i + 1])
+S
+∧(∀i ∈ [2, ℓS − 1] :
+The following lemma shows the upper-bounds of the numbers of full sequences and of
+internal sequences. The proof is given in Subsection 5.19.
+Lemma 3. If the bad events in Bad do not occur, then we have
+5.6 Upper-Bound of CMT-4-Advantage
+∗
+For each event E ∈ Bad, let E be an event that
+Bad ∪ {Coll} occur. For each E ∈ bad, the bound of
+Using the bounds (given in Eqs. (10)-(20)), we have
+∑
+∗
+Pr[Win ∧ ¬Coll] ≤ Pr[E ] ≤
+E∈Bad
+∗
+5.7 Upper-Bound of Pr[MITM ]
+1
+′ ′ Fwd Fwd ∗ ∗
+For each (X , Y ) ∈ T ∪ T , (X , Y ) ∈ T
+R1 R2
+∗
+X , the probability that the condition in Eq. (2) is satisfied is at most
+following bound.
+∗
+Pr[MITM
+1
+∗
+5.8 Upper-Bound of Pr[MITM ]
+2
+The event MITM implies that for some (X
+2
+∗
+and X probabilistically connect, yielding a full sequence.
+∗ ∗ Inv
+Consider (X , Y ) ∈ T and S ∈ IS
+R
+1
+′ ′ Fwd
+By Lemma 3, we have (X , Y ) ∈ T . By the randomnesses of
+R2
+′ ∗ c−k
+Pr[lsb (Y ⊕ X ) ∈ {ExtK(S)∥0 , ExtK(S)
+c
+Inv
+By |T | = p and |IS| ≤ p (from Lemma 3), we have
+R 1i
+1
+∗
+Pr[MITM
+2
+439
+′ ∗
+(X ) = ExtIV(X ) = IV ∧
+′ c−k ′
+), (0 ∥ExtK(X )) ⊕ 1
+c
+′ ∗ c−k ′ ∗
+⊕ X ), (0 ∥ExtK(X ⊕ X ) ⊕ 1 ,
+c
+}
+′ ∗ ′ ∗ c−k
+⊕ X )) ⊕ (ExtK(X ⊕ X )∥0 ) . (8)
+′ ∗
+≥ 2 ∧ F (S ) = F (S ).
+is is
+, Connect , Connect , Coll , Coll , Coll ,
+f1 f2 i 1 2 3
+Fwd
+∧ (∀i ∈ [2, ℓ ] : S[i] ∈ T ), and
+S
+R2
+Fwd Fwd
+S[i] ∈ T ) ∧ (S[ℓS ] ∈ T ).
+R R
+2 1
+|IS| ≤ p and |FS| ≤ p .
+1f
+E occurs before the other events in
+Pr [E] is given in the following sections.
+2 2 2 2
+11p 5p 0.5p 0.5p
++ + + . (9)
+c n−ν t+z n+t−k−ν
+2 2 2 2
+Inv Inv ′
+∪ T , by the randomnesses of Y and
+R1 R2
+5
+, giving the
+c
+2
+5pf pi
+] ≤ . (10)
+c
+2
+∗ ∗ Inv
+, Y ) ∈ T and S ∈ IS such that ℓ ≥ 2, S
+R S
+1
+′ ′
+such that ℓ ≥ 2. Let S[ℓ ] := (X , Y ).
+S S
+′ ∗
+Y and X , we have
+c−k 2
+∥0 ⊕ 1 }] ≤ .
+c c
+2
+2pp
+1i
+] ≤ . (11)
+c
+2
+[page 20]
+440 Committing Security of Ascon: Cryptanalysis on Primitive and Proof on Mode
+∗
+5.9 Upper-Bound of Pr[Connect
+f
+′ ′ ∗ ∗ Fwd Fwd
+For each (X , Y ), (X , Y ) ∈ T ∪ T such that
+R1 R2
+′
+ness of Y , the probability that the condition in Eq. (3) is satisfied is at most
+Fwd Fwd
+|T ∪ T | = p , we have
+R R f
+1 2
+∗
+Pr[Connect ] ≤
+f1
+5.10 Upper-Bound of Pr[Connect
+The event Connectf2 implies that for some (
+∗
+S and Y probabilistically connect, yielding a full sequence.
+∗ ∗ Fwd
+Consider (X , Y ) ∈ T and S ∈ IS
+R1
+′ ′
+S[ℓ ] := (X , Y ). By Lemma 3, we have (X
+S
+′ ∗ c−k
+have Pr[lsbc(Y ⊕ X ) ∈ {ExtK(S)∥0 , ExtK
+Fwd
+By |T | = p1f and |IS| ≤ p (from Lemma 3), we have
+R
+1
+Pr[Connect
+5.11 Upper-Bound of Pr[Connect
+′ ′ Inv ∗ ∗ Inv
+For each (X , Y ) ∈ T and (X , Y ) ∈ T
+R1 R1
+′ ′ ∗ ∗ ′ ′
+and if (X , Y ) ≻ (X , Y ) (resp. (X , Y )
+3
+condition in Eq. (4) is satisfied is at most
+2
+∗
+Pr[Connect ] ≤ p · p
+i1 1i i
+5.12 Upper-Bound of Pr[Connect
+′ ′ Inv ∗ ∗ Fwd
+For each (X , Y ) ∈ T and (X , Y ) ∈ T
+R1 R
+′ 1
+have Pr [ExtIV(X ) = IV ] ≤ and the probability that the condition in Eq (5) is
+n−k−ν
+2
+3
+satisfied is at most . These bounds give
+k
+2
+∗
+Pr[Connect ] ≤ p · p
+1i f
+i2
+∗
+5.13 Upper-Bound of Pr[Coll ]
+1
+′ ′ ∗ ∗ Fwd Fwd
+For each (X , Y ), (X , Y ) ∈ T ∪ T , the probability that the condition in Eq (6) is
+R R
+1 2
+7
+satisfied is at most . The bound gives the following one.
+c
+2
+(
+pf
+∗
+Pr[Coll ] ≤
+1
+2
+∗
+5.14 Upper-Bound of Pr[Coll ]
+2
+′ ′ Inv ∗ ∗
+For each (X , Y ) ∈ T and (X , Y ) ∈ T
+R
+1
+1
+and the probability that the condition in Eq. (7) is satisfied is at most
+n−k−ν
+2
+bounds give
+∗
+Pr[Coll ] ≤ p · p ·
+1i f
+2
+2
+]
+1
+′ ′ ∗ ∗
+(X , Y ) ≻ (X , Y ), by the random-
+5
+. As
+c
+2
+∑ 2
+5i 5p
+f
+≤ . (12)
+c c
+2 2
+i∈[p ]
+f
+∗
+]
+f2
+∗ ∗ Fwd
+X , Y ) ∈ T and S ∈ IS such that ℓS ≥ 2,
+R1
+∗ ∗
+such that S ≥ 2 and S[ℓS ] ≻ (X , Y ). Let
+′ ′ Fwd ′
+, Y ) ∈ T . By the randomness of Y , we
+R
+2
+c−k 2
+(S)∥0 ⊕ 1c}] ≤ c .
+2
+2pp
+∗ 1f
+] ≤ . (13)
+f2
+c
+2
+∗
+]
+i1
+Inv ′ 1
+∪T , we have Pr [ExtIV(X ) = IV ] ≤ ,
+n−k−ν
+R2 2
+∗ ∗
+≺ (X , Y )), then the probability that the
+3
+(resp. ). These bounds give
+k c
+2
+1 3 3p1ipi
+· · = . (14)
+n−k−ν k n−ν
+2 2 2
+∗
+]
+i2
+Fwd ′ ′ ∗ ∗
+∪ T such that (X , Y ) ≻ (X , Y ), we
+1 R2
+1 3 3p p
+1i f
+· · = . (15)
+n−k−ν k n−ν
+2 2 2
+)
+2
+7 3.5p
+f
+· ≤ . (16)
+c c
+2 2
+Fwd Fwd ′
+∪ T , we have Pr [ExtIV(X ) = IV ] ≤
+R R
+1 2
+5
+. These
+k
+2
+1 5 5p p
+1i f
+· = . (17)
+n−k−ν k n−ν
+2 2
+[page 21]
+Yusuke Naito, Yu Sasaki and Takeshi Sugawara
+∗
+5.15 Upper-Bound of Pr[Coll ]
+3
+′ ′ ∗ ∗ Inv
+For each (X , Y ), (X , Y ) ∈ T , we have Pr
+R
+1
+and the probability that the condition in Eq (8) is satisfied is at most
+bounds, we have
+( ) (
+p
+∗ 1i
+Pr[Coll ] ≤ ·
+3
+2 2
+∗
+5.16 Upper-Bound of Pr[Coll ]
+4
+′ ∗
+Fix two distinct internal sequences S , S ∈ IS
+′ ′ ∗ ∗ ∗
+∗
+(X , Y ) and S [ℓS ] := (X , Y ). Lemma 2 ensures that
+events Coll1, Coll2, and Coll3 ensure that X
+independently chosen, and we have Pr [Fis(
+the bound, we have
+(
+p
+∗
+Pr[Coll ] ≤
+4
+2
+5.17 Upper-Bound of Pr[Win]
+′ ∗
+The event Win implies ∃S , S ∈ FS s.t. F
+fs
+the following events where Win = Win ∨ Win
+1
+′ ∗ ′ ∗
+• Win1: ∃S , S ∈ FS s.t. S [1], S [1] ∈ T
+′ ∗ ′ Inv
+• Win : ∃S , S ∈ FS s.t. S [1] ∈ T ∧
+2
+R1
+We first evaluate Pr [Win1]. By Coll1, Coll
+′ ∗
+full sequences S , S ∈ FS, we have Pr [Ffs(
+( ) 2
+p 0.5p
+f 1 f
+Pr[Win1] ≤ · t+z ≤ t+z .
+2 2 2
+We next evaluate Pr [Win2]. For each (X, Y
+′ ∗
+For each S , S ∈ FS such that ℓ ′ = ℓ ∗ , by
+S S
+T ∗ 1
+F (S )] ≤ t . By Lemma 3, we have Pr[Win
+fs 2
+These bounds give
+0.5p
+Pr[Win] ≤
+t+
+2
+5.18 Proof of Lemma 2
+Assume that the bad events in Bad do not occur.
+We consider the first condition of the lemma. For each
+Fwd
+• if S[1] ∈ T , then by MITM , ∀i ∈ [2
+R 1
+1
+Inv
+• if S[1] ∈ T , then by Connect , S[2] ∈ T
+R i1
+1
+Fwd
+S[i] ∈ T is satisfied.
+R2
+By Connect and Connect , ∀i ∈ [2, ℓ ] : B
+f1 i2 S
+condition of the lemma holds.
+We next consider the second condition of the lemma.
+above analysis, ∀i ∈ [2, ℓ − 1] : (S[i − 1] ≺
+S
+Fwd
+S[ℓ ] ∈ T is satisfied, and by Connect
+S f2
+R1
+second condition of the lemma holds.
+441
+( )
+2
+′ ∗ 1
+[ExtIV(X ) = ExtIV(X ) = IV ] ≤ n−k−ν
+2
+5
+. Using these
+k
+2
+)
+2
+2
+1 5 2.5p
+1i
+· ≤ . (18)
+n−k−ν k n−ν
+2 2
+′
+′ ∗ ′
+such that ℓS = ℓS ≥ 2. Let S [ℓS ] :=
+′ ∗ Fwd
+′ ∗
+S [ℓS ], S [ℓS ] ∈ T . The
+R
+2
+′ ∗ ′ ∗
+and X are distinct. Thus, Y and Y are
+′ ∗ 1
+S ) = Fis(S )] ≤ c . By using Lemma 3 and
+2
+)
+2
+1 0.5p
+· ≤ . (19)
+c c
+2 2
+′ ∗
+(S ) = F (S ). In this evaluation, we consider
+fs
+.
+2
+Fwd ′ ∗
+∧ Ffs(S ) = Ffs(S ).
+R1
+′ ∗
+F (S ) = F (S ).
+fs fs
+4, and Lemma 2, for each pair of distinct
+′ ′ 1
+S ) = Ffs(S )] ≤ t+z . By Lemma 3, we have
+2
+Inv 1
+) ∈ T , we have Pr [ExtIV(X)] ≤ n−k−ν .
+R1 2
+T ′
+Coll , Coll , and Coll , we have Pr [F (S ) =
+2 3 4
+fs
+( ) 2
+p 0.5p
+f 1 1 f
+2] ≤ · n−k−ν · t ≤ n+t−k−ν .
+2 2 2 2
+2 2
+0.5p
+f f
++ . (20)
+z n+t−k−ν
+2
+S ∈ IS,
+Fwd
+, ℓ ] : S[i] ∈ T is satisfied;
+S R
+2
+Fwd
+is satisfied, and by MITM , ∀i ∈ [3, ℓ ] :
+R 1 S
+2
+[i − 1] ≺ B [i] is satisfied. Hence, the first
+S S
+For each S ∈ FS, by the
+Fwd
+S[i]) ∧ (S[i] ∈ T ) is satisfied. By MITM ,
+R 2
+2
+, S[ℓ − 1] ≺ S[ℓ ] is satisfied. Hence, the
+S S
+[page 22]
+442 Committing Security of Ascon: Cryptanalysis on Primitive and Proof on Mode
+5.19 Proof of Lemma 3
+Assume that the bad events in Bad do not occur.
+For each internal sequence S ∈ IS, by Lemma 2,
+Fwd Inv
+T ∪ T ) is satisfied if ℓ ≥ 2 (resp. ℓ
+R R S S
+1 1
+Fwd
+Coll ensure that for each (X, Y ) ∈ T , the number of internal sequences whose last pair
+3
+R2
+is (X, Y ) is at most 1. Hence, we have |IS| ≤
+For each full sequence S ∈ FS, by Lemma 2,
+Fwd
+(X, Y ) ∈ T , by Coll , the number of internal sequences
+R 4
+1
+lsb (X) is at most 1. Hence, we have |FS| ≤
+c
+6 Ascon with Other Zero Paddings
+In the security bound (Theorem 1) and the proof in Sections 4 and 5, we considered
+Ascon-zp with the particular padding scheme that pads
+z
+the other padding schemes, including 0 ∥M
+be a length-preserving bijective function, i.e.,
+∗ ′ ′
+{0, 1} s.t. X ̸= X : π(X) ̸= π(X ). The function
+padded zeroes. Then, Ascon with the zero padding is defined as
+z
+Ascon[P , P ].Enc(K, N, A, π(M ∥0 )). The proof of
+1 2
+Ascon-zp. In the proof, the evaluation of the event
+z
+on the length of 0 , and considers the collision
+′ ∗ ′ ∗ Fwd
+S , S ∈ FS s.t. S [1], S [1] ∈ T . Regarding
+R1
+′ ∗
+F (S ) = F (S ) depends on the length z
+fs fs
+bound as Theorem 1. Hence, we have the following theorem for the
+∗
+Ascon-zp .
+Theorem 2. Let P1 and P2 be independent RPs.
+function π and CMT-4 adversary making p
+(
+2 2
+11p 5p
+cmt-4
+Adv ∗ (A) ≤ + +
+Ascon-zp
+c n−ν
+2 2
+7 Conclusion
+We proposed the new attacks and proof regarding the context-committing, i.e.,
+equivalently CMT-4, security of Ascon. The
+and controlling the secret key enabled new differential trails between a nonce and an AD
+block that was unavailable in the conventional attack scenarios. With
+attack improved the number of rounds from 2 to 3 and practically generated a collision
+pair. Although the number of rounds stayed the same with
+significantly improved the complexity, achieving practical generation. Although the new
+attack succeeds one more round than hash collisions, it is limited to 3 out of 12 rounds,
+and there is a significant margin until the full rounds.
+Then, we gave the CMT-4 bounds of Ascon
+can solve the problems regarding committing security. Despite the keyed initialization
+and finalization functions [ DEMS21], Ascon
+sponge construction and achieves improved committing security compared with the con-
+ventional BC-based schemes, e.g., GCM and
+committing security is t/2 limited by the generic tag-birthday attack, we can improve it
+by padding zeroes to the original message. More concretely,
+{ }
+t+z n−ν c n+t−k−ν
+achieves min , , , -bit CMT
+2 2 2 2
+Fwd
+S[ℓ ] ∈ T (resp. S[ℓ ] ∈
+S S
+R2
+= 1). The collision events Coll , Coll , and
+1 2
+p + p ≤ p.
+1 2f
+Fwd
+S[ℓ ] ∈ T is satisfied. For each
+S
+R1
+S ∈ IS such that F (S) =
+is
+p .
+1f
+z
+M into M ∥0 . Here, we discuss
+z ∗ ∗
+instead of M ∥0 . Let π : {0, 1} → {0, 1}
+∗ ′
+∀X ∈ {0, 1} : |π(X)| = |X| and ∀X, X ∈
+π defines the positions of the
+∗
+Ascon-zp (M ) :=
+∗
+Ascon-zp is the same as that of
+Win appears in Section 5.17, depends
+1
+′ ∗
+F (S ) = F (S ) for full sequences
+fs fs
+∗
+Ascon-zp , even with π, the collision
+, and thus the proof with π offers the same
+CMT-4 security of
+For any length-preserving bijective
+−1 −1
+queries to P , P , P , or P , we have
+1 2
+1 2
+) ( )
+−1
+2 2 2
+0.5p 0.5p 0.5p
++ · 1 − .
+t+z n+t−k−ν n
+2 2 2
+CMT-3 or
+CMT-4 attacker’s capability of knowing
+Ascon-128, the new
+Ascon-128a, the new attack
+with zero padding. Migration to Ascon
+still enjoys collision resistance from the
+GCM-SIV. Although the original Ascon’s
+Ascon with zero padding
+-4-security. This bound corresponds to
+[page 23]
+Yusuke Naito, Yu Sasaki and Takeshi Sugawara 443
+{ } { }
+z z
+min 64 + , 96 bits with Ascon-128 and Ascon-128a and min 64 + , 80 bits with
+2 2
+Ascon-80pq. The bound is tight with Ascon-128. Meanwhile, tightness with Ascon-
+128a/Ascon-80pq is unclear and open for future research.
+Acknowledgments
+We thank the anonymous reviewers and the shepherd for their valuable comments.
+References
++
+[ADG 22] Ange Albertini, Thai Duong, Shay Gueron, Stefan Kölbl, Atul Luykx, and
+Sophie Schmieg. How to abuse and fix authenticated encryption without key
+commitment. In USENIX Security 2022, pages 3291–3308, 2022.
++
+[BCG 23] Mihir Bellare, John Chan, Paul Grubbs, Viet Tung Hoang, Sanketh Menda,
+Julia Len, Thomas Ristenpart, and Phillip Rogaway. Ask your cryptographer if
+context-committing AEAD is right for you. In Real World Crypto Symposium
+(RWC) 2023, 2023.
+[BDPV08] Guido Bertoni, Joan Daemen, Michaël Peeters, and Gilles Van Assche. On the
+indifferentiability of the sponge construction. In EUROCRYPT 2008, volume
+4965 of LNCS, pages 181–197, 2008.
+[BDPV11] Guido Bertoni, Joan Daemen, Michaël Peeters, and Gilles Van Assche. Duplex-
+ing the sponge: Single-pass authenticated encryption and other applications.
+In SAC 2011, volume 7118 of LNCS, pages 320–337, 2011.
+[BH22] Mihir Bellare and Viet Tung Hoang. Efficient schemes for committing authen-
+ticated encryption. In EUROCRYPT 2022, volume 13276 of LNCS, pages
+845–875, 2022.
+[Boz23] Andrey Bozhko. Properties of AEAD algorithms.
+https://www.ietf.org/archive/id/draft-bozhko-cfrg-aead-properties-02.txt,
+2023.
+[CMM98] Joseph Czyzyk, Michael P. Mesnier, and Jorge J. Moré. The NEOS server.
+IEEE Journal on Computational Science and Engineering, 5(3):68–75, 1998.
+[CR22] John Chan and Phillip Rogaway. On committing authenticated-encryption.
+In ESORICS 2022, volume 13555 of LNCS, pages 275–294, 2022.
+[DEMS15] Christoph Dobraunig, Maria Eichlseder, Florian Mendel, and Martin Schläffer.
+Cryptanalysis of Ascon. In CT-RSA 2015, pages 371–387, 2015.
+[DEMS21] Christoph Dobraunig, Maria Eichlseder, Florian Mendel, and Martin Schläffer.
+Ascon v1.2: Lightweight authenticated encryption and hashing. J. Cryptol.,
+34(3):33, 2021.
+[DGRW18] Yevgeniy Dodis, Paul Grubbs, Thomas Ristenpart, and Joanne Woodage. Fast
+message franking: From invisible salamanders to encryptment. In CRYPTO
+2018, volume 10991 of LNCS, pages 155–186, 2018.
+[Dol01] Elizabeth D. Dolan. The NEOS server 4.0 administrative guide. Techni-
+cal Memorandum ANL/MCS-TM-250, Mathematics and Computer Science
+Division, Argonne National Laboratory, 2001.
+[page 24]
+444 Committing Security of Ascon: Cryptanalysis on Primitive and Proof on Mode
+[Dwo07] Morris Dworkin. NIST Special Publication 800-38C: Recommendation for block
+cipher modes of operation: the CCM mode for authentication and confidential-
+ity. https://nvlpubs.nist.gov/nistpubs/Legacy/SP/nistspecialpublication800-
+38c.pdf, 2007.
+[FOR17] Pooya Farshim, Claudio Orlandi, and Razvan Rosie. Security of symmetric
+primitives under incorrect usage of keys. IACR Trans. Symmetric Cryptol.,
+2017(1):449–473, 2017.
+[GLR17] Paul Grubbs, Jiahui Lu, and Thomas Ristenpart. Message franking via
+committing authenticated encryption. In CRYPTO 2017, volume 10403 of
+LNCS, pages 66–97, 2017.
+[GPT21] David Gérault, Thomas Peyrin, and Quan Quan Tan. Exploring differential-
+based distinguishers and forgeries for ASCON. IACR Trans. Symmetric
+Cryptol., 2021(3):102–136, 2021.
+[HKR15] Viet Tung Hoang, Ted Krovetz, and Phillip Rogaway. Robust Authenticated-
+Encryption AEZ and the Problem That It Solves. In EUROCRYPT 2015,
+volume 9056 of LNCS, pages 15–44. Springer, 2015.
+[LDW17] Zheng Li, Xiaoyang Dong, and Xiaoyun Wang. Conditional cube attack on
+round-reduced ASCON. IACR Trans. Symmetric Cryptol., 2017(1):175–202,
+2017.
+[LGR21] Julia Len, Paul Grubbs, and Thomas Ristenpart. Partitioning oracle attacks.
+In USENIX Security 2021, pages 195–212, 2021.
+[LIM20] Fukang Liu, Takanori Isobe, and Willi Meier. Automatic verification of
+differential characteristics: Application to reduced Gimli. In CRYPTO 2020,
+Part III, volume 12172 of LNCS, pages 219–248, 2020.
+[LS15] Jooyoung Lee and Martijn Stam. MJH: a faster alternative to MDC-2. Des.
+Codes Cryptogr., 76(2):179–205, 2015.
+[MLGR23] Sanketh Menda, Julia Len, Paul Grubbs, and Thomas Ristenpart. Context
+discovery and commitment attacks - how to break CCM, EAX, SIV, and more.
+In EUROCRYPT 2023, Part IV, volume 14007 of LNCS, pages 379–407, 2023.
+[MWGP11] Nicky Mouha, Qingju Wang, Dawu Gu, and Bart Preneel. Differential and
+linear cryptanalysis using mixed-integer linear programming. In Inscrypt 2011,
+volume 7537 of LNCS, pages 57–76, 2011.
+[NIS23a] NIST. Lightweight cryptography standardization process: NIST selects As-
+con. https://csrc.nist.gov/News/2023/lightweight-cryptography-nist-selects-
+ascon, 2023. Accessed: 2023-08-31.
+[NIS23b] NIST. The third NIST workshop on block cipher modes of operation
+2023. https://csrc.nist.gov/Events/2023/third-workshop-on-block-cipher-
+modes-of-operation, 2023. Accessed: 2023-08-31.
+[NL18] Yoav Nir and Adam Langley. Chacha20 and poly1305 for IETF protocols.
+RFC, 8439:1–46, 2018.
+[RHSS21] Raghvendra Rohit, Kai Hu, Sumanta Sarkar, and Siwei Sun. Misuse-free
+key-recovery and distinguishing attacks on 7-round Ascon. IACR Trans.
+Symmetric Cryptol., 2021(1):130–155, 2021.
+[page 25]
+Yusuke Naito, Yu Sasaki and Takeshi Sugawara 445
++
+[SHW 14] Siwei Sun, Lei Hu, Peng Wang, Kexin Qiao, Xiaoshuang Ma, and Ling Song.
+Automatic security evaluation and (related-key) differential characteristic
+search: Application to SIMON, PRESENT, LBlock, DES(L) and other bit-
+oriented block ciphers. In ASIACRYPT 2014, Part I, volume 8873 of LNCS,
+pages 158–178, 2014.
+[ST17] Yu Sasaki and Yosuke Todo. New impossible differential search tool from
+design and cryptanalysis aspects - revealing structural properties of several
+ciphers. In EUROCRYPT 2017, volume 10212 of LNCS, pages 185–215, 2017.
+[Tez20] Cihangir Tezcan. Analysis of Ascon, DryGASCON, and Shamash permutations.
+IACR Cryptol. ePrint Arch., page 1458, 2020.
++
+[YLW 23] Xiaorui Yu, Fukang Liu, Gaoli Wang, Siwei Sun, and Willi Meier. A
+closer look at the S-box: Deeper analysis of round-reduced ASCON-
+HASH. In SAC 2023, 2023. https://sac-workshop.github.io/sac-2023/
+preproceedings/15XiaoruiYu.pdf.
+[ZDW19] Rui Zong, Xiaoyang Dong, and Xiaoyun Wang. Collision attacks on round-
+reduced Gimli-Hash/Ascon-Xof/Ascon-Hash. Cryptology ePrint Archive,
+Paper 2019/1115, 2019. https://eprint.iacr.org/2019/1115.
+[ZZDX19] Chunning Zhou, Wentao Zhang, Tianyou Ding, and Zejun Xiang. Improv-
+ing the MILP-based security evaluation algorithm against differential/linear
+cryptanalysis using a divide-and-conquer approach. IACR Trans. Symmetric
+Cryptol., 2019(4):438–469, 2019.
+[page 26]
+446 Committing Security of Ascon: Cryptanalysis on Primitive and Proof on Mode
+A Linear Inequalities To Model
+The below is a set of linear inequalities to model
+the probability of each differential transition. Here we suppose that the S-box input is
+X ∥X ∥X ∥X ∥X and the S-box output is
+0 64 128 192 256
+−X − X + X + X − Y ≥ −
+64 128 192 256 128
+X − X − X − X + X − Y ≥ −
+0 64 128 192 256 64
+X − X + X − X − X + Y ≥ −
+0 64 128 192 256 192
+X − X + X + Y − Y − Y ≥ −
+0 64 256 128 192 256
+X − X + X − Y − Y + Y ≥ −
+0 192 256 128 192 256
+X + X − X + Y + Y − Y − Y ≥ −
+128 192 256 0 64 128 256
+X + X − X − Y + Y − Y + Y ≥ −
+128 192 256 0 64 128 256
+X + X + X + X − Y
+64 128 192 256 128
+−X + X + X + X + Y
+64 128 192 256 128
+X + X + X − Y + Y
+0 192 256 128 192
+−X + X − X − X − Y ≥ −
+0 64 192 256 256
+X + X − X + X + Y
+0 64 192 256 256
+X + X − X − X − X − Y ≥ −
+0 64 128 192 256 0
+−X − X − X − X − X − Y ≥ −
+0 64 128 192 256 64
+X0 + X64 + X128 − X192 − X256 − Y192 ≥ −
+X − X − X − X + Y + Y ≥ −
+0 128 192 256 64 192
+−X0 + X64 + X128 + X256 − Y0 − Y256 ≥ −
+−X + X + X − X + Y − Y ≥ −
+0 64 128 256 0 256
+−X128 + X192 − Y0 + Y64 − Y128 − Y256 ≥ −
+−X + X − Y + Y + Y − Y ≥ −
+64 192 0 64 128 256
+−X0 − X64 − X256 − Y128 − Y192 − Y256 ≥ −
+−X − X − X + Y + Y − Y ≥ −
+0 64 256 128 192 256
+−X0 + X64 + X128 − X256 − Y0 + Y256 ≥ −
+−X − X + X + Y + Y + Y ≥ −
+64 128 192 0 64 256
+X64 + X192 − Y0 + Y64 + Y128 + Y256
+−X + X − X + Y − Y + Y ≥ −
+0 192 256 128 192 256
+−X0 + X192 − X256 − Y128 + Y192 + Y256 ≥ −
+−X + X − X + Y − Y − Y − Y ≥ −
+128 192 256 0 64 128 256
+−X0 − X64 − X192 + X256 + Y64 − Y192 − Y256 ≥ −
+−X + X − X − Y − Y − Y + Y ≥ −
+128 192 256 0 64 128 256
+−X0 − X64 + X128 − X192 + X256 − Y64 + Y192 − Y256 ≥ −
+−X − X + X − X + X − Y − Y + Y ≥ −
+0 64 128 192 256 64 192 256
+The below is a set of linear inequalities to model the sparse
+first round, which shows that the number of required linear inequalities is much smaller
+than that of DDT.
+−X0 ≥ 0
+−X ≥ 0
+256
+X64 − Y256 ≥ 0
+X + X − Y ≥ 0
+64 128 128
+X64 − Y0 + Y192 ≥ 0
+Y − Y + Y − Y ≥ −1
+0 64 192 256
+−Y0 − Y64 + Y192 + Y256 ≥ −1
+0
+DDT and DDT
+DDT of Ascon’s S-box without considering
+Y ∥Y ∥Y ∥Y ∥Y .
+0 64 128 192 256
+2 −X − X − X − Y − Y ≥ −4
+0 192 256 128 192
+3 −X − X − X − X + X + Y ≥ −3
+0 64 128 192 256 64
+2 −X + X + Y − Y + Y − Y ≥ −2
+64 192 0 64 128 256
+2 −X + X − Y − Y + Y + Y ≥ −2
+64 192 0 64 128 256
+2 X + X − X − Y − Y − Y − Y ≥ −4
+128 192 256 0 64 128 256
+2 X + X − X + Y − Y − Y + Y ≥ −2
+128 192 256 0 64 128 256
+2 −X − X − X + X + Y + Y + Y ≥ −2
+0 64 192 256 64 192 256
+≥ 0 X − X + X + X + Y ≥ 0
+64 128 192 256 128
+≥ 0 X + X + X + Y − Y ≥ 0
+0 192 256 128 192
+≥ 0 −X − X − X + Y + Y ≥ −2
+0 192 256 128 192
+3 X + X + X − Y − Y ≥ −1
+64 192 256 0 256
+≥ 0 X + X − X + Y + Y ≥ 0
+64 192 256 0 256
+3 −X + X − X − X + X + Y ≥ −2
+0 64 128 192 256 0
+5 X − X − X − X − X − Y ≥ −4
+0 64 128 192 256 192
+2 X0 + X64 − X128 − X192 − X256 + Y192 ≥ −2
+2 X + X + X − X − Y − Y ≥ −2
+0 64 128 256 0 256
+2 X0 + X64 − X128 + X192 + Y0 − Y256 ≥ −1
+2 X + X + X + X + Y − Y ≥ 0
+0 64 128 256 0 256
+3 X64 + X192 − Y0 − Y64 + Y128 − Y256 ≥ −2
+2 X + X + Y + Y + Y − Y ≥ 0
+64 192 0 64 128 256
+5 X0 − X64 + X256 − Y128 + Y192 − Y256 ≥ −2
+3 −X + X − X + X − Y + Y ≥ −2
+0 64 128 192 0 256
+2 −X0 + X64 + X128 + X256 + Y0 + Y256 ≥ 0
+1 X + X + X − Y + Y + Y ≥ 0
+0 64 256 64 128 256
+≥ 0 X192 − X256 + Y0 + Y64 + Y128 + Y256 ≥ 0
+2 X + X − X + Y + Y + Y ≥ 0
+0 64 192 0 192 256
+2 X0 − X192 + X256 + Y128 + Y192 + Y256 ≥ 0
+4
+4
+4
+4
+4
+b
+DDT with b = 0 for the
+−X192 ≥ 0
+Y − Y ≥ 0
+128 192
+−X64 − X128 − Y128 ≥ −2
+−X + X + Y ≥ 0
+64 128 192
+X64 − Y64 + Y192 ≥ 0
+−Y + Y + Y − Y ≥ −1
+0 64 192 256
+−X128 + Y0 + Y64 + Y192 + Y256 ≥ 0
+[page 27]
+Yusuke Naito, Yu Sasaki and Takeshi Sugawara
+B Sparse DDT for the First Round in Our Setting
+Table 5: Standard DDT (top) and Sparse
+0 1 2 3 4 5 6 7 8 9 a b c d e
+0 32 · · · · · · · · · · · · · ·
+1 · · · · · · · · · 4 · 4 · 4 ·
+2 · · · · · · · · · · · · · · ·
+3 · 4 · · · 4 · · · 4 · · · 4 ·
+4 · · · · · · 8 · · · · · · · 8
+5 · · · · · · · · · · · · · · ·
+6 · 2 · 2 · 2 · 2 · 2 · 2 · 2 ·
+7 · · 4 4 · · 4 4 · · 4 4 · · 4
+8 · · · · · · 4 4 · · · · · · 4
+9 · 2 · 2 2 · 2 · 2 · 2 · · 2 ·
+a · 2 2 · 2 · · 2 · 2 2 · 2 · ·
+b · · 2 2 · · 2 2 · · 2 2 · · 2
+c · 8 · · · · · · 8 · · · · · ·
+d · 2 · 2 · 2 · 2 2 · 2 · 2 · 2
+e · 4 4 · 4 · · 4 · · · · · · ·
+f · · · · · · · · 4 4 · · 4 4 ·
+10 · · · · · · · · · 8 · 8 · · ·
+11 · · · · · · · · · · · · · · ·
+12 · 2 · 2 · 2 · 2 · 2 · 2 · 2 ·
+13 · · 8 · 8 · · · · · 8 · 8 · ·
+14 · · · · 4 4 4 4 · · · · 4 4 4
+15 · · · · · 4 · 4 · 4 · 4 · · ·
+16 · · · · · · · · · · · · · · ·
+17 · · 4 · 4 · · · · · 4 · 4 · ·
+18 · · · · 2 2 2 2 · · · · 2 2 2
+19 · · · 4 · · 4 · 4 · · · · 4 ·
+1a · 2 2 · · 2 2 · 2 · · 2 2 · ·
+1b · · 2 2 2 2 · · · · 2 2 2 2 ·
+1c · 4 · 4 · · · · 4 · 4 · · · ·
+1d · · · 4 · 4 · · 4 · · · · · 4
+1e · · · · · · · · 2 2 2 2 2 2 2
+1f · · 4 4 4 4 · · · · · · · · ·
+0 1 2 3 4 5 6 7 8 9 a b c d e f
+0 16 · · · · · · · · · · · · · · ·
+1 · · · · · · · · · · · 4 · · · 4
+2 · · · · · · · · · · · · · · · ·
+3 · 2 · · · 2 · · · 2 · · · 2 · ·
+4 · · · · · · · · · · · · · · · ·
+5 · · · · · · · · · · · · · · · ·
+6 · · · · · · · · · · · · · · · ·
+7 · · · · · · · · · · · · · · · ·
+8 · · · · · · · · · · · · · · · ·
+9 · · · · · · · · · · · · · · · ·
+a · · · · · · · · · · · · · · · ·
+b · · · · · · · · · · · · · · · ·
+c · · · · · · · · · · · · · · · ·
+d · · · · · · · · · · · · · · · ·
+e · · · · · · · · · · · · · · · ·
+f · · · · · · · · · · · · · · · ·
+10 · · · · · · · · · · · · · · · ·
+11 · · · · · · · · · · · · · · · ·
+12 · · · · · · · · · · · · · · · ·
+13 · · · · · · · · · · · · · · · ·
+14 · · · · · · · · · · · · · · · ·
+15 · · · · · · · · · · · · · · · ·
+16 · · · · · · · · · · · · · · · ·
+17 · · · · · · · · · · · · · · · ·
+18 · · · · · · · · · · · · · · · ·
+19 · · · · · · · · · · · · · · · ·
+1a · · · · · · · · · · · · · · · ·
+1b · · · · · · · · · · · · · · · ·
+1c · · · · · · · · · · · · · · · ·
+1d · · · · · · · · · · · · · · · ·
+1e · · · · · · · · · · · · · · · ·
+1f · · · · · · · · · · · · · · · ·
+447
+0
+DDT for the First Round (bottom).
+f 10 11 12 13 14 15 16 17 18 19 1a 1b 1c 1d 1e 1f
+· · · · · · · · · · · · · · · · ·
+4 · · · · · · · · 4 · 4 · 4 · 4 ·
+· · 4 · 4 · 4 · 4 · 4 · 4 · 4 · 4
+· 4 · · · 4 · · · 4 · · · 4 · · ·
+· · · · · · · 8 · · · · · · · 8 ·
+· · 4 · 4 4 · 4 · 4 · 4 · · 4 · 4
+2 · 2 · 2 · 2 · 2 · 2 · 2 · 2 · 2
+4 · · · · · · · · · · · · · · · ·
+4 · · · · · · 4 4 · · · · · · 4 4
+2 2 · 2 · · 2 · 2 · 2 · 2 2 · 2 ·
+2 · 2 2 · 2 · · 2 · 2 2 · 2 · · 2
+2 · · 2 2 · · 2 2 · · 2 2 · · 2 2
+· 8 · · · · · · · · 8 · · · · · ·
+· 2 · 2 · 2 · 2 · · 2 · 2 · 2 · 2
+· · 4 4 · 4 · · 4 · · · · · · · ·
+· · · · · · · · · 4 4 · · 4 4 · ·
+· · · · · · · · · 8 · 8 · · · · ·
+· · 8 · 8 · 8 · 8 · · · · · · · ·
+2 2 · 2 · 2 · 2 · 2 · 2 · 2 · 2 ·
+· · · · · · · · · · · · · · · · ·
+4 · · · · · · · · · · · · · · · ·
+· · 4 · 4 · · · · · · · · · 4 · 4
+· 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2
+· · · 4 · 4 · · · · · 4 · 4 · · ·
+2 · · · · 2 2 2 2 · · · · 2 2 2 2
+· 4 · · · · 4 · · · · · 4 · · 4 ·
+2 · 2 2 · · 2 2 · 2 · · 2 2 · · 2
+· · · 2 2 2 2 · · · · 2 2 2 2 · ·
+· 4 · 4 · · · · · · 4 · 4 · · · ·
+· 4 · · · · · 4 · · · · 4 · 4 · ·
+2 · · · · · · · · 2 2 2 2 2 2 2 2
+· · · 4 4 4 4 · · · · · · · · · ·
+10 11 12 13 14 15 16 17 18 19 1a 1b 1c 1d 1e 1f
+· · · · · · · · · · · · · · · ·
+· · · · · · · · · · 4 · · · 4 ·
+· · · 4 · · · 4 · · · 4 · · · 4
+2 · · · 2 · · · 2 · · · 2 · · ·
+· · · · · · · · · · · · · · · ·
+· · · · · · · · · · · · · · · ·
+· · · · · · · · · · · · · · · ·
+· · · · · · · · · · · · · · · ·
+· · · · · · · · · · · · · · · ·
+· · · · · · · · · · · · · · · ·
+· · · · · · · · · · · · · · · ·
+· · · · · · · · · · · · · · · ·
+· · · · · · · · · · · · · · · ·
+· · · · · · · · · · · · · · · ·
+· · · · · · · · · · · · · · · ·
+· · · · · · · · · · · · · · · ·
+· · · · · · · · · · · · · · · ·
+· · · · · · · · · · · · · · · ·
+· · · · · · · · · · · · · · · ·
+· · · · · · · · · · · · · · · ·
+· · · · · · · · · · · · · · · ·
+· · · · · · · · · · · · · · · ·
+· · · · · · · · · · · · · · · ·
+· · · · · · · · · · · · · · · ·
+· · · · · · · · · · · · · · · ·
+· · · · · · · · · · · · · · · ·
+· · · · · · · · · · · · · · · ·
+· · · · · · · · · · · · · · · ·
+· · · · · · · · · · · · · · · ·
+· · · · · · · · · · · · · · · ·
+· · · · · · · · · · · · · · · ·
+· · · · · · · · · · · · · · · ·
+[page 28]
+448 Committing Security of Ascon: Cryptanalysis on Primitive and Proof on Mode
+C Visual Representation of 3-Round Trail of
+X0 - X63 1 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 1 1 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+X64 - X127 1 1
+X128 - X191 1 1
+X192 - X255 x x
+X256 - X319 x x
+Substitution Layer
+Y0 - Y63
+Y64 - Y127
+Y128 - Y191
+Y192 - Y255
+Y256 - Y319
+X320 - X383 1 1 1 1 1
+0 0 0 0 1
+X384 - X447
+X448 - X511
+X512 - X575 1 1 1 1 1
+X576 - X639
+Substitution Layer
+Y320 - Y383
+Y384 - Y447
+Y448 - Y511
+Y512 - Y575
+Y576 - Y639
+X640 - X703 0 0 0 0 x
+X704 - X767 x x 0 0 x x 0
+X768 - X831
+0 0 x x 0 0 x 0
+X832 - X895
+y y y y y y y x
+X896 - X959
+Substitution Layer
+Y640 - Y703
+Y704 - Y767
+Y768 - Y831
+Y832 - Y895
+Y896 - Y959
+Figure 9: Visual Representation of 3-Round Differential Trail of
+ditions to Satisfy the Trail. 5 × 64 cells represent the 320-bit state before and after
+the substitution layer pS and the linear layer
+Xi, Yi, 0 ≤ i ≤ 959 in the left of each state is the variables in MILP. White and black
+cells represent inactive and active bits, respectively. The red and blue cells in the state
+after pS in the third round denote that either one of them can be active because the input
+differences 09 and 19 to the S-box can propagate to both
+blue cells at the output represent that positions of active bits depend on the red and
+blue cells and thus are not fixed in advance. ‘1’ and ‘0’ in white cells represent the value
+conditions to be satisfied (by the first value in a pair) to satisfy the proposed differential
+trail. Two ‘x’s in a column mean that those values must be identical, while one ‘x’ and
+one ‘y’ in a column mean that those values must be different.
+Ascon-128a
+IV
+1 1
+1 1
+x x
+x x
+Linear layer
+1 1 1 1 1 1 1
+1 0 0 1 1 0 0
+1 1 1 1 1 1 1
+Linear layer
+x 0 x x 0 0 x x 0
+x x 0 x x 0 0
+0 0 0 0 0 x 0 0 0 0 x x
+x y x x y y y x x y y y
+Linear layer
+Ascon-128a and Con-
+pL. The constant addition pC is omitted.
+10 and 08. Light red and light
+[page 29]
+Yusuke Naito, Yu Sasaki and Takeshi Sugawara
+D Visual Representation of 3-Round Trail of
+X0 - X63 1 0 0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 1 1 0 0 0 0 0 0 0 1 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+X64 - X127 1 1 1 1 1 1 0 1 1 1
+X128 - X191 1 1 1 1 0 1 0 1 1 1
+X192 - X255 x x x x x x 1 x x x
+X256 - X319 x x x x x x x x x
+Substitution Layer
+Y0 - Y63
+Y64 - Y127
+Y128 - Y191
+Y192 - Y255
+Y256 - Y319
+X320 - X383 0 0 0 0
+x x x x
+X384 - X447
+X448 - X511 1 1 1 1
+X512 - X575 0 0 0 0
+X576 - X639 y y y y
+Substitution Layer
+Y320 - Y383
+Y384 - Y447
+Y448 - Y511
+Y512 - Y575
+Y576 - Y639
+X640 - X703 0 0 0
+X704 - X767 x x x
+X768 - X831 0 0 0
+0 0 0
+X832 - X895
+y y y
+X896 - X959
+Substitution Layer
+Y640 - Y703
+Y704 - Y767
+Y768 - Y831
+Y832 - Y895
+Y896 - Y959
+Figure 10: Visual Representation of 3-Round Differential Trail of
+tions to Satisfy the Trail. The notations are the same as in Fig. 9. Two ‘0’s in red at the
+beginning of the second round are the bits we carefully need to avoid the inconsistency by
+finding two bits of ‘1’ in IVk,r,a,b with 12-bit distance.
+E Generated Colliding Paired Values
+449
+Ascon-128
+IV
+1 1 1 1 1 1 1 1 1
+1 1 0 1 1 0 1 1 1
+x x x x x x x x x
+x x x x x x x x x
+Linear layer
+0 0 1 0 0 0 0
+x x 0 x x x x
+0 1 1 1 0 1
+0 0 1 0 0 0 0
+x y y y x y
+Linear layer
+0 0 0 0 0 0
+x x x x x x
+0 0 0 0 0 0
+0 0 0 0 0 0
+y y y y y y
+Linear layer
+Ascon-128 and Condi-
+[page 30]
+450 Committing Security of Ascon: Cryptanalysis on Primitive and Proof on Mode
+Table 6: An Example of Paired Values for 3-Round
+Value 1
+IV 80800c0800000000 80800c0800000000
+k,r,a,b
+K 841b4401c00a0201 841b4401c00a0201
+MSB
+K a008c500e0100ef1 a008c500e0100ef1
+LSB
+N e300430220100a87 63084302a0100887
+MSB
+N a1b30009444a03c2 21bb0009c44a01c2
+LSB
+c7583e97e949b62e c7583e97e949b62e
+722473090e5c2470 722473090e5c2470
+After 1R c99dbc778816b42a c99dbc778816b42a
+b57b9569a1d43764 b57b9569a1d43764
+cac4580951f1e0d7 4b8c4808d0b1e6d3
+02111ba211a96086 06914ba313e8449e
+a151236a21002862 295b336ba3428e62
+After 2R d5984d23b9f8aa83 d5984d23b9f8aa83
+36d50326453c114e 36d50326453c114e
+5b7fd322ec0bfbb2 d375c3236e495db2
+bcf33658674754ea d0407649e72054ea
+41bc2ce51cf2671b e072ffedbff6c167
+After 3R 501a106b73bace9f 501a106b73bace9f
+(Output) 9c52e4fb0078a9b4 9c52e4fb0078a9b4
+07741f6d2b0378d2 07741f6d2b0378d2
+Table 7: An Example of Paired Values for 3-Round
+Value 1
+IV 80400c0600000000 80400c0600000000
+k,r,a,b
+K 2164995204d2b154 2164995204d2b154
+MSB
+K 21408952161a8984 21408952161a8984
+LSB
+N 8040043400204008 a1009d660470d14c
+MSB
+N 0470021110020000 25309f4314529144
+LSB
+51e48a98919f2c82 51e48a98919f2c82
+efbdf90bc9751bbb efbdcd2bcb358b93
+After 1R 79f1b4b6785bf32f 79f1b4b6785bf32f
+b261490a843943c3 b261490a843943c3
+aeb407337089aef5 aeb4331372c13edd
+9d6061940da22156 9d6061940da22156
+08d70052ebfab2bb 48d60452f9f6a29b
+After 2R ae20f09b6d80208f ae20f09b6d80208f
+39aa88b8440203ca 39aa88b8440203ca
+7cbea6bfd0266b48 3cbfa2bfc22a7b68
+a50d1f38a255a0d4 47c9113c90c9f2b4
+67cc3c30332574dc 67cc3c30332574dc
+After 3R f7e64d0ddad70381 f7e64d0ddad70381
+(Output) ca05427803f501e0 ca05427803f501e0
+20542b670894ef04 20542b670894ef04
+Ascon-128a.
+Value 2 Difference
+0000000000000000
+0000000000000000
+0000000000000000
+8008000080000200
+8008000080000200
+0000000000000000
+0000000000000000
+0000000000000000
+0000000000000000
+8148100181400604
+0480500102412418
+880a10018242a600
+0000000000000000
+0000000000000000
+880a10018242a600
+6cb3401180670000
+a1ced308a304a67c
+0000000000000000
+0000000000000000
+0000000000000000
+Ascon-128.
+Value 2 Difference
+0000000000000000
+0000000000000000
+0000000000000000
+2140995204509144
+21409d5204509144
+0000000000000000
+0000342002409028
+0000000000000000
+0000000000000000
+0000342002489028
+0000000000000000
+40010400120c1020
+0000000000000000
+0000000000000000
+40010400120c1020
+e2c40e04329c5260
+0000000000000000
+0000000000000000
+0000000000000000
+0000000000000000
+[page 31]
+Yusuke Naito, Yu Sasaki and Takeshi Sugawara 451
+F Specification of Ascon Mode
+i
+We define notations. Let ε be an empty string For integers i ≤ j and X ∈ {0, 1} , let
+l
+j−i
+zp (X) := X∥0 . For an integer l ≥ 0 and a bit string X, (X , . . . , X ) ←− X means
+j 1 ℓ
+parsing of X into fixed-length l-bit strings, where if X ̸= ε then X = X ∥ · · · ∥X , |X | = l
+1 ℓ i
+for i ∈ [ℓ − 1], and 0 < |X | ≤ l; if X = ε then ℓ = 1 and X = ε.
+ℓ 1
+The specification of Ascon is given in Algorithm 2.
+Algorithm 2 Ascon
+Encryption Ascon[P1, P2].Enc(K, N, A, M )
+1: S ← Ascon[P1, P2].ADProcess(K, N, A)
+r
+2: (M , . . . , M ) ←− M ∥1
+1 m
+3: for i ∈ [m] do
+4: S ← S ⊕ zp (M ); C ← msb (S); if i ̸= m then S ← P (S) end if
+i i |M | 2
+n i
+5: end for
+6: C ← msb (C ∥ . . . ∥C )
+|M | 1 m
+r c−k
+7: S ← P1(S ⊕ 0 ∥K∥0 ); T ← lsbk(S) ⊕ K; return (C, T )
+′
+Decryption Ascon[P , P ].Dec(K, N, A, C, T )
+1 2
+1: S ← Ascon[P1, P2].ADProcess(K, N, A)
+r
+2: (C , . . . , C ) ←− C∥1
+1 m
+3: for i ∈ [m − 1] do
+4: M ← C ⊕ msb (S); S ← P (C ∥lsb (S))
+i i |C | 2 i c
+i
+5: end for
+6: M ← msb (C ) ⊕ msb (S); S ← S ⊕ zp (M ∥1)
+m |C |−1 m |C |−1 m
+m m n
+r c−k
+7: M ← M1∥ . . . ∥Mm; S ← P1(S ⊕ 0 ∥K∥0 ); T ← lsbk(S) ⊕ K
+∗
+8: if T = T then return M ; else return ⊥ end if
+Processing AD Ascon[P , P ].Hash(K, N, A)
+1 2
+n−k
+1: S ← IV ∥K∥N ; S ← P (S) ⊕ (0 ∥K);
+1
+2: if |A| > 0 then
+r
+3: (A , . . . , A ) ←− A∥1; for i ∈ [d] do S ← P (S ⊕ zp (A )) end for
+1 d 2 i
+r
+4: end if
+n−1
+5: S ← S ⊕ 0 1; return S
+[page 32]

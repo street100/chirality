@@ -1,0 +1,5933 @@
+Committing AE from Sponges
+Security Analysis of the NIST LWC Finalists
+1 2 1
+Juliane Krämer , Patrick Struck and Maximiliane Weishäupl
+1
+Universität Regensburg, Regensburg, Germany
+juliane.kraemer@ur.de maximiliane.weishaeupl@ur.de
+2
+Universität Konstanz, Konstanz, Germany
+patrick.struck@uni-konstanz.de
+Abstract. Committing security has gained considerable attention in the field of
+authenticated encryption (AE). This can be traced back to a line of recent attacks,
+which entail that AE schemes used in practice should not only provide confidentiality
+and authenticity, but also committing security. Roughly speaking, a committing
+AE scheme guarantees that ciphertexts will decrypt only for one key. Despite the
+recent research effort in this area, the finalists of the NIST lightweight cryptography
+standardization process have not been put under consideration yet. We close this
+gap by providing an analysis of these schemes with respect to their committing
+security. Despite the structural similarities the finalists exhibit, our results are of a
+quite heterogeneous nature: We break four of the schemes with effectively no costs,
+while for two schemes our attacks are costlier, yet still efficient. For the remaining
+three schemes Isap, Ascon, and (a slightly modified version of) Schwaemm, we
+give formal security proofs. Our analysis reveals that sponges are well-suited for
+building committing AE schemes. Furthermore, we show several negative results
+when applying the zero-padding method to the NIST finalists.
+Keywords: Authenticated Encryption · Committing Security · NIST LWC Finalists
+⋆
+Work of Juliane Krämer was supported by the German Research Foundation (DFG) – SFB 1119 –
+236615297. Patrick Struck acknowledges funding by the Bavarian State Ministry of Science and the Arts
+in the framework of the bidt Graduate Center for Postdocs (while working at Universität Regensburg) and
+the Hector Foundation II. Work of Maximiliane Weishäupl was funded by the German Federal Ministry of
+Education and Research (BMBF) under the project Quant-ID (16KISQ111).
+[page 1]
+Contents
+1 Introduction
+1.1 Contribution . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+1.2 Related Work . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+2 Authenticated Encryption and the NIST LWC Finalists
+2.1 Notation . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+2.2 Definitions . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+2.3 NIST LWC Finalists . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+3 Committing Security Analysis
+3.1 Romulus . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+3.2 TinyJAMBU . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+3.3 Ascon . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+4 Zero-Padding the NIST Finalists
+4.1 Motivation and Description of the Zero-Padding Approach . . . . . . . . .
+4.2 Zero-Padding and Context-Pre-Processing Schemes . . . . . . . . . . . . .
+4.3 Zero-Padding and Elephant . . . . . . . . . . . . . . . . . . . . . . . . . .
+4.4 Zero-Padding and ISAP . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+5 Conclusion
+References
+A Additional Preliminaries
+A.1 The NIST LWC Finalists . . . . . . . . . . . . . . . . . . . . . . . . . . .
+A.2 Paddings and Security Notions . . . . . . . . . . . . . . . . . . . . . . . .
+A.3 (Tweakable) Block-Ciphers . . . . . . . . . . . . . . . . . . . . . . . . . . .
+A.4 Sponges . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+A.5 Existing Results . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+B Additional Committing Security Analysis
+B.1 Elephant . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+B.2 GIFT-COFB . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+B.3 PHOTON-Beetle . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+B.4 Xoodyak . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+B.5 ISAP . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+B.6 Schwaemm . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+C Deferred Proofs
+C.1 Proof of Lemma 2 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+C.2 Proof of Lemma 3 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+C.3 Proof of Lemma 4 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+C.4 Proof of Theorem 3 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+C.5 Proof of Theorem 5 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+C.6 Proof of Theorem 7 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+C.7 Proof of Theorem 8 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
+3
+4
+6
+7
+7
+7
+8
+10
+10
+14
+17
+22
+22
+23
+24
+25
+25
+25
+30
+30
+31
+33
+33
+34
+36
+36
+39
+43
+45
+47
+52
+56
+56
+56
+57
+58
+59
+59
+59
+2
+[page 2]
+1 Introduction
+The most fundamental cryptographic concept is symmetric encryption, allowing two parties,
+Alice and Bob, which share some secret key, to securely exchange messages. The initial
+goal—and still a cornerstone—is confidentiality which prevents anyone but Alice and
+Bob from recovering the message from a ciphertext. In modern cryptography, security
+requirements have been enhanced to also incorporate authenticity [Vau02], which ensures
+that no third party can produce a ciphertext that Bob would accept as one generated
+by Alice. On that account, authenticated encryption (AE), which encompasses both
+confidentiality and authenticity was introduced and has, since then, become the gold
+standard [NIST15, Ber14]. While authenticated encryption has undergone some changes—
+from probabilistic over IV-based to nonce-based—nowadays, the research community agrees
+on authenticated encryption with associated data as the right approach. Such a scheme
+generates a ciphertext C by encrypting a message M under a context (K, N, A), consisting
+of a key K, a nonce N , and associated data A. Authenticity should hold for both the
+associated data and the message, while confidentiality is required only for the message.
+The relevance of authenticated encryption is not only reflected by the conducted research,
+but also by the fact that AE schemes are deployed ubiquitously, e.g., in TLS 1.3 [Res18]. The
+CAESAR competition for authenticated encryption [Ber14] and the recent NIST lightweight
+cryptography (LWC) standardization process [NIST15], both called specifically for AE
+schemes which are deemed secure if they provide both confidentiality and authenticity.
++
+However, a series of recent attacks [LGR21, DGRW18, ADG 22] has shown that there
+still might be attack scenarios not covered by the standard notions. The Facebook message
+franking attack [DGRW18] enabled Alice, a malicious user, to send an offensive or even
+illegal content to Bob. If Bob tries to report this, it will fail as Facebook will see a
+harmless content—prepared by Alice as part of the attack—instead. Further examples are
++
+the subscribe with Google attack [ADG 22] and the partitioning oracle attack [LGR21].
+The latter allows for more efficient key recovery: The adversary crafts a ciphertext that
+decrypts validly under multiple keys (for instance a list of leaked keys) and sends it to the
+recipient; if the recipient rejects the ciphertext, the adversary can rule out all keys which
+are valid for the sent ciphertext.
+In fact, these attacks can all be traced back to the same problem: The existence of
+ciphertexts that decrypt validly under more than one key. This is neither prevented by
+confidentiality nor by authenticity, bearing the need for an additional security notion. To
+this end, committing security [BH22] was defined by requiring each ciphertext to be a
+commitment to the key (CMT ) or even to the whole context (CMT). The latter notion
+K
+is the strongest one and is formalized by the following security game: The adversary
+outputs two tuples (K, N, A, M ), (K, N, A, M ), each consisting of key, nonce, associated
+data, and message, and wins if their contexts differ, i.e., (K, N, A) ̸= (K, N, A), and
+Ae.Enc(K, N, A, M ) = Ae.Enc(K, N, A, M ) holds.
+The aforementioned attacks demonstrate that the consequences of using non-committing
+authenticated encryption can be severe. Considering that there are most likely more attacks,
+which have yet to be discovered, it is important to deal with this problem. One possibility
+would be to design protocols in such a way that usage of non-committing authenticated
+encryption does not result in attacks. However, this approach is ill-advised as it requires
+a separate analysis for each protocol and puts the burden on the protocol designers. A
+better approach is to prove authenticated encryption schemes to be committing as those
+can then be used in different protocols without worrying about committing attacks.
+To this end, AE schemes used in practice need to be analyzed with respect to committing
+security. This process has already begun and a number of commonly used AE schemes
+(GCM, SIV, CCM, EAX, OCB3) have been examined [BH22, MLGR23]. A majority of
+them were shown to not achieve committing security. Arguably among the most important
+AE schemes are the finalists of the NIST LWC standardization process. While these schemes
+3
+[page 3]
+have received significant analysis with respect to confidentiality and authenticity [TMC
+there is barely any research with respect to their committing security [NSS23, DGL23].
+While not all of the existing committing attacks are immediately critical in the
+lightweight setting, the partitioning oracle attack is applicable and can facilitate key
+recovery on embedded devices, as is classically done via side-channel attacks (described
+in [SW24]). This highlights the importance of committing security for lightweight AE
+schemes—in particular if one takes into consideration that more committing attacks that
+are relevant for such schemes might arise in the future.
+1.1 Contribution
+In this paper we analyze the committing security of the NIST LWC finalists that are
+based on (tweakable) block-ciphers or permutations.
+authenticated encryption mode of the schemes, while the underlying primitives, i.e.,
+(tweakable) block-ciphers or permutations, are assumed to be ideal. We follow the example
+of [MLGR23], to define a boundary between committing insecure and secure schemes. The
+line is drawn at 64-bit security, i.e., a scheme providing at least
+is called secure, while all others are called insecure.
+We divide the NIST LWC finalists into two groups: Firstly,
++
+and Isap [DEM 21] follow the Encrypt-then-MAC
+encrypting the message and then authenticate the resulting ciphertext alongside the con-
++
+text. Secondly, Romulus [IKM 21], Gift-Cofb
++
+Xoodyak [DHP 21], TinyJambu [WH21],
+share a common structure, in the sense that they first process the context and then the
+message. We refer to schemes of this type as
+Surprisingly, even though the NIST finalists show strong structural similarities, our
+results regarding their committing security are of a very heterogeneous nature. As can be
+seen in Table 1, the results vary from attacks that require essentially no queries
+that are costlier—still using significantly less than
+64-bit committing security. In summary, there are four schemes we break completely, two
+schemes we break efficiently, and three schemes
+Several of our attacks share the same idea.
+Gift-Cofb, which are both block-cipher-based AE schemes and feature a state-update-
+function, which is invoked in an alternating manner with the block-cipher. The attacks
+boil down to the fact that for a fixed ciphertext, key, and nonce, one can find associated
+data such that the ciphertext decrypts validly under this context. For this, starting from
+the target ciphertext, the component that processes the message is inverted. Then the fact
+that associated data blocks are XORed onto the whole state is used to connect the initial
+state with the state obtained from the reverse computation. This attack strategy depends
+heavily on the invertibility of the state-update-function.
+such an inversion is always possible, while for
+This implies that the attack cost for Gift-Cofb
+as we need to invert the state-update-function for each ciphertext block and the attack
+only works if all are invertible. However, by choosing a short ciphertext we obtain a very
+efficient attack. The XORing of an input onto the whole state is a vulnerability that is also
+exploited in our attack on Elephant, a permutation-based AE scheme. In contrast to
+Romulus and Gift-Cofb, Elephant is an Encrypt-then-MAC scheme. This structure
+simplifies the committing attack as we only need to find two different contexts that verify
+1
+This covers all finalists except Grain-128aead
+2
+More precisely, these attacks need only the minimal cost of computing the respective encryption
+algorithm twice (once for each of the output tuples).
+3
+Note that we consider a slightly modified version of
++
+23],
+1
+More precisely, we focus on the
+64-bit committing security
+Elephant [BCDM21]
+(EtM) paradigm, as they start by
++ +
+[BCI 21], Photon-Beetle [BCD 21],
++
+Ascon [DEMS21], and Schwaemm [BBdS 21]
+Context-pre-Processing (CpP) schemes.
+2
+to attacks
+64
+2 queries—and proofs showing about
+3
+for which we show committing security.
+This is the case for Romulus and
+For Romulus, we show that
+1
+Gift-Cofb it works with a probability of .
+2
+depends on the length of the ciphertext,
++
+[HJM 21] which comes with a dedicated design.
+Schwaemm.
+4
+[page 4]
+the ciphertext correctly—in this case the decryption of
+Due to this, it suffices to concentrate on the MAC and, more precisely, finding a tag
+collision. The latter is easily achieved, as the associated data is XORed to the full state
+during the tag generation of Elephant.
+Except for these three schemes, none of the other NIST finalists carry out a full-state
+XOR. Xoodyak arguably comes very close, as it is a full-state sponge, which reserves only
+a few bits for padding, which are not directly accessible via the inputs. Therefore, we are
+able to control most of the state by a direct XOR, while for the remaining bits a birthday
+attack is applied. Similarly, the attack on TinyJambu
+boils down to a birthday attack. We exploit that
+(the shortest one among all considered schemes
+reasonable cost.
+Our attack on Photon-Beetle, a sponge-based AE scheme, exploits the choice of
+the initial state. For most of the finalists, this state contains some fixed initialization
+vector, whereas for Photon-Beetle it consists exclusively of key and nonce. However,
+this implies that the initial state can be controlled completely by a committing adversary,
+which will turn out to be the key ingredient of our attack. Simply speaking, the attack
+allows to choose an intermediate state (outcome of the context-pre-processing) that results
+in the same ciphertext. We can invert this intermediate state for different associated data
+and take the outcome as the key-nonce pair.
+None of these attacks are applicable to any of the sponge-based schemes
+and Schwaemm. We give security proofs for these schemes, showing that they achieve
+about 64-bit committing security. The high-level idea of all proofs is similar: we show
+that the schemes can be viewed as plain sponge constructions and give bounds for finding
+colliding tags, which directly translate to bounds on the committing security. Extra care
+is necessary when dealing with the core features of the schemes—the re-keying mechanism
+deployed in Isap and the state-/output-blinding applied in both
+We can make the following observations for the committing security of a scheme. A too
+short tag enables efficient birthday attacks that might extend to committing attacks, as—
+depending on the scheme—colliding ciphertexts might be easy to find. Further, our analysis
+reveals that the size of the state that cannot directly be influenced by the inputs (for
+sponge-based schemes, this is the capacity) plays a crucial role regarding the committing
+security of a scheme. If the size of this “input-independent” state is too small (even if that
+happens only once in the scheme), a CMT adversary can produce a full-state collision with
+only a few tries, which in almost all cases we considered, enables an efficient attack. In fact,
+a variation of this concept is used in all of our attacks except for the one on
+which exploits its short tag length. This weakness can also be present in the initial state,
+i.e., if it contains only a small fixed part, while the rest is filled with inputs provided
+by the CMT adversary. Note that for the NIST finalists the aforementioned weakness is
+only present in some of the sponge-based schemes. From this, we can derive some explicit
+criteria. The schemes we prove committing secure fulfill all of these criteria, while the ones
+proven insecure lack at least one of them. This suggests that these properties might be
+sufficient to achieve CMT security—however, we want to emphasize that the criteria should
+only be seen as a heuristic, as they are observations from the analysis of the schemes, not
+proven statements. Taking into account our convention of
+three criteria are: (I) the tag length is at least
+are unaffected by the inputs, and—solely for sponges—
+least 64 bits that are independent of the inputs. While we observe that the absence of
+these properties often enables committing attacks, this is not necessarily the case as the
+example of Schwaemm shows: The unmodified version does not fulfill
+4
+Menda et al. [MLGR23] coin this property as NoFailDecrypt
+5
+Elephant uses 64-bit tags as well, but also gives a parameter set with
+4
+Elephant will never return ⊥.
+, a block-cipher-based scheme, also
+TinyJambu uses a tag of just 64 bits
+5
+), hence colliding tags can be found with
+Isap, Ascon,
+Ascon and Schwaemm.
+TinyJambu,
+64-bit committing security, the
+128 bits, (II) at least 128 bits of the state
+(III) the initial state contains at
+(III), as the initial
+.
+128-bit tags.
+5
+[page 5]
+Table 1: Overview of results: a ✗ indicates a committing (
+no queries; a ✦ indicates a CMT attack with significantly less than
+indicates about 64-bit CMT security. Further, the table depicts three properties
+and (III), that are relevant for the committing analysis: (I) the tag length is at least
+bits, (II) at least 128 bits of the state are unaffected by the inputs, and
+bits of the initial state are independent of the inputs. Note that we consider property
+(III) only for sponge-based schemes. The letters
+is not, respectively, present in the scheme. If the letter is red, we exploit the respective
+property in our committing attack.
+Properties
+Scheme CMT (I)
+Romulus ✗ y
+a
+Elephant ✗ n
+Gift-Cofb ✗ y
+Photon-Beetle ✗ y
+TinyJambu ✦ n
+Xoodyak ✦ y
+Ascon ✓ y
+Isap ✓ y
+Schwaemm ✓ y
+a
+This is only the case for two out of three parameter sets, including the main one.
+b
+TinyJambu can be viewed as a sponge construction based on a block-cipher.
+c
+This holds for our slightly modified version
+state is completely determined by key and nonce—however, the output-blinding deployed
+in Schwaemm prevents a CMT attack.
+Given the many negative results, we continue with the question whether the NIST
+finalists can be patched easily to achieve committing security. A very simple method—
+especially to preserve the lightweight aspect—is the zero-padding approach [ADG
+However, we show several scheme-specific negative results regarding the NIST finalists
+when applying zero-padding. This implies that some of the finalists require the application
+of costlier transforms to achieve committing security.
+In conclusion, our analysis shows that most NIST LWC finalists do not achieve commit-
+ting security (some even after being zero-padded) and those that do, are all sponge-based.
+1.2 Related Work
+Committing security can be traced back to [ABN10, FLPQ13] where the focus was on
+public-key encryption. In [FOR17]—using the name
+first definitions of committing security for symmetric encryption. Recently, Bellare and
+Hoang [BH22] introduced different variants of committing security for authenticated
+encryption, covering the prior variants where a ciphertext is a commitment to the key, but
+also stronger forms where a ciphertext is a commitment to all inputs. Ultimately, Menda
+et al. [MLGR23] developed a framework for fine-grained committing security notions.
+Instead of just having a ciphertext being a commitment to either the key or all inputs, it
+allows for variants where it is a commitment to, say, the key and the nonce. Along with
+these committing notions, they also coin the term
+to committing attacks, which require the adversary to find two contexts that decrypt
+the same ciphertext, context discovery attacks require finding a context that decrypts a
+given ciphertext. Concurrently to [MLGR23], Chan and Rogaway [CR22] also developed
+CMT) attack with essentially
+64
+2 queries; and a ✓
+(I) , (II),
+128
+(III) at least 64
+y and n indicate that the property is and
+(II) (III) Sponge Section
+n - n Section 3.1
+n - n Appendix B.1
+n - n Appendix B.2
+y n y Appendix B.3
+b
+n y y Section 3.2
+n y y Appendix B.4
+y y y Section 3.3
+y y y Appendix B.5
+c
+y y y Appendix B.6
+Schwaemm , but not the original one.
+IV
++
+22].
+key-robustness—Farshim et al. gave
+context discovery attacks. In contrast
+6
+[page 6]
+a fine-grained definitional framework for committing security, for instance, allowing for
+variants where the adversary has to use honest keys, i.e., randomly sampled ones.
+In concurrent and independent work, Naito et al. [NSS23] study the committing security
+of Ascon. While we aim at analyzing all NIST finalists, the focal point of their work is on
+giving an exhaustive analysis of Ascon. They study both the mode and the underlying
+permutation of Ascon, whereas we focus our analysis on the mode. Further, they analyze
+how committing security can be increased by zero-padding the message. The results on
+the committing security of the unmodified Ascon
+2 Authenticated Encryption and the NIST LWC Finalists
+In this section, we introduce the notation and recall important definitions.
+provide a general classification of the NIST LWC finalists and high-level approaches for
+the committing attacks.
+2.1 Notation
+∗
+Throughout this work, we write {0, 1} for the set of bit strings with arbitrary length. By
+≤r ≥r
+{0, 1} ({0, 1} ) we denote the set of bit string with length at most
+bit string S of length n, we write ⌈S⌉ , ⌊S⌋
+r
+and the i-th to j-th bits of S, respectively. For bit strings
+length of X and Y ∥ Z denotes the concatenation of
+{1, . . . , k} is written as [k]. We write X , . . . , X
+1
+strings X to X s.t. |X | = r, for i ∈ [l −
+1 l i
+of x by b bits to the left is written as x ≪
+in the other direction). The encoding of x
+sake of simplicity, we use ι as a generic value for domain separation in several schemes
+as our results are independent of it. Standard cryptographic background on sponges,
+block-ciphers (BC), and tweakable block-ciphers (TBC) as well as some results needed for
+our proofs are given in Appendix A.
+2.2 Definitions
+We recall the definitions of authenticated encryption and committing security.
+Definition 1. An authenticated encryption (AE) scheme with associated data is a pair of
+two algorithms (Enc, Dec) such that
+• Enc : K × N × A × M → C takes a key
+message M as input and outputs a ciphertext
+• Dec : K × N × A × C → M ∪ {⊥} takes a key
+and a ciphertext (C, T ) as input and outputs a message
+The sets K, N , A, M, and C denote the key space, nonce space, associated data space,
+message space, and ciphertext space, respectively. Throughout this work, we consider
+these sets to be bit strings of certain length, more precisely,
+∗ ∗
+A = {0, 1} , M = {0, 1} , and C = {0, 1}
+if Dec(K, N, A, Enc(K, N, A, M )) = M , for any
+all considered schemes are tidy [NRS14], i.e.,
+Enc(K, N, A, M ). Following [MLGR23], we call the triple
+Simply speaking, committing security requires the adversary to find two context-message
+pairs that encrypt to the same ciphertext. We recall some weaker forms in Appendix A.
+mode, treated in both works, agree.
+We then
+r (at least r). For a
+j
+, and [S] for the first r bits, the last c bits,
+c i
+X, Y , and Z, |X| describes the
+Y and Z. For an integer k, the set
+r
+←− X to denote that X is split into bit
+l
+1] and |X | ≤ r. Bit rotation resp. bit shift
+l
+b resp. x ≪ b (≫ resp. ≫ denote the same
+into one byte is described by enc (x). For
+8
+K, a nonce N , associated data A, and a
+(C, T ).
+K, a nonce N , associated data A,
+M or ⊥.
+κ ν
+K = {0, 1} , N = {0, 1} ,
+∗ τ
+× {0, 1} . An AE scheme is called correct,
+(K, N, A, M ). We note further that
+M = Dec(K, N, A, C) implies that C =
+(K, N, A) a context.
+7
+[page 7]
+Game CMT (CMT
+1 : (K, N, A, M ),
+2 : if (K, N, A) = (
+3 : return 0
+4 : (C, T ) ← Enc
+5 : (C, T ) ← Enc
+6 : return ((C, T
+Figure 1: Security game
+Definition 2. Let Ae = (Enc, Dec) be an authenticated encryption scheme and the
+game CMT be defined as in Fig. 1. For any adversary
+CMT
+Adv (A) := Pr[
+Ae
+2.3 NIST LWC Finalists
+The NIST LWC standardization process [NIST15] required the submitted AE schemes to
+achieve the well-established notions of confidentiality and authenticity. For the former, the
+requirement was to maintain security as long as nonces are unique—security in case of
+repeating nonces can be mentioned as a special feature. Committing security is neither
+mentioned as a requirement nor a feature to be advertised. However, it is important to
+note that the call for algorithms was published the same year as the first attack [DGRW18]
+that exploited the absence of committing security. Due to the more recent research in this
+area, it can be expected that committing security will either become a requirement or at
+least a feature considered relevant for cryptographic standards.
+The AE schemes that we study in this work are the NIST LWC finalists that are
+based on (tweakable) block-ciphers or permutations.
+parameters of the schemes can be found in Appendix A.1—note that for each candidate
+we focus on the main parameter set.
+2.3.1 Classes of AE Schemes.
+The considered schemes can be divided into two classes. The first class encompasses AE
+schemes that follow the Encrypt-then-MAC
+encrypt the message and subsequently authenticate the resulting ciphertext alongside the
+nonce and the associated data. The second class comprises AE schemes that follow what we
+call Context-pre-Processing (CpP). These schemes first process the context
+function Enc . The result is then processed together with
+C
+yielding the ciphertext (C, T ) via a function
+Out of the schemes that we analyze in this work,
+paradigm, whereas the others—Romulus
+TinyJambu, Ascon, and Schwaemm—follow the CpP-approach.
+Attacking Encrypt-then-MAC Schemes.
+underlying MAC. Once we have two contexts
+ciphertext (C, T ), we can immediately derive a committing attack. This is the case because
+6
+A recent NIST workshop [NIST23] mentions committing security as a desirable property.
+7
+This covers all finalists except Grain-128aead
+-3 in [BH22])
+(K, N, A, M ) ← A()
+K, N, A)
+(K, N, A, M )
+(K, N, A, M )
+) = (C, T ))
+CMT.
+A, its CMT advantage is defined as
+CMT(A) → 1] .
+6
+7
+Details on the classification and
+(EtM) paradigm [BN00]. These schemes first
+(K, N, A) via a
+M , and optionally K and N ,
+Enc . Both classes are illustrated in Fig. 2.
+M
+Elephant and Isap follow the EtM
+, Photon-Beetle, Gift-Cofb, Xoodyak,
+For the EtM schemes, we can focus on the
+(K, N, A) ̸= (K, N, A) that verify the same
++
+[HJM 21].
+8
+[page 8]
+M
+Enc
+M C
+N
+K
+Enc T
+T
+A
+Figure 2: Illustration of Encrypt-then-MAC schemes (left) and Context-pre-Processing
+schemes (right). Both Elephant and Isap
+schemes are Context-pre-Processing schemes. The dotted/dashed arrows indicate that
+only some of the analyzed schemes exhibit these dependencies:
+Xoodyak have neither of the two; Gift-Cofb
+have only the dashed arrow; and Romulus
+for the described contexts, the decryption algorithm will return some messages
+Using the tidyness property, we get Enc(K, N, A, M
+winning the game CMT.
+Attacking Context-pre-Processing Schemes.
+state S that is outputted by EncC and then fed into
+the first context (K, N, A) and a message M
+ciphertext (C, T ). Then, we invert Enc for the same ciphertext
+M
+on the scheme—a different key K and nonce
+the message M ). In the last step, we find associated data
+(K, N, A) results in S, which ultimately yields a committing attack as
+Enc (K, N, Enc (K, N, A), M ) = Enc (
+M C M
+is essentially what was recently coined a context discovery attack
+a stronger attack that easily translates to a committing attack as shown in [MLGR23].
+Indeed, our attacks against Romulus, Gift
+can easily be translated into context discovery attacks; for the other committing attacks
+this is not the case.
+2.3.2 State-Update-Function.
+Out of the nine finalists, Romulus, Gift
+deploy a so-called state-update-function (this name is adopted from
+function—which we will generally denote by ξ
+input data I, and outputs a new state Y and additional output data
+functions works very similar for all four schemes: one of the outputs is the XOR of the
+inputs whereas the other is the XOR of the input data
+which depends on the respective scheme—applied to the input states. Details are given in
+Appendix A.1.
+Typically, the state-update-function is used to process the associated data and the
+message: The current state is used as the input state
+message—more precisely, a block of it—is used as the input data
+used as the new state while the output data
+when the associated data is processed. For decryption, the schemes use the inverse of
+Here it is important to note that, inverse is to be understood
+data, i.e., for any (S, I), ξ(S, I) = (Y, O) ⇒
+For our attacks against Romulus and Gift
+function with respect to both outputs, which is not obviously possible from the specifications.
+8
+For both Elephant and Isap, the underlying decryption algorithm never returns
+scheme returns ⊥ iff the verification of the tag fails.
+A
+Enc
+C S
+N
+K
+Enc (C, T )
+M
+M
+are Encrypt-then-MAC schemes. The other
+Photon-Beetle and
+, TinyJambu, Ascon, and Schwaemm
+has both arrows.
+8
+M, M ̸= ⊥.
+) = (C, T ) = Enc(K, N, A, M ), hence
+For the CpP schemes, we focus on the
+EncM. The general idea is to generate
+at random, and compute the corresponding
+(C, T ) and—depending
+N , which yields the state S (along with
+A such that Enc with input
+C
+Enc(K, N, A, M ) =
+K, N, S, M ) = (C, T ). The step of finding A
+[MLGR23]. This is
+-Cofb, Elephant, and Photon-Beetle
+-Cofb, Photon-Beetle, and Schwaemm
++
+[IKM 21]). This
+—takes as input a state S and some additional
+O. The state-update-
+I and some underlying function—
+S while the associated data or the
+I. The output state Y is
+O yields the ciphertext or is simply discarded
+ξ.
+only in relation to the output
+−1
+ξ (S, O) = (Y, I).
+-Cofb, we need to invert the state-update-
+⊥, thus the AE
+9
+[page 9]
+Our attack against Photon-Beetle is independent of the used state-update-function and
+for Schwaemm the state-update-function is incorporated into our security proof.
+2.3.3 Achieving Committing Security via Transformations.
+There are several transformations that turn an arbitrary AE scheme into one that is com-
+mitting. Clearly, such transformations can be applied to the NIST LWC finalists to make
+them committing. However, there are several reasons against this: Firstly, these transfor-
+mations often do not achieve CMT security as we target here but weaker notions [MLGR23].
+Secondly, these transformations impose some overhead which—especially considering the
+lightweight aspect of these schemes—might render them impractical. Thirdly, consider,
+say, Isap, which comes with a formal security proof incorporating side-channel leakage.
+Since none of the transformations are analyzed w.r.t. side-channel leakage, applying them
+to Isap can render the leakage security guarantees obsolete.
+3 Committing Security Analysis
+Here, we analyze the CMT security of the NIST LWC finalists. For
+tion 3.1) we give an attack that breaks committing security with essentially no cost—
+requiring the bare minimum of two encryptions. For
+provide a committing attack requiring about
+give a formal proof showing that the scheme achieves committing security of about
+These three schemes represent the different kind of results we have for the NIST LWC
+finalists and illustrate the core ideas. At the end of each section, we briefly discuss the
+remaining schemes with similar results and a formal analysis is given in Appendix B.
+Our analysis covers all of the NIST LWC finalists except
+exclude due to our focus on schemes based on (tweakable) block-ciphers and permutations.
+While it is easy to see that the committing security of
+32-bit (as there is only one parameter set featuring a
+attacks requires a dedicated analysis. In particular, the so-called accumulator used in
+Grain-128aead for tag generation has to be analyzed in detail: Since
+stream cipher, achieving the same ciphertexts can be easily done, while the more challenging
+part seems to be forcing same tags. The accumulator gathers message, associated data,
+and a pseudorandom bit string into the final tag; it is however no ideal primitive, i.e., a
+concrete analysis is necessary to find better committing attacks (or exclude the existence
+of such).
+3.1 Romulus
++
+Romulus [IKM 21, IKMP20] is an authenticated encryption scheme based on tweakable
+block-ciphers. For the concrete instantiation of the TBC, they use
+the authenticated encryption mode bears similarities with
+comes in three different variants Romulus-N
+is the main candidate while the other two are designed with additional security guarantees in
+mind: Romulus-M achieves security against nonce-misuse while
+to maintain security even in the presence of side-channel leakage. Throughout this work
+we only consider the main variant Romulus
+9
+Very recently, Struck and Weishäupl [SW24] developed a generic transformation that turns an AE
+scheme into one that is both committing and leakage-resilient.
+9
+Romulus (cf. Sec-
+TinyJambu (cf. Section 3.2), we
+33
+2 queries. For Ascon (cf. Section 3.3) we
+64-bit.
+Grain-128aead, which we
+Grain-128aead is upper-bound at
+64-bit tag), developing more efficient
+Grain-128aead is a
++
+Skinny [BJK 16] and
+Cofb [CIMN17]. Romulus
+, Romulus-M, and Romulus-T. The former
+Romulus-T is designed
+-N, which we simply refer to as Romulus.
+10
+[page 10]
+A Y A A
+1 ∗ 2 α−1
+(·)
+n . . .
+0 ξ ξ
+TBC
+K
+M M
+1 N μ−1
+(·)
+. . .
+S ξ ξ
+TBC
+K
+C1 Cμ−1
+Figure 3: Illustration of Romulus (for α an even number) in terms of
+Enc (bottom). The values that are input from the top into
+M
+(for simplicity, we drop the counters making the tweaks unique). The state
+red, is used in our CMT attack.
+3.1.1 Description of Romulus
+The pseudocode of Romulus is given in Fig. 4. The scheme is further illustrated in Fig. 3.
+It follows the CpP-approach, i.e., it first computes
+(C, T ) ← Enc (K, N, S, M ). Both Enc and
+M C
+and the state-update-function ξ in an alternating manner. The latter, i.e.,
+n n n
+ξ : {0, 1} × {0, 1} → {0, 1} × {
+is an important component of Romulus and the matrix
+ 
+Gs 0 0 · · · 0
+ 
+0 Gs 0 · · · 0
+ 
+ . . . 
+G = . . . , where
+ . 
+. .
+ 
+ 
+0 · · · 0 G 0
+s
+0 · · · 0 0 G
+s
+3.1.2 Committing Attack Against Romulus
+We show that Romulus does not achieve
+following theorem.
+Theorem 1. Consider Romulus which is illustrated and described in Fig. 3 and Fig. 4,
+respectively. Let TBC be modeled as an ideal tweakable cipher
+˜
+adversary A, making q queries to E, such that
+CMT
+Adv
+Romulus
+⌊ ⌋ ⌊ ⌋
+α α
+where q = 2μ + + + 2. Here, μ is the number of message blocks,
+2 2
+of associated data blocks of the first tuple, and
+tuple that A outputs.
+For the proof of Theorem 1, we formulate and prove three lemmas. Firstly, we show
+that the state-update-function ξ is invertible (Lemma 1). Secondly, we prove that we can
+invert both Enc and Enc (Lemma 2 and Lemma 3), where, for the latter, we make
+C M
+use of the invertibility of ξ.
+n
+A
+α 0 N
+(·) (·)
+ξ
+TBC TBC S
+K K
+n
+M
+N μ N 0
+(·) (·)
+ξ ξ
+TBC TBC
+K K
+Cμ T
+Enc (top) and
+C
+(·)
+TBC are used as tweaks
+K
+Y , marked in
+∗
+S ← Enc (K, N, A) and afterwards
+C
+Enc apply the tweakable block-cipher
+M
+n
+0, 1} , ξ(S, I) = (S ⊕ I, G(S) ⊕ I)
+G it utilizes, is
+ 
+0 1 0 0 0 0 0 0
+0 0 1 0 0 0 0 0
+ 
+ 0 0 0 1 0 0 0 0 
+ 
+0 0 0 0 1 0 0 0
+ 
+G = .
+s
+ 0 0 0 0 0 1 0 0 
+ 
+0 0 0 0 0 0 1 0
+ 
+0 0 0 0 0 0 0 1
+1 0 0 0 0 0 0 1
+CMT security. The attack is stated in the
+˜
+E. Then there exists an
+(A) = 1 ,
+α is the number
+α is the number of blocks for the second
+11
+[page 11]
+Romulus.Enc(K, N, A, M )
+1 : S ← Enc (K, N, A)
+C
+2 : (C, T ) ← Enc (K, N, S, M )
+M
+3 : return (C, T )
+Enc (K, N, A)
+C
+n
+4 : A , . . . , A ←− pad (A, n)
+1 α L
+n
+5 : S ← 0
+⌊ ⌋
+α
+6 : for i = 1, . . . ,
+2
+7 : (Y, ·) ← ξ(S, A2i−1)
+A
+2i
+8 : S ← TBC (K, Y )
+n
+9 : V ← 0
+10 : if α mod 2 ̸= 0
+11 : V ← A
+α
+12 : (Y, ·) ← ξ(S, V )
+N
+13 : S ← TBC (K, Y )
+14 : return S
++
+Figure 4: Pseudocode of Romulus [IKM 21] in terms of
+simplicity, we drop the counter that is part of the tweak.
+Recall that the state-update-function ξ of
+a new state Y and an output O. In Romulus
+inverse is understood only in relation to the output data. This means that the inverse
+function will not invert the state. When looking at
+of ξ is discarded in EncC—a fact that will be exploited later.
+EncM, this no longer works, as we have to invert the output of
+ciphertexts. The following lemma shows that we can invert
+output and state. We write M for the input and
+O), which is the case for our scenario.
+Lemma 1. The state-update-function of Romulus
+Proof. Note that ξ can be expressed as the block-matrix
+to show the claim, we need to find a right-sided inverse to this matrix. For
+(
+component-wise addition mod 2, consider
+ 
+F 0 0 · · · 0
+s
+ 
+0 F 0 · · · 0
+s
+ 
+ 
+. . .
+. . .
+with F =   and
+. . .
+ 
+ 
+0 · · · 0 F 0
+s
+0 · · · 0 0 F
+s
+Observe that
+( ) ( ) (
+id id F F F +
+· =
+G id F + id F GF
+Enc (K, N, S, M )
+M
+n
+15 : M , . . . , M ←− pad (M, n)
+1 μ L
+16 : for i = 1, . . . , μ − 1
+17 : (Y, C ) ← ξ(S, M )
+i i
+N
+18 : S ← TBC (K, Y )
+19 : (Y, C ) ← ξ(S, M )
+μ μ
+N
+20 : S ← TBC (K, Y )
+n
+21 : (·, O) ← ξ(S, 0 )
+22 : T ← ⌈O⌉
+τ
+23 : C ← ⌈C1 ∥ . . . ∥ Cμ⌉
+|M |
+24 : return (C, T )
+ξ(S, I)
+25 : Y ← S ⊕ I
+26 : O ← G(S) ⊕ I
+27 : return (Y, O)
+Enc and Enc . For sake of
+C M
+Romulus maps a state S and an input I to
+.Dec, the inverse of ξ is considered, however,
+Romulus, one can see that the output
+For our attack against
+ξ while maintaining equal
+ξ with respect to both its
+C for the output of ξ (instead of I and
+is invertible.
+( )
+id id
+and hence in order
+G id
++ denoting
+)
+F F
+,
+F + id F
+ 
+0 0 0 0 0 0 0 1
+1 0 0 0 0 0 0 1
+ 
+ 1 1 0 0 0 0 0 1 
+ 
+1 1 1 0 0 0 0 1
+ 
+F = .
+s
+ 1 1 1 1 0 0 0 1 
+ 
+1 1 1 1 1 0 0 1
+ 
+1 1 1 1 1 1 0 1
+1 1 1 1 1 1 1 1
+) ( )
+F + id F + F id 0
+= ,
++ F + id GF + F 0 id
+12
+[page 12]
+where the last equality follows from a direct computation which shows that
+Fs(Gs + id) = id and thus GF + F = Fs(G
+Next, we give an adversary that inverts
+a partial context (K, N ), it finds matching associated data. We exploit the fact that the
+associated data blocks are XORed to the full state in
+found in Appendix C.1.
+Lemma 2. Consider Romulus which is illustrated and described in Fig. 3 and Fig. 4,
+respectively. There exists an adversary A
+n
+(K, N, S) ∈ K × N × {0, 1} , it holds that
+Pr[Enc (K, N, A) = S
+C
+The number of ideal tweakable cipher queries by
+of associated data blocks that A outputs.
+C
+We now give an adversary that inverts Enc
+partial input (K, N ), it finds a matching pair of state
+heavily on the invertibility of ξ as shown in Lemma 1 and is proven in Appendix C.2.
+Lemma 3. Consider Romulus which is illustrated and described in Fig. 3 and Fig. 4,
+respectively. There exists an adversary A
+M
+(K, N, (C, T )) ∈ K × N × C, it holds that
+Pr[EncM(K, N, S, M ) = (C, T ) |
+The number of ideal tweakable cipher queries by
+ciphertext blocks that A receives as input.
+M
+Proof (of Theorem 1). We construct the following adversary
+in Fig. 5. It samples a context (K, N, A)
+computes the ciphertext (C, T ) ← Romulus
+at random, computes (S, M ) ← AM(K, N,
+outputs (K, N, A, M ), (K, N, A, M ). By using Lemma 2 and Lemma 3, we obtain
+Romulus.Enc(K, N, A, M ) =
+As for the number of queries to the ideal tweakable cipher
+computing the ciphertext (C, T ) for the first tuple and additionally
+while running A and A , respectively. This accumulates to
+M C
+queries in total and concludes the proof.
+The gist of the attack is finding a different
+attack easily extends to a context discovery attack (
+conclude that Romulus is also vulnerable with respect to the weaker security notions
+CMT and CMT by using [MLGR23, Corollary 3].
+K N
+translated to one against CMT by observing that the adversary can choose
+A
+from A at some point (note that A can freely choose all but one block). Finally, the attack
+is also extendable to the more restricted notion
+pair (K, N ) not at random but equal to the first pair
+Similar Results. Just as Romulus, we can attack
+Gift-Cofb (cf. Appendix B.2), and Photon
+number of queries. The attack against Gift
+the core difference is the state-update-function. The attack against
+simpler as the scheme does not use a state-update-function. For
+attack exploits the choice of its initial state.
+GsFs + Fs =
++ id) = id.
+Enc , i.e., for a given output S of Enc and
+C C
+Enc . The detailed proof can be
+C
+˜
+, making q queries to E such that for any
+C
+| A ← A (K, N, S)] = 1 .
+C
+⌊ ⌋
+α
+A is q = + 1 for α being the number
+C
+2
+M, i.e., for a given ciphertext (C, T ) and a
+S and message M . The attack relies
+˜
+, making q queries to E such that for any
+(S, M ) ← AM(K, N, (C, T ))] = 1 .
+A is q = μ for μ being the number of
+M
+A against Romulus as shown
+together with a message M at random and
+.Enc(K, N, A, M ). It then samples (K, N )
+(C, T )), and A ← AC(K, N, S). Finally, A
+Romulus.Enc(K, N, A, M ) .
+⌊ ⌋
+α
+˜
+E, A makes μ + + 1 while
+2
+⌊ ⌋
+α
+μ and + 1 queries
+2
+⌊ ⌋ ⌊ ⌋
+α α
+q = 2μ + + + 2
+2 2
+A which yields the target ciphertext. The
+⋆
+CDY ) [MLGR23]. Hence, we can
+A
+Furthermore, the attack can be
+A to differ
+⋆
+CMT by choosing the second key-nonce
+A
+(K, N ).
+Elephant (cf. Appendix B.1),
+-Beetle (cf. Appendix B.3) with a minimum
+-Cofb is very similar to the one given here,
+Elephant is even
+Photon-Beetle, our
+13
+[page 13]
+Romulus adversary A()
+1 : (K, N, A, M ) ←$ K × N × A × M
+2 : (C, T ) ← Enc(K, N, A, M )
+3 : (K, N ) ←$ K × N
+4 : (S, M ) ← A (K, N, (C, T ))
+M
+5 : A ← A (K, N, S)
+C
+6 : return (K, N, A, M ), (K, N, A, M
+Enc adversary A (K, N, (C, T ))
+M M
+n
+7 : C1, . . . , Cγ ←− C
+−1
+8 : S ← G (T )
+9 : for i = μ, . . . , 1 do
+−1
+˜
+10 : Y ← E (K, N, S)
+−1
+11 : (S, M ) ← ξ (Y, C )
+i i
+12 : M ← M ∥ . . . ∥ M
+1 μ
+13 : return (S, M )
+Figure 5: Romulus adversary A from Theorem 1 which uses the inverse state-update-
+−1
+function ξ from Lemma 1.
+3.2 TinyJambu
+TinyJambu [WH21] is a block-cipher-based authenticated encryption scheme. The speci-
+fication introduces the TinyJambu mode, which is a lightweight variant of the
+mode [WH16]. The latter was part of the CAESAR competition [Ber14]. For the permu-
+tation underlying TinyJambu, a keyed permutation based on non-linear feedback shift
+registers is defined.
+3.2.1 Description of TinyJambu
+The pseudocode of TinyJambu is given in Fig. 7 and an illustration of the scheme can be
+found in Fig. 6. TinyJambu follows the CpP-approach, i.e., it first processes the context
+(K, N, A) via the function EncC and then passes the output on to
+processed together with the message. TinyJambu
+BC2, both based on the same keyed permutation that is applied
+BC1 and BC2, respectively.
+3.2.2 Committing Attack Against TinyJambu
+In this section, we show that TinyJambu does not achieve
+exploits the short tag length of 64 bits in TinyJambu
+of the birthday bound. In the security proof of
+setting is modeled with only one permutation
+attack given in the following.
+Theorem 2. Consider TinyJambu which is illustrated and described in Fig. 6 and Fig. 7,
+respectively. Let BC and BC be modeled as an ideal cipher
+1 2
+10
+Dunkelmann et al. [DGL23] show that TinyJambu
+is based on a related-key forgery attack on the underlying block-cipher and only applies to the larger
+parameter sets but not the main one. In contrast, our attack is based on the mode and works for all
+parameter sets.
+Enc adversary A (K, N, S)
+C C
+14 : α ←$ 2N
+n
+15 : A , . . . , A ←$ {0, 1}
+2 α
+n
+16 : A ← 0
+α+1
+−1
+˜
+17 : Y ← E (K, N, S)
+α
+18 : for i = , . . . , 1 do
+2
+)
+19 : S ← Y ⊕ A
+2i+1
+−1
+˜
+20 : Y ← E (K, A2i, S)
+21 : A1 ← Y
+22 : A ← A1 ∥ . . . ∥ Aα
+23 : return A
+Jambu
+EncM, where it is
+uses two keyed permutations BC1 and
+640 and 1024 times for
+10
+CMT security. The attack
+, which enables an efficient deployment
+TinyJambu (see [WH21, Section 6]), this
+ρ. We adopt the same for the TinyJambu
+E. Then there exists an
+is not CMT -secure. Their committing attack
+K
+14
+[page 14]
+N N
+1 2
+128 ρ ρ ρ
+2 1 1
+0
+ι ι ι
+N N N
+M C M C
+1 1 2
+ρ2 ρ2
+S
+ι ι ι
+M M M
+Figure 6: Illustration of TinyJambu in terms of
+ρ = BC (K, ·) and ρ = BC (K, ·).
+1 1 2 2
+adversary A that makes q queries to E such that
+CMT
+Adv
+TinyJambu
+32
+Here, q = 2(2 + 1)(6 + α + μ) for α and μ
+blocks, respectively, that A outputs.
+Proof. We construct a CMT adversary A against
+domly choose two different keys K ̸= K and a target ciphertext
+the structure of TinyJambu, the context produces a key stream which is XORed with
+the message to obtain the ciphertext. Hence, for a random context it is always possible
+to find a M such that the TinyJambu encryption results in the initially chosen target
+ciphertext C. In the following, we will implicitly consider this “matching” message for
+each context that occurs. Hence it suffices to find two different contexts that—together
+with their matching message—yield colliding tags.
+We start by building two lists of tags, where for one we use
+For this, sample distinct (Ni, Ai) for i ∈ {1, . . . ,
+tags Ti using the key K. We then set L = (
+11 32
+(N , A ) for i ∈ [2 + 1] and write the corresponding tags
+i i
+the list L = (T ) 32 . Building the two lists, takes a total of
+i i∈[2 +1]
+queries to ρ.
+For the context (K, N , A ), denote the states before the second to last permutation
+i i
+application (see Fig. 6) by S , and analogously for
+i
+key, TinyJambu can be considered a sponge-based function with rate
+c = 96. Therefore, the event S = S for
+i j
+constitutes an inner collision, which is—for a sponge with capacity
+As we model both BC and BC by an ideal cipher
+1 2
+S ) collide with negligible probability, we can assume the list elements to be distributed
+i
+uniformly and independently.
+This puts us in the situation of Lemma 5 (for
+obtain the following lower bound for finding a collision
+( (
+33 33
+−(2 + 2)(2 + 1)
+1 − exp
+65
+2
+11
+For sake of simplicity, we assume that A chooses the
+q(q+1) q(q−
+12
+More precisely, the probability is −
+97 129
+2 2
+N A A
+3 1 α
+ρ ρ . . .
+1 1 S
+ι ι
+A A
+M C
+2 μ μ
+T T
+l r
+. . .
+ρ2 ρ1
+ι ι
+T T
+Enc (top) and Enc (bottom), where
+C M
+3
+(A) ≥ .
+8
+the number of associated data and message
+TinyJambu as follows: First, we ran-
+C. Note that, due to
+K as key and in the other K.
+32
+2 + 1} and compute the corresponding
+Ti) 32 . Analogously, we sample distinct
+i∈[2 +1]
+T (computed using K) into
+i
+32
+q = 2(2 + 1)(6 + α + μ)
+(K, N , A ) by S . Note that for a fixed
+i i i
+r = 32 and capacity
+i ̸= j (and analogously S = S for i ̸= j),
+i j
+12
+96—highly unlikely .
+E and the states S (and respectively
+i
+32
+l = l = 2 + 1 and τ = 64), hence we
+1 2
+T = T :
+i j
+))
+32 2
+2 · (2 + 1)
+· . (1)
+33 2 33
+(2 + 2) − (2 + 2)
+Ai with same block length.
+1)
+[BDPVA07].
+15
+[page 15]
+TinyJambu.Enc(K, N, A, M )
+1 : S ← Enc (K, N, A)
+C
+2 : (C, T ) ← Enc (K, S, M )
+M
+3 : return (C, T )
+Enc (K, N, A)
+C
+32
+4 : N , N , N ←− N
+1 2 3
+32
+5 : A1, . . . , Aα ←− pad0∗ (A, 32)
+128
+6 : S ← BC2(K, 0 )
+7 : for i = 1, . . . , 3
+64
+8 : S ← S ⊕ (0 ∥ ι )
+N
+9 : S ← BC (K, S)
+1
+10 : S ← (⌈S⌉ ⊕ N ) ∥ ⌊S⌋
+i
+32 96
+11 : for i = 1, . . . , α
+64
+12 : S ← S ⊕ (0 ∥ ιA)
+13 : S ← BC1(K, S)
+14 : S ← (⌈S⌉ ⊕ Ai) ∥ ⌊S⌋
+32 96
+15 : return S
+Figure 7: Pseudocode of TinyJambu [WH21] in terms of
+block of associated data or message is not of full length,
+lengths into the last bits (as part of ιA and
+33 33 33 33
+−(2 +2)(2 +1)
+−2 ·2
+Since 65 ≤ 65 = −2 the first factor in Eq.
+2 2
+( )
+33 33
+−(2 +2)(2 +1)
+−2 3
+1 − exp 65 ≥ 1 − e ≥ . The second factor in Eq.
+2 4
+1
+which is lower bound by . In total, the probability for finding a tag collision (and hence
+2
+3
+winning the game CMT) is at least .
+8
+The attack exploits the fact that TinyJambu
+to the other schemes—the only other scheme considered in this work with a
+Elephant, though they also provide a parameter set with a larger tag. Increasing the tag
+length of TinyJambu would render our attack impractical. Note, however, that increasing
+the tag length to 128 does not make TinyJambu
+TinyJambu, we can similarly apply a birthday attack to find a collision on the capacity
+part, while the associated data is processed. Such a
+48
+about 2 queries and, by properly choosing the associated data, results in a full collision.
+One can modify the parameters such that a
+variant is impractical as the inputs would be absorbed bit-wise.
+By construction, the above attack is a CMT
+different. Moreover, by requiring not only the tuples
+individual nonces and associated data, we also obtain a
+Similar Results. The sponge-based AE scheme
+be efficiently attacked using a birthday attack. We target the full-state sponge part of
+Xoodyak when the associated data is processed. Due to the padding of
+adversary cannot control the entire state—32
+birthday attack on these 32 bits is required which then extends to a
+Enc (K, S, M )
+M
+32
+16 : M , . . . , M ←− pad ∗ (M, 32)
+1 μ 0
+17 : for i = 1, . . . , μ
+64
+18 : S ← S ⊕ (0 ∥ ι )
+M
+19 : S ← BC (K, S)
+2
+20 : S ← (⌈S⌉ ⊕ M ) ∥ ⌊S⌋
+32 i 96
+64
+21 : Ci ← [S]
+33
+64
+22 : S ← S ⊕ (0 ∥ ι )
+T
+23 : S ← BC (K, S)
+2
+64
+24 : T ← [S]
+l 33
+64
+25 : S ← S ⊕ (0 ∥ ιT )
+26 : S ← BC1(K, S)
+64
+27 : Tr ← [S]
+33
+28 : C ← ⌈C1 ∥ . . . ∥ Cμ⌉
+|M |
+29 : T ← T ∥ T
+l r
+30 : return (C, T )
+EncC and EncM. If the last
+TinyJambu XORs the respective
+ιM ).
+(1) can be bounded below by
+32
+2 +1
+(1) simplifies to 33
+2 +1
+uses a very short tag (64 bits) compared
+64-bit tag is
+committing secure. For such a variant of
+96-bit collision can be found with
+127-bit collision has to be found—though this
+attack, as K and K were chosen to be
+K
+(N , A ) to differ for all i, but the
+i i
+CMT and a CMT attack.
+N A
+Xoodyak (cf. Appendix B.4) can also
+Xoodyak, the
+bits are reserved for the padding. Hence, a
+CMT attack.
+16
+[page 16]
+IV ∥ K ∥ N A1
+. . .
+a b
+ρ ρ
+. . .
+c−κ
+0 ∥ K
+M
+M1 C1 μ−1
+. . .
+b
+S ρ
+. . .
+Figure 8: Illustration of Ascon in terms of
+3.3 Ascon
+Ascon [DEMS21] is a sponge-based AE scheme. The scheme was chosen as the primary
+candidate for lightweight applications in the CAESAR competition. Furthermore,
+was selected to be standardized as part of the NIST LWC standardization process. As part
+of the CAESAR competition and the NIST LWC standardization process,
+long line of research, in particular, with respect to the underlying permutation
+For the authenticated encryption mode, no formal security analysis existed until recently,
+when Lefevre and Mennink [LM24] gave the first security proof for
+3.3.1 Description of Ascon
+The pseudocode of Ascon is given in Fig. 9 and further illustration is provided in Fig. 8.
+Similar to the other schemes, Ascon can be viewed as a CpP scheme which first processes
+the context using Enc before the message is processed using
+C
+of Ascon is that at the very start (first permutation of
+permutation of Enc ), it uses more rounds of the underlying permutation for security
+M
+a b
+(ρ and ρ for a = 12 and b = 6). Note that
+After the first permutation as well as before and after the last permutation. We call the
+former two instances state-blinding and the latter output-blinding.
+3.3.2 Committing Security of Ascon
+We show that Ascon achieves CMT security. We model the two permutations
+by one ideal permutation ρ, essentialy adopting the approach of
+the different permutations for the re-keying function are also modeled by one random
+permutation. Further, we consider a slightly different order of inputs at two points in
+the Ascon encryption. Firstly, the initial state is changed by moving the initialization
+vector from the beginning of the state to the end. Secondly, the state-blinding is changed
+so that it affects the first bits of the inner state rather than the last bits.
+these changes are purely cosmetic. They do not influence the overall security of
+but simplify our proof, as we can capture the state-blinding by considering a larger rate.
+13
+An earlier work [JLM14] showed security for a simplified version of
+14
+This only affects the first state-blinding; the second one is already of that form.
+A
+α−1 Aα
+b b
+ρ ρ S
+c−1
+0 ∥ 1
+C M C
+μ−1 μ μ T
+b a
+ρ ρ
+c−κ
+K ∥ 0 K
+EncC (top) and EncM (bottom).
+Ascon
+Ascon enjoys a
+Ascon-P.
+13
+Ascon.
+Enc . A core feature
+M
+Enc ) and the very end (last
+C
+Ascon XORs the key three additional times:
+a b
+ρ and ρ
++
+Isap [DEM 20], where
+14
+Note that
+Ascon
+Ascon.
+17
+[page 17]
+Ascon.Enc(K, N, A, M )
+1 : S ← Enc (K, N, A)
+C
+2 : (C, T ) ← Enc (K, S, M )
+M
+3 : return (C, T )
+Enc (K, N, A)
+C
+r
+4 : A , . . . , A ←− pad ∗ (A, r)
+1 α 10
+a
+5 : S ← ρ (IV ∥ K ∥ N )
+n−κ
+6 : S ← S ⊕ (0 ∥ K)
+7 : for i = 1, . . . , α
+c
+8 : Y ← S ⊕ (Ai ∥ 0 )
+b
+9 : S ← ρ (Y )
+n−1
+10 : S ← S ⊕ (0 ∥ 1)
+11 : return S
+Figure 9: Pseudocode of Ascon [DEMS21] in terms of
+Lastly, for sake of simplicity, we drop the domain separation of
+however, be easily incorporated by XORing
+domain separation to the first bit of the capacity as opposed to the last bit. This neither
+influences the security of Ascon nor interferes with the purpose of the domain separation
+but it allows us to incorporate the domain separation into the rate.
+We show committing security of Ascon
+plain sponges—an alternative approach is to make use of the indifferentiability, as was
+done in concurrent and independent work [NSS23]. Theorem 9 provides a bound for the
+collision resistance of plain sponges, however, applying it to (a plain sponge version of)
+Ascon does not yield a good bound. The reason for this is that the capacity of
+initial state (64 bits) is small compared to the one of the remaining states (
+part of our argument, we prove that Theorem 9 also holds if the initial state has a smaller
+capacity than the rest of the sponge construction.
+This generalized version of [BS23, Theorem 8.6] uses the same graph modelling as the
+original proof. We consider a sponge-based hash function
+n n
+ρ : {0, 1} → {0, 1} , with capacity c, rate r
+We model a CR adversary against H as follows: We build a directed graph
+ideal permutation queries the adversary makes. The nodes in
+length n and an edge from Y to S is added if
+−1
+or ρ (S) = Y (the graph starts with no edges). The edges resulting from
+called forward edges and the ones resulting from
+edges. For s ≥ 1, a PS-path of length s is a sequence of
+Y , S , Y , S , . . . , S
+0 1 1 2
+with
+1. ⌊Y ⌋ = IV,
+0 ⋆
+c
+2. ⌊Y ⌋ = ⌊S ⌋ for all i ∈ {1, . . . , s − 1}
+i c i c
+15
+The same argument appears in [DJS19] (AE scheme
+16
+Naito and Ohta [NO14] showed that a smaller capacity in the initial state can also be tolerated when
+considering indifferentiability, which the initial result [BDPV08] did not.
+Enc (K, S, M )
+M
+r
+12 : M , . . . , M ←− pad ∗ (M, r)
+1 μ 10
+c
+13 : Y ← S ⊕ (M ∥ 0 )
+1
+14 : C ← ⌈Y ⌉
+1
+r
+15 : for i = 2, . . . , μ
+b
+16 : S ← ρ (Y )
+c
+17 : Y ← S ⊕ (M ∥ 0 )
+i
+18 : C ← ⌈Y ⌉
+i r
+19 : C ← ⌈C ∥ . . . ∥ C ⌉
+1 μ |M |
+r c−κ
+20 : Y ← Y ⊕ (0 ∥ K ∥ 0 )
+a
+21 : S ← ρ (Y )
+22 : T ← ⌊S⌋ ⊕ K
+τ
+23 : return (C, T )
+Enc and Enc .
+C M
+Ascon in the proof. It can,
+c−1 c−1
+1 ∥ 0 instead of 0 ∥ 1, i.e., moving the
+15
+by arguing about the collision resistance of
+Ascon’s
+≥ 128 bits). As
+16
+H, obtained from a permutation
+⋆
+, initial capacity c , and output length w ≤ r.
+G from the
+n
+G are the 2 bit strings of
+A makes a query of the form ρ(Y ) = S
+ρ queries are
+−1
+ρ queries are referred to as backward
+2s nodes
+, Y , S
+s−1 s−1 s
+, and
++
+Slae) and [DHP 21] (Xoodyak).
+18
+[page 18]
+3. G contains edges from Yi−1 to Si for all
+We define the input of a PS-path as I := (Z , . . . , Z
+0
+for Z = ⌈Y ⌉ and Z = ⌈S ⌉ ⊕ ⌈Y ⌉ for all
+0 0 ⋆ i i i
+n−c r r
+result of a PS-path as ⌈S ⌉ which corresponds to the output of the hash function. As a
+s
+w
+notation for PS-paths that incorporates the input, we write
+Z |Y → · · · → S |Z |Y
+0 0 s−2 s−2
+Next, we define two properties a pair (P, P
+nodes in P by Y , S , Y , . . . , Y , S . Firstly, the paths
+0 1 1
+l−1 l
+inputs differ but their results agree. Secondly, the paths
+inputs differ and
+1. Y = Y or
+l−1
+l−1
+2. at least one of the edges in P or P is a backward edge.
+We can show the following lemma regarding the probability of finding a pair of problematic
+paths. The proof can be found in Appendix C.3.
+Lemma 4. Consider the graph modelling as described above. Let
+finds a pair of problematic paths and q the number of queries that
+q
+Pr[PP] ≤
+⋆
+c
+2
+Using this result yields a generalization of [BS23, Theorem 8.6] to the case that the
+initial state has a smaller capacity. This is proven in Appendix C.4.
+Theorem 3 (Generalized version from [BS23, Theorem 8.6])
+n
+obtained from a permutation ρ : {0, 1} → {
+⋆
+initial capacity c , and output length w ≤ r, it holds that
+q(q − 1)
+CR
+Adv (A) ≤
+H
+w
+2
+The theorem below establishes the committing security of
+Theorem 4. Consider Ascon which is illustrated and described in Fig. 8 and Fig. 9,
+a b
+respectively. Let ρ and ρ be modeled as a random permutation
+127
+A making q ≤ 2 queries to ρ, it holds that
+(
+−
+CMT
+Adv (A) ≤ 1 − exp
+Ascon
+Proof. Let A be a CMT adversary against Ascon
+(K, N, A, M ). Further note that IV denotes the initialization vector used in
+first step, we observe that finding different inputs to the
+same ciphertext is easy due to the duplex construction used in the sponge. The difficulty
+in breaking CMT security for Ascon lies in finding a tag collision, which is why we focus
+our attention on this task. An adversary that wins the game
+particular finds a tag collision, i.e., it wins the game
+CMT
+Adv (A) ≤
+Ascon
+We consider the directed graph described above for
+to ρ that correspond to its output, i.e., querying all states that occur during the evaluation
+i ∈ {1, . . . , s}.
+⋆
+n−c r r
+) ∈ {0, 1} ×{0, 1} ×· · ·×{0, 1}
+s−1
+i ∈ {1, . . . , s − 1}. Further, we define the
+→ S |Z |Y → S .
+s−2 s−1 s−1 s−1 s
+) of PS-paths can have. For this, denote the
+P and P are colliding if their
+P and P are problematic if their
+PP be the event that A
+A makes to ρ, then
+q(q − 1)
++ .
+−1 c
+2
+. For H a hash function
+n
+0, 1} , with capacity c, rate r (so n = r + c),
+q q(q − 1)
++ + .
+⋆
+c −1 c
+2 2
+Ascon.
+ρ. Then for any adversary
+)
+q(q − 1) q q(q − 1)
++ + .
+128 63 128
+2 2 2
+with output denoted by (K, N, A, M ),
+Ascon. As a
+Ascon encryption that give the
+CMT against Ascon, in
+TagColl (see Fig. 15). Hence we obtain
+TagColl
+Adv (A) .
+Ascon
+n = 320. We assume A to make queries
+19
+[page 19]
+of Ascon for the output tuples of A. This assumption is without loss of generality, as we can
+easily transform any adversary A into one that runs
+and—before outputting the same—makes all queries to
+and (K, N, A, M ). Additionally, we assume A
+values (Y, S) are known to be connected via an edge, no further
+−1
+and no further ρ queries are made on S.
+We define a special kind of path, the A-path
+recall that we passed over to the game TagColl
+17
+P of length l is a sequence of 2l nodes
+a
+Y , S , Y , S , . . . , S
+0 1 1 2
+with the following four properties:
+1. Y = K ∥ N ∥ IV,
+0
+128
+2. ⌊Y ⌋ = ⌊S ⌋ ⊕ (K ∥ 0 ) and ⌊Y
+1 1
+256 256
+3. ⌊Y ⌋ = ⌊S ⌋ for all i ∈ {2, . . . , l −
+i i
+256 256
+4. G contains edges from Y to S for all
+i−1 i
+128
+for some K, N ∈ {0, 1} . We define the input
+128
+I := (K, N, X1, . . . , Xl−1) ∈ {0, 1}
+for K ∥ N := ⌈Y ⌉ and X = ⌈S ⌉ ⊕ ⌈Y
+0 i i i
+256 64
+defined as R = ⌊S ⌋ ⊕ K. By construction, this models the tag generation of
+l
+128
+The sponge processes the input consisting of key
+data and message (A, M ) = (X , . . . , X )
+1 l−1
+A-paths that incorporates the input, we write
+(K ∥ N )|Y → · · · → S |X
+0 l−2 l−2
+Next, we define two properties a pair (P , P
+a
+nodes in P by Y , S , Y , . . . , Y , S . Firstly, the paths
+a 0 1 1
+l−1 l
+inputs differ but their results agree. Secondly, the paths
+inputs differ and (1) Y = Y or (2) at least one of the edges in
+l−1
+l−1
+edge. We are interested in the event CP that
+a
+that finding such paths means that A wins the game
+probability of CP , we define the auxiliary event
+a
+A-paths. Using this, we obtain
+TagColl
+Adv (A) = Pr[CPa] ≤
+Ascon
+and proceed by deriving upper bounds for both of the above summands.
+We start with the easier case, which is giving an upper bound for the probability that
+CP ∧ ¬PP holds, i.e., that A finds a pair of colliding A-paths that is not problematic.
+a a
+Hence, A finds two different inputs I = (K, N, X
+such that the corresponding A-paths
+Y0, S1, Y1, S2, . . . , S
+Y , S , Y , S , . . . , S
+0 1 1 2
+17
+Note that l ≥ 3, as Ascon involves at least three applications of
+18
+While not visible in this representation, by definition of A-paths,
+S ) differ not only in their first 64 bits but also from bit
+l−1
+A to obtain (K, N, A, M ), (K, N, A, M )
+ρ corresponding to (K, N, A, M )
+to make no redundant queries, i.e., once two
+ρ queries are made on Y
+, which models Ascon’s tag generation—
+at the beginning of the proof. An A-path
+, Y , S
+l−1 l−1 l
+128
+⌋ = ⌊S ⌋ ⊕ (K ∥ 0 ),
+l−1 l−1
+256 256
+2}, and
+i ∈ {1, . . . , l},
+of an A-path P as
+a
+128 64 64
+× {0, 1} × {0, 1} · · · × {0, 1}
+⌉ for all i ∈ {1, . . . l − 1}. The result of P is
+a
+64
+Ascon:
+K, nonce N , and the tuple of associated
+and the result is the tag. As a notation for
+18
+|Y → S |X |Y → S .
+l−2 l−1 l−1 l−1 l
+) of A-paths can have. For this, denote the
+a
+P and P are colliding if their
+a a
+P and P are problematic if their
+a a
+P or P is a backward
+A finds a pair of colliding A-paths. Note
+TagColl. In order to compute the
+PP that A finds a pair of problematic
+a
+Pr[CPa ∧ ¬PPa] + Pr[PPa] ,
+, . . . , X ) and I = (K, N, X , . . . , X )
+1 l−1 1 l−1
+l−1, Yl−1, Sl
+, Y , S
+l−1 l−1 l
+ρ (for μ = α = 1).
+Y1 and S1 (respectively Yl−1 and
+65 to 192, where the key is XORed.
+20
+[page 20]
+fulfill Y ̸= Y and have equal results, i.e.,
+l−1
+l−1
+K. By definition of an A-path, this implies
+⌊ ⌋
+128
+ρ(S ⊕(X ∥K∥0 )) ⊕ K =
+l−1 l−1
+128
+Since ρ is a random permutation and A only used forward queries (as
+such a collision is unlikely. We assume—to the benefit of the adversary
+128
+choose S , S ∈ {0, 1} freely, i.e., it must not be part of an A-path for some input.
+l−1
+l−1
+The probability of A finding (S , X , K
+l−1 l−1
+and Eq. (2) holds with q queries, equals the probability of finding a collision in a list of
+uniformly distributed elements. Using Theorem 11 for
+from above by
+(
+−
+1 − exp
+Next, we turn our attention to deriving an upper bound for
+that finding problematic paths is hard, even for a plain sponge without
+mechanisms, which is why we reduce to this setting. We consider a sponge-based hash
+function H obtained from the permutation ρ
+and rate 196 for all remaining ones. Further, its initial state is given by
+the output produced by H has length 128. We next observe that a pair of problematic
+A-paths, can also be considered as a pair of problematic PS-paths, i.e., in particular the
+event PPa implies the event PP. Let (Pa, P
+Pa =(K ∥ N )|Y0 → · · · → Sl−2|X
+P =(K ∥ N )|Y → · · · → S |X
+a 0
+l−2
+By defining
+256
+Z0 = K ∥ N ∈ {0, 1}
+192
+Z = X ∥ K ∈ {0, 1}
+1 1
+128 192
+Zi = Xi ∥ 0 ∈ {0, 1}
+192
+Z = X ∥ K ∈ {0, 1}
+l−1 l−1
+we obtain the following presentation of (P , P
+a
+P =Z |Y → · · · → S |Z |
+0 0 l−2 l−2
+P =Z |Y → · · · → S |Z
+0 0
+l−2 l−2
+Visualization for this is provided in Fig. 10. As we neither change
+the edges, the paths (P, P ) form a pair of problematic PS-paths. Thus, we have shown
+that PP implies PP, hence Pr [PP ] ≤ Pr [PP
+a a
+setting for the rest of the proof. Applying Lemma 4 for
+then yields the following bound for finding a pair of problematic plain sponge paths
+q
+Pr[PP] ≤
+63
+2
+In total, we have shown
+TagColl
+CMT
+Adv (A) ≤ Adv (
+Ascon Ascon
+≤ Pr[CP ∧ ¬
+a
+(
+−
+≤ 1 − exp
+19
+Note that A must choose (S , X , K) ̸= (S
+l−1 l−1
+⌊ ⌋
+⌊ρ(Y )⌋ ⊕K = R = R = ρ(Y ) ⊕
+l−1
+128 l−1
+128
+⌊ ⌋
+128
+ρ(S ⊕(X ∥K∥0 )) ⊕ K . (2)
+l−1 l−1
+128
+¬PP holds), finding
+a
+A—that it can
+19
+), (S , X , K) such that Y ̸= Y
+l−1
+l−1 l−1 l−1
+q
+127
+q ≤ 2 , the latter can be bounded
+)
+q(q − 1)
+.
+128
+2
+Pr [PP ]. Lemma 4 shows
+a
+Ascon’s blinding
+with rate 256 for the first round of absorption
+256
+0 ∥ IV and
+a) be a pair of problematic A-paths, i.e.,
+l−2|Yl−2 → Sl−1|Xl−1|Yl−1 → Sl
+|Y → S |X |Y → S .
+l−2 l−2 l−1 l−1 l−1 l
+256
+Z0 = K ∥ N ∈ {0, 1}
+192
+Z = X ∥ K ∈ {0, 1}
+1 1
+128 192
+Zi = Xi ∥ 0 ∈ {0, 1}
+192
+Z = X ∥ K ∈ {0, 1}
+l−1 l−1
+) as PS-paths:
+a
+Y → S |Z |Y → S
+l−2 l−1 l−1 l−1 l
+|Y → S |Z |Y → S .
+l−2 l−1 l−1 l−1 l
+(Y , Y ) nor any of
+l−1
+l−1
+]. This allows us to focus on the plain sponge
+⋆
+n = 320, c = 64, and c = 128,
+q(q − 1)
++ .
+128
+2
+A)
+PP ] + Pr[PP ]
+a a
+)
+q(q − 1) q q(q − 1)
++ + ,
+128 63 128
+2 2 2
+, X , K) to ensure Y ̸= Y .
+l−1
+l−1 l−1 l−1
+21
+[page 21]
+K ∥ N A1 Aα
+. . .
+/ / /
+256 64 64
+ρ ρ
+/ / . . . /
+64 256 256
+∗
+IV K ∥ 0
+K ∥ N A1 ∥ K Aα ∥ 0
+. . .
+/ / /
+256 192 192
+ρ ρ
+. . .
+/ / /
+64 128 128
+∗
+0 ∥ IV
+Figure 10: Illustration of a proof step for Ascon
+plain sponge with a larger rate.
+which finishes the proof.
+Similar Results. Similar to Ascon, we can show committing security for
+pendix B.5) and Schwaemm (cf. Appendix B.6). For
+the one used in the Ascon proof. While Isap
+Theorem 9, extra care is necessary to handle its re-keying mechanism. For
+we consider a slightly modified version Schwaemm
+initial state as Ascon and Isap have. The proof then makes use of the indifferentiability
+of (the plain sponge version) of Schwaemm
+4 Zero-Padding the NIST Finalists
+In this section we consider the zero-padding approach for the NIST finalists, which is
+described in Section 4.1. In Section 4.2, we refine the class of CpP schemes and show
+for a subclass—containing Photon-Beetle
+to finding key collisions in the underlying function
+zp-Elephant does not achieve CMT if the number of padded zeros is less or equal to
+K
+the block-size of Elephant. In Section 4.4, we show that
+τ
+2
+about 2 queries regardless of the number of padded zeros.
+4.1 Motivation and Description of the Zero-Padding Approach
+As discussed in Section 2, there are several transformations that turn arbitrary AE schemes
+into committing AE schemes but these might not work in the context of the NIST LWC
+finalists. A much simpler and less invasive method is the so-called zero-padding suggested
++
+by Albertini et al. [ADG 22]. Here, a number of zeros is prepended to the message before
+encrypting it, i.e.,
+zp-Ae.Enc(K, N, A, M ) :=
+Decryption uses the decryption algorithm of the AE scheme and additionally checks
+whether the resulting message has z leading zeros. If it does, the zeros are discarded and
+M
+M1 μ
+. . .
+/ /
+64 64
+ρ ρ ρ
+/ . . . / /
+256 256 128
+∗
+K ∥ 0
+∗ ∗
+M ∥ K
+M1 ∥ 0 μ
+. . .
+/ /
+192 192
+ρ ρ ρ
+. . .
+/ / /
+128 128 128
+(Theorem 4). Ascon is represented as a
+Isap (cf. Ap-
+Isap, the overall idea is similar to
+’s large IV allows a direct application of
+Schwaemm,
+, where we introduce a fixed IV in the
+IV
+from a random function.
+IV
+and Xoodyak—that CMT attacks reduce
+K
+Enc . In Section 4.3, we show that
+C
+zp-Isap can be attacked with
+z
+Ae.Enc(K, N, A, 0 ∥ M ) .
+22
+[page 22]
+the message is returned, otherwise, the ciphertext is rejected and
+any scheme Ae, we write its corresponding zero-padding scheme with a prefix
+zp-Ae; the number of zeros that are padded is denoted by
+interesting as it does not require any changes to the scheme: prepending zeros to the
+message and verifying that a decrypted message has leading zeros can be done outside of
+the AE scheme.
++
+Albertini et al. [ADG 22] suggested zero-padding as a method to obtain
+and Menda et al. [MLGR23] showed that in general it does not achieve
+⋆
+CMT attacks are still possible. Since all our attacks are also
+A
+easily modified to be—we cannot achieve CMT
+zero-padding as a method to obtain CMT
+K
+to be the more relevant notion for practical attacks [ADG
+This raises the question whether the broken NIST LWC finalists can be patched by
+zero-padding to achieve CMT security. We provide several negative results for this:
+K
+The schemes zp-Photon-Beetle and zp-Xoodyak
+value of z, while zp-Elephant is vulnerable if
+Besides achieving CMT security, Naito et al. [NSS23] showed that zero-padding can
+K
+increase CMT security (up to certain level that is) for
+that padding zeros can compensate for smaller tags. This raises the question whether
+it also improves the security of other schemes. We provide yet another negative result,
+showing that Isap does not benefit from zero-padding regarding its
+4.2 Zero-Padding and Context-Pre-Processing Schemes
+In Section 2, we introduced CpP schemes and argued that most of the NIST finalists fall
+into this category. Recall that CpP schemes first process the context
+and afterwards process the result together with the message (and optionally the key
+and nonce N ) via Enc yielding the ciphertext. The classification of CpP schemes can
+M
+be refined further, depending on whether Enc
+We call schemes where Enc solely takes the output of
+M
+input full-CpP schemes. Out of the NIST LWC finalists,
+are full-CpP schemes, whereas for the others the key
+20
+Romulus additionally also the nonce N ).
+which asks the adversary to find a key collision for
+least) in the keys but result in the same output of
+Definition 3. Let Ae be a CpP scheme, with encryption composed of
+and let the game KeyColl be defined as in Fig. 11.
+advantage is defined as
+KeyColl
+Adv (A) := Pr[
+Enc
+C
+For full-CpP schemes, key committing security can be lower bounded by finding a
+key collision for the pre-processing component
+Enc translates to a key committing attack against the AE scheme—even when applying
+C
+the zero-padding, regardless of how many zeroes are prepended to the message. This is
+formally stated in the theorem below, which is proven in Appendix C.5.
+Theorem 5. Let Ae be a full-CpP scheme, where encryption is decomposed into
+and EncM. Then, for any adversary A against
+zp-Ae such that
+CMT
+K
+Adv (B) ≥
+zp-Ae
+20
+There is no scheme for which the nonce is input to
+⊥ is outputted. For
+zp- , i.e.,
+z. Zero-padding is particularly
+CMTK security
+CMT security as
+⋆
+CMT attacks—or can be
+A
+security via the zero-padding. Nonetheless,
+security is still interesting, as the latter seems
++
+22, DGRW18, LGR21].
+remain insecure, irrespectively of the
+z ≤ n.
+Ascon. More precisely, they show
+CMT security.
+(K, N, A) via Enc
+C
+K
+takes the key K and nonce N as input.
+M
+Enc and the message M as
+C
+Photon-Beetle and Xoodyak
+K is also input to Enc (and for
+M
+For CpP schemes, we define a game KeyColl,
+Enc , i.e., two contexts that differ (at
+C
+Enc .
+C
+Enc and Enc ,
+C M
+For any adversary A, its KeyColl
+KeyColl(A) → 1] .
+Enc . Any key collision attack against
+C
+EncC
+EncC, there exists an adversary B against
+KeyColl
+Adv (A) .
+Enc
+C
+Enc while the key is not.
+M
+23
+[page 23]
+Game KeyColl
+1 : (K, N, A),
+2 : if K = K
+3 : return
+4 : S ← Enc
+C
+5 : S ← Enc
+C
+6 : return (S
+Figure 11: Security game
+Having established Theorem 5 we show that
+allow for key collision attacks against the function
+Theorem 6. Let Ae ∈ {Photon-Beetle,
+and Enc . Let further ρ be modeled as an ideal permutation.
+M
+adversary A, making q queries to ρ, such that
+KeyColl
+Adv
+Enc
+C
+For Photon-Beetle, we have q = α + α. For
+Proof. The proof follows from the proofs of Theorem 14 (
+rem 15 (Xoodyak).
+In combination, the above two theorems show that neither
+Xoodyak are CMT secure even when using the zero-padding approach.
+K
+4.3 Zero-Padding and Elephant
+The following theorem shows that Elephant
+security provided that the number of padded zeros is smaller than the block size of
+Elephant. The proof can be found in Appendix C.6.
+Theorem 7. Consider Elephant which is illustrated and described in Fig. 18 and Fig. 19,
+respectively. Let the tweakable block-cipher TEM
+˜
+E and let z ≤ n. There exists an adversary
+CMTK
+Adv
+zp-Elephant
+where q = 2μ + 2γ + α + α. Here, μ is the number of message blocks while computing
+EncM (note that the block length is based on
+of ciphertext blocks while computing EncT
+associated data blocks for the two tuples that
+Theorem 7 shows that zero-padding is pointless for
+prepended zeros is less than or equal to the block size (
+sets Jumbo/Dumbo/Delirium). To ensure a valid zero-padding for both tuples, the
+adversary needs to find (K, N ) and (K, N
+˜
+holds, which is trivial as E is an ideal block-cipher for a fixed tweak—in this case
+The attack, however, does not apply anymore if the zero-padding affects more than one
+block. Assume that z = 2n, then A needs to find
+˜ ˜ ˜
+E(K, (0, 1), N ) = E(K, (0, 1), N ) and E(K, (0
+as above, one can find (K, N ) and (K, N ) such that any one of the two equations holds
+(K, N, A) ← A()
+0
+(K, N, A)
+(K, N, A)
+= S)
+KeyColl for CpP schemes.
+Photon-Beetle and Xoodyak both
+Enc as stated in the following theorem.
+C
+Xoodyak} with underlying components Enc
+C
+Then there exists an
+1
+(A) ≥ .
+2
+17
+Xoodyak, we have q = 2 + 1.
+Photon-Beetle) and Theo-
+Photon-Beetle nor
+with zero-padding does not achieve CMT
+K
+be modeled as an ideal tweakable cipher
+˜
+A, making q queries to E, such that
+(A) = 1 ,
+z
+0 ∥ M and not just M ) and γ is the number
+. Furthermore, α and α are the number of
+A outputs.
+Elephant if the number of
+160/176/200 for the three parameter
+˜ ˜
+) such that E(K, (0, 1), N ) = E(K, (0, 1), N )
+(0, 1).
+(K, N ) and (K, N ) such that both
+˜
+, 2), N ) = E(K, (0, 2), N ). By the same means
+24
+[page 24]
+but not necessarily both of them simultaneously.
+1
+probability is x , i.e., the security increases with the number of padded zeros but only if
+2
+the zero-padding exceeds the first block.
+4.4 Zero-Padding and Isap
+The following theorem (proven in detail in Appendix C.7) shows that
+from the zero-padding approach to increase its committing security.
+contrast to Ascon, for which Naito et al. [NSS23] showed that zero-padding indeed affects
+the committing security positively.
+Theorem 8. Consider Isap which is illustrated and described in Fig. 30 and Fig. 31,
+respectively. Let ρ and ρ be modeled by an ideal permutation
+B K
+be modeled by ideal permutations ρ and ρ
+2 3
+A, making q , q , and q queries to ρ , ρ , and
+1 2 3 1 2
+CMT
+Adv
+zp-Isap
+τ τ
++1
+2 2
+where q = (2 + 1)(κ + 1) + ν, q = (2
+1 2
+5 Conclusion
+Out of the nine considered NIST finalists, we have shown that six do not achieve committing
+security while the remaining three do. For the former, we gave concrete attacks, while
+the others are backed up by formal security proofs. From the analysis, we identified three
+criteria that are related to committing security:
+bits, (II) requires 128 bits of the state to be unaffected by the inputs, and
+the initial state (for sponge-based AE schemes) to have
+We showed that the absence of these criteria often yields
+Overall, our analysis reveals that sponge constructions built on top of large permutations
+are favorable for committing security, as having
+then more easily achievable. Note that for sponges this should also hold for the initial
+state (III). Constructions built from block-ciphers often fail to achieve
+state typically consists only of 128 bits—though the NIST workshop on accordion cipher
+modes [NIST24] also considers block-ciphers with
+issue. On the other hand, a tag of at least 128
+also be achieved by block-ciphers and permutations with smaller state sizes.
+Finally, we show that for several of the NIST finalists, the problems that lead to
+committing attacks persist even when deploying the zero-padding method. Furthermore,
+we show that the interesting observation from [NSS23], i.e., zero-padding improves the
+committing security of Ascon, does not apply to
+of the zero-padding is rather restricted.
+References
+[ABN10] Michel Abdalla, Mihir Bellare, and Gregory Neven. Robust encryption. In
+Daniele Micciancio, editor, TCC 2010
+Springer, Heidelberg, February 2010.
++
+[ADG 22] Ange Albertini, Thai Duong, Shay Gueron, Stefan Kölbl, Atul Luykx, and
+Sophie Schmieg. How to abuse and fix authenticated encryption without key
+commitment. In Kevin R. B. Butler and Kurt Thomas, editors,
+Security 2022, pages 3291–3308. USENIX Association, August 2022.
+More generally, for z = n + x, the
+Isap does not benefit
+This is in sharp
+ρ . Let further ρ and ρ
+1 H E
+, respectively. Then there exists an adversary
+ρ , respectively, such that
+3
+1
+(A) ≥ ,
+2
++1
++ 1)(α + γ + 2), and q = μ.
+3
+(I) requires a tag length of at least 128
+(III) requires
+64 bits not affected by the inputs.
+CMT attacks.
+128 bits unaffected by the inputs (II) is
+(II), as the entire
+256-bit states which could solve the
+bits (I) is typically not a problem and can
+Isap. Overall, this shows that the benefit
+, volume 5978 of LNCS, pages 480–497.
+USENIX
+25
+[page 25]
++
+[BBC 20] Christof Beierle, Alex Biryukov, Luan Cardoso dos Santos, Johann Großschädl,
+Léo Perrin, Aleksei Udovenko,
+Lightweight AEAD and hashing using the Sparkle permutation family.
+Trans. Symm. Cryptol., 2020(S1):208–261, 2020.
++
+[BBdS 21] Christof Beierle, Alex Biryukov, Luan Cardoso dos Santos, Johann Großschädl,
+Léo Perrin, Aleksei Udovenko, Vesselin Velichkov, Qingju Wang, Amir Moradi,
+and Aein Rezaei Shahmirzadi.
+National Institute of Standards and Technology, 2021. Available at
+//csrc.nist.gov/projects/lightweight-cryptography/finalists
++
+[BCD 21] Zhenzhen Bao, Avik Chakraborti, Nilanjan Datta, Jian Guo, Mridul Nandi,
+Thomas Peyrin, and Kan Yasuda. PHOTON-Beetle. Technical report, Na-
+tional Institute of Standards and Technology, 2021.
+//csrc.nist.gov/projects/lightweight-cryptography/finalists
+[BCDM20] Tim Beyne, Yu Long Chen, Christoph Dobraunig, and Bart Mennink. Dumbo,
+Jumbo, and Delirium: Parallel authenticated encryption for the lightweight
+circus. IACR Trans. Symm. Cryptol.
+[BCDM21] Tim Beyne, Yu Long Chen,
+nink. Elephant. Technical
+and Technology, 2021. Available at
+lightweight-cryptography/finalists
++
+[BCI 21] Subhadeep Banik, Avik Chakraborti, Tetsu Iwata, Kazuhiko Minematsu,
+Mridul Nandi, Thomas Peyrin, Yu Sasaki, Siang Meng Sim, and Yosuke
+Todo. GIFT-COFB. Technical report, National Institute of Standards
+and Technology, 2021. Available at
+lightweight-cryptography/finalists
++
+[BDP 16] Guido Bertoni, Joan Daemen, Michaël Peeters, Gilles Van Assche, and Ronny
+Van Keer. Keyak v2. Technical report, Submission to the CAESAR Com-
+petition, 2016. Available at https://keccak.team/files/Keyakv2-doc2.2.
+pdf.
+[BDPV08] Guido Bertoni, Joan Daemen, Michaël Peeters, and Gilles Van Assche. On the
+indifferentiability of the sponge construction. In Nigel P. Smart, editor,
+ROCRYPT 2008, volume 4965 of
+April 2008.
+[BDPVA07] Guido Bertoni, Joan Daemen, Michaël Peeters, and Gilles Van Assche. Sponge
+functions. In ECRYPT Hash Workshop
+[Ber14] Daniel J. Bernstein. CAESAR: Competition for authenticated encryption:
+Security, applicability, and robustness.
+caesar.html, 2014.
+[BH22] Mihir Bellare and Viet Tung Hoang. Efficient schemes for committing au-
+thenticated encryption. In Orr Dunkelman and Stefan Dziembowski, editors,
+EUROCRYPT 2022, Part II, volume 13276 of
+Heidelberg, May / June 2022.
++
+[BJK 16] Christof Beierle, Jérémy Jean, Stefan Kölbl, Gregor Leander, Amir Moradi,
+Thomas Peyrin, Yu Sasaki, Pascal Sasdrich, and Siang Meng Sim.
+SKINNY family of block ciphers and its low-latency variant MANTIS. In
+Matthew Robshaw and Jonathan Katz, editors,
+volume 9815 of LNCS, pages 123–153. Springer, Heidelberg, August 2016.
+Vesselin Velichkov, and Qingju Wang.
+IACR
+Schwaemm and Esch. Technical report,
+https:
+.
+Available at https:
+.
+, 2020(S1):5–30, 2020.
+Christoph Dobraunig, and Bart Men-
+report, National Institute of Standards
+https://csrc.nist.gov/projects/
+.
+https://csrc.nist.gov/projects/
+.
+EU-
+LNCS, pages 181–197. Springer, Heidelberg,
+, 2007.
+https://competitions.cr.yp.to/
+LNCS, pages 845–875. Springer,
+The
+CRYPTO 2016, Part II,
+26
+[page 26]
+[BN00] Mihir Bellare and Chanathip Namprempre. Authenticated encryption: Rela-
+tions among notions and analysis of the generic composition paradigm. In
+Tatsuaki Okamoto, editor, ASIACRYPT 2000
+531–545. Springer, Heidelberg, December 2000.
++
+[BPP 17] Subhadeep Banik, Sumit Kumar
+Siang Meng Sim, and Yosuke Todo. GIFT: A small present - towards reach-
+ing the limit of lightweight encryption.
+Homma, editors, CHES 2017, volume 10529 of
+Heidelberg, September 2017.
+[BS23] Dan Boneh and Victor Shoup.
+2023. Draft 0.6, http://toc.cryptobook.us/
+[CDNY18] Avik Chakraborti, Nilanjan Datta, Mridul Nandi, and Kan Yasuda. Beetle
+family of lightweight and secure authenticated encryption ciphers.
+TCHES, 2018(2):218–241, 2018.
+TCHES/article/view/881.
+[CIMN17] Avik Chakraborti, Tetsu Iwata, Kazuhiko Minematsu, and Mridul Nandi.
+Blockcipher-based authenticated encryption:
+Wieland Fischer and Naofumi Homma, editors,
+LNCS, pages 277–298. Springer, Heidelberg, September 2017.
+[CR22] John Chan and Phillip Rogaway. On committing authenticated-encryption.
+In Vijayalakshmi Atluri, Roberto Di Pietro, Christian Damsgaard Jensen,
+and Weizhi Meng, editors, ESORICS 2022, Part II
+pages 275–294. Springer, Heidelberg, September 2022.
++
+[DEM 17] Christoph Dobraunig, Maria Eichlseder, Stefan Mangard, Florian Mendel, and
+Thomas Unterluggauer. ISAP – towards side-channel secure authenticated
+encryption. IACR Trans. Symm. Cryptol.
++
+[DEM 20] Christoph Dobraunig, Maria Eichlseder, Stefan Mangard, Florian Mendel,
+Bart Mennink, Robert Primas, and Thomas Unterluggauer. ISAP v2.0.
+Trans. Symm. Cryptol., 2020(S1):390–416, 2020.
++
+[DEM 21] Christoph Dobraunig, Maria Eichlseder, Stefan Mangard, Florian Mendel,
+Bart Mennink, Robert Primas, and Thomas Unterluggauer. ISAP. Techni-
+cal report, National Institute of Standards and Technology, 2021.
+able at https://csrc.nist.gov/projects/lightweight-cryptography/
+finalists.
+[DEMS21] Christoph Dobraunig, Maria
+Schläffer. Ascon. Technical
+and Technology, 2021. Available at
+lightweight-cryptography/finalists
+[DGL23] Orr Dunkelmann, Shibam Ghosh, and Eran Lambooij. Practical related-key
+forgery attacks on full-round TinyJAMBU-192/256. In
+[DGRW18] Yevgeniy Dodis, Paul Grubbs, Thomas Ristenpart, and Joanne Woodage.
+Fast message franking: From invisible salamanders to encryptment. In Hovav
+Shacham and Alexandra Boldyreva, editors,
+10991 of LNCS, pages 155–186. Springer, Heidelberg, August 2018.
+, volume 1976 of LNCS, pages
+Pandey, Thomas Peyrin, Yu Sasaki,
+In Wieland Fischer and Naofumi
+LNCS, pages 321–345. Springer,
+A Graduate Course in Applied Cryptography.
+.
+IACR
+https://tches.iacr.org/index.php/
+How small can we go? In
+CHES 2017, volume 10529 of
+, volume 13555 of LNCS,
+, 2017(1):80–105, 2017.
+IACR
+Avail-
+Eichlseder, Florian Mendel, and Martin
+report, National Institute of Standards
+https://csrc.nist.gov/projects/
+.
+ToSC 2023 (2), 2023.
+CRYPTO 2018, Part I, volume
+27
+[page 27]
+[DHAK18] Joan Daemen, Seth Hoffert, Gilles Van Assche, and Ronny Van Keer. The
+design of Xoodoo and Xoofff. IACR Trans. Symm. Cryptol., 2018(4):1–38,
+2018.
++
+[DHP 21] Joan Daemen, Seth Hoffert, Michaël Peeters, Gilles Van Assche, Ronny
+Van Keer, and Silvia Mella. Xoodyak. Technical report, National Institute
+of Standards and Technology, 2021. Available at https://csrc.nist.gov/
+projects/lightweight-cryptography/finalists.
+[DJS19] Jean Paul Degabriele, Christian Janson, and Patrick Struck. Sponges resist
+leakage: The case of authenticated encryption. In Steven D. Galbraith and
+Shiho Moriai, editors, ASIACRYPT 2019, Part II, volume 11922 of LNCS,
+pages 209–240. Springer, Heidelberg, December 2019.
+[DM19] Christoph Dobraunig and Bart Mennink. Leakage resilience of the du-
+plex construction. In Steven D. Galbraith and Shiho Moriai, editors, ASI-
+ACRYPT 2019, Part III, volume 11923 of LNCS, pages 225–255. Springer,
+Heidelberg, December 2019.
++
+[DPU 16] Daniel Dinu, Léo Perrin, Aleksei Udovenko, Vesselin Velichkov, Johann
+Großschädl, and Alex Biryukov. Design strategies for ARX with provable
+bounds: Sparx and LAX. In Jung Hee Cheon and Tsuyoshi Takagi, editors,
+ASIACRYPT 2016, Part I, volume 10031 of LNCS, pages 484–513. Springer,
+Heidelberg, December 2016.
+[FLPQ13] Pooya Farshim, Benoît Libert, Kenneth G. Paterson, and Elizabeth A. Quaglia.
+Robust encryption, revisited. In Kaoru Kurosawa and Goichiro Hanaoka,
+editors, PKC 2013, volume 7778 of LNCS, pages 352–368. Springer, Heidelberg,
+February / March 2013.
+[FOR17] Pooya Farshim, Claudio Orlandi, and Răzvan Roşie. Security of symmetric
+primitives under incorrect usage of keys. IACR Trans. Symm. Cryptol.,
+2017(1):449–473, 2017.
+[GJMN16] Robert Granger, Philipp Jovanovic, Bart Mennink, and Samuel Neves. Im-
+proved masking for tweakable blockciphers with applications to authenticated
+encryption. In Marc Fischlin and Jean-Sébastien Coron, editors, EURO-
+CRYPT 2016, Part I, volume 9665 of LNCS, pages 263–293. Springer, Heidel-
+berg, May 2016.
+[GPP11] Jian Guo, Thomas Peyrin, and Axel Poschmann. The PHOTON family
+of lightweight hash functions. In Phillip Rogaway, editor, CRYPTO 2011,
+volume 6841 of LNCS, pages 222–239. Springer, Heidelberg, August 2011.
++
+[HJM 21] Martin Hell, Thomas Johansson, Willi Meier, Jonathan Sönnerup, Hirotaka
+Yoshida, and Alexander Maximov. Grain-128AEAD. Technical report, Na-
+tional Institute of Standards and Technology, 2021. Available at https:
+//csrc.nist.gov/projects/lightweight-cryptography/finalists.
++
+[IKM 21] Tetsu Iwata, Mustafa Khairallah, Kazuhiko Minematsu, Thomas Peyrin, and
+Chun Guo. Romulus. Technical report, National Institute of Standards
+and Technology, 2021. Available at https://csrc.nist.gov/projects/
+lightweight-cryptography/finalists.
+[IKMP20] Tetsu Iwata, Mustafa Khairallah, Kazuhiko Minematsu, and Thomas Peyrin.
+Duel of the titans: The Romulus and Remus families of lightweight AEAD
+algorithms. IACR Trans. Symm. Cryptol., 2020(1):43–120, 2020.
+28
+[page 28]
+[JLM14] Philipp Jovanovic, Atul Luykx, and Bart Mennink. Beyond
+sponge-based authenticated encryption modes. In Palash Sarkar and Tetsu
+Iwata, editors, ASIACRYPT 2014, Part I
+85–104. Springer, Heidelberg, December 2014.
+[LGR21] Julia Len, Paul Grubbs, and Thomas Ristenpart. Partitioning oracle attacks.
+In Michael Bailey and Rachel Greenstadt, editors,
+pages 195–212. USENIX Association, August 2021.
+[LM24] Charlotte Lefevre and Bart Mennink. Generic security of the Ascon mode:
+On the power of key blinding. In
+[LRW02] Moses Liskov, Ronald L. Rivest, and David Wagner. Tweakable block ciphers.
+In Moti Yung, editor, CRYPTO 2002
+Springer, Heidelberg, August 2002.
+[MLGR23] Sanketh Menda, Julia Len, Paul Grubbs, and Thomas Ristenpart. Context
+discovery and commitment attacks - how to break CCM, EAX, SIV, and more.
+In Carmit Hazay and Martijn Stam, editors,
+volume 14007 of LNCS, pages 379–407. Springer, Heidelberg, April 2023.
+[NIST15] National Institute of Standards
+tography standardization process.
+lightweight-cryptography, 2015.
+[NIST23] National Institute of Standards and Technology. The third NIST workshop on
+block cipher modes of operation 2023.
+lightweight-cryptography, 2023. Accessed: 2024-02-23.
+[NIST24] National Institute of Standards and Technology. NIST workshop on the require-
+ments for an accordion cipher mode 2024.
+2024/accordion-cipher-mode-workshop-2024
+04.
+[NO14] Yusuke Naito and Kazuo Ohta. Improved indifferentiable security analysis
+of PHOTON. In Michel Abdalla and Roberto De Prisco, editors,
+volume 8642 of LNCS, pages 340–357. Springer, Heidelberg, September 2014.
+[NRS14] Chanathip Namprempre, Phillip Rogaway, and Thomas Shrimpton. Recon-
+sidering generic composition. In Phong Q. Nguyen and Elisabeth Oswald,
+editors, EUROCRYPT 2014, volume 8441 of
+Heidelberg, May 2014.
+[NSS23] Yusuke Naito, Yu Sasaki, and Takeshi Sugawara.
+Ascon: Cryptanalysis on primitive and proof on mode. In
+2023.
+[Res18] Eric Rescorla. The Transport Layer Security (TLS) Protocol Version 1.3.
+RFC 8446, August 2018.
+[SW24] Patrick Struck and Maximiliane Weishäupl. Constructing committing and
+leakage-resilient authenticated encryption. In
++
+[TMC 23] Meltem Sönmez Turan, Kerry McKay,
+Bassham, Jinkeon Kang, Noah D. Waller, John M. Kelsey, and Deukjo
+Hong. Status report on the final round of the NIST lightweight cryptography
+standardization process. https://nvlpubs.nist.gov/nistpubs/ir/2023/
+NIST.IR.8454.pdf, 2023.
+c/2
+2 security in
+, volume 8873 of LNCS, pages
+USENIX Security 2021,
+SAC 2024, 2024.
+, volume 2442 of LNCS, pages 31–46.
+EUROCRYPT 2023, Part IV,
+and Technology. Lightweight cryp-
+https://csrc.nist.gov/projects/
+https://csrc.nist.gov/projects/
+https://csrc.nist.gov/Events/
+, 2024. Accessed: 2024-04-
+SCN 14,
+LNCS, pages 257–274. Springer,
+Commiting security of
+ToSC 2023 (4),
+ToSC 2024 (1), 2024.
+Donghoon Chang, Lawrence E.
+29
+[page 29]
+[Vau02] Serge Vaudenay. Security flaws induced by CBC padding - applications to
+SSL, IPSEC, WTLS... In Lars R. Knudsen, editor,
+volume 2332 of LNCS, pages 534–546. Springer, Heidelberg, April / May
+2002.
+[Wag02] David Wagner. A generalized birthday problem.
+CRYPTO 2002, volume 2442 of
+August 2002.
+[WH16] Hongjun Wu and Tao Huang.
+encryption mode (v2.1). Technical report, Submission to the CAESAR
+Competition, 2016. Available at
+jambuv21.pdf.
+[WH21] Hongjun Wu and Tao Huang. TinyJambu. Technical report, National Institute
+of Standards and Technology, 2021. Available at
+projects/lightweight-cryptography/finalists
+A Additional Preliminaries
+In Appendix A.1, we give additional details about the NIST LWC finalists and in Ap-
+pendix A.2 we describe the used paddings and define more security notions. We give some
+background on (tweakable) block-ciphers and sponges in Appendix A.3 and Appendix A.4,
+respectively. Finally, in Appendix A.5, we provide some results that are relevant for our
+attacks and proofs.
+A.1 The NIST LWC Finalists
+We provide two tables and a figure with additional information about the NIST LWC
+finalists regarding their similarities and differences. Table 2 gives an overview and Table 3
+describes the parameter sets. Fig. 12 shows the state-update-function for the different
+schemes.
+Table 2: Overview of the NIST LWC finalists regarding similarities and differences in their
+design. Here, CpP stands for Context-pre-Processing and EtM for Encrypt-then-MAC.
+Class of
+Scheme
+scheme
+Romulus CpP Block-cipher
+Elephant EtM Permutation
+Gift-Cofb CpP Block-cipher
+Photon-Beetle CpP Permutation
+TinyJambu CpP Block-cipher
+Xoodyak CpP Permutation
+Ascon CpP Permutation
+Isap EtM Permutation
+Schwaemm CpP Permutation
+a
+Note that Romulus actually uses a tweakable block-cipher for its underlying primitive.
+EUROCRYPT 2002,
+In Moti Yung, editor,
+LNCS, pages 288–303. Springer, Heidelberg,
+The JAMBU lightweight authentication
+https://competitions.cr.yp.to/round3/
+https://csrc.nist.gov/
+.
+State-
+Underlying
+Sponge update-
+Primitive
+function
+a
+No Yes
+No No
+No Yes
+Yes Yes
+Yes No
+Yes No
+Yes No
+Yes No
+Yes Yes
+30
+[page 30]
+Table 3: Parameters of the NIST LWC finalists. Values for rate and capacity are only
+given for the sponge-based schemes. For Isap
+Keccak-P, the version using Ascon-P has
+and Isap, components of the schemes use rates deviating from the ones given above: The
+Enc component in Xoodyak is a full-state sponge and in
+C
+minimal rate of 1 is used.
+Scheme Key κ Nonce ν
+Romulus 128 128
+Elephant 128 96
+Gift-Cofb 128 128
+Photon-Beetle 128 128
+TinyJambu 128 96
+Xoodyak 128 128
+Ascon 128 128
+Isap 128 128
+Schwaemm 128 256
+
+S ⊕
+
+
+
+
+
+˜
+G(S
+Y =
+S
+
+S ⊕
+
+
+
+FeistelSwap
+ξ
+
+G(S
+
+
+
+
+S ⊕
+O =
+I
+
+Shuffle
+
+
+S ⊕
+Figure 12: Illustration of the state-update-function
+˜
+components G, G, Shuffle, and FeistelSwap—if relevant for our results—are described along
+with the schemes in the respective sections.
+A.2 Paddings and Security Notions
+The authenticated encryption schemes considered in this work, use common paddings
+which we recall below. The one-zero padding
+until the length is a multiple of r. Simply padding with
+denoted by pad ∗ (·, r). By pad (·, r), we denote the padding which appends
+0 L
+appending the length of the input such that the overall length is a multiple of
+Below we define collision resistance of a hash function.
+∗ w
+Definition 4. Let H : {0, 1} → {0, 1} be a hash function outputting bit strings of
+length w. For any adversary A, its CR advantage is defined as
+CR
+Adv (A) := Pr[H(X1) = H(X
+H
+Menda et al. [MLGR23] defined several variants of committing security. These variants
+require different parts of the contexts to disagree (and sometimes also others to agree).
+21
+Below we recall their security notions.
+Definition 5. Let Ae = (Enc, Dec) be an authenticated encryption scheme and the
+⋆
+games CMT and CMT for X ∈ {K, N, A}
+X
+X
+21
+Note that CMT originates from [BH22].
+K
+, the parameters are for the version using
+n = 320 and r = 64. Note that for Xoodyak
+Isap’s re-keying mechanism a
+Tag τ State n Rate r Capacity c
+128 128 - -
+64 160 - -
+128 128 - -
+128 256 128 128
+64 128 32 96
+128 384 192 192
+128 320 64 256
+128 400 144 256
+128 384 256 128
+I
+(Romulus)
+) ⊕ I (Gift-Cofb)
+(Photon-Beetle)
+I
+(Schwaemm)
+(S) ⊕ I
+) ⊕ I (Romulus)
+I (Gift-Cofb)
+(S) ⊕ I (Photon-Beetle)
+I (Schwaemm)
+ξ for the different schemes. The
+pad ∗ (·, r), appends a 1, followed by 0s
+10
+0s to a length of a multiple of r is
+0, followed by
+r.
+2) ∧ X1 ̸= X2 | (X1, X2) ← A()] .
+be defined as in Fig. 1. For any adversary A,
+31
+[page 31]
+Game CMT
+K
+1 : (K, N, A, M ), (K, N, A, M ) ← A()
+2 : if K = K
+3 : return 0
+4 : (C, T ) ← Enc(K, N, A, M )
+5 : (C, T ) ← Enc(K, N, A, M )
+6 : return ((C, T ) = (C, T ))
+Game CMT
+N
+1 : (K, N, A, M ), (K, N, A, M ) ← A()
+2 : if N = N
+3 : return 0
+4 : (C, T ) ← Enc(K, N, A, M )
+5 : (C, T ) ← Enc(K, N, A, M )
+6 : return ((C, T ) = (C, T ))
+Game CMTA
+1 : (K, N, A, M ), (K, N, A, M ) ← A()
+2 : if A = A
+3 : return 0
+4 : (C, T ) ← Enc(K, N, A, M )
+5 : (C, T ) ← Enc(K, N, A, M )
+6 : return ((C, T ) = (C, T ))
+Figure 13: Security games CMT , CMT
+K N
+thenticated encryption schemes. Here, ((
+(K, N, A, M ), (K, N, A, M ), likewise used for the other context components.
+⋆
+its CMTX and CMT advantages are defined as
+X
+CMTX
+Adv (A) := Pr[CMT (A) → 1] and
+Ae X
+respectively.
+Furthermore, Menda et al. [MLGR23] introduce so-called
+In this work, we are only interested in the notion
+provides an adversary with a ciphertext C
+and nonce N used to generate the ciphertext), and the adversary is challenged to find
+associated data A which validly decrypts the ciphertext. Below we recall this security
+notion.
+Definition 6. Let Ae = (Enc, Dec) be an authenticated encryption scheme and the
+⋆
+game CDY be defined as in Fig. 14. For any adversary
+A
+as
+⋆
+CDY
+A
+Adv (A) := Pr[
+Ae
+Next, we define the advantage of finding colliding tags. At its core, this is a weakened
+version of committing security as the ciphertexts are not required to agree. We use this to
+bound the committing security of Ascon and
+⋆
+Game CMT
+K
+1 : ((K, K), N, A, (M, M )) ← A()
+2 : if K = K
+3 : return 0
+4 : (C, T ) ← Enc(K, N, A, M )
+5 : (C, T ) ← Enc(K, N, A, M )
+6 : return ((C, T ) = (C, T ))
+⋆
+Game CMT
+N
+1 : (K, (N, N ), A, (M, M )) ← A()
+2 : if N = N
+3 : return 0
+4 : (C, T ) ← Enc(K, N, A, M )
+5 : (C, T ) ← Enc(K, N, A, M )
+6 : return ((C, T ) = (C, T ))
+⋆
+Game CMT
+A
+1 : (K, N, (A, A), (M, M )) ← A()
+2 : if A = A
+3 : return 0
+4 : (C, T ) ← Enc(K, N, A, M )
+5 : (C, T ) ← Enc(K, N, A, M )
+6 : return ((C, T ) = (C, T ))
+⋆ ⋆ ⋆
+, CMT , CMT , CMT , and CMT for au-
+A K N A
+K, K), N, A, (M, M )) is an abbreviation for
+⋆
+CMT
+X ⋆
+Adv (A) := Pr[CMT (A) → 1] ,
+Ae X
+context-discovery notions.
+⋆
+CDY . Roughly speaking, this notion
+A
+and partial context (consisting of the key K
+⋆
+A, its CDY advantage is defined
+A
+⋆
+CDY (A) → 1] .
+A
+Schwaemm.
+32
+[page 32]
+⋆
+Game CDY
+A
+1 : (K, N, (C, T
+2 : A ← A(K, N,
+3 : M ← Dec(
+4 : if M = ⊥
+5 : return
+6 : return 1
+⋆
+Figure 14: Security game CDY for authenticated encryption schemes.
+A
+Game TagColl
+1 : (K, N, A, M ),
+2 : if (K, N, A) = (
+3 : return 0
+4 : (C, T ) ← Enc
+5 : (C, T ) ← Enc
+6 : return (T =
+Figure 15: Security game TagColl for authenticated encryption schemes used in the proof
+of Theorem 4.
+Definition 7. Let Ae = (Enc, Dec) be an authenticated encryption scheme and the
+game TagColl be defined as in Fig. 15. For any adversary
+defined as
+TagColl
+Adv (A) := Pr[
+Ae
+A.3 (Tweakable) Block-Ciphers
+κ n
+A block-cipher BC : {0, 1} × {0, 1} → {0,
+message M of length n, and outputs a ciphertext
+κ
+For every K ∈ {0, 1} , BC(K, ·) is a permutation over
+κ
+cipher [LRW02] TBC : {0, 1} × T × {0, 1}
+κ, a tweak W (from some set of tweaks T ), and a message
+a ciphertext C of the same length as the message. For every pair
+TBC(K, W, ·) is a permutation over {0, 1}
+notation for TBC(K, W, ·).
+For our results, we model the block-ciphers
+an ideal cipher E and ideal tweakable cipher
+A.4 Sponges
+Sponges [BDPVA07] are a versatile tool for cryptographic primitives. Rather than just
+being relevant for cryptographic hash functions—as was their initial design goal—they
+turned out to be more powerful as one can construct numerous cryptographic primitives
+from sponges.
+The underlying component of a sponge is a permutation
+is the size of the sponge state. The sponge operates in a round-wise fashion, where each
+round it absorbs a part of the input and applies
+the input can be absorbed in each round by XORing them to the first
+)) ←$ K × N × C
+(C, T ))
+K, N, A, (C, T ))
+0
+(K, N, A, M ) ← A()
+K, N, A)
+(K, N, A, M )
+(K, N, A, M )
+T )
+A, its TagColl advantage is
+TagColl(A) → 1] .
+n
+1} takes as input a key K of length κ and a
+C of the same length as the message.
+n
+{0, 1} . A tweakable block-
+n n
+→ {0, 1} takes as input a key K of length
+M of length n, and outputs
+κ
+(K, W ) ∈ {0, 1} × T ,
+W
+n
+. We also use TBC (·) as an alternative
+K
+BC and tweakable block-ciphers TBC by
+˜
+E, respectively.
+n n
+ρ : {0, 1} → {0, 1} . Here, n
+ρ. The rate r describes how many bits of
+r bits of the sponge
+33
+[page 33]
+M BCK C
+Figure 16: Block-cipher (left) and tweakable block-cipher (right). For tweakable block-
+ciphers, the black bar indicates that the incoming arrow (
+state. The higher the rate the faster the sponge as fewer rounds, hence fewer invocations
+of ρ, are required to absorb the input. The part of the sponge state that is not affected
+by the input absorption is called the inner state and its size is denoted by the capacity
+thus we have r + c = n. The capacity is related to the security of the sponge, the higher
+the capacity the better the security of the sponge. For several of the NIST LWC finalists,
+the capacity of the initial state differs from the one in the rest of the sponge, which is why
+⋆
+we introduce c as a notation for this initial capacity.
+We refer to sponges of the form described above by
+illustration in Fig. 17. It was shown that—especially in the context of AE schemes—one
+can also deploy full-state sponges and duplex sponges
+the entire state, i.e., r = n and c = 0. The latter absorbs and squeezes in each round, in
+contrast to the plain sponge which squeezes only after the absorption is finished.
+uses a full-state sponge, while a duplex sponge is used, for instance, by
+Below we recall two results for the plain sponge construction that we will use later:
+First, a bound on the collision resistance of a simple sponge-based hash function and,
+second, the indifferentiability of sponges from a random function.
+Theorem 9 ([BS23, Theorem 8.6]). Let H be a hash function obtained from a permutation
+n n
+ρ : {0, 1} → {0, 1} , with capacity c, rate r
+every adversary A, if the number of ideal permutation queries plus the number of
+blocks in the output of A is bounded by q, it holds that
+q(q
+CR
+Adv (A) ≤
+H
+Theorem 10 ([BDPV08, Theorem 2]). Let
+n n
+from a permutation ρ : {0, 1} → {0, 1} , with capacity
+for any adversary A, making significantly less than
+from a random oracle F, except with probability at most
+An improved indifferentiability bound is given by Naito et al. [NO14]. This results
+allow for a smaller capacity in both the initial state of the sponge (
+⋆ c
+and the squeezing phase (c = + log c instead of
+2
+2
+bound. Using this improved indifferentiability one can also obtain committing security
+of Ascon (in contrast to our analysis which uses collision resistance of plain sponges).
+For Isap and (our modified version of) Schwaemm
+sufficient as they both feature a larger IV.
+A.5 Existing Results
+The theorem below gives both upper and lower bounds on finding collisions for independent
+random variables.
+Theorem 11 ([BS23, Theorem B.1]). Let
+independent random variables uniform in M
+W
+(·)
+M TBC C
+K
+W ) is the tweak.
+c,
+plain sponges and provide an
+. The former XORs the input to
+Xoodyak
+Ascon.
+(so n = r + c), and output length w ≤ r. For
+r-bit
+− 1) q(q + 1)
++ .
+w c
+2 2
+H be a (padded) sponge construction obtained
+c and rate r (so n = r + c). Then,
+c
+2 queries to ρ, H is indistinguishable
+−256 2 −256
+(1−2 )q +(1+2 )q
+.
+129
+2
+⋆ c ⋆
+c = instead of c = c)
+2
+⋆
+c = c) while maintaining the security
+, the older indifferentiability bound is
+M be a set of size n and X , . . . , X be k
+1 k
+. Let C be the event that for some distinct
+34
+[page 34]
+X X X
+1 2 3
+/ / /
+r r r
+n
+ρ ρ
+0
+/ / /
+c c c
+absorb
+Figure 17: Illustration of a plain sponge construction with four rounds of absorbing and
+two rounds of squeezing.
+i, j ∈ {1, . . . , k} we have that X = X . Then
+i j
+( )
+−k(k − 1)
+Pr[C] ≥ 1 − exp
+2n
+( )
+−k(k − 1)
+Pr[C] ≤ 1 − exp
+n
+We use the formulation of the birthday problem presented in [Wag02], but provide a
+more formal description using Theorem 11.
+Lemma 5. Consider two lists L , L of elements drawn uniformly and independently at
+1 2
+τ
+random from {0, 1} . We denote the size of L
+l = l + l . Then one finds x ∈ L and x
+1 2 k 1 j
+of at least
+( (
+−l(l
+1 − exp
+τ
+2
+Proof. Consider the concatenation of the two lists
+elements. Denote by C the event that xk = x
+uniformly and independently, Theorem 11 yields the bound
+However, this probability also counts internal collisions of
+elements of L, the probability that they are not both from either
+2 l l
+1 2
+. Taking this into account, the probability that
+2
+l −l
+(
+x ∈ L is thus bounded above by 1 − exp
+j 2
+The following lemma contains two technical results needed for the committing security
+proof of Ascon (Theorem 4). While the computations are not hard, we give them here to
+provide a complete presentation.
+Lemma 6. Let n, c, l ∈ N such that c, l ≤ n
+n
+permutation over {0, 1} and A be an adversary making queries to
+following events:
+1. Event Et (target hitting query):
+A makes a query Y to ρ such that ⌊ρ(
+⌊ ⌋
+−1
+that ρ (S) = IV.
+l
+2. Event Ec (colliding queries):
+A makes queries Y ̸= Y to ρ such that
+⌊
+−1
+ρ and S to ρ such that ⌊ρ(Y )⌋ =
+c
+X Y Y
+4 1 2
+/ / /
+r r
+≤ r
+ρ ρ ρ
+/ /
+c c
+squeeze
+{ }
+−k(k − 1)
+≥ min , 0.63 and
+4n
+n
+when k < .
+2
+and L by l and l , respectively, and define
+1 2 1 2
+∈ L such that x ⊕ x = 0 with a probability
+2 k j
+))
+− 1) 2 l l
+1 2
+· .
++1 2
+l − l
+L = L1 ∥ L2 and write x1, . . . , xl for its
+j holds for some k ̸= j. Since the xi are drawn
+( )
+−l(l−1)
+Pr [C] ≥ 1 − exp .
+2τ +1
+L and L , respectively. For two
+1 2
+l l l l
+1 2 2 1
+L or L is + =
+1 2
+l l−1 l l−1
+x = x holds for some x ∈ L and
+k j k 1
+( ))
+−l(l−1)
+2 l1l2
+· .
+2
+2τ +1 l −l
+l
+and IV ∈ {0, 1} . Let further ρ be a random
+ρ. Consider the
+−1
+Y )⌋ = IV or A makes a query S to ρ such
+l
+⌊ ⌋
+⌊ρ(Y )⌋ = ρ(Y ) or A makes queries Y to
+c c
+⌋
+−1
+ρ (S) .
+c
+35
+[page 35]
+n−1
+If A makes q ≤ 2 queries, then
+q
+Pr[E ] ≤ and
+t
+l−1
+2
+Proof. We start with the bound for E . Let
+t
+its i-t query. It holds that
+q q
+∑ ∑ n−
+2
+Pr[E ] ≤ Pr[X ] =
+t i
+n
+2 −
+i=1 i=1
+n−1
+where q ≤ 2 is used for the last inequality. Next, we bound event
+event that the j-th query by A forms a collision with the
+q j−1 q
+∑ ∑ ∑
+(j
+Pr[E ] ≤ Pr[X ] ≤
+c ij
+2
+j=i i=1 j=1
+n−1
+and using q ≤ 2 again, we obtain
+(
+q(q
+n−c
+Pr[E ] ≤ 2
+c
+which finishes the proof.
+B Additional Committing Security Analysis
+Here, we analyze the CMT security of the six remaining NIST LWC finalists.
+Elephant (cf. Appendix B.1), Gift-Cofb
+(cf. Appendix B.3), we give—similar to Romulus
+committing security with essentially no cost. For
+17
+a committing attack requiring about 2
+TinyJambu (cf. Section 3.2). For Isap (cf. Appendix B.5) and
+pendix B.6), we give formal proofs showing that the schemes achieve committing security
+of about 64-bit, similar to Ascon (cf. Section 3.3).
+B.1 Elephant
+The AE scheme Elephant [BCDM21, BCDM20] relies on a cryptographic permutation
+which gets masked using linear feedback shift registers similar to the masked Even-Mansour
+construction [GJMN16]. The security of the
+the masked Even-Mansour construction, which is shown to be indistinguishable from an
+ideal tweakable block-cipher [BCDM21]. As our results rely on the mode, we choose to
+present the scheme in terms of such an tweakable block-cipher, which we denote by
+for tweakable Even-Mansour.
+B.1.1 Description of Elephant
+The pseudocode of Elephant is given in Fig. 19 and further illustration is provided in
+Fig. 18. Elephant follows the Encrypt-then-MAC paradigm, i.e., it first encrypts the
+message C ← Enc (K, N, M ) and afterwards computes the tag
+M
+Note that in Enc the nonce and associated data are padded together, i.e., the first
+T
+associated data block contains the nonce and the first bits of the associated data. This
+is in contrast to all other schemes, where the associated data blocks do not contain the
+nonce. Furthermore, note that the underlying encryption is an involution, i.e., to decrypt
+a ciphertext, we simply compute Enc (K, N, C
+M
+q(q − 1)
+Pr[E ] ≤ .
+c
+c
+2
+X be the event that A triggers event E with
+i t
+l n−l n−l
+2 q 2 q q
+≤ ≤ = ,
+n n−1 l−1
+i + 1 2 − q 2 2
+E . Let X be the
+c ij
+i-th query. Then it holds that
+( )
+n−c
+− 1)2 q(q − 1)
+n−c
+≤ 2 ,
+n n
+− j + 1 2 (2 − q)
+)
+− 1) q(q − 1)
+= ,
+n c
+2 2
+For
+(cf. Appendix B.2), and Photon-Beetle
+(cf. Section 3.1)—attacks that break
+Xoodyak (cf. Appendix B.4), we give
+queries using a birthday attack as done for
+Schwaemm (cf. Ap-
+Elephant-mode follows from the security of
+TEM
+T ← Enc (K, N, A, C).
+T
+).
+36
+[page 36]
+i, j
+X
+(·)
+TEM
+K
+i,j
+ρ
+mask
+K
+Y
+A A A
+1 2
+1, 0 α−1, 0
+(·)
+. . .
+TEM TEM
+K
+. . .
+Y
+S
+0, 0
+(·)
+TEM
+K
+T
+Figure 18: Illustration of Elephant in terms of
+states S and Y , marked in red, are used in our
+B.1.2 Committing Attack against Elephant
+Since Elephant follows the EtM-paradigm, we only need to focus on the underlying
+function Enc . If we can find two contexts that verify a ciphertext-tag pair, applying
+T
+Enc to the ciphertext and each context, gives back two valid messages. The following
+M
+attack, which is the simplest one in this work, shows that
+achieve committing security.
+Theorem 12. Consider Elephant which is illustrated and described in Fig. 18 and
+Fig. 19, respectively. Let TEM be modeled as an ideal tweakable cipher
+exists an adversary A, making q queries to
+CMT
+Adv
+Elephant
+where q = 2μ + 2γ + α + α. Here, μ is the number of message blocks while computing
+Enc and γ is the number of ciphertext blocks while computing
+M
+and α are the number of associated data blocks for the two tuples that
+Proof. We construct a CMT adversary A against
+first step it samples a key K, a nonce N , associated data
+from the respective sets. It computes the ciphertext
+T ← Enc (K, N, A, C). The ciphertext is parsed into blocks
+T
+Next, the adversary samples a second, different key
+n 23
+blocks A , . . . , A ←$ {0, 1} . The adversary then computes the state
+2 α
+α
+⊕
+˜
+S ← (E(K, (i − 1, 0), Ai
+i=2
+22
+Note that μ and γ might not be the same.
+23
+We assume that A chooses the last block to exhibit a valid padding.
+N N
+0, 1 μ−1, 1
+(·) (·)
+. . .
+TEM TEM
+K K
+M Mμ
+1
+C
+C1 μ
+C C
+α 1 γ
+0, 2 γ−1, 2
+(·) (·) (·)
+. . .
+TEM TEM
+K K K
+. . .
+EncM (top) and EncT (bottom). The
+CMT attack.
+Elephant [BCDM21] does not
+˜
+E. Then there
+˜
+E, such that
+(A) = 1 ,
+22
+Enc . Furthermore, α
+T
+A outputs.
+Elephant as shown in Fig. 20. As a
+A, and a message M at random
+C ← EncM(K, N, M ) and the tag
+n
+C , . . . , C ←− pad ∗ (C, n).
+1 γ 10
+K ←$ K\{K} and associated data
+γ
+⊕
+˜
+)) ⊕ (E(K, (i − 1, 2), Ci)) ,
+i=1
+37
+[page 37]
+Elephant.Enc(K, N, A, M )
+1 : C ← Enc (K, N, M )
+M
+2 : T ← Enc (K, N, A, C)
+T
+3 : return (C, T )
+Enc (K, N, M )
+M
+n
+4 : M , . . . , M ←− pad ∗ (M, n)
+1 μ 0
+5 : for i = 1, . . . , μ
+(i−1,1)
+6 : C ← M ⊕ TEM (K, N )
+i i
+7 : C ← ⌈C ∥ . . . ∥ C ⌉
+1 μ |M |
+8 : return C
+Figure 19: Pseudocode of Elephant [BCDM21] in terms of
+Elephant adversary A
+$
+1 : K, N, A, M ← K × N × A × M
+2 : C ← EncM(K, N, M )
+3 : T ← Enc (K, N, A, C)
+T
+n
+4 : C , . . . , C ←− pad ∗ (C, n)
+1 γ 10
+5 : K ←$ K \ {K}
+n
+6 : A , . . . , A ←$ {0, 1}
+2 α
+7 : S ← B(C1, . . . , Cγ , A2, . . . , A )
+α
+−1
+˜ ∗
+8 : Y ← E (K, (0, 0), pad0 (T, n))
+9 : A1 ← Y ⊕ S
+−1
+10 : (N, A) ← pad ∗ (A1, . . . , A )
+10 α
+11 : M ← EncM(K, N, C)
+12 : return (K, N, A, M ), (K, N, A, M )
+Figure 20: Elephant adversary
+shown in Fig. 18. The value Y is computed by querying
+with 0s to length n). Adversary A then computes
+the other associated data blocks, A computes
+the padding. It remains to compute the message
+under the context (K, N, A). This can easily be achieved by setting
+Finally, A outputs (K, N, A, M ), (K, N, A, M
+we have
+Elephant.Enc(K, N, A, M ) = (C, T
+˜
+As for the queries to E, A makes μ queries to compute
+Additionally, A makes μ queries to compute
+totalling up to q = 2μ + 2γ + α + α queries.
+The attack easily extends to CMT , CMT
+K
+follows the one given for Romulus. For a
+associated data block than the first as this one contains the nonce.
+Enc (K, N, A, C)
+T
+n
+9 : A , . . . , A ←− pad ∗ (N ∥ A, n)
+1 α 10
+n
+10 : C , . . . , C ←− pad ∗ (C, n)
+1 γ 10
+11 : T ← A
+1
+12 : for i = 2, . . . , α
+(i−1,0)
+13 : T ← T ⊕ TEM (K, A )
+i
+14 : for i = 1, . . . , γ
+(i−1,2)
+15 : T ← T ⊕ TEM (K, C )
+i
+(0,0)
+16 : T ← TEM (K, T )
+17 : return ⌈T ⌉
+τ
+Enc and Enc .
+M T
+B(C , . . . , C , A , . . . , A )
+1 γ 2 α
+n
+13 : S ← 0
+14 : for i = 1, . . . , γ
+−1
+15 : S ← S ⊕ ˜E (K, (i − 1, 2), C )
+i
+16 : for i = 2, . . . , α
+−1
+˜
+17 : S ← S ⊕ E (K, (i − 1, 0), A )
+i
+18 : return S
+A from Theorem 12.
+˜−1
+E on K, (0, 0), and T (padded
+A as the XOR of S and Y . Together with
+1
+−1
+(N, A) ← pad ∗ (A1 ∥ . . . ∥ A ), i.e., removes
+10 α
+M to which the ciphertext C decrypts
+M ← EncM(K, N, C).
+). Observe that A wins the game CMT, as
+) = Elephant.Enc(K, N, A, M ) .
+C and α + γ to compute T .
+M and α + γ queries to compute S and Y ,
+⋆
+, CMT , and CMT attacks. The reasoning
+N A
+A
+⋆
+CMT , the attack needs to target a different
+A
+38
+[page 38]
+∆
+N 1
+BC BC
+K K
+S Y
+∗ ∗
+A ξ A ξ
+1 2
+∆α+1
+S BCK
+M ξ M ξ
+1 2
+C1 C2
+Figure 21: Illustration of Gift-Cofb in terms of
+different indices for ∆ only indicate that the values are different—in the pseudocode the
+value ∆ is constantly updated. The states S
+attack.
+B.2 Gift-Cofb
+The AE scheme Gift-Cofb uses the Cofb
+and instantiates the block-cipher using Gift
+B.2.1 Description of Gift-Cofb
+The pseudocode of Gift-Cofb is given in Fig. 22 while Fig. 21 provides an illustration
+of it. Gift-Cofb follows the CpP-approach, i.e., it first computes
+followed by (C, T ) ← EncM(K, S, M ). The scheme features the state-update-function
+n n n
+ξ : {0, 1} × {0, 1} → {0, 1} × {
+that is invoked in an alternating manner with the block-cipher. This function makes use
+˜
+of the following matrix G, which gets a bit string of length
+additionally applies a bit rotation to the (new) second half:
+n/2 n/2 n/2
+˜
+G : {0, 1} × {0, 1} → {0, 1} × {
+In between the state-update-function and the block-cipher,
+masking by XORing some value ∆ to the state.
+B.2.2 Committing Attack Against Gift-
+The AE scheme Gift-Cofb does not achieve
+to Romulus which allows to apply the same attack strategy. However,
+a different state-update-function ξ. It turns out that we cannot always invert
+1
+only works with probability . This is the reason, why the advantage depends on the
+2
+number of ciphertext blocks.
+∆ ∆
+α−1 α
+BC BC
+K K
+A ξ
+α
+S
+∆α+μ−1 ∆α+μ
+BCK BCK
+Mμ ξ
+T
+C
+μ
+Enc (top) and Enc (bottom). The
+C M
+and Y , marked in red, are used in our CMT
+∗ ∗
+mode [CIMN17] for authenticated encryption
++
+[BPP 17].
+S ← EncC(K, N, A)
+n
+˜
+0, 1} , ξ(S, I) = (G (S) ⊕ I, S ⊕ I)
+n, swaps the two halves, and
+n/2
+0, 1} , (S , S ) 7→ (S , S ≪ 1) .
+1 2 2 1
+Gift-Cofb applies some
+Cofb
+CMT security. The scheme is very similar
+Gift-Cofb uses
+ξ—inversion
+39
+[page 39]
+Gift-Cofb.Enc(K, N, A, M )
+1 : (S, ∆) ← Enc (K, N, A)
+C
+2 : (C, T ) ← Enc (K, (S, ∆), M
+M
+3 : return (C, T )
+Enc (K, (S, ∆), M )
+M
+n
+4 : M , . . . , M ←− pad ∗ (M, n)
+1 μ 10
+5 : for i = 1, . . . , μ − 1
+6 : ∆ ← 2∆
+7 : (Y, C ) ← ξ(S, M )
+i i
+n/2
+8 : Y ← Y ⊕ (∆ ∥ 0 )
+9 : S ← BC(K, Y )
+10 : if |M | mod n = 0
+11 : ∆ ← 3∆
+12 : if |M | mod n ̸= 0
+2
+13 : ∆ ← 3 ∆
+14 : (Y, Cμ) ← ξ(S, Mμ)
+n/2
+15 : Y ← Y ⊕ (∆ ∥ 0 )
+16 : S ← BC(K, Y )
+17 : T ← ⌈S⌉
+τ
+18 : C ← ⌈C1 ∥ . . . ∥ Cμ⌉
+|M |
+19 : return (C, T )
+Figure 22: Pseudocode of Gift-Cofb
+Theorem 13. Consider Gift-Cofb which is illustrated and described in Fig. 21 and
+Fig. 22, respectively. Let BC be modeled as an ideal cipher
+adversary A, making q queries to E, such that
+CMT
+Adv
+Gift-Cofb
+where q = 2μ + α + α + 2. Here, μ is the number of message blocks,
+associated data blocks for the first tuple, and
+While the advantage depends on μ, we stress that this vlaue is controlled by
+particular, choosing a short ciphertext of only one block leads to an attack with success
+1
+probability of .
+2
+For the proof of Theorem 13 we drop the XOR of the masking values. This avoids
+some very cumbersome and tedious bookkeeping. Subsequent to the proof, we discuss why
+the result also holds if the masking values are used.
+Before giving the proof of Theorem 13, we give three lemmas that we will use to
+prove it. The first lemma, Lemma 7, shows that there is an algorithm that inverts the
+state-update-function of Gift-Cofb for random outputs with probability
+lemma, Lemma 8, shows that Enc can be inverted, i.e., given an arbitrary key
+C
+N , and an output state S, there is an algorithm that outputs associated data
+Enc (K, N, A)
+C
+20 : Y ← N
+) 21 : S ← BC(K, Y )
+22 : ∆ ← ⌈S⌉
+n/2
+n
+23 : A1, . . . , Aα ←− pad10∗ (A, n)
+24 : for i = 1, . . . , α − 1
+25 : ∆ ← 2∆
+26 : (Y, ·) ← ξ(S, A)
+n/2
+27 : Y ← Y ⊕ (∆ ∥ 0 )
+28 : S ← BC(K, Y )
+29 : if |A| mod n = 0
+30 : ∆ ← 3∆
+31 : j ← 1
+32 : if |A| mod n ̸= 0
+2
+33 : ∆ ← 3 ∆
+34 : j ← 2
+35 : (Y, ·) ← ξ(S, A )
+α
+n/2
+36 : Y ← Y ⊕ (∆ ∥ 0 )
+37 : S ← BC(K, Y )
+38 : return (S, ∆)
+ξ(S, I)
+˜
+39 : Y ← G(S) ⊕ I
+40 : O ← S ⊕ I
+41 : return (Y, O)
++
+[BCI 21] in term of Enc and Enc .
+C M
+E. Then there exists an
+1
+(A) = ,
+μ
+2
+α is the number of
+α for the second tuple that A outputs.
+A. In
+1
+. The second
+2
+K, a nonce
+A, such that
+40
+[page 40]
+EncC(K, N, A) = S. The third lemma, Lemma 9, shows that there is an algorithm that
+inverts EncM. The latter relies heavily on Lemma 7 which is why the success probability
+drops exponentially in the number of ciphertext blocks.
+Lemma 7. Let ξ be the state-update-function of
+algorithm displayed in Fig. 23. Let C be an arbitrary bit string of length
+n
+Y ←$ {0, 1} , it holds that
+Pr[ξ(A (Y, C)) = (
+ξ
+Proof. We start by describing the algorithm
+n
+C and Y in two -sized blocks, denoted by
+2
+denote the bits of C ⊕ Y ⊕ C ⊕ Y by z
+1 1 2 2 1
+n
+and set s ← s ⊕ z for all i = 2, . . . , . By
+i i−1 i−1
+2
+concatenating the s ’s. Next, we define S
+i 2
+be the first output of A . Further, we set M
+ξ
+concatenated bit string M ← M ∥ M is the second output of
+1 2
+Next, we check that ξ(A (Y, C)) = (Y, C
+ξ
+the state-update-function, the first component of
+˜
+G(S) ⊕ M = (S , S
+2
+= (S2 ⊕
+= (Y , Y
+1 2
+The second component of ξ(A (Y, C)) = ξ(S, M
+ξ
+M ⊕ S = (M ⊕ S , M
+1 1
+= (Y1 ⊕ S2 ⊕ S
+Note that this expression is equal to C if and only if
+which results from solving C = Y ⊕ S ⊕
+1 1 2
+Y ⊕ (S ≪ 1) ⊕ S . Breaking down this equation to the bit-level, yields
+2 1 2
+(s , s , . . . , s n ) ⊕ (s , s , . . . , s
+1 2 2 3
+2
+This gives the following equations
+s ⊕
+1
+s ⊕
+2
+n
+s −1 ⊕ s
+2
+n
+s ⊕
+2
+n
+of which the first − 1 equations hold by construction of the algorithm
+2
+need to determine in which cases the last equation holds.
+n n
+s ⊕ z which we get from the second to last equation. Then, in turn, we replace
+−1 −1
+2 2
+n n n
+s with s ⊕ z and continue this process until we get an equation depending only
+−1 −2 −2
+2 2 2
+on the zi’s and s1, namely
+n
+z −1 ⊕ . . . z2 ⊕ z
+2
+n n
+which is equivalent to z ⊕ z −1 ⊕ . . . z2 ⊕ z
+2 2
+n
+only if C1 ⊕ Y1 ⊕ C2 ⊕ Y2 = z1 ∥ . . . ∥ z contains an even number of 1s. Since
+2
+uniformly at random, this is the case with probability
+Gift-Cofb. Let further A be the
+ξ
+n. Then for
+1
+Y, C)] = .
+2
+A that is displayed in Fig. 23. We divide
+ξ
+C , C and Y , Y , respectively. Further, we
+1 2 1 2
+, . . . , z n . Then, we randomly sample a bit s
+1
+2
+S we denote the bit string resulting from
+1
+← C ⊕ Y ⊕ S and S ← S ∥ S , which will
+1 1 1 1 2
+← Y ⊕ S and M ← Y ⊕ (S ≪ 1). The
+1 1 2 2 2 1
+A , i.e., A (Y, C) = (S, M ).
+ξ ξ
+1
+) holds with probability . By definition of
+2
+ξ(A (Y, C)) = ξ(S, M ) is given by
+ξ
+≪ 1) ⊕ M
+1
+M1, (S1 ≪ 1) ⊕ M2)
+) = Y .
+) computes as
+⊕ S )
+2 2
+1, Y2 ⊕ (S1 ≪ 1) ⊕ S2) .
+S1 ⊕ (S1 ≪ 1) = C1 ⊕ Y1 ⊕ C2 ⊕ Y2,
+S for S and plugging the result into C =
+1 2 2
+n , s ) = (z , . . . , z n ) .
+1 1
+2 2
+s = z
+2 1
+s = z
+3 2
+.
+.
+.
+n n
+= z −1
+2 2
+n
+s = z
+1
+2
+A . Finally, we
+ξ
+n
+For this, we replace s by
+2
+n
+1 ⊕ s1 ⊕ s1 = z ,
+2
+1 = 0. Thus we get ξ(Aξ (Y, C)) = (·, C) if and
+Y is chosen
+1
+. This finishes the proof.
+2
+41
+[page 41]
+Lemma 8. Consider Gift-Cofb as described in Fig. 22. There exists an adversary
+making q queries to the ideal cipher E such that for any
+holds that
+Pr[EncC(K, N, A) = S
+The number of ideal cipher queries by AC is
+data blocks that AC outputs.
+Proof. We construct the following adversary
+Its input is (K, N, S). First, AC randomly picks associated data blocks
+24
+except the first one. Next, AC computes both
+AC computes S∗ ← E(K, N ) and for the latter,
+(starting from the input S) and the state-update-function
+˜
+data block and inverting G—note that we merely need to invert
+discarded). Finally, A computes A ← S
+C 1 ∗
+By construction, it holds that
+Enc (K, N, A
+C
+The number of ideal cipher queries by A is
+C
+Lemma 9. Consider Gift-Cofb described in Fig. 22. There exists an adversary
+making q queries to the ideal cipher E such that
+Pr[Enc (K, N, S, M ) = (C, T ) |
+M
+holds for any (K, N, (C, T )) ∈ K × N × C. The number of ideal cipher queries by
+q = μ for μ being the number of ciphertext blocks that
+Proof. We construct an adversary A against
+M
+(K, N, (C, T )) as input. For ease of exposition, we assume that the length of
+n
+of the block size n, hence C1, . . . , Cμ ←− C yields
+AM sets S ← T . Next, AM consecutively inverts the ideal cipher
+computes (S, Mi) ← Aξ (Y, Ci). Finally, it sets
+Provided that Aξ correctly inverts ξ, we obtain
+EncM(K, N, S, M
+By Lemma 7—using Y is uniformly random due to
+1
+of ξ succeeds with probability . Since Aξ is run
+2
+Pr[Enc (K, N, S, M ) = (C, T ) |
+M
+The number of queries to the ideal cipher E
+We are now ready to give the proof of Theorem 13.
+Proof (of Theorem 13). We construct A against
+starts by sampling a context (K, N, A) together with a message
+putes (C, T ) ← Gift-Cofb.Enc(K, N, A, M
+(K, N ), computes (S, M ) ← A (K, N, (C, T
+M
+(K, N, A, M ), (K, N, A, M ).
+24
+We assume that A picks the blocks such that they exhibit a valid padding according to
+C
+AC,
+n
+(K, N, S) ∈ K × N × {0, 1} , it
+| A ← AC(K, N, S)] = 1 .
+q = α + 1 for α being the number of associated
+AC against Gift-Cofb as shown in Fig. 23.
+A2, . . . , Aα, i.e., all
+S∗ and Y∗ (cf. Fig. 21): For the former,
+AC consecutively inverts the ideal cipher E
+ξ (by XORing an associated
+˜
+G as the output of ξ is
+−1
+⊕ Y and outputs A ← pad ∗ (A ∥ . . . ∥ A ).
+∗ 10 1 α
+) = S .
+α + 1.
+A ,
+M
+1
+(S, M ) ← A (K, N, (C, T ))] = ,
+M
+μ
+2
+A is
+M
+A receives as input.
+M
+Gift-Cofb as shown in Fig. 23. It gets
+C is a multiple
+μ full blocks of length n. First, Adversary
+−1
+Y ← E (K, S) and
+M ← M1 ∥ . . . ∥ Mμ and outputs (S, M ).
+) = (C, T ) .
+E being an ideal cipher—every inversion
+μ times by AM, we get
+1
+(S, M ) ← A (K, N, (C, T ))] = .
+M
+μ
+2
+by A is μ.
+M
+Gift-Cofb as displayed in Fig. 23. It
+M at random and com-
+). Next, it samples a fresh key-nonce pair
+)), and A ← A (K, N, S). Finally, A outputs
+C
+Gift-Cofb.
+42
+[page 42]
+By Lemma 8 and Lemma 9, we have the following equalities with probability
+Gift-Cofb.Enc(K, N, A, M ) = Enc
+M
+= Enc
+M
+= (C, T )
+= Gift-Cofb
+This yields
+CMT
+Adv
+Gift-Cofb
+Adversary A makes q = 2μ + α + α + 2 queries to
+tuple, μ for inverting Enc , and α + 1 for inverting
+M
+When considering the masking values, inverting
+the adversary needs to invert the function using the correct masking values. We observe
+that the masking values depend on the key, the nonce, and the length of associated data
+and message/ciphertext. In particular, they are independent of the exact values of
+and C. Thus, when inverting Enc , the adversary merely has to choose how long the
+M
+associated data will be, as this allows to use the correct masking values.
+The attack easily extends to CMT , CMT
+K
+argument we gave for Romulus.
+B.3 Photon-Beetle
+The authenticated encryption scheme Photon
+based AE scheme. It uses the Photon permutation [GPP11] as the underlying permutation
+and the Beetle mode of operation [CDNY18].
+Beetle mode uses a state-update-function to determine the next input to the underlying
+permutation of the sponge.
+B.3.1 Description of Photon-Beetle
+Photon-Beetle is described in Fig. 25 and illustrated in Fig. 24. It is a CpP scheme,
+i.e., it processes the context (K, N, A) via the function
+the message together with the output of Enc
+the context is input to EncM. In EncM, the permutation and the state-update-function
+are applied in an alternating fashion. We omit the description of the latter, as our
+attack is independent of it.
+B.3.2 Committing Attack Against Photon
+In this section, we show that Photon-Beetle
+CMT attack is given in Theorem 14 below.
+Theorem 14. Consider Photon-Beetle
+and Fig. 25, respectively. Let ρ be modeled as an ideal permutation. Then there exists an
+adversary A, making q queries to ρ, such that
+CMT
+Adv
+Photon-Beetle
+where q = α + α. Here, α is the number of blocks for the associated data of the first tuple,
+and α is the number of blocks for the second tuple that
+1
+μ :
+2
+(K, N, Enc (K, N, A), M )
+C
+(K, N, S, M ) (Lemma 8)
+(Lemma 9)
+.Enc(K, N, A, M ) .
+1
+(A) = .
+μ
+2
+E: μ + α + 1 for computing the first
+Enc .
+C
+Enc might seem to be a problem, as
+M
+A, M ,
+⋆
+, CMT , and CMT attacks, following the
+N A A
++
+-Beetle [BCD 21] is a (duplex) sponge-
+In contrast to the plain duplex, the
+Enc and subsequently processes
+C
+—an important property is that no part of
+C
+CMT
+-Beetle
+does not achieve committing security. The
+which is illustrated and described in Fig. 24
+(A) = 1 ,
+A outputs.
+43
+[page 43]
+Gift-Cofb adversary A()
+1 : (K, N, A, M ) ←$ K × N × A × M
+2 : (C, T ) ← Enc(K, N, A, M )
+3 : (K, N ) ←$ K × N
+4 : (S, M ) ← A (K, N, (C, T ))
+M
+5 : A ← A (K, N, S)
+C
+6 : return (K, N, A, M ), (K, N, A, M )
+Enc adversary A (K, N, S)
+C C
+n
+$
+7 : A2, . . . , Aα ← {0, 1}
+8 : S∗ ← E(K, N )
+−1
+9 : Y ← E (K, S)
+10 : for i = α, . . . , 2
+−1
+˜
+11 : S ← G (Y ⊕ A )
+i
+−1
+12 : Y ← E (K, S)
+13 : Y ← Y
+∗
+˜
+14 : A ← G(S ) ⊕ Y
+1 ∗ ∗
+15 : A ← A ∥ . . . ∥ A
+1 α
+16 : return A
+Figure 23: Gift-Cofb adversary A from Theorem 13 and the state-update-function
+adversary A from Lemma 7.
+ξ
+Proof. We construct the following CMT adversary
+in Fig. 26. It chooses (K, N, A) uniformly at random from the respective sets and computes
+S ← Enc (K, N, A). Let S denote the state before the domain separation is applied (see
+C ∗
+Fig. 24). Adversary A then chooses different associated data
+from S up to the initial state. This initial state is then used as the concatenation of
+∗
+25
+nonce N and key K. As the final step, A
+((K, N, A, M ), (K, N, A, M )). By construction, we have
+that
+Photon-Beetle.Enc(K, N, A, M ) =
+=
+=
+=
+thus A wins the game CMT.
+A makes α queries to compute S and additional
+∗
+in q = α + α queries in total.
+The attack is by construction also a valid
+chosen to be different. While the adversary does not choose the key
+25
+Note that these are likely to be different than K
+Enc adversary A (K, N, (C, T ))
+M M
+17 : S ← T
+18 : for i = μ, . . . , 1
+−1
+19 : Y ← E (K, S)
+20 : (S, M ) ← A (Y, C )
+i ξ i
+21 : M ← M ∥ . . . ∥ M
+1 μ
+22 : return (S, M )
+Aξ (Y, C)
+n
+2
+23 : C , C ←− C
+1 2
+n
+2
+24 : Y1, Y2 ←− Y
+1
+n
+25 : z1, . . . , z ←− C1 ⊕ Y1 ⊕ C2 ⊕ Y2
+2
+26 : s ←$ {0, 1}
+1
+n
+27 : for i = 2, . . . , do
+2
+28 : s ← s ⊕ z
+i i−1 i−1
+29 : S ← s ∥ . . . ∥ s n
+1 1
+2
+30 : S ← C ⊕ Y ⊕ S
+2 1 1 1
+31 : S ← S ∥ S
+1 2
+32 : M ← Y ⊕ S
+1 1 2
+33 : M ← Y ⊕ (S ≪ 1)
+2 2 1
+34 : M ← M ∥ M
+1 2
+35 : return (S, M )
+A against Photon-Beetle as shown
+A and inverts Enc starting
+C
+picks a message M at random and outputs
+(K, N, A) ̸= (K, N, A) and it holds
+Enc (Enc (K, N, A), M )
+M C
+Enc (S , M )
+M ∗
+Enc (Enc (K, N, A), M )
+M C
+Photon-Beetle.Enc(K, N, A, M ) ,
+α queries to compute (K, N ), resulting
+CMT attack as the associated data are
+A
+K and nonce N
+and N but not guaranteed to be.
+44
+[page 44]
+A
+1
+N
+ρ ρ
+K
+M C
+1 1
+ξ
+ρ ρ
+S
+Figure 24: Illustration of Photon-Beetle
+The state S , marked in red, is used in our
+∗
+for the second tuple, it is easy to see that the attack extends to
+(K, N ) = (K, N ), the adversary simply chooses different associated data
+the attack until the keys and nonces differ.
+B.4 Xoodyak
+The authenticated encryption scheme Xoodyak
+a full-state keyed duplex. Xoodyak uses the
+underlying permutation and the Cyclist mode of operation. The latter was introduced
+as part of the Xoodyak specification and is an adaption of the
+to the lightweight setting.
+B.4.1 Description of Xoodyak
+The pseudocode of Xoodyak is given in Fig. 28 and further illustration is provided
+in Fig. 27. Xoodyak uses a state of size
+Enc (K, N, A) is computed, followed by the computation of ciphertext and tag as
+C
+Enc (S, M ). In Enc , the inputs are XORed onto the full-state (note that the last
+M C
+bits are reserved for padding). In contrast to this,
+computation of ciphertext and tag.
+Xoodyak exhibits a form of padding, that is used by none of the other NIST candidates
+and hence will be described shortly in the following: For a bit string
+8
+352 and p ∈ {0, 1} define
+pad (X, p) = X ∥ 00000001
+C
+which is used for padding the context blocks.
+pad (M ) = M ∥ 00000001, which will be used to pad the message blocks.
+M
+B.4.2 Committing Attack Against Xoodyak
+We show that Xoodyak does not achieve committing security. The attack is stated in the
+following theorem.
+A
+α
+. . .
+ρ S
+∗ S
+. . .
+ι
+0
+Mμ Cμ T
+ξ
+. . .
+ρ ρ
+. . .
+ι1
+in terms of Enc (top) and Enc (bottom).
+C M
+CMT attack.
+CMT and CMT —if
+K N
+A and repeats
++
+[DHP 21] is an AE scheme based on
+Xoodoo permutation [DHAK18] as the
++
+Keyak mode [BDP 16]
+384 and is a CpP scheme, i.e., first S ←
+(C, T ) ←
+32
+Enc uses a rate of 192 bits for the
+M
+X of length at most
+368−|X|
+∥ 0 ∥ p ,
+≤192
+Further, for M ∈ {0, 1} , we define
+45
+[page 45]
+Photon-Beetle.Enc(K, N, A, M
+1 : S ← Enc (K, N, A)
+C
+2 : (C, T ) ← Enc (S, M )
+M
+3 : return (C, T )
+Enc (S, M )
+M
+r
+4 : M , . . . , M ←− pad ∗ (M, r)
+1 μ 10
+5 : for i = 1, . . . , μ
+6 : S ← ρ(S)
+7 : (⌈S⌉ , C ) ← ξ(⌈S⌉ , M )
+r i r i
+r
+8 : S ← S ⊕ (0 ∥ ι )
+1
+9 : S ← ρ(S)
+10 : T ← ⌈S⌉
+τ
+11 : C ← ⌈C1 ∥ . . . ∥ Cμ⌉
+|M |
+12 : return (C, T )
+Figure 25: Pseudocode of Photon-Beetle
+r
+2
+Shuffle(S) = S ∥ (S ≫ 1) for S , S ←− S.
+2 1 1 2
+Theorem 15. Consider Xoodyak which is illustrated and described in Fig. 27 and Fig. 28,
+respectively. Let ρ be modeled as an ideal permutation. Then there exists an adversary
+17
+that makes q = 2 + 1 queries to ρ and fulfills
+CMT
+Adv
+Xoodyak
+Proof. We construct a CMT adversary A against
+find a collision in the last 32 bits of the sponge state after the first application of
+17
+this, q = 2 + 1 different key-nonce pairs are sampled randomly. For
+them by K and N and write K ∥ N = pad
+i i i i
+padded concatenation. Further, we consider the following random function
+384 32
+f : {0, 1} → {0, 1}
+and compute f (K ∥ N ) for each i ∈ [q]. By the birthday attack [BS23, Section 8.3]
+i i
+a collision of f is found with probability at least
+been found and write (K, N ) and (K, N ) for the key-nonce pairs that lead to it, i.e., have
+⌊ ⌋
+⌊ρ(K ∥ N )⌋ = ρ(K ∥ N ) , where K
+32
+32
+padded values. Next, adversary A picks A
+⌈ ⌉
+ρ(K ∥ N ) ⊕ ⌈ρ(K ∥ N )⌉ ⊕ A. Together with the collision on the last
+352
+352
+produced a collision on the whole state. Then, the adversary wins the game
+Xoodyak by outputting (K, N, A, M ) and
+message. This is the case, as (K, N, A) ̸= (K, N, A
+is absorbed agree, from which point on only the same input (namely
+both tuples. Hence, we obtain Xoodyak.Enc
+and in total have shown that A wins with probability at least
+Note that, using the same strategy as presented above, we obtain an attacker that wins
+32
+with probability 1 after making 2 +1 queries. Further, the above attack is by construction
+26
+Note that the prerequisite, regarding the size of domain and codomain of
+) Enc (K, N, A)
+C
+13 : S ← N ∥ K
+r
+14 : A , . . . , A ←− pad ∗ (A, r)
+1 α 10
+15 : for i = 1, . . . , α
+16 : S ← ρ(S)
+c
+17 : S ← S ⊕ (A ∥ 0 )
+i
+r
+18 : S ← S ⊕ (0 ∥ ι )
+0
+19 : return S
+ξ(S, I)
+20 : O ← Shuffle(S) ⊕ I
+21 : Y ← S ⊕ I
+22 : return (Y, O)
++
+[BCD 21] in terms of EncC and EncM. Here,
+A
+1
+(A) ≥ .
+2
+Xoodyak. It uses a birthday attack to
+ρ. For
+i ∈ [q], we denote
+((K ∥ N ∥ enc (N )), 00000010) for their
+C i i 8 i
+, f (X) = ⌊ρ(X)⌋ ,
+32
+26
+,
+1
+. Assume that such a collision has
+2
+∥ N and K ∥ N denote the corresponding
+352
+∈ {0, 1} at random and computes A ←
+32 bits, A has
+CMT against
+(K, N, A, M ) for M some randomly sampled
+) and the states after the associated data
+M ) is processed for
+(K, N, A, M ) = Xoodyak.Enc(K, N, A, M )
+1
+17
+for q = 2 + 1 queries.
+2
+384 32
+f , is fulfilled as 2 ≥ 100·2 .
+46
+[page 46]
+Photon-Beetle adversary A
+1 : (K, N ) ←$ K × N
+2 : S ← N ∥ K
+3 : A ←$ A
+r
+4 : A , . . . , A ←− pad ∗ (A, r)
+1 α 10
+5 : for i = 1, . . . , α do
+6 : S ← ρ(S)
+c
+7 : S ← S ⊕ (A ∥ 0 )
+i
+8 : S ← S
+∗
+9 : A ←$ A\{A}
+10 : (K, N ) ← B(S , A)
+∗
+11 : M ←$ M
+12 : return ((K, N, A, M ), (K, N, A, M
+Figure 26: Photon-Beetle
+also a valid CMT and CMT attack as keys and nonces, respectively, are chosen to be
+K N
+different. Moreover, it can be shown to be a
+blocks are only chosen if the states after the first application of
+rate part. Since they agree in the last 32 bits by construction, this would constitute a
+full-state collision of ρ, which is impossible for a permutation.
+B.5 Isap
+The authenticated encryption scheme Isap
+based scheme designed to withstand side-channel leakage. It features a re-keying approach
+that guarantees that for each input a different session key is used. The re-keying function
+uses a small rate to prevent adversaries from obtaining too much leakage.
+B.5.1 Description of Isap
+The pseudocode of Isap is given in Fig. 31 and further illustration is provided in Fig. 30.
+Isap follows the EtM-approach, i.e., first the message is encrypted via
+a ciphertext C and afterwards, the tag T is computed using
+context and the ciphertext. Both Enc and
+M
+Isap.Rk to derive the session key. For the security analysis [DEM
+a keyed duplex construction while Enc is viewed as a suffix keyed sponge (SuKS) [DM19].
+T
+In Isap, the underlying permutation is applied several times between two absorptions,
+the precise number depending on the position in the
+instance, more rounds are applied when the key is processed and when the tag is generated,
+while fewer rounds are used in between. In summary,
+ρB , and ρE , each based on the same permutation but applied a different number of times.
+B.5.2 Committing Security of Isap
+We show that Isap achieves CMT security. In the security proof for
+two permutations used in Isap.Rk (namely
+We adopt this for our proof and denote the permutation used in
+B(S , A)
+∗
+r
+13 : A , . . . , A ←− pad ∗ (A, r)
+1 α 10
+14 : for i = α, . . . , 1 do
+c
+15 : S ← S ⊕ (A ∥ 0 )
+∗ ∗ i
+−1
+16 : S ← ρ (S )
+∗ ∗
+17 : N ∥ K ← S
+∗
+18 : return (K, N )
+))
+adversary A from Theorem 14.
+CMT attack: The same associated data
+A
+ρ already coincide in their
++ + +
+[DEM 21, DEM 17, DEM 20] is a sponge-
+Enc resulting in
+M
+Enc , which processes the
+T
+Enc internally uses the re-keying function
+T
++
+21], Enc is viewed as
+M
+Isap sponge. For Isap.Rk, for
+Isap uses four permutations ρK , ρH ,
++
+Isap [DEM 20], the
+ρ and ρ ) are modeled as one permutation.
+K B
+Isap.Rk by ρ and the
+1
+47
+[page 47]
+K ∥ N A1 A2
+n
+ρ ρ
+0
+M C
+1 1
+/r
+/
+r+8
+ρ ρ
+S
+/
+c−8
+ι
+1
+Figure 27: Illustration of Xoodyak in terms of
+Here, K ∥ N = pad ((K ∥ N ∥ enc (
+C 8
+pad (A , 00000011), and for i = 2, . . . , α, A
+C 1 i
+(r + 8) is required for the padding pad which appends
+M
+27
+one used in Enc by ρ . In conformity with this, the rate in
+T 2
+r and the rate in Enc by r . Furthermore, we consider a slightly different domain
+1 T 2
+c −1
+2
+separation in Enc , by XORing 1 ∥ 0
+T
+as given for Ascon, this is a purely cosmetic change which allows us to view
+sponge with increased rate of r + 1. In particular, it neither affects the security of
+nor defeats the purpose of the domain separation.
+Lastly, note that the scheme comes in two variants, using either
+as a permutation. The theorem given below holds for both instances, considering each
+time the main parameter sets as described in Table 3. Since for all parameter sets under
+consideration the key-length equals the tag-length (
+variable κ in the following proof.
+The proof for Isap follows the same idea as the one for
+resistance of plain sponges. There are two main differences, though. First,
+a larger capacity in the initial state which allows to directly apply Theorem 9.
+some extra care is necessary to handle the re-keying mechanism of
+results in two applications of Theorem 9.
+Theorem 16. Consider Isap which is illustrated and described in Fig. 30 and Fig. 31,
+respectively. Let ρ and ρ be modeled by ideal permutations
+1 2
+for any adversary A making q and q queries to
+1 2
+q1(q1 − 1) q1(q1 + 1)
+CMT
+Adv (A) ≤ +
+Isap
+κ n−
+2 2
+Proof. Let (K, N, A, M ), (K, N, A, M ) be the output of a
+Further note that IV denotes the initialization vector used in
+makes queries to ρ and ρ that correspond to its output, i.e., querying all states that
+1 2
+occur during the evaluation of Isap for the two output tuples of
+without loss of generality, as we can easily transform any adversary
+27
+The proof is independent of Enc which is why we do not need a third permutation.
+M
+28
+In a similar vein, one can use the old indifferentiability bound [BDPV08] for
+requires the newer version [NO14].
+A
+α−1 Aα
+ρ . . . ρ
+S
+M C
+μ μ T
+/r
+. . . / /
+τ
+r+8
+ρ ρ
+. . . /
+c−8
+ι
+2
+Enc (top) and Enc (bottom).
+C M
+|N )|), 00000010), M = pad (M ), A =
+i M i 1
+8
+= pad (A , 0 ). In Enc , the increased rate
+C i M
+8 bits to the message blocks.
+Isap.Rk is denoted by
+c −1
+2
+instead of 0 ∥ 1. By the same reasoning
+Enc as a
+T
+Isap
+Ascon-P or Keccak-P
+κ = τ = 128), we exclusively use the
+Ascon, again using the collision
+Isap feastures
+28
+Second,
+Isap, which essentially
+ρ and ρ , respectively. Then
+1 2
+ρ and ρ , respectively, it holds that
+1 2
+q2(q2 − 1) q2(q2 + 1)
++ + .
+κ κ n−max{κ,r +1}
+2 2
+2
+CMT adversary A against Isap.
+Isap. We assume that A
+A. This assumption is
+A into one that runs A
+Isap, whereas Ascon
+48
+[page 48]
+Xoodyak.Enc(K, N, A, M )
+1 : S ← Enc (K, N, A)
+C
+2 : (C, T ) ← Enc (S, M )
+M
+3 : return (C, T )
+Enc (K, N, A)
+C
+n
+4 : S ← 0
+5 : X ← K ∥ N ∥ enc (|N |)
+8
+6
+6 : Y ← S ⊕ padC(X, 0 ∥ 10)
+7 : S ← ρ(Y )
+352
+8 : A1, . . . , Aα ←−− A
+6
+9 : Y ← S ⊕ pad (A , 0 ∥ 11)
+C 1
+10 : for i = 2, . . . , α
+11 : S ← ρ(Y )
+8
+12 : Y ← S ⊕ padC(Ai, 0 )
+13 : S ← Y
+14 : return S
+Figure 28: Pseudocode of Xoodyak [DHP
+X
+i
+/ . . . /
+K
+κ r
+1
+ρK ρ
+/ . . . /
+IV
+c
+n−κ 1
+Figure 29: Illustration of
+to obtain (K, N, A, M ), (K, N, A, M ) and—before outputting the same—makes all queries
+to ρ corresponding to the evaluation of (K, N, A, M
+The authentication component Enc uses a session key denoted by
+T
+which results from an application of Isap.Rk
+state X (resp. X) computed during Enc . We consider the event
+T
+and K = K . Using this, the CMT advantage can be divided up as follows
+A A
+CMT
+Adv (A) = Pr[CMT(A) →
+Isap
+= Pr[E ∧ CMT(A)
+We start by giving an upper bound for the second summand. For this, we construct a
+(see Definition 4) adversary B against a sponge-based hash function
+the permutation ρ with rate r = max{κ, r
+2 2
+κ
+length κ. Further 0 ∥ IV is chosen as the initial state of
+outputs (K, N, A, M ), (K, N, A, M ). For every query that
+makes the same query to its own permutation and sends the response back to
+Adversary B simulates ρ1 for A. Using this,
+29
+The definition of the rate over the maximum ensures that the argument works for both
+(Isap-K and Isap-A). More precisely, it guarantees that all inputs can still be fully absorbed after the
+adjustment of the rate.
+Enc (S, M )
+M
+r+8
+15 : Y ← S ⊕ (0 ∥ ι )
+1
+r
+16 : M , . . . , M ←− M
+1 μ
+17 : for i = 1, . . . , μ
+18 : M ← pad (M )
+i M i
+19 : S ← ρ(Y )
+c−8
+20 : Y ← S ⊕ (M ∥ 0 )
+i
+21 : C ← ⌈Y ⌉
+i r
+r+8
+22 : Y ← Y ⊕ (0 ∥ ι2)
+23 : S ← ρ(Y )
+24 : T ← ⌈S⌉
+τ
+25 : C ← ⌈C1 ∥ . . . ∥ Cμ⌉
+|M |
+26 : return (C, T )
++
+21] in terms of EncC and EncM.
+X K
+x ∗
+. . . / /
+r z
+1
+B ρK
+. . . /
+c
+1
+Isap.Rk.
+), (K, N, A, M ).
+K (resp. K ),
+A A
+to the key K (resp. K) and the intermediate
+E that (N, A) = (N, A)
+1]
+→ 1] + Pr[¬E ∧ CMT(A) → 1] .
+CR
+H obtained from
+2
+29
++ 1} , capacity c = n − r , and output
+2 2 2
+H . First, B runs A, which
+2
+A makes to ρ , the adversary B
+2
+A. Further,
+B computes for both output tuples of A,
+Isap variants
+49
+[page 49]
+N K Mi
+κ
+/
+. . .
+/ /
+κ n−κ
+ρ
+Isap.Rk E
+/ . . .
+κ
+A C
+N i 1
+r r
+/ν / 2 / 2
+. . . . . .
+ρH ρH ρ
+. . . . . .
+/c2
+/n−ν
+c2−1
+IV 0 ∥ 1
+Figure 30: Illustration of Isap in terms of Enc
+rely on the re-keying function Isap.Rk. The values
+our CMT proof.
+the state in Enc after the associated data and the ciphertext blocks are absorbed. We
+T
+denote the states for the first tuple and second tuple by
+session keys for Enc by K and K , respectively (cf. Fig. 32). The states obtained after
+T A A
+XORing these together are denoted by Z =
+r2
+∗
+Let A1, . . . , Aα ←− pad10 (A, r2) and A
+A and A into blocks of length r2. Analogously, the ciphertext
+r
+2
+Enc (K, N, M ) is parsed as C , . . . , C ←−
+M 1 γ
+∗ ∗
+O = (N ∥ 0 , A ∥ 0 , . . . , A ∥ 0
+1 α
+∗ ∗
+O = (N ∥ 0 , A1 ∥ 0 , . . . , Aα ∥ 0
+∗
+where ∥ 0 denotes the padding with 0s up to length
+Fig. 32. We show that if A wins the game CMT
+the constructed adversary B wins the game CR
+CMT implies that (K, N, A) ̸= (K, N, A) and
+Hence, the output tuples of B are mapped to the same result under
+is only left to check that O ̸= O to guarantee a collision. As event
+(N, A) ̸= (N, A) or K ̸= K . In the case that
+A A
+we can assume from now on that (N, A) = (N, A
+As (N, A) = (N, A), we know that X = X and hence
+Thus, O ̸= O is also given in this case. So far, we have shown that
+Pr[¬E ∧ CMT(A) → 1] ≤ Pr[CR(B
+where the last inequality holds by Theorem 9, which bounds the probability of finding a
+collision in a general sponge-based hash function. Here, we exploit the fact that
+the same number of queries to ρ as A.
+2
+Next, we give a bound for the first summand
+CR adversary C against a sponge-based hash function
+30
+Note that B can compute these values by looking up the queries and responses from
+the assumption that it makes permutation queries corresponding to its output. Thus, this step does not
+require any additional permutation queries by B.
+M C
+Ci μ μ
+. . .
+/ /
+r2 ≤r
+2
+ρ
+E
+/ . . .
+c
+2
+C
+γ K T
+/r2
+/κ
+κ
+/
+X KA
+. . . / /
+κ κ
+H ρH ρH
+Isap.Rk
+. . . /
+n−κ
+(top) and Enc (bottom), which both
+M T
+X and K , marked in red, are used in
+A
+X and X, respectively and the
+30
+X ⊕ KA and Z = X ⊕ KA.
+r2
+∗
+1, . . . , Aα ←− pad10 (A, r2) be the division of
+C = EncM(K, N, M ) =
+pad ∗ (C, r ). The adversary B then outputs
+10 2
+∗ ∗ ∗ ∗
+, C ∥ 1 ∥ 0 , . . . , C ∥ 0 , Z ∥ 0 )
+1 γ
+∗ ∗ ∗ ∗
+, C1 ∥ 1 ∥ 0 , . . . , Cγ ∥ 0 , Z ∥ 0 ) ,
+r . A visualization for this is provided in
+2
+against Isap and the event ¬E holds, then
+against H . Note that A winning the game
+2
+Enc (K, N, A, C) = T = Enc (K, N, A, C).
+T T
+H (namely T ) and it
+2
+¬E holds, we know that
+(N, A) ̸= (N, A), we have O ̸= O. Hence,
+). Next, consider the case that K ̸= K .
+A A
+⌈ ⌉
+Z = ⌈X⌉ ⊕ K ̸= X ⊕ K = Z.
+A A
+κ κ
+q (q − 1) q (q + 1)
+2 2 2 2
+) → 1] ≤ + ,
+κ n−r
+2
+2 2
+B makes
+Pr [E ∧ CMT(A) → 1]. For this, construct a
+H obtained from the permutation ρ
+1 1
+A’s queries—using
+50
+[page 50]
+Isap.Enc(K, N, A, M )
+1 : C ← Enc (K, N, M )
+M
+2 : T ← Enc (K, N, A, C)
+T
+3 : return (C, T )
+Enc (K, N, A, C)
+T
+r
+2
+4 : A , . . . , A ←− pad ∗ (A, r )
+1 α 10 2
+r2
+5 : C , . . . , C ←− pad ∗ (C, r )
+1 γ 10 2
+6 : Y ← N ∥ IV
+7 : S ← ρ (Y )
+H
+8 : for i = 1, . . . , α
+c
+2
+9 : Y ← S ⊕ (A ∥ 0 )
+i
+10 : S ← ρ (Y )
+H
+n−1
+11 : S ← S ⊕ 0 ∥ 1
+12 : for i = 1, . . . , γ
+c2
+13 : Y ← S ⊕ (Ci ∥ 0 )
+14 : S ← ρH (Y )
+15 : KA ← Isap.Rk(K, ⌈S⌉ )
+κ
+16 : S ← ρH (KA, ⌈S⌉ )
+κ
+17 : T ← ⌈S⌉
+τ
+18 : return T
+Figure 31: Pseudocode of Isap [DEM
+with rate r = κ, capacity c = n−r , and output length
+1 1 2
+κ
+by 0 ∥ IV. The adversary C starts by running
+For every query that A makes to ρ , the adversary
+1
+permutation and sends the response back to
+Then, it computes X and X (analoguously to adversary
+1
+and X , . . . , X ←− X. Lastly, adversary C
+1 κ
+κ−1 κ−1
+(K, X ∥ 0 , . . . , X ∥ 0 ). Next, we show that if
+1 κ
+Isap and event E holds, then the constructed adversary
+H . First observe that A winning the game
+1
+and Isap.Enc(K, N, A, M ) = Isap.Enc(K, N, A, M
+i.e., (N, A) = (N, A) and K = K hold, then
+A A
+valid CMT adversary. Further note that X
+game CR, because the tuples it outputs are different, but their image under
+K = K ). This implies that
+A A
+Pr[E ∧ CMT(A) → 1] ≤ Pr[CR(C
+where the last inequality holds by Theorem 9. Using
+total
+q (q − 1) q (q + 1)
+CMT 1 1 1 1
+Adv (A) ≤ +
+Isap
+κ n−
+2 2
+which finishes the proof.
+Enc (K, N, M )
+M
+r2
+19 : M , . . . , M ←− pad ∗ (M, r )
+1 μ 0 2
+20 : K ← Isap.Rk(K, N )
+E
+21 : S ← K ∥ N
+E
+22 : for i = 1, . . . , μ
+23 : S ← ρ (S)
+E
+24 : C ← ⌈S⌉ ⊕ M
+i i
+r2
+25 : C ← ⌈C1 ∥ . . . ∥ Cμ⌉
+|M |
+26 : return C
+Isap.Rk(K, X)
+r
+1
+27 : X1, . . . , Xz ←− X
+28 : Y ← K ∥ IV
+29 : S ← ρK (Y )
+30 : for i = 1, . . . , z − 1
+n−r
+1
+31 : Y ← S ⊕ (X ∥ 0 )
+i
+32 : S ← ρ (Y )
+B
+n−r1
+33 : Y ← S ⊕ (X ∥ 0 )
+z
+34 : S ← ρ (Y )
+K
+35 : return ⌈S⌉
+κ
++
+21] in terms of EncM and EncT .
+κ. Further its initial state is given
+A, which outputs (K, N, A, M ), (K, N, A, M ).
+C makes the same query to its own
+A. Further, adversary C simulates ρ for A.
+2
+1
+B), and we write X , . . . , X ←− X
+1 κ
+κ−1 κ−1
+outputs (K, X ∥ 0 , . . . , X ∥ 0 ) and
+1 κ
+A wins the game CMT against
+C wins the game CR against
+CMT, implies that (K, N, A) ̸= (K, N, A),
+). If at the same time event E holds,
+K ̸= K, as otherwise A would not be a
+= X as (N, A) = (N, A). Hence, C wins the
+H agrees (as
+1
+q (q − 1) q (q + 1)
+1 1 1 1
+) → 1] ≤ + ,
+κ n−κ
+2 2
+r = max{κ, r + 1}, we obtain in
+2 2
+q (q − 1) q (q + 1)
+2 2 2 2
++ + ,
+κ κ n−max{κ,r +1}
+2
+2 2
+51
+[page 51]
+N Ai
+. . . . . .
+/ /
+κ r2
+ρ ρ
+2 2
+/ . . . / . . .
+c
+n−κ 2
+IV
+N Ai
+. . . . . .
+/ /
+r2 r2
+ρ ρ
+2 2
+/ . . . / . . .
+c c
+2 2
+∗
+0 ∥ IV
+Figure 32: Illustration of a proof step for Isap
+(i.e., 129 for Isap-A and 145 for Isap-K) and
+∗ ∗
+A = A ∥ 0 , C = C ∥ 1 ∥ 0 and C = C
+i i 1 1 i
+The dominant term in the bound from Theorem 16 is
+increasing κ (i.e., the tag and key length), we can increase the committing security. Note
+however, that—for Isap-A—we can only increase
+q (q +1) q (q +1)
+1 1 2 2
+other term n−κ + becomes the dominant term.
+2 n−max{κ,r2+1}
+2
+about 80-bit committing security. A similar argument applies for
+Keccak-P as the underlying permutation. For this variant, we have
+to increase κ up to 200, allowing for about
+B.6 Schwaemm
++ +
+Schwaemm [BBC 20, BBdS 21] is a sponge-based AE scheme. The permutation used to
+instantiate Schwaemm is Sparkle which is inspired by the block-cipher
+The authentication mode is a variant of the
+B.6.1 Description of Schwaemm
+The pseudocode of Schwaemm is given in Fig. 34 and further illustration is provided
+in Fig. 33. Schwaemm follows the CpP-approach, i.e., first the context is processed
+resulting in S ← Enc (K, N, A) and afterwards the ciphertext is computed as
+C
+Enc (K, S, M ). In Schwaemm the underlying permutation
+M
+of times, depending on the position in the sponge (
+to Isap and Ascon.
+Like some of the other schemes, Schwaemm
+defined as follows :
+r r r
+ξ : {0, 1} × {0, 1} → {0, 1} × {0,
+(S, I) 7→ (ξ (S, I), ξ (
+1 2
+r r
+for FeistelSwap : {0, 1} → {0, 1} , FeistelSwap
+S = ⌊S⌋ r . Furthermore, Schwaemm deploys a so-called rate-whitening function, given
+2
+2
+C
+γ K T
+X K
+A
+/ / / /
+r2 κ κ κ
+ρ ρ
+2 Isap.Rk 2
+/ /
+c c
+2 2
+∗
+C Z = (X ⊕ K ) ∥ 0
+γ A T
+/ / /
+κ
+r2 r2
+ρ ρ
+2 2
+/ /
+c c
+2 2
+(Theorem 16).. Here, r2 = max{κ, rH + 1}
+∗
+c2 = n − r2; further write N = N ∥ 0 ,
+∗
+∥ 0 for i ∈ {2, . . . , γ}.
+i
+q1(q1−1) q2(q2−1)
++ , thus by
+κ κ
+2 2
+κ up to 160 as for larger values the
+This would result in
+Isap-K, which deploys
+n = 400 which allows
+100-bit committing security.
++
+Sparx [DPU 16].
+Beetle mode [CDNY18].
+(C, T ) ←
+ρ is applied a varying number
+a b
+ρ and ρ for a = 11 and b = 7), similar
+features a state-update-function that is
+r
+1} ,
+S, I)) = (FeistelSwap(S) ⊕ I, S ⊕ I) .
+(S) = S ∥ (S ⊕ S ) with S = ⌈S⌉ r and
+2 2 1 1
+2
+52
+[page 52]
+A A
+1 α−1
+ξ
+. . .
+N
+a b
+ρ ω
+ρ
+. . .
+K
+M C M C
+1 1 μ−1 μ−
+ξ ξ
+. . .
+b
+ω
+S ρ
+. . .
+Figure 33: Illustration of Schwaemm in terms of
+by
+c r
+ωc,r : {0, 1} → {0, 1} , ωc,r (I) = (I
+In each round, it is applied between the state-update-function and the permutation. After
+the final permutation, the last κ bits are XORed with the key to yield the tag. As for
+Ascon, we refer to this as output-blinding.
+B.6.2 Committing Security of Schwaemm
+We show that Schwaemm achieves committing security. At the first glance, it looks like
+one can apply the same attack used against
+and take the result as the concatenation of key and nonce. However,
+output-blinding in Enc (the last XOR of the key in Fig. 33), that makes the attack
+M
+unlikely to succeed. Output-blinding is a feature we have also encountered in
+an important feature for achieving committing security. Despite that, we cannot show
+committing security in the same way, as Schwaemm
+has, and Schwaemm’s initial state does not contain a fixed component.
+noticed that introducing an IV to Schwaemm
+secure scheme—despite the weaker blinding mechanism. More precisely, we decrease the
+31
+length of the nonce from 256 to 128 bits
+128 bits into the initial state. For the resulting modified version of
+by Schwaemm , we can show about 64-bit committing security. For the proof, we model
+IV
+a b
+the two permutations ρ and ρ by one ideal permutation
+Ascon. We further drop the domain separation in our proof for sake of simplicity. This
+part can easily be incorporated at the cost of reducing the committing security by the
+number of bits required for the domain separation.
+Theorem 17. Consider Schwaemm which is illustrated and described in Fig. 33 and
+Fig. 34, respectively. and SchwaemmIV, its modified version described above. Let
+b
+ρ be modeled as a random permutation ρ. Then for any adversary
+31
+Note that the modified scheme is still in accordance to the NIST requirements [NIST15] that nonces
+are at least 96 bits long.
+A
+α
+ξ ξ
+b b
+ω ω
+ρ ρ S
+ι
+A
+M C
+1 μ μ T
+ξ
+b a
+ω ω ρ
+ρ
+ι
+M K
+EncC (top) and EncM (bottom).
+1, I2, I1, I2) for I1 = ⌈I⌉ c , I2 = ⌊I⌋ c .
+2 2
+Photon-Beetle: Invert Enc for some S
+C
+Schwaemm deploys
+Ascon, as
+lacks the state-blinding, that Ascon
+However, we
+’s initial state suffices to obtain a committing
+and instead incorporate a fixed IV (of length
+Schwaemm, denoted
+ρ, as it was done for Isap and
+a
+ρ and
+127
+A making q ≤ 2
+53
+[page 53]
+Schwaemm.Enc(K, N, A, M )
+1 : S ← Enc (K, N, A)
+C
+2 : (C, T ) ← Enc (K, S, M )
+M
+3 : return (C, T )
+Enc (K, N, A)
+C
+r
+4 : A , . . . , A ←− pad ∗ (A, r)
+1 α 10
+5 : Y ← K ∥ N
+a
+6 : S ← ρ (Y )
+7 : for i = 1, . . . , α − 1
+8 : (X, ·) ← ξ(⌈S⌉ , A )
+r i
+9 : Y ← (X ⊕ ω(⌊S⌋ )) ∥ ⌊S⌋
+c c
+b
+10 : S ← ρ (Y )
+11 : (X, ·) ← ξ(⌈S⌉ , Aα)
+r
+12 : Y ← X ∥ (⌊S⌋ ⊕ ιA)
+c
+13 : Y ← (⌈Y ⌉ ⊕ ω(⌊Y ⌋ )) ∥ ⌊Y ⌋
+r c c
+a
+14 : S ← ρ (Y )
+15 : return S
+Figure 34: Pseudocode of Schwaemm [BBdS
+queries to ρ, it holds that
+CMT
+Adv (A) ≤ 1
+Schwaemm
+IV
+−256 2 −256
+(1−2 )q +(1+2 )q
+for ϵ > .
+129
+2
+Proof. Firstly, we observe that finding different inputs to
+in the same ciphertext is easy. However, breaking
+colliding tags, which is what we focus on in the following. An adversary
+game CMT against SchwaemmIV its output denoted by
+particular finds a tag collision, i.e., wins the game
+deduce
+CMT
+Adv (A) ≤
+Schwaemm
+IV
+As a next step, we pass over to a plain sponge construction.
+ShiftedColl128 adversary B against a sponge-based hash function
+permutation ρ with rate 256, capacity 128
+256
+state is given by 0 ∥ IV. First, B runs A
+For every query that A makes to ρ, the adversary
+permutation and sends the response back to
+respectively S ) after the i-th application of the permutation in
+i
+(K, N, A, M ) (and respectively (K, N, A, M
+S and S ) the rate and the capacity part of the state
+i,r i,c
+Enc (K, S, M )
+M
+r
+16 : M , . . . , M ←− pad ∗ (M, r)
+1 μ 10
+17 : for i = 1, . . . , μ − 1
+18 : (X, C ) ← ξ(⌈S⌉ , M )
+i i
+r
+19 : Y ← (X ⊕ ω(⌊S⌋ )) ∥ ⌊S⌋
+c c
+b
+20 : S ← ρ (Y )
+21 : (X, C ) ← ξ(⌈S⌉ , M )
+μ μ
+r
+22 : Y ← X ∥ (⌊S⌋ ⊕ ι )
+c M
+23 : Y ← (⌈Y ⌉ ⊕ ω(⌊Y ⌋ )) ∥ ⌊Y ⌋
+r c c
+24 : C ← ⌈C ∥ . . . ∥ C ⌉
+1 μ |M |
+a
+25 : S ← ρ (Y )
+26 : T ← ⌈S⌉ ⊕ K
+τ
+27 : return (C, T )
+ξ(S, I)
+28 : Y ← FeistelSwap(S) ⊕ I
+29 : O ← S ⊕ I
+30 : return (Y, O)
++
+21] in terms of EncC and EncM.
+( )
+−q(q − 1)
+− exp + ϵ ,
+128
+2
+SchwaemmIV.Enc that result
+CMT security also includes finding
+A that wins the
+(K, N, A, M ), (K, N, A, M ), in
+TagColl (see Fig. 15). Hence we can
+TagColl
+Adv (A) .
+SchwaemmIV
+For this, we construct a
+H obtained from the
+, and output length 128. Further, its initial
+, which outputs (K, N, A, M ), (K, N, A, M ).
+B makes the same query to its own
+A. Then B computes the state S (and
+i
+Schwaemm evaluated in
+IV
+)). Denote by S and S (and respectively
+i,r i,c
+S (and respectively S ). The
+i i
+54
+[page 54]
+adversary B then outputs
+X = K ∥ N ∥
+(S ⊕ ξ (S , A ) ⊕
+1,r 2 1,r 1
+(Sα,r ⊕ ξ2(Sα,r , Aα) ⊕
+(S ⊕ ξ (S , M
+α+1,r 2 α+1,r
+(Sα+μ,r ⊕ ξ2(Sα+μ,r , M
+X = K ∥ N ∥
+(S1,r ⊕ ξ2(S1,r , A1) ⊕
+(S ⊕ ξ (S , A )
+α,r 2 α,r α
+(S ⊕ ξ (S , M
+α+1,r 2 α+1,r
+(S ⊕ ξ (S , M
+α+μ,r 2 α+μ,r
+which guarantees that H(X) (and H(X), respectively) models
+(K, N, A, M ) (and (K, N, A, M ), respectively). More precisely, instead of the state-update-
+function, XORing of the input, and rate-whitening applied in
+XOR a suitable value which imitates these operations. A visualization for this is provided
+in Fig. 35.
+Next, we show that if A wins the game
+constructed adversary B wins the game ShiftedColl
+winning implies that (K, N, A, M ) ̸= (K, N, A, M
+computed with Schwaemm —agree. Note that the latter implies that
+IV
+S ⊕ K, hence by choice of X and X it holds that
+α+μ+1,c
+Further, the fact that (K, N, A) ̸= (K, N, A
+this is obvious while for (K, N ) = (K, N ) and
+X differ at the point where the associated data blocks differ for the first time. This implies
+that B wins the game ShiftedColl128.
+Using the indifferentiability of sponges (cf. Theorem 10), we can replace
+function F, as there exists an efficient simulator for the underlying permutation such that
+A cannot distinguish between H and F. This yields
+ShiftedColl
+128
+Adv (A) ≤
+H
+−256 2 −256
+(1−2 )q +(1+2 )q
+for ϵ > , which results from the application of Theorem 10.
+129
+2
+As a last step, we observe that for a random function
+unlikely that B wins the game ShiftedColl
+128
+the game ShiftedColl against F with q queries, finds a collision in the following list of
+128
+uniformly distributed elements
+L = {F(X ) ⊕ ⌈X ⌉ , F(X ) ⊕ ⌈
+1 1 2
+128
+≥128
+for X ∈ {0, 1} being the inputs B queries to
+i
+this is bounded above by
+(
+−
+1 − exp
+127
+for q ≤ 2 . In total, we obtain
+ShiftedColl128
+Adv (A) ≤ Adv
+H
+≤ 1
+which finishes the proof of the theorem.
+ω (S )) ∥ . . . ∥
+c,r 1,c
+ωc,r (Sα,c)) ∥
+) ⊕ ω (S )) ∥ . . . ∥
+1 c,r α+1,c
+μ) ⊕ ωc,r (Sα+μ,c)
+ωc,r (S1,c)) ∥ . . . ∥
+⊕ ω (S )) ∥
+c,r α,c
+) ⊕ ω (S )) ∥ . . . ∥
+1 c,r α+1,c
+) ⊕ ω (S ) ,
+μ c,r α+μ,c
+Schwaemm evaluated on
+IV
+Schwaemm , for H we
+IV
+TagColl against Schwaemm , then the
+IV
+against H. First observe that A
+128
+) and the corresponding tags T and T —
+S ⊕ K =
+α+μ+1,c
+⌈ ⌉
+H(X) ⊕ ⌈X⌉ = H(X) ⊕ X .
+128
+128
+), implies that X ̸= X: for (K, N ) ̸= (K, N )
+A ̸= A, a simple analysis shows that X and
+H by a random
+ShiftedColl
+128
+Adv (A) + ϵ ,
+F
+≥128 128
+F : {0, 1} → {0, 1} , it is
+. For this, note that an adversary that wins
+X ⌉ , . . . , F(X ) ⊕ ⌈X ⌉ } ,
+2 q q
+128 128
+F. By Theorem 11, the probability for
+)
+q(q − 1)
+,
+128
+2
+ShiftedColl128
+(A) + ϵ
+F
+( )
+−q(q − 1)
+− exp + ϵ ,
+128
+2
+55
+[page 55]
+A
+1
+ξ
+S1,r
+N ∥ K
+ρ
+S1,c
+IV
+N ∥ K (S ⊕ ξ (S
+1,r 2 1,r
+S1,r
+256
+0
+ρ
+S1,c
+IV
+Figure 35: Illustration of a proof step for Schwaemm
+represented as a plain sponge as is shown for the first XOR in the above figure.
+Game ShiftedColl
+κ
+1 : X, X ← A()
+2 : if X = X
+3 : return 0
+4 : return (F(X) ⊕
+Figure 36: Security game ShiftedCollκ defined for a function
+used in the proof for SchwaemmIV (Theorem 17).
+C Deferred Proofs
+C.1 Proof of Lemma 2
+Proof. We construct AC as shown in Fig. 5. As input it receives
+arbitrary even number of associated data block
+n 32
+$
+at random, i.e., A2, . . . , Aα ← {0, 1} .
+proceeds by inverting S using the ideal tweakable cipher to obtain
+A first computes S ← Y ⊕ A followed by computing
+2i+1
+the state-update-function ξ and the ideal tweakable cipher. Denote the resulting state by
+Y∗ (see also the state marked in red in Fig. 3). Adversary
+as A1 ← Y∗ which ensures that EncC(K, N, A
+The number of queries to the ideal tweakable cipher
+⌊ ⌋
+α
+plus for the for-loop.
+2
+C.2 Proof of Lemma 3
+Proof. We construct adversary A as shown in Fig. 5 which gets
+M
+For ease of exposition, we assume that the length of
+n
+34
+n. Let C , . . . , C ←− C. The adversary
+1 γ
+32
+We assume that these blocks are chosen to exhibit a valid padding.
+33
+This corresponds to the input of the last application of
+34
+This is justified by letting A choose a message satisfying this.
+. . .
+ω ρ
+. . .
+, A ) ⊕ ω (S ))
+1 c,r 1,c
+. . .
+ρ
+. . .
+(Theorem 17). Schwaemm is
+IV IV
+⌈ ⌉
+F(X) = ⌈X⌉ ⊕ X )
+κ κ
+≥κ κ
+F : {0, 1} → {0, 1} and
+(K, N, S). It chooses an
+α and chooses all except the first block
+n 33
+In addition, A sets Aα+1 ← 0 . Then A
+α
+Y . For i ∈ {1, . . . , },
+2
+˜−1
+Y ← E (K, A , S), inverting
+2i
+A sets the first associated data
+) = S.
+⌊ ⌋
+˜ α
+E by A is + 1: the initial one
+2
+(K, N, (C, T )) as input.
+C is a multiple of the block size
+A first sets Y ← T and then computes
+M
+ξ in the upper part of Fig. 3.
+56
+[page 56]
+−1
+S ← G (Y ). For i ∈ {1, . . . , γ}, AM computes
+computation of (S, Mi) ← Aξ (Y, Ci) from Lemma 1. Finally,
+M = M1 ∥ . . . ∥ Mγ . By construction, it holds that
+˜
+inverted all invocations of E and ξ during Enc
+˜
+A queries the ideal tweakable cipher E a total of
+C.3 Proof of Lemma 4
+Proof. For the proof of the claim, we define the following auxiliary events:
+1. Event E (target hitting query):
+t
+A makes a query Y to ρ such that ⌊ρ(
+⌊ ⌋
+−1
+that ρ (S) = IV.
+⋆
+c
+2. Event Ec (colliding queries):
+A makes queries Y ̸= Y to ρ such that
+⌊
+−1
+ρ and S to ρ such that ⌊ρ(Y )⌋ =
+c
+Next, we show that if A triggers PP, then it triggers one of the events defined above. For
+the proof assume that PP holds and denote the problematic paths
+first consider the case that there is at least one backward edge in
+without loss of generality that P contains at least one backward edge. Note that for each
+PS-path that contains at least one backward edge, we can define a corresponding minimal
+PS-path containing exactly one backward edge. To do this—starting from the end of the
+path—all edges are removed, until the last edge of the path is a backward edge and all
+other edges (if any remain) are forward edges. For sake of simplicity, we write
+the minimal path corresponding to P in the following and write it as
+P =Z |Y → · · · → S |Z
+0 0 s−2 s−2
+We further distinguish the following two sub-cases:
+Case 1: s = 1
+The path is simply Z0|Y0 → S1 and A
+−1
+⌊Y0⌋ ⋆ = IV and ρ (S1) = Y0, hence in particular
+c
+A’s query triggered event Et.
+Case 2: s ≥ 2
+The path is Z0|Y0 → · · · → Ss−2|Zs−2|
+last edge, all edges are forward edges. By construction, we have
+Furthermore, S is the result of querying
+s−1
+−1
+result of querying S to ρ (backward edge). This yields that these two queries
+s
+trigger event E .
+c
+We now consider the case that the penultimate states
+contain no backward edges. For such a pair of paths
+imal pair of PS-paths by choosing s + s minimal such that
+and Y = Y still hold. We consider the minimal pair of paths corresponding to
+s−1 s−1
+and—for sake of simplicity—also denote them by
+representation
+P =Z |Y → · · · → S |Z |Y
+0 0 s−2 s−2
+P =Z0|Y 0 → · · · → Ss−2|Zs−2
+35
+Note that we drop the counter which is part of the tweak for simplicity.
+˜−1 35
+Y ← E (K, N, S) followed by the
+AM outputs (S, M ), where
+EncM(K, N, S, M ) = (C, T ) as AM
+—using Lemma 1 for the latter.
+M
+μ times.
+−1
+Y )⌋ ⋆ = IV or A makes a query S to ρ such
+c
+⌊ ⌋
+⌊ρ(Y )⌋ = ρ(Y ) or A makes queries Y to
+c
+⌋ c
+−1
+ρ (S) .
+c
+A finds by (P, P ). We
+(P, P ). We assume
+P also for
+|Y → S |Z |Y → S .
+s−2 s−1 s−1 s−1 s
+−1
+queried S1 to ρ . By construction, we have
+⌊ ⌋
+−1
+ρ (S1) = ⌊Y0⌋ ⋆ = IV. Thus
+⋆ c
+c
+Ys−2 → Ss−1|Zs−1|Ys−1 → Ss. Except for the
+⌊S ⌋ = ⌊Y ⌋ .
+s−1 s−1
+c c
+Y to ρ (forward edge) and Y is the
+s−2 s−1
+Y and Y are equal, but P and P
+s−1 s−1
+(P, P ), we define the corresponding min-
+(Z , . . . , Z ) ̸= (Z , . . . , Z )
+0 s−1 0 s−1
+(P, P )
+(P, P ). As before we use the following
+→ S |Z |Y → S
+s−2 s−1 s−1 s−1 s
+|Y s−2 → Ss−1|Zs−1|Y s−1 → Ss .
+57
+[page 57]
+Without loss of generality, we further assume
+three sub-cases:
+Case 1: s = 1 ∧ s = 1
+The paths are simply Z |Y → S and
+0 0 1
+⌈ ⌉
+⌈Y ⌉ = Z and Y = Z which leads to a contradiction as
+0 0 0 0
+r r
+problematic paths have different inputs) but
+Case 2: s = 1 ∧ s ≥ 2
+The paths are
+Z |Y → S
+0 0 1
+Z |Y → · · · → S |Z
+0 0 s−2 s−2
+We have ⌊Y ⌋ = IV by construction and
+0 ⋆
+⌊ c ⌋
+to deduce S = IV. Since S
+s−1 ⋆ s−1
+c
+triggered event E .
+t
+Case 3: s ≥ 2 ∧ s ≥ 2
+The paths are
+Z |Y → · · · → S |Z |
+0 0 s−2 s−2
+Z |Y → · · · → S |Z
+0 0 s−2 s−2
+Consider the penultimate edges of both paths, i.e., the edges from
+from Y to S , which are both forward edges. By assumption,
+s−2 s−1
+holds. We have to distinguish two more cases based on the inputs
+Case 3.1: Zs−1 = Zs−1
+From Ys−1 = Y s−1 and Zs−1 =
+Then, however, one can obtain a pair of shorter paths by dropping the last
+edges of both P and P while maintaining the desired property. Thus this case
+is impossible as it contradicts the minimality of the paths.
+Case 3.2: Z ̸= Z
+s−1 s−1
+As Y = Y and Z ≠ Z
+s−1 s−1 s−1 s−
+⌊ ⌋
+S . Then Y ̸= Y and the queries on
+s−1 s−2 s−2
+c
+E .
+c
+Collecting the above, yields
+Pr[PP] ≤ Pr[E ∨ E
+t
+⋆
+We apply Lemma 6 for c and obtain Pr [E
+q(q−1)
+Pr[E ] ≤ .
+c c
+2
+C.4 Proof of Theorem 3
+Proof. In the proof of [BS23, Theorem 8.6], the advantage is decomposed as follows
+CR
+Adv (A) = Pr[CP] ≤
+H
+for CP the event that A finds a pair of colliding paths. Bounding the first summand works as
+in the original proof—hence we do not repeat it here—and results in
+For the second summand, we apply Lemma 4, which gives
+s ≤ s and distinguish between the following
+Z |Y → S . By construction, we have
+0 0 1
+Z ̸= Z (recall that
+0 0
+Y = Y . Thus, this case cannot occur.
+0 0
+|Y → S |Z |Y → S .
+s−2 s−1 s−1 s−1 s
+Y = Y by assumption. This allows
+0 s−1
+is the result of querying Y to ρ, this query
+s−2
+Y → S |Z |Y → S
+s−2 s−1 s−1 s−1 s
+|Y → S |Z |Y → S .
+s−2 s−1 s−1 s−1 s
+Y to S and
+s−2 s−1
+Y = Y
+s−1 s−1
+Z and Z :
+s−1 s−1
+Zs−1, we can conclude that Ss−1 = Ss−1.
+, we can deduce S ̸= S and ⌊S ⌋ =
+1 s−1 s−1 s−1
+c
+Y and Y triggered event
+s−2 s−2
+] ≤ Pr[E ] + Pr[E ] .
+c t c
+q
+] ≤ ⋆ and once again for c, which gives
+t c −1
+2
+Pr[CP ∧ ¬PP] + Pr[PP] ,
+q(q−1)
+Pr [CP∧¬PP] ≤ .
+w
+2
+q q(q−1)
+Pr[PP] ≤ + .
+c⋆−1 c
+2 2
+58
+[page 58]
+C.5 Proof of Theorem 5
+Proof. Adversary B simply runs (K, N, A), (
+and outputs (K, N, A, M ), (K, N, A, M ). Since
+K ̸= K and
+EncC(K, N, A) = Enc
+Using the fact that Ae is a full-CpP scheme, we get
+zp-Ae.Enc(K, N, A, M ) = Enc
+= Enc
+= Enc
+= zp
+Thus, B wins game CMTK.
+C.6 Proof of Theorem 7
+Proof. For sake of simplicity, we give the proof for the case
+generates an arbitrary context-message-pair
+(C, T ) ← zp-Elephant.Enc(K, N, A, M ). Let
+n
+message blocks, where it holds that M = 0
+1
+˜
+blocks C = C ∥ . . . ∥ C , where C = E(K,
+1 μ 1
+do these computations, A needs to make μ
+Next, A chooses K ̸= K at random to make sure that the attack is a valid
+To find the second nonce N , A queries (K, (0
+This guarantees that the first ciphertext block
+when using N . To find M , A computes M
+i
+This then yields that (K, N, M ) and (K, N, M
+z
+Enc (K, N, 0 ∥ M ) = C
+M
+Next, A chooses arbitrary A and computes
+that result in the same tag, i.e., EncT (K, N, A, C
+ing committing attack against Elephant (cf. Theorem 12); the mere difference is that
+targets the second associated data block since it has already fixed
+of the first associated data block. Adversary
+From the above we can conclude that the outputs by
+(C, T ), which, together with the fact that K
+CMT
+K
+Adv
+zp-Elephant
+˜
+The number of queries to E by A accumulate to
+(K, N, M ) and (K, N, M ); and 2γ + α + α for computing
+The proof generalizes to the case z ≤ n by letting
+n−z
+first bits are 0 , which ensures that the first message block is
+C.7 Proof of Theorem 8
+Proof. The adversary A picks a key-nonce pair
+arbitrary message M and computes C ← Enc
+and ν + 1 queries to ρ . Subsequently, the adversary applies a birthday attack on the tag,
+1
+by computing Enc (K, N, ·, C) for different associated data. By [BS23, Section 8.3], a
+T
+K, N, A) ← A, picks an arbitrary message M ,
+A wins the game KeyColl, it holds that
+C(K, N, A) =: S∗ .
+z
+(Enc (K, N, A), 0 ∥ M )
+M C
+z
+(S , 0 ∥ M )
+M ∗
+z
+(Enc (K, N, A), 0 ∥ M )
+M C
+-Ae.Enc(K, N, A, M ) .
+z = n. The adversary A
+(K, N, A, M ) and computes the ciphertext
+n
+z
+M , . . . , M ←− pad ∗ (0 ∥ M, n) be the μ
+1 μ 0
+. Therefore, the ciphertext consists of μ n-bit
+˜
+(0, 1), N ) ⊕ M = E(K, (0, 1), N ). In order to
+1
+˜
+queries to E.
+CMT attack.
+K
+−1
+˜
+, 1), C ) to E and sets the response to be N .
+1
+C is an encryption of the all-zero message
+1
+˜
+← E(K, (i − 1, 1), N ) ⊕ C , for i ∈ {2, . . . , μ}.
+i
+) yield the same ciphertext, i.e.,
+z
+= Enc (K, N, 0 ∥ M ) .
+M
+T ← EncT (K, N, A, C). It remains to find A
+) = T . The attack is effectively the exist-
+A
+N which determines part
+A then outputs (K, N, A, M ), (K, N, A, M ).
+A result in the same ciphertext
+̸= K, yields that
+(A) = 1 .
+2μ + 2γ + α + α: 2μ for computing
+A and A.
+A choose the message such that the
+n
+0 .
+(K, N ) at random. It then picks an
+z
+(K, N, 0 ∥ M )—making μ queries to ρ
+M 3
+59
+[page 59]
+1
+collision is found with probability after trying
+2
+and A be the associated data that led to a collision as part of the birthday attack. Finally,
+A outputs (K, N, A, M ), (K, N, A, M ).
+For each associated data, A makes α + γ
+queries to ρ (evaluating Isap.Rk). In total, the queries by
+1
+τ
++1
+ν + 1 queries to ρ , q = (2 2 + 1)(α + γ + 2)
+1 2
+τ
++2
+2
+2 + 1 different associated data. Let A
++ 2 queries to ρ (evaluating Enc ) and κ + 1
+2 T
+τ
++1
+A are q = (2 2 + 1)(κ + 1) +
+1
+queries to ρ , and q = μ queries to ρ .
+2 3 3
+60
+[page 60]

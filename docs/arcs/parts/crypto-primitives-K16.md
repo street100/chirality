@@ -5,7 +5,7 @@ title: the law gate at Keccak-f[1600], checks 2 to 8 of §The gate at Keccak-f[1
 kind: tool
 origin: new
 req: 3
-status: draft
+status: audited
 updated: 2026-10-04
 ---
 
@@ -64,11 +64,11 @@ Measured 2026-10-04 at `ccbd29b`. Each line below was opened at the cited place.
 | the translation the steps are read from: 38 properties, with check-by-check instruments | `docs/translations/keccak-p.md:5` (`status: current`), check table `:298-308`; the inverses as properties 6, 9, 12, 14 and 33 at `:121`, `:124`, `:127`, `:129`, `:148` | audited | E205 |
 | **E205's SPEC, which already plans checks 1 to 8 and 10(a)(b) as rows of E205's own gate, each with the mutants the arc names** | `docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:221-237` (`status: audited`, `:6`); the deliverable states it at `:28-29` | SPEC, audited | E205's steps 1 to 5 |
 | where each check lands in E205's plan: check 2 at step 2, 3 at step 2, 4 at steps 1 and 3, 5 at steps 1 and 2, 6 at step 3, 7 at step 5, 8 at step 4 | `docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:229-235`; steps at `:138-219` | SPEC, audited | none built past step 1 |
-| E205's SPEC names this row as a non-goal and as *"The law gate over the steps: `crypto-primitives/K16`"* | `docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:43`, `:298` | — | the contradiction is §3's |
+| E205's SPEC names this row as a non-goal and as *"The law gate over the steps: `crypto-primitives/K16`"*. The pointer comes from `K2`'s design, which wrote it while `K16` was the gate at the smallest member (`docs/arcs/parts/crypto-primitives-K2.md:345`). That scope lapsed under `records/author-calls.md:661`, and the SPEC's own §4 holds the checks themselves | `docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:43`, `:298` | — | the contradiction is §3's |
 | check 7's inverses, written test-side in E205's gate, each composed with its forward step first; mutants ρ⁻¹ rotating the forward way and the constants in forward order | `docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:207-219`, Q2 at `:276-280` | SPEC, waits on `:674` | nothing |
 | the open author call on where the five inverses live, (a) test-side, (b) an inverse-module row, (c) unrun; `unreviewed` | `records/author-calls.md:674` | open | E205 step 5 |
-| `rho-off` and `rc-bit`, the constant generators, 61 lines | `lib/crypto/keccak-p.chiral:25-35`, `:42-61` | IMPLEMENTED | the gate fixture only (`docs/definitions/status-ledger.md:227`) |
-| phase 38: rows G1, G2 and G3 cover check 4's offsets and distinctness and check 5's constants against `KECCAKIV1600`; mutants M1 to M3 killed; 221 lines of shell | `tools/test/run-tests.sh:395`; `tools/test/keccak-p.sh:13-28` | ENFORCED, for checks 4 and 5's constant halves | the suite |
+| `rho-off` and `rc-bit`, the constant generators, 61 lines | `lib/crypto/keccak-p.chiral:25-35`, `:42-61` | SEEDED, the ledger's section at `docs/definitions/status-ledger.md:218` | the gate fixture only (`docs/definitions/status-ledger.md:227`) |
+| phase 38: rows G1, G2 and G3 cover check 4's offsets and distinctness and check 5's constants against `KECCAKIV1600`; mutants M1 to M3 killed; 221 lines of shell | `tools/test/run-tests.sh:395`; `tools/test/keccak-p.sh:13-28` | a gate runs and its mutants are killed, for checks 4 and 5's constant halves; the ledger files E205 step 1 as SEEDED (`docs/definitions/status-ledger.md:218`, `:227`) | the suite |
 | no state, step, round or permutation: steps 2 to 5 wait on the `Bits n` family | `docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:18-22`, `:57`; `records/author-calls.md:626` | — | — |
 | the rotate that checks 4 and 6 run through has no owner yet | `records/author-calls.md:668` (`unreviewed`); E205 step 3 waits on it, `docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:180-189` | open | — |
 | the ruling: every gate is chirality, no new shell gate; a gate needed before E208 lands waits for E208; `keccak-p.sh` ports under `enforcement/N39` | `records/author-calls.md:546` | ruled | E208 SPEC `:453-459` lists `keccak-p.sh` in the closed seed of shell gates |
@@ -88,7 +88,34 @@ declares. This row transcribes no vector. `K38` (`:239`) owns the mutant set as
 a set, read off each check's *Mutant* line (`:1104`). This row runs the mutants
 of checks 2 to 8 and does not decide what a complete set is. The field laws of
 the pair and of Shamir are in the cells of `K56`, `K57` and `K59` (`:1221-1224`),
-so *"the field axioms"* in this row's title has passed to them.
+so *"the field axioms"* in this row's title has passed to them. `K56` and `K57`
+also take requirement 3 *"in the form `K15`, `K16`, `K24` and `K38` fix at
+f[1600]"* (`:1221`, `:1222`). With this row closed, the form `K16` gives them is
+E205's gate (`docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:221-237`),
+judged natively as Shape A below.
+
+**Laws the cell once named that no check carries.** The 2026-09-30 ⚑ in the cell
+named *"χ's weight tables, θ's kernel and branch number, π's cycle"*. The
+governing ⚑ of 2026-10-03 replaces that list with checks 2 to 6 and 8. π's cycle
+is check 3 and θ's kernel is check 6. χ's weight tables and θ's branch number
+are in no check. The translation lists them as properties 21, 28 and 30
+(`docs/translations/keccak-p.md:136`, `:143`, `:145`), among the published
+properties no check of the gate tests (`:158-160`). Rung 0's cell still quotes
+the weight tables as its published numbers (`docs/arcs/crypto-primitives-arc.md:191`).
+FD-58 (`records/findings.md:1681`) and FD-60 (`:1880`) name this row as where a
+step's tables, degree growth and the linear layer's invariant-subspace check
+could be carried. Each is a law on one step of E205's module and would land as
+a row beside check 2 or 6 in E205's gate, so none reopens the delta. Whether any
+of them is owed at all is the author's.
+
+**Prior art.** The published tests for the permutation are vectors: XKCP's
+intermediate-value files (FD-54, `records/findings.md:1439-1460`). The Keccak
+team's analysis code is a trail search, KeccakTools (FD-60, `:1832`). No `FD`
+row pins a published suite that checks Keccak-p's step laws as laws. A grep of
+`records/findings.md` for *property-based* and *property test* matches nothing,
+and *law gate* matches only this row's own name. Whether XKCP or KeccakTools
+ships step-law tests is unpinned and is owed research. It does not bear on the
+close.
 
 ## 3. The delta
 
@@ -118,7 +145,10 @@ Three things the row's work owes are real, and none of them is an element:
    here. (a) `docs/arcs/crypto-primitives-arc.md:1089-1090` and `:1122-1123` say
    a limit row is owed at `records/lenses/limits.md`, but LIM-24 exists there at
    `:327`. (b) The cell's title and requirement 3's `:109` still say *"smallest
-   member of each family"*, which `:134` lapses in prose only.
+   member of each family"*, which `:134` lapses in prose only. (c) `K56` and
+   `K57` (`:1221`, `:1222`) take their requirement 3 form from `K16`, which now
+   points to E205's gate. (d) Rung 0's cell (`:191`) still quotes χ's weight
+   tables, which no check reads (§2).
 
 **Verdict:** `closed`. E205 owns checks 2 to 8 and their mutants: SPEC'd and
 audited, with step 1 built and gating check 4's offsets and check 5's constants
@@ -134,7 +164,7 @@ they are kept below because they fix the form the deferred revisit inherits.
 ### Shape A: checks 2 to 8 stay E205's gate rows, and the row closes
 - **Form:** E205's gate runs checks 1 to 8 and 10(a)(b), as its audited SPEC
   says (`:221-237`). On E208's floor the gate is split in two. The build half
-  stays in `tools/test/keccak-p.sh`, which per `docs/arcs/parts/enforcement-N10.md:223-226`
+  stays in `tools/test/keccak-p.sh`, which per `docs/arcs/parts/enforcement-N10.md:224-228`
   builds the fixture ELF and each mutant fixture with `$CC` over a scratch
   `lib/`. The judgment half is a native judge: raw `.chiral` holding the logic
   and the entry def, with its crossings imported from a `.port`, and no `.prog`
@@ -181,12 +211,12 @@ B only moves those checks from one owner to another.
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
 | 1 | Does checks 2 to 8 need an element of its own? | RESOLVED: no | `docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:221-237` places all seven in E205's gate with their mutants, and the SPEC is audited (`:6`) |
-| 2 | Where check 7's five inverses live | DEFERRED(E205), step 5, which waits on `records/author-calls.md:674` | `:674` is `unreviewed`, with options (a), (b) and (c). This design takes no option. Under Shape A the inverses are written by whatever `:674` rules, and check 7 stays in E205's gate under every option except (c), which leaves it unrun |
+| 2 | Where check 7's five inverses live | DEFERRED(E205), step 5, which waits on `records/author-calls.md:674` | `:674` is `unreviewed`, with options (a), (b) and (c). This design takes no option and does not say where check 7 runs under any of them. Under each option the work lands in E205's gate or in a row that `:674` itself would create, so none leaves an element for this row to mint |
 | 3 | Shell or native judgment for checks 2 to 8 | RESOLVED: native | `records/author-calls.md:546`, *"No new gate is written in shell"*, and a gate needed before E208 lands waits for E208 |
 | 4 | Where the native rows are written, and in what file kind | DEFERRED(E205), a revisit of its SPEC against `records/author-calls.md:546` and `:698` | the SPEC's step 2 to 5 rows are planned for `tools/test/keccak-p.sh` (`:28`, `:251-255`), which predates the clause at `b1567cb`. The file kind is `.chiral` plus `.port`, by `:698`. The existing step 1 rows, G1 to G3, port under `enforcement/N39` (`docs/arcs/enforcement-arc.md:593`) |
 | 5 | Whether a law's expected value may be computed by calling the module | RESOLVED: no | `docs/arcs/parts/enforcement-N10.md:222`: a judge's import closure holds no module that defines what it judges. Each law's expected side is computed from the cited formula under `pv-meaning` |
 | 6 | Whether the gate shows bijectivity over every state | RESOLVED: no; LIM-24 | `docs/arcs/crypto-primitives-arc.md:1080-1090`, `records/lenses/limits.md:327`; ruled at `records/author-calls.md:661`, the session's second reading open to veto |
-| 7 | The field laws of Poly1305, ChaCha20 and GF(256) | DEFERRED(`crypto-primitives/K56`, `K57`, `K59`) | each row's cell carries its own laws (`docs/arcs/crypto-primitives-arc.md:1221`, `:1222`, `:1224`) |
+| 7 | The field laws of Poly1305, ChaCha20 and GF(256) | RESOLVED: not this row's | the arc gives each to its own row: `crypto-primitives/K56`, `K57` and `K59` carry their laws in their cells (`docs/arcs/crypto-primitives-arc.md:1221`, `:1222`, `:1224`). Those rows are unminted, so this states scope and is no deferral |
 
 **What checks 2 to 8 wait on, in E205's order.** E208 built: the floor and
 `judge_build`, with E208's SPEC amended from `.prog` judges (`:83-85`, `:132-139`)
@@ -212,8 +242,9 @@ deferred, not answered.
     their rows as a native judge on E208's floor in Shape A's form, and so that
     `:43` and `:298` stop naming `K16` as the owner of the law gate;
   - in the arc, the two drifts of §3 item 3: the owed-limit lines at `:1089-1090`
-    and `:1122-1123` against LIM-24, and the stale *"smallest member"* wording at
-    `:109` and `:217`;
+    and `:1122-1123` against LIM-24, the stale *"smallest member"* wording at
+    `:109` and `:217`, `K56` and `K57`'s pointer to the form `K16` fixes, and
+    rung 0's weight-table numbers that no check reads;
   - next in the arc's order (`docs/arcs/crypto-primitives-arc.md:1144`): the
     designs of `K24`, `K15` and `K38`.
 - **Size:** 0 files and 0 lines in `lib/`, `prog/` and `tools/`. The revisit

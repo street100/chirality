@@ -1,0 +1,6666 @@
+A preliminary version of this paper appears in the proceedings of EUROCRYPT 2022. This is the
+full version.
+Efficient Schemes for
+Committing Authenticated Encryption
+1
+Mihir Bellare
+July 23, 2024
+Abstract
+This paper provides efficient authenticated-encryption (AE) schemes in which a ciphertext is
+a commitment to the key. These are extended, at minimal additional cost, to schemes where the
+ciphertext is a commitment to all encryption inputs, meaning key, nonce, associated data and
+message. Our primary schemes are modifications of GCM (for basic, unique-nonce AE security)
+and AES-GCM-SIV (for misuse-resistant AE security) and add both forms of commitment
+without any increase in ciphertext size. We also give more generic, but somewhat more costly,
+solutions.
+1
+Department of Computer Science & Engineering,
+mihir@eng.ucsd.edu. URL: http://cseweb.ucsd.edu/~mihir/
+and a gift from Microsoft.
+2
+Department of Computer Science, Florida State
+cs.fsu.edu/~tvhoang/. Supported in part by NSF grants CNS-2046540 (CAREER), CICI-1738912, and CRII-
+1755539.
+2
+Viet Tung Hoang
+University of California San Diego, USA. Email:
+. Supported in part by NSF grant CNS-1717640
+University, USA. Email: tvhoang@cs.fsu.edu. URL:
+1
+[page 1]
+Contents
+1 Introduction 4
+2 Preliminaries 8
+3 Committing AE Framework 10
+4 Some Building Blocks 14
+5 A Committing Variant of GCM 17
+6 A Committing Variant of AES-GCM-SIV 20
+7 Adding Key-Committing Security To Legacy AE 25
+References 29
+A Relations Among Committing Notions 33
+B GHASH As a Weakly Regular Hash 33
+C A Lower Bound on Multi-collision Resistance 34
+D Proof of Lemma 4.1 35
+E Proof of Proposition 4.2 37
+F Proof of Proposition 4.3 38
+G Proof of Proposition 4.4 39
+H An Attack on the ITP Construction 41
+I Proof of Proposition 4.5 42
+J Proof of Theorem 5.1 43
+K Proof of Theorem 5.1 44
+L Proof of Theorem 3.1 48
+M Proof of Theorem 3.2 48
+N Proof of Proposition 6.1 50
+O Proof of Proposition 6.3 53
+P Proof of Proposition 6.4 54
+Q Proof of Theorem 6.5 56
+R Proof of Theorem 6.6 56
+2
+[page 2]
+S Proof of Theorem 7.2 60
+T Proof of Theorem 7.3 62
+3
+[page 3]
+1 Introduction
+Symmetric encryption is the canonical primitive of cryptography, with which the field is often iden-
+tified in the popular mind. Over time, the primitive has evolved. Failures of privacy-only schemes
+lead to the understanding that the goal should be
+syntax, meanwhile, has gone from randomized or counter-based [7] to nonce-based [47, 46].
+Recent attacks and applications [39, 29, 3, 26, 4] motivate another evolution. Namely, a cipher-
+text should be a commitment to the key, and beyond that, possibly even to other or all the inputs
+to the encryption process.
+In this paper we contribute definitions and new schemes for such committing authenticated
+encryption. Our schemes combine efficiency, security and practicality attributes that may make
+them attractive for inclusion in cryptographic software libraries or for standardization.
+Background. In a nonce-based symmetric encryption scheme
+associated data A and message M to deterministically return a ciphertext
+with decryption recovering via M ← SE.Dec(K, N, A, C
+vacy and authenticity of the message. In its most basic form, called UNAE (Unique-Nonce AE
+security) this is under the assumption that nonces are unique, meaning never reused across encryp-
+tions [47, 46]. MRAE (Misuse-resistant AE security) is stronger, asking in addition for best-possible
+security under any reuse of an encryption nonce [48].
+A central scheme is GCM [41]. It is a government standard [24] and is used in TLS [49].
+Other standardized and widely-used schemes are
+14, 15]. All these are UNAE-secure. AES-GCM-SIV
+standardization.
+For both UNAE and MRAE, proofs are the norm, but the bar is now high: not only multi-
+user (mu) security [12] —reflecting that deployment settings like TLS have millions of users— but
+with bounds that are good, meaning almost the same as for the single-user setting.
+analyses show that GCM has such UNAE security [12, 40, 33], and likewise for the MRAE security
+of AES-GCM-SIV [19]. Henceforth when we refer to UNAE or MRAE, it means in the mu setting.
+Committing security. We formalize, in a systematic way, different notions of what it means for
+a ciphertext C ← SE.Enc(K, N, A, M ) to be a commitment. For the purposes of this Introduction,
+we can confine attention to two notions, CMT-1 and CMT-4.
+that the commitment be to the key K. In the game formalizing this, the adversary returns a
+pair ((K1, N1, A1, M1), (K2, N2, A2, M2)) satisfying
+A , M ) = SE.Enc(K , N , A , M ). Extending this, CMT-4 asks that the commitment be, not just
+1 1 2 2 2 2
+to the key, but to K, N, A, M , meaning to all the inputs to
+the requirement K ̸= K being replaced by (K
+1 2 1
+think of the integer ℓ in the notation CMT-ℓ as the number of inputs of
+Clearly CMT-4 → CMT-1, meaning any scheme that is CMT-4-secure is also CMT-1-secure,
+and the implication is strict. (There exist CMT-1-secure schemes that are not CMT-4-secure.)
+In Section 3, we also consider CMT-3, simpler than, but equivalent to, CMT-4; we give alterna-
+tive, decryption-based formulations of all these definitions but show the two equivalent for schemes
+that, like all the ones we consider, satisfy the syntactic requirement of tidiness [43]; and finally we
+extend the notions from 2-way committing security to
+s ≥ 2 which will enter results.
+Simple counterexamples show that neither UNAE nor MRAE security imply even CMT-1-
+security. And the gap is real: attacks from [39, 4, 29] show that
+ChaCha20/Poly1305 and OCB [47] are all CMT-1-insecure.
+authenticated encryption [9, 37]. The underlying
+SE, encryption takes key K, nonce N ,
+C ← SE.Enc(K, N, A, M ),
+) [47, 46]. AE security asks for both pri-
+XSalsa20/Poly1305 and ChaCha20/Poly1305 [16,
+[50, 31] is a leading MRAE scheme poised for
+Dedicated
+The primary, CMT-1 notion asks
+K1 ̸= K2, and is successful if SE.Enc(K1, N1,
+SE.Enc. The game changes only in
+, N , A , M ) ̸= (K , N , A , M ). As a mnemonic,
+1 1 1 2 2 2 2
+SE.Enc to which we commit.
+s-way committing security for a parameter
+GCM, XSalsa20/Poly1305,
+4
+[page 4]
+Prior notions. The notion of key-committing (KC) security, asking that a ciphertext is a com-
+mitment to the key, starts with Abdalla, Bellare and Neven (ABN) [3], who called it robustness
+and studied it for PKE and IBE. Their definitions were strengthened by Farshim, Libert, Pater-
+son and Quaglia [25]. Now calling it key-robustness, Farshi, Orlandi and R¸
+it to randomized symmetric encryption. Albertini, Duong, Gueron, K¨
+(ADGKLS) [4] and Len, Grubbs and Ristenpart (LGR) [39] consider it for nonce-based symmetric
+encryption, giving definitions slightly weaker than CMT-1.
+Grubbs, Lu and Ristenpart (GLR) [29] consider committing to the header and message. CMT-4
+is stronger in that it asks for the commitment to be not just to these but also to the key and nonce.
+However, we do not consider or require what GLR [29] call compact commitment.
+Why commit to the key? The canonical method for password-based encryption (PKCS#5 [36])
+uses a symmetric encryption scheme SE, such as
+LGR [39] show that absence of key-committing (KC) security in
+password-based encryption scheme. This attack is circumvented if
+Broadly, we have seen protocols failing due to absence of key-committing security in an underly-
+ing encryption scheme and then fixed by its being added. ABN [3] illustrate this when the protocol
+is PEKS [18]; they also note that when encryption strives to be anonymous, key-committing secu-
+rity is necessary for unambiguous decryption. FOR [26] illustrate the issue for an encryption-using
+Oblivious Transfer protocol and note that encryption not being key-committing has lead to attacks
+on Private Set Intersection protocols [38]. ADGKLS [4] describe in detail three real-world security
+failures —the domains are key rotation, envelope encryption and subscribe-with-Google— arising
+from lack of key-committing security.
+Why commit to everything? CMT-4 is a simple, optimally-strong goal: we commit to every-
+thing. This means all 4 of the inputs to the encryption algorithm: key, nonce, associated data and
+message. Some motivation comes from applications; for example, GLR [29] show that committing
+to header and message is needed for an AE scheme to provide message franking, a capability in
+messaging systems that allows a receiver to report the receipt of abusive content. But the larger
+benefit is to increase ease of use and decrease risk of error or misuse. An application designer is
+spared the burden of trying to understand to exactly which encryption inputs the application needs
+a commitment; with CMT-4, she is covered.
+Path to schemes. Our starting points are existing AE schemes.
+we will modify it to a CMT-1 scheme SE-1 and then further into a CMT-4 scheme
+modifications must of course retain AE security: for XX
+so are SE-1, SE-4. The ciphertext overhead (length of ciphertext in new scheme minus that in old)
+is kept as small as possible, and is zero for our primary schemes.
+always be independent of the length of the message.
+Proofs of AE security for our schemes are in the multi-user setting, with bounds as good as
+those for the starting schemes. This requires significant analytical effort.
+Modern encryption standards are purely blockcipher based, meaning do not use a cryptographic
+hash function like SHA256; this allows them to most effectively exploit the AES-NI instructions
+for speed, and also lowers their real-estate in hardware.
+this. For CMT-1, we succeed, reaching this without cryptographic hash functions. The extension to
+CMT-4 however requires a function H that we would instantiate via a cryptographic hash function.
+The step from CMT-1 to CMT-4 is done via a general, zero ciphertext-overhead transform,
+called HtE, that we discuss next. Figure 1 summarizes the attributes of the different new schemes
+that we give and will discuss below.
+osie (FOR) [26] bring
+olbl, Luykx and Schmieg
+GCM, as a tool. In a surprising new attack,
+SE leads to a break of the overlying
+SE is CMT-1-secure.
+Given one such, call it SE,
+SE-4. These
+∈ {UN, MR}, if SE is XXAE-secure then
+Computational overhead will
+We aim, as much as possible, to retain
+5
+[page 5]
+AE Committing
+Scheme
+security security
+CAU-C1 UNAE CMT-1
+HtE[CAU-C1, ·] UNAE CMT-4
+CAU-SIV-C1 MRAE CMT-1
+HtE[CAU-SIV-C1, ·] MRAE CMT-4
+UtC[SE, ·] UNAE CMT-1
+HtE[UtC[SE, ·], ·] UNAE CMT-4
+RtC[SE, ·, ·] MRAE CMT-1
+HtE[RtC[SE, ·, ·], ·] MRAE CMT-4
+Figure 1: Summary of attributes of our schemes.
+in our scheme minus that in the scheme from which it starts. Computational overhead is always
+independent of message length. A “·” as an argument to a transform refers to some suitable
+auxiliary primitive discussed in the text.
+From CMT-1 to CMT-4 via HtE. We give a generic way to turn a CMT-1 scheme into into a
+CMT-4 one. (That is, once you can commit to the key, it is easy to commit to everything.)
+The transform incurs no ciphertext overhead and preserves both UNAE and MRAE security. The
+computational overhead involves processing only the nonce and associated data, and is independent
+of message length.
+We now give some detail. Given a symmetric encryption scheme
+HtE (Hash then Encrypt) transform defines the scheme
+N, A, M ) lets L ← H(K, (N, A)) and returns SE
+same length as keys of SE-1. There is no ciphertext overhead: ciphertexts in
+length as in SE-1. The computational overhead, namely the computation of
+message length. Theorem 3.1 shows that SE-4 is CMT-4 assuming
+resistant. Theorem 3.2 shows that if H is a PRF then (1) If
+If SE-1 is MRAE then so is SE-4. All these results are with good bounds.
+We stress that we avoid assuming H is a random oracle; we instead make the standard-model
+assumption that it is a collision-resistant PRF. Section 3 discusses instantiations of
+HMAC [5], SHA256 or SHA3.
+CAU schemes. GCM [41] is a UNAE scheme that, due to its standardization [24] and use in
+TLS [49], is already widely implemented. Attacks [39, 4, 29] however show that it is not CMT-1-
+secure. Making only a tiny modification to GCM, we obtain a new scheme, that we
+UNAE and CMT-1 secure. Theorem 5.1 establishes CMT-1 security of
+establishes UNAE security with good mu bounds.
+CAU-C1 changes only how the last block GCM
+Meyer hash. (See Figure 9.) The locality and minimality of the change means that it should be easy
+to modify existing GCM code to obtain CAU-C1 code, making
+With regard to performance, CAU-C1 incurs essentially no overhead; in particular, the ciphertext
+size remains the same as in GCM.
+We can obtain a UNAE and CMT-4-secure scheme, that we call
+discussed HtE transform to CAU-C1 and a suitable collision-resistant PRF
+continues to be zero: CAU-C4 ciphertexts have the same size as
+With the above, we have obtained CMT-1 and CMT-4 UNAE schemes that offer minimal
+Ciphertext Starts
+overhead from
+0 GCM
+0 GCM
+0 AES-GCM-SIV
+0 AES-GCM-SIV
+1 block any UNAE SE
+1 block any UNAE SE
+1 block any MRAE SE
+1 block any MRAE SE
+Ciphertext overhead is length of ciphertext
+SE-1, and a function H, our
+SE-4 ← HtE[SE-1, H] in which SE-4.Enc(K,
+-1.Enc(L, N, ε, M ). Here outputs of H have the
+SE-4 have the same
+H, is independent of
+SE-1 is CMT-1 and H is collision
+SE-1 is UNAE then so is SE-4, and (2)
+H based on
+CAU-C1, that is
+CAU-C1, and Theorem 5.2
+block is encrypted so that the tag is a Davies-
+CAU-C1 attractive for implementation.
+CAU-C4, by applying our above-
+H. Ciphertext overhead
+CAU-C1, and thus GCM, ones.
+6
+[page 6]
+overhead, good quantitative security and ease of implementation. We now turn to MRAE, doing
+the same. Here our starting point is AES-GCM
+for standardization. We give CAU-SIV-C1, a tiny modification of
+and CMT-1-secure. Theorem 6.5 establishes CMT-1 security of
+establishes MRAE security with good mu bounds.
+MRAE and CMT-4 scheme CAU-SIV-C4 that continues to be a small modification of
+There is no growth in ciphertext size.
+Generic transforms. With the four schemes discussed above, we have obtained CMT-1 and
+CMT-4 security for both UNAE and MRAE schemes, with zero ciphertext overhead and almost
+zero computational overhead. These schemes however are intrusive, making small modifications to
+GCM or AES-GCM-SIV. We now give ways to add committing security via generic transforms that
+invoke the given scheme only in a blackbox way. The price we will pay is some ciphertext overhead.
+We give a generic transform UtC that takes any UNAE scheme
+UtC[SE, F] that is UNAE and CMT-1-secure. Here
+that generalizes the notion of a key-robust PRF from FOR [26]. We build a cheap committing PRF,
+that we call CX, from (only) a blockcipher. Proposition 7.1 proves its security with good bounds.
+Theorem 7.2 establishes CMT-1 security of SE, and also shows that
+security of SE without degradation in the bound.
+those in SE. Applying HtE to SE and a suitable collision-resistant PRF
+CMT-4 scheme, leaving ciphertext overhead at one block.
+UtC however does not preserve MRAE security. We give a second generic transform,
+takes any MRAE scheme SE and returns a scheme
+secure. Here F as before is a committing PRF that we set to
+PRF that we instantiate via the Davies-Meyer method. Theorem 7.3 establishes CMT-1 security
+of SE, and also shows that SE inherits the mu MRAE security of
+bound. Ciphertexts in SE are one block longer than those in
+an MRAE CMT-4 scheme, leaving ciphertext overhead at one block.
+Extensions and remarks. For an integer parameter
+CMT -1 of multi-input committing security. Here the adversary returns an
+s
+M1), . . . , (Ks, Ns, As, Ms)) in which K1, . . . , Ks are all distinct, and is successful if
+A , M ), . . . , SE.Enc(K , N , A , M ) are all the same. CMT-4 is likewise extended to CMT
+1 1 s s s s
+Clearly CMT-a implies CMT -a (for all a ∈ {
+s
+just CMT-a) and prove bounds on its being violated that degrade quickly with
+to give better guarantees for security against partitioning oracle attacks [39]. Namely, we can show
+that, with use of one of our CMT-1 schemes, the probability that an attacker can speed up the
+attack by a factor s decreases quickly as a function of
+The instantiation of our constructions relies on collision-resistant hash functions of 128-bit
+outputs, such as the Davies-Meyer method on AES. At the first glance, this seems vulnerable to
+64
+an offline attack of 2 operations: an adversary can perform a precomputation of 2
+to find collisions on the hash function, and then later attack en masse with constant cost per user.
+While our CMT-1 notion is strong, allowing the adversary to pick both keys, in applications, one
+key is randomly and honestly chosen and the adversary only gets to pick the other. This rules out
+the offline attack above.
+Related work. We start by noting a few “firsts.”
+were only for UNAE. We are giving the first ones for MRAE. (2) We give the first schemes that
+commit to all encryption inputs, meaning achieve CMT-4. (3) We give the first schemes (our four
+-SIV [50, 31], a leading MRAE scheme poised
+AES-GCM-SIV that is MRAE
+CAU-SIV-C1, and Theorem 6.6
+Again, applying HtE to CAU-SIV-C1 yields a
+AES-GCM-SIV.
+SE and returns a scheme SE ←
+F is a committing PRF, a primitive we introduce
+SE inherits the mu UNAE
+Ciphertexts in SE are one block longer than
+H, we obtain a UNAE
+RtC, that
+SE ← RtC[SE, F, H] that is MRAE and CMT-1-
+CX, and H is a collision-resistant
+SE without degradation in the
+SE. Again, applying HtE to SE yields
+s ≥ 2, we can extend CMT-1 to a notion
+s-tuple ((K , N , A ,
+1 1 1
+SE.Enc(K1, N1,
+-4.
+s
+1, 4}). Our results however consider CMT -a (not
+s
+s. This allows us
+s.
+64
+operations
+(1) Prior nonce-based committing schemes
+7
+[page 7]
+CAU schemes) that have zero ciphertext overhead (4) We give analyses of multi-input committing
+security with bounds that degrade quickly in the number
+FOR [26] take a broad, systematic approach, giving general methods to build key-committing
+primitives. Their key-committing encryption schemes however are randomized rather than nonce-
+based. Also, they don’t show multi-user security with good bounds.
+Many of the schemes of GLR [29] are randomized. Their leading nonce-based scheme, Commit-
+ting Encrypt-and-PRF (CEP), has a block of ciphertext overhead, unlike our CAU schemes. CEP
+also seems to fare somewhat more poorly than our schemes with regard to performance and extent
+of software change. They don’t show good multi-user security.
+The DGRW scheme [23] is randomized, not nonce-based. It uses a compression function that
+is assumed collision resistant and RKA-PRF-secure [8]. Instantiating the latter via Davies-Meyers
+yields a blockcipher-based scheme, but speed with AES-NI is reduced because the blockcipher
+key changes with each message block. They incur ciphertext overhead, and don’t show good
+multi-user security.
+It should be noted that GLR [29] and DGRW [23] are targeting and achieving properties beyond
+key-commiting security, as needed for message franking. In particular, their schemes, unlike ours,
+produce a compact commitment to the message.
+ADGKLS [4] consider nonce-based schemes and give a generic way to add key-committing
+security to a UNAE scheme. Their transform uses a pair of collision-resistant PRFs.
+this, using instead our (new) committing PRF abstraction; instantiation with
+improvements over ADGKLS. They also give a padding-based key-committing extension of
+but, unlike our CAU-C1, it increases ciphertext size.
+LGR [39] say “our results suggest that future work should design, standardize, and add to
+libraries, AE schemes designed to be key-committing.” Our schemes are intended as a response.
+2 Preliminaries
+Notation and terminology. Let ε denote the empty string. For a string
+to its bit length, and x[i : j] is the bits i through
+Func(Dom, Rng) we denote the set of all functions
+permutations π : Dom → Dom. We use ⊥ as a special symbol to denote rejection, and it is assumed
+∗
+to be outside {0, 1} . In the context that we use a blockcipher
+block length of a string x, denoted as |x| , is max
+n
+denote picking an element of X uniformly at random and assigning it to
+Symmetric Encryption. A (nonce-based) symmetric encryption (SE) scheme
+∗
+ministic algorithms SE.Enc : K × N × {0, 1} × {
+∗ ∗
+{0, 1} → {0, 1} ∪ {⊥}. Here K, N are the associated key and nonce spaces.
+algorithm takes as input a key K ∈ K, a nonce N
+M ∈ M, and returns a ciphertext C ← SE.Enc
+input K, N, A, C and returns either a message
+invalidity or rejection. The correctness requirement says that decryption reverses encryption, nam-
+ely if C ← SE.Enc(K, N, A, M ) then SE.Dec(K, N, A, C
+ciphertext-length function SE.len : N → N such that the length of
+SE.len(|M |) bits for all K, N, A, M .
+We say that SE is tidy [43] if M ← SE.Dec
+turns C. Combining correctness and tidiness means that functions
+N, A, ·) are the inverse of each other. The schemes we consider will be tidy.
+s of inputs.
+UtC generalizes
+CX yields efficiency
+GCM,
+x we write |x| to refer
+j (inclusive) of x, for 1 ≤ i ≤ j ≤ |x|. By
+f : Dom → Rng and by Perm(Dom) the set of all
+k n n
+E : {0, 1} × {0, 1} → {0, 1} , the
+  
+1, |x|/n . If X is a finite set, we let x ←$ X
+x.
+SE specifies deter-
+∗ ∗ ∗
+0, 1} → {0, 1} and SE.Dec : K × N × {0, 1} ×
+The encryption
+∗
+∈ N , associated data A ∈ {0, 1} and a message
+(K, N, A, M ). The decryption algorithm takes as
+∗
+M ∈ {0, 1} or the special symbol ⊥ indicating
+) returns M . We assume that there is a
+SE.Enc(K, N, A, M ) is exactly
+(K, N, A, C) implies that SE.Enc(K, N, A, M ) re-
+SE.Enc(K, N, A, ·) and SE.Dec(K,
+8
+[page 8]
+real
+Game G (A)
+SE
+′ New,Enc,Vf ′
+b ←$ A ; return b
+New()
+v ← v + 1; K ←$ K
+v
+Enc(i, N, A, M )
+If i ̸∈ {1, . . . , v} return ⊥
+C ← SE.Enc(K , N, A, M )
+i
+Return C
+Vf(i, N, A, C)
+If i ̸∈ {1, . . . , v} return ⊥
+V ← SE.Dec(K , N, A, C); return (V ̸= ⊥)
+i
+Figure 2: Games defining misuse-resistance security of a SE scheme
+AE security. Let SE be a symmetric encryption scheme with key space
+We now define its security as an authenticated encryption (AE) scheme in the multi-user setting,
+following the formalization of [12]. The first, basic requirement, called unique-nonce AE (UNAE),
+asks for security assuming encryption never repeats a nonce for any given user.
+advanced requirement, called misuse-resistant AE (MRAE) drops this condition. Consider games
+real rand
+G (A) and G (A) in Fig. 2. We define the mrae advantage of an adversary
+SE SE
+mrae real
+Adv (A) = Pr[G
+SE SE
+To avoid trivial wins, we forbid the adversary from repeating a query to either its
+oracles. Moreover, if the adversary previously received
+allowed to query Vf(i, N, A, C). We can now recover UNAE security by restricting attention to
+unique-nonce adversaries, these being ones that never repeat an (
+(That is, a nonce is never reused for a given user.) We stress that there is no such restriction on
+decryption queries. If A is a unique-nonce adversary, then we write its advantage as
+for clarity.
+Systems and Transcripts. Following the notation from [32], it is convenient to consider inter-
+actions of a distinguisher A with an abstract system
+
+interaction then generates a transcript θ = (X
+known that S is entirely described by the probabilities
+responding with answers as indicated by θ when the queries in
+We will generally describe systems informally, or more formally in terms of a set of oracles they
+provide, and only use the fact that they define corresponding probabilities
+giving these probabilities.
+Multi-collision resistance. Let H : Dom →
+way collision for H is a tuple (X , . . . , X ) of distinct points in
+1 s
+For an adversary A, define its advantage in breaking the
+coll
+Adv (A) = Pr[(X , . . . , X
+1 s
+H,s
+where the probability is over (X , . . . , X ) ←$ A
+1 s
+collision resistance.
+rand
+Game G (A)
+SE
+′ New,Enc,Vf ′
+b ←$ A ; return b
+New()
+v ← v + 1
+Enc(i, N, A, M )
+If i ̸∈ {1, . . . , v} return ⊥
+SE.len(|M |)
+C ←$ {0, 1}
+Return C
+Vf(i, N, A, C)
+If i ̸∈ {1, . . . , v} return ⊥
+return false
+SE.
+K and nonce space N .
+The second,
+A as
+rand
+(A)] − Pr[G (A)] .
+SE
+Enc or its Vf
+C ← Enc(i, N, A, M ) then later it is not
+i, N ) pair across their Enc queries.
+unae
+Adv (A)
+SE
+S which answers A’s queries. The resulting
+
+1, Y1), . . . , (Xq, Yq) of query-answer pairs. It is
+p (θ) that correspond to the system S
+S
+θ are made.
+p (θ) without explicitly
+S
+Rng be a function. Let s ≥ 2 be an integer. An s-
+Dom such that H(X ) = · · · = H(X ).
+1 s
+s-way multi-collision resistance of H as
+) is an s-way collision for H]
+. When s = 2 we recover the classical notion of
+9
+[page 9]
+prf
+Game G (A) New()
+F
+$
+v ← 0; b ← {0, 1} v ← v + 1
+′ New,Eval k
+b ←$ A K ←$ {0, 1}
+v
+′
+$
+return (b = b) fv ← Func(Dom, Rng
+prp
+Game G (A) New()
+E
+$
+v ← 0; b ← {0, 1} v ← v + 1
+′ New,Eval k
+b ← A K ←$ {0, 1}
+v
+′ n
+return (b = b) π ←$ Perm({0, 1} )
+v
+Figure 3: Games defining PRF security of
+n ∗
+AXU hashing. Let G : {0, 1} × {0, 1} × {0, 1}
+G is c-almost xor universal if for all (M, A) ̸= (M
+′ ′
+Pr [G (M, A)⊕G (M , A ) = ∆]
+K K
+n
+K ←$ {0,1}
+k
+PRFs and PRPs. For a function F : {0, 1} ×
+advantage of A in breaking the (multi-user) PRF security of
+prf
+Adv (A) = 2 Pr[
+F
+prf
+where game G (A) is shown in Fig. 3. For a blockcipher
+F
+adversary A, we define the advantage of A in breaking the multi-user PRP security of
+prp
+Adv (A) = 2 Pr[
+E
+prp
+where game Adv (A) is defined in Fig. 3. Mouha and Luykx [42] show that if we model
+F
+as an ideal cipher then for any adversary making
+prp
+2 k+1
+Adv (A) ≤ (q + 2pq)/2 .
+E
+3 Committing AE Framework
+Let SE be a symmetric encryption scheme with key space
+a hierarchy of levels of committing security CMTD-1
+indicates these are decryption-based. For each ℓ ∈ {
+based notion CMT-ℓ that is simpler but equivalent if
+notions, and then extend all this to s-way committing security for
+Think of ℓ here as indicating that we commit to the first
+Since popular schemes, and the ones in this paper in particular, are tidy, the CMT-
+become our focus moving forward. The Introduction had discussed only CMT-1 and CMT-4; here
+we introduce the ℓ = 3 notions as simpler than, but equivalent to, the
+results will exploit.
+This section concludes with a simple transform, called
+ℓ = 4 security with minimal overhead.
+What is committed? In asking that a ciphertext
+question is, to what? We consider this in a fine-grained way.
+is Committed) that on input (K, N, A, M ) returns the part of the input to which we want the
+10
+Eval(i, M )
+If i ̸∈ {1, . . . , v} return ⊥
+C ← F(K , M ); C ← f (M )
+1 i 0 i
+) return Cb
+Eval(i, M )
+If i ̸∈ {1, . . . , v} return ⊥
+C ← E(K , M ); C ← π (M )
+1 i 0 i
+return C
+b
+F and PRP security of E.
+∗ n
+→ {0, 1} be a keyed hash function. We say that
+′ ′ n
+, A ) and all ∆ ∈ {0, 1} ,
+′ ′
+c · max{|M |n + |A|n, |M |n + |A |n}
+≤ .
+n
+2
+Dom → Rng and an adversary A, we define the
+F [6] as
+prf
+G (A)] − 1 ,
+F
+k n n
+E : {0, 1} × {0, 1} → {0, 1} and an
+E as
+prp
+G (A)] − 1 ,
+E
+E
+q evaluation queries and p ideal-cipher queries,
+K and nonce space N . We define
+← CMTD-3 ↔ CMTD-4, where the “D”
+1, 3, 4} we also recast CMTD-ℓ as an encryption-
+SE is tidy. We give relations between the
+s ≥ 2.
+ℓ inputs of the encryption algorithm.
+ℓ notions
+ℓ = 4 ones, something our
+HtE, that promotes ℓ = 1 security to
+C ← SE.Enc(K, N, A, M ) be a committal, the
+We define a function WiC (What
+ℓ
+[page 10]
+cmtd-ℓ
+Game G (A)
+SE
+ 
+C, (K , N , A , M ), (K , N , A , M ) ←$ A
+1 1 1 1 2 2 2 2
+Require: WiCℓ(K1, N1, A1, M1) ̸= WiCℓ(K2, N2, A2, M2)
+Return ((M = SE.Dec(K , N , A , C) and M = SE.Dec(K , N , A , C))
+1 1 1 1 2 2 2 2
+cmt-ℓ
+Game G (A)
+SE
+ 
+(K , N , A , M ), (K , N , A , M ) ←$ A
+1 1 1 1 2 2 2 2
+Require: WiC (K , N , A , M ) ̸= WiC (K , N , A , M )
+ℓ 1 1 1 1 ℓ 2 2 2 2
+Return (SE.Enc(K , N , A , M ) = SE.Enc(K , N , A , M ))
+1 1 1 1 2 2 2 2
+ℓ 1 3 4
+WiC (K, N, A, M ) K (K, N, A) (K, N, A, M )
+ℓ
+CMTD-1 CMTD-3 CMTD-4
+CMT-1 CMT-3 CMT-4
+Figure 4: Games defining committing security of a symmetric encryption scheme SE. Below them
+are the associated what-is-committed functions WiC , and then the relations between the notions.
+ℓ
+The gray arrows hold for tidy SE.
+ciphertext to be a commitment. It is defined as shown in the table in Figure 4. Thus, when
+ℓ = 1, we are asking that we commit to the key; this corresponds to robustness [3], also called
+key-robustness [26] or key-committing [4] security. When ℓ = 3, we commit to the key, nonce and
+associated data. Finally ℓ = 4 means we commit, additionally, to the message, and thus to all the
+inputs of SE.Enc.
+The D-notions. Let ℓ ∈ {1, 3, 4} be an integer representing the level of committing security.
+cmtd-ℓ
+cmtd-ℓ
+Consider game G (A) in Fig. 4, and define the advantage of adversary A as Adv (A) =
+SE SE
+cmtd-ℓ
+Pr[G (A)]. In the game, the adversary provides a ciphertext C together with a pair of tuples
+SE
+(K , N , A , M ) and (K , N , A , M ). (No entry of a tuple is allowed to be ⊥.) The adversary
+1 1 1 1 2 2 2 2
+wins if both decryptions of C equal the respective adversary-provided messages. The game requires
+that the outputs of the WiC function on the adversary-provided tuples be different, precluding
+ℓ
+a trivial win. The only difference between the different levels indicated by ℓ is in the value of
+WiC (K, N, M, A) as given in the table. We denote the resulting notions by CMTD-ℓ for ℓ ∈
+ℓ
+{1, 3, 4}.
+Our CMTD-1 notion is stronger than the key-committing notion in prior work [4], since we
+allow the adversary to specify different nonces N and N . In contrast, the key-committing notion
+1 2
+requires the two nonces to be the same.
+On the other hand, achieving CMTD-4 security requires processing the associated data under
+a collision-resistant hash function. To see why, note that in settings where messages are the empty
+string, a ciphertext is a compact commitment of the associated data.
+The E-notions. Let ℓ ∈ {1, 3, 4} be an integer representing the level of committing security.
+cmt-ℓ cmt-ℓ
+Consider game G (A) in Fig. 4, and define the advantage of adversary A as Adv (A) =
+SE
+SE
+11
+[page 11]
+cmtd-ℓ
+Game G (A)
+SE,s
+(C, (K , N , A , M ), . . . , (K , N , A , M )) ←$ A
+1 1 1 1 s s s s
+Require: WiC (K , N , A , M ), . . . , WiC (K , N
+ℓ 1 1 1 1 ℓ s
+Return (∀ i : M = SE.Dec(K , N , A , C ))
+i i i i i
+cmt-ℓ
+Game G (A)
+SE,s
+$
+((K1, N1, A1, M1), . . . , (Ks, Ns, As, Ms)) ← A
+Require: WiC (K , N , A , M ), . . . , WiC (K , N
+ℓ 1 1 1 1 ℓ s
+Return (SE.Enc(K1, N1, A1, M1) = · · · = SE.Enc
+CMTD -1 CMTD
+s
+CMT -1 CMT
+s
+Figure 5: Games defining s-way committing security of a symmetric encryption scheme
+s ≥ 2. Below them are the relations between the notions. The
+cmt-ℓ
+Pr[G (A)]. In the game, the adversary provides a pair of tuples (
+SE
+A , M ). (No entry of a tuple is allowed to be ⊥
+2 2
+returns true (the adversary wins) if the encryptions of the two tuples are the same. We denote the
+resulting notions by CMT-ℓ for ℓ ∈ {1, 3, 4}.
+Relations. The bottom of Fig. 4 shows the relations between the notions of committing security.
+An arrow A → B, read as A implies B, means that any scheme
+A gray arrow means the implication holds when SE
+in Appendix A.
+Multi-input committing security. The notions above considered an adversary successful if it
+opened a ciphertext in two different ways (D) or provided two encryption inputs with the same
+output (E). We now generalize from “two” to an integer parameter
+special case s = 2. The games, in Figure 5, are parameterized, as before, with symmetric encryption
+scheme SE, but now also with s. Again there are “D” and “E” variants. The functions
+as in Figure 4. The advantages of an adversary
+for x ∈ {d, ε} and ℓ ∈ {1, 3, 4}. We denote the resulting notions by CMTX
+ℓ ∈ {1, 3, 4}. Their relations remain as before and for completeness are also illustrated in Figure 5.
+Why generalize? It is easy to see that CMTX-
+meaning if a scheme SE is CMTX-ℓ-secure then it is also CMTX
+s > 2? The reason is that we can give schemes for which the bound on adversary advantage gets
+better as s gets larger, indeed even decaying exponentially with
+security of the scheme CAU-C1 in Section 5 in about 2
+80
+that spends at most 2 operations, the chance that it can break CMT
+−62
+most 2 . This allows us to offer a much stronger guarantee for situations like the Partitioning
+Oracle attack [39]. Recall that here, breaking CMT
+underlying password used for key derivation by a factor of
+80
+investing 2 operations, A can at best speed up its password search by a factor of two.
+12
+, A , M ) are all distinct
+s s s
+, A , M ) are all distinct
+s s s
+(Ks, Ns, As, Ms))
+-3 CMTD-4
+s
+-3 CMT -4
+s s
+SE for
+gray arrows hold for tidy SE.
+K1, N1, A1, M1) and (K2, N2,
+.) The functions WiC are unchanged. The game
+ℓ
+SE that is A-secure is also B-secure.
+is tidy. The relations in the picture are justified
+s ≥ 2, the prior notions being the
+WiC remain
+ℓ
+cmtx-ℓ cmtx-ℓ
+A are defined as Adv (A) = Pr[G (A)]
+SE,s
+SE,s
+-ℓ for X ∈ {D, ε} and
+s
+ℓ implies CMTX -ℓ for all s ≥ 2 and X ∈ {D, ε},
+s
+-ℓ for all s ≥ 2. So why consider
+s
+s. Indeed, one can break CMT-1-
+64
+operations. However, for any adversary A
+-1 security of CAU-C1 is at
+3
+-1 security speeds up the time to find the
+s
+s. Thus our results say that despite
+[page 12]
+SE.Enc(K, N, A, M ) SE
+L ← H(K, (N, A)) L
+C ← SE.Enc(L, N, ε, M ) M
+Return C Return
+Figure 6: The scheme SE = HtE[SE, H] defined via the Hash-then-Encrypt transform applied to a
+symmetric encryption scheme SE and a function
+Discussion. Practical schemes tend to be tidy, and all the ones we consider are, so, moving forward,
+we make tidiness an implicit assumption and focus on the E notions. Our primary focus is (
+CMT-1 because this is already non-trivial, what was targeted in many previous works, and enough
+for many applications. Below we give a generic way to promote CMT-1 security to CMT-4 security.
+From CMT-1 to CMT-4. We give a way to turn CMT-1 security into CMT-4 security, for both
+unique-nonce and misuse-resistance security. (That is, if you can commit to the key, it is easy to
+commit to everything.) It takes the form of a transform we call
+ingredients are a base symmetric encryption scheme
+k ∗ k
+H : {0, 1} × {0, 1} → {0, 1} . The encryption and decryption algorithms of the scheme
+HtE[SE, H] are shown in Fig. 6. The key-space and nonce-space remain that of
+With regard to performance, HtE preserves ciphertext length, meaning we are promoting CMT-1
+to CMT-4 without increase in ciphertext size. The computational overhead, which is the compu-
+tation of H(K, (N, A)), is optimal, since achieving CMT-4 requires processing the associated data
+with a collision-resistant hash function. In practice, associated data is often short (for example, IP
+headers are at most 60B), and thus HtE typically incurs just a constant computational overhead
+over the base scheme SE.
+With regard to security, intuitively, if H is collision-resistant then the subkey
+to the master key K, the nonce N and the associated data
+commitment to the subkey L then it is also a commitment to (
+of SE implies the CMT-3 security of SE, and thus, as per the relations in Figure 4, also its CMT-4
+security. Furthermore we will show that HtE preserves both unique-nonce and misuse-resistance
+security assuming H is a PRF.
+We note that we do not assume H is a random oracle, instead making the standard-model
+assumption that it is a collision-resistant PRF.We now give formal results confirming the intuition
+above. The following shows that HtE indeed promotes CMT-1 security to CMT-4 security.
+proof is in Appendix L.
+Theorem 3.1 Let SE be an SE scheme with key length
+be a hash function. Let SE = HtE[SE, H]. Fix an integer
+adversary A, we can construct adversaries B and
+0
+cmt-4 coll
+Adv (A) ≤ Adv
+H,t
+SE,s
+Each B runs A and then runs H on s pairs (nonce, associated data) of
+i
+The next result shows that HtE preserves both unique-nonce and misuse-resistance security,
+provided that H is a good PRF. The proof is in Appendix M.
+Theorem 3.2 Let SE be an SE scheme with key length
+be a hash function. Let SE = HtE[SE, H]. Then given an adversary
+13
+.Dec(K, N, A, C)
+← H(K, (N, A))
+← SE.Dec(L, N, ε, C)
+M
+H.
+s-way)
+HtE (Hash then Encrypt). The
+k
+SE with key space {0, 1} , and a function
+SE =
+SE.
+L is a commitment
+A. As a result, if the ciphertext is a
+K, N, A). Hence the CMT-1 security
+The
+k ∗ k
+k, and let H : {0, 1} × {0, 1} → {0, 1}
+√
+s ≥ 2 and let t = ⌈ s ⌉. Then given an
+B such that
+1
+cmt-1
+(B0) + Adv (B1) .
+SE,t
+A.
+k ∗ k
+k, and let H : {0, 1} × {0, 1} → {0, 1}
+A that makes at most q queries
+[page 13]
+of totally σ bits for (nonce, AD) pairs and at most
+a
+can construct adversaries B and D such that
+mrae
+Adv (A) ≤ Adv
+SE
+If A is unique-nonce then so is D, and we can rewrite the bound as
+unae prf
+Adv (A) ≤ Adv
+H
+SE
+Adversary B makes at most q queries on at most
+the time to encrypt/decrypt A’s queries. Adversary
+it makes only B queries per user. Its running time is about that of
+We now discuss the choice of H. If nonce length is fixed, one can instantiate
+HMAC-SHA256(K∥N ∥A)[1 : k] or SHA3(K∥N ∥
+SHA256(K∥N ∥A)[1 : k], one must beware of the extension attack, to avoid which one should only
+use this if k = 128 [21].
+4 Some Building Blocks
+We give building blocks, technical results and information that we will use later. Some of the results
+are interesting in their own right, and may have applications beyond the context of committing AE.
+Multi-user PRP/PRF Switching. Lemma 4.1 below generalizes the classical PRP/PRF Switch-
+ing Lemma [11] to the multi-user setting; see Appendix D for a proof. If one uses a hybrid argument
+on the standard single-user PRP/PRF Switching Lemma, one will obtain a weak bound
+where u is the number of users. If there are Θ(q) users and some user makes Θ(
+3 n
+bound is in the order of q /2 , whereas our bound is just
+Alternatively, if one parameterizes on q only, as in [40], one will end up with another weak
+2 n
+bound q /2 . In the setting where each user makes approximately
+2 n
+weaker than the trivial bound uB /2 . Lemma 4.1 instead uses a different parameterization to
+n
+obtain a sharp bound qB/2 . The idea of using both
+is first introduced in [19].
+Lemma 4.1 (Multi-user PRP/PRF Switching Lemma)
+be a blockcipher. For any adversary A, if it makes at most
+most B queries per user, then
+prf
+Adv (A) ≤ Adv
+E
+Simplifying UNAE/MRAE proofs. In UNAE/MRAE proofs, an adversary can adaptively in-
+terleave encryption and verification queries. Proofs will be simpler if the adversary is
+meaning that (i) its verification queries are made at the very end, and (ii) each verification query
+does not depend on the answers of prior verification queries, but may still depend on the answers
+of prior encryption queries. Proposition 4.2 shows that one can consider only orderly adversaries
+in UNAE/MRAE notions with just a small loss in the advantage; see Appendix E for a proof. The
+idea of restricting to orderly adversaries has been used in prior works [19, 10].
+one can factor an UNAE/MRAE adversary A into two adversaries
+and authenticity respectively, where B is orderly. Here we instead transform
+1
+UNAE/MRAE adversary B.
+14
+B queries per (user, nonce, AD) triples, we
+prf
+mrae
+(B) + Adv (D) .
+SE
+H
+unae
+(B) + Adv (D) .
+SE
+σ bits. Its running time is about that of A plus
+a
+D makes q queries of the total length as A, but
+A plus O(σ log(B)).
+a
+H(K, (N, A)) via
+A)[1 : k]. We stress that if one considers using
+2 n
+uB /2 ,
+q) queries then this
+2 n
+q /2 in this case.
+B queries, this bound is even
+B and q as parameters in multi-user analysis
+k n n
+Let E : {0, 1} × {0, 1} → {0, 1}
+q evaluation queries in total, with at
+Bq
+prp
+(A) + .
+E n
+2
+orderly,
+They show that
+B and B attacking privacy
+0 1
+A to another orderly
+[page 14]
+X
+H
+
+Y
+Figure 7: Illustration of the cascade of the two hash functions
+Proposition 4.2 Let SE be a symmetric encryption scheme such that its ciphertext is at least
+τ -bit longer than the corresponding plaintext.
+queries, we can construct another orderly adversary
+mrae
+Adv (A) ≤ Adv
+SE
+Adversary B has the same query statistics as A. Moreover, if
+thus in that case we can rewrite the bound as
+unae
+Adv (A) ≤ Adv
+SE
+For both notions, if every ciphertext of SE is exactly
+τ τ
+2q /2 can be improved to q /2 .
+v v
+Committing AE via collision-resistant hash.
+AE, to achieve this goal, one needs to include the image of the key under some (multi)collision-
+resistant hash function in the ciphertext. This connection has been recognized and explored in
+prior works. For example, (i) the OPAQUE protocol [35] recommends the use of the Encrypt-then-
+HMAC construction, (ii) Albertini et al. [4] suggest using a hash-based key-derivation function to
+add key-committing security into legacy AE schemes; and (iii) Dodis et al. [23] propose a hash-
+based AE design for Facebook’s message franking.
+now give some new fundamental results.
+The Truncated Davies-Meyer construction.
+compression function from a blockcipher is the Davies-Meyer construction. Our paper makes ex-
+tensive use of this construction to have a cheap commitment of the key for obtaining committing
+security. It appears in both the AE schemes of Sections 5 and 6. While the collision resistance of
+the Davies-Meyer construction is well-known [17], its multi-collision resistance has not been studied
+before. Moreover, in our use of Davies-Meyer, we usually have to truncate the output, and even
+ordinary collision resistance of truncated Davies-Meyer has not been investigated.
+k n
+In particular, let E : {0, 1} × {0, 1} → {0, 1
+k n m
+define DM[E, m] : {0, 1} × {0, 1} → {0, 1} via
+DM[E, m](X, Y ) =
+We write DM[E] for the special case m = n (meaning there is no truncation).
+below analyzes the multi-collision resistance of DM
+is in the ideal-cipher model, that is, the adversary is given oracle access to both
+15
+Z
+H
+
+H and H .
+0 1
+For any adversary A that makes q verification
+v
+B of about the same running time such that
+2q
+mrae v
+(B) + .
+SE
+τ
+2
+A is unique-nonce then so its B, and
+2q
+v
+unae
+(B) + .
+SE
+τ
+2
+τ -bit longer than its plaintext then the term
+Intuitively, from the definition of committing
+The definition was recalled in Section 2. We
+A common way to build a collision-resistant
+n
+} be a blockcipher. Let m ≤ n be an integer, and
+ 
+E (Y )⊕Y [1 : m] .
+X
+Proposition 4.3
+[E, m]; see Appendix F for a proof. The result
+E and its inverse,
+[page 15]
+and the number of ideal-cipher queries refers to the total queries to these two oracles.
+k n
+Proposition 4.3 Let E : {0, 1} × {0, 1} → {
+ideal cipher. Let s ≥ 2 and m ≤ n be integers. For an adversary
+ideal-cipher queries,
+coll 1−
+Adv (A) ≤ 2
+DM[E,m],s
+1−n
+For the case s = 2 and m = n, our bound is 2
+n
+bound p(p+1)/2 of Black, Rogaway, and Shrimpton [17]. For a general
+m
+that for an ideal hash function on range {0, 1}
+resistance of advantage
+ 
+1 p
+· ·
+4 s
+Thus the Truncated Davies-Meyer construction achieves essentially the best possible multi-collision
+resistance that we can hope for the output length
+The Iterative Truncated-Permutation construction.
+be a blockcipher. Let r < n be a positive integer, and let
+r n
+pad : {0, 1} × {1, 2} → {0, 1} be a one-to-one mapping. Define
+2m
+{0, 1} via
+ITP[E, r, m](K, X) = E (pad(X, 1))[1 :
+K
+The ITP construction is used in the key-derivation function of
+m = n = 128, and pad(X, i) is the concatenation of
+the committing security of the variants of AES
+using ITP to derive subkeys, one is also committing the master key and the nonce to one of the
+subkeys. Proposition 4.4 below analyzes the multi-collision resistance of
+a proof. The analysis is difficult because ITP was
+is in the ideal-cipher model, meaning that the adversary is given oracle access to both
+and the number of ideal-cipher queries refers to the total queries to both oracles.
+r ≤ 3n/4 and m = n (which holds for the situation of AES-GCM-SIV),
+security or better.
+Proposition 4.4 Let m, r, n be positive integers such that
+k n n
+E : {0, 1} × {0, 1} → {0, 1} be a blockcipher that we will model as an ideal cipher. Let
+be an integer. For an adversary A that makes at most
+coll 1−m
+Adv (A) ≤ 2 +
+ITP[E,r,m],s
+s! ·
+ 
+p −m(s−1)
+Compared to the lower bound · 2 , the
+s
+due to the last term in the bound of Proposition 4.4.
+matches this term, implying that the bound of Proposition 4.4 is tight.
+Multi-collision resistance on a cascade.
+let H : L × R → Rng be a hash function such that
+i i i
+i
+of H and H as the hash function H such that
+0 1
+illustration. The cascade H ◦ · · · ◦ H of H , . . . , H
+0 i 0
+16
+n
+0, 1} be a blockcipher that we will model as an
+n−1
+A that makes at most p ≤ 2 − s
+ 
+p
+m (1−m)(s−1)
++ · 2 .
+s
+n
++ p(p − 1)/2 , which slightly improves the classical
+s, in Appendix C, we show
+, there is an attack on the s-way multi-collision
+−m(s−1)
+2 .
+m.
+k n n
+Let E : {0, 1} × {0, 1} → {0, 1}
+m ≤ 2n be a positive even integer. Let
+k r
+ITP[E, r, m] : {0, 1} × {0, 1} →
+m/2]∥E (pad(X, 2))[1 : m/2] .
+K
+AES-GCM-SIV, where r = 96 and
+X and an (n − r)-bit encoding of i. For proving
+-GCM-SIV in Section 6, we need to show that in
+ITP; see Appendix G for
+not designed for collision resistance. This result
+−1
+E and E ,
+Note that for
+ITP has birthday-bound
+r < n, and m ≤ 2n is even. Let
+s ≥ 2
+n−3
+p ≤ 2 − s ideal-cipher queries,
+s m/2+1 s
+4p 2 · p
++ .
+(m−2)(s−1) (m/2+n−r−2)s
+2 s! · 2
+ITP construction has some security degradation
+In Appendix H, we give an attack that
+Let c ≥ 2 be an integer. For each i ∈ {0, . . . , c−1},
+Rng ⊆ R . Define the cascade H ◦ H
+i+1 0 1
+i
+ 
+H(X, Y, Z) = H Z, H (X, Y ) ; see Fig. 7 for an
+1 0
+is defined recursively as (H ◦ · · · ◦ H ) ◦ H .
+i 0 i−1 i
+[page 16]
+Cascading appears in AE schemes of Section 6 where one first commits the master key into a subkey,
+and then includes a commitment of the subkey into the ciphertext. The following result shows how
+to bound the multi-collision resistance of H ◦ · · · ◦
+0
+Proposition 4.5 Let H be the cascade of hash functions
+√
+c
+an integer, and let t = ⌈ s ⌉. Then for any adversary
+such that
+coll coll
+Adv (A) ≤ Adv (B
+0
+H,s H0,t
+Each adversary B runs A, and then runs the cascade of
+i
+5 A Committing Variant of GCM
+In this section, we describe a close variant CAU-SIV
+and unique-nonce security with the same speed and bandwidth costs as
+k n n
+section, let E : {0, 1} × {0, 1} → {0, 1} be a blockcipher. Following Bellare and Tackmann [13],
+we consider a generalization CAU of GCM. This scheme loosely follows the encrypt-then-MAC
+paradigm, where the encryption scheme is the CTR mode, and the MAC is the Carter-Wegman
+construction via an almost-xor-universal (AXU) hash function. (The name
+the use of the CTR mode and an AXU hash function.) In
+a 1.5-AXU hash GHASH.
+The scheme CAU. We now describe the scheme
+r
+be an AXU hash function. Let N = {0, 1} be the nonce space, where
+n = 128 and r = 96. For a string N ∈ N , we write
+the tag length. The scheme CAU[E, G, τ ] is specified in Fig. 8; it only accepts messages of at most
+n−r
+2 − 2 blocks. See also Fig. 9 for an illustration.
+Specification of CAU-C1. The code of CAU-C1
+n−r
+accepts messages of at most 2 −2 blocks. Compared to
+the tag, as illustrated in Fig. 9. In particular, in
+Wegman paradigm, applying a one-time pad E
+In contrast, in CAU-C1, we use a different Carter-Wegman flavor, enciphering
+However, to ensure committing security, instead of using
+Truncated Davies-Meyer method, outputting T ←
+We note that if one instead computes T ← DM
+have unique-nonce security. In particular, once we obtain a valid ciphertext
+associated data A, the pair (A, C) remains valid for any nonce
+is trivial. Xor’ing pad(N ) to R ensures that the tag
+Farshim, Orlandi, and Ro¸sie [26] also point out that in Encrypt-and-MAC, if the encryption
+scheme and the PRF can use the same key, and the PRF is committing, then the composition has
+key-committing security. Their result is however for probabilistic AE, so it does not imply the
+key-committing security of CAU-C1.
+Discussion. Our CAU-C1 scheme has several merits. (1) The change to
+easy to modify existing CAU code to get CAU-C1 code. (2) The speed of
+CAU for moderate and large messages. Moreover, the absence of any ciphertext overhead over
+means there is no additional bandwidth cost. In contrast, prior proposed solutions [35, 4, 26, 23, 29]
+have to sacrifice either speed or bandwidth. (3) As we will show later, for short tag length,
+has much better UNAE security than CAU.
+17
+H ; see Appendix I for a proof.
+c−1
+H , H , . . . , H as above. Let s ≥ 2 be
+0 1 c−1
+A, we can construct adversaries B , . . . , B
+0 c−1
+coll
+) + · · · + Adv (B ) .
+c−1
+Hc−1,t
+H , . . . , H on the s inputs of A.
+0 min{c−2,i}
+-C1 of AES-GCM-SIV that achieves both CMT-1
+GCM. In this entire
+CAU is a mnemonic for
+GCM, the function G is instantiated by
+n ∗ ∗ n
+CAU. Let G : {0, 1} × {0, 1} × {0, 1} → {0, 1}
+r < n is an integer. In GCM,
+n−r−1
+pad(N ) to refer to N ∥0 ∥1. Let τ ≤ n be
+[E, G, τ ] is shown in Fig. 8. Like CAU, it only
+CAU, the change occurs in how we derive
+CAU, one obtains the tag by using the Carter-
+(pad(N )) to the output R of the AXU hash.
+K
+V ← R⊕pad(N ).
+T ← E (V )[1 : τ ], we employ the
+K
+DM[E, τ ](K, V ).
+[E, τ ](K, R) then the resulting scheme will not
+C under nonce N and
+′
+N , and thus breaking authenticity
+T depends on all of N, A, C.
+CAU is small, making it
+CAU-C1 is about the same as
+CAU
+CAU-C1
+[page 17]
+Enc(K, N, A, M )
+// 0 ≤ |M | < n and |M | = n otherwise
+m i
+Y ← pad(N ); M · · · M ← M
+1 m
+// Encrypt with CTR mode and IV Y + 1
+For i ← 1 to m − 1 do C ← M ⊕E (Y + i)
+i i K
+ 
+C ← M ⊕E (Y + m) 1 : |M | ; C ← C · · · C
+m m K m 1 m
+// Use Carter-Wegman on G
+n
+L ← E (0 ); R ← G (A, C); T ← Tag(K, Y, R)
+K L
+Return C∥T
+Dec(K, N, A, C∥T )
+// 0 ≤ |C | < n and |C | = n otherwise
+m i
+Y ← pad(N ); C · · · C ← C
+1 m
+// Decrypt with CTR mode and IV Y + 1
+For i ← 1 to m − 1 do Mi ← Ci⊕EK (Y + i)
+ 
+M ← C ⊕E (Y + m) 1 : |C | ; M ← M · · · M
+m m K m 1 m
+// Use Carter-Wegman on G
+n ′
+L ← EK (0 ); R ← GL(A, C); T ← Tag(K, Y, R)
+′
+If T ̸= T then return ⊥ else return M
+Tag(K, Y, R) // CAU Tag(K, Y, R) // CAU-C1
+S ← EK (Y )⊕R V ← Y ⊕R; S ← EK (V )⊕V
+Return S[1 : τ ] Return S[1 : τ ]
+Figure 8: The common blueprint for encryption (top) and decryption (middle) of CAU[E, G, τ ] and
+CAU-C1[E, G, τ ]. The two schemes only differ on how they implement the internal procedure Tag,
+as shown in the bottom panels.
+It however does have some limitations. (1) Since it requires modifying CAU’s code, one may
+not be able to use CAU-C1 in some legacy systems. (2) In the encryption algorithm of CAU-C1, the
+blockcipher call for the tag must be computed strictly after all other blockcipher calls are completed.
+In contrast, in CAU, all blockcipher calls can be done in parallel. This slowdown can be significant
+for tiny messages.
+CMT-1 security of CAU-C1. The following Theorem 5.1 analyzes CMT-1 security of CAU-C1; the
+proof is in Appendix J. The result is in the standard model, although it relies on the multi-collision
+of the truncated Davies-Meyer that is justified in the ideal-cipher model via Proposition 4.3.
+Theorem 5.1 Let CAU-C1[E, G, τ ] be as above. Let s ≥ 2 be an integer. Then for any adversary A,
+we can construct an adversary B such that
+cmt-1 coll
+Adv (A) ≤ Adv (B) .
+CAU-C1[E,G,τ ],s DM[E,τ ],s
+Adversary B runs A and makes s other calls on E.
+Discussion. Note that an adversary can break the two-way CMT-1 security of CAU-C1[E, G, τ ] by
+τ /2
+using about 2 operations. If one aims for at least birthday-bound security and one’s application
+requires two-way CMT-1 security, we must not truncate the tag, namely τ must be 128. However, if
+we only need to resist the Partitioning-Oracle attack and can tolerate a small speedup in adversarial
+password search, we can use, say τ = 96. From Proposition 4.3, with τ = 96, for any adversary B
+18
+[page 18]
+N 
+N 
+E
+E
+K
+K
+M M
+ 
+A C C
+
+
+G
+L
+Y 
+E
+K
+R
+
+τ
+T
+Figure 9: A pictorial comparison of the encryption schemes of
+have the same blueprint on the top panel. They however have different implementations for the
+internal procedure Tag, illustrated in the bottom panels.
+τ -bit prefix of the input.
+64
+that spends at most 2 operations, it can find a 5-way multi-collision on
+−60
+at most 2 , and thus B can at best speed up its password searching by a factor of four.
+Unique-nonce security of CAU-C1. For the scheme
+curity, in addition for the hash G to be AXU, we also need it to be
+we define below.
+n ∗ ∗
+Let G : {0, 1} × {0, 1} × {0, 1} → {0, 1}
+n
+weakly c-regular if G (ε, ε) = 0 for every K
+K
+19
+N  N 
+E
+K 
+M
+
+C T
+
+Y စ
+R
+E
+K
+
+τ
+T
+CAU and CAU-C1. The two scheme
+Here the trapezoid MSB outputs the
+τ
+DM[E, τ ] with probability
+CAU-C1[E, G, τ ] to have unique-nonce se-
+weakly regular, a notion that
+n
+be a keyed hash function. We say that G is
+n n
+∈ {0, 1} , and for all Y ∈ {0, 1} and (A, M ) ∈
+[page 19]
+∗ ∗
+{0, 1} × {0, 1} \(ε, ε),
+Pr [G (A, M ) =
+K
+n
+K ←$ {0,1}
+Why does CAU-C1 need a weakly regular hash function? In
+the i-th block of the message by running the blockcipher on
+the blockcipher on V ← pad(N )⊕R, where R is the output of the hash
+ensures that these inputs are different. In contrast,
+on pad(N ), and thus does not need a weakly regular hash.
+In Appendix B we show that the hash function
+following result confirms that CAU-C1 has good unique-nonce security. See Appendix K for a proof.
+Theorem 5.2 Let CAU-C1[E, G, τ ] be as above, building on top of a
+k
+function G and a blockcipher E : {0, 1} × {0, 1}
+at most q queries of σ blocks and q verification queries in total, with at most
+v
+we can construct another B of at most σ + q queries such that
+unae prf
+Adv (A) ≤ Adv (B) +
+CAU-C1[E,G,τ ] E
+The running time of B is about that of A plus the time to use
+On short tags. When the tag length τ is short,
+than CAU. In particular, Ferguson [27] gives a (single-user) attack of
+of ℓ blocks, to break the security of CAU with advantage
+τ
+smaller term q /2 .
+v
+CAU-C4 for CMT-4-security. Applying the HtE
+of H, to CAU-C1, yields a CMT-4 and UNAE scheme that we call
+ciphertext size. The computational overhead, running
+independent of the message length.
+6 A Committing Variant of AES-GCM-SIV
+In this section, we describe a close variant CAU-SIV
+and misuse-resistance security with the same speed and bandwidth costs as
+entire section, let n be an even integer, and let E
+k ∈ {n, 2n}. We will consider a generalization CAU-SIV
+The name CAU-SIV is a mnemonic for the use of (i) the classic SIV paradigm [48] in achieving
+misuse-resistance security, (ii) (a variant of) the CTR mode and (iii) an AXU hash function. We
+first recall the syntax and (multi-user) CPA security notion for IV-based encryption, which is needed
+to analyze the CTR variant.
+IV-based Encryption. An IV-based symmetric encryption scheme
+the randomized encryption algorithm SE.Enc and the deterministic decryption algorithm
+and is associated with a key space K and an initialization-vector (IV) length
+The encryption algorithm SE.Enc : K × {0, 1
+n
+and a message M . It then samples IV ←$ {0, 1}
+′
+from (K, M, IV), and then outputs C ← IV∥C
+initialization vector IV, we will write SE.Enc(K, M
+20
+c · (|M | + |A| )
+n n
+Y ] ≤ .
+n
+2
+CAU-C1, in each encryption, we encrypt
+pad(N )+i, and obtain the tag by calling
+G. The weak regularity of G
+CAU obtains the tag by running the blockcipher
+GHASH of GCM is weakly 1.5-regular. The
+c-AXU, weakly c-regular hash
+n n
+→ {0, 1} . Then for an adversary A that makes
+B blocks per user,
+(4c + 2)Bσ + (2c + 2)Bq 2q
+v
++ .
+n τ
+2 2
+G on A’s messages and associated data.
+CAU-C1 has much better unique-nonce security
+q decryption queries, each
+v
+τ
+q ℓ/2 . In contrast, CAU-C1 enjoys a
+v
+transform of Section 3, with a suitable choice
+CAU-C4. There is no increase in
+H on the key, nonce and associated data, is
+-C1 of AES-GCM-SIV that achieves both CMT-1
+AES-GCM-SIV. In this
+k n n
+: {0, 1} ×{0, 1} → {0, 1} be a blockcipher, with
+of AES-GCM-SIV that we describe below.
+SE consists of two algorithms,
+SE.Dec,
+n.
+∗ ∗
+} → {0, 1} takes as input a secret key K ∈ K
+′
+, deterministically computes a ciphertext core C
+. If we want to enforce SE.Enc to use a specific
+; IV).
+[page 20]
+ind
+Game G (A) New()
+SE
+$
+v ← 0; b ← {0, 1} v ← v + 1
+′ New,Enc
+b ←$ A K ←$ K
+v
+′
+return b
+Figure 10: Game defining the multi-user chosen-plaintext security of an IV-based encryption
+scheme SE.
+The decryption algorithm SE.Dec : K × {0,
+K ∈ K and a ciphertext C, and returns either a message
+we require that if C ←$ SE.Enc(K, M ) then M ←
+(Multi-user) CPA security for IV-based encryption.
+encryption scheme with keyspace K. For an adversary
+multi-user chosen-plaintext security of SE as
+ind
+Adv (A) = 2 Pr[
+SE
+ind
+where game G (A) is defined in Fig. 10.
+SE
++
+The PRF GMAC . Like CAU, the scheme CAU-SIV
+the hash function POLYVAL of AES-GCM-SIV is 1
+used to build a PRF that Bose, Hoang, and Tessaro [19] call
+of this PRF.
+For strings X and Y such that |X| < |Y |
+n−|X|
+setting the first bit of (0 ∥X)⊕Y to 0. Let
++ k+n ∗ ∗
+GMAC [E, G] : {0, 1} × N × {0, 1} × {0, 1}
++
+GMAC [E, G](K ∥K , N, A, M
+in out
+where X ← N ⊞ G(K , M, A). See Fig. 12 for an illustration of
+in
+The key-derivation function KD1. In each encryption,
+a key-derivation function (which we call KD1) on the given nonce.
+the ITP hash function in Section 4 with padding
+(n − r)-bit encoding of an integer i. The code of
+for completeness.
+The core of the scheme KD1 is the Truncated-Permutation construction
+n m
+{0, 1} → {0, 1} that TP[E, m](K, x) = E (x)[1 :
+K
+sition 6.1 below gives a sharper bound on the PRF security of the Truncated-Permutation con-
+struction than what can be obtained via the Multi-user PRP/PRF Switching Lemma. The proof,
+which is in Appendix N, is based on the Chi-Squared technique of Dai, Hoang, and Tessaro [22]. If
+we ignore the PRP term then our bound is still meaningful even if
+k n
+Proposition 6.1 Let E : {0, 1} × {0, 1} → {0
+n−1
+queries in total and at most B ≤ 2 queries per user, we can construct
+the same running time such that
+prf prp
+Adv (A) ≤ Adv (B) + min
+TP[E,m] E
+In the single-user setting —namely when B = q— if we ignore the
+m/2−n 2
+our bound degenerates to min{B · 2 , B /2
+21
+Enc(i, M )
+If i ̸∈ {1, . . . , v} return ⊥
+|C |
+1
+C ←$ SE.Enc(K , M ); C ←$ {0, 1}
+1 i 0
+return Cb
+∗ ∗
+1} → {0, 1} ∪ {⊥} takes as input a secret key
+M or an error symbol ⊥. For correctness,
+SE.Dec(K, C).
+Let SE be an IV-based symmetric
+A, define its advantage in breaking the
+ind
+G (A)] − 1 ,
+SE
+is based on a c-AXU hash. As shown in [19],
+.5-AXU. In CAU-SIV, the AXU hash function is
++
+GMAC . We begin with the description
+= n, let X ⊞ Y denote the string obtained by
+r
+r < n be an integer, and let N = {0, 1} . Define
+n
+→ {0, 1} via
+ 
+) = E K , X ,
+out
++
+GMAC .
+CAU-SIV derives subkeys by applying
+Specifically, KD1 is exactly
+pad(N, i) = N ∥[i] , where [i] denote an
+n−r n−r
+KD1 is given in the second-top panel of Fig. 11
+k
+TP[E, m] : {0, 1} ×
+m], where m < n is a positive integer. Propo-
+n
+q > 2 .
+n
+, 1} be a blockcipher. For any adversary A of q
+B of q queries and about
+p
+m/2−n n
+{2 nBq · 2 , Bq/2 } .
+√
+n factor and the PRP term then
+n
+}, which matches a classical result of Stam [51].
+[page 21]
+Enc(K, N, A, M )
+Kin∥Kout ← KD1[E, k + n](K, N )
+IV ← Tag(K ∥K , N, A, M )
+in out
+C ← CTR[E, add].Enc(Kout, M ; IV)
+Return C
+KD1[E, ℓ](K, N )
+For i ← 1 to 2ℓ/n do Y ← E (N ∥[i] )[1 : n/2]
+i K n−r
+Return Y ∥ · · · ∥Y
+1 2ℓ/n
++
+Tag(K ∥K , N, A, M ) // GMAC or GMAC2
+in out
+ 
+X ← N ⊞ G(Kin, M, A); Y ← E Kout, X ; Y ←
+Return Y
+CTR[E, add].Enc(K, M ; IV)
+// 0 ≤ |M | < m; other |M | = n
+m i
+M · · · M ← M
+1 m
+For i = 1 to m − 1 do
+ 
+C ← E add(IV, i) ⊕M
+i K i
+  
+Cm ← EK add(IV, m) 1 : |Mm| ⊕Mm
+Return IV∥C · · · C
+1 m
+Figure 11: The schemes CAU-SIV and CAU-SIV
+given in the top-left and top-right panels, respectively.
+CAU-SIV) or GMAC2 (for CAU-SIV-C1); the latter contains the highlighted code, but the former
+does not.
+This single-user bound is recently shown to be asymptotically tight by Gilboa and Gueron [28].
+In the multi-user case, there is a matching attack, assuming that
+adversary A will attack u = q/B users, each of
+the single-user attack in [28] to obtain a guess bit
+m/2−n
+its advantage is Θ(B) · 2 . From the definition of the PRF notion, if
+prf
+game G (A) then
+TP[E,m]
+1
+Pr[b = b] = + Θ(
+i
+2
+Finally, A will output the majority of the bits b
+1
+and identically distributed, by using Chernoff’s bound, one can show that the majority decision
+m/2−n
+will amplify the bias Θ(B) · 2 by a factor of Θ(
+p
+prf
+Adv (A) = Θ( Bq) · Θ(B
+TP[E,m]
+Security of KD1. From Proposition 6.1, it is straightforward that
+PRF; the formal result is stated below for completeness.
+k n
+Lemma 6.2 Let E : {0, 1} × {0, 1} → {0, 1}
+Define KD1[E, ℓ] as above, and let t = ℓ/n. Then for any adversary
+most B queries per user, we can construct an adversary
+queries such that
+prf prp
+Adv (A) ≤ Adv (B) + min
+E
+KD1[E,ℓ]
+22
+Dec(K, N, A, C)
+Kin∥Kout ← KD1[E, k + n](K, N )
+M ← CTR[E, add].Dec(K , C)
+out
+IV ← Tag(Kin∥Kout, N, A, M )
+If IV ̸= C[1 : n] then return ⊥
+Return M
+Y ⊕X
+CTR[E, add].Dec(K, C)
+// 0 ≤ |C | < m; other |C | = n
+m i
+IV∥C · · · C ← C
+1 m
+For i = 1 to m − 1 do
+ 
+M ← E add(IV, i) ⊕C
+i K i
+  
+Mm ← EK add(IV, m) 1 : |Cm| ⊕Cm
+Return M · · · M
+1 m
+-C1 whose encryption and decryption schemes are
++
+Procedure Tag implements GMAC (for
+m/2
+B ≥ 2 . In particular, the
+B queries. For each user i, the adversary will run
+m/2
+b . Since this is a matching attack and B ≥ 2 ,
+i
+b is the challenge bit of
+m/2−n
+B) · 2 .
+, . . . , b as its guess. As b , . . . , b are independent
+u 1 u
+√ √
+u) = Θ( Bq). In other words,
+p
+m/2−n m/2−n
+) · 2 = Θ( Bq) · 2 .
+KD1 is also a good (multi-user)
+m
+be a blockcipher, and let ℓ be a multiple of n.
+A of q queries in total and at
+B of about the same running time and 2qt
+p
+−3n/4 2 n
+{2t · nBq · 2 , 4Bqt /2 } .
+[page 22]
+A M
+G
+K
+
+N
+E
+K
+
+T
++
+Figure 12: The GMAC construction (left) and its variant
+CTR mode. CAU-SIV is based on the following variant of the CTR mode. Let
+(For AES-GCM-SIV, r = 96 and n = 128.) Let add
+such that
+add(X, i) = 1∥X[2 : r]∥(X
+The encryption and decryption schemes of CTR[E,
+They are essentially the same as the standard CTR mode, except that they use the
+n
+instead of the modular addition in mod 2 .
+The (multi-user) chosen-plaintext security of this CTR variant is already analyzed in the ideal-
+cipher model by Bose, Hoang, and Tessaro [19].
+counterpart; the proof is in Appendix O.
+Proposition 6.3 Let CTR be as above, and let
+blockcipher. For an adversary A whose queries consist of totally
+per user, we can construct an adversary B of about the same running time that makes at most
+queries such that
+ind
+Adv (A) ≤
+CTR[E,add]
+The scheme CAU-SIV. The scheme CAU-SIV[E, G,
+first uses KD1 on the given nonce to derive subkeys
+follows the classic SIV paradigm [48] in building a misuse-resistant AE scheme: first use the PRF
+23
+A M
+G
+K
+
+N
+E
+K
+
+T
+GMAC2 (right).
+r < n be an integer.
+n n−r
+be an operation on {0, 1} × {0, 1, . . . , 2 − 1}
+n−r
+[r + 1 : n] + i mod 2 ) .
+add] are defined in the bottom panels of Fig. 11.
+add operation
+The following result shows the standard-model
+k n n
+E : {0, 1} × {0, 1} → {0, 1} be the underlying
+σ blocks with at most B blocks
+σ
+3σB
+prp
+Adv (B) + .
+E
+n
+2
+add] is described in Fig. 11. Informally, one
+n k
+K ∈ {0, 1} and K ∈ {0, 1} . One then
+in out
+[page 23]
++
+GMAC on the triple (N, A, M ) to derive an initialization vector
+particular IV to encrypt M . However, unlike the standard SIV with key separation, here both
++
+GMAC and CTR use E on the same key K . There is, however, a domain separation in the use
+out
++
+of the blockcipher: GMAC will only run E on an input whose most significant bit is 0, whereas
+CTR runs E on inputs of most significant bit 1.
+The CAU-SIV-C1 scheme. We now show how to add CMT-1 security to
++
+CAU-SIV internally uses a PRF GMAC that is based on an AXU, weakly regular hash function
+The scheme CAU-SIV-C1 introduces an extra xor in
+that we call GMAC2, and that is the only difference between the two AE schemes. In particular,
++
+GMAC [E, G](K ∥K , N, A, M
+in out
+where X ← N ⊞ G(Kin, M, A). In contrast, GMAC2
+break the invertibility of E, namely,
+GMAC2[E, G](K ∥K , N, A, M
+in out
+See Fig. 12 for a side-by-side pictorial comparison of
+is given in Fig. 11.
+The difference of CAU-SIV-C1 and CAU-SIV is tiny, just a single xor. As a result, the speed and
+bandwidth costs of CAU-SIV-C1 are about the same as
+must intrusively modify CAU-SIV’s code to obtain
+that there will be very few legacy situations that one cannot adopt
+Security of GMAC2. The following result shows that
+Appendix P for a proof.
+Proposition 6.4 Let GMAC2[E, G] be as above, building on top of a
+k n n
+a blockcipher E : {0, 1} × {0, 1} → {0, 1} . For an adversary
+total with at most B blocks per user, we can construct an adversary
+time that makes at most q queries such that
+prf
+Adv (A) ≤ Adv
+GMAC2[E,G]
+Committing Security of CAU-SIV-C1. Theorem 6.5 below confirms that the extra xor indeed
+hardens CAU-SIV-C1, ensuring CMT-1 security. The proof is in Appendix Q. Intuitively, the syn-
+thetic IV of CAU-SIV-C1 is obtained by a two-step chain of hashing:
+Truncated Permutation construction ITP[E, r, n] to commit the master key
+the n-bit prefix of the blockcipher subkey K , and then (ii) use the Davies-Meyer construction
+out
+DM[E] to commit K . Thus from Proposition 4.5, the CMT-1 security of
+out
+to the multi-collision resistance of ITP[E, r, n] and
+and 4.4.
+Theorem 6.5 Let SE = CAU-SIV-C1[E, G, add]
+k n k
+cipher E : {0, 1} × {0, 1} → {0, 1} . Let r < n
+ 
+√
+let t = s . Then for any adversary A, we can construct adversaries
+cmt-1 coll
+Adv (A) ≤ Adv
+SE,s ITP[E,r,n
+Each of D and D runs A and then makes at most
+0 1
+24
+IV, and then run CTR with that
+CAU-SIV. Recall that
+G.
++
+GMAC , resulting in a new PRF construction
+ 
+) = E K , X ,
+out
+employs the Davies-Meyer construction to
+ 
+) = E K , X ⊕X .
+out
++
+GMAC and GMAC2. The code of CAU-SIV-C1
+CAU-SIV for all message sizes. While one
+CAU-SIV-C1, since CAU-SIV is new, we anticipate
+CAU-SIV-C1.
+GMAC2 is a good (multi-user) PRF; see
+c-AXU hash function G and
+A that makes at most q queries in
+B of about the same running
+(2c + 1)qB
+prp
+(B) + .
+E n
+2
+(i) first use the Iterative
+K and the nonce N to
+CAU-SIV-C1 is reduced
+DM[E] that are justified in Propositions 4.3
+be as described above, building on top of a block-
+be the nonce length. Let s ≥ 2 be an integer, and
+D and D such that
+0 1
+coll
+(D ) + Adv (D ) .
+0 1
+],t DM[E],t
+6s other blockcipher calls.
+[page 24]
+bind
+Game G (A)
+F,s
+(K , M , . . . , K , M ) ←$ A // (K , M ), . . . , (K
+1 1 s s 1 1
+For i ← 1 to s do (Pi, Li) ← F(Ki, Mi)
+Return (P = · · · = P )
+1 s
+Figure 13: Game defining the binding security of a committing PRF
+Misuse-Resistance Security of CAU-SIV-C1
+has good misuse-resistance security; the proof is in Appendix R.
+Theorem 6.6 Let SE = CAU-SIV-C1[E, G, add]
+k
+hash function G and a blockcipher E : {0, 1} × {
+makes at most q queries of totally σ blocks with at most
+queries per user, we can construct an adversary
+mrae prp
+Adv (A) ≤ 2 · Adv (B) +
+SE E
+The running time of B is at most that of A plus the time to encrypt/decrypt the latter’s queries.
+CAU-SIV-C4 for CMT-4-security. Applying the
+choice of H, to CAU-SIV-C1, yields a CMT-4 and MRAE scheme that we call
+is no increase in ciphertext size. The computational overhead is independent of the message length.
+7 Adding Key-Committing Security To Legacy AE
+In this section, we describe two generic methods UNAE-then-Commit (
+Commit (RtC) that transform an AE scheme SE
+unique-nonce security, whereas the latter preserves misuse-resistance security. As a stepping stone,
+we define a new primitive that we call committing PRF
+Committing PRFs. A committing PRF F is a deterministic algorithm, and associated with a
+k
+message space M and key space {0, 1} . It takes as input a key
+ℓ
+M ∈ M, and then produces (P, L) ∈ {0, 1} × {0
+and λ as the mask length of F.
+We require that F be a good PRF, meaning that its outputs (
+∗ ∗ ℓ λ
+$
+(P , L ) ← {0, 1} × {0, 1} . In addition, for an adversary
+advantage of A breaking the s-way binding security of
+bind
+Adv (A) = Pr[
+F,s
+bind
+where game G (A) is defined in Fig. 13. Informally, a committing PRF is a combination of
+F,s
+a PRF and a commitment scheme, where the string
+message M .
+For s = 2, our notion of committing PRF can be viewed as a PRF counterpart of the notion of
+right collision-resistant PRG in [26]. We however will give practical instantiations via a blockcipher
+whereas the construction in [26] is theoretical, using hardcore predicates.
+An efficient committing PRF. We now describe an efficient committing PRF Counter-then-
+Xor (CX) that is built on top of a blockcipher E
+25
+, M ) must be distinct
+s s
+F.
+. The following result shows that CAU-SIV-C1 also
+be as described above, building on top of a c-AXU
+n n
+0, 1} → {0, 1} . Then for any adversary A that
+B blocks per (user, nonce) pair and D
+B of max{6q, σ + q} queries such that
+√
+6 nDq 7σB + (2c + 7)qB
++ .
+3n/4 n
+2 2
+HtE transform of Section 3, with a suitable
+CAU-SIV-C4. There
+UtC) and MRAE-then-
+into a CMT-1-secure one. The former preserves
+, which we will describe below.
+k
+K ∈ {0, 1} and a message
+λ
+, 1} . We refer to ℓ as the commitment length of F,
+P, L) are indistinguishable from
+A and an integer s ≥ 2, we define the
+F as
+bind
+G (A)] ,
+F,s
+P is a commitment of the key K and the
+k n n
+: {0, 1} × {0, 1} → {0, 1} . Here the message
+[page 25]
+CX[E](K, M )
+a ← ⌈ℓ/n⌉; b ← ⌈λ/n⌉
+For i ← 1 to a + b do X ←
+i
+V ← V ⊕X
+1 1 1
+P ← (V · · · V )[1 : ℓ]; L ←
+1 a
+Return (P, L)
+M  M 
+E E
+K K
+P
+Figure 14: The committing PRF scheme CX[
+pad(M, i) is the concatenation of M and an (n −
+m k
+space M = {0, 1} and the key space is {0, 1} , with
+m n−
+that turns a pair (M, i) ∈ {0, 1} × {1, . . . , 2
+ℓ ≥ n and the mask length λ satisfy ⌈ℓ/n⌉ + ⌈λ/n
+in Fig. 14.
+The following result shows that CX is a good committing PRF scheme. Part (a) is a straight-
+forward application of the (multi-user) PRP/PRF Switching Lemma, with an observation that for
+each query that A makes to CX, it translates to
+0
+For applications in this paper, d ≤ 5. Part (b) is a direct corollary of Proposition 4.3, since the
+first block of P is obtained from the Davies-Meyer construction
+Proposition 7.1 Let CX[E, pad] be as above, and let
+a) For any adversary A0 making q queries in total with at most
+an adversary B of about the same running time that makes at most
+prf
+Adv (A ) ≤ Adv
+0
+CX[E,pad]
+b) For any adversary A , we can construct another adversary
+1
+and resources such that
+bind
+Adv (A )
+1
+CX[E,pad],s
+The UNAE-then-Commit (UtC) transform.
+and nonce space N . Let F be a committing PRF scheme of message space
+scheme UtC[F, SE] is shown in Fig. 15. Informally, under
+of the master key K, ensuring CMT-1 security. The security of
+proof is in Appendix S.
+26
+pad(M, i); V ← E (X )
+i K i
+(V · · · V )[1 : λ]
+a+1 a+b
+M
+M  
+E
+E
+K
+K
+L
+E, pad], illustrated for the case ℓ = λ = 2n and
+m)-bit encoding of i.
+m < n. Let pad denote a one-to-one encoding
+m
+} into an n-bit string. The commitment length
+n−m
+⌉ ≤ 2 . The construction CX[E, pad] is shown
+d = ⌈ℓ/n⌉+⌈λ/n⌉ PRP queries on the blockcipher.
+DM[E].
+s ≥ 2 be an integer. Let d = ⌈ℓ/n⌉ + ⌈λ/n⌉.
+B queries per user, we can construct
+dq queries such that
+2
+d · Bq
+prp
+(B) + .
+E n
+2
+B of about the same running time
+coll
+≤ Adv (B) .
+DM[E],s
+k
+Let SE be an AE scheme with key space {0, 1}
+N and mask length k. The
+UtC, a ciphertext contains a commitment P
+UtC[F, SE] is analyzed below; the
+[page 26]
+UtC[F, SE].Enc(K, N, A, M )
+(P, L) ← F(K, N )
+C ← SE.Enc(L, N, A, M )
+Return P ∥C
+Figure 15: The encryption (left) and decryption (right) schemes of the resulting AE scheme under
+the UtC transform.
+Theorem 7.2 Let SE and F be as above. Let s
+a) For any adversary A , we can construct an adversary
+0
+using the same resources as A such that
+0
+cmt-1
+Adv (A0
+UtC[F,SE],s
+b) For any adversary A of at most B queries per (user, nonce) pair, we can construct an adversary
+1
+B and B such that
+1 2
+unae
+Adv (A ) ≤ Adv
+1
+UtC[F,SE]
+The running time of B is about that of A plus the time to encrypt/decrypt the queries of
+1 1
+SE, and its queries statistics is the same as A1
+and the total query length as A , but it makes at most
+1
+running time as A .
+1
+Discussion. Albertini et al. [4] also give a generic transform. (An instantiation of this transform
+is now deployed in the latest version of the AWS Encryption SDK, an open-source client-side
+encryption library [1].) It can be viewed as a specific instantiation of
+PRF F is built on top of two collision-resistant PRFs.
+however may have to provide up to 256-bit output (since this output is used as a key of the
+legacy SE), obstructing an obvious instantiation via Davies-Meyer on AES. As a result, Albertini
+et al. instantiate them via SHA-256. Not only is this instantiation slower than our Count-then-
+Xor construction, but using it in UtC also requires an additional primitive in addition to AES.
+In addition, we realize that UtC achieves CMT-1 security, whereas Albertini et al.
+key-committing security.
+For unique-nonce security, using UtC actually
+UtC uses an independent subkey for SE per (user, nonce).
+AES-GCM-SIV [31] to improve the concrete security of
+CMT-1 security to an existing AE scheme SE without being intrusive. This is an important benefit
+if SE is a widely deployed scheme like GCM. However, a ciphertext in
+longer than the corresponding ciphertext in SE
+applications.
+We note that UtC does not preserve misuse-resistance security. In particular, the commitment
+depends only on the nonce N and the master key
+adversary can trivially break the misuse-resistance security of
+queries of the same nonce but different messages, and checking if the two ciphertexts have the same
+ℓ-bit prefix.
+The MRAE-then-Commit (RtC) transform.
+and nonce space N . Let F be a committing PRF scheme of message space
+27
+∗
+UtC[F, SE].Dec(K, N, A, P ∥C)
+(P, L) ← F(K, N )
+∗
+If P ̸= P then return ⊥
+Else return SE.Dec(L, N, A, C)
+≥ 2 be an integer.
+B of about the same running time and
+0
+bind
+) ≤ Adv (B0) .
+F,s
+prf
+unae
+(B ) + Adv (B ) .
+1 SE 2
+F
+A via
+1
+. Adversary B2 has the same number of queries
+B queries per user. It has about the same
+UtC, in which the committing
+One of these two collision-resistant PRFs
+only claim
+improves the concrete security of SE, because
+The same mechanism was used in
+GCM-SIV [30]. The UtC transform can add
+UtC is always, say 128-bit
+; this bandwidth cost can be significant for some
+P
+K. Thus even in the single-user setting, an
+UtC[F, SE] by making two encryption
+λ
+Let SE be an AE scheme with key space {0, 1}
+k
+N , key space {0, 1} ,
+[page 27]
+RtC[F, SE, H].Enc(K, N, A, M )
+(P, L) ← F(K, N )
+C ← SE.Enc(L, N, A, M )
+T ← H(P, C[1 : n])
+Return T ∥C
+Figure 16: The encryption (left) and decryption (right) algorithms of the scheme given by the
+transform.
+commitment length ℓ, and mask length λ (that is also the key length of
+ciphertext in SE is at least n-bit long. Let H :
+PRF. We can instantiate F via CX, and H via the Davies-Meyer construction. (The PRF security of
+this particular choice of H can be trivially obtained from Lemma 4.1.) The scheme
+shown in Fig. 16. Intuitively, RtC creates a two-step chain of commitments
+is the master key, P is the commitment generated by
+part of the ciphertext. This leads to an underlying cascade of two hash functions whose collision
+resistance an adversary has to break in order to break the CMT-1 security of
+from Proposition 4.5, the CMT-1 security of RtC
+of F and the collision resistance of H. The proof of the following is in Appendix T.
+Theorem 7.3 Let SE and F be as above.
+√
+a) Let s ≥ 2 be an integer, and let t = ⌈ s ⌉. For any adversary
+B and B such that
+0 1
+cmt-1
+Adv (A ) ≤ Adv
+RtC[F,SE,H],s 0
+Each of B0 and B1 runs A0, and then runs RtC
+that A outputs, and then evaluates F on s inputs.
+0
+b) For any adversary A of at most B queries per (user, nonce) pair and at most
+1
+construct adversaries B , B , and B such that
+2 3 4
+mrae prf
+Adv (A ) ≤ Adv (B ) +
+1 2
+RtC[F,SE,H] F
+Adversary B has the same query statistics as A
+2
+the time to use RtC to encrypt/decrypt the latter’s queries. Adversaries
+number of queries and the total query length as
+running time of B3 is about that of A1 plus the time to run
+same running time as A .
+1
+Discussion. The transform RtC also preserves unique-nonce security, but in this setting, it is
+inferior to the UtC transform. For misuse-resistance security, using
+security of SE, because RtC uses an independent subkey for
+mechanism was used in AES-GCM-SIV [31] to improve the concrete security of
+While the RtC transform can add key-committing security to an existing AE scheme
+being intrusive, its ciphertext is always, say 128-bit longer than the corresponding ciphertext in
+SE. This bandwidth cost can be significant for some applications.
+Connection to libsodium’s approach. The libsodium library [2] suggests the following trans-
+formation to add key-committing security to an AE scheme
+be parsed as a concatenation of a tag T and a ciphertext core
+28
+RtC[F, SE, H].Dec(K, N, A, T ∥C)
+(P, L) ← F(K, N )
+∗
+T ← H(P, C[1 : n])
+∗
+If T ̸= T then return ⊥
+Return SE.Dec(L, N, A, C)
+RtC
+SE). Assume that each
+ℓ n n
+{0, 1} × {0, 1} → {0, 1} be a collision-resistant
+RtC[F, SE, H] is
+K → P → T , where K
+F, and T is the hash output, which is a
+RtC[F, SE, H]. Thus
+[F, SE, H] is reduced to the committing security
+A , we can construct adversaries
+0
+bind coll
+(B ) + Adv (B ) .
+F,t 0 H,t 1
+[F, SE, H] to encrypt one out of the s messages
+q queries, we can
+Bq
+mrae prf
+Adv (B ) + Adv (B ) + .
+3 4
+SE H n
+2
+, and its running time is at most that of A plus
+1 1
+B and B have the same
+3 4
+A , but they make only B queries per user. The
+1
+H on q inputs, and B4 has about the
+RtC also improves the concrete
+SE per (user, nonce). The same
+GCM-SIV [30].
+SE without
+SE. Assume that a ciphertext of SE can
+∗ ∗ m
+C . Let H : {0, 1} → {0, 1} be a
+[page 28]
+cryptographic hash function. To encrypt (N, A, M
+∗ ∗ ∗
+let T ← H(K∥N ∥T ), and output T ∥T ∥C . To decrypt (
+∗
+if T = H(K∥N ∥T ). If they agree then return SE
+The transform above works if we model the hash function
+The RtC transform can be viewed as a way to refine libsodium’s approach to (i) achieve security
+in the standard model and (ii) instantiate the hash function via the Davies-Meyer construction
+instead of SHA-256. While the libsodium’s transform is suggested for unique-nonce security, we
+points out that RtC also works for misuse-resistance security.
+Acknowledgments
+We thank the EUROCRYPT 2022 reviewers for their careful reading and valuable comments, and
+Johannes Hald for pointing out some typos.
+References
+[1] AWS Encryption SDK 2.0. https://docs.aws.amazon.com/encryption-sdk/latest/
+developer-guide/introduction.html, 2020. 27
+[2] The Sodium cryptography library (Libsodium).
+28
+[3] M. Abdalla, M. Bellare, and G. Neven. Robust encryption. In D. Micciancio, editor,
+volume 5978 of LNCS, pages 480–497. Springer, Heidelberg, Feb. 2010. 4, 5, 11
+[4] A. Albertini, T. Duong, S. Gueron, S. K¨olbl, A. Luykx, and S. Schmieg. How to abuse and
+fix authenticated encryption without key commitment.
+editors, USENIX Security 2022, pages 3291–3308. USENIX Association, Aug. 2022. 4, 5, 6, 8,
+11, 15, 17, 27
+[5] M. Bellare, R. Canetti, and H. Krawczyk. Keying hash functions for message authentication.
+In N. Koblitz, editor, CRYPTO’96, volume 1109 of
+Aug. 1996. 6
+[6] M. Bellare, R. Canetti, and H. Krawczyk.
+construction and its concrete security. In 37th FOCS
+Press, Oct. 1996. 10
+[7] M. Bellare, A. Desai, E. Jokipii, and P. Rogaway. A concrete security treatment of symmetric
+encryption. In 38th FOCS, pages 394–403. IEEE Computer Society Press, Oct. 1997. 4
+[8] M. Bellare and T. Kohno. A theoretical treatment of related-key attacks: RKA-PRPs, RKA-
+PRFs, and applications. In E. Biham, editor,
+pages 491–506. Springer, Heidelberg, May 2003. 8
+[9] M. Bellare and C. Namprempre. Authenticated encryption:
+analysis of the generic composition paradigm.
+volume 1976 of LNCS, pages 531–545. Springer, Heidelberg, Dec. 2000. 4
+29
+∗
+) under key K, let T ∥C ← SE.Enc(K, N, A, M ),
+∗ ∗
+N, A, T ∥T ∥C ) with key K, first check
+∗
+.Dec(K, N, A, T ∥C ), else return ⊥.
+H as a (programmable) random oracle.
+https://libsodium.gitbook.io/doc, 2021.
+TCC 2010,
+In K. R. B. Butler and K. Thomas,
+LNCS, pages 1–15. Springer, Heidelberg,
+Pseudorandom functions revisited: The cascade
+, pages 514–523. IEEE Computer Society
+EUROCRYPT 2003, volume 2656 of LNCS,
+Relations among notions and
+In T. Okamoto, editor, ASIACRYPT 2000,
+[page 29]
+[10] M. Bellare, R. Ng, and B. Tackmann. Nonces are noticed: AEAD revisited. In A. Boldyreva
+and D. Micciancio, editors, CRYPTO 2019, Part I
+Springer, Heidelberg, Aug. 2019. 14
+[11] M. Bellare and P. Rogaway. The security of triple encryption and a framework for code-based
+game-playing proofs. In S. Vaudenay, editor,
+pages 409–426. Springer, Heidelberg, May / June 2006. 14, 36, 54, 55, 64
+[12] M. Bellare and B. Tackmann. The multi-user security of authenticated encryption: AES-GCM
+in TLS 1.3. In M. Robshaw and J. Katz, editors,
+pages 247–276. Springer, Heidelberg, Aug. 2016. 4, 9
+[13] M. Bellare and B. Tackmann. Nonce-based cryptography: Retaining security when randomness
+fails. In M. Fischlin and J.-S. Coron, editors,
+LNCS, pages 729–757. Springer, Heidelberg, May 2016. 17
+[14] D. Bernstein. Chacha, a variant of salsa20. In
+2008. 4
+[15] D. Bernstein. The salsa20 family of stream ciphers.
+eSTREAM finalists, Lecture Notes in Computer Science
+[16] D. J. Bernstein. The poly1305-AES message-authentication code. In H. Gilbert and H. Hand-
+schuh, editors, FSE 2005, volume 3557 of LNCS
+4
+[17] J. Black, P. Rogaway, and T. Shrimpton. Black-box analysis of the block-cipher-based hash-
+function constructions from PGV. In M. Yung, editor,
+pages 320–335. Springer, Heidelberg, Aug. 2002. 15, 16
+[18] D. Boneh, G. Di Crescenzo, R. Ostrovsky, and G. Persiano.
+keyword search. In C. Cachin and J. Camenisch, editors,
+LNCS, pages 506–522. Springer, Heidelberg, May 2004. 5
+[19] P. Bose, V. T. Hoang, and S. Tessaro. Revisiting AES-GCM-SIV: Multi-user security, faster key
+derivation, and better bounds. In J. B. Nielsen and V. Rijmen, editors,
+Part I, volume 10820 of LNCS, pages 468–499. Springer, Heidelberg, Apr. / May 2018. 4, 14,
+21, 23
+[20] S. Chen and J. P. Steinberger. Tight security bounds for key-alternating ciphers.
+Nguyen and E. Oswald, editors, EUROCRYPT 2014
+Springer, Heidelberg, May 2014. 44
+[21] J.-S. Coron, Y. Dodis, C. Malinaud, and P. Puniya.
+construct a hash function. In V. Shoup, editor,
+430–448. Springer, Heidelberg, Aug. 2005. 14
+[22] W. Dai, V. T. Hoang, and S. Tessaro. Information-theoretic indistinguishability via the chi-
+squared method. In J. Katz and H. Shacham, editors,
+of LNCS, pages 497–523. Springer, Heidelberg, Aug. 2017. 21, 50
+30
+, volume 11692 of LNCS, pages 235–265.
+EUROCRYPT 2006, volume 4004 of LNCS,
+CRYPTO 2016, Part I, volume 9814 of LNCS,
+EUROCRYPT 2016, Part I, volume 9665 of
+Workshop record of SASC, volume 8, pages 3–5,
+In New stream cipher designs: The
+, volume 4986. Springer, 2008. 4
+, pages 32–49. Springer, Heidelberg, Feb. 2005.
+CRYPTO 2002, volume 2442 of LNCS,
+Public key encryption with
+EUROCRYPT 2004, volume 3027 of
+EUROCRYPT 2018,
+In P. Q.
+, volume 8441 of LNCS, pages 327–350.
+Merkle-Damg˚ard revisited: How to
+CRYPTO 2005, volume 3621 of LNCS, pages
+CRYPTO 2017, Part III, volume 10403
+[page 30]
+[23] Y. Dodis, P. Grubbs, T. Ristenpart, and J. Woodage. Fast message franking: From invisible
+salamanders to encryptment. In H. Shacham and A. Boldyreva, editors, CRYPTO 2018,
+Part I, volume 10991 of LNCS, pages 155–186. Springer, Heidelberg, Aug. 2018. 8, 15, 17
+[24] M. Dworkin. Recommendation for block cipher modes of operation: Galois/Counter Mode
+(GCM) and GMAC. NIST Special Publication 800-38D, November 2007. 4, 6
+[25] P. Farshim, B. Libert, K. G. Paterson, and E. A. Quaglia. Robust encryption, revisited. In
+K. Kurosawa and G. Hanaoka, editors, PKC 2013, volume 7778 of LNCS, pages 352–368.
+Springer, Heidelberg, Feb. / Mar. 2013. 5
+[26] P. Farshim, C. Orlandi, and R. Ro¸sie. Security of symmetric primitives under incorrect usage
+of keys. IACR Trans. Symm. Cryptol., 2017(1):449–473, 2017. 4, 5, 7, 8, 11, 17, 25
+[27] N. Ferguson. Authentication weaknesses in GCM. Manuscript, available in NIST webpage,
+2005. 20
+[28] S. Gilboa and S. Gueron. The advantage of truncated permutations. Discrete Applied Mathe-
+matics, 294:214–223, 2021. 22
+[29] P. Grubbs, J. Lu, and T. Ristenpart. Message franking via committing authenticated encryp-
+tion. In J. Katz and H. Shacham, editors, CRYPTO 2017, Part III, volume 10403 of LNCS,
+pages 66–97. Springer, Heidelberg, Aug. 2017. 4, 5, 6, 8, 17
+[30] S. Gueron and Y. Lindell. GCM-SIV: Full nonce misuse-resistant authenticated encryption at
+under one cycle per byte. In I. Ray, N. Li, and C. Kruegel, editors, ACM CCS 2015, pages
+109–119. ACM Press, Oct. 2015. 27, 28
+[31] S. Gueron and Y. Lindell. Better bounds for block cipher modes of operation via nonce-based
+key derivation. In B. M. Thuraisingham, D. Evans, T. Malkin, and D. Xu, editors, ACM CCS
+2017, pages 1019–1036. ACM Press, Oct. / Nov. 2017. 4, 7, 27, 28
+[32] V. T. Hoang and S. Tessaro. Key-alternating ciphers and key-length extension: Exact bounds
+and multi-user security. In M. Robshaw and J. Katz, editors, CRYPTO 2016, Part I, volume
+9814 of LNCS, pages 3–32. Springer, Heidelberg, Aug. 2016. 9
+[33] V. T. Hoang, S. Tessaro, and A. Thiruvengadam. The multi-user security of GCM, revisited:
+Tight bounds for nonce randomization. In D. Lie, M. Mannan, M. Backes, and X. Wang,
+editors, ACM CCS 2018, pages 1429–1440. ACM Press, Oct. 2018. 4
+[34] W. Hoeffding. Probability inequalities for sums of bounded random variables. Journal of the
+American Statistical Association, 58(301):13–30, 1963. 52
+[35] S. Jarecki, H. Krawczyk, and J. Xu. OPAQUE: An asymmetric PAKE protocol secure against
+pre-computation attacks. In J. B. Nielsen and V. Rijmen, editors, EUROCRYPT 2018,
+Part III, volume 10822 of LNCS, pages 456–486. Springer, Heidelberg, Apr. / May 2018.
+15, 17
+[36] B. Kaliski. PKCS #5: Password-Based Cryptography Specification Version 2.0. RFC 2898,
+Sep. 2000. https://datatracker.ietf.org/doc/html/rfc2898. 5
+[37] J. Katz and M. Yung. Unforgeable encryption and chosen ciphertext secure modes of operation.
+In B. Schneier, editor, FSE 2000, volume 1978 of LNCS, pages 284–299. Springer, Heidelberg,
+Apr. 2001. 4
+31
+[page 31]
+[38] M. Lambæk. Breaking and fixing private set intersection protocols. Cryptology ePrint Archive,
+Report 2016/665, 2016. https://eprint.iacr.org/2016/665
+[39] J. Len, P. Grubbs, and T. Ristenpart. Partitioning oracle attacks. In
+Symposium, 2021. 4, 5, 6, 7, 8, 12
+[40] A. Luykx, B. Mennink, and K. G. Paterson.
+T. Takagi and T. Peyrin, editors, ASIACRYPT 2017, Part II
+575–605. Springer, Heidelberg, Dec. 2017. 4, 14
+[41] D. A. McGrew and J. Viega. The security and performance of the Galois/counter mode (GCM)
+of operation. In A. Canteaut and K. Viswanathan, editors,
+of LNCS, pages 343–355. Springer, Heidelberg, Dec. 2004. 4, 6
+[42] N. Mouha and A. Luykx. Multi-key security: The Even-Mansour construction revisited.
+R. Gennaro and M. J. B. Robshaw, editors,
+pages 209–223. Springer, Heidelberg, Aug. 2015. 10
+[43] C. Namprempre, P. Rogaway, and T. Shrimpton. Reconsidering generic composition. In P. Q.
+Nguyen and E. Oswald, editors, EUROCRYPT 2014
+Springer, Heidelberg, May 2014. 4, 8
+[44] R. Pagh and F. F. Rodler. Cuckoo hashing.
+[45] J. Patarin. The “coefficients H” technique (invited talk).
+F. Sica, editors, SAC 2008, volume 5381 of
+2009. 44
+[46] P. Rogaway. Authenticated-encryption with associated-data. In V. Atluri, editor,
+2002, pages 98–107. ACM Press, Nov. 2002. 4
+[47] P. Rogaway, M. Bellare, J. Black, and T. Krovetz.
+for efficient authenticated encryption. In M. K. Reiter and P. Samarati, editors,
+2001, pages 196–205. ACM Press, Nov. 2001. 4
+[48] P. Rogaway and T. Shrimpton. A provable-security treatment of the key-wrap problem.
+S. Vaudenay, editor, EUROCRYPT 2006, volume 4004 of
+Heidelberg, May / June 2006. 4, 20, 23
+[49] J. Salowey, A. Choudhury, and D. McGrew. AES Galois Counter Mode (GCM) Cipher Suites
+for TLS. RFC 5288, Aug. 2008. https://datatracker.ietf.org/doc/html/rfc5288
+[50] J. Salowey, A. Choudury, and D. A. McGrew. AES Galois Counter Mode (GCM) cipher suites
+for TLS. RFC 5288, August 2008. 4, 7
+[51] A. J. Stam. Distance between sampling with and without replacement.
+32(2):81–91, 1978. 21
+32
+. 5
+The 30th Usenix Security
+Analyzing multi-key security degradation. In
+, volume 10625 of LNCS, pages
+INDOCRYPT 2004, volume 3348
+In
+CRYPTO 2015, Part I, volume 9215 of LNCS,
+, volume 8441 of LNCS, pages 257–274.
+Journal of Algorithms, 51(2):122–144, 2004. 34
+In R. M. Avanzi, L. Keliher, and
+LNCS, pages 328–345. Springer, Heidelberg, Aug.
+ACM CCS
+OCB: A block-cipher mode of operation
+ACM CCS
+In
+LNCS, pages 373–390. Springer,
+. 4, 6
+Statistica Neerlandica,
+[page 32]
+A Relations Among Committing Notions
+The implications indicated by the leftward arrows are trivial. Below, we will justify the remaining
+ones.
+CMTD-3 → CMTD-4. Suppose A is an adversary that violates CMTD-4, outputting (
+A , M ), (K , N , A , M )) such that for each i ∈ {
+1 1 2 2 2 2
+(K , N , A , M ) ̸= (K , N , A , M ). If (K , N , A
+1 1 1 1 2 2 2 2 1 1
+we are done, so suppose (K1, N1, A1) = (K2, N
+be that SE.Dec(K , N , A , C) = SE.Dec(K , N
+1 1 1 2 2
+M ) = (K , N , A , M ), which contradicts our assumption that these two tuples are distinct.
+1 2 2 2 2
+CMT-3 → CMT-4. Suppose A is an adversary that violates CMT-4, outputting ((
+M1), (K2, N2, A2, M2)) such that C1 = C2 but (
+SE.Enc(K , N , A , M ) for each i ∈ {1, 2}. If (K
+i i i i
+and we are done, so suppose (K , N , A ) = (
+1 1 1
+M = SE.Dec(K , N , A , C ) for each i ∈ {1, 2}. Since
+i i i i i
+the determinism of SE.Dec implies that M = M
+1 2
+which contradicts our assumption that these two tuples are distinct.
+CMTD-ℓ → CMT-ℓ. Fix ℓ ∈ {1, 3, 4}. Let A be an adversary attacking the CMT-
+e
+SE. We build an adversary A attacking the CMTD-
+d
+$
+runs ((K , N , A , M ), (K , N , A , M )) ← A , and then sets
+1 1 1 1 2 2 2 2 e
+returns (C1, (K1, N1, A1, M1), (K2, N2, A2, M2)).
+To analyze the advantage of the adversaries, without loss of generality, assume that
+A , M ) ̸= WiC (K , N , A , M ). Let C ← SE.Enc
+1 1 ℓ 2 2 2 2 2
+implies that for each i ∈ {1, 2}, we have M =
+i
+meaning that M = SE.Dec(K , N , A , C ), and thus
+2 2 2 2 1
+cmt-ℓ
+Adv (A ) ≤
+e
+SE
+CMT-ℓ → CMTD-ℓ for tidy schemes. Fix ℓ ∈ {
+adversary attacking the CMTD-ℓ security of SE
+security of SE as follows. Adversary A runs (C,
+e
+returns ((K1, N1, A1, M1), (K2, N2, A2, M2)).
+To analyze the advantage of the adversaries, without loss of generality, assume that
+A , M ) ̸= WiC (K , N , A , M ). If A wins then
+1 1 ℓ 2 2 2 2 d
+From the tidiness of SE, this means that C = SE.
+Hence
+cmtd-ℓ
+Adv (A ) ≤
+d
+SE
+B GHASH As a Weakly Regular Hash
+Description of GHASH. Let n ≥ 2 be an even integer. Let
+n
+meaning that we can interpret a string in {0, 1}
+is the zero element in F, and the addition in F is the same as
+∗
+multiplication in F. For a string x, let x0 denote
+that |x| + p is a multiple of n. For a number i
+n
+of i. The hash function GHASH[F] : {0, 1} × {0,
+n
+that GHASH[F](K, ε, ε) = 0 for every K.
+33
+C, (K , N ,
+1 1
+1, 2}, we have M = SE.Dec(K , N , A , C), but
+i i i i
+) ̸= (K , N , A ) then A violates CMTD-3 and
+1 2 2 2
+2, A2). But since SE.Dec is deterministic it must
+, A , C), meaning M = M and thus (K , N , A ,
+2 1 2 1 1 1
+K , N , A ,
+1 1 1
+K1, N1, A1, M1) ̸= (K2, N2, A2, M2), where Ci ←
+, N , A ) ̸= (K , N , A ) then A violates CMT-3
+1 1 1 2 2 2
+K , N , A ). From the correctness requirement,
+2 2 2
+C = C and (K , N , A ) = (K , N , A ),
+1 2 1 1 1 2 2 2
+, and thence (K , N , A , M ) = (K , N , A , M ),
+1 1 1 1 2 2 2 2
+ℓ security of
+ℓ security of SE as follows. Adversary A
+d
+C ← SE.Enc(K , N , A , M ) and
+1 1 1 1 1
+WiC (K , N ,
+ℓ 1 1
+(K , N , A , M ). The correctness requirement
+2 2 2 2
+SE.Dec(K , N , A , C ). If A wins then C = C ,
+i i i i e 1 2
+A also wins. Hence
+d
+cmtd-ℓ
+Adv (A ) .
+d
+SE
+1, 3, 4}. Suppose that SE is tidy. Let A be an
+d
+. We build an adversary A attacking the CMT-ℓ
+e
+$
+(K , N , A , M ), (K , N , A , M )) ← A , and
+1 1 1 1 2 2 2 2 d
+WiC (K , N ,
+ℓ 1 1
+M = SE.Dec(K , N , A , C) for each i ∈ {1, 2}.
+i i i i
+Enc(K , N , A , M ), and thus A also wins. Hence
+i i i i e
+cmt-ℓ
+Adv (A ) .
+e
+SE
+n
+F be be a finite field of 2 elements,
+n
+as an element of F and vice versa. Assume that 0
+n
+⊕ in {0, 1} . Let • be the finite-field
+p
+x0 , where p ≥ 0 is the smallest integer such
+≥ 0, we write [i] to denote a t-bit representation
+t
+∗ ∗ n
+1} × {0, 1} → {0, 1} is defined in Fig. 17. Note
+[page 33]
+GHASH[F](K, A, M )
+   
+∗ ∗
+t ← n/2; X ← (A0 )∥(M 0 )∥ |A| ∥ |M |
+t
+n
+X · · · X ← X; Y ← 0 // |X | = n
+1 m i
+For i ← 1 to m do Y ← (Y ⊕X ) • K
+i
+Return Y
+Figure 17: The
+Weak regularity of GHASH. We now show that
+n
+(ε, ε) and Y ∈ {0, 1} . Let
+∗
+X ← (A0 )∥(M 0
+where t = n/2. Parse X as X · · · X , where each
+1 m
+m = |X|/n ≤ |A| + |M |
+n
+since |A| , |M | ≥ 1. Let
+n n
+m
+f (x) = (X1 • x )⊕(X2 • x
+Note that f is a polynomial of degree at most m
+n
+has at most m roots. If we pick K ←$ {0, 1} then the chance that
+n n
+most m/2 ≤ 1.5(|M | + |A| )/2 . Hence
+n n
+Pr [GHASH[F](K, A, M ) =
+n
+$
+K ← {0,1}
+and thus GHASH is weakly 1.5-regular.
+C A Lower Bound on Multi-collision Resistance
+To understand what we can expect for the multi-collision resistance of a hash function, in Propo-
+sition C.1 below, we give an attack on a hash function
+random oracle.
+Proposition C.1 Let H : Dom → Rng be a hash function that we model as a random oracle. Let
+N = |Rng|. Let p be an integer such that 2s ≤ p
+an adversary A of O(p log(p)) time such that
+coll
+Adv (A) ≥
+H,s
+Proof: The adversary A is as follows. It picks arbitrary, distinct
+searches for X , . . . , X ∈ {M , . . . , M } such that (
+1 s 1 p
+To implement this in O(p log(p)) time, A computes
+(V1, . . . , Vp), and then looks for a sequence of s
+same. (The running time of the adversary can be improved to
+by using cuckoo hashing [44].)
+To analyze the adversary’s advantage, we need the following inequality.
+34
+t
+GHASH function.
+GHASH is weakly 1.5-regular. Fix (A, M ) ̸=
+   
+∗
+)∥ |A| ∥ |M | ,
+t t
+|X | = n. Note that
+i
++ 1 ≤ 1.5(|A| + |M | ) ,
+n n n
+m−1
+)⊕ · · · ⊕(Xm • x)⊕Y .
+, and since (A, M ) ̸= (ε, ε), f is non-zero. Hence f
+K is one of those m roots is at
+n
+Y ] = Pr [f (K) = 0 ]
+n
+$
+K ← {0,1}
+1.5(|M |n + |A|n)
+≤
+n
+2
+H : Dom → Rng that we will model as a
+ 
+p
+s−1
+≤ N/6 and ≤ N . Then we can construct
+s
+ 
+−(s−1)
+p N
+· .
+s 4
+M , . . . , M ∈ Dom and then
+1 p
+X , . . . , X ) is an s-way multi-collision for H.
+1 s
+V ← H(M ) for every i ≤ p, sorts the list
+i i
+consecutive points in the sorted list that are the
+O(p) at the cost of a failure rate 1/p
+[page 34]
+Lemma C.2 (Bonferroni’s inequality) For any events
+ n
+X
+Pr[A ∪ · · · ∪ A ] ≥ Pr[A
+1 n
+i=1
+Back to the analysis of the adversary’s advantage, let
+ 
+p
+∆ = ·
+s
+We claim that
+N · ∆
+coll
+Adv (A) ≥
+H,s
+4
+To justify this claim, we view each H(M ) as throwing a ball into
+i
+random way, and the p throws are independent.
+that there are at least s balls in the i-th bin. Note that
+ 
+ 
+p 1 1
+Pr[Bad ] ≥ 1 −
+i
+s
+s N N
+ 
+p−s
+1
+= ∆ · 1 −
+N
+for every i ∈ {1, . . . , N }, where the third last inequality is due to the hypothesis that
+and the second last inequality is due to the fact that (1
+Moreover, for every 1 ≤ i < j ≤ N ,
+
+p
+Pr[Bad ∩ Bad ] ≤
+i j
+s
+By Bonferroni inequality,
+N
+h i
+[
+coll
+Adv (A) = Pr Bad
+H,s i
+i=1
+N
+  
+X
+≥ Pr[Bad ] −
+i
+i=1 1
+3∆ · N N (N − 1)
+≥ −
+4 2
+This concludes the proof.
+D Proof of Lemma 4.1
+Consider games G –G in Fig. 18. By definition,
+1 6
+prf
+Adv (A) = Pr[G
+E
+whereas
+prp
+Adv (A) = Pr[G
+E
+To justify the claim of this lemma, it suffices to show that
+Pr[G (A)] − Pr[
+2
+35
+A , . . . , A ,
+1 n
+  
+X
+] − Pr[A ∩ A ] .
+i i j
+1≤i<j≤n
+1
+−s
+N ≤ .
+N
+ 
+−(s−1)
+p N
+= · .
+s 4
+N possible bins in a uniformly
+For each i ∈ {1, . . . , N }, let Bad be the event
+i
+p−s
+ 
+N/6
+1 ∆ 3∆
+≥ ∆ · 1 − ≥ ≥
+1/6
+N 4 4
+p ≤ N/6,
+x
+− 1/x) ≥ 1/4 for every integer x ≥ 2.
+ 
+p − s
+−2s 2
+N ≤ ∆ .
+s
+
+X
+Pr[Bad ∩ Bad ]
+i j
+≤i<j≤N
+ 
+3 N · ∆ ∆ · N
+2
+∆ ≥ ∆ · N · − ≥ .
+4 2 4
+(A)] − Pr[G (A)] ,
+1 6
+(A)] − Pr[G (A)] .
+1 2
+Bq
+G (A)] ≤ .
+6
+n
+2
+[page 35]
+Game G (A)
+1
+′ New,Eval ′
+v ← 0; b ← A ; return (b = 1)
+New()
+k
+$
+v ← v + 1; Kv ← {0, 1}
+Game G (A)
+2
+′ New,Eval ′
+v ← 0; b ← A ; return (b = 1)
+New()
+n
+$
+v ← v + 1; πv ← Perm({0, 1} )
+Games G (A) , G (A)
+3 4
+′ New,Eval ′
+v ← 0; b ← A ; return (b = 1)
+New()
+v ← v + 1; S ←$ ∅
+v
+Game G5(A)
+′ New,Eval ′
+v ← 0; b ← A ; return (b = 1)
+New()
+v ← v + 1
+Game G (A)
+6
+′ New,Eval ′
+v ← 0; b ← A ; return (b = 1)
+New()
+n n
+$
+v ← v + 1; fv ← Func({0, 1} , {0, 1} )
+Figure 18: Games in the proof of Lemma 4.1. Game
+code but game G does not.
+4
+In other words, the advantage of A in distinguishing the games
+shall prove this for any (even computationally unbounded) adversary that makes totally at most
+queries to Eval, with at most B queries per user. As we consider even computationally unbounded
+adversaries, without loss of generality, assume that
+adversary will not repeat prior queries to Eval.
+We now explain the game chain from G2 to G6. Game
+n
+sampling a permutation π ←$ Perm({0, 1} ) for each user
+i
+a set S of the current defined outputs of π , and each call
+i i
+n
+sampling from {0, 1} \S . Hence
+i
+Pr[G (A)] = Pr[
+2
+In game G , in each call π (M ), we instead sample the answer
+4 i
+sets the flag bad to be true, but unlike game G
+the Fundamental Lemma of Game Playing [11], the two games
+36
+Eval(i, M )
+If i ̸∈ {1, . . . , v} return ⊥
+C ← E(K , M )
+i
+return C
+Eval(i, M )
+If i ̸∈ {1, . . . , v} return ⊥
+C ← π (M )
+i
+return C
+Eval(i, M )
+If i ̸∈ {1, . . . , v} return ⊥
+n
+C ←$ {0, 1}
+If C ∈ Si then
+n
+bad ← true; C ←$ {0, 1} \{C}
+Si ← Si ∪ {C}; return C
+Eval(i, M )
+If i ̸∈ {1, . . . , v} return ⊥
+n
+C ←$ {0, 1}
+return C
+Eval(i, M )
+If i ̸∈ {1, . . . , v} return ⊥
+C ← f (M )
+i
+return C
+G3 contains the corresponding highlighted
+n
+G and G is at most Bq/2 . We
+2 6
+q
+A is deterministic. Assume further that the
+G3 is the same as G2, but instead of eagerly
+i, we lazily implement π by maintaining
+i
+π (M ) is implemented via a uniform
+i
+G (A)] .
+3
+n
+C ←$ {0, 1} . If C ∈ S then this
+i
+n
+, we will not resample C from {0, 1} \S . From
+3 i
+G and G are identical-until-bad,
+3 4
+[page 36]
+and thus
+Pr[G (A)] − Pr[G (A)]
+3 4
+We now bound the chance that game G sets
+4
+current size of S is at most B, since there are at most
+i
+n
+$
+C ← {0, 1} independent of Si, the chance that
+n
+triggers bad to be true, is at most B/2 . Summing this over at most
+Pr[G4(A) sets
+and thus
+Pr[G3(A)] − Pr[
+Back to the game chain, game G5 is exactly the same as
+Pr[G (A)] = Pr[
+4
+Finally, game G is the same as G , but we now eagerly sample a function
+6 5
+for each user i instead of lazily implementing it. Therefore,
+Pr[G5(A)] = Pr[
+Summing up,
+5
+X
+Pr[G (A)] − Pr[G (A)] =
+2 6
+i=2
+as claimed.
+E Proof of Proposition 4.2
+The adversary B runs A, and acts as a proxy for
+query of A, however, B stores that in a list L, and simply returns
+′
+with its guess b , for each query (i, N, A, C) in
+Enc(i, N, A, M ) then B will query Vf(i, N, A, C
+of those verification queries results in a true answer then
+Note that B is orderly. Moreover, if A is nonce-respecting then so is
+In the real world, if some verification query could result in a
+anyway (even if it can’t make this query due to the restriction).
+destined to give false answers then B correctly simulates
+answer as A, or returns 1. Hence
+real
+Pr[G (B)] ≥
+SE
+Let Bad be the event that in the ideal world, there is a verification query
+later there is an encryption query C ← Enc(i, N, A, M
+rand
+simulates G (A) and has the same answer as
+SE
+rand
+Pr[G (B)] ≤ Pr[G
+SE
+To bound Pr[Bad], note that for each verification query
+most
+s
+X
+j
+2
+j=0
+37
+≤ Pr[G (A) sets bad] .
+4
+bad to be true. For each query Eval(i, M ), the
+B prior queries to user i. Thus if we pick
+C ∈ Si, which is also the chance that this query
+q queries, by the Union Bound,
+Bq
+bad] ≤ ,
+n
+2
+Bq
+G4(A)] ≤ .
+n
+2
+G4; we only simplify the code. Hence
+G (A)] .
+5
+n n
+f ←$ Func({0, 1} , {0, 1} )
+i
+G6(A)] .
+Bq
+Pr[G (A)] − Pr[G (A)] ≤
+i i+1
+n
+2
+New or Enc queries of A. For each verification
+false to A. When A terminates
+L, if there is no prior encryption query C ←
+), otherwise it will terminate and return 1. If one
+′
+B will return 1, otherwise it returns b .
+B.
+true-answer then B will answer 1
+If all verification queries are
+real
+G (A), and it either gives the same
+SE
+real
+Pr[G (A)] .
+SE
+Vf(i, N, A, C) and then
+). If Bad doesn’t happen then B correctly
+A, and thus
+rand
+(A)] + Pr[Bad] .
+SE
+Vf(i, N, A, C), it can be targeted by at
+s+1
+≤ 2
+[page 37]
+encryption queries where s = |C|−τ is the maximum length of the corresponding message. However,
+s+1
+the chance that one those those 2 encryption queries can result in
+1
+s
+2 ·
+|C
+2
+Summing this over q verification queries,
+v
+Pr[Bad]
+Hence
+rand
+Pr[G (B)] ≤ Pr[
+SE
+and thus
+mrae
+Adv (B) ≥ Adv
+SE
+Moreover, recall that if A is nonce-respecting then so is
+be rewritten as
+unae
+Adv (B) ≥ Adv
+SE
+On the other hand, if every ciphertext in SE is always
+verification query Vf(i, N, A, C) can be targeted by at most 2
+where s = |C| − τ is the length of the corresponding message. As a result, the term 2
+τ
+improved to q /2 .
+v
+F Proof of Proposition 4.3
+Without loss of generality, assume that the adversary won’t make redundant queries.
+(i) it will not repeat a prior query, (ii) if it queries
+−1 −1
+E (K, C), and (iii) if it queries M ← E (K, C
+store the ideal-cipher queries of the adversary in a transcript, in the order of the queries are made.
+For the i-th query of the adversary, if it is a forward query
+(i, K, M, C, +). Otherwise, if it is a backward query
+entry (i, K, M, C, −).
+Let S be the collection of ordered subsets I = (
+For I = (r , . . . , r ) with (r , K , M , C , ∗) as the corresponding entry of the
+1 s i i i i
+transcript, let Bad(I) be the event that
+(C ⊕M )[1 : m] = · · ·
+1 1
+Let
+[
+Bad =
+I∈
+If Bad does not happen. We now show that if Bad doesn’t happen then the chance that the
+adversary can produce an s-way multi-collision is at most 2
+ 
+happen. Let (K , X ), . . . , (K , X ) be the output of the adversary.
+1 1 s s
+cases.
+Case 1: For each (Ki, Xi), there is a corresponding entry (
+out loss of generality, assume that r < · · · < r , and let
+1 s
+is an s-way multi-collision if and only if Bad(I) happens. As Bad does not happen, the adversary
+does not create an s-way multi-collision.
+38
+C is at most
+2
+= .
+| τ
+2
+2q
+v
+≤ .
+τ
+2
+2q
+rand v
+G (A)] + ,
+SE
+τ
+2
+2q
+mrae v
+(A) − .
+SE
+τ
+2
+B, and in that case the bound above can
+2q
+v
+unae
+(A) − .
+SE
+τ
+2
+τ -bit longer than its plaintext then each
+s s+1
+(instead of 2 ) encryption queries,
+τ
+q /2 can be
+v
+That is,
+C ← E(K, M ) then later it will not query
+) then later it will not query E(K, M ). We will
+C ← E(K, M ) then we store an entry
+−1
+M ← E (K, C) then we store a corresponding
+r1, . . . , rs) in {1, . . . , p}, with r1 < · · · < rs.
+r -th queries in the
+i
+= (C ⊕M )[1 : m] .
+s s
+Bad(I) .
+S
+1−n
+. Suppose that Bad indeed does not
+We consider the following
+ri, Ki, Xi, Ci, ∗) in the transcript. With-
+I = (r , . . . , r ). Then (K , X , . . . , K , X )
+1 s 1 1 s s
+[page 38]
+Case 2: There is some (K , X ) such that there is no entry (
+i i
+ 
+that the output (K , X ), . . . , (K , X ) forms an
+1 1 s s
+(E(K , X )⊕X )[1 : m] = · · ·
+1 1 1
+Now, as there is no entry (∗, K , X , ∗, ∗) in the transcript, given
+i i
+E(Ki+1, Xi+1), . . . , E(Ks, Xs), the random variable
+n n−1
+at least 2 − p − s ≥ 2 values. Thus the chance that
+n−m n−1 1−m
+most 2 /2 = 2 .
+Bounding the chance that Bad happens. We claim that for each
+Pr[Bad(I)]
+This claim will be justified later. By the union bound,
+h [ i
+Pr[Bad] = Pr Bad(I)
+I∈S
+
+X
+≤ Pr[Bad(I)] ≤
+I∈S
+We now prove the claim in Equation (1). Fix
+the corresponding entry of the r -th queries in the transcript. Fix
+i
+following cases.
+Case 1: The r -th entry is (r , K , M , C , +). Then given
+i i i i i
+the r -th query, C is uniformly distributed over a set of at least 2
+i i
+conditional probability that (C ⊕M )[1 : m] = (C
+i i
+Case 2: The r -th entry is (r , K , M , C , −). Then given
+i i i i i
+the ri-th query, Mi is uniformly distributed over a set of at least 2
+the conditional probability that (C ⊕M )[1 : m] = (
+i i
+Multiplying these conditional probabilities for all
+Pr[Bad(I)] ≤
+justifying the claim in Equation (1).
+Wrapping things up. Summing up,
+coll 1−
+Adv (A) ≤ 2
+DM[E,m],s
+G Proof of Proposition 4.4
+Let ℓ = m/2. For b ∈ {1, 2}, let b be the other element in
+−1
+or M ← E (K, C) is well-formed if M is of the form
+query E(K, pad(X, b)), we will immediately grant the adversary the free query
+Likewise, for a well-formed query pad(X, b) ← E
+the free query E(K, pad(X, b)). Totally there are at most 2
+Without loss of generality, assume that the adversary won’t make redundant queries.
+(i) it will not repeat a prior query, (ii) if it queries
+−1 −1
+E (K, C), and (iii) if it queries M ← E (K, C
+store all ideal-cipher queries (including the granted ones) in a transcript, in the order of the queries
+39
+∗, K , X , ∗, ∗) in the transcript. Recall
+i i
+s-way multi-collision if
+= (E(K , X )⊕X )[1 : m] .
+s s s
+E(K , X ), . . . , E(K , X ),
+1 1 i−1 i−1
+EK (Xi) is uniformly distributed over a set of
+A creates an s-way multi-collision is at
+I ∈ S,
+s−1
+2
+≤ . (1)
+(s−1)m
+2
+  
+s−1
+p 2 p
+(1−m)(s−1)
+· = · 2 .
+(s−1)m
+s 2 s
+I = (r , . . . , r ) ∈ S, and let (r , K , M , C ∗) be
+1 s i i i ,
+i ∈ {2, . . . , s}. We consider the
+M and all prior queries/answers before
+i
+n n−1
+− p ≥ 2 values, and thus the
+n−m n−1 1−m
+⊕M )[1 : m] is at most 2 /2 = 2 .
+1 1
+C and all prior queries/answers before
+i
+n n−1
+− p ≥ 2 values, and thus
+n−m n−1 1−m
+C ⊕M )[1 : m] is at most 2 /2 = 2 .
+1 1
+i ∈ {2, . . . , s}, we obtain
+(s−1)(1−m)
+2 ,
+ 
+p
+m (1−m)(s−1)
++ · 2 .
+s
+{1, 2}. We say that a query C ← E(K, M )
+pad(X, b) with b ∈ {1, 2}. For a well-formed
+E(K, pad(X, b)).
+−1
+(K, C), we will immediately grant the adversary
+p queries.
+That is,
+C ← E(K, M ) then later it will not query
+) then later it will not query E(K, M ). We will
+[page 39]
+are made. For a forward query C ← E(K, M ), we store an entry (
+−1
+backward query M ← E (K, C), we store a corresponding entry (
+
+We call a pair P = (K, pad(X, b), C, ∗), (K, pad(
+transcript—a couple. A couple is positive if both its queries are forward ones, and is
+otherwise. The child Child(P ) of this couple is
+′ ′
+C[1 : ℓ]∥C [1 : ℓ] if b = 1, and Child(P ) = C [1 :
+there are s couples P , . . . , P of the same child.
+1 s
+If Bad does not happen. We now show that if Bad doesn’t happen then the chance that the
+adversary can produce an s-way multi-collision is at most 2
+ 
+happen. Let (K1, X1), . . . , (Ks, Xs) be the output of the adversary.
+cases.
+Case 1: For each (Ki, Xi), there is a corresponding unordered couple
+{(K , pad(X , 1), C , ∗)
+i i i
+ 
+in the transcript. Then (K , X ), . . . , (K , X )
+1 1 s s
+not happen.
+Case 2: There is some (K , X ) such that there is no couple
+i i
+{(K , pad(X , 1), C , ∗)
+i i i
+in the transcript. Thus given the queries/answers of the adversary and its output,
+E(Ki, pad(Xi, 1))
+is (conditionally) uniformly distributed over a set of at least (2
+ITP[E, r, m](K , X ) = E(K , pad(X , 1))[1 : ℓ]∥E
+i i i i
+2n−1 2n−m
+distributed over a set of at least 2 /2 = 2
+adversary creates an s-way multi-collision is at most 2
+Bounding the chance that Bad happens. Let Bad
+(ii) among its couples P , . . . , P , there are exactly
+1 s
+(iii) Child(P ) = x. Then
+1
+h[ i
+Pr[Bad] ≤ Pr Bad
+x,i
+x,i
+Let U be the random variable for the number of positive couples. For each
+−
+the random variable for the number of queries E
+Now, recall that the output of each query, given the prior queries and answers, is (conditionally)
+n
+uniformly distributed over a set of at least 2 −2p
+its child is (conditionally) uniformly distributed among a set of at least 2
+elements. Moreover, for each b ∈ {1, 2}, there are at most 2
+pad(X, b). Consider the event that when we query
+pad(X, b), and the granted query ends up with an answer
+′
+b = 1, and C [1 : ℓ] = x[1 : ℓ] if b = 2. This happens with probability at most 2
+r+1−ℓ−n
+2 . Then
+ 
+h
+U
+(1−m
+Pr[Badx,i] ≤ E 2
+i
+40
+K, M, C, +). Likewise, for a
+K, M, C, −).
+
+′
+X, b), C , ∗) —ordered by their appearance in the
+negative
+ITP[E, r, m](K, X). In other words, Child(P ) is
+ℓ]∥C[1 : ℓ] otherwise. Let Bad be the event that
+1−m
+. Suppose that Bad indeed does not
+We consider the following
+′
+, (K , pad(X , 2), C , ∗)}
+i i
+i
+is not an s-way multi-collision because Bad does
+′
+, (K , pad(X , 2), C , ∗)}
+i i i
+∥E(Ki, pad(Xi, 2))
+n 2 2n−1
+− 2p − s) ≥ 2 values. Hence
+(K , pad(X , 2))[1 : ℓ] is (conditionally) uniformly
+i i
+m−1
+values. As a result, the chance that the
+1−m
+.
+be the event that (i) Bad happens, and
+x,i
+i positive couples, and s − i negative ones, and
+s
+X X
+≤ Pr[Bad ] .
+x,i
+m
+x∈{0,1} i=0
+m
+x ∈ {0, 1} , let V be
+x
+1
+(K, C) such that C[1 : ℓ] ∈ {x[1 : ℓ], x[ℓ+1 : m]}.
+n−0.5
+≥ 2 elements. Thus for each positive couple,
+2(n−0.5) 2n−m m−1
+/2 = 2
+r n
+strings in {0, 1} that are of form
+−1
+E (K, C), it results in an answer of the form
+′ ′
+C such that C [1 : ℓ] = x[ℓ + 1 : m] if
+r+1 n−ℓ 2(n−0.5)
+· 2 /2 =
+ 
+i
+V
+)i x (r+1−ℓ−n)(s−i)
+· 2 .
+s − i
+[page 40]
+ 
+a b
+By using the fact that ≤ a /b! for every integer
+b
+s s
+h i
+X X
+U
+(1−
+Pr[Bad ] ≤ E 2
+x,i
+i!
+i=0 i=0
+ 
+s
+hX
+1 s
+= · E
+s! i
+i=0
+h
+1 U
+= · E
+m−1
+s! 2
+s s
+By using the fact that (a + b) ≤ (2 · max{a, b})
+the last expectation by
+h  
+s
+U V
+x
+s
+2 · E +
+m−1 ℓ+n−r−1
+2 2
+Summing up,
+X
+1 E
+Pr[Bad] ≤
+(m
+s!
+2
+x
+On the one hand,
+X
+s n
+E[U ] = 2 ·
+x
+On the other hand, as V ≤ p,
+x
+X X
+s
+E[(V ) ] ≤ E[V
+x x
+x x
+P
+In the sum V , each query can be counted up to 2
+x
+x
+X
+V ≤
+x
+x
+Taking expectation of both sides gives us
+X
+s
+E[(V ) ]
+x
+x
+Summing up,
+s
+4p
+Pr[Bad] ≤
+(m−2)(s
+s! · 2
+Wrapping up. Summing up,
+coll 1−m
+Adv (A) ≤ 2 +
+ITP[E,r,m],s
+H An Attack on the ITP Construction
+n+ℓ−r (r−n
+Let ℓ = m/2. Let Q = 2 and a = 2
+2s ≤ p ≤ Q/6 and
+ 
+p
+∆ =
+s
+In this section, we give a multi-collision attack on
+The attack. The adversary A picks arbitrary distinct keys
+−1 n
+it computes V ← E (K , 0 ). If V is of the form
+i i i
+41
+a, b ≥ 0,
+s−i i
+(V )
+x
+m)i (r+1−ℓ−n)(s−i)
+· 2
+(s − i)!
+i
+i (1−m)i s−i (r+1−ℓ−n)(s−i)
+U 2 · (Vx) 2
+ i
+s
+V
+x
++ .
+ℓ+n−r−1
+2
+s s s
+= 2 · max{a , b } for every a, b ≥ 0, we can bound
+ i s s
+s
+E[U ] E[(V ) ]
+x
+= + .
+(m−2)s (ℓ+n−r−2)s
+2 2
+s s
+[U ] E[(V ) ]
+x
++ .
+−2)s (ℓ+n−r−2)s
+2
+s n s
+E[U ] ≤ 2 · p .
+hX i
+s−1 s−1
+] · p = E V · p .
+x
+x
+ℓ+1
+times, and thus
+ℓ+1
+2 · p .
+ℓ+1 s
+≤ 2 · p .
+ℓ+1 s
+2 · p
++ .
+−1) (ℓ+n−r−2)s
+s! · 2
+s ℓ+1 s
+4p 2 · p
++ .
+(m−2)(s−1) (ℓ+n−r−2)s
+s! · 2 s! · 2
+) n−ℓ n
+· 2 /(2 − 1). Let p be an integer such that
+s −ℓ
+· a ≤ 2 .
+ITP[E, r, m] for 2p ideal-cipher queries.
+k
+K , . . . , K ∈ {0, 1} . For each i ≤ p,
+1 p
+r
+pad(X , 1) for some X ∈ {0, 1} then it computes
+i i
+[page 41]
+Z ← E(K , pad(X , 2)). Note that
+i i i
+ITP[E, r, m](K , X
+i
+The adversary then searches for s indices i , . . . , i
+1
+This can be done in O(p log(p)) by sorting the pairs (
+(Ki , Xi ), . . . , (Ki , Xi ).
+1 1 s s
+ℓ
+Analysis. Let M = 2 − 1. For each i ≤ p, view
+bins, where the value of the bin corresponds to the number that the string
+throws are independent, but for each i, there is a non-zero chance that ball
+−1
+any bin. This corresponds to the case that E (
+and for any t ∈ {1, . . . , M }, the chance that ball
+Let Bad be the event that there are s balls that land into bin
+i
+collision if there is some bin that contains at least
+h i
+S
+M
+Pr Bad . From the Bonferroni’s inequality as stated in Lemma C.2,
+i=1 i
+M M
+h i
+[ X
+Pr Bad ≥ Pr[Bad ]
+i i
+i=1 i=1
+Note that for every i ∈ {1, . . . , M },
+ 
+p
+s p−s
+Pr[Bad ] ≥ a (1 − a)
+i
+s
+ 
+p−s
+1
+≥ ∆ · 1 − ≥
+Q
+where the third last inequality is from the hypothesis that
+x
+is from the fact that (1 − 1/x) ≥ 1/4 for every
+ 
+p p −
+Pr[Bad ∩ Bad ] ≤
+i j
+s
+for every 1 ≤ i < j ≤ M . Hence
+3∆
+coll
+Adv (A, s) ≥
+ITP[E,r,m],s
+∆
+≥
+where the second inequality is due to the hypothesis that ∆
+I Proof of Proposition 4.5
+As a stepping stone, we first consider the multi-collision resistance on the cascade of two hash
+functions H and H . However, we now consider a more general, parameterized bound, via the
+0 1
+t -way multi-collision of H and t -way multi-collision of
+0 0 1
+Lemma I.1 Let H be the cascade of two hash functions
+s ≥ t ≥ 2 be integers such that t = ⌈s/(t − 1)⌉ ≥
+0 1 0
+adversaries B and B such that
+0 1
+coll coll
+Adv (A) ≤ Adv
+H,s H0,t
+Each adversary B runs A, and then runs H on
+i 0
+42
+ℓ
+) = 0 ∥Z [1 : ℓ] .
+i i
+such that Z , . . . , Z have the same ℓ-bit prefix.
+s i1 is
+i, Z ) by the ℓ-bit prefix of Z . It then outputs
+i i
+ℓ
+ITP[E, r, m](K , X ) as throwing a ball into 2
+i i
+Z [1 : ℓ] encodes. The p
+i
+i does not land into
+Ki, Yi) doesn’t have a form pad(Xi, 1). For each i
+i lands to bin t is a.
+i. There is an s-way multi-
+s balls, which happens with probability at least
+X
+− Pr[Bad ∪ Bad ] .
+i j
+1≤i<j≤M
+p−s
+= ∆(1 − a)
+ 
+Q/6
+1 ∆ 3∆
+∆ · 1 − ≥ ≥ ,
+1/6
+Q 4
+4
+p ≤ Q/6, and the second last inequality
+x ≥ 2. In contrast,
+   
+s p p
+2s 2s 2
+a ≤ a = ∆
+s s s
+2
+· M M (M − 1) · ∆
+−
+4 2
+ 
+· M p
+ℓ−3 −(n+ℓ−r)s
+≥ · 2 · 2 ,
+4 s
+−ℓ
+≤ 2 and thus ∆(M − 1) ≤ 1.
+H , with t = ⌈s/(t − 1)⌉, for any t ≥ 2.
+1 1 0 0
+H and H as illustrated in Fig. 7. Let
+0 1
+2. Then for any adversary A, we can construct
+coll
+(B ) + Adv (B ) .
+0 1
+0 H1,t1
+s inputs of A.
+[page 42]
+Proof: We first describe the adversaries B and
+0
+
+(X , Y , Z ), . . . , (
+1 1 1
+It then partitions (X , Y ), . . . , (X , Y ) based on the outputs under
+1 1 s s
+(X , Y ) then they are still treated as two pairs (of the same value). Let
+j j
+partitions. If there is a partition of at least t0
+pairs.
+Adversary B also runs
+1
+
+(X , Y , Z ), . . . , (
+1 1 1
+Let V ← H (X , Y ) for every i ≤ s. If there are
+i 0 i i
+then B1 will output those pairs.
+Assume that A succeeds in creating an s-way multi-collision. We will show that either
+a t -way multi-collision on H or B creates a t
+0 0 1
+(A, B) has degree d if there are exactly d pairs in (
+let (A , B ) be the value of maximum degree in
+i i
+that B0 does not create a t0-way multi-collision on
+most t − 1 pairs of distinct values. In other words,
+0
+di ≥
+t
+Let S be the set of indices j such that (X , Y ) has value (
+i j j
+are disjoint, and each |Si| = di. Then the pairs
+{(V , Z ) | j ∈
+j j
+have distinct values. Indeed, fix i and j in S ∪ · · · ∪
+1
+partitions then V ̸= V . Otherwise, if (X , Y ) and (
+i j i i
+output distinct inputs for H, we must have (Xi
+there are at least
+a a a
+X X X
+|S | = d ≥
+i i
+i=1 i=1 i=1
+pairs of distinct values in (V , Z ), . . . , (V , Z ), and thus
+1 1 s s
+′
+Back to the proof of Proposition 4.5, let t = ⌈s/
+of H , . . . , H . Note that H is the cascade of
+1 c−1
+′
+adversaries B and B such that
+0
+coll coll
+Adv (A) ≤ Adv
+H,s H0
+coll
+Repeating the argument above to bound Adv
+H
+coll
+Adv (A). Each constructed adversary B runs the cascade of
+H,s i
+of A.
+J Proof of Theorem 5.1
+We construct an adversary B attacking the multi-collision resistance of
+ 
+runs (N , K , M , A ), . . . , (N , K , M , A ) ←
+1 1 1 1 s s s s
+under CAU-C1 with key K , and suppose that
+i
+ 
+(K , V ), . . . , (K , V ) . Note that this output is legitimate since
+1 1 s s
+43
+B . Adversary B runs
+1 0
+
+X , Y , Z ) ←$ A .
+s s s
+H . We note that if (X , Y ) =
+0 i i
+P , . . . , P be the resulting
+1 a
+pairs of distinct values then B0 will output those
+
+X , Y , Z ) ←$ A .
+s s s
+t pairs of distinct values in (V , Z ), . . . , (V , Z )
+1 1 1 s s
+B creates
+0
+-way multi-collision on H . We say that a value
+1 1
+X , Y ), . . . , (X , Y ) of this value. For each i,
+1 1 s s
+P , and let d be the degree of (A , B ). Assume
+i i i i
+H0, meaning that every partition Pi contains at
+|P |
+i
+.
+− 1
+0
+A , B ). Note that the sets S , . . . , S
+i i 1 a
+S ∪ · · · ∪ S }
+1 a
+S . If (X , Y ) and (X , Y ) are in different
+a i i j j
+X , Y ) are in the same partition, since A must
+j j
+, Yi, Zi) ̸= (Xj , Yj , Zi), and thus Zi ̸= Zj . Hence
+|P | s
+i
+= > t − 1
+1
+t − 1 t − 1
+0 0
+B will succeed.
+1
+ √ 
+c c−1 ′
+(t − 1)⌉ ≥ ( s) ≥ 2. Let H be the cascade
+′
+H and H . Using Lemma I.1, we can construct
+0
+coll ′
+(B0) + Adv ′ ′ (B ) .
+,t H ,t
+′
+(B ) eventually leads to the claimed bound on
+′ ′
+,t
+H , . . . , H on s inputs
+0 min{c−2,i}
+DM[E, τ ] as follows. It
+$ A. Let C ∥T be the ciphertext of (N , A , M )
+i i i i i
+T ← E(K , V )⊕V . Adversary B then outputs
+i i i i
+K , . . . , K are distinct. If A
+1 s
+[page 43]
+succeeds then T = · · · = T , and thus B also can create an
+1 s
+cmt-1
+Adv (A
+CAU-C1[E,G,τ ],s
+Note that B needs to get the hash keys to obtain
+i ≤ s.
+K Proof of Theorem 5.1
+Our proof is based on the H-coefficient technique of Patarin [45, 20], which we will recall below.
+The H-coefficient technique. The H-coefficient technique considers a deterministic distin-
+guisher A that tries to distinguish a “real” system
+interactions with those systems define transcripts
+bounds the distinguishing advantage of A.
+Lemma K.1 [45, 20] Suppose we can partition the set of valid transcripts for the ideal system into
+good and bad ones. Further, suppose that there exists a constant
+for every good transcript θ. Then, the advantage of
+ϵ + Pr[T is bad] .
+0
+The proof. Let CAU-C1[H, τ ] be the idealized version of
+E(K , ·) is replaced by a corresponding call to a truly random function
+i
+rand
+Note that game G (A) coincides with game
+CAU-C1[H,τ ]
+the real games, we construct the following adversary
+real
+and simulates game G (A), but each call to
+CAU-C1[E,H,τ ]
+to Eval(i, ·). Then
+prf
+real
+Adv (B) = Pr[G
+E CAU-C1[E,H,τ
+unae
+= Adv
+CAU-C1[E,H,τ
+Adversary B makes at most σ + q queries, with at most 2
+PRP/PRF Switching Lemma,
+prf prp
+Adv (B) ≤ Adv
+E E
+We will use the H-coefficient technique to bound
+unbounded A. The real system corresponds to game
+rand
+sponds to game G . Since we consider computationally unbounded adversaries, without
+CAU-C1[H,τ ]
+loss of generality, assume that A is deterministic. From Proposition 4.2, without loss of generality,
+we can assume that A is orderly. This can cause a difference of at most
+we will account for this difference in the final bound. When the adversary finishes querying, in the
+real world, we will grant it the hash keys of all users, and in the ideal world, we will give it fresh
+uniformly random n-bit strings. This key revelation can only help the adversary.
+Defining bad transcripts. A transcript consists of the revealed hash keys
+information:
+• For each query C∥T ← Enc(i, N, A, M ), let
+|C | < n and |M | = |C | = n otherwise. Let
+m j j
+let P = M ⊕C . If |M | = 0 then let P
+j j j m
+44
+s-way multi-collision. Then
+coll
+) ≤ Adv (B) .
+DM[E,τ ],s
+n
+V . Thus it will need to run E(K , 0 ) for every
+i i
+S from an “ideal” system S . The adversary’s
+1 0
+T1 and T0, respectively. The following result
+p (θ)
+S
+1
+ϵ ≥ 0 such that 1 − ≤ ϵ
+pS (θ)
+0
+A in distinguishing S and S is at most
+1 0
+CAU-C1[E, H, τ ] in which each call to
+n n
+f ←$ Func({0, 1} , {0, 1} ).
+i
+rand
+G (A). To bound the gap between
+CAU-C1[E,H,τ ]
+B attacking the PRF security of E. It runs A
+E(K , ·) is replaced by a corresponding call
+i
+real
+(A)] − Pr[G (A)]
+] CAU-C1[H,τ ]
+unae
+(A) − Adv (A) .
+] CAU-C1[H,τ ]
+B queries per user. From the Multi-user
+2B(σ + q)
+(B) + .
+n
+2
+unae
+Adv (A), even for a computationally
+CAU-C1[H,τ ]
+real
+G whereas the ideal system corre-
+CAU-C1[H,τ ]
+τ
+q /2 in the advantage;
+v
+L and the following
+i
+M = M · · · M and C = C · · · C , with |M | =
+1 m 1 m m
+V = H(L , A, C)⊕pad(N ) and for each j < m,
+i
+← P · · · P , otherwise P ← P · · · P , where
+1 m−1 1 m
+[page 44]
+P ← f (pad(N ) + m) in the real world, and
+m i
+the ideal world. We will store a corresponding entry (
+• For each query Vf(i, N, A, C∥T ), we will store an entry (
+H(L , A, C)⊕pad(N ). Note that we do not need to keep track of the answers of the verifi-
+i
+cation queries, since for any valid transcript in the ideal world, the answers of all verification
+queries must be false.
+Entries are stored in the transcript in the order that the queries are made. A verification queries
+(vf, i, N, A, C∥T, V ) is vacuous if there is another entry (
+generality, assume that A makes no vacuous verification queries, since it will get
+either world.
+A transcript is bad if one of the following happens:
+(1) There are two (possibly the same) entries (enc
+∗ ∗ ∗ ∗ ∗ ∗
+M , C ∥T , V , P · · · P ) and an index t ∈ {
+1 ℓ
+∗
+world, T = (P ⊕V )[1 : τ ], but this might not happen in the ideal world.
+t
+(2) There are two different entries (enc, i, N, A, M, C
+∗
+such that V = V . In the real world, T = T
+(3) There is an entry (enc, i, N, A, M, C∥T, V, P ) such that
+but this might not happen in the ideal world.
+(4) There is an entry (vf, i, N, A, C∥T, V ) such that
+verification query to be L [1 : τ ] in the real world, but there is no constraint in the ideal world.
+i
+(5) There are two entries (enc, i, N, A, M, C∥T, V, P
+∗
+index t ∈ {1, . . . , m} such that V = pad(N ) +
+∗
+query to be (P ⊕V )[1 : τ ] in the real world, but there is no constraint in the ideal world.
+t
+(6) There are entries (enc, i, N, A, M, C∥T, V, P ) and (
+This forces the correct tag for the verification query to be
+constraint in the ideal world.
+If a transcript is not bad and is valid for the ideal system then we say that it is
+Probability of bad transcript. Let T be the random variable for the transcript in the ideal
+0
+world. We now bound the probability that T is bad. We will fix the queries and answers of the
+0
+adversary, but still treat the revealed keys as random. That is, we are dealing with the conditional
+probability that T is bad, given a fixed choice of the queries and answers of the adversary. Our
+0
+bound holds for any such choice, and thus it also holds for the unconditional probability that
+bad.
+For each j ∈ {1, . . . , 6}, let Badj be the set of transcripts that violate the
+Then from the union bound,
+Pr[T is bad] = Pr[T ∈ Bad ∪ · · · ∪
+0 0 1
+We first bound the probability that T ∈ Bad . Consider two (possibly the same) entries (
+0 1
+∗ ∗ ∗
+M, C∥T, V, P · · · P ) and (enc, i, N , A , M , C
+1 m
+∗
+pad(N ) that is different from pad(N ) + t, for any
+H is weakly c-regular, the chance that there is t
+∗
+equals to pad(N ) + t is at most
+cℓ · (|A| + |C| ) c(|A|
+n n n
+≤
+n
+2
+45
+n−|M |
+m
+P ← (C ⊕M )∥Z with Z ←$ {0, 1} in
+m m m
+enc, i, N, A, M, C∥T, V, P ).
+vf, i, N, A, C∥T, V ), where V ←
+∗
+enc, i, N, A, C∥T , V ). Without loss of
+false answers in
+∗ ∗
+, i, N, A, M, C∥T, V, P1 · · · Pm) and (enc, i, N , A ,
+∗
+1, . . . , ℓ} such that V = pad(N ) + t. In the real
+∗ ∗ ∗ ∗ ∗ ∗ ∗
+∥T, V, P ) and (enc, i, N , A , M , C ∥T , V , P )
+∗
+, but this might not happen in the ideal world.
+n
+V = 0 . In the real world, T = L [1 : τ ]
+i
+n
+V = 0 . This forces the correct tag for the
+∗ ∗ ∗ ∗ ∗
+· · · P ) and (vf, i, N , A , C ∥T , V ) and an
+1 m
+t. This forces the correct tag for the verification
+∗ ∗ ∗ ∗ ∗ ∗
+vf, i, N , A , C ∥T , V ) such that V = V .
+T in the real world, but there is no
+good.
+T is
+0
+j-th constraint of badness.
+6
+X
+Bad ] ≤ Pr[T ∈ Bad ] .
+6 0 j
+j=1
+enc, i, N, A,
+∗ ∗ ∗ ∗ ∗
+∥T , V , P · · · P ). If A = M = ε then V =
+1 ℓ
+n−r
+t ∈ {1, . . . , 2 − 2}. If (A, M ) ̸= (ε, ε), since
+∈ {1, . . . , ℓ} such that V = H(Li, A, C)⊕pad(N )
+∗ ∗
++ |M | )(|A | + |M | )
+n n n
+.
+n
+2
+[page 45]
+Summing over all pairs of enc entries of the same user,
+Pr[T ∈ Bad
+0
+We now bound the probability that T ∈ Bad . Consider two different entries (
+0 2
+∗ ∗ ∗ ∗ ∗ ∗ ∗
+V, P ) and (enc, i, N , A , M , C ∥T , V , P ). If (
+∗
+otherwise that will lead to M = M , violating the definitional restrictions.
+∗ ∗ ∗
+H(L , A, C)⊕pad(N ) and V = H(L , A , C )⊕
+i i
+then since H is c-AXU, the chance that V = H(L
+i
+are the same is at most
+∗ ∗
+c · max{|A| + |C| , |A | + |C | }
+n n n n
+n
+2
+Summing over all pairs of enc entries of the same user,
+Pr[T ∈ Bad
+0
+We now bound the probability that T ∈ Bad . Consider an entry (
+0 3
+n
+A = M = ε then V = pad(N ) ̸= 0 . If (A, M )
+n
+V = H(L , A, C)⊕pad(N ) equals to 0 is at most
+i
+c · (|A| + |C| )
+n n
+=
+n
+2
+Summing over all enc entries,
+Pr[T ∈ Bad ]
+0 3
+We now bound the probability that T ∈ Bad
+0 4
+n
+C = ε then V = pad(N ) ̸= 0 . If (A, C) ̸= (
+n
+V = H(L , A, C)⊕pad(N ) equals to 0 is at most
+i
+c · (|A|
+n
+2
+Summing over all vf entries,
+Pr[T ∈ Bad ]
+0 4
+We now bound the chance that T ∈ Bad . Consider entries (
+0 5
+∗ ∗ ∗ ∗ ∗ ∗ ∗
+(vf, i, N , A , C ∥T , V ). If A = C = ε then V
+n−r ∗ ∗
+any t ∈ {1, . . . , 2 − 2}. If (A , C ) ̸= (ε, ε), since
+∗ ∗ ∗
+t ∈ {1, . . . , m} such that V = H(Li, A , C )⊕pad
+∗ ∗
+cm · (|A | + |C | ) c(|A
+n n
+≤
+n
+2
+Summing over all pairs of enc and vf entries of the same user,
+Pr[T ∈ Bad
+0
+Finally, we bound the chance that T ∈ Bad .
+0 6
+∗ ∗ ∗ ∗ ∗ ∗
+and (vf, i, N , A , C ∥T , V ). If (A, C) = (A
+∗
+verification queries, we must have N ̸= N . As a result,
+∗ ∗ ∗
+H(L , A , C )⊕pad(N ) must be different. If (A, C
+i
+∗
+that V = H(Li, A, C)⊕pad(N ) and V = H(Li, A
+∗ ∗
+c · max{|A|n + |C|n, |A |n + |C |n}
+n
+2
+46
+cσB
+] ≤ .
+1
+n
+2
+enc, i, N, A, M, C∥T,
+∗ ∗ ∗
+A, C) = (A , C ) then we must have N ̸= N ,
+Consequently, V =
+∗ ∗ ∗
+pad(N ) must be different. If (A, C) ̸= (A , C )
+∗ ∗ ∗ ∗
+, A, C)⊕pad(N ) and V = H(L , A , C )⊕pad(N )
+i
+∗ ∗
+c(|A| + |M | + |A | + |M | )
+n n n n
+≤ .
+n
+2
+cqB
+] ≤ .
+2
+n
+2
+enc, i, N, A, M, C∥T, V, P ). If
+̸= (ε, ε), since H is weakly c-regular, the chance
+c(|A| + |M | )
+n n
+.
+n
+2
+cσ cσB
+≤ ≤ .
+n n
+2 2
+. Consider an entry (vf, i, N, A, C∥T, V ). If A =
+ε, ε), since H is weakly c-regular, the chance
++ |C| )
+n
+.
+n
+cσ cσB
+≤ ≤ .
+n n
+2 2
+enc, i, N, A, M, C∥T, V, P · · · P ) and
+1 m
+∗ ∗
+= pad(N ) that is different from pad(N ) + t for
+H is weakly c-regular, the chance that there is
+∗
+(N ) equals to pad(N ) + t is at most
+∗ ∗
+| + |M | )(|A | + |M | )
+n n n n
+.
+n
+2
+cσB
+] ≤ .
+5
+n
+2
+Consider two entries (enc, i, N, A, M, C∥T, V, P )
+∗
+, C ) then since the adversary makes no vacuous
+∗
+V = H(L , A, C)⊕pad(N ) and V =
+i
+∗ ∗
+) ̸= (A , C ) then since H is c-AXU, the chance
+∗ ∗ ∗
+, C )⊕pad(N ) are the same is at most
+∗ ∗
+c(|A|n + |M |n + |A |n + |M |n)
+≤ .
+n
+2
+[page 46]
+Summing over all pairs of enc entries of the same user,
+Pr[T ∈ Bad
+0
+Summing up,
+Pr[T is bad] ≤
+0
+Transcript ratio. Fix a good transcript θ. Suppose that there are exactly
+that the answers for encryption queries of user
+partition the entries (vf, i, N, A, C∥T, V ) in θ according to
+partitions. For each P ∈ S , let Tags(P ) denote the set of the corresponding tags
+i
+denote the corresponding value V . Note that
+u
+X X
+i=1 P ∈S
+i
+Let T1 and T0 be the random variables of the transcript of the interaction of the adversary with
+systems S and S , respectively. On the one hand, the event
+1 0
+following independent events:
+n
+$
+• When we sample u keys Li ← {0, 1} , they end up the same as the values defined in
+−nu
+happens with probability 2 .
+• For each user i, the answers of its encryption queries end up the same as the values (of totally
+N bits) defined in θ. This happens with probability 2
+i
+Hence
+p (θ) = Pr[T =
+S 0
+0
+On the other hand, since θ is good, the event T =
+1
+events:
+n
+$
+• When we sample u keys L ← {0, 1} , they end up the same as the values defined in
+i
+−nu
+happens with probability 2 .
+• For each user i, the (possibly truncated) answers of the distinct queries to the truly random
+function f end up the same as the values (of totally
+i
+−Ni
+probability 2 .
+• For each user i and each P ∈ S , if we query
+i
+R must satisfy (R⊕V (P ))[1 : τ ] ̸∈ Tags(P ). This happens with probability 1
+τ
+1 − |P |/2 .
+Thus
+−nu
+p (θ) = Pr[T = θ] ≥ 2
+S 1
+1
+Hence
+u
+Y Y
+p (θ)
+S
+1 τ
+≥ (1 − |P |/2 ) ≥
+pS (θ)
+0
+i=1 P ∈S
+i
+where the second inequality is obtained by repeatedly using the fact that for every
+(1 − x)(1 − y) ≥ 1 − (x + y).
+47
+cqB
+] ≤ .
+6
+n
+2
+cB(4σ + 2q)
+.
+n
+2
+u users in θ. Suppose
+i in θ consist of totally Ni bits. For each user i,
+V , and let S be the collection of those
+i
+T , and let V (P )
+|P | ≤ qv .
+T = θ is the composition of the
+0
+θ. This
+−N
+i
+.
+u
+Y
+−nu −N
+i
+θ] = 2 2 .
+i=1
+θ is the composition of the following independent
+θ. This
+N bits) defined in θ. This happens with
+i
+V (P ) to the truly random function f , the answer
+i
+τ
+− |Tags(P )|/2 ≥
+u
+ 
+Y Y
+−N τ
+i
+2 · (1 − |P |/2 ) .
+i=1 P ∈S
+i
+u
+X X
+τ τ
+1 − |P |/2 ≥ 1 − q /2 ,
+v
+i=1 P ∈S
+i
+x, y ∈ [0, 1],
+[page 47]
+Wrapping up. From Lemma K.1,
+unae
+Adv (A) ≤
+CAU-C1[H,τ ]
+Hence
+prf
+unae
+Adv (A) ≤ Adv (B) +
+CAU-C1[E,H,τ ] E
+If we remove the restriction that A is orderly, from Proposition 4.2,
+unae prf
+Adv (A) ≤ Adv (B) +
+CAU-C1[E,H,τ ] E
+L Proof of Theorem 3.1
+We first describe the adversaries B and B . Adversary
+0 1
+
+(K , N , A , M ), . . . , (
+1 1 1 1
+Due to the equivalence between CMTs-3 and CMT
+(K , N , A ), . . . , (K , N , A ) are distinct. Adversary
+1 1 1 s s s
+based on the outputs under H. Let P , . . . , P be the resulting partitions. If there is a partition of
+1 a
+at least t elements then B will output those.
+0
+Adversary B also runs
+1
+
+(K , N , A , M ), . . . , (
+1 1 1 1
+Let L ← H(K , (N , A )) for every i ≤ s. If there are
+i i i i
+(Ls, Ns, ε, Ms) then B1 will output those tuples.
+Let C ← SE(K , N , A , M ); note that C = SE
+i i i i i i
+creating an s-way multi-collision, meaning that C
+elements then B0 creates a t-way multi-collision on
+every i ∈ {1, . . . , a}. Then the number a of partitions is at least
+ 
+s
+≥ ⌈
+t − 1
+Thus among the subkeys L1, . . . , Ls, there are at least
+corresponding tuples (L , N , ε, M ) and wins. Hence
+i i i
+cmt-4 coll
+Adv (A) ≤ Adv
+H,t
+SE,s
+as claimed.
+M Proof of Theorem 3.2
+real
+Let G be game G (A) and G be game
+0 2
+HtE[SE,H]
+From G to G . Game G is similar to G , but with the following differences.
+0 1 1 0
+• In an encryption query Enc(i, N, A, M ), instead of generating a genuine subkey
+prior verification query Vf(i, N, A, C) then we reuse the same subkey. Otherwise we’ll pick
+at random.
+• In a verification query Vf(i, N, A, C), if there is a prior query
+then we use the prior subkey L. Otherwise, we’ll generate a fresh subkey.
+48
+cB(4σ + 2q) q
+v
++ .
+n τ
+2 2
+B(4c + 2)σ + B(2c + 2)q q
+v
++ .
+n τ
+2 2
+(4c + 2)Bσ + (2c + 2)Bq 2q
+v
++ .
+n τ
+2 2
+B runs
+0
+
+$
+K , N , A , M ) ← A .
+s s s s
+s-4, without loss of generality, assume that
+B partitions (K , N , A ), . . . , (K , N , A )
+0 1 1 1 s s s
+
+K , N , A , M ) ←$ A .
+s s s s
+t distinct subkeys in (L , N , ε, M ), . . . ,
+1 1 1
+.Enc(L , N , ε, M ). Assume that A succeeds in
+i i i
+= · · · = C . If there is a partition P of at least t
+1 s i
+H. Assume to the contrary that |Pi| ≤ t − 1 for
+√
+s ⌉ = t .
+t distinct ones, and B1 can output the
+cmt-1
+(B ) + Adv (B )
+0 1
+SE,t
+rand
+G (A). Consider game G in Fig. 19.
+1
+HtE[E,H]
+L, if there is a
+L
+∗
+Enc(i, N, A, M ) or Vf(i, N, A, C ),
+[page 48]
+Game G (A)
+1
+′ New,Enc,Vf
+$
+v ← 0; b ← A
+′
+Return (b = 1)
+Enc(i, N, A, M )
+If i ̸∈ {1, . . . , v} then return ⊥
+If Users[i, N, A] = ⊥ then
+New(); Users[i, N, A] ← v
+u ← Users[i, N, A]; C ← SE.Enc(Lu, N, ε, M )
+Return C
+Figure 19: Game G in the proof of Theorem 3.2.
+1
+New,Eval
+Adversary D
+′ New,Enc,Vf
+$
+v ← 0; u ← 0; b ← A
+′
+Return b
+Enc(i, N, A, M )
+If i ̸∈ {1, . . . , v} then return ⊥
+If Users[i, N, A] = ⊥ then
+Users[i, N, A] ← u ← u + 1; New()
+∗
+u ← Users[i, N, A]
+∗
+C ← Enc(u , N, ε, M ); Return C
+Figure 20: Constructed adversary
+We bound the gap between G and G by constructing an adversary
+0 1
+PRF security of H. Adversary B runs A and simulates game
+replaced by the corresponding call to Eval(i, ·). Thus
+Pr[G (A)] − Pr[G
+0 1
+From G to G . We bound the gap between G
+1 2
+real
+SE as in Fig. 20. Game G (D) corresponds to game
+SE
+game G2(A). Hence
+Pr[G (A)] − Pr[G (
+1 2
+We now briefly describe how to implement the map
+∗
+and their values u are partitioned according to (
+in a binary search tree, with A as the key, and
+partitions, and let σ be the size of P when A finishes querying. Since each binary search tree has
+t t
+size at most B, the total cost of updates and look-ups in the trees is
+d
+X
+O(σt log(B)) =
+t=1
+as claimed.
+Wrap-up. Summing up,
+mrae
+Adv (A) = Pr[G (A)] − Pr[
+0
+HtE[SE,H]
+49
+New()
+v ← v + 1
+k
+L ←$ {0, 1}
+v
+Vf(i, N, A, C)
+If i ̸∈ {1, . . . , v} then return ⊥
+If Users[i, N, A] = ⊥ then
+New(); Users[i, N, A] ← v
+u ← Users[i, N, A]; M ← SE.Dec(L , N, ε, C)
+u
+Return (M ̸= ⊥)
+New
+v ← v + 1
+Vf(i, N, A, C)
+If i ̸∈ {1, . . . , v} then return ⊥
+If Users[i, N, A] = ⊥ then
+Users[i, N, A] ← u ← u + 1; New()
+∗
+u ← Users[i, N, A]
+∗
+b ← Vf(u , N, ε, M ); Return b
+D in the proof of Theorem 3.2.
+B attacking the (multi-user)
+G . However, each call to H(K , ·) is
+0 i
+prf
+(A)] ≤ Adv (B) .
+H
+and G by constructing an adversary D attacking
+1 2
+rand
+G (A), and game G (D) corresponds to
+1
+SE
+mrae
+A)] ≤ Adv (D) .
+SE
+Users in O(σ log(B)) time. Tuples (i, N, A)
+a
+i, N, |A|). Within a partition, the tuples are stored
+∗
+u as the value. Let P , . . . , P be the resulting
+1 d
+O(σa log(B))
+prf
+mrae
+G (A)] ≤ Adv (B) + Adv (D) .
+2 SE
+H
+[page 49]
+If B is unique-nonce then so is D, and we can rewrite the bound as
+unae prf
+Adv (A) ≤ Adv
+H
+SE
+N Proof of Proposition 6.1
+We begin by giving a brief review of the Chi-Squared method of Dai, Hoang, and Tessaro [22].
+The Chi-Squared method. Suppose that we want to bound the advantage of a computationally
+unbounded adversary A in distinguishing a “real” system
+loss of generality, assume that A is deterministic and makes exactly
+is deterministic, for any i ≤ q − 1, the answers for the first
+first i + 1 queries. For a system S ∈ {S1, S0} and strings
+probability that the answers for the first i queries that
+z , . . . , z . If p (z , . . . , z ) > 0, let p (z |
+1 i S,A 1 i S,A i+1
+the answer for the (i + 1)-th query when A interacts with system
+for the first i queries are z1, . . . , zi respectively.
+For each Z = (z , . . . , z ), let Z = (z , . . . , z ) and let
+1 q i 1 i
+and p (· | Z ) to refer to probabilities p (· |
+S,A 0 S,A
+that if p (Z ) > 0 then so is p (Z ). For each
+S1,A i S0,A i
+define
+
+X
+pS ,A(zi
+2 1
+χ (Zi−1) =
+z
+i
+where the sum is taken over all zi such that pS
+0
+ 
+statistical distance SD p (·), p (·) between
+S ,A S ,A
+0 1
+distinguishing advantage of A between S and S
+1
+Lemma N.1 (The Chi-Squared Lemma) [22, Lemma 3] Suppose whenever
+p (Z ) > 0. Then
+S ,A i
+0
+ 
+SD p (·), p (·) ≤
+S0,A S1,A
+where the expectation is taken over vectors X
+i−1
+interaction with S .
+1
+The proof. Consider games G –G in Fig. 21.
+1 3
+challenge bit 1, and game G corresponds to game
+3
+prf
+Adv (A) = Pr[G
+E
+Game G2 is similar to game G1, but each call to
+random permutation π (·). To bound the gap between
+i
+PRP adversary B as follows. Adversary B runs
+′
+oracles. Finally, when A outputs a bit b , so does
+with challenge bit 1, and game G corresponds to game
+2
+prp
+Adv (B) = Pr[G
+E
+Next, we will use the Chi-Squared method to show that
+Pr[G (A)] − Pr[G (A
+2 3
+50
+unae
+(B) + Adv (D) .
+SE
+S from an “ideal” system S . Without
+1 0
+q queries. Since the adversary
+i queries completely determine the
+z1, . . . , zi, let pS,A(z1, . . . , zi) denote the
+A receives when interacting with S are
+z , . . . , z ) denote the conditional probability that
+1 i
+S is z , given that the answers
+i+1
+Z be the empty string. We write p (· | Z )
+0 S,A i
+z , . . . , z ) and p (·) respectively. We require
+1 i S,A
+i ≤ q and each vector Z = (z , . . . , z ),
+i−1 1 i−1
+
+2
+| Zi−1) − pS ,A(zi | Zi−1)
+0
+,
+p (z | Z )
+S ,A i i−1
+0
+,A(zi | Zi−1) > 0. Lemma N.1 below bounds the
+p (·) and p (·), namely the best possible
+S ,A S ,A
+0 1
+.
+0
+p (Zi) > 0 then
+S1,A
+q
+ 
+X 1/2
+1
+2
+E[χ (X )] ,
+i−1
+2
+i=1
+of the i − 1 first answers sampled according to the
+prf
+Game G corresponds to game G (A) with
+1
+E
+prf
+G (A) with challenge bit 0. Thus
+E
+(A)] − Pr[G (A)] .
+1 3
+E(Ki, ·) is replaced by another call to a truly
+G and G , we construct a (multi-user)
+1 2
+A and forwards A’s queries to its corresponding
+prp
+B. Thus game G corresponds to game G (B)
+1
+E
+prp
+G (B) with challenge bit 0. Hence
+E
+(A)] − Pr[G (A)] .
+1 2
+p
+m/2−n
+)] ≤ 2 nBq · 2 . (2)
+[page 50]
+Game G (A) Game G (A)
+1 2
+′ New,Eval ′ New
+v ← 0; b ← A v ← 0; b ← A
+′ ′
+Return (b = 1) Return (b = 1)
+New() New()
+v ← v + 1 v ← v + 1
+k
+K ←$ {0, 1} π ←$ Perm({0, 1}
+v v
+Eval(i, X) Eval(i, X)
+If i ̸∈ {1, . . . , v} return ⊥ If i ̸∈ {1, . . . , v} return
+Return E(K , X)[1 : m] Return π (X)[1 :
+i i
+Figure 21: Games in the proof of Proposition 6.1.
+On the other hand, since the difference between
+permutations or truly random functions, by using the Multi-user PRP/PRF Switching Lemma,
+Pr[G2(A)] − Pr[G
+and thus
+Pr[G (A)] − Pr[G (A)] ≤ min
+2 3
+Summing up,
+prf
+Adv (A) = Pr[G1(A)] − Pr[
+E
+prp
+≤ Adv (B) + min
+E
+We now justify the claim in Equation (2). Let
+S0 be the system that implements game G3. Without loss of generality, assume that
+exactly q queries. Let X = (X , . . . , X ) be the random variable for the
+1 q
+X = (X , . . . , X ) for every i ≤ q. Fix i ≤ q. Let
+i 1 i
+i-th query targets. Let Q be the number of queries for user
+i
+let H be the the number of those Q queries that end up with the answer
+i,x i
+m
+M = 2 . Then
+
+X
+N/M − H
+i,x
+2
+χ (X ) = M ·
+i
+N − Qi
+m
+x∈{0,1}
+
+X
+M Q
+i
+= −
+2
+(N − Q ) M
+i
+m
+x∈{0,1}
+where the inequality is due the fact that Q ≤
+i
+obtain
+X
+4M
+2
+χ (X ) ≤
+i
+2
+N
+x∈{0,1
+m
+Fix x ∈ {0, 1} . On the one hand, we will show that
+h 
+2
+Q
+i
+Pr − H
+i,x
+M
+On the other hand, as both Q /M and H are smaller than
+i i,x
+
+Q
+i
+− H
+i,x
+M
+51
+Game G (A)
+3
+,Eval ′ New,Eval
+v ← 0; b ← A
+′
+Return (b = 1)
+New()
+v ← v + 1
+n n m
+) f ←$ Func({0, 1} , {0, 1} )
+v
+Eval(i, X)
+⊥ If i ̸∈ {1, . . . , v} return ⊥
+m] Return f (X)
+i
+G and G is whether we truncate truly random
+2 3
+n
+3(A)] ≤ Bq/2 ,
+p
+m/2−n n
+{2 nBq · 2 , Bq/2 } .
+G3(A)]
+p
+m/2−n n
+{2 nBq · 2 , Bq/2 } .
+S be the system that implements game G and
+1 2
+A makes
+q answers in S , and let
+1
+U be the random variable for the user that the
+i
+U before the i-th query is made, and
+i
+n
+x. Let N = 2 and
+
+2
+1
+−
+M
+  
+2 X 2
+4M Q
+i
+H ≤ − H ,
+i,x i,x
+2
+N M
+m
+x∈{0,1}
+B ≤ N/2. Taking expectation of both sides, we
+h  i
+2
+Q
+i
+E − H .
+i,x
+M
+m
+}
+i
+−2n
+≥ 1.5nB ≤ 2 . (3)
+B, we have
+
+2
+2
+≤ B .
+[page 51]
+Thus
+h  i
+2
+Qi
+E − H ≤
+i,x
+M
+Hence from Lemma N.1, the distinguishing advantage of
+q−1 q−1
+  
+X 1/2 X X
+1 2M
+2
+χ (X ) ≤
+i
+2
+2 N
+i=0 i=0 x∈{0,1}
+justifying Equation (2).
+To prove the claim in Equation (3), it suffices to consider
+will first give a much tighter bound in the single-user setting, showing that
+h 
+2
+Q
+i
+Pr − Hi,x
+M
+We will then obtain Equation (3) for the multi-user case by applying a hybrid argument with a
+2n
+blow-up factor qB ≤ 2 .
+The single-user case. For the single-user setting,
+1
+distribution HypGeo(i − 1, N/M, N ). The following classic result gives a strong concentration
+bound for hypergeometric variables.
+Lemma N.2 [34] Let X be a random variable of distribution
+rS/N . Then for every λ > 0,
+Pr[|X − μ| ≥
+p
+Using Lemma N.2 for H with λ = 1.5n/(i −
+i,x
+
+p
+Q
+i
+Pr − H ≥ 1.5n
+i,x
+M
+As i − 1 ≤ B,
+
+h  i
+2
+Q
+i
+Pr − H ≥ 1.5nB = Pr
+i,x
+M
+
+≤ Pr
+The multi-user case. Consider the following games
+B − 1}. In game G , one picks a random variable
+i,r
+2
+One wins this game if (V − s/M ) ≥ 1.5nB.
+t,s
+In the multi-user setting, the adversary can be viewed as playing the
+neously; in game G it targets user U = t with
+t,s i
+ 
+ 
+2
+Q
+i
+Pr − H ≥ 1.5nB is at most the chance that the adversary wins some game.
+i,x
+M
+fixed t and s, the chance the adversary wins the game
+−4n
+most 2 . Hence by the union bound, the chance that the adversary wins some game is at most
+4n
+qB/2 . Without loss of generality, assume that
+1
+The hypergeometric distribution HypGeo(r, S, N ) describes the number of red balls when we sample uniformly
+without replacement of r balls from a set of S red balls and
+52
+2
+B
++ 1.5nB ≤ 2nB .
+2n
+2
+A against S and S is at most
+1 0
+√
+h  i
+2 1/2
+Q 2 nM Bq
+i
+E − H ≤ ,
+i,x
+M N
+m
+i > 1, as otherwise Q = H = 0. We
+i i,x
+i
+−4n
+≥ 1.5nB ≤ 2 .
+Q = i − 1, and H has the hypergeometric
+i i,x
+HypGeo(r, S, N ), and let μ = E[X] =
+2
+−2λ r
+λr] ≤ 2e .
+1), we obtain
+
+−3n −4n
+(i − 1) ≤ 2e ≤ 2 .
+
+√
+Q
+i
+− H ≥ 1.5nB
+i,x
+M
+
+p
+Q
+i −4n
+− H ≥ 1.5n(i − 1) ≤ 2 .
+i,x
+M
+Gt,s, with t ∈ {1, . . . , q} and s ∈ {0, . . . ,
+V from the distribution HypGeo(s, N/M, N ).
+t,s
+qB games above simulta-
+Q = s queries. Note that the probability
+i
+For each
+G , as shown in the single-user setting, is at
+t,s
+2n
+qB ≤ 2 , otherwise the claim in this theorem is
+N − S blue balls.
+[page 52]
+Game G1(A)
+′ New,Enc ′
+v ← 0; b ←$ A ; Return (b = 1)
+New()
+k
+v ← v + 1; K ←$ {0, 1}
+v
+Enc(i, M )
+If i ̸∈ {1, . . . , v} return ⊥
+n
+M · · · M ← M ; IV ←$ {0, 1}
+1 m
+For j ← 1 to m do
+V ← add(IV, j); X ← E(K , V )
+i
+C ← X⊕M
+j j
+Return IV∥C · · · C
+1 m
+Game G (A)
+4
+′ New,Enc ′
+$
+v ← 0; b ← A ; Return (b = 1)
+New()
+v ← v + 1
+Figure 22: Games G –G in the proof of Proposition 6.3.
+1 4
+highlighted code, but game G does not.
+3
+moot. Then
+
+ 
+2
+Q
+i
+Pr − Hi,x ≥ 1
+M
+O Proof of Proposition 6.3
+Without loss of generality, assume that for each query
+n. Indeed, a query Enc(i, M ) with a fragmentary
+′
+a full-block message M , (ii) querying Enc(i, M
+Consider games G –G in Fig. 22. From the definition,
+1 4
+ind
+Adv (A) = Pr[
+CTR[E,add]
+We now describe the game chain. In game G , each call to
+2
+$
+call to a truly random function fi ← Func({0, 1}
+by maintaining a table Tbl of the defined points.
+construct the following adversary B attacking the PRF security
+simulates game G , but each call to E(K , ·) is replaced by a corresponding query to
+1 i
+Then B’s real world corresponds to game G , and its ideal world corresponds to game
+1
+thus
+prf
+Adv (B) = Pr[G
+E
+Adversary B therefore makes at most σ queries, with
+53
+Games G2(A) , G3(A)
+′ New,Enc ′
+$
+v ← 0; b ← A ; Return (b = 1)
+New()
+v ← v + 1
+Enc(i, M )
+If i ̸∈ {1, . . . , v} return ⊥
+n
+$
+M1 · · · Mm ← M ; IV ← {0, 1}
+For j ← 1 to m do
+n
+$
+V ← add(IV, j); X ← {0, 1}
+If Tbl[i, V ] ̸= ⊥ then
+bad ← true; X ← Tbl[i, V ]
+Tbl[i, V ] ← X; C ← X⊕M
+j j
+Return IV∥C · · · C
+1 m
+Enc(i, M )
+If i ̸∈ {1, . . . , v} return ⊥
+|M | n
+C ←$ {0, 1} ; IV ←$ {0, 1}
+Return IV∥C
+Game G contains the corresponding
+2
+
+qB
+−2n
+.5nB ≤ ≤ 2 .
+4n
+2
+Enc(i, M ), the length |M | is a multiple of
+M can be simulated by (i) padding M to obtain
+′
+), and (iii) truncating the answer.
+G (A)] − Pr[G (A)] .
+1 4
+E(K , ·) is replaced by a corresponding
+i
+n n
+, {0, 1} ). These functions are lazily implemented
+To bound the gap between G and G , we
+1 2
+E. Adversary B runs A and
+Eval(i, ·).
+G , and
+2
+(A)] − Pr[G (A)] .
+1 2
+B queries per user. From the Multi-user
+[page 53]
+PRP/PRF Switching Lemma,
+prf
+Adv (B) ≤ Adv
+E
+In game G , if there are two queries Enc(i, M ) and
+2 0
+f (IV + j) respectively, and IV + i = IV + j, then they will get the same answer. Instead, in game
+i 1 0 1
+G3, the answers are chosen independently. The two games are identical until the flag
+and thus from the Fundamental Lemma of Game Playing [11],
+Pr[G (A)] − Pr[G (A)]
+2 3
+We now bound the chance that game G sets bad
+3
+that it targets user i and let L be the block length of the message. Note that the adversary can
+j
+choose L adaptively, and thus it is actually a random variable, depending on the output of the
+j
+game. This query leads to L distinct calls to f . Since (i) there are at most
+j i
+marginally, the (n − 1)-bit suffix of each call is uniformly random, and (iii) two calls from different
+queries are independent, the probability that this query triggers
+B · E
+n
+2
+Summing this over all queries,
+2
+Pr[G (A) sets bad] ≤
+3
+Game G is a simplification of game G , and thus
+4 3
+Pr[G (A)] = Pr[
+4
+Summing up,
+ind
+Adv (A) = Pr[G1(A)] − Pr[
+CTR[E,add]
+3
+X
+= Pr[Gi(A)]
+i=1
+P Proof of Proposition 6.4
+Consider games G –G in Fig. 23. From the definition,
+1 4
+Adv (A) = Pr[
+GMAC2[E,G]
+We now describe the game chain. In game G , each call to
+2
+subkey of the master key Ki, is replaced by a corresponding call to a truly random function
+n n
+f ←$ Func({0, 1} , {0, 1} ). These functions are lazily implemented by maintaining a table
+i
+the defined points. To bound the gap between
+B attacking the PRF security E. Adversary B
+E(Ki, ·) is replaced by a corresponding query to the oracle
+corresponds to game G , and its ideal world corresponds to game
+1
+prf
+Adv (B) = Pr[G
+E
+Adversary B therefore makes at most q queries, with at most
+user PRP/PRF Switching Lemma,
+prf
+Adv (B) ≤ Adv
+E
+54
+Bσ
+prp
+(B) + .
+E
+n
+2
+Enc(i, M ) that internally call f (IV + i) and
+1 i 0
+bad is set,
+≤ Pr[G (A) sets bad] .
+3
+. Consider the j-th encryption query. Suppose
+B prior calls to f , (ii)
+i
+bad is at most
+[L ]
+j
+.
+−1
+hX i
+B 2Bσ
+· E L ≤ .
+j
+n n
+2 2
+j
+G (A)] .
+3
+G4(A)]
+3Bσ
+prp
+− Pr[Gi+1(A)] ≤ Adv (B) + .
+E
+n
+2
+G (A)] − Pr[G (A)] .
+1 4
+i i
+E(K , ·), where K is the blockcipher
+out out
+Tbl of
+G and G , we construct the following adversary
+1 2
+runs A and simulates game G , but each call to
+1
+Eval(i, ·) of B. Then B’s real world
+G , and thus
+2
+(A)] − Pr[G (A)] .
+1 2
+B queries per user. From the Multi-
+Bq
+prp
+(B) + .
+E n
+2
+[page 54]
+Game G1(A)
+′ New,Eval
+v ← 0; b ←$ A
+′
+Return (b = 1)
+New()
+k+n
+v ← v + 1; K ←$ {0, 1}
+v
+Eval(i, (N, A, M ))
+K ∥K ← K
+in out i
+X ← N ⊞ G(Kin, M, A)
+ 
+Y ← E K , X ⊕X
+out
+Return Y
+Game G4(A)
+′ New,Eval ′
+$
+v ← 0; b ← A ; Return (b = 1)
+New()
+v ← v + 1
+Figure 23: Games G –G in the proof of Proposition 6.4.
+1 4
+highlighted code, but game G does not.
+3
+In game G , if there are two encryption queries on the same user
+2
+then the two answers are the same. In contrast, in game
+The two games are identical until the flag bad is set, and thus from the Fundamental Lemma of
+Game Playing [11],
+Pr[G2(A)] − Pr[G3(A)]
+We now bound the chance that game G sets
+3
+Note that what the adversary receives are simply independent, uniformly random
+Moreover, these strings are also independent of the event that game
+a computationally unbounded adversary, without loss of generality, assume that the adversary is
+deterministic and non-adaptive (meaning all of its queries are created before seeing the outputs).
+∗
+Consider two queries (i, (N, A, M )) and (i, (N , M
+the same call to f if and only if
+i
+i
+G(K , A, M ) ⊞ N =
+in
+i i ∗ ∗
+In other words, G(K , A, M )⊕G(K , A , M ) is either (
+in in
+consider the following cases.
+∗ ∗
+Case 1: (A, M ) ̸= (A , M ). Since G is c-AXU, the chance that the random variable
+i
+G(K , A, M )⊕
+in
+is one of the two values above is at most
+
+∗ ∗
+2c · max |A| + |M | , |A | + |M |
+n n n n
+n
+2
+∗ ∗
+Case 2: (A, M ) = (A , M ), and thus we must have
+n
+0 , but the two values above are non-zero.
+55
+Games G2(A) , G3(A)
+′ New,Eval
+$
+v ← 0; b ← A
+′
+Return (b = 1)
+New()
+k+n
+v ← v + 1; K ←$ {0, 1}
+v
+Eval(i, (N, A, M ))
+Kin∥Kout ← Ki
+n
+X ← N ⊞ G(K , M, A); V ←$ {0, 1}
+in
+If Tbl[i, X] ̸= ⊥ then
+bad ← true; V ← Tbl[i, X]
+Tbl[i, X] ← V ; Y ← V ⊕X; Return Y
+Enc(i, (N, A, M ))
+If i ̸∈ {1, . . . , v} return ⊥
+n
+Y ←$ {0, 1}
+Return Y
+Game G contains the corresponding
+2
+i that make the same call to f
+i
+G , the two answers are independent.
+3
+≤ Pr[G3(A) sets bad] .
+bad, for a computationally unbounded adversary.
+n-bit strings.
+G sets bad. Since we consider
+3
+∗ ∗
+, A )) of the same user i. These queries make
+i ∗ ∗ ∗
+G(K , A , M ) ⊞ N .
+in
+∗ n−r−1 ∗ n−r
+N ⊕N )∥0 ∥1 or (N ⊕N )∥0 . We
+i ∗ ∗
+G(K , A , M )
+in
+∗ ∗
+2c · (|A| + |M | + |A | + |M | )
+n n n n
+≤ .
+n
+2
+∗ i i ∗ ∗
+N ̸= N . This case G(K , A, M )⊕G(K , A , M ) =
+in in
+[page 55]
+Summing over every pair of queries on the same user,
+Pr[G (A) sets
+3
+Game G is a simplification of game G , and thus
+4 3
+Pr[G (A)] = Pr[
+4
+Summing up,
+Adv (A) = Pr[G (A)] − Pr[
+GMAC2[E,G] 1
+3
+X
+= Pr[G (A)] −
+i
+i=1
+Q Proof of Theorem 6.5
+Define H0 via H0(K, N ) = Y1 · · · Y , where Y
+2k/n
+Meyer construction DM[E]. Let h be the cascade of
+will construct an adversary B breaking the s-way multi-collision resistance of
+
+Suppose that A outputs (N , K , M , A ), . . . ,
+1 1 1 1
+(N , A , M ) under SE with key K , let L be the corresponding subkey for the blockcipher, and
+i i i i i
+suppose that T = DM[E](L , X ). Note that L =
+i i i i
+T = h(K , N , X ). If A wins then we must have
+i i i i
+on h. We will use this observation to construct B
+
+Adversary B runs (N , K , M , A ), . . . , (N , K
+1 1 1 1 s s
+the internal X that is used to derive the tag T
+i i
+ 
+outputs (K , N , X ), . . . , (K , N , X ) . This output is legitimate since
+1 1 1 s s s
+To obtain X , . . . , X , adversary B has to make 2
+1 s
+keys. If A wins then B successfully creates an s-way multi-collision on
+cmt-1
+Adv (A)
+SE,s
+From Proposition 4.5, one can construct adversaries
+coll coll
+Adv (B) ≤ Adv
+h,s H
+0
+Also, each of D0 and D1 runs B and then calls H
+on H is also a multi-collision on ITP[E, r, n] with
+0
+coll
+Adv (D ) ≤ Adv
+H ,t 0
+0
+Summing up,
+cmt-1 coll
+Adv (A) ≤ Adv
+SE,s ITP[E,r,n
+Since a call to H leads to at most 4 blockcipher calls, each
+0
+at most 6s other blockcipher calls.
+R Proof of Theorem 6.6
+From Proposition 4.2, without loss of generality, we can assume that
+n
+in the advantage of A is at most q/2 ; we will account for this difference in the final bound.
+Let CTR[f, add](M ) be a variant of CTR[E, add](
+a corresponding call to f (·). Let CTR[Perm({0,
+56
+2cqB
+bad] ≤ .
+n
+2
+G (A)] .
+3
+G (A)]
+4
+(2c + 1)qB
+prp
+Pr[G (A)] ≤ Adv (B) + .
+i+1
+E n
+2
+i = E(K, [i]n−r)[1 : n/2]. Let H1 be the Davies-
+H and H as illustrated in Fig. 7. Below, we
+0 1
+h.
+
+(N , K , M , A ) . Let T ∥C be the ciphertext of
+s s s s i i
+H (K , N ) and T ← H (L , X ). In other words,
+0 i i i 1 i i
+T = · · · = T , creating an s-way multi-collision
+1 s
+.
+
+, M , A ) ←$ A. Then for each i ≤ s, it computes
+s s
+under the Davies-Meyer construction. Finally, B
+K , . . . , K are distinct.
+1 s
+s additional blockcipher calls to get the s hash
+h, and thus
+coll
+≤ Adv (B) .
+h,s
+D and D such that
+0 1
+coll
+(D ) + Adv (D ) .
+,t 0 H ,t 1
+1
+0 on s inputs. Note that an s-way multi-collision
+pad(N, j) = N ∥[j + 2] . Hence
+n−r
+coll
+(D ) .
+0
+ITP[E,r,n],t
+coll
+(D0) + Adv (D1) .
+],t DM[E],t
+D effectively runs A and then makes
+i
+A is orderly. The difference
+K, M ) in which each call to E (·) is replaced by
+K
+n
+1} ), add] be the idealized version of CTR[E, add]
+[page 56]
+Game G (A)
+1
+′ New,Enc,Vf ′
+b ←$ A ; return (b = 1)
+New()
+v ← v + 1
+k
+$
+Kv ← {0, 1}
+Enc(i, N, A, M )
+K ∥K ← KD1[E, k + n](K , N )
+in out i
+IV ← GMAC2[E, H](K ∥K , N, A, M )
+in out
+C ← CTR[E, add].Enc(Kout, M ; IV)
+Return C
+Vf(i, N, A, C)
+If i ̸∈ {1, . . . , v} return ⊥
+K ∥K ← KD1[E, k + n](K, N )
+in out
+M ← CTR[E, add].Dec(K , C)
+out
+IV ← GMAC2[E, H](K ∥K , N, A, M )
+in out
+If IV ̸= C[1 : n] then return ⊥
+Return M
+Figure 24: Games G and G
+1
+in which each call to E(K , ·) is replaced by a corresponding call to
+i
+GMAC2[E, H](Kin, N, A, M ) be a variant of GMAC2
+to E(K , ·) is replaced by a corresponding call to
+out
+idealized version of GMAC2[E, H] in which each call to
+n
+call to π ←$ Perm({0, 1} ).
+i
+Consider games G –G in Fig. 24–Fig. 26. Game
+1 8
+rand
+game G to game G (A). Then
+8
+CAU-SIV-C1[E,H,add]
+mrae
+Adv (A) = Pr[
+CAU-SIV-C1[E,H,add]
+We now describe the game chain. In game G2, instead of using
+(i, N ), we pick the subkeys uniformly at random.
+construct an adversary D attacking the PRF security of
+simulates game G , but each call to KD1[E, k
+1
+Eval(i, ·). Then
+prf
+Adv (D) = Pr[
+KD1[E,k+n]
+Adversary D makes at most q queries with at most
+t = 1 + ⌈k/n⌉ ≤ 3, one can construct an adversary
+queries per user such that
+prf
+Adv (D) ≤ Adv
+KD1[E,k+n]
+i,N
+In game G , each call to E(K , ·) is replaced by a corresponding call to a truly random function
+3 out
+n n
+$
+f ← Func({0, 1} , {0, 1} ). To bound the gap between
+i,N
+B attacking the PRF security of E as follows.
+1
+array Users that translates a pair (i, N ) of A
+tion/verification query of A to user i with nonce
+57
+Game G (A)
+2
+′ New,Enc,Vf ′
+b ←$ A ; return (b = 1)
+New()
+v ← v + 1
+For N ∈ N do
+v,N n v,N k
+K ←$ {0, 1} ; K ←$ {0, 1}
+out
+in
+Enc(i, N, A, M )
+i,N i,N
+K ← K ; K ← K
+in out out
+in
+IV ← GMAC2[E, H](K ∥K , N, A, M )
+in out
+C ← CTR[E, add].Enc(Kout, M ; IV)
+Return C
+Vf(i, N, A, C)
+If i ̸∈ {1, . . . , v} return ⊥
+i,N i,N
+K ← K ; K ← K
+in in out out
+M ← CTR[E, add].Dec(K , C)
+out
+IV ← GMAC2[E, H](K ∥K , N, A, M )
+in out
+If IV ̸= C[1 : n] then return ⊥
+Return M
+in the proof of Theorem 6.6.
+2
+n
+$
+π ← Perm({0, 1} ). Let
+i
+[E, H](Kin∥Kout, N, A, M ) in which each call
+n
+f (·). Let GMAC2[Perm({0, 1} ), H] be the
+i
+E(K , ·) is replaced by a corresponding
+out
+real
+G corresponds to G (A), and
+1
+CAU-SIV-C1[E,H,add]
+G (A)] − Pr[G (A)] .
+1 8
+KD1 to derive subkeys for each
+To bound the gap between G and G , we
+1 2
+KD1 as follows. Adversary D runs A and
++ n](K , ·) is replaced by a corresponding call to
+i
+G (A)] − Pr[G (A)] .
+1 2
+D queries per user. Using Lemma 6.2 with
+B0 making at most 6q queries with at most 6D
+√
+6 nDq
+prp
+(B ) + .
+0
+E 3n/4
+2
+G2 and G3, we construct an adversary
+It runs A and simulates game G , and keeps an
+2
+to its user index. In particular, in each encryp-
+N , if Users[i, N ] is not defined then B creates a
+1
+[page 57]
+Game G (A)
+3
+′ New,Enc,Vf ′
+b ←$ A ; return (b = 1)
+New()
+v ← v + 1
+For N ∈ N do
+v,N n
+K ←$ {0, 1}
+in
+n n
+$
+f ← Func({0, 1} , {0, 1} )
+i,N
+Enc(i, N, A, M )
+i,N
+IV ← GMAC2[fi,N , H](K , N, A, M )
+in
+C ← CTR[f , add].Enc(M ; IV)
+i,N
+Return C
+Vf(i, N, A, C)
+If i ̸∈ {1, . . . , v} return ⊥
+M ← CTR[f , add].Dec(C)
+i,N
+i,N
+IV ← GMAC2[f , H](K , N, A, M )
+i,N in
+If IV = C[1 : n] then return ⊥
+Return M
+Figure 25: Games G –G
+3 4
+new user v via the New oracle and stores Users
+i,N
+Moreover, each call to E(K , ·) is replaced by a corresponding call to
+out
+prf
+Adv (B ) = Pr[G
+1
+E
+Adversary B makes at most σ + q queries, with at most 2
+1
+PRP/PRF Switching Lemma,
+prf prp
+Adv (B ) ≤ Adv
+1
+E E
+We now have two adversaries B and B attacking the PRP security of
+0 1
+hybrid argument to create a unified adversary B
+$
+coin b ← {0, 1}, and then runs B . Then
+b
+
+1
+prp prp
+Adv (B) = Adv
+E E
+2
+Back to the game chain, recall that in game G
+3
+nonce N results in running GMAC2 and CTR on the same random function
+a domain separation, GMAC2 runs f on inputs starting with 0, whereas
+i,N
+starting with 1. In game G , we instead run GMAC2
+4
+n n
+f , g ←$ Func({0, 1} , {0, 1} ). Thanks to the domain separation,
+i,N i,N
+Pr[G (A)] = Pr[
+4
+In game G , instead of using random functions f
+5
+∗ n
+$
+permutations πi,N , π ← Perm({0, 1} ). We make at most
+i,N
+at most 2B calls per user. From the Multi-user PRP/PRF Switching Lemma,
+Pr[G (A)] − Pr[G
+4 5
+In game G , instead of running GMAC2 to generate IVs, we use truly random functions that are
+6
+58
+Game G (A)
+4
+′ New,Enc,Vf ′
+b ←$ A ; return (b = 1)
+New()
+v ← v + 1
+For N ∈ N do
+v,N n
+K ←$ {0, 1}
+in
+n n
+$
+f ← Func({0, 1} , {0, 1} )
+i,N
+n n
+g ←$ Func({0, 1} , {0, 1} )
+i,N
+Enc(i, N, A, M )
+i,N
+IV ← GMAC2[fi,N , H](K , N, A, M )
+in
+C ← CTR[g , add].Enc(M ; IV)
+i,N
+Return C
+Vf(i, N, A, C)
+If i ̸∈ {1, . . . , v} return ⊥
+M ← CTR[g , add].Dec(C)
+i,N
+i,N
+IV ← GMAC2[f , H](K , N, A, M )
+i,N in
+If IV = C[1 : n] then return ⊥
+Return M
+in the proof of Theorem 6.6.
+[i, N ] ← v, otherwise B retrieves v ← Users[i, N ].
+1
+Eval(v, ·). Then
+(A)] − Pr[G (A)] .
+2 3
+B queries per user. From the Multi-user
+2B(σ + q)
+(B ) + .
+1
+n
+2
+E. We can use the standard
+attacking E as follows. Adversary B tosses a fair
+
+prp
+(B ) + Adv (B ) .
+0 1
+E
+, each encryption/verification query on user i and
+f . However, due to
+i,N
+CTR runs f on inputs
+i,N
+and CTR on independent random functions
+G (A)] .
+3
+n n
+$
+, g ← Func({0, 1} , {0, 1} ), we use random
+i,N i,N
+σ + q calls to these permutations, with
+2B(σ + q)
+(A)] ≤ .
+n
+2
+[page 58]
+Game G (A)
+5
+′ New,Enc,Vf ′
+b ←$ A ; return (b = 1)
+New()
+v ← v + 1
+For N ∈ N do
+v,N n
+K ←$ {0, 1}
+in
+n ∗ n
+$ $
+π ← Perm({0, 1} ); π ← Perm({0, 1} )
+v,N v,N
+Enc(i, N, A, M )
+i,N
+IV ← GMAC2[π , H](K , N, A, M )
+i,N in
+∗
+C ← CTR[π , add].Enc(M ; IV)
+i,N
+Return C
+Vf(i, N, A, C)
+If i ̸∈ {1, . . . , v} return ⊥
+∗
+M ← CTR[π , add].Dec(C)
+i,N
+i,N
+IV ← GMAC2[π , H](K , N, A, M )
+i,N
+in
+If IV = C[1 : n] then return ⊥
+Return M
+Game G (A)
+7
+′ New,Enc,Vf ′
+b ←$ A ; return (b = 1)
+New()
+v ← v + 1
+Enc(i, N, A, M )
+If i ̸∈ {1, . . . , v} return ⊥
+n
+IV ←$ {0, 1}
+∗
+C ← CTR[π , add].Enc(M ; IV)
+i,N
+Return C
+Vf(i, N, A, C)
+If i ̸∈ {1, . . . , v} return ⊥
+Return false
+Figure 26: Games G –G
+5 8
+lazily implemented via keeping a table Tbl of defined points. To bound the gap between
+G , we will generate an adversary B attacking the PRF security
+6 2
+runs A and simulates game G , and keeps an array
+5
+user v like B . Moreover, each call to GMAC2(K
+1
+to Eval(v, (N, A, M )). Then
+prf
+Adv (B
+n 2
+GMAC2[Perm({0,1} ),H]
+Adversary B2 makes at most q queries with at most
+prf
+Adv
+n
+GMAC2[Perm({0,1} )
+In game G , each verification query will return
+7
+59
+Game G (A)
+6
+′ New,Enc,Vf ′
+b ←$ A ; return (b = 1)
+New()
+v ← v + 1
+For N ∈ N do
+v,N n
+K ←$ {0, 1}
+in
+n ∗ n
+$ $
+π ← Perm({0, 1} ); π ← Perm({0, 1} )
+v,N v,N
+Enc(i, N, A, M )
+n
+IV ←$ {0, 1} ; Tbl[i, N, A, M ] ← IV
+∗
+C ← CTR[π , add].Enc(M ; IV)
+i,N
+Return C
+Vf(i, N, A, C)
+If i ̸∈ {1, . . . , v} return ⊥
+∗
+M ← CTR[π , add].Dec(C)
+i,N
+n
+IV ←$ {0, 1}
+If Tbl[i, N, A, M ] ̸= ⊥ then
+IV ← Tbl[i, N, A, M ]
+Tbl[i, N, A, M ] ← IV
+If IV = C[1 : n] then return ⊥
+Return M
+Game G (A)
+8
+′ New,Enc,Vf ′
+b ←$ A ; return (b = 1)
+New()
+v ← v + 1
+Enc(i, N, A, M )
+If i ̸∈ {1, . . . , v} return ⊥
+|M |+n
+C ←$ {0, 1}
+Return C
+Vf(i, N, A, C)
+If i ̸∈ {1, . . . , v} return ⊥
+Return false
+in the proof of Theorem 6.6.
+G5 and
+n
+GMAC2[Perm({0, 1} ), H]. It
+Users that translates a pair (i, N ) of A to its
+i,N
+, N, A, M ) is replaced by a corresponding call
+in
+) = Pr[G (A)] − Pr[G (A)] .
+5 6
+B blocks per user. Then from Proposition 6.4,
+(2c + 1)qB
+(B ) ≤ .
+2
+,H] n
+2
+false. To bound the gap between G and G ,
+6 7
+[page 59]
+consider a verification query Vf(i, N, A, C) in game
+and let M be the tentative decrypted message by running
+∗
+if and only if IV is the same as the targeting IV
+• If there is no prior query Enc(i, N, A, M ) then the chance that
+′
+• If there is a prior query C ← Enc(i, N, A, M ) then
+due to the restriction on A, we must have C
+CTR yields the same message, their initialization vectors
+Hence in all cases, the chance that this verification query can return
+this over at most q verification queries,
+Pr[G (A)] − Pr[
+6
+In game G , for each query Enc(i, N, A, M ), we simply return a fresh random
+8
+To bound the gap between G and G , we will generate an adversary
+7 8
+n
+plaintext security of CTR[Perm({0, 1} ), add]. Adversary
+keeps an array Users that translates a pair (i, N
+∗
+to CTR[π , add].Enc is replaced by a corresponding call to
+i,N
+ind
+Adv (B ) = Pr[
+n 3
+CTR[Perm({0,1} ),add]
+Adversary B ’s queries consists of at most σ blocks with at most
+3
+Proposition 6.3,
+ind
+Adv
+CTR[Perm({0,1}
+Summing up,
+mrae prp
+Adv (A) ≤ 2 · Adv
+CAU-SIV-C1[E,H,add] E
+If we remove the restriction that the adversary is orderly,
+mrae prp
+Adv (A) ≤ 2 · Adv
+CAU-SIV-C1[E,H,add] E
+prp
+≤ 2 · Adv
+E
+S Proof of Theorem 7.2
+a) We construct the adversary B as follows. It runs
+0
+
+(N , K , M , A ), . . . , (
+1 1 1 1
+Adversary B then outputs (K , . . . , K ). Let P
+0 1 s
+under UtC[F, SE] with key K , where (P , L ) ← F
+i i i
+P , meaning that B also breaks the binding security of
+s 0
+as claimed.
+b) Consider games G –G in Fig. 27. Game G
+0 2
+rand
+game G (A ). Thus
+1
+UtC[F,SE]
+unae
+Adv (A ) = Pr[
+1
+UtC[F,SE]
+Below, we will describe the transition in the game chain.
+In game G , each call to F(K , ·) is replaced by a call to a corresponding truly random function
+1 i
+60
+∗
+G . Let IV be the initialization vector in C,
+6
+CTR on C. This query can return true
+.
+∗ n
+IV = IV is at most 1/2 .
+′
+IV is the initialization vector of C . Moreover,
+′ ′
+̸= C . Since C ̸= C and decrypting them under
+∗
+IV and IV must be different.
+n
+true is at most 1/2 . Summing
+q
+G (A)] ≤ .
+7
+n
+2
+|M |+n
+C ←$ {0, 1} .
+B attacking the chosen-
+3
+B3 runs A and simulates game G7, and
+) of A to its user v like B . In addition, each call
+1
+Enc(v, ·). Then
+G (A)] − Pr[G (A)] .
+7 8
+B blocks per user. Thus from
+3σB
+n (B3) ≤ .
+),add]
+n
+2
+√
+6 nDq 7σB + (2c + 5)qB + q
+(B) + + .
+n
+3n/4
+2 2
+√
+6 nDq 7σB + (2c + 5)qB + 2q
+(B) + +
+n
+3n/4
+2 2
+√
+6 nDq 7σB + (2c + 7)qB
+(B) + + .
+3n/4 n
+2 2
+
+N , K , M , A ) ←$ A .
+s s s s 0
+∥C be the ciphertext by encrypting (N , A , M )
+i i i i i
+(K , N ). If A wins then we must have P = · · · =
+i i 0 1
+cmt-1 bind
+F. Hence Adv (A ) ≤ Adv (B )
+0 0
+UtC[F,SE],s F,s
+real
+corresponds to G (A ), and game G to
+0 1 2
+UtC[F,SE]
+G (A )] − Pr[G (A )] .
+0 1 2 1
+[page 60]
+Game G (A ) Game
+0 1
+′ New,Enc,Vf
+v ← 0; b ←$ A v ←
+1
+′
+Return (b = 1) Return (
+New() New
+k
+$
+v ← v + 1; Kv ← {0, 1} v ←
+Enc(i, N, A, M ) Enc
+If i ̸∈ {1, . . . , v} return ⊥ If i ̸∈ {
+(P, L) ← F(K , N ) P ←
+i
+C ← SE.Enc(L, N, A, M ) If Keys
+Return P ∥C Keys
+∗ Return
+Vf(i, N, A, P ∥C)
+Vf(
+If i ̸∈ {1, . . . , v} return ⊥
+(P, L) ← F(K , N ) If i ̸∈ {
+i
+∗
+If P ̸= P then return false P ←
+V ← SE.Dec(L, N, A, C) If Keys
+Return (V ̸= ⊥) Else
+If P
+V ←
+Game G (A ) New
+2 1
+New,Enc,Vf
+′ v ← v
+$
+v ← 0; b ← A
+1
+′
+Return (b = 1)
+Vf(i, N, A, P
+Enc(i, N, A, M )
+If i ̸∈ {
+If i ̸∈ {1, . . . , v} return ⊥
+SE.len(|M |) Return
+$
+C ← {0, 1}
+ℓ
+P ←$ {0, 1} ; Return P ∥C
+Figure 27: Games G –G
+0 2
+r ℓ k
+f ←$ Func({0, 1} , {0, 1} × {0, 1} ); the latter is lazily implemented by keeping an array
+i
+defined points. To bound the gap between G
+0
+the PRF security of F as follows. It runs A and simulates game
+1
+be replaced by a call to B ’s oracle Eval(i, ·). When
+1
+guess. Then B ’s real world corresponds to game
+1
+In other words,
+prf
+Adv (B ) = Pr[G
+1 0
+F
+To bound the gap between G1 and G2, we construct the following adversary
+simulates game G , and keeps an array Users that translates a pair (
+1
+In particular, in each encryption/verification query of
+not defined then B creates a new user v via the
+2
+B2 retrieves v ← Users[i, N ]. Moreover, for each encryption query (
+SE.Enc in game G will be replaced by a query (
+1
+each verification query (i, N, A, C) of A , instead of calling
+2
+message is ⊥ as in game G , adversary B queries (
+1 2
+61
+G (A )
+1 1
+′ New,Enc,Vf
+0; b ←$ A
+1
+′
+b = 1)
+()
+k
+$
+v + 1; Kv ← {0, 1}
+(i, N, A, M )
+1, . . . , v} return ⊥
+ℓ k
+$ {0, 1} ; L ←$ {0, 1}
+[i, N ] ̸= ⊥ then (P, L) ← Keys[i, N ]
+[i, N ] ← (P, L); C ← SE.Enc(L, N, A, M )
+P ∥C
+∗
+i, N, A, P ∥C)
+1, . . . , v} return ⊥
+ℓ k
+$ $
+{0, 1} ; L ← {0, 1}
+[i, N ] ̸= ⊥ then (P, L) ← Keys[i, N ]
+Keys[i, N ] ← (P, L)
+∗
+̸= P then return false
+SE.Dec(L, N, A, C); Return (V ̸= ⊥)
+()
++ 1
+∗
+∥C)
+1, . . . , v} return ⊥
+false
+in the proof of Theorem 7.2.
+Keys of
+and G , we construct an adversary B attacking
+1 1
+G , but each call to F(K , ·) will
+0 i
+A outputs its guess, B outputs the same
+1 1
+G , and its ideal world corresponds to game G .
+0 1
+(A )] − Pr[G (A )] .
+1 1 1
+B2. It runs A1 and
+i, N ) of A to its user index.
+1
+A to user i with nonce N , if Users[i, N ] is
+1
+New oracle and stores Users[i, N ] ← v, otherwise
+i, N, A, M ) of A2, the call to
+v, N, A, M ) to the Enc oracle of B . Likewise, for
+2
+SE.Dec and checking if the decrypted
+v, N, A, C) to its Vf oracle.
+[page 61]
+We note that B does not query C ← Enc(v, N, A, M
+2
+to the contrary that B violates this restriction. This can only happen if
+2
+Enc(i, N, A, M ) and then queries Vf(i, N, A, P
+implementation of the verification oracle of A will first retrieve the same prior
+1
+∗
+false (due to the failure of the checking P ̸= P ) without calling
+real
+Thus game G (B2) corresponds to game G1, and game
+SE
+unae
+Adv (B ) = Pr[G
+2
+SE
+Summing up,
+unae
+Adv (A ) = Pr[G (A )] − Pr[G
+UtC[F,SE] 1 0 1
+1
+X
+= Pr[G (A )] − Pr[
+i 1
+i=0
+as claimed.
+T Proof of Theorem 7.3
+k ℓ
+a) Let G : {0, 1} × N → {0, 1} be the hash function that
+Let h be the cascade of G and H as in Fig. 7. Below, we will construct an adversary
+the multi-collision resistance of h.
+
+Suppose that A outputs (N , K , M , A ), . . . ,
+0 1 1 1 1
+when one encrypts (Ni, Ai, Mi) under RtC[F, SE
+T = h(K , N , C [1 : n]). Note that if A wins then
+i i i i 0
+collision on h.
+
+′
+Adversary A first runs (N , K , M , A ), . . . , (N
+1 1 1 1
+via RtC[F, SE, H] under key K , obtaining the ciphertext
+1
+
+(K , N , C [1 : n]), . . . ,
+1 1 1
+Note that the same C is used in all s triples.
+1
+distinct. If A wins then C = · · · = C , and thus
+0 1 s
+′
+and A successfully creates an s-way multi-collision on
+cmt-1
+Adv (A
+RtC[F,SE,H],s
+From Proposition 4.5, one can construct adversaries
+coll ′ coll
+Adv (A ) ≤ Adv
+h,s G,t
+Note that attacking the multi-collision resistance of
+of F, and thus
+coll ′ bind
+Adv (A ) ≤ Adv
+h,s F,t
+Summing up,
+cmt-1
+Adv (A ) ≤ Adv
+0
+RtC[F,SE],s
+′
+Each of B and B runs A and then runs G on s
+0 1
+then uses RtC[F, SE, H] to encrypt one of the s messages of
+b) Consider games G –G in Fig. 28 and Fig. 29. Game
+0 4
+rand
+and game G4 to game G (A1). Thus
+RtC[F,SE,H]
+mrae
+Adv (A ) = Pr[
+1
+RtC[F,SE,H]
+62
+) first and then query Vf(v, N, A, C). Assume
+A first queries P ∥C ←
+1
+∗ ∗
+∥C) with P ̸= P . However, in that case B ’s
+2
+P , and then return
+SE.Dec, leading to a contradiction.
+rand
+G (B2) corresponds to game G2. Hence
+SE
+(A )] − Pr[G (A )] .
+1 1 2 1
+(A )]
+2 1
+prf
+unae
+G (A )] = Adv (B) + Adv (B )
+i+1 1 SE 2
+F
+G(K, N ) = P , where (P, L) ← F(K, N ).
+′
+A attacking
+
+(N , K , M , A ) . Let T ∥C be the ciphertext
+s s s s i i
+, H] with key Ki. Let (Pi, Li) ← F(Ki, Ni). Then
+T = · · · = T , leading to an s-way multi-
+1 s
+
+, K , M , A ) ←$ A . It then encrypts (N , M , A )
+s s s s 0 1 1 1
+T ∥C . It then outputs
+1 1
+
+(K , N , C [1 : n]) .
+s s 1
+This output is legitimate because K , . . . , K are
+1 s
+h(K , N , C [1 : n]) = h(K , N , C [1 : n]) = T ,
+i i 1 i i i i
+h. Hence
+coll ′
+) ≤ Adv (A ) .
+0 h,s
+B0 and B1 such that
+coll
+(B , t) + Adv (B ) .
+0 1
+H,t
+G is the same as attacking the binding security
+coll
+(B0) + Adv (B1) .
+H,t
+bind coll
+(B ) + Adv (B ) .
+0 1
+F,t H,t
+inputs. Thus effectively, each of them runs A and
+A , and then runs F on s inputs.
+0
+real
+G corresponds to game G (A ),
+0 1
+RtC[F,SE,H]
+G (A )] − Pr[G (A )] .
+0 1 4 1
+[page 62]
+Game G (A ) Game
+0 1
+′ New,Enc,Vf
+v ← 0; b ←$ A v ← 0;
+1
+′
+Return (b = 1) Return (
+New() New()
+k
+$
+v ← v + 1; Kv ← {0, 1} v ← v
+Enc(i, N, A, M ) Enc(i, N, A, M
+If i ̸∈ {1, . . . , v} return ⊥ If i ̸∈ {
+(P, L) ← F(K , N ) P ←$ {
+i
+C ← SE.Enc(L, N, A, M ) If Keys
+T ← H(P, C[1 : n]) Keys[i, N
+Return T ∥C T ← H
+Vf(i, N, A, T ∥C) Vf(i, N, A, T
+If i ̸∈ {1, . . . , v} return ⊥ If i ̸∈ {
+$
+(P, L) ← F(K , N ) P ← {
+i
+∗
+T ← H(P, C[1 : n]) If Keys
+∗
+If T ̸= T then return false Keys[i, N
+V ← SE.Dec(L, N, A, C) If T ̸=
+Return (V ̸= ⊥) V ← SE
+Figure 28: Games G and G
+0
+Game G (A )
+2 1
+New,Enc,Vf
+′
+$
+v ← 0; b ← A
+1
+′
+Return (b = 1)
+New()
+k
+$
+v ← v + 1; Kv ← {0, 1}
+Enc(i, N, A, M )
+If i ̸∈ {1, . . . , v} return ⊥
+ℓ
+P ←$ {0, 1}
+If Keys[i, N ] ̸= ⊥ then P ← Keys[i, N ]
+SE.len(|M |)
+Keys[i, N ] ← P ; C ←$ {0, 1}
+T ← H(P, C[1 : n])
+Return T ∥C
+Vf(i, N, A, T ∥C)
+If i ̸∈ {1, . . . , v} return ⊥
+Return false
+Figure 29: Games G –G in the proof of Theorem 7.3. Game
+2 4
+but game G does not.
+4
+Below, we will describe the transition in the game chain.
+In game G , each call to F with a master key
+1
+ℓ λ
+random function f ←$ Func(N , {0, 1} × {0, 1}
+i
+63
+G (A )
+1 1
+′ New,Enc,Vf
+b ←$ A
+1
+′
+b = 1)
++ 1
+)
+1, . . . , v} return ⊥
+ℓ λ
+0, 1} ; L ←$ {0, 1}
+[i, N ] ̸= ⊥ then (P, L) ← Keys[i, N ]
+] ← (P, L); C ← SE.Enc(L, N, A, M )
+(P, C[1 : n]); Return T ∥C
+∥C)
+1, . . . , v} return ⊥
+ℓ λ
+$
+0, 1} ; L ← {0, 1}
+[i, N ] ̸= ⊥ then (P, L) ← Keys[i, N ]
+∗
+] ← (P, L); T ← H(P, C[1 : n])
+∗
+T then return false
+.Dec(L, N, A, C); Return (V ̸= ⊥)
+in the proof of Theorem 7.3.
+1
+Games G (A ) , G (A )
+3 1 4 1
+′ New,Enc,Vf
+v ← 0; b ←$ A
+1
+′
+Return (b = 1)
+New()
+k
+$
+v ← v + 1; K ← {0, 1}
+v
+Enc(i, N, A, M )
+If i ̸∈ {1, . . . , v} return ⊥
+SE.len(|M |)
+C ←$ {0, 1}
+n
+R ← C[1 : n]; T ←$ {0, 1}
+If Tbl[i, N, R] ̸= ⊥ then
+bad ← true; T ← Tbl[i, N, R]
+Tbl[i, N, R] ← T ; return T ∥C
+Vf(i, N, A, T ∥C)
+If i ̸∈ {1, . . . , v} return ⊥
+Return false
+G contains the highlighted code,
+3
+K is replaced by a call to a corresponding truly
+i
+); the latter is lazily implemented by keeping an
+[page 63]
+array Keys of defined points. To bound the gap between
+B attacking the PRF security of F as follows. It runs
+2
+F(K , ·) will be replaced by a call to the oracle Eval
+i
+the same guess. Then B ’s real world corresponds to game
+2
+game G1. In other words,
+prf
+Adv (B ) = Pr[G
+2 0
+F
+In game G , instead of running SE.Enc to generate a genuine ciphertext
+2
+random string of the same length. In addition, instead of running
+decrypted message to ⊥, we will instead return false
+false, and the code can be simplified accordingly.
+To bound the gap between G and G , we construct the following adversary
+1 2
+misuse-resistance security of SE. It runs A and simulates game
+1
+that translates a pair (i, N ) of A to its user index. In particular, in each encryption/verification
+1
+query of A1 to user i with nonce N , if Users[i, N
+the New oracle and stores Users[i, N ] ← v, otherwise
+each encryption query (i, N, A, M ) of A , the call to
+1
+query (v, N, A, M ) to the Enc oracle of B . Likewise, for each verification query (
+3
+instead of calling SE.Dec and checking if the decrypted message is
+queries (v, N, A, C) to its Vf oracle.
+We note that B does not query C ← Enc(v, N, A, M
+3
+to the contrary that B violates this restriction. This can only happen if
+3
+Enc(i, N, A, M ) and then queries Vf(i, N, A, T
+implementation of the verification oracle of A1 will first recompute
+′
+the failure of the checking T ̸= T ) without calling
+real
+Thus game G (B ) corresponds to game G , and game
+2 1
+SE
+mrae
+Adv (B ) = Pr[G
+SE 2
+In game G3, each call to H under an Enc query for user
+n
+truly random function f ←$ Func({0, 1} , {0, 1
+i,N
+array Tbl of defined points. To bound the gap between game
+another adversary B attacking the PRF security of
+4
+and also keeps an array Users that translates a pair (
+In the implementation of Enc(i, N, A, M ), instead of calling
+corresponding user v ← Users[i, N ], and then runs
+game G , and its ideal world to game G . In other words,
+2 3
+prf
+Adv (B ) = Pr[G
+4 2
+H
+Recall that in game G3, for two Enc queries of the same user and nonce, if their ciphertexts
+and T ∥C satisfy C [1 : n] = C [1 : n] then we must have
+1 1 0 1
+T is sampled independent of prior ones. Games
+and thus from the Fundamental Lemma of Game Playing [11],
+Pr[G (A )] − Pr[G (A )]
+3 1 4 1
+We now bound the chance that game G sets bad
+4
+most B prior Enc queries of the same user and nonce, and (ii) the ciphertexts of the queries are
+uniformly and independently sampled, the chance that this query triggers
+64
+G and G , we construct an adversary
+0 1
+A and simulates game G , but each call to
+1 0
+(i, ·). When A outputs its guess, B outputs
+1 2
+G , and its ideal world corresponds to
+0
+(A )] − Pr[G (A )] .
+1 1 1
+C, we will sample a truly
+SE.Dec and comparing the
+. As a result, the oracle Vf will always return
+B attacking the
+3
+G , and keeps an array Users
+1
+] is not defined then B3 creates a new user v via
+B retrieves v ← Users[i, N ]. Moreover, for
+3
+SE.Enc in game G will be replaced by a
+1
+i, N, A, C) of A ,
+1
+⊥ as in game G1, adversary B3
+) first and then query Vf(v, N, A, C). Assume
+A first queries T ∥C ←
+1
+′ ′
+∥C) with T ̸= T . However, in that case B ’s
+3
+T and then return false (due to
+SE.Dec, leading to a contradiction.
+rand
+G (B ) corresponds to game G . Hence
+2 2
+SE
+(A )] − Pr[G (A )] .
+1 1 2 1
+i and nonce N is replaced by a call to a
+n
+} ); the latter is lazily implemented by keeping an
+G and game G , we will construct
+2 3
+H. It runs A and simulates game G ,
+1 2
+i, N ) of A to its user v like adversary B .
+1 3
+H, adversary B4 will retrieve the
+Eval(v, ·). Then B ’s real world corresponds to
+4
+(A )] − Pr[G (A )] .
+1 3 1
+T0∥C0
+T = T . In contrast, in G , each string
+0 1 4
+G and G are identical until the flag bad is set,
+3 4
+≤ Pr[G (A ) sets bad] .
+4 1
+. For each Enc query, because (i) there are at
+n
+bad is at most B/2 .
+[page 64]
+Summing up over at most q encryption queries, by the union bound,
+Pr[G (A ) sets
+4 1
+Summing up,
+mrae
+Adv (A ) = Pr[G (A )]
+1 0 1
+RtC[F,SE]
+3
+X
+= Pr[G (A
+i
+i=0
+prf
+≤ Adv (B ) +
+2
+F
+as claimed.
+65
+Bq
+bad] ≤ .
+n
+2
+− Pr[G (A )]
+4 1
+)] − Pr[G (A )]
+1 i+1 1
+Bq
+mrae prf
+Adv (B ) + Adv (B ) +
+3 4
+SE H n
+2
+[page 65]

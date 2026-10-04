@@ -1,0 +1,2070 @@
+On Committing Authenticated-Encryption
+John Chan and Phillip Rogaway
+Department of Computer Science
+University of California, Davis, USA
+Abstract. We provide a strong definition for committing authenticated-
+encryption (cAE), as well as a framework that encompasses earlier and
+weaker definitions. The framework attends not only to what is committed
+but also the extent to which the adversary knows or controls keys. We
+slot into our framework strengthened cAE-attacks on GCM and OCB.
+Our main result is a simple and efficient construction, CTX, that makes
+a nonce-based AE (nAE) scheme committing. The transformed scheme
+achieves the strongest security notion in our framework. Just the same,
+the added computational cost (on top of the nAE scheme’s cost) is a
+single hash over a short string, a cost independent of the plaintext’s
+length. And there is no increase in ciphertext length compared to the
+base nAE scheme. That such a thing is possible, let alone easy, upends the
+(incorrect) intuition that you can’t commit to a plaintext or ciphertext
+without hashing one or the other. And it motivates a simple and practical
+tweak to AE-schemes to make them committing.
+Keywords: AEAD, authenticated encryption, committing encryption,
+key-robustness
+1 Introduction
+A natural misconception about authenticated encryption (AE) is the belief that a
+ciphertext produced by encrypting a plaintext with a key, nonce, and associated
+data (AD) effectively commits to those things: decrypting it with some other
+key, nonce, or AD will usually fail, the transmission deemed invalid. And why
+not? One wouldn’t expect to successfully open a lock when using an incorrect
+key. The intuition is even memorialized in the name authenticated encryption:
+things aren’t just private, the name implies, but authentic.
+Yet Farshim, Orlandi, and Ro¸sie [10] (FOR17) point out that AE provides
+no such guarantee—not if the adversary can select any keys. Subsequent work
+demonstrated that just knowing the keys suffices to construct a ciphertext that
+decrypts into different valid messages [8,12]. A variety of work has also made
+clear just how wrong things can go when designers implicitly and incorrectly
+assume that their encryption is committing [2,8,14].
+We call the event of a ciphertext being “explained” in multiple and valid
+ways a misattribution. The cited works offer definitions and schemes that seek
+to protect against misattribution. But these definitions are mostly incomparable,
+weak, and fold in aims beyond avoiding misattribution.
+[page 1]
+2 Chan and Rogaway
+Definitional framework. To begin, we revisit definitions for committing
+AE. We offer a definitional framework that unifies and strengthens previous
+definitions targeting misattribution. We call the security goals
+(cAE). The framework applies to schemes for
+data (nAE). Encryption takes in a key
+a message M , and outputs a ciphertext
+succeeds in an attack when it creates a misattribution. That happens when
+results from known and distinct tuples (
+′
+valid messages M, M . We say “results from” because
+cryption or input to decryption—anything that results in adversarial knowledge
+′ ′ ′
+of the pair (K, N, A, M ), (K , N , A , M
+Previous definitions consider only some forms of misattribution. For exam-
+ple, the full robustness and key-commitment
+′
+differ, K ̸= K , but ignore the possibility of misattribution under the same
+key. Our framework can encompass all possible types of misattribution (see Ap-
+pendix A). That said, we regard the desired target as the
+AE that is fully committing, where the adversary wins if it manages
+misattribution.
+Our framework attends also to the status of keys held by parties. To model
+different levels of adversarial activity, we include a definitional parameter
+two-character string dictates what types of keys the adversary might employ for a
+misattribution to occur. Keys are either:
+meaning they are generated uniformly at random and remain unknown to the
+adversary; revealed (represented by a 1
+but the adversary knows their value; or
+itself chose the key. This gives rise to six different definitions. This “knob” is
+useful for describing and understanding attacks. The weakest of these notions
+models when both keys are honest. We show that ordinary nAE-security implies
+this notion assuming the adversaries do not repeat nonces for the same key. For
+some applications that require cAE security, notions weaker than the strongest
+notion (XX-security) may work just fine. In such cases, one might be able to
+obtain stronger quantitative bounds.
+Main construction. Our main result is a method to convert an arbitrary
+(tag-based) nAE scheme into a similarly efficient cAE scheme. We set high bars
+for security and efficiency. Security is with respect to the strongest form of
+commitment: K, N , A, and M must all be “fixed” by a ciphertext, even if
+the adversary controls all keys.
+Our CTX construction is extremely simple. Starting from an nAE scheme
+whose encryption algorithm E(K, N, A, M
+consisting of a ciphertext core C (with
+just replace the tag T with an alternative tag
+of length μ). Decryption does the obvious, verifying
+cryptographic hash function that, in the security proofs, is modeled as a random
+oracle. The remarkable fact is that this extremely simple tweak to the nAE
+scheme not only works to commit to K
+committing-AE
+nonce-based AE with associated
+K, a nonce N , an associated data A, and
+C. Under our framework, an adversary
+C
+′ ′ ′ ′
+K, N, A, M ) and (K , N , A , M ) for
+C could be output by en-
+′
+).
+notions [2,10] require that the keys
+strongest definition,
+any form of
+t. This
+honest (represented by the character 0),
+), meaning they were honestly generated,
+corrupted (an X), meaning the adversary
+) produces a ciphertext C = C ∥ T
+|C| = |M |) and a tag T (with |T | = τ ),
+∗
+T = H(K, N, A, T ) (this tag
+∗
+T . The function H is a
+, N , and A, but also to the underlying
+[page 2]
+On Committing Authenticated-Encryption 3
+message M . This ultimately follows from the injectivity of the map from the
+ciphertext core C to the plaintext M when K, N , and A are all fixed.
+The CTX construction is computationally efficient insofar as the work on
+top of the base nAE scheme is a hash computation over a string that does not
+grow with the plaintext or ciphertext. And the nAE scheme’s minimal ciphertext
+expansion is preserved, going from the τ (typically 128) extra bits that are needed
+to provide authenticity to the μ (typically 160) extra bits that are needed to
+provide authenticity and the binding (commitment) of all inputs.
+Attacks on GCM and OCB. Previous misattribution attacks on GCM were
+mounted with adversarial control of the keys [8,12]. It is mentioned by those
+same authors that knowledge of the keys is sufficient. Under our terminology,
+this would be a CAE -attack and a CAE -attack respectively.
+XX 11
+We present a new attack on GCM for a weaker adversary, a CAE -attack.
+01
+That is, the adversary can create a misattribution knowing just one key. For
+any ciphertext C generated under a perfectly honest key, one can find a valid
+decryption for it under a known key. The attack strategy involves computing
+an AD that validates the decryption of the ciphertext. Intuitively, for any key,
+nonce, message, and ciphertext, there are an infinite number of ADs that validly
+decrypt the ciphertext—we only need to find one of them. The strategy extends
+to mounting a CAE -attack on OCB as well. These attacks demonstrate that
+01
+nAE-security is insufficient for even CAE -security.
+01
+Related work. Prior work has been leading towards a definition for fully
+committing AE (the cAE-xx notion), but didn’t quite get there. There has also
+been movement towards efficient schemes for this end.
+The notion of committing encryption goes back to 2003 with Gertner and
+Herzberg [11], who consider the problem in both the symmetric and asymmetric
+settings. The authors do not look at deterministic or authenticated encryption.
+Abdalla, Bellare, and Neven give definitions for what they term robustness
+[1]. The work is in the asymmetric setting and requires an adversary to produce
+a ciphertext that validly decrypts under two different keys. Their notion encom-
+passes keys that are honestly generated. Later, Farshim, Libert, Paterson, and
+Quaglia point out that, for some applications, robustness against adversarially-
+chosen keys is critical [9]. They strengthen Abdalla et al.’s notion to address this
+observation.
+Farshim, Orlandi, and Ro¸sie (FOR17) [10] contextualized Abdalla et al.’s
+robustness in the AE setting, initializing the study of what we call committing
+AE. Shortly after, Grubbs, Lu, and Ristenpart (GLR17) [12] defined a variant
+of committing AE with the goal of constructing schemes that support message
+franking. Dodis, Grubbs, Ristenpart, and Woodage (DGRW18) [8] also target
+message franking and further develop GLR17’s definitions. These two works have
+goals beyond preventing misattributions. We are after simpler aims, with the
+syntax of classical nAE. Albertini, Duong, Gueron, K¨olbl, Luykx, and Schmieg
+(ADGKLS20) [2] observe the possibility of mitigating the attacks described by
+GLR17 and DGRW18 under a weaker form of misattribution prevention. Their
+[page 3]
+4 Chan and Rogaway
+observation led them to develop a more efficient construction—one that avoids
+additional passes over the message.
+Bellare and Hoang (BH22), in a contemporary work, offer a range of com-
+mitting AE definitions, with starting points of both standard nAE and misuse-
+resistant AE [5]. The strongest of their definitions, like ours, requires that the
+ciphertext commit to everything– the key, nonce, AD, and plaintext. They also
+consider multi-input committing security
+ate misattributions of more than just two valid explanations.
+Len, Grubbs, and Ristenpart demonstrate password-recovery attacks on non-
+committing password-based AEAD schemes [14]. Their attacks are built on effi-
+ciently creating ciphertexts that successfully decrypt under many keys.
+A more detailed comparison of some of the cited works is in Section 6.
+2 Preliminaries
+Collision-resistant hash functions.
+∗
+strings from some domain D ⊂ {0, 1}
+function is collision-resistant if it is difficult for an adversary
+inputs that map to the same output. This notion is captured by a collision
+resistance game CR where A is ran and outputs a pair (
+′
+outputs true if H(M ) = H(M ) and
+col
+against H is then quantified as Adv
+H
+of collision-resistance of unkeyed hash functions follows the human-ignorance
+approach of [18].
+Nonce-based AE. An nAE scheme, or a
+scheme supporting associated data (AD)
+the encryption algorithm, is a deterministic function
+takes in a key, a nonce, an AD, and a message, and outputs a ciphertext. The
+latter D, the decryption algorithm, is a deterministic function
+N,A
+M × {⊥}. We sometimes write E (M
+K
+and D(K, N, A, C). An nAE scheme is
+K, N, A, M . A notable property of correct schemes is how encryption is injective
+from M to C when K, N, A are fixed.
+N,A
+D (C) = ⊥ otherwise. We assume that the message space
+K
+set of strings where M ∈ M implies {0
+that there is an associated value, its expansion
+N,A
+|E (M )| = |M | + τ for all K, N, A, M
+K
+A customary formulation of nAE security asks an adversary attacking the
+nAE scheme Π = (E, D) to distinguish between a pair of oracles [17]. The “real”
+oracles use Π’s algorithms while the “ideal” or “fake” oracles only give bogus
+responses. For an adversary A attacking
+nae
+Adv (A) = Pr[K↞K
+Π
+$(·,·,·
+Pr[A
+, where an adversary is required to cre-
+h
+A hash function H : D → {0, 1} maps
+to strings of length h. Informally, a hash
+A to find two unique
+′
+M, M ). The game
+′
+M ̸= M . The adversary A’s advantage
+A
+(A) = Pr[CR ⇒ true]. This definition
+H
+nonce-based authenticated encryption-
+is a pair of functions (E, D). The former,
+E: K × N × A × M → C that
+D: K×N×A×C →
+N,A
+) and D (C) to denote E(K, N, A, M )
+K
+N,A N,A
+correct if D (E (M )) = M for all
+K K
+K ∈ K, N ∈ N, A ∈ A, M ∈ M and
+∗
+M ⊆ {0, 1} is a
+|M |
+, 1} ∈ M. We insist of an nAE scheme
+, which is a constant τ such that
+.
+Π, its advantage is defined as follows:
+EK (·,·,·), DK (·,·,·)
+; A ⇒ 1] −
+), ⊥(·,·,·)
+⇒ 1].
+[page 4]
+On Committing Authenticated-Encryption
+Its interaction with the E and D oracles, the “real” oracles, begins with the
+K k
+uniformly random sampling of a key
+returns E (N, A, M ), while an oracle query
+K
+In contrast, an “ideal” oracle query of $(
+string of length |M | + τ , while ⊥(N, A, C
+The adversary is forbidden from querying its decryption oracles with
+if it acquired C from its encryption oracles using
+it to trivially win. Similarly, the definition demands that adversaries are
+respecting, meaning that they never repeat a nonce in its encryption queries.
+We will find it useful to define a variant of nAE security that directly models
+multiple keys, which was first formalized in [7]. In this variant, an infinite number
+of keys are uniformly randomly generated for the real oracles at the initialization
+of the security game. Each oracle takes in an additional parameter, an index,
+that the adversary uses to specify which key to use for its query. Its advantage
+notion in this game is:
+nae∗ ∞
+Adv (A) = Pr[K↞K
+Π
+$(·,·,·,·),
+Pr[A
+Similarly, the adversary is restricted from querying (
+oracle if C is the result of some (i, N, A, M
+in this case if it never repeats the same nonce for the same key when querying
+the encryption oracle.
+3 Committing AE
+Committing AE. Informally, we call an nAE scheme a
+(cAE) if it commits to any of the elements used to produce a ciphertext. We are
+primarily interested in cAE schemes that commit to all of these elements. By
+the definition of nAE in section 2, those elements would be the key, nonce, AD,
+and message. The CAE game that captures this property is presented in Fig. 1.
+An adversary attacking the CAE-security of an nAE scheme
+duce a ciphertext C that has two distinct valid “explanations.” That is, cipher-
+text C could decrypt to a messages M
+′ ′ ′
+to a message M using (Kj , N , A ) such that (
+′
+and M, M ̸= ⊥. When either of these occur, we say that the ciphertext is
+misattributed. We sometimes refer to
+(K, N, A, M ) associated to it as one of its attributions. In the game code, we
+∪ ∪
+write S ← {x} as shorthand for S ← S
+The adversary initializes the game with the Initialize procedure, which gen-
+erates an infinite number of uniformly random keys indexed by the natural num-
+bers. Several sets are also initialized, one of which is the set
+of (K, N, A, M, C) tuples that constitute encryption and decryption queries and
+responses made by the adversary. The game terminates with the Finalize proce-
+dure, which checks the tuples of S in a pairwise fashion for an adversarial win.
+5
+K. An oracle query then E (N, A, M )
+K
+D (N, A, C) returns D (N, A, C).
+K K
+N, A, M ) returns a uniformly random
+) always returns ⊥.
+N, A, C
+N, A as doing so would allow
+nonce-
+E (·,·,·,·), D (·,·,·,·)
+K K
+; A ⇒ 1] −
+⊥(·,·,·,·)
+⇒ 1].
+i, N, A, C) to its decryption
+). The adversary is nonce-respecting
+committing AE scheme
+Π aims to pro-
+using (Ki, N, A), or it could decrypt
+′ ′ ′
+Ki, N, A, M ) ̸= (Kj , N , A , M )
+C as the colliding ciphertext and the
+∪ {x}, adding x to the set S.
+S which keeps track
+[page 5]
+6 Chan and Rogaway
+That is, it searches for a pair of tuples where the ciphertexts are equivalent and
+that the explanations are distinct and valid. There is an additional condition
+checked that pertains to the function chk that we describe later.
+There are four other game procedures surfaced to the adversary: ENC
+REV, COR. These are the encryption, decryption, reveal, and corruption ora-
+cles. The first two oracles let the adversary use
+algorithms using a key specified by an index
+erated by the call to Π’s algorithms is stored alongside the queried
+(or C) are stored in the set S. The reveal oracle allows the adversary to query an
+index i and learn the key K . For the corruption oracle, the adversary queries an
+i
+index i and a key K and supplants K
+i
+two oracles are added to the sets K and
+r
+Note that ENC queries are restricted to be
+That is, an adversary cannot repeat nonces for its encryption queries to an
+honest key K . This is reflected in the game code. The purpose of this is to
+i
+prevent possibilities of an adversary in learning an honest key through abuse
+of the nonce as this would otherwise blur the distinction between revealed and
+honest keys.
+When the adversary yields a colliding ciphertext with two distinct valid expla-
+nations, there is one more condition to check before the adversary is considered
+to have won. That is, the chk function is ran on the keys of the explanations.
+This function is the collision check function and relies on a parameter of the
+CAE game, t, which we refer to as the
+game, the key can either be corrupted
+when it is added to the game through the corruption oracle COR and thus part
+of the set K . A key is revealed when the adversary learns of it through the
+c
+reveal oracle REV and thus part of the set
+meaning it was chosen uniformly at random and unaffected by the adversary,
+then it is considered honest. Whether keys are corrupted, revealed, and honest
+are represented by X, 1, and 0 bits respectively. Six different types of collisions
+arise from these types of keys. The parameter
+the kind of collision the adversary may win with.
+Finally, the advantage of an adversary
+nAE scheme Π in regards to a collision type
+A
+Pr[CAE → 1]. When discussing CAE-security with a specific type of collision,
+Π,t
+we denote the collision with a subscript i.e. CAE
+Other committing notions. Most other committing AE definitions focused
+on cases where the adversary has control over both keys when creating a col-
+liding ciphertext, which would be a corrupted-corrupted (or
+[2,8,12]. Farshim et al. consider one definition of key-robustness, called
+full robustness, where the adversary is asked to come up with a ciphertext that
+decrypts under an honest key and a key that it knows (what we would call a
+collision) [10]. Bellare gives another robustness notion for randomized symmetric
+encryption called random-key robustness
+notion and shows that authenticity implies random-key robustness. Our defini-
+, DEC,
+Π’s encryption and decryption
+i. Any ciphertext or message gen-
+K , N, A, M
+i
+with K. Keys that are affected by these
+K respectively.
+c
+nonce-respecting for honest keys.
+collision type. For any key K in the
+i
+, revealed, or honest. A key is corrupted
+K . If the key is part of neither set,
+r
+t is a two-bit string that describes
+A attacking the CAE-security of an
+cae
+t is quantified as Adv (A) =
+Π,t
+-security.
+XX
+t = XX) collision
+semi-
+01-
+in [4] that is comparable to the CAE
+00
+[page 6]
+On Committing Authenticated-Encryption
+CAEΠ,t
+procedure Initialize()
+00 for i ∈ N do Ki↞K; N i ← ∅
+01 S, K , K ← ∅
+c r
+procedure Finalize()
+′ ′
+10 ret ∃(Ki, N, A, M, C), (Kj , N , A , M
+′
+11 (M ̸= ⊥ ∧ M ̸= ⊥)∧
+′
+12 (C = C )∧
+′ ′ ′
+13 (Ki, N, A, M ) ̸= (Kj , N , A , M )∧
+14 (chk(K , K ) ∨ chk(K , K ))
+i j j i
+chk(K , K )
+i j
+16 if t = 00 ∧ Ki ∈/ Kc ∪ Kr ∧ Kj ∈/ Kc ∪
+17 if t = 01 ∧ K ∈/ K ∪ K ∧ K ∈/ K
+i r c j c
+18 if t = 0X ∧ Ki ∈/ Kr ∪ Kc then ret 1
+19 if t = 11 ∧ Ki ∈/ Kc ∧ Kj ∈/ Kc then ret
+1A if t = 1X ∧ K ∈/ K then ret 1
+i c
+1B if t = XX then ret 1
+1C ret 0
+Fig. 1: The CAE-security game. The encryption, decryption, reveal, and cor-
+ruption oracles are on the right. On the left, the game finalization procedure
+depends on the collision check function chk, which in turn relies on the collision
+type parameter t of the game. This function places restrictions on the keys that
+the adversary may win with.
+tional framework can be tuned to consider these collisions and more, allowing
+flexibility when using the definition to model real systems.
+Our definition considers the strongest level of misattributions. That is, we
+′
+require that (K , N, A, M ) ̸= (K , N , A
+i j
+as long as one of the inputs to encryption differ when creating the colliding
+ciphertext. We call a cAE scheme that attends to all encryption inputs
+committing.
+Most other works only consider sub-tuples. For example, the notion of key
+commitment from Albertini et al. only requires that
+when it creates a collision [2]. They show that key commitment is important for
+several real world systems. Nonetheless, this definition does not capture collid-
+ing ciphertexts that are generated under the same key. In section 4, we give a
+7
+procedure ENC(i, N, A, M )
+20 if Ki ∈/ Kr ∪Kc∧N ∈ N i
+21 then ret ⊥
+22 C ← Π.E(Ki, N, A, M )
+∪
+23 N ← {N }
+i
+∪
+′ ′
+, C ) ∈ S s.t. 24 S ← {(Ki, N, A, M, C)}
+25 ret C
+procedure DEC(i, N, A, C)
+30 M ← Π.D(K , N, A, C)
+i
+∪
+31 S ← {(Ki, N, A, M, C)}
+32 ret M
+Kr then ret 1
+then ret 1 procedure REV(i)
+∪
+40 Kr ← {Ki}; ret Ki
+1
+procedure COR(i, K)
+∪
+50 Ki ← K; Kc ← {Ki}
+′ ′
+, M ). This means the adversary wins
+fully
+Ki ̸= Kj from the adversary
+[page 7]
+8 Chan and Rogaway
+transform as efficient as theirs while protecting against misattributions over the
+entire tuple of encryption inputs. (In a way, our transform is more efficient as it
+does not need to re-key every encryption call).
+Contemporary work from Bellare and Hoang considers fully committing cAE
+schemes as well as sub-tuples [5]. Their argument for fully committing schemes is
+to provide ease of use. Prior definitions required different inputs to be committed
+to achieve the different security goals demanded by their relevant applications.
+The designer of an application may not know exactly what they need to be
+committed. So, if full commitment is inexpensive, then one should aim to do so.
+Nonetheless, we provide an alternative CAE-security game that considers
+weaker misattributions, which we present in Appendix A. It uses an additional
+parameter allowing the specification of which encryption inputs are important
+when considering misattributions. However, we do note our construction
+presented in Section 4 achieves full commitment efficiently.
+Relationship with nAE security.
+struct a ciphertext for AES-GCM in such a way that it decrypts validly under
+two different keys [8]. This shows that nae-secure schemes do not achieve CAE
+security. In fact, the attack presented by DGRW18 does not require the adversary
+to have full control over the keys; it is possible to do the attack with only knowl-
+edge of the keys, which means nae-secure schemes do not achieve CAE
+either.
+We show that nAE schemes that are nae-secure in the multi-key sense—nae
+secure, are already CAE -secure. That is, when an adversary may not affect the
+00
+keys in any way, it is already difficult to find colliding ciphertexts for nae-secure
+schemes.
+Theorem 1. Any authenticated encryption scheme
+CAE -secure. That is, for any adversary
+00
+there exists an adversary B against the
+cae-00
+Adv (A) ≤ 3
+Π
+where qe is the number of encryption queries made by
+of the scheme Π. Furthermore, B makes the same number of encryption and
+decryption queries that A makes. That is,
+and Θ(qd) decryption queries where qd
+by A.
+Proof. Let A be an adversary attacking the CAE
+that A is nonce-respecting and that it does not query output of encryption to
+decryption as it would already know the answers of those queries and those
+queries would not help A in obtaining a win. We also assume that
+the reveal or corruption oracles as it can only win with a collision on a pair of
+honest keys. We can construct an adversary
+follows. Adversary B sets up the CAE game as described in Fig. 1, maintaining
+its own set S to keep track of query and response tuples. Whenever
+CTX
+Previously, DGRW18 show how to con-
+-
+XX
+-security
+11
+∗-
+Π that is nae∗-secure is also
+A attacking the CAE -security of Π,
+00
+nae∗-security of Π such that
+2
+q
+nae∗
+e
+· Adv (B) +
+Π
+τ +1
+2
+A and τ is the expansion
+B makes Θ(qe) encryption queries
+is the number of decryption queries made
+00-security of Π. We assume
+A never calls
+B attacking the nae-security of Π as
+A makes
+[page 8]
+On Committing Authenticated-Encryption
+encryption or decryption queries, B queries its own encryption and decryption
+oracles to provide a response for A. When
+A has created a colliding ciphertext. If it has, then
+returns 0.
+Consider the three different ways that
+its associated explanations to S. Either they were added through two decryption
+queries, an encryption and a decryption query, or two encryption queries. Let
+E , E , E be the events that those yielded
+1 2 3
+events are all the ways to win, A’s advantage is upper-bounded by the sum of
+the probabilities that each of these occur.
+We bound the probabilities of each event by examining what happens when
+B’s oracles are real or fake. For E1 it is impossible for a winning tuple to be
+added to S when B’s decryption oracle is fake as that oracle only ever returns
+and a winning tuple must have a valid message. As such,
+However, if B’s oracle is real, then B will return 1. Hence, Pr[
+For E2 a fake decryption oracle for
+impossible by the same reasoning as that of
+as well. Similarly, B will return 1 if its oracles are real in this event. As such,
+nae
+the probability follows: Pr[E2] ≤ Adv
+B
+For E3, B can return 1 with a fake encryption oracle so long as
+collision through its encryption queries. We can get the probability that this
+occurs by a birthday bound on the number of encryption queries made by
+The birthday bound is over the random ciphertexts generated by the fake en-
+cryption oracle. With a real encryption oracle,
+2
+nae q
+e
+the probability Pr[E3] ≤ Adv + τ +1
+B 2
+4 The CTX Construction
+The CTX scheme. Recall that a cAE scheme is
+to the key, nonce, AD, and message and not some subset of them. We say that
+a scheme is efficient if its cost of getting cAE security on top of nAE security is
+independent of the message length. We call a scheme
+security. Our CTX construction is fully committing, efficient, and strong.
+Let Π = (E, D) be a tag-based nAE scheme. That is, ciphertexts it out-
+puts consist of a ciphertext core C and an authentication tag
+that the encryption algorithm E can be split into two independent algorithms
+E1 and E2 such that on inputs K, N, A, M
+outputs the tag T . The core C is the same length as
+jective when K, N, A are fixed. The inverse of
+tine D1, which takes in K, N, A and just the core
+is, D1(K, N, A, E1(K, N, A, M )) = M . Common schemes like GCM and OCB
+satisfy these structural demands.
+From such an nAE scheme Π and a collision-resistant hash function
+can construct a CAE -secure cAE scheme,
+XX
+9
+A terminates, B checks S to see if
+B returns 1. Otherwise, it
+A can add a winning ciphertext and
+A a win respectively. As these three
+⊥
+B only ever returns 0.
+nae
+E1] ≤ Adv .
+B
+B makes winning through this event
+E1, meaning B only returns 0 here
+.
+A gets a
+A.
+B always returns 1. This gives
+.
+fully committing if it commits
+strong if it achieves CAEXX
+T . We assume
+, E1 produces the core C and E2
+M . As such, E1 is bi-
+E1 is then decryption’s subrou-
+C, and outputs M . That
+H, we
+CTX[Π, H]. CTX’s main mechanism
+[page 9]
+10 Chan and Rogaway
+CTX.E(K, N, A, M )
+20 C ← Π.E (K, N, A, M )
+1
+21 T ← Π.E2(K, N, A, M )
+∗
+22 T ← H(K, N, A, T )
+∗
+23 ret C ∥ T
+Fig. 2: A CAEXX-secure cAE scheme
+scheme Π and a collision-resistant hash function
+decryption algorithms can be broken down into
+ciphertext core, create the authentication tag, and recover the message from the
+core respectively.
+is hashing the authentication tag T along with
+∗
+effectively makes T function as the nAE authenticity check and a commitment
+to K, N, A. The name CTX captures the scheme’s ciphertext structure, which is
+a ciphertext core followed by a modified tag. The ‘X’ in the name suggests the
+scheme’s XX-security level. The scheme is presented in Fig. 2.
+We claim that CTX is CAE -secure as long as
+XX
+Theorem 2. Let Π = (E, D) be a tag-based nAE scheme and let
+resistant hash function. Let E1, E2, D1
+messages into ciphertext cores, create authentication tags, and decrypt cores into
+messages respectively. Let CTX[Π, H]
+and H as described in Fig. 2. Then, for any adversary
+′
+security of Π , there exists an adversary
+theorem and depending only on A as a black-box, such that
+cae-XX
+Adv (A
+CTX
+Proof. We construct adversary B to find a winning collision for
+Adversary B sets up the CAE game and runs
+priately. When A terminates, it will have produced a pair of winning tuples
+for the CAE game: (Ki, N, A, M, C ∥ T
+compute T = Π.E2(Ki, N, A, M ) and T
+thentication tags for the winning tuples. Furthermore, it must be the case that
+∗ ′ ′
+T = H(Ki, N, A, T ) = H(Kj , N , A , T
+tuples was produced in the first place.
+′ ′ ′
+So for (Ki, N, A, T ), (Kj , N , A , T
+tuples must not be equivalent. Suppose for contradiction that they are equivalent.
+Then for A’s tuples to have won the CAE game it must be the case that
+But this is impossible as it would violate the bijectivity of
+′ ′
+fixed and (K , N, A) = (K , N , A ) are fixed from the collision, there exists only
+i j
+′′ ′′
+one M such that E (K , N, A, M ) =
+1 i
+CTX.D(K, N, A, C)
+30 C ∥ T ← C
+31 M ← Π.D1(K, N, A, C)
+′
+32 T ← Π.E2(K, N, A, M )
+′
+33 if T ̸= H(K, N, A, T ) then ret ⊥
+34 ret M
+CTX[Π, H] built from a tag-based nAE
+H. The nAE encryption and
+E , E , and D . These create the
+1 2 1
+∗
+K, N, A into a new tag T . This
+H is collision-resistant.
+H be a collision-
+be the algorithms used by Π to encrypt
+be an nAE scheme constructed from Π
+A attacking the CAEXX-
+B, explicitly given in the proof of this
+col
+) ≤ Adv (B).
+H
+H as follows.
+A, answering its queries appro-
+∗ ′ ′ ′ ∗
+), (Kj , N , A , M , C ∥ T ). Then, B can
+′ ′ ′ ′
+= Π.E2(Kj , N , A , M ) to produce au-
+′ ∗
+) as that is how C ∥ T of the winning
+) to be a winning collision for B, the two
+′
+M ̸= M .
+E1. Since core C is
+′ ′ ′′ ′
+C = E (K , N , A , M ). Thus M ̸= M
+1 j
+[page 10]
+On Committing Authenticated-Encryption
+is a contradiction and (K , N, A, T ) ̸= (
+i
+winning collision for B is H(K , N, A, T
+i
+From Theorem 2, we see that the CAE
+the collision-resistance of the hash function it employs. One can break this with
+μ/2
+about 2 operations doing a birthday-attack, which is why we recommend
+having CTX tag length be 160-bits over, say 128-bits. This raises a question:
+Can one lower the security requirement (something weaker than CAE
+avoid the birthday bound?
+The answer is that with CTX, you cannot unless there are further assumptions
+made of the nAE scheme Π that it uses. There exists an attack on the CAE
+security of CTX using a birthday attack under standard assumptions on
+explicitly describe this attack in Appendix C.
+It remains to show that CTX remains nAE-secure after its transform. We do
+so in the random oracle model (ROM), denoting
+to CTX[Π, H]) when it is in the ROM. The privacy and authenticity notions in
+Theorem 3 can be attained by breaking the nAE security notion in 2 apart and
+can be found in [19]. We prove Theorem 3 in Appendix B.
+Theorem 3. Let Π = (E, D) be a tag-based nAE scheme with an expansion of
+τ . Let CTX[Π] be the scheme described in Fig. 2. Fix an integer
+the random oracle model, for any adversary
+can construct nonce-respecting (explicitly given) adversaries
+the privacy of Π such that
+priv H priv
+Adv (A ) ≤ Adv
+1 Π
+CTX[Π]
+where qH is the number of random oracle queries made by
+number of encryption queries made by
+own encryption oracle and B makes q
+2
+Furthermore, for any adversary A2
+exists adversary B3 attacking the authenticity of
+auth H
+Adv (A ) ≤
+CTX[Π] 2
+where μ is the output length of the random oracle. We give
+proof. If A makes q encryption oracle queries, then
+2 e
+its own oracle.
+Note that the last term in the privacy bound
+choice of δ, so it will not result in much loss.
+5 Commitment Security of GCM and OCB
+Prior work from GLR17 and DGRW18 has shown that it is possible to construct
+a colliding ciphertext with GCM when the attacker has control of both keys
+11
+′ ′ ′
+K , N , A , T ) follows. In conclusion, the
+j
+′ ′ ′ ∗
+) = H(K , N , A , T ) = T .
+j
+-security of CTX is bounded by
+XX
+) and
+XX
+-
+0X
+Π. We
+CTX as CTX[Π] (as opposed
+δ ≥ 0. Then, in
+A attacking the privacy of CTX, we
+1
+B and B attacking
+1 2
+qH
+priv
+(B ) + Adv (B ) +
+1 Π 2
+δ+τ
+2
+A1. Let qe be the
+A1. Then B1 also makes qe queries to its
++ 1 such queries.
+e
+attacking the authenticity of CTX, there
+Π with advantage
+1
+auth
+Adv (B ) +
+Π 3
+μ
+2
+B explicitly in the
+3
+B makes q + 1 queries to
+3 e
+2
+q
+H
+can be made small by
+δ+τ
+2
+[page 11]
+12 Chan and Rogaway
+NAE.E(K, N, A, M )
+00 K ∥ K ← K; P ← G(K , N )
+1 2 1
+01 C ← M ⊕ P [0..|M | − 1]
+02 T ← H(K2, C ∥ A)
+03 ret C ∥ T
+Fig. 3: A simple nAE scheme given a PRG
+parable structure if one considers the counter-mode operations as the PRG and
+GHASH as the MAC.
+[8,12]. DGRW18 mentions that with their attack, control over the keys is not
+necessary, only knowledge of the keys is. Here, we show that it is possible for an
+attacker to create a colliding ciphertext with knowledge of only one key. That
+is, there exists an attack that violates the CAE
+nae-secure, this attack means that nae-security does not imply CAE
+A simple nAE Scheme. Before we present the attack, consider a simple nAE
+scheme NAE[G, H] built on a PRG G and a MAC
+is given in Fig. 3. In our pseudocode, we write
+the bitstring S starting from the 0th bit to the
+However, NAE is vulnerable to a variety of CAE attacks given that the MAC
+H is targetable. Suppose that the key K
+exists an arbitrary target tag T that an adversary is interested in producing. We
+call H targetable if there exists a target function target that takes in
+and outputs a message M such that H
+targetable if there exists a prefixed target function may also take in an additional
+argument C, a prefix, such that H(K, C
+GCM, is prefix-targetable, and we will show how shortly.
+Attack on GCM. The simple nAE scheme described has structure similar to
+GCM. For concreteness, we assume the blockcipher GCM employs
+size of 128 bits. GCM uses E in counter mode with the nonce as part of the initial
+counter in order to generate a one-time pad. This acts like the PRG that the
+simple scheme uses. For a key K, GCM uses
+MAC, GHASH. For a ciphertext C, the tag
+where A is the AD, C is the ciphertext,
+function. We follow the GCM specification of [15,16].
+GHASH works by computing a polynomial over the field GF(2
+128
+′
+EK (0 ) as the variable and the ciphertext and AD blocks as coefficients. By
+block, we mean blocks of b bits that can be used as input into a blockcipher.
+If the last block isn’t a full 128 bits, GCM pads it with zeroes until it is. Let
+there be c ciphertext blocks and a AD blocks in the ciphertext and AD. Let len
+be a function where given some input, it outputs a 64-bit representation of said
+NAE.D(K, N, A, C)
+10 K ∥ K ← K; C ∥ T ← C
+1 2
+11 if H(K2, C ∥ A) ̸= T then ret ⊥
+12 P ← G(K1, N )
+13 M ← C ⊕ P [0..|M | − 1]; ret M
+G and a MAC H. GCM has a com-
+-security of GCM. As GCM is
+01
+-security.
+01
+H. The definition of NAE[G, H]
+S[0..n] to denote a substring of
+nth bit.
+used for computing H is known and there
+K and T
+(K, M ) = T . We say that H is prefix-
+∥ M ) = T . GHASH, the MAC used by
+E has a block
+′ 128
+K = E (0 ) when computing its
+K
+′ 31
+T = H(K , A, C) ⊕ E (N ∥ 0 1)
+K
+N is the nonce and H is the GHASH
+128
+) using
+[page 12]
+On Committing Authenticated-Encryption
+128
+input. Let P = E ′ (0 ). Then GHASH is computed as follows (addition and
+K
+128
+multiplication done over GF(2 )):
+"
+a
+X
+′ a+c+2−
+GHASH(K , A, C) = A · P
+i
+i=1
+And the tag T is finalized as:
+′
+T = GHASH(K , A, C
+where N is the nonce.
+Observe that the entire MAC is prefix-targetable as if one knows
+′
+one can compute A = ptarget(K , T, C
+polynomial. Explicitly, we can solve for a single block AD
+"
+31
+A = T ⊕ E ′ (N ∥ 0 1) + (len(
+K
+" ##
+c
+X
+c+2−i
+C · P
+i
+i=1
+Once we can compute A with the prefix-targeting function, we have an CAE
+attack, call it adversary A, as follows:
+A; A queries its encryption oracle, asking for the encryption of a string of 0’s
+of length m under K , N , and A, and receives
+0
+oracle to learn K ; A computes a one-time pad
+1
+and the nonce N ; A computes a message
+′
+prefix-target function ptarget(K , T, C
+128
+blockcipher E applied to 0 with K
+1
+′
+AD A ; A queries its encryption oracle with
+collision on C ∥ T . This attack on GCM prove that nae-security does not imply
+even CAE -security as GCM is nae-secure.
+01
+While Equation 3 computes a single AD block that allows us to obtain a
+target tag, this is actually not restrictive. An attack can use an arbitrary AD
+perhaps with actually relevant header information, and search for a single block
+′
+A that they can add to that AD to satisfy the equation. To capture this in terms
+of prefix-targeting, one would compute
+′
+ptarget(K , T, C). Keep in mind that the dummy block can be placed anywhere
+in A, but we limit our description to prepending for simplicity.
+Attack on OCB. We now turn to performing a CAE
+follow the specification of OCB as described in [13].
+During encryption, OCB computes an offset
+the key and the nonce. This offset is xor-ed with each message block before being
+processed by a blockcipher under the key. The output of the blockcipher is then
+13
+# " #
+c
+X
+i c+2−i
++ C · P +(len(A) ∥ len(C))·P
+i
+i=1
+(1)
+31
+) ⊕ E ′ (N ∥ 0 1) (2)
+K
+′
+K and T ,
+) for a ciphertext C by evaluating the
+A as follows:
+A) ∥ len(C)) · P +
+(3)
+c+2 −1
+· (P )
+01
+A selects an arbitrary nonce N and AD
+C ∥ T back; A uses its reveal
+P in the style of GCM using K
+1
+′
+M as the xor of P and C; A uses the
+′
+) as shown in Equation 3 where K is the
+(how GHASH is keyed) and acquires an
+′ ′
+K , N, A , M and receives a winning
+1
+A,
+′ ′
+A = ptarget(K , T, A ∥ C) instead of
+01 attack on OCB. We
+∆ for each message block using
+[page 13]
+14 Chan and Rogaway
+CAE
+A
+OCB,01
+m
+20 N ↞N; M ↞{0, 1} ; C ∥ T ← ENC(0, N, ε, M )
+21 C ∥ C ∥ ... ∥ C ← C where |C | = b for all i ∈ [1..n]
+1 2 n i
+22 K ← REV(1); ∆ ← init(K, N )
+23 for i = 1 to n do
+24 ∆ ← incr (∆)
+i
+′ −1
+25 P ← C ⊕ ∆; M ← E (P ) ⊕ ∆
+i i K
+′ ′ ′
+26 chk ← M ⊕ M ⊕ ... ⊕ M
+1 2 n
+27 F ← chk ⊕ incr (∆); F ← E (F )
+$ K
+128
+28 ∆ ← incr (0 )
+1
+−1
+29 auth ← T ⊕ F ; A ← E (auth) ⊕ ∆
+K
+′ ′
+2A ENC(1, N, A, M ∥ ... ∥ M )
+1 n
+Fig. 4: An CAE attack on OCB. For simplicity, this attack assumes that the
+01
+length of the ciphertext is a multiple of the blockcipher E’s block size b. The
+attack written here shows how to compute a single associated data block to get
+a colliding ciphertext (line 26-29). But it should be noted that it is possible to
+mount the attack by choosing an arbitrary AD first and computing a single block
+that satisfies a necessary value for auth to get the colliding tag.
+xor-ed with the offset again, finalizing a ciphertext block. Since the adversary
+has a revealed key K and a nonce of its choice N , it can freely compute the
+j
+offsets for each block. This allows it to decrypt the target colliding ciphertext
+C ∥ T , where C is the ciphertext core and T is the authentication tag, into some
+message M . The next step requires the adversary to ensure that T verifies for
+M under K and N . In OCB, tag T is generated first with a checksum that
+j
+consists of an xor over all message blocks. The adversary can do this over the
+bogus message M it got from decryption. This checksum is then xor-ed with a
+special offset, again computable with knowledge of key and nonce, before being
+processed by the blockcipher. This output, F , is xor-ed with a block called “auth”
+which finalizes the tag T .
+The adversary then needs auth = F ⊕ T for T to that remain valid with
+K , N, M, C To do so, it has a choice of AD A. OCB computes auth by computing
+j
+offsets for each block of AD, xor-ing the offsets and blocks together, and applying
+the blockcipher on the results (a process identical to how the message blocks
+are processed with the exception of how the offsets are initialized). Each of
+these blocks are then xor-ed with each other, finalizing a single block auth. To
+acquire an A that finishes the attack, the adversary deciphers F ⊕ T with the
+blockcipher, xors the result with the appropriate offset, and uses that for its final
+query ENC(j, N, A, M ). The attack is described in code in Fig. 4.
+Like the attack on GCM, it should be noted that the attack is not limited to
+′
+a single AD block. An adversary may select an arbitrary AD A that it wants
+[page 14]
+On Committing Authenticated-Encryption
+to use to mount the attack. It can then compute a single dummy block
+′
+append to the end of A to create an AD that validates decryption. Specifically,
+the adversary first computes F as described above. Then it computes a value
+′ ′
+auth over the blocks of A . The value
+the “enciphered” AD block corresponding to
+to decipher B and apply the appropriate offset to compute
+′ ′
+uses is A = A ∥ B .
+6 Other Committing AE Notions
+Here we describe the committing AE notions of previous authors and highlight
+their differences. A summary of each of their definitions can be found in Table
+1. The first to study committing encryption in the AE setting was Farshim,
+Orlandi, and Ro¸sie (FOR17) [10]. Calling the property
+give a set of definitions capturing different adversarial behaviors that can result
+in the misattribution of a ciphertext. Their strongest notion,
+requires an adversary to produce two keys and a ciphertext (
+C decrypts validly under both keys. It needs to be noted that FOR17 study
+randomized AE without AD support.
+An interesting result from FOR17 is that security for such AE schemes implies
+semi-full robustness. In this notion, two keys are generated uniformly at random
+and one of them is shown to the adversary. With the help of encryption and
+decryption oracles for the hidden key, the adversary must find a ciphertext that
+validly decrypts under both keys. This definition is comparable to our CAE
+notion, where the adversary must find a misattribution with a revealed and an
+honest key. One of our results is the existence of CAE
+GCM and OCB, which implies that nAE security does not grant
+This seemingly contradicts FOR17’s result of semi-full robustness because their
+analysis is for AE schemes without AD support.
+In the same year as FOR17, Grubbs, Lu, and Ristenpart (GLR17) study
+message franking, which as they describe it, is the
+messages in encrypted messaging systems [12]. To accomplish this goal, they
+use committing AE, focusing on randomized AE with AD support (AEAD) as
+it is more applicable to current encrypted messaging systems. In their model,
+there is a sender, a receiver, and a third party that verifies abuse reports. Every
+ciphertext comes with a commitment tag that serves as a commitment to the
+message and AD. Decryption produces an opening for the commitment along-
+side recovering the message. Their committing AE notion adds an additional
+verification algorithm as it is the third party’s role to verify the commitment
+using that opening. We conflate their decryption and verification algorithms for
+ease of discussion and comparison to other notions.
+There are several parts of their committing AE notion that make it dif-
+ficult to compare as they tend to other things besides preventing misattri-
+butions. The part that attends to misattributions is their notion of
+binding. This notion asks the adversary to find a ciphertext
+15
+′
+B to
+′
+B = auth ⊕ F ⊕ T will then be
+′
+B . So the adversary only needs
+′
+B . The final AD it
+key-robustness, FOR17
+full robustness,
+′
+K, K , C) such that
+01
+01-attacks against AES-
+01-security.
+verifiable reporting of abusive
+receiver
+C and two tuples
+[page 15]
+16 Chan and Rogaway
+Paper AE Variant
+Probabilistic AE,
+FOR17 [10]
+No AD support
+Probabilistic and
+GLR17 [12]
+deterministic AEAD
+DGRW18 [8] Probabilistic AEAD
+ADGKLS20 [2] Deterministic AEAD
+Deterministic AEAD +
+BH22 [5]
+misuse-resistant AE
+This Paper Deterministic AEAD
+Table 1: A comparison of the subtly different definitions in CAE literature.
+′ ′ ′
+(K, A, M ), (K , A , M ) such that decrypting
+sults in those (valid) messages. The adversary must do so in a way such that
+′ ′
+(A, M ) ̸= (A , M ). This definition does not prevent the possibility of an adver-
+sary finding two keys that can validly decrypt
+Dodis, Grubbs, Ristenpart, and Woodage (DGRW18) [8] extend GLR17’s
+receiver binding to strong receiver binding
+address the way receiver binding does not. One can argue that strong receiver
+binding commits to all encryption inputs for randomized AEAD. As a building
+block for cAE, DGRW18 introduce a new primitive
+a one-time use, deterministic encryption and commitment of a message.
+One goal that GLR17 and DGRW18 consider that other works do not (in-
+cluding ours) is that of multiple-opening security
+Committing AE Definition
+′
+Full robustness - A finds (K, K , C)
+s.t. decryption of C with
+both keys is successful.
+Receiver-binding - A finds
+′ ′ ′
+((K, A, M ), (K , A , M ), C)
+s.t. decryption of C
+with both sub-tuples is
+′ ′
+successful and (A, M )) ̸= (A , M ).
+Strong Receiver-binding -
+Same as receiver-binding except
+′ ′ ′
+(K, A, M ) ̸= (K , A , M ).
+Key-commitment - A finds
+′ ′ ′
+((K, N, A, M ), (K , N, A , M ), C)
+through ENC, DEC queries
+′ ′
+s.t. K ̸= K and M, M ̸= ⊥.
+CMT(D) -ℓ security - A finds
+s
+(K , N , A , M ), .., (K , N , A , M )
+1 1 1 1 s s s s
+such that what is committed
+from each tuple is distinct.
+The parameter ℓ specifies
+“what is committed.”
+CAE -security - A finds
+t
+′ ′ ′ ′
+((K, N, A, M ), (K , N , A , M ), C)
+through ENC, DEC queries
+′ ′ ′ ′
+s.t. (K, N, A, M ) ̸= (K , N , A , M )
+′
+and M, M ̸= ⊥.
+The parameter t specifies how
+A interacts with the keys.
+C with those keys and ADs re-
+C into M using A.
+. This notion accounts for the key to
+encryptment that serves as
+. This security notion allows
+[page 16]
+On Committing Authenticated-Encryption 17
+different ciphertexts encrypted under the same key to be “opened” and verified
+without jeopardizing the security of unopened ciphertexts. This is particularly
+useful in the message franking context as it allows a receiver to report a cipher-
+text to the verifying party without having to reveal the secret key, which would
+ruin the security of all other ciphertexts sent under that key.
+Working with deterministic AEAD, Albertini, Duong, Gueron, K¨olbl, Luykx,
+and Schmieg (ADGKLS20) [2] define their security goal as key-commitment.
+The adversary, in this notion, is tasked with finding a ciphertext C and two
+′ ′ ′
+“explanations” (K, N, A, M ), (K , N, A , M ) such that the messages are valid
+′
+and K ̸= K .
+Bellare and Hoang (BH22), in a contemporary work, target fully committing
+schemes [5]. They attend to deterministic AEAD as well as misuse-resistant
+AE with encryption inputs K, N, A, M . Their committing security notion is
+CMT(D) -ℓ where s is an integer and ℓ ∈ {1, 3, 4}. The presence or absence
+s
+“D” denotes whether the adversary is tasked with finding multiple decryption
+inputs that validly decrypt the same ciphertext or multiple encryption inputs
+that encrypt to the same ciphertext. The parameter ℓ determines what is com-
+mitted: ℓ = 1 denotes just the key, ℓ = 3 denotes everything but the plaintext,
+and ℓ = 4 denotes full commitment. Comparatively, our cAE definition pre-
+sented in Section 3 does not allow for tweaking for commitments of sub-tuples
+of inputs, but the alternative framework given in Appendix A does. The s pa-
+rameter generalizes their definition to capture misattributions with more than
+two valid explanations—what they call multi-input committing security. That
+is, s is the number of distinct (K, N, A, M ) tuples the adversary needs to find
+that encrypt to the same C. While s = 2 implies all s ≥ 2, Bellare and Hoang
+motivate this dimension of their definition by giving schemes where bounds on
+adversarial advantage improve as s grows. All in all, they are the first to study
+misuse-resistant AE and multi-input committing security in the cAE space.
+Constructions. We describe a number of selected constructions from the above
+works. These constructions, each satisfying the committing AE notion defined
+in the work of their origin, are presented in Table 2.
+Recall that FOR17 are in the probabilistic AE setting without associated
+data. Their construction EtM[E, H] creates a tag that provides authenticity while
+serving as a commitment to the encryption key as well. This is comparable to
+how CTX’s tag provides authenticity while committing to all of K, N, A, T .
+cr
+The scheme CEP[G, F, F ] is the deterministic AEAD construction from
+GLR17. It makes two passes over the message—one to encrypt it one-time-pad-
+style using output from the PRG G and the other to commit to the message and
+cr
+AD using the collision-resistant PRF F . The ciphertext output is expanded by
+both a tag for authenticity and a commitment—the output lengths of the two
+PRFs. Comparatively, our CTX construction requires no passes over the message
+and would typically expand ciphertexts from a 128-bit authentication tag to a
+160-bit hash function output that gives both cAE security and nAE authenticity.
+An advantage of CEP is that one can verify the commitment without revealing
+[page 17]
+18 Chan and Rogaway
+Construction
+E is AE scheme,
+Encrypt M
+EtM[E, H] [10]
+Get T by using MAC w/ key
+G is PRG.
+Use G w/
+cr
+CEP[G, F, F ] [12]
+Use P ⊕ M to get
+Use F w/ K1
+HFC is an
+from a compression function and a padding scheme.
+HFC* [8]
+DGRW18 show a simple transform that promotes
+an encryptment scheme into a cAE scheme.
+E is nAE scheme.
+Get K from using
+e
+CommitKey [2]
+IV
+Get K from using
+c
+Use E on N, A, M
+E is nAE scheme.
+UtC[E, F] [5] Get (P, L) from
+E is a CMT-1 nAE scheme.
+HtE[E, H] [5]
+Get L from H
+Table 2: A comparison of selected constructions targeting their respective cAE
+security goals. *Not a committing AE scheme, but closely related.
+the encryption key. One only needs to reveal
+GLR17’s additional goal of multiple opening security.
+DGRW18 had similar goals to GLR17 as they both investigated committing
+AE for the purpose of message franking. They propose a new primitive, encrypt-
+ment, that we do not describe in detail here. Encryptment is a a primitive that
+simultaneously encrypts and commits a message and is one-time use. They give
+a concrete encryptment scheme HFC
+padding scheme. They give a simple transform that builds a cAE scheme out
+of an encryptment scheme and a probabilistic nAE scheme. We note that
+requires a pass over the message to apply encrypt and commit it.
+The CommitKey scheme from ADGKLS20 comes in four flavors. We describe
+the variant CommitKey here. It consists of an nAE scheme and two independent
+IV
+collision-resistant PRFs, On encryption, the PRFs are used on the nonce to
+generate an encryption key and a “key-commitment.” The encryption key is then
+used to perform routine nAE encryption on the message, producing a ciphertext.
+Encryption returns both the ciphertext and the key-commitment. It commits
+only to the key and as such, does not require any passes over the plaintext.
+Description
+H is CR MAC.
+w/ E under key K to get C.
+e
+K on (C, K ).
+h e
+Output C ∥ T .
+cr cr
+F, F are PRFs. F is CR
+K and N to get K0, K1, P .
+cr
+C1. Use F w/ K0 on A, M for C2.
+on C2 to get T . Output C1 ∥ T ∥ C2.
+encryptment scheme built
+F , F are independent CR PRFs.
+0 1
+F w/ K on nonce N .
+0
+′
+F w/ K on nonce N .
+1
+to get C. Output C ∥ Kc.
+F is committing PRF.
+F(K, N ). Get C from E(L, N, A, M ).
+Output P ∥ C.
+H is a CR function.
+(K, (N, A)). Output E(L, N, ε, M ).
+K to do so. This is in line with
+0
+that uses a compression function and a
+HFC
+[page 18]
+On Committing Authenticated-Encryption
+With this scheme, it is possible to find a misattribution where different AD lead
+to valid decryptions.
+One can argue that this kind of misattribution may not be impactful to
+real-world systems. But CTX protects against these misattributions as well and
+without giving up efficiency. In fact,
+having the re-key with each message encrypted.
+That argument is specious, in any case. It is difficult for designers of systems
+to know exactly what needs to be committed to achieve their security goals.
+GLR17 and DGRW18 showed message franking requires the commitment of the
+header and message. ADGKLS20 found that various real-world systems (key
+management services, envelope encryption, and Subscribe with Google [3]) had
+potential vulnerabilities from lack of key commitment. It is not always clear what
+exactly needs to be committed, so a scheme that can inexpensively commit to
+everything would provide a way to cover all bases for application designers.
+Bellare and Hoang give a fully committing cAE construction that builds off
+of one that only commits to a key. Their
+the key (CMT-1 secure going by their notions). It uses a primitive they call a
+committing PRF which informally outputs a commitment to the key and the
+PRF input along with the conventional PRF output. They describe an efficient
+committing PRF in their paper.
+To promote a CMT-1 secure scheme to a fully committing (CMT-4) one,
+BH22 give the HtE transform. Like our
+HtE to UtC commits to everything without having to make a pass over the
+plaintext beyond encrypting it. The ciphertext expansion of BH22’s transform
+however is expected to be at least 128-bits—the block length of the blockcipher
+that their committing PRF employs. On the other hand,
+replace a conventional nAE tag, say 128-bits, to a 160-bit tag that provides both
+nAE authenticity and the commitment to all encryption inputs. This would be
+a 32-bit expansion compared to the expansion by a full block.
+Acknowledgements
+The authors gratefully acknowledge insightful input from Mihir Bellare and Tom
+Shrimpton. Thanks to Mihir specifically for the discussion on
+level with notions weaker than CAE
+XX
+authenticity.
+This work was funded by NSF grant CNS 1717542. Many thanks to the NSF
+for their years of support.
+References
+1. M. Abdalla, M. Bellare, and G. Neven.
+editor, TCC 2010: 7th Theory of Cryptography Conference
+Notes in Computer Science, pages 480–497, Zurich, Switzerland, Feb. 9–11, 2010.
+Springer, Heidelberg, Germany. 3
+19
+CTX enjoys the efficiency benefit of not
+UtC construction only commits to
+CTX construction, the application of
+CTX is expected to
+CTX’s security
+-security as well as CTX’s privacy and
+Robust encryption. In D. Micciancio,
+, volume 5978 of Lecture
+[page 19]
+20 Chan and Rogaway
+2. A. Albertini, T. Duong, S. Gueron, S. K¨
+to abuse and fix authenticated encryption without key commitment. Cryptology
+ePrint Archive, Report 2020/1456, 2020.
+1, 2, 3, 6, 7, 16, 17, 18, 21
+3. J. Albrecht. Introducing subscribe
+//blog.google/outreach-initiatives/google-news-initiative/
+introducing-subscribe-google/. 19
+4. M. Bellare. A concrete-security
+July 2021. https://www.apple.com/child-safety/pdf/Alternative_Security_
+Proof_of_Apple_PSI_System_Mihir_Bellare.pdf
+5. M. Bellare and V. T. Hoang. Efficient schemes for committing authenticated en-
+cryption. In O. Dunkelman and S. Dziembowski, editors,
+EUROCRYPT 2022, Part II, volume 13276 of
+pages 845–875, Trondheim, Norway, May 30 – June 3, 2022. Springer, Heidelberg,
+Germany. 4, 8, 16, 17, 18, 21
+6. M. Bellare and P. Rogaway. The security of triple encryption and a framework for
+code-based game-playing proofs. In S. Vaudenay, editor,
+– EUROCRYPT 2006, volume 4004 of
+409–426, St. Petersburg, Russia, May 28 – June 1, 2006. Springer, Heidelberg,
+Germany. 24
+7. M. Bellare and B. Tackmann. The multi-user security of authenticated encryption:
+AES-GCM in TLS 1.3. In M. Robshaw and J. Katz, editors,
+– CRYPTO 2016, Part I, volume 9814 of
+pages 247–276, Santa Barbara, CA, USA, Aug. 14–18, 2016. Springer, Heidelberg,
+Germany. 5
+8. Y. Dodis, P. Grubbs, T. Ristenpart, and J. Woodage. Fast message franking: From
+invisible salamanders to encryptment. In H. Shacham and A. Boldyreva, editors,
+Advances in Cryptology – CRYPTO 2018, Part I
+in Computer Science, pages 155–186, Santa Barbara, CA, USA, Aug. 19–23, 2018.
+Springer, Heidelberg, Germany. 1, 3, 6, 8, 12, 16, 18, 21
+9. P. Farshim, B. Libert, K. G. Paterson, and E. A. Quaglia.
+revisited. In K. Kurosawa and G. Hanaoka, editors,
+Conference on Theory and Practice of Public Key Cryptography
+Lecture Notes in Computer Science, pages 352–368, Nara, Japan, Feb. 26 – Mar. 1,
+2013. Springer, Heidelberg, Germany. 3
+10. P. Farshim, C. Orlandi, and R. Ro¸sie.
+incorrect usage of keys. Cryptology ePrint Archive, Report 2017/288, 2017.
+//eprint.iacr.org/2017/288. 1, 2, 3, 6, 15, 16, 18, 21
+11. Y. Gertner and A. Herzberg. Committing encryption and publicly-verifiable sign-
+cryption. Cryptology ePrint Archive, Report 2003/254, 2003.
+iacr.org/2003/254. 3
+12. P. Grubbs, J. Lu, and T. Ristenpart.
+ticated encryption. In J. Katz and H. Shacham, editors,
+– CRYPTO 2017, Part III, volume 10403 of
+pages 66–97, Santa Barbara, CA, USA, Aug. 20–24, 2017. Springer, Heidelberg,
+Germany. 1, 3, 6, 12, 15, 16, 18, 21
+13. T. Krovetz and P. Rogaway. The software performance of authenticated-encryption
+modes. In A. Joux, editor, Fast Software Encryption – FSE 2011
+Lecture Notes in Computer Science, pages 306–327, Lyngby, Denmark, Feb. 13–16,
+2011. Springer, Heidelberg, Germany. 13
+olbl, A. Luykx, and S. Schmieg. How
+https://eprint.iacr.org/2020/1456.
+with google, Mar 2018. https:
+analysis of the apple PSI protocol,
+. 6
+Advances in Cryptology –
+Lecture Notes in Computer Science,
+Advances in Cryptology
+Lecture Notes in Computer Science, pages
+Advances in Cryptology
+Lecture Notes in Computer Science,
+, volume 10991 of Lecture Notes
+Robust encryption,
+PKC 2013: 16th International
+, volume 7778 of
+Security of symmetric primitives under
+https:
+https://eprint.
+Message franking via committing authen-
+Advances in Cryptology
+Lecture Notes in Computer Science,
+, volume 6733 of
+[page 20]
+On Committing Authenticated-Encryption
+14. J. Len, P. Grubbs, and T. Ristenpart.
+ePrint Archive, Report 2020/1491, 2020.
+1, 4
+15. D. McGrew and J. Viega. The galois/counter mode of operation (gcm).
+to NIST Modes of Operation Process, 20:0278–0070, 2004. 12
+16. D. A. McGrew and J. Viega. The security and performance of the Galois/counter
+mode (GCM) of operation. In A. Canteaut and K. Viswanathan, editors,
+in Cryptology - INDOCRYPT 2004: 5th International Conference in Cryptology in
+India, volume 3348 of Lecture Notes in Computer Science
+India, Dec. 20–22, 2004. Springer, Heidelberg, Germany. 12
+17. C. Namprempre, P. Rogaway, and T. Shrimpton. Reconsidering generic composi-
+tion. In P. Q. Nguyen and E. Oswald, editors,
+CRYPT 2014, volume 8441 of Lecture Notes in Computer Science
+Copenhagen, Denmark, May 11–15, 2014. Springer, Heidelberg, Germany. 4
+18. P. Rogaway. Formalizing human ignorance. In P. Q. Nguyen, editor,
+Cryptology - VIETCRYPT 06: 1st International Conference on Cryptology in Viet-
+nam, volume 4341 of Lecture Notes in Computer Science
+Vietnam, Sept. 25–28, 2006. Springer, Heidelberg, Germany. 4
+19. P. Rogaway, M. Bellare, J. Black, and T. Krovetz. OCB: A block-cipher mode of
+operation for efficient authenticated encryption. In M. K. Reiter and P. Samarati,
+editors, ACM CCS 2001: 8th Conference on Computer and Communications Se-
+curity, pages 196–205, Philadelphia, PA, USA, Nov. 5–8, 2001. ACM Press.
+22
+A CAE with Misattribution Types
+Modeling weaker misattributions.
+attends to the strongest level of misattributions. Specifically, a ciphertext
+experiences the strongest level of misattribution if an adversary finds two distinct
+′ ′
+explanations (K, N, A, M ) ̸= (K , N , A
+resistant against this type of misattribution
+However, one may be interested in schemes that protect against weaker
+misattributions. After all, other works have investigated these weaker notions
+[10,12,8,2] and contemporary work by [5] give a framework that supports com-
+mitting to subsets of the encryption inputs.
+In addressing this, we have an alternative definition given in Fig. 5. In this
+definition, the game is parametrized with an additional four-bit string
+string allows the specification of which elements of the (
+should commit to. The first bit corresponds to the key, the second the nonce,
+and so on. This framework is finer-grained than the contemporary framework
+of [5] as theirs only captures three kinds of commitments: committing to just
+the key; committing to the key, nonce, and AD; and committing to everything.
+The framework here allows the expression of all sixteen ways one can commit to
+encryption inputs.
+21
+Partitioning oracle attacks. Cryptology
+https://eprint.iacr.org/2020/1491.
+submission
+Progress
+, pages 343–355, Chennai,
+Advances in Cryptology – EURO-
+, pages 257–274,
+Progress in
+, pages 211–228, Hanoi,
+11,
+The CAE definition presented in 3 only
+C
+′ ′
+, M ) for it. We call schemes that are
+fully committing.
+u. This
+K, N, A, M ) tuple one
+[page 21]
+22 Chan and Rogaway
+CAEΠ,t,u
+procedure Finalize()
+′ ′
+10 ret ∃(Ki, N, A, M, C), (Kj , N , A , M
+′
+11 (M ̸= ⊥ ∧ M ̸= ⊥)∧
+′
+12 (C = C )∧
+′ ′
+13 tup((K , N, A, M ), (K , N , A , M
+i j
+14 (chk(Ki, Kj ) ∨ chk(Kj , Ki))
+chk(Ki, Kj )
+16 if t = 00 ∧ Ki ∈/ Kc ∪ Kr ∧ Kj ∈/ Kc ∪
+17 if t = 01 ∧ K ∈/ K ∪ K ∧ K ∈/ K
+i r c j c
+18 if t = 0X ∧ Ki ∈/ Kr ∪ Kc then ret 1
+19 if t = 11 ∧ K ∈/ K ∧ K ∈/ K then ret
+i c j c
+1A if t = 1X ∧ Ki ∈/ Kc then ret 1
+1B if t = XX then ret 1
+1C ret 0
+′ ′ ′
+tup((K , N, A, M ), (K , N , A , M ))
+i j
+1D Ti, Tj ← (⊥, ⊥, ⊥, ⊥)
+1E if u[0] = 1 then T [0] ← K ; T [0] ←
+i i j
+1F if u[1] = 1 then Ti[1] ← N ; Tj [1] ←
+1G if u[2] = 1 then T [2] ← A; T [2] ←
+i j
+1H if u[3] = 1 then T [3] ← M ; T [3] ←
+i j
+1I ret Ti ̸= Tj
+Fig. 5: An alternative CAE-security game.
+parametrizes the game with a four-bit string
+nonce, AD, message—should count as an adversarial win when misattributed.
+B nAE-Security of CTX
+Privacy and Authenticity. We find it convenient to approach privacy and
+authenticity separately for CTX instead of using an all-in-one nAE definition.
+As such, we first recall games capturing these two notions [19]. Let
+nAE scheme. Let A be a nonce-respecting adversary attacking the
+Π. Adversary A is asked to distinguish between a “real” and “ideal” encryption
+oracle. The real oracle E is initialized with a key
+and uses it to output Π.E(K, N, A, M ) for any queries (
+procedure Initialize()
+′ ′
+, C ) ∈ S s.t. 00 for i ∈ N do
+01 K ↞K; N ← ∅
+i i
+02 S, Kc, Kr ← ∅
+′
+))∧
+procedure ENC(i, N, A, M )
+20 if K ∈/ K ∪K ∧N ∈ N
+i r c i
+21 then ret ⊥
+Kr then ret 1 22 C ← Π.E(Ki, N, A, M )
+∪
+then ret 1 23 N ← {N}
+i
+∪
+23 S ← {(Ki, N, A, M, C)}
+1 24 ret C
+procedure DEC(i, N, A, C)
+30 M ← Π.D(Ki, N, A, C)
+∪
+31 S ← {(Ki, N, A, M, C)}
+32 ret M
+K procedure REV(i)
+j
+∪
+′
+N 40 Kr ← {Ki}; ret Ki
+′
+A
+′
+M procedure COR(i, K)
+∪
+50 Ki ← K; Kc ← {Ki}
+This definition of CAE-security
+u that dictates which elements—key,
+Π be an
+privacy of
+K sampled uniformly at random
+N, A, M ) that A makes.
+[page 22]
+On Committing Authenticated-Encryption
+The ideal oracle $ always outputs a uniformly random string of length
+where τ is the expansion of Π. The advantage of
+quantified as:
+priv
+E
+Adv (A) = Pr[K↞K; A
+Π
+The authenticity game asks that the nonce-respecting adversary
+is, A is asked to output a tuple (N, A, C
+some key K sampled uniformly at random upon initialization of the game. Ad-
+versary A has access to an encryption oracle that performs encryption under
+Its authenticity advantage is defined as:
+auth
+Adv (A) = Pr[K
+Π
+To prevent trivial wins, if A made an encryption query (
+C, it may not output (N, A, C) as its forgery.
+We now prove Theorem 3 from Section 4.
+Proof. (1) We begin with the privacy part of the theorem. Let
+the games presented in Fig. 6. Note G
+not. Let G be the game presented in Fig. 7. We claim that the advantage of
+2
+adversary A is
+1
+priv
+Adv (A ) = Pr[
+1
+CTX[Π]
+where Pr[G(A)] denotes the probability that running adversary
+results in the Finalize procedure of G
+One can observe that G0 is exactly the real privacy game of nAE security
+using CTX as the scheme. There are two tables keeping track of random oracle
+entries, HT and ET. The former records new random oracle (RO) entries gen-
+erated by direct calls to H and the latter by calls to ENC. On the other hand,
+G is the ideal privacy game for nAE security, coupled with access to a random
+2
+oracle. Hence, Equation 4 follows by the definition of nAE privacy. Equation 4
+is equivalent to the following:
+priv
+Adv (A ) = Pr[G (A )] − Pr[G
+1 0 1
+CTX[Π]
+From here, we can build adversary
+Pr[G (A )] − Pr[G
+1 1 2
+Adversary B behaves as follows. First, it initializes a table HT that it will
+1
+maintain during its execution. Then, it runs adversary
+query of:
+– ENC(N, A, M ) - Adversary B1 calls its own encryption oracle with the same
+N, A, M , getting back C ∥ T as a response. It then samples
+∗
+returns C ∥ T to A .
+1
+23
+|M | + τ
+A in this privacy game is then
+K (·,·,·) $(·,·,·)
+⇒ 1] − Pr[A ⇒ 1].
+A forges. That
+) such that Π.D(K, N, A, C) ̸= ⊥ for
+K.
+E (·,·,·)
+K
+↞K; A forges ].
+N, A, M ) that returned
+G and G be
+0 1
+uses the boxed code whereas G does
+0 1
+G (A )] − Pr[G (A )] (4)
+0 1 2 2
+A in game G
+returning true.
+(A )] + Pr[G (A )] − Pr[G (A )] (5)
+1 1 1 1 2 1
+B such that
+1
+priv
+(A )] ≤ Adv (B ). (6)
+1 1
+Π
+A . When A makes a
+1 1
+∗ μ
+T ↞{0, 1} and
+[page 23]
+24 Chan and Rogaway
+Games G0 /G1
+procedure Initialize()
+00 K↞K
+procedure ENC(N, A, M )
+10 C ∥ T ← Π.EK (N, A, M )
+∗ μ
+11 T ↞{0, 1}
+12 if HT[K, N, A, T ] ̸= ⊥ then bad
+∗
+13 ET[K, N, A, T ] ← T
+∗
+14 ret C ∥ T
+procedure H(L, N, A, T )
+20 if HT[L, N, A, T ] ̸= ⊥ then ret
+μ
+21 HT[L, N, A, T ]↞{0, 1}
+22 if ET[L, N, A, T ] ̸= ⊥ then
+23 bad ← true; HT[L, N, A, T
+24 ret HT[L, N, A, T ]
+procedure Finalize(d)
+30 ret d
+Fig. 6: Games G and G for the privacy proof of Theorem 3. The two games
+0 1
+are identical except G contains the boxed code and
+0
+– H(L, N, A, T ) - Adversary B checks to see if there is an entry in HT[
+1
+If not, then it samples a string uniformly at random from
+it at HT[L, N, A, T ]. It always responds to
+When A1 terminates and outputs a bit,
+encryption oracle is fake, then it perfectly simulates
+C it returns to A1 will be uniformly random strings. When
+oracle is real, then it perfectly simulates
+encryption with Π under some hidden key (which is unknown to
+the advantage term of Equation 6.
+Games G0 and G1 are identical-until-
+Game Playing [6], we have that the advantage of an adversary distinguishing
+these two games is at most the probability of
+Pr[G (A )] − Pr[G (A
+0 1 1 1
+In the games, bad gets set to true on lines
+tables HT and ET are checked for an entry. Recall that the table ET records
+∗
+← true; T ← HT[K, N, A, T ]
+HT[L, N, A, T ]
+] ← ET[L, N, A, T ]
+G does not.
+1
+L, N, A, T ].
+μ
+{0, 1} and records
+A with HT[L, N, A, T ].
+1
+B1 outputs the same bit. When B1’s
+G2 as the ciphertext bodies
+B1’s encryption
+G1 as C would be generated through
+B1). This gives
+bad. By the Fundamental Lemma of
+bad being set. That is, we have
+)] ≤ Pr[G (A ) sets bad]. (7)
+1 1
+12 and 22 in Fig. 6 when the
+[page 24]
+On Committing Authenticated-Encryption
+Games G2
+procedure ENC(N, A, M )
+|M | ∗ μ
+40 C↞{0, 1} ; T ↞{0, 1} ; ret
+procedure H(L, N, A, T )
+50 if HT[L, N, A, T ] = ⊥ then
+51 ret HT[L, N, A, T ]
+procedure Finalize(d)
+60 ret d
+Fig. 7: Games G for the proof of Theorem 3.
+2
+mappings of K, N, A, T quadruples to random
+encryption. The key K here is fixed to the one sampled at game initialization.
+The table HT, on the other hand, tracks mappings from
+∗
+random T generated during random oracle queries. The key
+adversary’s query. The flag bad gets set to true if one oracle (either encryption
+or the random oracle) finds an entry already recorded in the other’s table when
+∗
+trying to generate the random T . For example, suppose the adversary makes a
+query (K, N, A, T ) to H that results in some
+encryption with N, A, M such that C
+∗
+the T returned to the adversary needs to be the
+This is covered by the table HT. The other table ET covers the other direction–
+when a later RO query needs a tag from a previous encryption query.
+Observe that for bad to be set true, the adversary will need to make a query
+to H with K, the secret key, as the argument
+conditions of either 12 or 22 . Following this, game
+way such that an adversary wins if it queries the random oracle with the secret
+key. It runs its encryption oracle like G
+Pr[G (A ) sets
+1 1
+Now, we build adversary B2 such that
+Pr[G3(A1)] ≤ Adv
+Adversary B2 initializes with a table HT and a set
+sponds to encryption queries just like adversary
+B2 answers like B1 except it also adds
+When A1 terminates, B2 ignores its output. It then picks a nonce
+was not used by A in any of its ENC queries. It picks a message
+1
+Recall that δ ≥ 0 is the adjustable parameter from the theorem statement. Then
+25
+∗
+C ∥ T
+μ
+HT[L, N, A, T ]↞{0, 1}
+∗
+T that are generated during
+L, N, A, T quadruples to
+L here is part of the
+∗
+T . If the adversary later queries
+∥ T is the result of Π’s encryption, then
+∗
+T in the random oracle query.
+L. It has to in order to satisfy the
+G in Fig. 8 is set up in a
+3
+. Hence, we have that
+1
+bad] ≤ Pr[G (A )]. (8)
+3 1
+q
+priv H
+(B2) + (9)
+Π
+δ+τ
+2
+S. It runs A1 and re-
+B1. For queries H(L, N, A, T ),
+L to its set S.
+∗
+N that
+∗ δ
+M ↞{0, 1} .
+[page 25]
+26 Chan and Rogaway
+Games G3
+procedure Initialize()
+70 K↞K; S ← ∅
+procedure ENC(N, A, M )
+∗
+80 C ∥ T ← Π.E (N, A, M ); T
+K
+procedure H(L, N, A, T )
+90 if HT[L, N, A, T ] = ⊥ then
+91 S ← S ∪ {L}; ret HT[L, N, A, T
+procedure Finalize(d)
+A0 ret (K ∈ S)
+Fig. 8: Games G for the proof of Theorem 3.
+3
+∗ ∗
+it queries its own ENC with N , ε, M
+δ + τ . Next, it sets a flag b ← 0 before executing a loop, iterating over every key
+L ∈ S. Each iteration, it checks whether
+b ← 1 if one does. Finally, B2 outputs
+Let E be the event that B outputs 1 in its real game and
+1 2
+it does so in its ideal game. Then, we have that Pr[
+if the key K (the key to B ’s real game) is in the set
+2
+L = K during B ’s loop. For E , we have that Pr[
+2 0
+∗
+independently of the random C returned by the ideal encryption oracle, each
+iteration of B2’s loop sets b to 1 is at most 2
+across iterations, we get the bound for Pr[
+priv
+Adv (B ) = Pr[E ] −
+2 1
+Π
+which gives Equation 9. Combining Equations 4, 6, and 9 yields the stated
+privacy bound in the theorem.
+(2) We now proceed with the authenticity part of Theorem 3. Let
+adversary attacking the authenticity of
+B attacking the authenticity of Π such that
+3
+auth
+Adv (A2) ≤
+CTX[Π]
+We define B3 as follows. Adversary
+the same way that B1 does. When A2 terminates with a forgery (
+adversary B then picks a message M
+3
+not been used by A in its ENC queries and is not the nonce in
+2
+μ ∗
+↞{0, 1} ; ret C ∥ T
+μ
+HT[L, N, A, T ]↞{0, 1}
+]
+∗
+and gets back a response C of the length
+∗ ∗ ∗
+Π.EL(N , ε, M ) outputs C , setting
+b as its output.
+E be the event
+0
+E ] ≥ Pr[G (A )] because
+1 3 1
+S, then b is set to 1 when
+δ+τ
+E ] ≤ q /2 . Since S is fixed
+0 H
+−δ+τ
+. Applying the union bound
+E0]. Finally, we get
+q
+H
+Pr[E ] ≥ Pr[G (A ] −
+0 3 1
+δ+τ
+2
+A be the
+2
+CTX[Π]. We can construct an adversary
+1
+auth
+Adv (B3) + . (10)
+Π
+μ
+2
+B3 responds to A2’s ENC and H queries
+N2, A2, C2 ∥ T2),
+∗ ∗
+of length δ, and a nonce N that has
+A ’s forgery
+2
+[page 26]
+On Committing Authenticated-Encryption 27
+∗
+(N ̸= N ). It then makes a query to its own encryption oracle ENC with
+2
+∗ ∗ ∗
+N , ε, M , getting back a response C .
+Now B selects particular entries in its table HT. We write these entries
+3
+∗
+as quintuples (L, N, A, T, T ) to succinctly denote the mapping of (L, N, A, T )
+∗ ∗
+to T . Specifically, B picks entries (L, N, A, T, T ) such that N = N , A =
+3 2
+∗
+A , and T = T . It then iterates through all such entries and tests whether
+2 2
+∗ ∗
+Π.E (N, A, M ) = C . Let S be the set of entries that satisfy this condition.
+L
+Adversary B3 then executes the following:
+∗
+for (L, N, A, T, T ) ∈ S do
+M ← Π.D1(L, N, A, C2)
+′
+T ← Π.E2(L, N, A, M )
+′
+if T = T then ret (N, A, C2 ∥ T )
+Recall that E2 and D1 are the algorithms of a tag-based nAE scheme that
+produce the authentication tag and decrypt the ciphertext core respectively.
+This loop checks which of the candidate entries contains a forgery B can use
+3
+for C by verifying a tag (for the scheme Π) for it. If the loop finishes without
+2
+successfully verifying a tag, this means that A failed its own forgery, which
+2
+would cause B to fail as well. When A succeeds in forging, then B can recover
+3 2 3
+a tag T appropriate for its own forgery. This gives us the authenticity advantage
+term for B in the bound.
+3
+It is possible for A to forge without B being able to recover the tag it needs.
+2 3
+∗
+Suppose A ’s forgery is (N, A, C ∥ T ). Then, for example, A could never ask H
+2 2
+∗
+the appropriate query to fill in HT with T . However, all responses to H queries
+are independent of one another, so one response for H tells A nothing about
+2
+another response for H. This is also true for the random tags generated by any
+ENC queries made by A . So, without querying to H the exact (L, N, A, T ) used
+2
+by B ’s encryption oracle to make C, the best A can do to come up with a valid
+3 2
+∗
+T for its forgery is by guessing. For a fixed key, nonce, AD, and ciphertext core,
+there is exactly one tag that verifies. Following this, the probability A creates a
+2
+∗ μ
+valid tag T and forges by guessing is 1/2 as it has a single guess for its forgery
+μ
+over 2 possible tags. This gives us the last term in the bound.
+C CAE Attack on CTX
+0X
+′
+Let Π be a tag-based nAE scheme that uses a PRG G to generate a one time
+pad for the plaintext M using the key K and the nonce N to get a ciphertext
+core C and a tagging function E2(K, N, A, M ) for an AD A to produce a tag
+T . It returns C ∥ T as its final ciphertext. AES-GCM is an example of such a
+′
+scheme. Now let Π be a scheme that runs exactly the same as Π except if the
+∗ k
+key input is a special reserved key, say K = 0 where k is the key length of Π,
+t
+then E2 outputs a tag T = 0 for all N, A, M where t is the tag length of Π.
+We give an adversary A against CTX[Π, H] even if H is a collision-resistant
+hash function. Let μ be the output length of H and q be the number of encryption
+queries A makes. Adversary A fixes N , . . . , N distinct nonces as well as some
+1 q
+[page 27]
+28 Chan and Rogaway
+message M and some AD A. It then makes
+where the ith query is in the form C
+i
+queries are made under some hidden key
+that A is trying to collide with.
+Now A chooses a fresh nonce N distinct from its previous nonces and chooses
+distinct AD values A , . . . , A that are different from the previous
+1 q
+computes a q candidate tags where the
+k t
+Uj ← H(0 , N, Aj , 0 ).
+By the birthday paradox, with probability
+such that Ti = Uj . Now A computes M
+k
+misattribution Π.E(0 , N, Aj , Mj ) = C
+k k
+Π.E(0 , N, Aj , Mj ) = G(0 , N ) ⊕ M
+k k
+= G(0 , N ) ⊕ G(0 , N ) ⊕ Ci
+= Ci ∥ Uj = Ci ∥ Ti // by def of
+So, CTX is unable to avoid a birthday bound even for CAE
+possible that it may be able to do so with additional assumptions on the nAE
+scheme it uses. We leave the investigation of such assumptions and the possibility
+of other cAE schemes with better CAE
+q queries to its encryption oracle
+∥ T ← ENC(N , A, M ). Note that these
+i i
+K where K is the target honest key
+A. It then
+jth hash computation is in the form
+2 μ
+Ω(q /2 ), there are indices i, j
+k
+j ← G(0 , N ) ⊕ Ci. We end up with the
+i ∥ Ti through the following equations:
+k k
+j ∥ H(0 , N, Aj , E2(0 , N, Aj , Mj ))
+k t
+∥ H(0 , N, Aj , 0 ) // def of Mj & E2
+Uj and birthday collision
+0X-security. It is
+-security to future work.
+0X
+[page 28]
