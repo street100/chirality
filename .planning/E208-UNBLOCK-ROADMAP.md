@@ -225,7 +225,9 @@ reconcile leaves it standing:
 | 0 | two of three landed and verified: FD-100 (`19875de`, 21 pins, `xlat unpinned` exit 0) and the `N10` revisit, AMEND, EN-54 (swept into `9700944` by the outside committer). The inventory failed on a provider stall at 2h28m with no file written, and goes out again |
 | 0, closed | the inventory re-ran and landed at `.scratch/E208-crypto-gate-inventory.md`; FD-103 pins the test-entry prior art EN-54 owed (swept into `6074d3e`) |
 | 1 | running. Gaps sorted below; `:703` opened for the deadline and stderr home and sent to reconcile; FD research on SHA-256 for `:700` beside it |
-| 1b | waits on `:703`'s verdict |
+| 1, digest | `:700` DISSOLVED into [[decisions/decision-pin-digest]], its check HOLDS (§9): a SHA-256 test instrument in `lib/evidence/` under `crypto-primitives/K24`, the crypto lane's row. Two preconditions K24's design owes: 32-bit words as masked `I64` or a wait on the `Bits n` family (`:626`, `:668`), and how its constants are made before `SY6` lexes hex |
+| 1, spawn | `:703` NARROWED by its check (`59de0fc`): what to build is settled, which arc seats the row is with the author |
+| 1b | waits on the author's answer to `:703` |
 | 2 | waiting on wave 1 |
 | 3 | waiting on wave 2's PASS |
 | 4 | waiting on wave 3 |

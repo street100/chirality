@@ -2,7 +2,7 @@
 node: decision-pin-digest
 layer: decision
 related: [records/author-calls, arcs/crypto-primitives-arc, arcs/parts/crypto-primitives-K24, arcs/parts/enforcement-N10, definitions/testing-floors, definitions/status-ledger, decisions/decision-primitive-with-consumer, records/findings, working-discipline, index]
-status: draft
+status: settled
 updated: 2026-10-04
 ---
 
