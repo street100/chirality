@@ -167,14 +167,14 @@ question 2.
 - **Form:** one sum `(data KeyIx () (kr) (kd (p KeyIx) (d DeriveUse)))`, its
   `kr` to stay inside the module once GAP-28 allows it; today every importer names it (§2). A root key enters only through a callback
   generic in its brand, Q1's `with-root`, so each opening is a fresh rigid
-  term. A derived key is `(Key (kd i d))`, so its index records its parent's
-  index and the derivation label. A keyed output is indexed `(… i u)`, the key
+  term. ⚑ The root opens as `E216`'s `(Node i)`, and `derive` reads from `(Node i)`: `derive-node` gives `(Node (kd i d))` and `derive-key` gives `(Key (kd i d))`, so a derived key's index records its parent's index and the derivation label. The probes ran the root and `derive`'s input as `(Key i)`; `E216` splits them (`docs/arcs/parts/crypto-primitives-K35.md:156-168`), 2026-10-04.
+  A keyed output is indexed `(… i u)`, the key
   term first and the `DuplexUse` label second. A session or keyed state that
   holds a key is a record parameterized by `i` (Q12).
 - **Costs:** a root key lives inside one callback scope; an output kept past
   that scope leaves as bytes and comes back through the receive exit, where the
   tag check refuses a wrong key at run time. The derivation path waits on
-  GAP-29's constructor case (Q5). Callers write in continuation style at every
+  GAP-29's constructor case (Q5). ⚑ With the root a `Node`, every keyed output sits below a `derive-key`, so every seal waits with it (`E216`'s P5, `docs/arcs/parts/crypto-primitives-K35.md:112`). Callers write in continuation style at every
   root opening. Whether a callback generic in its result type lowers is
   unmeasured: Q7 failed at load, before lowering. Two roots in use together do not lower today, measured by the audit: an inner root's callback that uses an output of the outer root loads, and fails as a partial application of a def generic in the outer brand (`con: unknown data`) and as an inline closure (`lambda stays upper`). An inline closure under one root lowers (exit 4).
 - **Forbids:** an output of one opened root used under another (Q2); an output
@@ -228,7 +228,7 @@ bytes") and is no shape.
   (`docs/arcs/crypto-primitives-arc.md:162` onward). Shape B refuses by binding
   but excludes the custody key; Shape C refuses by role only; Shape D gives up
   goal condition 4. Shape A's root and generic sites lower today (Q1, Q12); its
-  derivation path waits on GAP-29, as Shape C's every site does.
+  derivation path waits on GAP-29, as Shape C's every site does. ⚑ Q1 sealed under the root itself; under `E216` a root is a `Node` that keys nothing, so a keyed output lowers only below a `derive-key`, once GAP-29 closes.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
@@ -239,7 +239,7 @@ bytes") and is no shape.
 | 5 | The guarantee each module states | RESOLVED | one of four, by requirement 8's observable: `brand` (another opened root is refused), `path` (a sibling derived under another label is refused), `label` (another use is refused), and `tag` (at the receive exit, refused at run time). A duplex module states all four; a module with no derivation states three |
 | 6 | Forgery, scope by blob order, and lowering | owed, unrostered | The refusal holds over provenance only once a module keeps its constructors (GAP-28) and an unimported module cannot reach them (PRB-112); the derivation path and every strict site lower only once GAP-29 closes. GAP-28's suggested owner is the language lane after PRB-112 (`records/lenses/gaps.md:383`); PRB-112's is [[arcs/enforcement-arc]] beside `enforcement/N46`; GAP-29's is the lowering arc, where `K27`'s question 7 already owes a row (`docs/arcs/parts/crypto-primitives-K27.md:251`). No roster row holds any of the three. This row builds nothing before them, since an index any importer can forge proves no provenance |
 | 7 | The key's carrier | DEFERRED(`E206` and `key-custody/KC17`) | whatever carries a key carries `i`. A record over `Bytes` needs GAP-28; a record over a `Secret` also needs PRB-113, since §2's PRB-113 re-check shows such a record cased twice. This row leans on neither answer to `records/author-calls.md:675` |
-| 8 | Where a root brand is introduced | DEFERRED(`key-custody/KC17`) | the opened key (`docs/arcs/key-custody-arc.md:298`) is handed to a callback generic in its brand. A condition on `KC17`'s design |
+| 8 | Where a root brand is introduced | DEFERRED(`key-custody/KC17`) | the opened key (`docs/arcs/key-custody-arc.md:298`) is handed to a callback generic in its brand, ⚑ as `E216`'s `(Node i)` (`docs/arcs/parts/crypto-primitives-K35.md:273`). A condition on `KC17`'s design |
 | 9 | The erased-position rule | RESOLVED | in force under E171 (`lib/typing/kernel.chiral:571`, `docs/definitions/status-ledger.md:192`). This row adds no seam |
 | 10 | The check's carrier | RESOLVED in rule | the rule is fixed here (§6, check 6). Its carrier is the SPEC stage's, per `docs/decisions/decision-design-before-mint.md`: a source scan as `prog/prose-lint.prog` reads files, or a signature walk over the loaded blob, is the SPEC's to measure. `K17` and `K33` are the same shape and unminted, and this row takes no position for them |
 
@@ -261,16 +261,16 @@ proves no provenance (`docs/arcs/parts/crypto-primitives-K23.md:246-249`).
 - **Ledger row:**
   `| E<NN> | keyix | design | the key-and-context index: KeyIx with a private root and kd per derivation, the brand by a callback generic in it, DuplexUse as the domain index, the send and receive exits, the per-module guarantee line, and the signature check over every keyed module | E207 | SH |`
 - **The gate**, one phase, each check with the mutant it convicts:
-  1. **brand:** an output sealed under one opened root and opened under a
-     second nested root fails to load; the twin under one root runs (Q1, Q2).
+  1. **brand:** an output sealed under a key derived from one opened root and opened under one derived alike from a
+     second nested root fails to load; the twin under one root runs (Q1, Q2). ⚑ Both seal below a `derive-key`, since a root is `E216`'s `Node`, so the twin waits on GAP-29.
      Mutant: the brand made a parameter of the introduction, so a caller names
      one term for both roots.
   2. **label:** an `x-seal` output at an `x-tag` site fails to load (Q3).
      Mutant: `open` given a second label variable, decoupled from the
      output's.
   3. **path:** an output under `(kd i d-link)` opened with the `d-route` key
-     fails to load (Q4); the twin under one label runs. Mutant: `derive`
-     returning `(Key i)`. The positive twin waits on GAP-29.
+     fails to load (Q4); the twin under one label runs. Mutant: ⚑ `derive-key`
+     returning `(Key i)` from `(Node i)`. The positive twin waits on GAP-29. A `Node` and a `Key` at one path share the index and both load (`E216`'s P6); `E216`'s check 3 convicts that pair, and this check does not.
   4. **scope:** an output returned out of its root's callback fails to load
      (Q7). Mutant: the callback's result type allowed to name the brand.
   5. **forgery:** a module that imports the keyed module and builds an output
@@ -278,14 +278,14 @@ proves no provenance (`docs/arcs/parts/crypto-primitives-K23.md:246-249`).
      sits later in the blob. Mutant: the constructor exported. Waits on GAP-28
      and PRB-112.
   6. **census:** in every module that imports `KeyIx`, each def whose domain
-     names a key returns an indexed keyed output, an indexed key, `Unit`, or
+     names a key returns an indexed keyed output, an indexed `Key` or ⚑ `E216`'s `Node`, `Unit`, or
      one of the module's two named exits; and each such module states its
      guarantee line (§5, question 5). Mutant: a fixture keyed module given a
      def from a key to `Bytes`.
 - **Waits on:** GAP-28 and PRB-112 for check 5 and for the refusal to mean
-  provenance; GAP-29 for check 3's positive twin, the derivation path and every
+  provenance; GAP-29 for ⚑ the positive twins of checks 1 and 3, the derivation path and every
   strict site; PRB-113 where the key carrier holds a `Secret`; `K19` for the
-  first real keyed module; `key-custody/KC17` for the root introduction; `E208` for the gate's floor.
+  first real keyed module; `key-custody/KC17` for the root introduction; ⚑ `E216` for the `Node` a root opens as and for `derive-key`, so `KeyIx` builds first and the SPEC names which module holds `with-root`; `E208` for the gate's floor.
 - **Size:** M. A `lib/crypto/` module of about 60 lines (the sum, the
   introduction, the exits), by Q1's head at 20 lines plus `E207`'s module form;
   a gate of about 150 lines and eight fixtures of about 20 lines each, sized
@@ -305,7 +305,7 @@ proves no provenance (`docs/arcs/parts/crypto-primitives-K23.md:246-249`).
     unbuilt (`docs/banks/erasure.md:79`, `:250`), against
     `docs/definitions/status-ledger.md:192`;
   - a condition on `key-custody/KC17`: the opened key is handed to a callback
-    generic in its brand.
+    generic in its brand, ⚑ as `E216`'s `(Node i)`.
 - **Related:** [[arcs/crypto-primitives-arc]] rows `K4` (`E206`), `K17`, `K19`,
   `K23` (`E207`), `K27` (`E212`), `K33`, `K44`, `K50`;
   [[arcs/key-custody-arc]] `KC17`; [[banks/erasure]].
