@@ -72,8 +72,8 @@ Measured 2026-10-04.
 | the nonce site table, with no row for a tag-only call | `docs/arcs/parts/crypto-primitives-K30.md:264-269` | DESIGNED, row `designed` | `K30` |
 | sealing outside registers under a custody key | `key-custody/KC81`, `docs/arcs/key-custody-arc.md:528` | row `open`, unminted | this row's persisted entries |
 | rotate, and revoke in two steps | `key-custody/KC49`, `docs/arcs/key-custody-arc.md:330`; `records/author-calls.md:636` | row `open`, unminted | the epoch |
-| the verified-subtree cache, *"tagged under `K45`'s law"*; its design holds S1, a per-fetch store with no tag, and S2, every entry tagged, and leaves the S2 fork to this row | `docs/arcs/crypto-primitives-arc.md:230`; `docs/arcs/parts/crypto-primitives-K29.md:195-221`, `:260-265`, `:294` | DESIGNED, `status: blocked` on its NEEDS-AUTHOR 4, `records/author-calls.md:717` | consumer |
-| signature-to-tag conversion under this law | `docs/arcs/crypto-primitives-arc.md:702` | row `open` | consumer |
+| the verified-subtree cache, *"tagged under `K45`'s law"*; its design holds S1, a per-fetch store with no tag, and S2, every entry tagged, and leaves the S2 fork to this row | `docs/arcs/crypto-primitives-arc.md:230`; `docs/arcs/parts/crypto-primitives-K29.md:177-221`, `:260-265`, `:294` | DESIGNED, `status: blocked` on its NEEDS-AUTHOR 4, `records/author-calls.md:717` | consumer |
+| signature-to-tag conversion under this law, which closes into this row's element as the `use` arm `u-sig a s` and §5 clauses 7 to 9, the retention clause on `records/author-calls.md:723` (`unreviewed`) | `docs/arcs/crypto-primitives-arc.md:702`; `docs/arcs/parts/crypto-primitives-K46.md:194-215`, `:267-286` | DESIGNED, `status: blocked` on its N1, `records/author-calls.md:723` | consumer, folded by a `revisit` of this file |
 | the keyed snapshot `K44`, a precomputed state the tag could run from | `docs/arcs/parts/crypto-primitives-K44.md:8`; `records/author-calls.md:686` | DESIGNED, `status: blocked` | the per-use cost |
 | any cache module, any cache tag in `lib/` | `grep -rn 'K45\|cache' lib/crypto/` returns no line | absent | — |
 | the grade carrier the rung would ride | queue row `GS2`, `docs/arcs/crypto-primitives-arc.md:1186` *"none of it built"* | absent | requirement 9 |
@@ -100,10 +100,31 @@ Measured 2026-10-04.
 - **DNSSEC is the time-bound counterpoint.** It keeps no tag, and the signer
   sets the bound (`:4066`).
 
-The verifier-identity binding has adjacent precedent, but in a verdict and not
-in a cache tag: SLSA, RATS and DDC (`records/findings.md:2782`). **`KO2`**
-(`docs/arcs/crypto-primitives-arc.md:771`), on caching a checker's verdict and
-what an upgrade does to it, has **not run**. No `FD` row answers it.
+The verifier-identity binding has adjacent precedent in a verdict: SLSA, RATS
+and DDC (`records/findings.md:2782`). FD-121 (`records/findings.md:4131-4146`,
+research **`KO2`**, `docs/arcs/crypto-primitives-arc.md:771`) finds it in a
+cache too:
+
+- **Every pinned checker cache names its checker and drops everything on an
+  upgrade by default.** rustc's incremental cache and Rocq's object files
+  refuse a file from any other compiler build. Lean does the same on its git
+  hash, but only when built with the check. Bazel rebuilds whatever a changed
+  tool fed. ccache hashes the compiler's mtime and size (`:4135-4137`).
+  rustc's reason is `:630`'s own: a cache can always be dropped, so
+  conservatism costs little (`:4135`, `:4146`).
+- **Declared-compatible exists only as ccache's override.** The user swaps
+  the compiler's identity for a string or for nothing. Nothing checks it,
+  and the manual marks it as expert use (`:4139`). That is option (b), and
+  it is the objection `:630` states.
+- **No pinned source keeps an old verdict at a lower tier.** That is
+  option (c) (`:4143`, `:4146`).
+- **No pinned source authenticates the version field.** Every header is
+  plaintext and checked by equality, so binding the version under the tag's
+  key goes past precedent (`:4143`, `:4146`). Lean's check can be compiled
+  out, which warns that a version binding can be switched off at build
+  (`:4146`).
+- These are compilers' and proof checkers' artifact caches, not a signature
+  verifier's (`:4143`).
 
 ## 3. The delta
 
@@ -206,7 +227,7 @@ takes its own label.
   the unlocker alone holds it.
 - **Costs:**
   - one derivation per advance, a 24-round call by `K35`'s gate
-    (`docs/arcs/crypto-primitives-arc.md:145` ⚑ 2026-10-04);
+    (`docs/arcs/crypto-primitives-arc.md:161`, requirement 7's ⚑ 2026-10-04);
   - one key per live epoch, against requirement 5's 4 KB floor;
   - every entry under the owner dies at once on each advance.
 - **Forbids:** a stale entry verifying even under a checker that forgot to read
@@ -230,10 +251,12 @@ takes its own label.
   - **B over A:** the tree settles this. `K23` names this row as one that adds
     its own arm (`docs/arcs/parts/crypto-primitives-K23.md:220-222`), and
     `E207`'s rule puts a separating parameter in the label.
-  - **B over C:** A8 states the epoch *"in the tag, so a stale token fails"*,
-    per capability (`.planning/CAPABILITY-USER-MODEL.md:79`), and FD-72 surface
-    8 has a revoke advance it (`records/findings.md:2759`). Shape C cannot keep
-    A8's grain without one key per capability.
+  - **B over C:** FD-72 surface 8 has a revoke advance the epoch
+    (`records/findings.md:2759`). No settled doc fixes the epoch's grain, which
+    is `KC49`'s (Q6). With the epoch in the record, any grain finer than the
+    cache key fits. Shape C fixes the grain at one key per epoch. A grain as
+    fine as the planning tier's A8, *"per capability"*, would then need one
+    cache key per capability (Q5).
   - **Shape C remains a profile's hardening.** Nothing in B blocks it. It is
     recorded here and not taken.
 - **The law, as the mint states it:**
@@ -252,6 +275,10 @@ takes its own label.
 - **Where this departs from precedent.** EVM's tag cannot say which check made
   it (FD-116 §5). This record carries `rung` and `use`, so a tag made at
   creation and a tag made after a signature verified differ in their bytes.
+  The pinned checker caches compare a plaintext version by equality, and this
+  record puts `vver` under the tag's key, which no pin shows (FD-121 §5,
+  `records/findings.md:4143`). The binding is the same as theirs. The
+  authentication of the version is this design's own.
 
 **Requirement 9's four placements** (`docs/arcs/crypto-primitives-arc.md:1162-1167`):
 
@@ -264,19 +291,21 @@ takes its own label.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 1 | Is the verifier's version a bound field, so that an upgrade kills every entry it made? | **NEEDS-AUTHOR (N1)** | `records/author-calls.md:630`, `unreviewed`. FD-116 §5 found no precedent for any option. The record keeps a `vver` field under (a) and (c). Under (b) it would also need a declared-extension relation that nothing checks |
-| 2 | Tag length | RESOLVED | 128 bits, `E212`'s site row `docs/arcs/parts/crypto-primitives-K27.md:146`, under `records/author-calls.md:637` |
+| 1 | Is the verifier's version a bound field, so that an upgrade kills every entry it made? | **NEEDS-AUTHOR (N1)** | `records/author-calls.md:630`, `unreviewed`. FD-121 makes (a) the default of every pinned checker cache, finds (b) only as ccache's unchecked override, and finds no precedent for (c) (`records/findings.md:4146`). The shape does not depend on the answer, because the record keeps a `vver` field under every option (under (b), the name of a declared-compatible class). Law clauses 2 and 4, and the witness's out-grade, do depend on it. Under (b) `check` accepts any `vver` in a declared set. Under (c) it accepts an older `vver` and returns a lowered rung. So the catalog row's *"rebuilds the record from current state"* and *"dies when any bound field moves"* are (a)'s text, and the mint waits |
+| 2 | Tag length | RESOLVED | 128 bits, `E212`'s site row `docs/arcs/parts/crypto-primitives-K27.md:146`, under `records/author-calls.md:637`. The row's length holds. Its label, `x-tag t128`, is superseded by Q4 and owed a revisit (Q15) |
 | 3 | Construction | RESOLVED | the 12-round duplex tag, `records/author-calls.md:639`; never a shortened polynomial tag, `:637` |
 | 4 | A label of its own, or `x-tag` | RESOLVED | its own arm, `docs/arcs/parts/crypto-primitives-K23.md:220-222`; `E207`'s parameter rule, `docs/elements/catalog.md:656` |
-| 5 | Epoch in the record or in the key | RESOLVED, record | A8 per capability, `.planning/CAPABILITY-USER-MODEL.md:79`; `records/findings.md:2759`. Key-per-epoch remains a profile's option |
+| 5 | Epoch in the record or in the key | RESOLVED, record | A revoke advances the epoch (`records/findings.md:2759`, FD-72 surface 8). A revoke also re-wraps under a fresh compartment key and shreds the old one (`records/author-calls.md:636`, ruled). So at compartment grain, a cache key derived under the compartment already dies on a revoke, and that is Shape C's effect for free. An epoch finer than the key needs a field in the record. Only the record keeps every grain open, and `KC49` owns the grain (Q6). Key-per-epoch remains a profile's option. A8's *"per capability"* is planning-tier context (`.planning/CAPABILITY-USER-MODEL.md:79`) and not this row's ground |
 | 6 | Where the epoch lives, and what advances it | DEFERRED(`key-custody/KC49`) | the rotate row, with the two-step revoke of `records/author-calls.md:636` |
 | 7 | Sealing of persisted entries | DEFERRED(`key-custody/KC81`) | the row cell's own assignment, `docs/arcs/crypto-primitives-arc.md:701` |
 | 8 | Whether a tag-only call takes a nonce token | DEFERRED(`crypto-primitives/K30`) | its site table holds no tag-only row (`docs/arcs/parts/crypto-primitives-K30.md:264-269`). An `x-cache` tag is deterministic in its record, so a repeat reveals only that one fact was cached twice |
-| 9 | Does the original proof survive conversion? | DEFERRED(`crypto-primitives/K46`) | the law states only clause 6 above. The conversion's own form is `K46`'s, `records/author-calls.md:631` |
+| 9 | Does the original proof survive conversion? | folded back: `K46` closes into this element | `K46`'s design returns the conversion's form to this row, as the `use` arm `u-sig a s` and §5 clauses 7 to 9 (`docs/arcs/parts/crypto-primitives-K46.md:267-286`). They land here through a `revisit` of this file. Its clause 9, retention, is `records/author-calls.md:723`, `unreviewed`. Where conversion may run is `:631`, `unreviewed`, and the receiver alone fits every option (`docs/arcs/parts/crypto-primitives-K46.md:231`) |
 | 10 | The law's reach: is `K29`'s per-fetch store an entry? | RESOLVED, no | the law's saving is a check run once *"at the crossing"* (`docs/arcs/crypto-primitives-arc.md:701`). `K29`'s S1 forbids *"an entry that outlives its fetch"* (`docs/arcs/parts/crypto-primitives-K29.md:200`), so it crosses nothing. An S2 entry that persists or crosses a process is one. This answers `K29`'s Q5 on the row's own words |
 | 11 | The verifier's measured name | DEFERRED(`crypto-primitives/K65`) | code trusted by its digest, row `designed`, `status: blocked` on its NEEDS-AUTHOR 4 |
 | 12 | The rung's carrier as a grade | owed: no roster row, queue row `GS2` | no roster row holds the grade carrier. Until `GS2` lands, `rung` is a bound field returned as a value, and refusal by type waits on `GS2` (`docs/arcs/crypto-primitives-arc.md:1186`) |
 | 13 | The verdict cache, the law's first consumer outside this arc | not this row's | unrostered, `docs/arcs/crypto-primitives-arc.md:784-791`. Its home is `independent-judgment` or `enforcement`, through queue row `AU1` |
+| 14 | `0x85` claimed twice: this row's `x-cache` and `K6`'s `x-root` | reported; the tag is assigned at mint | `K6` writes `x-root` only under its K-root option (`docs/arcs/parts/crypto-primitives-K6.md:212-215`, `:284-285`; `records/author-calls.md:692`, `unreviewed`). Both rows are unminted. Under `E207`'s extension rule (`docs/arcs/parts/crypto-primitives-K23.md:211-214`), each takes the next free `DuplexUse` tag when it mints, so the second to mint takes `0x86`. Only the tag byte moves. The shape does not |
+| 15 | `E212`'s site row puts a cached verdict and a converted signature under `x-tag t128` | owed: a `revisit` of `docs/arcs/parts/crypto-primitives-K27.md:146` at this row's mint | Q4 puts both under `x-cache` at 128 bits. The length agrees. The label drifts, as `docs/arcs/parts/crypto-primitives-K46.md:230` also reports |
 
 Q12 names no roster row. The grade carrier has none, and this run opens none,
 since its home is outside the write surface. It is reported to the parent as
@@ -294,10 +323,14 @@ owed.
 > new version is declared an extension of the old, which nothing checks; (c)
 > yes, at a named lower rung, accepted only where a requirement admits that
 > rung. **Recommended:** (a) for the canonical profile, with (c) as a lighter
-> profile's option, as `:630` recommends. FD-116 found no published system that
-> binds a verifier's version into a cached tag, so the choice rests on the
-> argument at `.planning/CRYPTO-OPTIMIZATION.md:399-403` and not on precedent.
-> `KO2`, which would test it, has not run.
+> profile's option, as `:630` recommends. FD-121 (research `KO2`) finds (a) the
+> default of every pinned checker cache: rustc, Rocq, Lean when built with its
+> check, Bazel and ccache. It finds (b) only as ccache's unchecked override,
+> marked as expert use, and (c) nowhere. Every pinned cache checks its version
+> as plaintext by equality, so binding the version under the tag's key is this
+> design's own (`records/findings.md:4146`). **What changes with the answer.**
+> The shape does not. The text of law clauses 2 and 4, and `check`'s
+> out-grade, do.
 
 ## 6. The mint packet
 
@@ -307,7 +340,7 @@ owed.
 - **Band:** `UNASSIGNED`. The arc reserves no block, so the mint takes the next
   free number tree-wide.
 - **Catalog row:**
-  `| E<NN> | **The cache law: a cached fact is a 16-byte x-cache tag under its owner's cache key over (obj, vid, vver, ep, use, rung), and check rebuilds the record from current state.** A fact composes at its recorded rung (records/author-calls.md:616), meets no requirement naming a signature (:618), dies when any bound field moves, and is sealed under a custody key when held outside registers (key-custody/KC81). Creating an entry never destroys the evidence it caches. One DuplexUse arm, x-cache 0x85 at 128 bits, and one DeriveUse edge in E216's table. | law | OURS | Not built | FD-72 §5 bind-and-check (records/findings.md:2786-2794); Linux EVM's verify-then-HMAC, FD-116 (EVMMAIN, EVMCRYPTO), which binds no verifier, epoch or rung | SH |`
+  `| E<NN> | **The cache law: a cached fact is a 16-byte x-cache tag under its owner's cache key over (obj, vid, vver, ep, use, rung), and check rebuilds the record from current state.** A fact composes at its recorded rung (records/author-calls.md:616), meets no requirement naming a signature (:618), dies when any bound field moves, and is sealed under a custody key when held outside registers (key-custody/KC81). Creating an entry never destroys the evidence it caches. One DuplexUse arm, x-cache at the next free DuplexUse tag (0x85 unless K6's x-root mints first) at 128 bits, and one DeriveUse edge in E216's table. | law | OURS | Not built | FD-72 §5 bind-and-check (records/findings.md:2786-2794); Linux EVM's verify-then-HMAC, FD-116 (EVMMAIN, EVMCRYPTO), which binds no verifier, epoch or rung; checker caches that drop every entry on a checker upgrade, FD-121 (RUSTCINCFF, CCACHEMAN), each comparing a plaintext version by equality | SH |`
 - **Ledger row:**
   `| E<NN> | cachelaw | design | the cache law: CacheRec and its encoding, the x-cache arm, the cache key's E216 edge, bind and check returning Cached u r, and the death-by-binding rule | E207, E212, E214, E216 | SH |`
 - **Size:** an estimate, unmeasured. It is one new module of about 120 to 180
@@ -318,10 +351,89 @@ owed.
   mutant. The basis is the size of `E207`'s SPEC, three sums and one encoder
   (`docs/elements/specs/E207-domain-separator-SPEC.md:97-98`). No row here has
   been built to compare against.
-- **Blocked on:** N1 for `vver`'s meaning. The module waits on `E207`, `E212`,
-  `E214` and `E216` being built. All four are `design`.
-- **Related:** `K29` (Q5 answered at Q10), `K46`, `K27`, `K23`, `K30`, `K44`,
-  `K65`; `key-custody/KC49`, `KC81`; [[records/findings]] FD-72, FD-116;
-  research `KO2` owed.
+- **Blocked on:**
+  - N1, for `vver`'s meaning and for the text of clauses 2 and 4;
+  - the `revisit` that folds `K46`'s arm and clauses 7 to 9 into this packet,
+    which waits in turn on `records/author-calls.md:723` for clause 9.
+
+  The module waits on `E207`, `E212`, `E214` and `E216` being built. All four
+  are `design`.
+- **Related:** `K29` (Q5 answered at Q10), `K46`, `K27`, `K23`, `K6`, `K30`,
+  `K44`, `K65`; `key-custody/KC49`, `KC81`; [[records/findings]] FD-72,
+  FD-116, FD-121 (research `KO1` and `KO2`, both run).
 
 Every `E#` named here is already minted.
+
+## 7. Design audit, 2026-10-04
+
+`pipeline-audit` at DESIGN level, at `9dfbc20`, with `K46`'s design read
+beside this one. **Verdict: BLOCKED.** Nothing was minted. The status stays
+`blocked` while `records/author-calls.md:630` is open.
+
+**What holds.**
+
+- Every §2 citation was opened. Apart from the FIXes below, each says what
+  §2 says.
+- **Shape B holds under every option of `:630`.** The record carries `vver`
+  under (a), (b) and (c). The arm, the 128-bit length, the `E216` edge and
+  the epoch in the record are untouched by the answer. What moves is law
+  clauses 2 and 4 and `check`'s out-grade (Q1). So N1 blocks the mint text
+  and not the shape.
+- FD-116's quotes at `records/findings.md:4063-4070` say what §2 says.
+- FD-121 confirms (a) as published default and leaves the MAC over `vver`
+  as this design's own. The design now cites it in §2, at Q1, in N1 and in
+  the catalog's precedent cell.
+- The four `E#` dependencies are minted at `design`
+  (`docs/elements/ledger.md:478`, `:483`, `:485`, `:487`).
+- No band is reserved, so `UNASSIGNED` is correct.
+
+**FIXes made here.**
+
+- §2 claimed *"`KO2` … has not run. No `FD` row answers it"*. FD-121
+  answers it. §2 now carries FD-121's findings, N1's precedent sentence is
+  rewritten, and *"research `KO2` owed"* is struck from §6.
+- §2's `K46` row read *"row `open`"*. The row is `designed` and its design
+  closes into this element. Rows for `:723`, `K6`'s `0x85` and `E212`'s
+  drift were added.
+- `K29`'s S1 begins at `:177`, not `:195`.
+- Shape C's 24-round citation pointed at `docs/arcs/crypto-primitives-arc.md:145`.
+  The ⚑ sits in requirement 7's text at `:161`.
+- Q5 and *"B over C"* rested on A8 at
+  `.planning/CAPABILITY-USER-MODEL.md:79`, which is the agent tier and no
+  settled doc. They now rest on FD-72 surface 8, on `:636`'s ruled re-wrap
+  and on `KC49`'s ownership of the grain, with A8 kept as context.
+- Q9 deferred to `K46`, but `K46` hands the form back
+  (`docs/arcs/parts/crypto-primitives-K46.md:267-286`). It now reads as a
+  fold.
+- The catalog row fixed `0x85`, which `K6`'s `x-root` also claims
+  (`docs/arcs/parts/crypto-primitives-K6.md:215`, `:285`). It now reads the
+  next free tag (Q14).
+- `E212`'s site row (`docs/arcs/parts/crypto-primitives-K27.md:146`) places
+  both consumers under `x-tag t128`, against Q4. Q2 notes this, and Q15
+  owes the revisit.
+
+**FLAGs.**
+
+- **F1, N1 blocks the mint text (blocking).** The question is
+  `records/author-calls.md:630`, put verbatim at §5 N1: *whether a cached
+  fact's tag binds the verifier's version, so that a new verifier version
+  invalidates every entry the old one made.* The shape stands under every
+  option. The catalog row's *"rebuilds the record from current state"* and
+  *"dies when any bound field moves"* are (a)'s text. Under (b) or (c),
+  clauses 2 and 4 change.
+- **F2, `K46`'s clauses must enter this packet before mint (blocking).**
+  `K46` closes into this element, adding `u-sig a s` and clauses 7 to 9
+  (`docs/arcs/parts/crypto-primitives-K46.md:267-286`). Minting without them
+  mints an element that the next revisit amends. Clause 9 is
+  `records/author-calls.md:723`, verbatim: *whether the canonical profile
+  keeps a signature after converting it to a tag at the receiver.* The
+  revisit can write clause 9 as *"by `:723`"*, but the catalog row's
+  retention sentence is (a)'s text.
+- **F3, tier (non-blocking).** §2's *"reached by"* cells and Shape C still
+  cite `.planning/` (`CRYPTO-OPTIMIZATION.md:185-191`, `:388-405`;
+  `CAPABILITY-USER-MODEL.md:79`). The tree is clean and nothing dangles.
+  None of these is the ground of a RESOLVED.
+
+**Next step.** The author rules `:630` and `:723`. A `revisit` of this file
+then folds `K46`'s arm and clauses 7 to 9 into §5 and §6, and a re-audit
+mints.
