@@ -388,6 +388,12 @@ run_phase 36 "the membrane refused at the call (E171)"          membrane.sh
 # resolve and a compile.
 run_phase 37 "extern honesty, load and emit (E204)"   extern-honesty.sh
 
+# ---- Phase 38: the Keccak-p[1600, nr] permutation (E205) ----------------------
+# 34 is claimed by tools/test/shape-census.sh and 35 by the E202 SPEC, so 38 is
+# the first free. Step 1 holds its rows: the constant generators against the
+# KECCAKIV1600 pin, and three mutants each building a fixture over a scratch lib/.
+run_phase 38 "the Keccak-p[1600, nr] permutation (E205)"   keccak-p.sh
+
 # ---- registration: the witness for every dispatch line above ----------------
 # not-a-phase: this file IS the dispatch table; the block below invokes its witness.
 #
