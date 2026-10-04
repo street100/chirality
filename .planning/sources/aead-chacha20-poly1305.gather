@@ -1,4 +1,4 @@
 construction	RFC8439	run	RFC 8439, raw
 properties	RFC9771	run	Properties of AEAD Algorithms, 21 properties, raw
 limits	AEADLIMITS	run	draft-irtf-cfrg-aead-limits-07, raw
-known-gaps	-	UNRUN	partitioning oracles, key commitment of this construction
+known-gaps	LENPART	run	key commitment and the partitioning oracle, records/findings.md FD-101 (KG2). LENPART, KCABUSE, BHCMT, ASCONCMT, SPONGECMT, CTXCAE transcribed by pdf.js; AEADPROPS raw. CMT-1-insecure by BHCMT:111, KCABUSE:484-486, LENPART:78; the Poly1305 multi-collision reaches degree ten (LENPART:870-871); transforms and costs at FD-101 item 6. LENPART's full version, with the Poly1305 details, was not fetched. Beside it: the composed bound, POLY1305AES, CCPOLYSU, CCPOLYMU, transcribed, FD-102 (KP1); the round margin, CHACHALATIN, CHACHAPUNCT, CHACHAREBITP, CHACHASDSM25, CHACHAWDL25, transcribed, FD-104 (KP2)
