@@ -16,11 +16,11 @@ cites is unverified.
 ### CK-01 the arc's unanchored FLAG was discharged by the goal edit it asked for
 
 - state:    FIXED
-- claim:    `docs/arcs/checker-core-arc.md:394-407` read that this arc is unanchored on the `arc -> goal done-condition` rung, that `docs/goals/self-hosting.md` conditions 4 and 5 name `[[arcs/sys-face-arc]]` and nothing else, and that the goal edit naming this arc is owed.
+- claim:    `docs/arcs/checker-core-arc.md:405-420` read that this arc is unanchored on the `arc -> goal done-condition` rung, that `docs/goals/self-hosting.md` conditions 4 and 5 name `[[arcs/sys-face-arc]]` and nothing else, and that the goal edit naming this arc is owed.
 - measured: the goal side moved. `749ce10` landed the edit: condition 4 at `docs/goals/self-hosting.md:62-64` names `[[arcs/checker-core-arc]]` with the requirements carrying it, and the subject-arc table at `:102-107` carries this arc's row opened with 18 elements. `python3 tools/lens/lens.py chain` reads `arc -> goal done-condition` at 37 of 37 on 2026-09-18, where the FLAG recorded 34 of 35. The four internal spans the FLAG cited, `:62-64`, `:71-73`, `:88-89` and `:104-108`, pointed into the pre-edit goal and two of them now land elsewhere, so the FLAG was carrying dead line numbers as well as a dead claim. The one half that stands is the `⚑` at `docs/goals/self-hosting.md:124`: `docs/goals/README.md:48` still reads *"none open, and see Rules"* for this goal, true of conditions 1 to 3 and false of 4 and 5.
-- evidence: docs/arcs/checker-core-arc.md:394-407, docs/goals/self-hosting.md:62-64, :102-107, :124, docs/goals/README.md:48, tools/lens/lens.py:255
+- evidence: docs/arcs/checker-core-arc.md:405-420, docs/goals/self-hosting.md:62-64, :102-107, :124, docs/goals/README.md:48, tools/lens/lens.py:255
 - checked:  2026-09-18
-- element:  none. The verdict is AMEND and the correction is in place at `docs/arcs/checker-core-arc.md:394-407`
+- element:  none. The verdict is AMEND and the correction is in place at `docs/arcs/checker-core-arc.md:405-420`
 
 ## The Term walk
 
@@ -82,3 +82,12 @@ its FLAGs as measurements it bears.
 - evidence: docs/arcs/parts/checker-core-CK20.md:8-9 (frontmatter), :210 (question 4), :213-242 (ruled 4), :272 (needed and unrostered); records/author-calls.md:538
 - checked:  2026-10-01
 - element:  `checker-core/CK20`, `unminted`, part `draft`, next stage the design audit (`pipeline-audit` DESIGN). Question 3 reads RESOLVED (equality, eta as the coercion) and was outside this trigger's reach: its rationale cites the seat's equality in `conv-struct`, which `enforcement/N25` moves to subsumption in `subtype` (`docs/arcs/parts/enforcement-N25.md:190-193`, `:223-225`, `:352`). That is a second trigger and a run of its own. No element minted, nothing under `lib/` or `prog/` changed, the arc file and register untouched.
+
+### CK-08 author call B is ruled, sized types and lexicographic measures take rows beside the flip, and `CK22` gives up `E47`
+
+- state:    FIXED
+- claim:    `docs/arcs/checker-core-arc.md` refused `E47` and `E50` under *What this arc does not take* as stated by no goal, carried `E47` in `CK22`'s element cell, read `CK22` blocked on author call B with no register row, read `CK12`'s flip as turning on an `E47` this arc refuses, and read `E50` unhomed
+- measured: **RESCOPE.** Trigger: an author call answered, `records/author-calls.md:555`, `ruled` 2026-10-03, option (a), the author's words *"they need homing and scheduling and a fits what id picture"*. The arc moves; the code does not. `docs/elements/catalog.md:177` reads `E47` sized types `not built` and `:180` reads `E50` lexicographic and mutual measures `not built`; a grep for `sized` over `lib/typing/` and `lib/surface/` returns nothing, 2026-10-03; `lib/typing/totality.chiral:11-13` defers mutual and lexicographic recursion to `E50` and gates the flip on `E47` and `E50`, and `check-termination` proves only a single position decreasing on every self-call (`:374-375`, `:376-387`). Rows `CK29` (`E47`, G3, primitive, new, requirement 4) and `CK30` (`E50`, G3, law, new, requirement 4) open at `open`. `CK22` keeps the flip and reads `unminted`, its block lifted. The count line reads thirty, the scope bullet is struck under a `⚑` line, `CK12`'s blocking cell and two FLAGs carry `⚑` corrections, coverage lists both rows under requirement 4, and the open and designed counts are re-counted as ten and three. `docs/elements/ledger.md:106` reads `E50` `built` against the catalog and the classifier's scope line
+- evidence: records/author-calls.md:555; docs/elements/catalog.md:105, :177, :180; docs/elements/ledger.md:106; lib/typing/totality.chiral:11-13, :374-375, :376-387; records/homing-triage.md:252-255; docs/arcs/checker-core-arc.md `checker-core/CK12`, `CK22`, `CK29`, `CK30`
+- checked:  2026-10-03
+- element:  `checker-core/CK29` (`E47`) and `CK30` (`E50`), state `open`, next stage `element-design`; `CK22`, `unminted`, unblocked. Outside this trigger: `E48` (`CK17`) and `E153` under the same ruling; `records/author-calls.md:645`, the evaluator core's totality posture, ruled, which reaches `CK7` and is a run of its own; `:654`, termination by default as `CK22`'s landing. Owed elsewhere: `docs/elements/ledger.md:106`'s `E50` state, and UNS-12 in `records/lenses/unspoken.md`, whose element is now rostered. No element minted, nothing under `lib/` or `prog/` changed

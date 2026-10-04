@@ -489,7 +489,7 @@ Do not re-measure these here; each arc carries the measurement.
 | arc | cells |
 |---|---|
 | `sys-face`, `docs/arcs/sys-face-arc.md:349-354` | `docs/elements/catalog.md:143` for E28's `munmap`, `:425` for E98, `:426` for E99, `:435` for E103 |
-| `checker-core`, `docs/arcs/checker-core-arc.md:385-392` | `:108` for E14's file, `:434` for E102's four enhancements, `:109` for E79's group pass, and E2's residue list |
+| `checker-core`, `docs/arcs/checker-core-arc.md:389-403` | `:108` for E14's file, `:434` for E102's four enhancements, `:109` for E79's group pass, and E2's residue list |
 | `lowering-and-emit`, `docs/arcs/lowering-and-emit-arc.md:385-395` | `:419` for E95, `:263` for E69 |
 | `substrate-floor`, `docs/arcs/substrate-floor-arc.md:356-370` | `:357` for E90, `:358` for E91 |
 

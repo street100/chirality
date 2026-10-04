@@ -321,7 +321,7 @@ takes no design. `direct` is terminal and set when the decision note and G5's
 repair land, so no state fits before them.
 
 **The seam with `checker-core`.** That arc holds the built reader as `E1`,
-`E101` and `E102` under [[goals/self-hosting]] (`docs/arcs/checker-core-arc.md:196-198`).
+`E101` and `E102` under [[goals/self-hosting]] (`docs/arcs/checker-core-arc.md:199-201`).
 `SY5` to `SY11` hold new guarantees on the same file,
 `lib/surface/sexp.chiral`, under this goal and [[goals/enforcement]]. Each design
 names the `CK` row it meets.

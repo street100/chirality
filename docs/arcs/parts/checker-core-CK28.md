@@ -112,7 +112,7 @@ the reason `docs/arcs/parts/native-window-W6.md:139` cites.
 **Drift from the stage prompt.** Fact 1 holds: c1 checks OK and runs to 139.
 Fact 2 holds: `handle-def4` is `lib/surface/parse.chiral:568-583`. The roster
 row's citation `docs/definitions/bug-classes.md:438` reads `:441` at HEAD; the
-arc's table at `docs/arcs/checker-core-arc.md:549` carries the same stale line.
+arc's table at `docs/arcs/checker-core-arc.md:575` carries the same stale line.
 `lib/typing/diag.chiral:99-113` holds 38 `Judg` constructors, as `CK19` reads.
 
 ## 3. The delta
@@ -259,7 +259,7 @@ form.
 |---|---|---|
 | a def whose name an extern, a constructor or a data type already holds. `(def + ...)` loads and hides the prelude extern; `(def true I64 7)` loads and is unreachable, because a constructor resolves before a global | `.planning/FORM-INVENTORY.md` §4 `def`, *Hazard*; `lib/surface/surface.chiral:118-132` | `checker-core`, beside this row: the same install discipline across the four namespaces |
 | the emit refusal `duplicate label (an object def collides with the linked runtime)` names the runtime for a collision between two source defs | probes c2, c2s, c2x; `lib/lowering/compile-emit.chiral:362` per the inventory | `lowering-and-emit`, a message row; this row stops the class reaching it from source |
-| the roster row and the arc table cite `bug-classes.md:438`, which reads `:441` | `docs/arcs/checker-core-arc.md:223`, `:549` | `doc-audit` on the arc, or `ledger-lint` check repointing |
+| the roster row and the arc table cite `bug-classes.md:438`, which reads `:441` | `docs/arcs/checker-core-arc.md:226`, `:549` | `doc-audit` on the arc, or `ledger-lint` check repointing |
 
 ### NEEDS-AUTHOR
 

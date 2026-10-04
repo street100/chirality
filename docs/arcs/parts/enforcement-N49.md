@@ -57,7 +57,7 @@ scratchpad. Nothing under `lib/`, `prog/` or `bin/` was written.
 | the census rule: every site accounted, block on unlisted, stale, unowned | `docs/decisions/decision-census-gates.md` | ruled 2026-10-03 | `N48`, and this row |
 | the cost ruling: cost picks a mutant's tier and exempts none | `records/author-calls.md:549` | ruled 2026-10-03 | `N11`, `N44`, `N45`, this row |
 | the tier rows: changed lines per change, the full set at promotion | `enforcement/N44`, widened to FD-73 §7 C1 | open | |
-| the rule mutant per arm over the kernel | `checker-core/CK26`, `docs/arcs/checker-core-arc.md:221` | open, unminted | |
+| the rule mutant per arm over the kernel | `checker-core/CK26`, `docs/arcs/checker-core-arc.md:224` | open, unminted | |
 | the arm-level baseline: 2 of 38 arms carry a rule mutant | `docs/definitions/status-ledger.md:201` | measured 2026-10-01 | nothing re-derives it |
 
 **The probes.** Ten builds, run against the committed `bin/chirality-bin`

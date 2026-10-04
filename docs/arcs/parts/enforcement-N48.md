@@ -49,9 +49,9 @@ Measured 2026-10-03 at `db52aa3`.
 | kernel rules as data: `JForm`, `SpecRule (form name statement)`, `Spec` | `lib/typing/kernel-core.chiral:27-29` (60 L) | SEEDED: no value populates them, zero importers | nothing. `docs/elements/ledger.md:446` reads `kernel-spec` OWNERLESS, an author call |
 | tal semantics as data: `SpecEntry`, two entries (`div`, `byte-zero`) | `lib/lowering/tal/spec.chiral:43`, `:125` (126 L) | SEEDED: zero importers | nothing |
 | the prose of tal semantics, spec-as-golden | `docs/definitions/tal-spec.md:10-36` | provisional, unratified | `tal/spec.chiral` is its data form |
-| a generator keyed to `infer`'s arms, quantified over the closed sum | `tools/test/samples/e170_infer_arms.prog`, cited by `docs/arcs/checker-core-arc.md:203` | written | no dispatched phase names it |
+| a generator keyed to `infer`'s arms, quantified over the closed sum | `tools/test/samples/e170_infer_arms.prog`, cited by `docs/arcs/checker-core-arc.md:206` | written | no dispatched phase names it |
 | the arm-level baseline: 5 of 38 arms with a refusal fixture in a dispatched phase, 2 with a rule mutant | `docs/definitions/status-ledger.md:171` | measured 2026-10-01 | nothing re-derives it |
-| an arm-level coverage instrument, wanted | `checker-core/CK19`, `docs/arcs/checker-core-arc.md:214` | open, unminted | |
+| an arm-level coverage instrument, wanted | `checker-core/CK19`, `docs/arcs/checker-core-arc.md:217` | open, unminted | |
 
 **The probe.** `sites.py`, run from the scratchpad and not committed, reads both
 modules with comments stripped, finds every construction of a `Judg` arm or of

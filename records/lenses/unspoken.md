@@ -163,7 +163,7 @@
 - about:    E47
 - claim:    docs/goals/README.md states "An element belongs to at least one arc." E47 is minted and carries ledger state `design`.
 - measured: no file in docs/arcs/ names E47. Title: Sized types (termination promotion) ⚑ RULED 2026-10-01 under the author's homing call of 2026-09-10: E47 now holds a named roster row, `checker-core/CK22` (`114ca90`), so the claim above is satisfied.
-- evidence: docs/elements/catalog.md:174, docs/elements/ledger.md:103, docs/arcs/checker-core-arc.md:217
+- evidence: docs/elements/catalog.md:174, docs/elements/ledger.md:103, docs/arcs/checker-core-arc.md:220
 - checked:  2026-10-01
 - owner:    `checker-core/CK22`
 - from:     none
@@ -177,7 +177,7 @@
 - about:    E48
 - claim:    docs/goals/README.md states "An element belongs to at least one arc." E48 is minted and carries ledger state `design`.
 - measured: no file in docs/arcs/ names E48. Title: Dependent records / telescopes (field dependence) ⚑ RULED 2026-09-18 under the author's homing call of 2026-09-10: E48 now holds a named roster row, `checker-core/CK17`, so the claim above is satisfied and this row's own measurement that no file in docs/arcs/ names E48 is false as of the commit that homed it.
-- evidence: docs/elements/catalog.md:175, docs/elements/ledger.md:90, docs/arcs/checker-core-arc.md:205
+- evidence: docs/elements/catalog.md:175, docs/elements/ledger.md:90, docs/arcs/checker-core-arc.md:208
 - checked:  2026-09-18
 - owner:    `checker-core/CK17`
 - from:     none
@@ -736,7 +736,7 @@
 - level:    element
 - about:    E52
 - claim:    docs/goals/README.md states "An element belongs to at least one arc." E52 is minted, carries ledger state `design`, and was sorted `OT` by the author on 2026-09-15.
-- measured: 2026-10-01. `checker-core-arc.md:350`, `:353`, `:394`, `orchestration-engine-arc.md:270` and `ownership-and-trust-arc.md` name E52 in prose; no roster table carries it. Queue FE8 owes the row in [[arcs/ownership-and-trust-arc]], planning only under [[decisions/decision-scope]]. Title: Kernel-core certificate split.
+- measured: 2026-10-01. `checker-core-arc.md:354`, `:353`, `:394`, `orchestration-engine-arc.md:270` and `ownership-and-trust-arc.md` name E52 in prose; no roster table carries it. Queue FE8 owes the row in [[arcs/ownership-and-trust-arc]], planning only under [[decisions/decision-scope]]. Title: Kernel-core certificate split.
 - evidence: docs/elements/catalog.md:194, docs/elements/ledger.md:241, :589
 - checked:  2026-10-01
 - owner:    none. ⚑ 2026-10-01: the ownership-and-trust revisit `e728d62` homed eight `OT` elements and left `E52` on [[records/homing-triage]] question G, now a register row in [[records/author-calls]].

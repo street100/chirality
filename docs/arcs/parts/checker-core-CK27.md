@@ -153,7 +153,7 @@ the table this row builds.
 Fact 1 holds: PRB-106 reproduces at `273e2df`. Fact 2 holds: `op->symop` is
 `lib/module/loader.chiral:21-25`. The register claim drifts, as above. The
 roster row and the arc's table cite `bug-classes.md:437`, which reads `:440`
-(`docs/arcs/checker-core-arc.md:222`, `:548`). `docs/examples/_CHEATSHEET.md:77`
+(`docs/arcs/checker-core-arc.md:225`, `:548`). `docs/examples/_CHEATSHEET.md:77`
 and `.planning/DISPATCH-QUEUE.md:343` cite `loader.chiral:20`, which is
 `eff->seat`.
 
@@ -303,7 +303,7 @@ table, so no row names the not-equal token.
 | check H repointed at the live table, so the cheatsheet's operators are checked again | `tools/ledger-lint/ledger-lint.py:595-617` reads the cut `refine.py`; `records/lenses/limits.md` LIM-01; `.planning/DISPATCH-QUEUE.md:343` | `ledger-lint`, after this row builds: `symop-tok` is the one source |
 | `(refine I64)` with no atoms loads, a second spelling of `I64` | `.planning/FORM-INVENTORY.md` refine section, *Hazard* | `surface-syntax/SY6`, rule 4, or a row beside this one |
 | two design documents write `(= 56)` for equality | `docs/examples/E34-elf-writer.md:184`; `docs/elements/specs/E34-elf-writer-SPEC.md:167` | `doc-audit` on both after this row builds; the refusal then catches the form if it is ever written |
-| the roster row and the arc table cite `bug-classes.md:437`, which reads `:440`; the cheatsheet and the queue cite `loader.chiral:20`, which reads `:21` | `docs/arcs/checker-core-arc.md:222`, `:548`; `docs/examples/_CHEATSHEET.md:77`; `.planning/DISPATCH-QUEUE.md:343` | `doc-audit` on the arc; the cheatsheet line is rewritten in the build |
+| the roster row and the arc table cite `bug-classes.md:437`, which reads `:440`; the cheatsheet and the queue cite `loader.chiral:20`, which reads `:21` | `docs/arcs/checker-core-arc.md:225`, `:548`; `docs/examples/_CHEATSHEET.md:77`; `.planning/DISPATCH-QUEUE.md:343` | `doc-audit` on the arc; the cheatsheet line is rewritten in the build |
 
 ### NEEDS-AUTHOR
 
