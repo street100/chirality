@@ -28,8 +28,8 @@ updated: 2026-10-04
   the derived key's index; requirement 6, "the crypto modules carry no identity,
   principal or permission type" (`:142` onward), for what an edge may name.
 - **Goal:** [[goals/own-web]], condition 4 (`docs/goals/own-web.md:46`).
-- **The boundary.** `K18` owns the root: which draw a derivation replaces and the
-  root's min-entropy. `K23` (`E207`) owns the label's byte encoding and the
+- **The boundary.** `K18` (`E215`) owns the root's draw and which draw a derivation replaces; its
+  design states no min-entropy, so the 256-bit floor is this row's (question 8). `K23` (`E207`) owns the label's byte encoding and the
   framing of several context fields (`docs/arcs/parts/crypto-primitives-K23.md:170-175`).
   `K36` (`E214`) owns the index's carrier. This row owns the property, the
   edges, which fields an edge's context holds (`K23`'s question 9,
@@ -95,7 +95,7 @@ Each read at its pin on 2026-10-04.
 5. **A secret of sufficient min-entropy may be absorbed as it is.**
    RFC9861:1020 "input must be an injective encoding of secret and
    diversification", and RFC9861:1022-1025, the input "does not need to be
-   uniformly distributed" but "needs to have sufficient min-entropy".
+   uniformly distributed" but "needs to have sufficient min-entropy". RFC9861:1016-1019 says this of TurboSHAKE and KangarooTwelve, the same sponge at capacity 512 and 12 rounds; `derive` runs the full 24.
 
 ### Probes, 2026-10-04
 
@@ -114,7 +114,7 @@ Five scratch programs on `E214`'s head, with a `Leaf` record beside `Key`,
 P1 shows the path is ordered. P2 shows siblings that differ only in run-time
 context share an index, as `E214`'s question 3 settles. P3 and P4 show an
 inner key and a leaf as two records over one index refuse each other at load.
-P2 and P5 repeat GAP-29's constructor case.
+P2 and P5 repeat GAP-29's constructor case. The audit's P6 (2026-10-04, `Node` and `Key` named as in Shape B) derives a `Node` and a `Key` from one parent under one label in one def: it loads and fails only `call target not lowered: derive-node`, so the checker admits two children with equal bytes in two constructions, which C3 forbids and the gate's check 3 convicts.
 
 ## 3. The delta
 
@@ -129,7 +129,7 @@ P2 and P5 repeat GAP-29's constructor case.
    takes and what the duplex takes, and `K23` admits one key reaching both
    constructions (`docs/arcs/parts/crypto-primitives-K23.md:203-205`). The pinned
    PRF experiment gives the attacker the keyed function and the permutation
-   alone (SPONGEFUNCS:2790-2799), so a parent also keyed into the 12-round
+   alone (SPONGEFUNCS:2803-2807), so a parent also keyed into the 12-round
    duplex sits outside every pin in §2, and an attack on that duplex reaching
    its key reaches the whole subtree, inside a 3-round margin.
 4. **The forest.** "One seed" holds per identity. A pairing output, a ceremony
@@ -164,7 +164,7 @@ keeps it. The shapes differ on how a node's use is held and how an edge runs.
   beside `Key`, which GAP-28 leaves forgeable as it does `Key`; `KC17`'s opened
   root changes type.
 - **Forbids:** a node handed to a keyed module, and a leaf handed to `derive`,
-  at load (P3, P4). With it, an attack on a leaf through the 12-round duplex
+  at load (P3, P4). A `Node` and a `Key` at one label under one parent still load (P6), so C3 and the gate's check 3 hold that pair where no load refusal does. With it, an attack on a leaf through the 12-round duplex
   reaches that leaf alone.
 
 ### Shape C: serial edges, each step erasing its parent
@@ -209,11 +209,11 @@ held nodes' subtrees beyond a bound of the form
    rounds and capacity 512, so the flat sponge claim covers it
    (KECCAKREF:256-261).
 3. **C3, distinct inputs per parent.** Under one parent no two children share
-   `(u, x)`. `E207`'s encoding is prefix-free (`docs/arcs/parts/crypto-primitives-K23.md:164-168`),
+   `(u, x)`, a `Node` child and a `Key` child counted alike, so each label yields one kind (the edge table's last column but one). `E207`'s encoding is prefix-free (`docs/arcs/parts/crypto-primitives-K23.md:164-168`),
    so distinct pairs give distinct inputs, and SPONGEFUNCS:569-572 makes them
    independent functions. The label sits ahead of the key, which departs from
    SPONGEFUNCS:592's two placements; it is a fixed public prefix, so by the same
-   lines `RO(enc(u) || K || x)` is `RO_u(K || x)`, the key-first form.
+   lines `RO(enc(u) || K || x)` is `RO_u(K || x)`, the key-first form of SPONGEFUNCS:2786 and :2792, and SPONGEFUNCS:577 fixes "the ﬁrst part of the input to a namespace name" in the same way. No pin states the composition; each step is pinned, in the random-oracle model, and reaches the sponge through SPONGEFUNCS:2802-2810 and C2.
 4. **C4, one construction per key.** A node that derives is never a keyed
    module's key, and a leaf never derives (Shape B).
 5. **C5, keys at 256 bits.** Every `DeriveUse` arm reads 256 bits
@@ -263,15 +263,15 @@ or an epoch. No edge's context holds a peer's or a holder's identity.
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
 | 1 | Is the tree `E214`'s index or something it adds | RESOLVED | the index: a node's path is its `KeyIx` term, P1 shows it ordered, and run-time context is unindexed (`docs/arcs/parts/crypto-primitives-K36.md:237`, P2). Shape B adds a record over the same index and no index |
-| 2 | Where the independence claim rests | RESOLVED for one level and for leaves seen; owed for held inner nodes | §5's law, on SPONGEFUNCS:2783-2816, :569-571, :2052-2053, KECCAKREF:256-261, FARFREKEY:526-532; held inner nodes wait on `K35-R1` |
-| 3 | A key both deriving and keying the duplex | RESOLVED | Shape B, from the row (`docs/arcs/crypto-primitives-arc.md:236`), the experiment's hypothesis at SPONGEFUNCS:2790-2799, and the keyed margin at `records/findings.md:1428`. A condition on `K19`: the label-in-associated-data placement (`docs/arcs/parts/crypto-primitives-K23.md:229-230`) is open only for a key that is a leaf |
+| 2 | Where the independence claim rests | RESOLVED for one level and for leaves seen; owed for held inner nodes | §5's law, on SPONGEFUNCS:2783-2816, :569-572, :2052-2053, KECCAKREF:256-261, FARFREKEY:526-532; held inner nodes wait on `K35-R1` |
+| 3 | A key both deriving and keying the duplex | RESOLVED | Shape B, from the row (`docs/arcs/crypto-primitives-arc.md:236`), the experiment's hypothesis at SPONGEFUNCS:2790-2799 and :2803-2807, and the keyed margin at `records/findings.md:1428`. A condition on `K19`: the label-in-associated-data placement (`docs/arcs/parts/crypto-primitives-K23.md:229-230`) is open only for a key that is a leaf |
 | 4 | The fields a derivation's context holds (`K23`'s question 9) | RESOLVED | the rule and the table above; at most 16 B per edge named today |
-| 5 | The new labels | RESOLVED in rule, written by `E207` | `d-stage s` and `d-epoch`, by `K23`'s extension rule (`docs/arcs/parts/crypto-primitives-K23.md:211-213`, `:220`). `d-epoch` lands only if `K30`'s R2 is ruled |
+| 5 | The new labels | RESOLVED in rule, written by `E207` | `d-stage s` and `d-epoch`, by `K23`'s extension rule (`docs/arcs/parts/crypto-primitives-K23.md:211-213`, `:220`). Each stays at 5 B or less: one `T` byte in `0x40` to `0x7F`, three bytes of `left_encode(256)`, and for `d-stage s` one `F` byte, so the stage set holds at most 256 values; the code stays prefix-free (`docs/arcs/parts/crypto-primitives-K23.md:164-166`) and the context keeps its 98 B (`:173-174`). `d-epoch` lands only if `K30`'s R2 (`records/author-calls.md:682`, open) is ruled |
 | 6 | The stage field's closed set | owed, unrostered | the boot chain's stages; no row of this arc holds them |
 | 7 | The epoch edge | DEFERRED(`K30`) | `K30`'s question 2, NEEDS-AUTHOR at `docs/arcs/parts/crypto-primitives-K30.md:275`. This row places the edge under either answer and leans on neither |
-| 8 | The root's min-entropy and draw | DEFERRED(`K18`) | `docs/arcs/crypto-primitives-arc.md:219` |
+| 8 | The root's min-entropy and draw | the draw DEFERRED(`E215`, `docs/arcs/crypto-primitives-arc.md:219`); the floor stated here | the law's 256 bits is this row's statement. `E215`'s design (`docs/arcs/parts/crypto-primitives-K18.md`) states no min-entropy and no root length, measured by grep on 2026-10-04, so a draw meeting the floor is owed by a revisit of `E215` |
 | 9 | Where a root opens, and as which record | DEFERRED(`key-custody/KC17`) | `E214`'s question 8 already puts it there (`docs/arcs/parts/crypto-primitives-K36.md:242`); this row adds that it opens as a `Node` |
-| 10 | Serial edges, for forward security | question for the author | Shape C. Forward security is a property no row asks for, and the tree derives stage keys in parallel (`.planning/RUNG2-MICROVM-MAP.md:263`). Adding it later is a fresh root per step and changes neither the law nor `KeyIx`, so this row ships complete without it |
+| 10 | Serial edges, for forward security | question for the author, open at `records/author-calls.md:684` | Shape C. Forward security is a property no row asks for, and the tree derives stage keys in parallel (`.planning/RUNG2-MICROVM-MAP.md:263`). Adding it later is a fresh root per step and changes neither the law nor `KeyIx`, so this row ships complete without it |
 | 11 | Requirement 7's per-layer cost | finding, for a revisit | `docs/arcs/crypto-primitives-arc.md:161` prices deriving the key below "at the keyed round count", against 24 rounds for key derivation at `records/author-calls.md:639` and `docs/translations/keccak-sponge.md:131`. A derivation at 12 rounds breaks C2 |
 
 No NEEDS-AUTHOR question opens on this row's shape. Question 10 is an
@@ -296,7 +296,7 @@ extension, put to the author as a question.
      read to `L(u)`, against a published SHAKE256 vector. Mutant: `derive` at
      12 rounds, which question 11 would produce.
   3. **siblings:** over every arm and a sample of contexts, no two children of
-     one parent are equal. Mutant: the context dropped from the input.
+     one parent are equal, `Node` and `Key` children together, so a label yields one kind. Mutants: the context dropped from the input; `derive-key` accepting a label the edge table gives a `Node` (P6). The SPEC picks the carrier of the one-kind rule.
   4. **order:** the path `(kd (kd i a) b)` against `(kd (kd i b) a)` is refused at
      load (P1), and their bytes differ. Mutant: a commutative combination of the
      two labels.
@@ -307,7 +307,7 @@ extension, put to the author as a question.
 - **Waits on:** `E206`'s `derive`, and `records/author-calls.md:675` behind it;
   GAP-29 for every derivation to lower (P2, P5); GAP-28 and PRB-112 for a
   `Node` to be unforgeable; PRB-113 where a node holds a `Secret`; `E207`'s two
-  arms; `key-custody/KC17` for the root as a `Node`; `K18` for C1; `K35-R1` for
+  arms; `key-custody/KC17` for the root as a `Node`; `E215` for C1's draw; `K35-R1` for
   the held-inner-node bound; `E208` for the gate's floor.
 - **Size:** S to M. About 40 lines in `lib/crypto/` beside `E214`'s module (the
   `Node` record and two derivations), by P1's head at about 12 lines; two arms
@@ -322,7 +322,7 @@ extension, put to the author as a question.
     (FARFREKEY:1195) and the cascade analysis FARFREKEY:540 cites as the first
     sources, both unpinned;
   - [[records/author-calls]]: question 10, whether any edge, the boot stages
-    first, is serial for forward security;
+    first, is serial for forward security, since registered at `records/author-calls.md:684`;
   - a `revisit` of requirement 7 at `docs/arcs/crypto-primitives-arc.md:161`
     against `records/author-calls.md:639` (question 11);
   - a `revisit` of `E207`'s SPEC for `d-stage s` and `d-epoch`;
