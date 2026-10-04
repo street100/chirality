@@ -57,9 +57,9 @@ Measured 2026-10-04 against the working tree at `6c3222c`.
 | Shamir over GF(256): split and join at zero, refusals as values | E220 (`docs/elements/catalog.md:669`, `docs/elements/ledger.md:491`); SPEC `audited` (`docs/elements/specs/E220-shamir-over-gf-256-held-SPEC.md:6`); built by `native-protocol/N7` (`docs/arcs/native-protocol-arc.md:66`) | DESIGNED. `lib/crypto/` holds `chacha.chiral`, `keccak-p.chiral` and `poly1305.chiral` and no Shamir module (`ls lib/crypto/`) | nothing |
 | the robust join: seal verdicts as erasures, errors decoded within `⌊(m − k)/2⌋`, every index named | `docs/arcs/parts/crypto-primitives-K61.md:202-218` (Shape B), `:261-267` (the call) | DESIGNED, `status: blocked` (`:8`) on VSS scope, `records/author-calls.md:709`, `unreviewed`. The element does not depend on that answer (`K61.md:300-301`) | nothing |
 | `sh-agree`: detects one bad share among `k + 1`, does not name it | `docs/examples/N07-shamir-gf256.md:285` | DESIGNED, example only | nothing |
-| refresh and re-issue over E220; shares of zero for separate holders deferred to `N8` and K40 | E221 (`docs/elements/ledger.md:492`); `docs/elements/specs/E221-shares-refreshed-re-issued-over-SPEC.md:405-409`; K62 Q2 (`docs/arcs/parts/crypto-primitives-K62.md:291`) | DESIGNED | nothing |
+| refresh and re-issue over E220; shares of zero for separate holders deferred to `N8` and K40 | E221 (`docs/elements/ledger.md:492`); `docs/elements/specs/E221-shares-refreshed-re-issued-over-SPEC.md:408-409`; K62 Q2 (`docs/arcs/parts/crypto-primitives-K62.md:291`) | DESIGNED | nothing |
 | the share's split index as an erased brand | E214 (`docs/elements/catalog.md:663`, `docs/elements/ledger.md:485`) | DESIGNED | nothing |
-| the draws: *"a fresh key sent as shares over disjoint routes (`K40`) — per split — the key, plus `t` pads of its length"* | `docs/arcs/parts/crypto-primitives-K18.md:261`; E215 (`docs/elements/ledger.md:486`) | DESIGNED | nothing |
+| the draws: the row *"a fresh key sent as shares over disjoint routes (`K40`)"*, drawn *"per split"*, *"the key, plus `t` pads of its length for XOR shares"* | `docs/arcs/parts/crypto-primitives-K18.md:261`; E215 (`docs/elements/ledger.md:486`) | DESIGNED | nothing |
 | the split store, the wire encoding of a share and its index | `native-protocol/N8` (`docs/arcs/native-protocol-arc.md:67`) | open, *"not started"* | nothing |
 | disjointness checked over declared axes, not over the truth: `leg2-disjoint?`, `prov-disjoint?` | `lib/evidence/ddc.chiral:65-93` | IMPLEMENTED, for compiler provenance legs | the DDC driver (`:138-139`). It is a precedent for the form only: a check over attributes each leg declares |
 | the ceremonial route: one route key *"shared by everyone on the route"*, payload *"sealed end to end"* | `.planning/REACH-MODEL.md:226-228` | design note, agent tier | no row; `K43` (`docs/arcs/crypto-primitives-arc.md:566`) |
@@ -150,9 +150,12 @@ bound is that join's bound at `e = t`. Five things are still missing.
    between costs no document makes.
 5. **What K40 is not.** K61's VSS call holds VSS *"until a row names a
    distrusted dealer (… `K40`'s routes)"* (`records/author-calls.md:709`). K40
-   names none. The dealer is the sender, and a dishonest sender only hands
-   itself a bad key, which the recipient's key confirmation catches like any
-   other wrong key. PSMT is error correction over the wires, not VSS
+   names none. The dealer is the sender, and the sender chooses the key in any
+   case, so an inconsistent dealing gains it nothing over a key it could have
+   chosen. Confirmation does not catch a dishonest sender, which can tag
+   whatever the recipient will rebuild. What such a dealing can do is make the
+   join name an honest wire as corrected, so a corrected index names a share
+   and not a culprit. PSMT is error correction over the wires, not VSS
    (`K61.md:177-179`). K62 Q2 defers shares of zero for separate holders to
    K40 (`K62.md:291`). K40 holds no standing split. The key is rebuilt once,
    at transfer, so no refresh arises here, and that deferral belongs with
@@ -178,7 +181,7 @@ adversary each shape tolerates, and the number of rounds.
   handle as values. It takes handles as opaque link bindings (E214) and no
   party type.
 - **Costs:** one message per wire. `nℓ` bytes plus `n` index bytes, which is
-  128 B for a 32 B key at `t = 1`, `n = 4` (arithmetic, PCABSR08:657's O(nℓ)).
+  132 B for a 32 B key at `t = 1`, `n = 4` (arithmetic, PCABSR08:657's O(nℓ)).
   `tℓ` drawn bytes, the count `K18.md:261` already states. One decode at K61's
   cost. It needs `3t + 1` wires, which is four for `t = 1`.
 - **Forbids:** a rebuilt key that differs from the sent one while at most `t`
@@ -204,7 +207,8 @@ adversary each shape tolerates, and the number of rounds.
 ### Shape C: readers only, `n ≥ t + 1`, plus key confirmation
 - **Form:** XOR shares, or E220 at threshold `n`, one per wire. No
   correction. The `K19` confirmation tag detects an altered share, and the
-  transfer is retried on other wires.
+  transfer is retried on other wires with a fresh key and fresh pads. A retry
+  of the same key would let readers gather shares across attempts, beyond `t`.
 - **Costs:** `(t + 1)ℓ` bytes, one round, two wires for `t = 1`. Nothing to
   decode.
 - **Forbids:** a read of the key by `t` or fewer wires (DDWY93:842). It does
@@ -249,7 +253,7 @@ an adversary, a round count or a wire source for K40.
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
 | 1 | Where the wires come from, and who may learn that the two parties met: W1, W2, W3, or a profile choice among them | **NEEDS-AUTHOR** | §3 item 4. No published source says how a sender learns its paths are disjoint (FD-119 `:4111`), and a relationship on two routes collapses them (PCABSR08:290). W1 is checkable and tells `n` contacts about the meeting. W2 tells fewer parties and is unchecked. Requirement 6 keeps the module out of the choice. Text below |
-| 2 | The adversary the canonical profile assumes: corrupting wires (A, `3t + 1`) or readers alone (C, `t + 1`) | RESOLVED: A canonical, C a lighter profile's option | *"most hardened for canonical but coded so configurable"* (`records/author-calls.md:625`); factors always required and canonical *"most hardened"* (`:605`). Requirement 9 sets a guarantee's minimum by profile (`docs/arcs/crypto-primitives-arc.md:1159-1160`) |
+| 2 | The adversary the canonical profile assumes: corrupting wires (A, `3t + 1`) or readers alone (C, `t + 1`) | RESOLVED: A canonical, C a lighter profile's option | *"most hardened for canonical but coded so confgurable"* (`records/author-calls.md:625`); factors always required and canonical *"most hardened"* (`:605`). Requirement 9 sets a guarantee's minimum by profile (`docs/arcs/crypto-primitives-arc.md:1159-1160`) |
 | 3 | One round or two | RESOLVED: one (Shape A); B held | B's recipient must speak first (DDWY93:121), which needs a channel to a party that shares nothing (FD-119 `:4114`). A reuses E220 and K61. B returns only if a measured profile cannot reach `3t + 1` wires, and that needs a roster row, which this run does not open |
 | 4 | The value of `t`, and `n` above the bound | RESOLVED: arguments; the value is the profile's | requirement 9 (`docs/arcs/crypto-primitives-arc.md:1159`). The module refuses `n < 3t + 1` as a value. It does not choose `t` |
 | 5 | The join and its bound | DEFERRED(`crypto-primitives/K61`) | K61's Shape B, verdicts in, `⌊(m − k)/2⌋` errors (`K61.md:202-218`, `:273`). K61's block (`records/author-calls.md:709`) is on VSS scope, which its element does not depend on (`K61.md:300-301`) |
@@ -258,8 +262,8 @@ an adversary, a round count or a wire source for K40.
 | 8 | The link seal whose verdict marks an erasure | DEFERRED(`native-protocol/N8`; `crypto-primitives/K19`) | the wire's seal and the share's encoding on it (`docs/arcs/native-protocol-arc.md:67`). K40 reads the verdict only |
 | 9 | A share indexed by its split | DEFERRED(E214) | the brand refuses shares of two splits at load (`docs/elements/catalog.md:663`) |
 | 10 | The draws | DEFERRED(E215) | `tℓ` bytes per transfer, `docs/arcs/parts/crypto-primitives-K18.md:261` |
-| 11 | Does K40 name a distrusted dealer, which `records/author-calls.md:709` option (c) waits on | RESOLVED: no | §3 item 5. The dealer is the sender, and a bad dealing hands the sender a bad key, which item 7 catches. `:709` stays open and unanswered here. This row only removes itself from option (c)'s list |
-| 12 | Shares of zero for separate holders, deferred here by K62 Q2 and E221's SPEC | RESOLVED: not K40's | K40 rebuilds the key once and holds no standing split (§3 item 5). The deferral belongs with `native-protocol/N8` alone. Owed as drift in `K62.md:291` and `E221 SPEC:405-409` |
+| 11 | Does K40 name a distrusted dealer, which `records/author-calls.md:709` option (c) waits on | RESOLVED: no | §3 item 5. The dealer is the sender, which chooses the key anyway, so an inconsistent dealing gains it nothing. Confirmation does not catch it. Such a dealing can only make the join name an honest wire, so a corrected index is never read as blame. `:709` stays open and unanswered here. This row only removes itself from option (c)'s list |
+| 12 | Shares of zero for separate holders, deferred here by K62 Q2 and E221's SPEC | RESOLVED: not K40's | K40 rebuilds the key once and holds no standing split (§3 item 5). The deferral belongs with `native-protocol/N8` alone. Owed as drift in `K62.md:291` and `E221 SPEC:408-409` |
 | 13 | Position on the path (requirement 7) | RESOLVED: per pairing | it runs once per relationship formed, where `.planning/REACH-MODEL.md:509` allows public-key work, and it uses none |
 | 14 | The translation (requirement 1) | owed: one `translate` run over DDWY93's one-way protocol and KS08PSMT's one-round form | requirement 1 (`docs/arcs/crypto-primitives-arc.md:98`). `docs/translations/shamir-gf256.md` covers the split and not the transfer. Whether that is one artifact or two is the `translate` run's call |
 | 15 | Constant time | DEFERRED(`crypto-primitives/K54`) | decoding branches on which shares agree, as K61 Q15 states (`K61.md:285`) |
@@ -297,7 +301,7 @@ option whose guarantee can be checked, and canonical goes most hardened
   number is taken tree-wide. E221 is the highest at
   `docs/elements/catalog.md:670`.
 - **Catalog row:**
-  `| E<NN> | **A fresh key over n wires: the sender splits it at threshold t + 1 and puts share i on wire i under that wire's link seal; the recipient joins over the seal verdicts and the shares, correcting up to t altered shares, and confirms the rebuilt key with one tag before use. Wires are opaque link handles; a set below 3t + 1 or a repeated handle is refused as a value.** No hardness assumption: one-round PSMT at n ≥ 3t + 1, which is Reed-Solomon decoding of Shamir shares at e = t. A lighter profile links the readers-only form at n ≥ t + 1, detect-only. Mutants: a wire set of 3t accepted, a repeated handle accepted, a join that uses a share whose seal failed, a wrong key returned without the confirmation tag failing, and t + 1 altered shares rebuilding a key | primitive | Dolev, Dwork, Waarts, Yung 1993 (DDWY93:811, :842); Kurosawa-Suzuki (KS08PSMT:38, :128); RSS12:336 via FD-109; FD-119 | SPEC | No transfer exists. E220 splits and K61's join decodes; this binds them to wires, refuses below the bound and confirms the key. Where the wires come from is an author call (records/author-calls.md, row owed). Built beside E220 by native-protocol/N7 | SH |`
+  `| E<NN> | **A fresh key over n wires: the sender splits it at threshold t + 1 and puts share i on wire i under that wire's link seal; the recipient joins over the seal verdicts and the shares, correcting up to t altered shares, and confirms the rebuilt key with one tag before use. Wires are opaque link handles; a set below 3t + 1 or a repeated handle is refused as a value.** No hardness assumption: one-round PSMT at n ≥ 3t + 1, which is Reed-Solomon decoding of Shamir shares at e = t. A lighter profile links the readers-only form at n ≥ t + 1, detect-only. Mutants: a wire set of 3t accepted, a repeated handle accepted, a join that uses a share whose seal failed, a wrong key returned without the confirmation tag failing, and t + 1 altered shares rebuilding a key | primitive | Dolev, Dwork, Waarts, Yung 1993 (DDWY93:811, :842); Kurosawa-Suzuki (KS08PSMT:38, :128); RSS12:336 via FD-109; FD-119 | SPEC | No transfer exists. E220 splits and K61's join (designed, unminted) decodes; this binds them to wires, refuses below the bound and confirms the key. Where the wires come from is an author call (records/author-calls.md, row owed). Built beside E220 by native-protocol/N7 | SH |`
 - **Ledger row:**
   `| E<NN> | share-transfer | design | a fresh key over n opaque wires: split at t + 1 under E220, share i on wire i, K61's join over link-seal verdicts, a K19 confirmation tag, refusal below 3t + 1 (t + 1 readers-only on a lighter profile); its native gate holds the bound at t = 1 (n = 3, 4, 5) and five named mutants | E220, E214, E215, E208, K61, K19, N7, N8, K54 | SH |`
 - **Size:** about 60 to 120 lines of module and 150 to 250 lines of judge and
@@ -313,16 +317,19 @@ option whose guarantee can be checked, and canonical goes most hardened
   blocked at `records/author-calls.md:709`), `K19`'s tag, and E208's floor.
 - **Owed outside this file.** Nothing is written here, because this run's
   write surface is this artifact alone.
-  - An author-calls row for Q1.
+  - An author-calls row for Q1. Written since: `records/author-calls.md:720`,
+    `unreviewed`.
   - Drift in the K40 cell at `docs/arcs/crypto-primitives-arc.md:563`. *"both
     from memory and unpinned"* is now pinned by FD-119. `2t + 1` needs two
     rounds with the recipient first, which the cell does not say. The
     containment assumption and the 2n to 6n bandwidth are not stated.
   - The `:709` row's option (c) lists K40's routes as a distrusted dealer, and
     Q11 finds none.
-  - K62 Q2 (`docs/arcs/parts/crypto-primitives-K62.md:291`) and the E221 SPEC
-    residue (`docs/elements/specs/E221-shares-refreshed-re-issued-over-SPEC.md:405-409`)
-    defer shares of zero to K40. Q12 returns that deferral to `N8` alone.
+  - K62 Q2 (`docs/arcs/parts/crypto-primitives-K62.md:291`, again at `:264`
+    and in its ledger row at `:324`), the E221 SPEC residue
+    (`docs/elements/specs/E221-shares-refreshed-re-issued-over-SPEC.md:408-409`)
+    and E221's ledger row (`docs/elements/ledger.md:492`) defer shares of zero
+    to K40. Q12 returns that deferral to `N8` alone.
 - **Research owed**, not blocking the mint:
   - topology knowledge for a sender: Pagourtzis, Panagiotakos and Sakavalas
     (ePrint 2014/290, 2015/243), seen as abstracts only (FD-119 `:4111`);
@@ -343,3 +350,74 @@ option whose guarantee can be checked, and canonical goes most hardened
 
 Every `E#` named here is already minted. Where one is owed, this names a roster
 row instead: `K61`, `K19`, `N7`, `N8`, `K54`.
+
+## 7. Design audit, 2026-10-04
+
+`pipeline-audit` at DESIGN level, at `76613b9`. **Verdict: BLOCKED.** Nothing
+was minted and the status stays `blocked` while `records/author-calls.md:720`
+is open.
+
+**What holds.** Every §2 citation was opened and says what §2 says, apart from
+the FIXes below. FD-109's bound at `e = t` is FD-119's one-round bound:
+`n ≥ t + 1 + 2e` (RSS12:336) at `e = t` is `3t + 1`, which is DDWY93:811 at
+σ = ρ = t and KS08PSMT:38, and KS08PSMT:128 names the one-round case as
+Reed-Solomon decoding. K61 is a dependency on a designed roster row, and
+`docs/definitions/working-discipline.md:76-83` lets a roster row be named. It
+is no deferral to an unminted `E#`. The `:709` block does not reach K61's
+element (`K61.md:299-301`). Q7's `K19` is a designed-but-open roster row
+(`docs/arcs/crypto-primitives-arc.md:220`), so it is a legal deferral. The
+tag's construction is ruled at `records/author-calls.md:639` and its length at
+`:637`. Shape C as a lighter profile is grounded at `:625`, `:605` and
+requirement 9, with the retry rule FIX below. The drift §6 reports is real.
+The cell at `:563` still reads *"both from memory and unpinned"*. `:709`
+option (c) names *"`crypto-primitives/K40`'s routes"*. K62 at `:264`, `:291`
+and `:324`, E221's SPEC at `:408-409` and E221's ledger row at
+`docs/elements/ledger.md:492` all defer shares of zero to K40.
+
+**FIXes made here.**
+- E221 SPEC citation `:405-409` → `:408-409`, the residue item itself.
+- The K18 quote was spliced across table cells. It is now three quotes, each
+  verbatim from `K18.md:261`.
+- `:625`'s quote is restored to the author's spelling, *"confgurable"*.
+- Shape A's bytes: `4 × 32 + 4` is 132 B, not 128 B.
+- §3 item 5 and Q11 claimed that key confirmation catches a dishonest sender.
+  It does not, because the sender tags its own key. The disposition stands on
+  the corrected ground: the sender chooses the key anyway. A corrected index
+  is now stated as never being blame.
+- Shape C's retry now draws a fresh key and fresh pads. Re-sending one key
+  over new wires would let readers pool shares past `t`.
+- The catalog row marks K61's join as designed and unminted.
+- The drift list adds K62 `:264` and `:324` and E221's ledger row, and records
+  that `:720` now exists.
+
+**FLAGs.**
+- **F1, the mint waits on Q1 (blocking).** §6 says the module does not wait
+  on Q1 because it takes opaque handles. That fails. The wire source decides
+  the module's shape in two places. (i) The round count. Q3 rules out Shape B
+  only because the recipient cannot speak first to a party that shares
+  nothing. Under W1, each wire is a relationship both ends already hold, so a
+  recipient-first round is available on the same wires. Shape B then saves
+  `t` contacts, three for `t = 1` against four, which W1 makes the scarce
+  resource. Q1 therefore reopens Q3, and with it the element's protocol
+  state and its refusal bound (`3t + 1` against `2t + 1`). (ii) The handle's
+  type and the gate. Under W1 a handle can carry a checkable distinctness
+  witness: each end checks it against its own link keys, in the form of
+  `prov-disjoint?`. Under W2 the same handle is an unchecked declaration. Q1's
+  option (c) labels W2 unchecked, and a label that a requirement can refuse
+  is a type distinction carried in the handle. So is the mutant *"a repeated
+  handle accepted"*, which W2 cannot detect where one relay sits under two
+  handles. The catalog row, its mutants and the refusal bound therefore all
+  move with Q1. Question for the author, through `:720`: *"Does the wire source
+  you pick for K40 also fix whether wires can carry a reply (W1, two-way, so a
+  two-round transfer at 2t + 1 wires is open) and whether a wire carries a
+  checked or a declared distinctness, so that both are part of K40's element
+  rather than a profile choice outside it?"*
+- **F2, owed research beside F1 (non-blocking).** Key confirmation after a
+  PSMT transfer has no pinned precedent (§2), so no query has been run. Shape
+  C rests on that confirmation alone. This is a `research` row, not an author
+  call.
+
+**Next step.** The author answers `records/author-calls.md:720` together with
+F1's question. Then a `revisit` of this design against that ruling re-decides
+Q3 and the handle type, and a re-audit follows. The drift edits to `:563`,
+`:709`, K62 and E221 are separate single-artifact runs.
