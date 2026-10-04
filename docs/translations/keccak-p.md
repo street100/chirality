@@ -200,14 +200,14 @@ assumption that shape bakes in.
 Precedent counts from the bundle, comments excluded. Three carriers the rows
 below name are unbuilt: the `Bits n` family with its rotate and byte order
 (`records/author-calls.md:626`), the secrecy label on it (`:626`, expansion 4),
-and the grade carrier (queue row GS2). An erased index over a closed set is a
-fourth form with no `lib/` use. A row resting on one says so.
+and the grade carrier (queue row GS2). One binder over a closed set that is both index and value is a
+fourth form with no `lib/` use over a sum. A row resting on one says so. ⚑ 2026-10-03, CP-17: the fourth form was an erased index over a closed set, which `records/author-calls.md:671` replaced.
 
 | precondition | carrier | state | precedent |
 |---|---|---|---|
 | the state is 1600 bits, 25 lanes of 64 | a record of 25 named lanes, each `Bits 64`, the lanes typed by shape (`:626`, expansion 2) | unbuilt: `Bits n` | a named-lane record at `I64`, `lib/crypto/chacha.chiral:42-45` |
-| `nr` is a positive count, and two are in use | an erased index on the permutation's signature, quantity 0, its only type index (`docs/arcs/parts/crypto-primitives-K1.md:315`; no width index, the session's reading at `records/author-calls.md:661`, for the author's veto). An index at `I64` admits 0 and every count, so refusing all but 12 and 24 needs the index to range over those two, as a closed sum or a refinement, which `crypto-primitives/K2`'s design chooses | `I64` idiom built; an erased index over a closed set is new, module unbuilt | erased index, 33 uses, every erased value index in `lib/` at `I64`. `lib/ports/pool.port:27`, `lib/memory/mem-region.chiral:23-24`. Closed sum, 155 uses, and refinement, 7 uses; no use of either as an erased index's type |
-| the rounds run are the last `nr` of 24 | the first round index derived from `nr` at build, with no runtime start argument | `crypto-primitives/K2`'s design | none in the tree |
+| `nr` is a positive count, and two are in use | one binder on the permutation's signature that is both index and value, quantity ω, over the two-member sum `(data Nr () (n12) (n24))`, its only type index (`docs/arcs/parts/crypto-primitives-K1.md:315`; no width index, the session's reading at `records/author-calls.md:661`, for the author's veto). The sum has no member for 0 or for any count but 12 and 24. ⚑ 2026-10-03, CP-17: this said an erased index at quantity 0, ranging over a closed sum or a refinement as `crypto-primitives/K2`'s design would choose. The E205 SPEC's probe B measured that a quantity-0 index cannot be cased on and that a separate witness carries no tie to it, and the author ruled the one binder (`records/author-calls.md:671`) | ruled; probe B checks it, lowers it, and refuses a state at one count where the other is named (`docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:93-107`); module unbuilt | a quantity-ω index that is also a value, at `I64`, `lib/protocol/grid.chiral:131`. Erased index, 33 uses, every erased value index in `lib/` at `I64`. `lib/ports/pool.port:27`, `lib/memory/mem-region.chiral:23-24`. Closed sum, 155 uses, and refinement, 7 uses; no use of either as an index's type |
+| the rounds run are the last `nr` of 24 | a two-arm case on the round-count binder that selects the first round, 12 for `n12` and 0 for `n24`, with no runtime start argument. ⚑ 2026-10-03, CP-17: this said the first round index is derived from `nr` at build, which `records/author-calls.md:671` replaced | `crypto-primitives/K2`'s design, `docs/arcs/parts/crypto-primitives-K2.md:450` | probe B's two-arm case, `docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:93-107`; none in `lib/` |
 | each step is its own primitive (`:621`) | five functions, each with its own signature, and any fused step a composition owing a proof of equality | ruled, unbuilt | none in the tree |
 | a lane rotates by a fixed offset toward higher `z` | rotate as a primitive at the width, per `:626` "rotate is a primitive at it" | unbuilt: `Bits n` | the 32-bit rotate from shifts, `lib/crypto/chacha.chiral:24-25` |
 | a lane's bytes load least significant first | byte order as a named, typed operation at every load and store of `Bits n` (`:626`, expansion 3) | unbuilt: `Bits n` | none in the tree |
@@ -246,8 +246,8 @@ right column says which.
 
 | no longer constructible | by | today |
 |---|---|---|
-| a 12-round call running rounds 0 to 11 | the first round derived from `nr` | owed, `crypto-primitives/K2` |
-| a round count outside the admitted set, 0 among them | the erased index over a closed set of the two counts; at `I64` it refuses nothing | owed, `crypto-primitives/K2` |
+| a 12-round call running rounds 0 to 11 | the two-arm case on the round-count binder. ⚑ 2026-10-03, CP-17: was the first round derived from `nr` at build (`records/author-calls.md:671`) | owed, `crypto-primitives/K2` |
+| a round count outside the admitted set, 0 among them | the binder over the two-member sum, which has no member for another count; a binder at `I64` would refuse nothing. ⚑ 2026-10-03, CP-17: was the erased index over a closed set (`records/author-calls.md:671`) | owed, `crypto-primitives/K2` |
 | a state of another width, or a lane of another width than 64 | lanes of `Bits 64`, on the session's reading at `records/author-calls.md:661`, for the author's veto | owed, `Bits n` unbuilt |
 | a lane read at the wrong position | lanes typed by shape | owed, `Bits n` unbuilt |
 | a load or store with no byte order named | the typed byte-order operation | owed, `Bits n` unbuilt |
@@ -334,12 +334,12 @@ No carrier adds margin. The index fixes which counts exist.
 
 **Where the forms reach past the standard.** The standard states the round
 window as a step of an algorithm, FIPS202:26, and a caller can still run the
-wrong one. With the first round derived from the index, the wrong member is
+wrong one. With the first round selected by a case on the round-count binder, the wrong member is
 unwritable. The standard states byte order in prose; a typed byte-order
 operation makes an unnamed one a type error. The standard indexes lanes by
 coordinates; lanes typed by shape make a lane mix-up a type error. The first
-rests on `crypto-primitives/K2`'s derived round window and the other two on
-`Bits n`, and none of the three is built.
+rests on `crypto-primitives/K2`'s round window, that case, and the other two on
+`Bits n`, and none of the three is built. ⚑ 2026-10-03, CP-17: the first said the round window is derived from the index at build, which `records/author-calls.md:671` replaced.
 
 **A push this object does not own.** The two counts serve different uses under
 `records/author-calls.md:639`, 12 keyed and 24 unkeyed, and a commitment run at
