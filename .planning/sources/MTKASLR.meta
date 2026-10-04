@@ -1,0 +1,7 @@
+id: MTKASLR
+url: https://raw.githubusercontent.com/torvalds/linux/master/arch/x86/Kconfig
+origin: raw
+pinned: 2026-10-04
+sha256: 936da05210edf71a42bfb22ff0b7db793f90439f14e8002667e1dddbd69b6a7d
+lines: 3143
+bytes: 105882

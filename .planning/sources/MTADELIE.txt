@@ -1,0 +1,1142 @@
+                                          Adelie: Continuous Address Space Layout Re-randomization for
+                                                                 Linux Drivers∗
+                                                                         Ruslan Nikolaev†                                                                        Hassan Nadeem
+                                                                      rnikola@psu.edu                                                                            hnadeem@vt.edu
+                                                               The Pennsylvania State University                                                                   Virginia Tech
+                                                                   University Park, PA, USA                                                                     Blacksburg, VA, USA
+
+                                                                            Cathlyn Stone                                                                       Binoy Ravindran
+                                                                           stonecat@vt.edu                                                                         binoy@vt.edu
+                                                                             Virginia Tech                                                                         Virginia Tech
+arXiv:2201.08378v1 [cs.OS] 20 Jan 2022
+
+
+
+
+                                                                         Blacksburg, VA, USA                                                                    Blacksburg, VA, USA
+
+                                         ABSTRACT                                                                                         the kernel code. Our evaluation shows high efficiency of Adelie’s
+                                         While address space layout randomization (ASLR) has been ex-                                     approach: the overhead of the PIC model is completely negligible
+                                         tensively studied for user-space programs, the corresponding OS                                  and re-randomization cost remains reasonable for typical use cases.
+                                         kernel’s KASLR support remains very limited, making the kernel
+                                         vulnerable to just-in-time (JIT) return-oriented programming (ROP)                               CCS CONCEPTS
+                                         attacks. Furthermore, commodity OSs such as Linux restrict their                                 • Security and privacy → Operating systems security; • Soft-
+                                         KASLR range to 32 bits due to architectural constraints (e.g., x86-64                            ware and its engineering → Operating systems.
+                                         only supports 32-bit immediate operands for most instructions),
+                                         which makes them vulnerable to even unsophisticated brute-force                                  KEYWORDS
+                                         ROP attacks due to low entropy. Most in-kernel pointers remain                                   return-oriented programming (ROP), address space layout random-
+                                         static, exacerbating the problem when pointers are leaked.                                       ization (ASLR), position-independent code (PIC), operating system
+                                            Adelie, our kernel defense mechanism, overcomes KASLR limita-
+                                                                                                                                          ACM Reference Format:
+                                         tions, increases KASLR entropy, and makes successful ROP attacks
+                                                                                                                                          Ruslan Nikolaev, Hassan Nadeem, Cathlyn Stone, and Binoy Ravindran.
+                                         on the Linux kernel much harder to achieve. First, Adelie enables                                2022. Adelie: Continuous Address Space Layout Re-randomization for Linux
+                                         the position-independent code (PIC) model so that the kernel and its                             Drivers. In Proceedings of the 27th ACM International Conference on Architec-
+                                         modules can be placed anywhere in the 64-bit virtual address space,                              tural Support for Programming Languages and Operating Systems (ASPLOS
+                                         at any distance apart from each other. Second, Adelie implements                                 ’22), February 28 – March 4, 2022, Lausanne, Switzerland. ACM, New York,
+                                         stack re-randomization and address encryption on modules. Finally,                               NY, USA, 16 pages. https://doi.org/10.1145/3503222.3507779
+                                         Adelie enables efficient continuous KASLR for modules by using the
+                                         PIC model to make it (almost) impossible to inject ROP gadgets                                   1    INTRODUCTION
+                                         through these modules regardless of gadget’s origin.                                             As the sophistication of security attacks and countermeasures
+                                            Since device drivers (typically compiled as modules) are often                                grows for user space programs, OS kernels attract an increasing
+                                         developed by third parties and are typically less tested than core OS                            number of attackers, with an ever increasing number of kernel
+                                         parts, they are also often more vulnerable. By fully re-randomizing                              vulnerabilities being discovered in the code of popular commodity
+                                         device drivers, the last two contributions together prevent most                                 OSs [22–24]. Certain vulnerabilities such as CVE-2018-14634 are
+                                         JIT ROP attacks since vulnerable modules are very likely to be                                   very serious and seem to have existed for over a decade [7]. Vulner-
+                                         a starting point of an attack. Furthermore, some OS instances in                                 abilities – the starting points of attacks – are even more likely to be
+                                         virtualized environments are specifically designated to run device                               present in device drivers [14, 18, 43, 50] since they are typically not
+                                         drivers, where drivers are the primary target of JIT ROP attacks.                                as rigorously tested as core kernel components, as each installation
+                                         Using a GCC plugin that we developed, we automatically mod-                                      uses only a subset of drivers. Moreover, the number of common vul-
+                                         ify different kinds of kernel modules. Since the prior art tackles                               nerabilities and exposures (CVE) calculated specifically for drivers
+                                         only user-space programs, we solve many challenges unique to                                     continues to increase across different OSs exponentially (Figure 1).
+                                         ∗ The U.S. Government is authorized to reproduce and distribute reprints for Govern-                There are several reasons why OS kernels are attractive to at-
+                                         mental purposes notwithstanding any copyright annotation thereon.                                tackers. First and foremost, defense against attacks is typically
+                                         † Most of the work was done while the author worked at Virginia Tech.                            more challenging in the kernel space, which includes low-level
+                                                                                                                                          code involving system calls, device drivers, and interrupt handlers.
+                                         ASPLOS ’22, February 28 – March 4, 2022, Lausanne, Switzerland                                   Second, defense mechanisms for kernel space vulnerabilities (and
+                                         © 2022 Copyright held by the owner/author(s). Publication rights licensed to ACM.
+                                         This is the author’s version of the work. It is posted here for your personal use. Not for
+                                                                                                                                          their inclusion in commodity OSs) often lag behind their user space
+                                         redistribution. The definitive Version of Record was published in Proceedings of the 27th        counterparts. A case in point: address space layout randomization
+                                         ACM International Conference on Architectural Support for Programming Languages and              (ASLR) for the Linux kernel [45], a well-known technique against
+                                         Operating Systems (ASPLOS ’22), February 28 – March 4, 2022, Lausanne, Switzerland,
+                                         https://doi.org/10.1145/3503222.3507779.                                                         control-flow attacks, is limited to a paltry 2GB range on x86-64
+                                                                                                                                          due to instruction immediate operand constraints [37]. Attackers
+                                                                                                                                      1
+ASPLOS ’22, February 28 – March 4, 2022, Lausanne, Switzerland                                          Ruslan Nikolaev, Hassan Nadeem, Cathlyn Stone, and Binoy Ravindran
+
+
+          Driver vulnerabilities
+                                   100                                                         The paper makes the following contributions:
+                                    80                                                      1. Compiling and running all modules from the Linux kernel tree
+                                              Linux     Windows
+                                    60                                                         (e.g., over 5000 modules in Ubuntu 18.04 which we used for
+                                    40                                                         testing) as PIC to extend kernel’s ASLR range.2
+                                    20                                                      2. Mechanisms for stack re-randomization, address encryption, and
+                                     0                                                         continuous ASLR on Linux modules. Our work is the first to tar-
+                                                                                               get large-scale OS kernels such as Linux. Due to the gargantuan
+                                                                                               engineering effort required, plus legacy and low-level code in the
+                                                                                               kernel, we ruled out re-randomization for the entire kernel. Re-
+                                   Figure 1: CVEs for device drivers [21].                     randomization also incurs extra overheads. For these practical
+                                                                                               reasons, we re-randomize only on the most vulnerable compo-
+                                                                                               nents. We argue that such a targeted approach is not only justi-
+can further assume that certain addresses are page-aligned, which                              fied from a performance perspective, but is also more likely to be
+makes even simple brute-force attacks feasible.1                                               upstreamed into mainline Linux. Vulnerable drivers are a likely
+    Furthermore, OS kernel code, especially that of typical OSs in                             starting point of an attack. As further elaborated in Section 6,
+widespread production-use such as Linux, is large and complex.                                 our approach achieves strong protection against ROP gadget
+On the one hand, this complicates the design and implementation                                injection for the entire kernel ecosystem regardless of whether
+of defense mechanisms [30]. One the other hand, it gives great                                 gadgets (e.g., in the core kernel which is not re-randomized) still
+flexibility for an attacker. In fact, there is a great reward for an                           exist. We implement a GCC plugin [63], which automatically
+attacker: tampering with the kernel and gaining control of the entire                          converts existing modules to re-randomizable modules.
+system effectively enables the attacker to bypass many defense                              3. Demonstrating the mechanisms and their generality using no-
+mechanisms that are deployed in user space to protect applications.                            table drivers compiled as re-randomizable modules.
+    We present Adelie, an OS kernel defense mechanism that con-                                Adelie is deployed in a real-life system. When using virtu-
+tributes to Linux security in several uniquely distinguishing ways.                         alization and dividing the system into multiple guest OSs, device
+First, it extends kernel ASLR (KASLR) for the entire 64-bit address                         drivers can run either in a privileged virtual machine (VM), known
+space efficiently by using position-independent code (PIC). Sec-                            as Dom0 in Xen, or in dedicated VMs, known as driver VMs in
+ond, it implements stack re-randomization and address encryption                            Xen. When using driver VMs, drivers are fundamentally the only
+techniques. Finally, it implements continuous address space re-ran-                         vulnerable components in the corresponding guest OS. We used
+domization.                                                                                 Adelie in an open-source enterprise system [47] to re-randomize a
+    Adelie’s first contribution directly enhances the security of the                       network driver in Dom0. This system comprises multiple VMs.
+Linux kernel and its modules and helps to efficiently implement
+techniques in the other contributions. Since drivers are more likely                        2     BACKGROUND
+to have vulnerabilities than core kernel code [14, 18, 43, 50] and
+because modules expose most ROP gadgets (see Section 6), we                                 In this section, we discuss control-flow attacks, remedies against
+scope our last two contributions to kernel modules only and the                             them, and the specifics of ELF binaries and PIC.
+most vulnerable of them – device drivers. As we further discuss
+in Section 6, this targeted practical approach which incurs very                            2.1     Return-Oriented Programming (ROP)
+little overhead suffices as all these techniques combined (continuous                       Typical attacks modify the control-flow state of the program by ex-
+ASLR, stack re-randomization, and encryption) prevent ROP attacks                           ecuting an unintended sequence of instructions. Since data-bound
+even in the presence of gadgets which originate in the core kernel                          checks are not always enforced by a programmer, an attacker can
+or non-rerandomized modules. Thus, Adelie’s second and third                                exploit this vulnerability using buffer overflow. Such attacks gen-
+contributions together provide a strong defense against just-in-                            erally overwrite function return addresses on the stack, thereby
+time (JIT) ROP attacks [62] in the entire Linux kernel.                                     hijacking the program’s control flow. Modern CPUs support the
+    Adelie’s mechanisms are designed specifically for kernel space                          Write-XOR-Execute feature, known as the NX (Non-Execute) bit in
+and solve unique challenges which are not present in prior art for                          x86-64 [44], to prevent a memory page from being both writable and
+user space [16, 69]. Adelie uses a zero-copying method for moving                           executable. Data pages are marked as NX nowadays [12], making
+code and static data. In addition, Adelie efficiently keeps track of                        direct code injection impossible.
+and unmaps previously used addresses.                                                          However, the NX mitigation can be bypassed via code reuse
+    We evaluate Adelie’s PIC support using Sysbench, Kernbench,                             attacks such as return-oriented programming (ROP) [9, 13, 55, 61].
+and microbenchmarks that characterize OS-heavy workloads. We                                In these attacks, a stack buffer overflow is exploited to overwrite
+also evaluate the cost of re-randomization for several drivers using                        a return address on the stack with the address of a selected func-
+microbenchmarks and real-life server applications (Apache and                               tion (e.g., from libc). By carefully overwriting the stack, an attacker
+mySQL). Adelie’s re-randomization overhead is small (< 2%) and                              chains the execution of a set of functions. A variation of this tech-
+entirely negligible for supporting 64-bit KASLR with PIC modules.                           nique, stack pivoting, manipulates the stack pointer register to point
+
+1 For 4KB pages, an attacker needs ≤ 231−12 = 512K attempts, likely < 1K if the             2 This contribution was submitted to one of the Linux kernel mailing lists as a series
+attacker knows an OS version, etc. An early boot-time (brute-force) attack, when a FS       of patches: see https://www.openwall.com/lists/kernel-hardening/2019/03/21/6 and
+journal (ext4) is not yet flushed, will leave no traces at all.                             https://www.openwall.com/lists/kernel-hardening/2019/03/21/7.
+                                                                                        2
+Adelie: Continuous Address Space Layout Re-randomization for Linux Drivers                                ASPLOS ’22, February 28 – March 4, 2022, Lausanne, Switzerland
+
+
+to memory where the crafted payload resides [53]. Given a large                            widely advocated [56] model is steadily gaining popularity in Linux
+enough set of loaded instructions, it is possible to identify a control                    distributions [27] for user space protection.
+flow instruction, such as a return or indirect jump, and create a                             The Linux kernel itself and its modules, however, do not employ
+sequence of valid instructions (“gadget”), which, when executed,                           the position-independent model. While there exists a preliminary
+yields a desired behavior. Jump-Oriented Programming (JOP) is a                            effort [33] to compile a kernel image as a PIE, it falls short on
+variant of ROP, where a jump instruction alters control flow [9, 13].                      addressing the same problem for kernel modules. Since modules still
+   ROP’s fundamental premise is that given a large enough set of                           use 32-bit KASLR, [33] currently extends the kernel’s KASLR range
+already loaded instructions or even arbitrary executable bytes, one                        to 3GB only, which does not make a significant practical difference.
+can piece together a sequence of instructions that is functionally                         Moreover, most of the code nowadays is compiled outside of the
+valid on a given ISA and accomplishes the desired goal. This is                            kernel image, e.g., Ubuntu 18.04’s out-of-the-box kernel has over
+because of the density of ISAs, in particular ISAs such as x86-64. By                      5000 modules.
+exploiting a buffer overflow, an attacker can therefore overwrite a                           Our work extends the position-independent model for kernel
+stack return address with the address of the first instruction of a                        modules. Thus, it complements the existing PIE patch so that the
+gadget, whose last instruction in turn overwrites the stack return                         entire 64-bit range can be used for KASLR. Moreover, our design
+address with the first instruction of another gadget, thereby exe-                         enables the kernel and the modules to lie any distance apart from
+cuting a chain of gadgets which yields arbitrary program behavior                          each other, i.e., they do not necessarily need to be placed within a
+from existing code.                                                                        ±2GB range of each other.
+   ROP is Turing-complete [11] – i.e., given a sufficiently large
+binary, any functionality can be emulated by chaining gadgets.                             2.4    Meltdown
+Several tools have been developed to automatically create ROP                              Meltdown (CVE-2017-5754) is a CPU attack aimed at exploiting the
+payloads from program binaries [57, 60] – e.g., the ROPgadget                              kernel portion of page tables. Fortunately, Linux’s KPTI mitigation
+tool [57] can create an attack payload that spawns a shell that can                        based on the KAISER [32] page table isolation is fully transparent to
+accept arbitrary commands from an attacker.                                                the user. This mitigation does not impact any of our design choices.
+   Even though attackers rarely use ROP alone, preferring to use
+it only as a bridge to accessing more direct means of controlling
+                                                                                           2.5    Spectre-V2
+execution, existence of such tools and ROP compilers shows that
+the opportunity for arbitrarily powerful unintended execution is                           Spectre-V2 (CVE-2017-5715) is an attack aimed at exploiting CPU
+not rare but inherent in binary code, and must be mitigated.                               vulnerabilities based on speculative execution and branch predic-
+   A related feature, SMAP (Supervisor Mode Access Prevention),                            tion [40]. This attack affects most existing CPUs, even outside of
+available on recent x86-64 CPUs and supported by Linux, prevents                           the x86-64 realm. The system is vulnerable due to indirect call (or
+the OS kernel from being tricked to use data or code from user                             jmp) instructions.
+space. Adelie assumes this feature is enabled.                                                Linux uses a mitigation [66] which replaces indirect function
+                                                                                           calls with direct calls to special retpoline thunks, which, in turn,
+                                                                                           use a workaround based on a ret instruction trampoline to pre-
+2.2     Protection against Control-Flow Attacks                                            vent speculative execution. The Linux kernel implements retpoline
+Code randomization is a common technique to defend against                                 through special macros such as CALL_NOSPEC and JMP_NOSPEC
+control-flow attacks. ASLR [51, 72] is a well-known technique used                         for assembly code and relies on compiler support for C.
+in modern OSs to protect user-space programs by randomizing the                               As x86-64 does not support 64-bit offsets for direct calls, indirect
+memory address locations at which a program executes. Similar                              calls must be used for 64-bit addresses. It is crucial to reduce the
+to ASLR, various fine-grained randomization techniques [5, 36, 68]                         number of indirect calls since they use retpolines.
+have been developed to defend against control-flow attacks. Apart
+from the difficulty of applying some of these techniques at the OS                         2.6    GOT and PLT
+level [30], none of these techniques alone can effectively stop JIT
+                                                                                           ELF shared (dynamic) libraries [37] provide a special mechanism for
+ROP attacks [62].
+                                                                                           handling external symbols. Since external symbols are unknown
+                                                                                           at compile time, compilers rely on a global offset table (GOT) to
+2.3     Position-Independent Code (PIC)                                                    retain this information. Instead of specifying addresses directly, the
+For better ASLR support, user space code is typically compiled                             compiled code needs to retrieve addresses from the corresponding
+as position-independent executables (PIE) and/or shared libraries.                         GOT entries.
+Such code uses the “RIP-relative” addressing mode [1, 39] in x86-64,                          GOT is also important for other reasons. Dynamic libraries need
+where 32-bit offsets are added to the instruction pointer, effectively                     to be shared across multiple processes that can use different virtual
+allowing the program to execute anywhere in the 64-bit virtual                             address ranges. Thus, PIC is typically preferred (or, in the case of
+address space.3 Moreover, relative addresses, even if leaked, do not                       x86-64, required) for shared libraries to avoid the copying overhead.
+directly reveal the absolute addresses needed for ROP attacks. This                        Since absolute references to code and data are not identical in differ-
+                                                                                           ent processes, GOT encapsulates these addresses so that only GOT
+3 AMD CPUs currently restrict their virtual addresses to 48 bits. Intel has recently
+                                                                                           needs to be updated when sharing the code with a different process.
+extended virtual addresses to 57 bits with 5-level paging. Virtual addresses can be        Another reason to use GOT in x86-64 is for storing complete 64-bit
+further extended to 64 bits in the future.                                                 addresses as most instructions support only 32-bit displacements.
+                                                                                       3
+ASPLOS ’22, February 28 – March 4, 2022, Lausanne, Switzerland                                    Ruslan Nikolaev, Hassan Nadeem, Cathlyn Stone, and Binoy Ravindran
+
+
+   We found GOT to be particularly useful for continuous re-ran-                        3     DESIGN
+domization. Although the kernel uses a single address space, and                        In this section, we discuss the challenges that pertain to transform-
+shared libraries are not directly useful in the kernel, we still want to                ing modules to PIC as well as module re-randomization.
+efficiently support multiple mappings to the same code due to the                          Our design is Linux-centric, but other OSs that rely on ELF
+ongoing re-randomization. GOT allows to do so without modifying                         modules (e.g., BSD) can implement similar mechanisms by making
+the underlying code. Although not directly provisioned by ELF                           similar changes in their respective kernels. Non-ELF systems can
+shared libraries, we create multiple GOTs for different purposes                        adopt certain aspects of our approach (e.g., Windows also exten-
+within the same module to facilitate continuous re-randomization.                       sively uses the “RIP-relative” mode in x86-64) but may need some
+   Dynamic libraries also use procedure linkage tables (PLTs) to                        adaptations or substitutes for GOT and PLT.
+transparently interpose on exported functions (e.g., a custom mal-
+loc(2) can interpose on libc). PLT is also used for lazy binding by
+dynamic linker trampolines. Although PLT is typically useless for                       3.1    Threat Model
+the kernel, we use it when the retpoline mitigation is required for                     Adelie aims to protect the Linux kernel from all known code reuse
+better code efficiency (Section 4.1).                                                   attacks that are applicable to kernel space, i.e., both traditional ROP
+                                                                                        and JIT ROP attacks. In Section 6, we discuss why Adelie provides
+2.7      Kernel Re-randomization Challenges                                             protection for the entire kernel ecosystem even though we typi-
+Shuffler [69], CodeArmor [16], and TASR [6] previously explored                         cally want to re-randomize vulnerable modules only, regardless
+re-randomization for user space. Although Shuffler’s, CodeArmor’s,                      of whether ROP gadgets are available elsewhere (e.g., in the core
+and TASR’s goals are partially aligned with ours, the challenges are                    kernel). We only focus on x86-64 and assume that all existent pro-
+not identical. User-space techniques do not handle low-level code                       tections such as the NX bit are enabled by the kernel. Although not
+such as system calls, interrupt handlers, etc. Kernel code is also                      required, users can leverage the stack protector mechanism used
+often written to be agnostic to threads that use it: function calls can                 by the kernel [46] for even stronger security guarantees.
+go all the way from system calls initiated by different user processes.                    We make the following assumptions:
+Moreover, Shuffler benefits from existent rich support for PIC in                       1. Attackers perform traditional control-flow attacks based on code
+user space. Early attempts [30] to solve a similar problem for more                        reuse. NX already prevents code injection attacks.
+componentized OS designs such as MINIX [35] pointed out many                            2. Attackers primarily target kernel modules (drivers), which are
+similar challenges of implementing ASLR and re-randomization in                            more likely to have vulnerabilities in the first place.
+OS environments.                                                                        3. We do not specifically aim to protect from non control-flow
+    We also take a different approach for performing re-randomiza-                         attacks [15]. However, since we re-randomize the static data
+tion. Unlike Shuffler and CodeArmor, Adelie avoids binary-level                            layout, such attacks become more challenging.
+transformation. As code is available for the kernel and most of                         4. Privilege escalation by data modification (e.g., struct cred) re-
+its modules, it makes sense to have a solution that requires a                             quires some vulnerability. Short of trivial kernel bugs, an at-
+relatively small number of changes while benefiting from source                            tacker is likely to use vulnerable modules (drivers). The attacker
+code access. Shuffler also has limitations such as requiring an ex-                        attempts code reuse attacks by constructing a ROP chain which
+ecutable and its associated libraries to be within ±2GB from each                          modifies data (e.g., by leveraging ioctl(2) from user space).
+other, effectively transforming dynamically-linked applications into                    5. Hijacking of kernel page tables is infeasible since the core kernel
+monolithic, statically-linked binaries. Similar limitations exist for                      itself is unlikely to be vulnerable.
+CodeArmor, which does not benefit from PIC. By design, CodeAr-
+mor chose to transform PIC to absolute-address code (i.e., subject
+to the 2GB limit unless executables are compiled with costly mc-
+                                                                                        3.2    Goals for Continuous ASLR
+model=large [37]) to simplify its re-randomization process due to                       We define the following main goals for Adelie:
+its extra layer of indirection.
+                                                                                        Generality We aim to transform all modules to the 64-bit KASLR
+2.8      Driver VMs                                                                     model. For continuous KASLR and stack re-randomization, we aim
+                                                                                        to make the process as automatic as possible.
+Xen driver domains, unprivileged guest VMs that run device drivers,                     Performance For re-randomization, the number of absolute ad-
+are used in both desktop [58] and enterprise [2] setups.4 Driver VMs                    dresses must be minimized. Since address layout changes frequently,
+isolate potentially vulnerable/malicious drivers (or devices) from                      we aim to avoid the cost of copying code and data.
+the privileged VM (Dom0). They also offload Dom0, thereby increas-                      Entropy Every module should be any distance apart from other
+ing performance. Driver VMs have direct access to the underlying                        modules and the kernel. Thus, leakage in one kernel module or
+hardware [71] and can be used for both networking and storage by                        the kernel does not automatically reveal the larger picture of the
+using special paravirtualized I/O drivers for communication.                            address space layout.
+   Adelie is by no means limited to driver VMs, but they exemplify                      Security We aim to protect against code reuse attacks by minimiz-
+a use case where driver re-randomization complements already                            ing the time duration during which module addresses remain valid.
+existent strong protections against vulnerable code.                                    We also encrypt return addresses with a key that is continuously
+                                                                                        re-randomized.
+4 We integrated Adelie into a similar enterprise system [47] for better security.
+
+                                                                                    4
+Adelie: Continuous Address Space Layout Re-randomization for Linux Drivers                                ASPLOS ’22, February 28 – March 4, 2022, Lausanne, Switzerland
+
+
+   64-bit Virtual Address Space               Immovable                Kernel             we remap existing pages to new addresses but favor a more fine-
+                                                      Fixed
+                                             .fixed.text                .data             grained memory reclamation technique to quiescent state-based
+                                                       GOT
+ Kernel Mod           ...    Mod     ...       Local                     .text            reclamation (QSBR) [34]. In Figure 2a, we demonstrate the high-
+        1 1                   2                GOT .rodata
+                                                                                          level principle. Initially, at instant 1, both the kernel and the modules
+                                                                   kmalloc
+ Creating new                                      Movable           kfree                are in some randomly chosen address space, any distance apart
+ mappings ...      Mod         ...   Mod
+                                                .text   Fixed       printk
+                  2 2                 1                                                   from each other. This is achieved using our extended 64-bit KASLR.
+                                                        GOT           …
+              Unmapping old regions                                Symbol
+                                                                                          Periodically, module locations are re-randomized by a special ran-
+                                               Local     .bss
+                      Mod      ...   Mod        GOT     .data       Table                 domizer kernel thread. This thread creates new mappings, as shown
+ Kernel     ...
+                  3    2              1        updated during rerandomization             at instant 2. Finally, when old regions are no longer used, we unmap
+                                                                                          them. In this process, no copying is actually made; we simply create
+   (a) Zero-copying mechanism                (b) Re-randomizable modules
+                                                                                          new page table entries that point to the same physical memory
+                                                                                          locations.
+                            Figure 2: Adelie’s design.
+                                                                                          Module Organization. Re-randomizable modules consist of two log-
+                                                                                          ical parts: the movable (most of the code and data) and immovable,
+3.3     Extending KASLR                                                                   which mostly implements glue code for the kernel. While for con-
+                                                                                          venience the immovable part is placed in the module, it can be
+Our first step is to extend Linux’s KASLR support. Since position-
+                                                                                          viewed more as an integral part of the kernel. In Figure 2b, we
+independent code can reside anywhere, PIC extends KASLR to
+                                                                                          show a typical module layout. Because the immovable part can
+64 bits while avoiding costly (absolute-address) models such as
+                                                                                          be any distance away from the movable part, we maintain two
+mcmodel=large [37]. By fully converting all modules to the PIC
+                                                                                          different sets of GOTs. Each set of GOTs stays within ±2GB of the
+model, we can also attain performance benefits outlined in our
+                                                                                          corresponding logical part. Each part can reference global (kernel
+goals by eliminating code modification during re-randomization.
+                                                                                          or fixed) symbols or module-local symbols. Only module-local sym-
+   As discussed in Section 2.3, there exists preliminary support
+                                                                                          bols need to be updated when modules move. For this reason, each
+for compiling the Linux kernel as a position-independent exe-
+                                                                                          set contains two GOTs for fixed and local addresses, respectively.
+cutable (PIE). It can be considered analogous to running position-
+                                                                                          We only update (i.e., reallocate) local GOTs when moving modules.
+independent executables in user space.
+                                                                                          Moreover, we minimize the number of entries in local GOTs (see
+   PIE, for the most part, only changes the absolute address mode
+                                                                                          Section 4.1). In the figure, local GOT entries always point to the
+to the “RIP-relative” mode. All global variables are still assumed
+                                                                                          movable part. Fixed GOT entries are either referring to the kernel
+to be within ±2GB reach.5 Thus, a kernel PIE avoids the global
+                                                                                          or to the immovable part of the module.
+offset table (GOT). The procedure linkage table (PLT) is not used
+by kernel PIEs since the kernel does not directly call any outside                        Controlling Address Space Lifetime. It is crucial to unmap pages
+function (as opposed to user space PIEs which call functions from                         from previously used virtual addresses in a timely manner, so that
+shared libraries).                                                                        ROP gadget addresses quickly become obsolete and useless for
+   Kernel modules, however, cannot use PIE because they can be                            an attacker. However, kernel code is quite complex in the way
+placed any distance apart from each other and the kernel. Instead,                        functions from modules are called. A long chain of functions can
+Adelie uses a more general PIC model from shared libraries with                           be called, eventually leading to some user space thread making
+GOT and PLT support. However, as discussed further in Section 4.1,                        a system call. It is infeasible to use existing techniques of stack
+we do not convert modules to shared libraries but use position-                           unwinding (e.g., as in Shuffler [69]) while pausing the execution of
+independent relocatable objects.                                                          the entire kernel.
+                                                                                              Instead, we opted to use delayed unmapping. We let pending
+3.4     Continuous Module Re-randomization                                                calls finish using previously obtained virtual addresses. Any call
+The most vulnerable kernel code (i.e., device drivers, certain kernel                     that follows re-randomization must use new virtual addresses. As
+libraries, etc.) can be compiled as modules and subsequently re-                          soon as the last pending call completes, the previous address range
+randomized. The core kernel and non-vulnerable modules do not                             is immediately unmapped. Since almost all kernel space calls should
+have to be re-randomized because stack address encryption, as                             be relatively quick (or, otherwise it would indicate bugs in the code),
+described below, defends against any ROP gadgets. Gadgets are                             unmapping is not delayed substantially enough for an attacker to
+also likely to come from code which is more predictable to an                             benefit from it.
+attacker, such as device drivers, for which we use continuous ASLR.                           The challenge is to track pending calls with little overhead and in
+We now describe how we achieve the goal of efficient run-time                             a scalable manner. We use the Hyaline reclamation scheme [48, 49],
+re-randomization of kernel modules.                                                       which is similar to epoch-based reclamation (EBR) [28, 34]. Hya-
+                                                                                          line’s performance is very similar to that of EBR, but Hyaline
+Zero-copying Mechanism. One critical aspect of our work is that,                          enables much easier integration into the Linux kernel since it
+unlike Shuffler [69], we completely avoid copying code and static                         is context-agnostic and does not make any assumptions about
+data while re-randomizing addresses. Similarly to CodeArmor [16],                         how threads are managed. Both Hyaline and EBR largely solve the
+                                                                                          same problem of efficient, optimistic memory access to blocks that
+5 PIE optimizes external symbols because they can be allocated within ±2GB from the       are concurrently being deallocated by other threads. We enclose
+executable image even if imported from shared libraries.                                  operations that access potentially disappearing memory blocks
+                                                                                      5
+ASPLOS ’22, February 28 – March 4, 2022, Lausanne, Switzerland                                Ruslan Nikolaev, Hassan Nadeem, Cathlyn Stone, and Binoy Ravindran
+
+
+                                            get_new_stack (wrapper):
+ long func(long arg) { … }                    %rbp = %rsp;    // save stack         on demand as needed. In Figure 3b, we show get_new_stack and
+                                              stk = pop_stack_this_cpu();
+     code transformation                                                            return_old_stack code used in wrapper functions. Old %rsp is
+                                              if (!stk) stk = alloc_stack();
+ long func_real(long arg) [Movable]           %rsp = stk;
+                                            return_old_stack (wrapper):
+                                                                                    saved into %rbp, and %rsp is replaced with the newly dequeued
+ { … } // Renamed function
+                                              stk = %rsp;                           stack. When exiting, the stack is restored and returned to the list.
+                                              %rsp = %rbp;   // restore stack
+ long func(long arg)     [Immovable]          push_stack_this_cpu(stk);
+ {
+                                                                                    Since each CPU has its own list, the contention is low and can
+                                            prologue/epilogue (non-static):
+    mr_start();                               mov key@GOTPCREL(%rip), %r11          only occur due to the re-randomizer thread deleting old stacks. The
+    get_new_stack();                          xor %r11, (%rsp) // en/decrypt
+    long ret = func_real(arg);                xor %r11, %r11    // %r11 = 0         re-randomizer thread generates new LIFO lists for each CPU. Old
+    return_old_stack();                     prologue/epilogue (static):
+                                                                                    list heads are atomically replaced with new heads. The old lists are
+    mr_finish();                              push %rbp
+    return ret;                               mov key@GOTPCREL(%rip), %rbp          garbage collected and freed (when it is safe).
+ }               kernel_ref(&func);           xor %rbp, 8(%rsp) // en/decrypt
+                                              pop %rbp                                  Return addresses can potentially be hijacked by jumping to non-
+(a) Externally accessible functions          (b) Stack re-randomization             rerandomizable code. Since they are not strictly controlled as other
+                                                                                    non-rerandomizable pointers (Section 6), it is crucial to encrypt
+                   Figure 3: Code transformations.                                  them. For that reason, the prologue and epilogue of each function in
+                                                                                    re-randomizable modules are identically modified to encrypt and
+                                                                                    decrypt (XOR with a key) the return address as shown in Figure 3b.
+with mr_start and mr_finish. These operations postpone mem-                         Static functions occasionally use custom calling conventions, and
+ory reclamation until after all pending calls (i.e., those that called              we cannot use %r11 as a scratch register. Since frame pointers are
+mr_start) execute mr_finish. Memory blocks are not deallocated                      also set in the prologue and epilogue, we recycle %rbp; we also
+directly, instead they are first retired with a special mr_retire                   optimize out push or pop, respectively. In case of %r11, we clear
+operation. The deallocation takes place only after pending calls                    the register to avoid accidental key leakage. The encryption key
+complete.                                                                           is randomly generated and stored in the local GOT, which gets
+   As in CodeArmor, unmapping can be delayed, but that does not                     reallocated during re-randomization. The key changes every re-
+appear to be a practical issue for modules we tested. Linux also has                randomization. Even if an attacker manages somehow to read the
+built-in mechanisms to detect calls that block for too long. Blocking               encryption key from the GOT, it becomes obsolete every time the
+is more likely to manifest when using softirqs/workqueues. How-                     module is re-randomized. Moreover, the absolute address of the
+ever, softirqs/workqueues do not require mr_finish to wait until                    local GOT also changes due to re-randomization.
+the request is completed, and the re-randomization routine will only                    Since up to six arguments are passed through registers in x86-64
+need to modify the function handler address. Only inside the actual                 (we have not discovered any function to wrap with > 6 arguments),
+handler (when scheduled), do we need to call mr_start/mr_finish                     we simply replace stack pointers for a duration of the call. If any
+again. Blocking, in general, can be more challenging but typically                  arguments have pointers to stack data, they will simply reference
+can be handled easily, i.e., by inserting mr_start/mr_finish and                    the original stack. However, all functions that are executed from
+controlling the state around these calls manually.                                  the module will use the new stack.
+Function Wrapping. Externally accessible functions from re-random-
+izable modules are specially wrapped for two reasons: (1) a module                  4   IMPLEMENTATION
+moves in the address space while the kernel retains absolute ad-
+                                                                                    The overall implementation effort is reasonable. The changes for
+dresses to the module code; by placing a wrapper function into
+                                                                                    PIC modules (≈ 727 LoC) assume that the Linux kernel is already
+the immovable part of the module, the kernel can reference that
+                                                                                    patched by the existent PIE patch [33], which is related to our
+wrapper function instead; since we create the local GOT in the
+                                                                                    change but only extends KASLR for the kernel itself. With our
+immovable part as well, there is an easy way to update references
+                                                                                    change, all (≈ 5000) modules use 64-bit (basic) KASLR. Our system is
+to the original function which is placed into the movable part. (2)
+                                                                                    stable and self-hostable on different machines (with Ubuntu 18.04’s
+lifetime control: almost all function calls initiated from the outside
+                                                                                    default configuration). We confirmed that our system can still work
+must be protected by the special mr_start and mr_finish calls
+                                                                                    in specialized scenarios, e.g., when running Linux as Dom0 in Xen.
+from the memory reclamation algorithm.
+                                                                                       With respect to PIC adaptation, obstacles were primarily in as-
+    In Figure 3a, we show how an externally accessible function
+                                                                                    sembly files, non-standard calling conventions, C macros with inline
+is transformed by renaming it and placing a wrapper with the
+                                                                                    assembly, hypervisor interactions, and special calls (e.g., exception
+original name into the immovable part. The kernel references the
+                                                                                    handlers).
+wrapper rather than the original function. A special compiler plugin
+                                                                                       Re-randomization of modules is implemented using a common
+(Section 4) automatically wraps functions.
+                                                                                    part for all modules (≈ 2815 LoC). Using our GCC plugin (≈ 1400
+Stacks. We continuously re-randomize stacks, so that an attacker                    LoC), we automatically modified and tested network (E1000E, E1000,
+cannot hijack the control-flow pointers placed on the stack. Chang-                 ENA), storage (NVMe), USB 3.0 (xHCI), and file system (FUSE, ext4)
+ing stacks is not a trivial task as the kernel maintains multiple                   drivers. Although it is infeasible to rigorously test every single de-
+stacks for user- and kernel space. Each thread needs its own stack,                 vice driver, our approach is more or less general; we also confirmed
+and stack re-randomization must be fast.                                            that the plugin (at least) successfully compiles all kernel modules.
+   We maintain a per-CPU lock-free (LIFO) list of stacks. We sub-                      Our GCC plugin is only needed for continuous ASLR. It detects
+stitute stacks at the beginning of the function wrapper by de-                      and wraps all functions and variables that are exposed to the kernel
+queuing the head of the per-CPU list. New stacks are allocated                      by using predefined macros and modifying the compiler output
+                                                                                6
+Adelie: Continuous Address Space Layout Re-randomization for Linux Drivers                                  ASPLOS ’22, February 28 – March 4, 2022, Lausanne, Switzerland
+
+
+ call/jmp *foo@GOTPCREL(%rip) → call/jmp foo; nop [local calls]                                 Aside from direct performance benefits, the aforementioned
+                                                      No PLT
+ call/jmp foo@PLT → call/jmp foo                       With      [local calls]
+                                                                                             optimizations substantially reduce the total number of GOT and PLT
+                                                       PLT                                   entries, thereby reducing the risk of leaking absolute addresses to an
+ foo@PLT: mov foo@GOTPCREL(%rip), %rax                           [PLT stubs for
+          JMP_NOSPEC %rax                                         global calls]              attacker. Moreover, when performing continuous re-randomization,
+ mov foo@GOTPCREL(%rip), %R → lea foo(%rip), %R                  [local symbols]             we have to change addresses in GOT entries for local symbols. Thus,
+                                                                                             we only need to change a few, thereby reducing the added cost of
+                                                                                             re-randomization.
+             Figure 4: Summary of run-time patching.
+                                                                                                We write-protect pages with GOT/PLT entries after initialization
+                                                                                             so that they cannot be overwritten by an attacker.
+accordingly. Similarly, for all functions inside modules, the plugin
+automatically applies prologue and epilogue changes as discussed                             4.2    Module Re-randomization
+above.                                                                                       A special process takes place when loading re-randomizable mod-
+   Our plugin makes its best efforts with respect to the C-language                          ules. First, we identify sections that belong to movable and immov-
+semantics. Although exceptions from typical rules are certainly                              able parts and allocate them separately. We only place “.fixed.text”
+possible, they should be rare in practice since programmers gener-                           (the section that contains function wrappers) and “.rodata” in the
+ally follow good-style Linux guidelines in the code. Also, if prob-                          immovable part. The reason why we currently place read-only mod-
+lems with symbols arise, it should be very easy to detect external                           ule data in the immovable part is mostly to avoid excessive changes
+(non-rerandomizable, kernel) addresses since they are marked as U                            in the module because certain constants and string literals can be
+(undefined) in the corresponding module symbol.                                              directly passed to the kernel, and we do not want to re-randomize
+                                                                                             their location.
+4.1     Executable Format                                                                       For re-randomizable modules, we use four different GOTs. Based
+We kept the existing relocatable format and adapted it for PIC. This                         on whether the code is an immovable or movable part and symbol
+enables larger flexibility when handling GOT and PLT, as reloca-                             locality, we choose one of these GOTs when generating a GOT entry.
+tions are only finalized at run-time. Whereas shared libraries have                          Occasionally, two tables will contain duplicates of the same symbol
+just one GOT, we allocate four GOTs: two tables for the movable                              (e.g., a local GOT entry from the immovable part points to the same
+and two tables for the immovable module parts. One table from                                address as a GOT entry from the movable part). We use separate
+each pair is used for the imported kernel (or the immovable part)                            GOTs for movable and immovable parts because these parts can
+addresses, and the other one is used for module-local addresses                              be any distance away from each other, while GOTs must always
+which are periodically changed.                                                              be placed within ±2GB reach from %rip due to the “RIP-relative”
+   Since the location of symbols is often unknown, the compiler                              address mode.
+generates code which can be suboptimal for local symbols and calls.                             During module re-randomization, a special kernel thread (“re-
+To optimize code, we patch it at run-time (see Figure 4).                                    randomizer”) periodically performs the following steps. First, a new
+   If the retpoline mitigation [66] is disabled (for newer CPUs), we                         virtual address space map is created; it maps to the same physical
+avoid PLT stubs by inlining them when compiling modules. When                                addresses as an old map. New local GOTs are allocated for both
+loading modules, we patch relocations to optimize instructions that                          movable and immovable parts of the module. All entries from the
+use module-local symbols because they are known to be within the                             previous GOTs are adjusted to point to the new memory address
+±2GB range from the instruction pointer. Since a direct call/jmp is                          space when creating the new GOTs. Corresponding GOT pages
+one byte shorter than its indirect counterpart, we pad it with nop.                          in the new address space are remapped to point to the new GOTs.
+   When retpoline is enabled, the above-described approach creates                           Subsequently, the re-randomizer thread calls a special function from
+obstacles for local call optimizations as corresponding retpoline-                           the module to update its run-time function pointers (needed for
+based calls use longer sequences of instructions, clobber registers,                         some modules). Finally, the re-randomizer thread calls mr_retire
+etc. To support this case efficiently, we create PLT stubs using                             from the memory reclamation algorithm to request unmapping.
+Linux’s JMP_NOSPEC.6 Local calls are optimized by just eliminat-                             After that, the re-randomizer thread sleeps for the specified re-
+ing respective PLT stubs.                                                                    randomization period, and then repeats the entire process. The
+   Linux keeps 32-bit relative addresses for handler functions when                          memory reclamation algorithm unmaps the previous address space
+generating exception tables. Since the number of global handlers is                          when all pending calls complete.
+small, we avoided intrusive changes by using PLT stubs for excep-
+tion handlers even in the non-retpoline case. (While implementing                            4.3    Limitations
+this change, we discovered a subtle bug in relocation handling by                            Our re-randomization approach is relatively coarse-grained. Al-
+the GNU assembler, which was subsequently resolved.)                                         though this may certainly have drawbacks, Adelie’s current imple-
+   Variables are also optimized. By default, the compiler gener-                             mentation makes the very first step towards continuous module
+ates code that uses GOT to retrieve variable addresses; we patch                             re-randomization. If more fine-grained re-randomization is desired
+relocations to use the lea instruction for local symbols.                                    in the future, it can be attained at least at a function-granularity:
+6 Linux occasionally uses non-standard calling conventions. %rax seems to be the only
+                                                                                             we would need to create separate GOT tables per each function or
+safe volatile register (also used for return values) across almost all conventions. We       a group of functions. This approach is especially useful for more
+handle a few exceptions separately.                                                          fine-grained re-randomization of larger modules. Although each
+                                                                                         7
+ASPLOS ’22, February 28 – March 4, 2022, Lausanne, Switzerland                                    Ruslan Nikolaev, Hassan Nadeem, Cathlyn Stone, and Binoy Ravindran
+
+
+                Table 1: Server and client systems.
+                                                                                                  sysimgblt             kernel
+                                                                                                          dca              Linux
+                                                                                           async_memcpy                    PIC
+                   Server (for Evaluation) Load Generator                                           iscsi_tcp
+                                                                                         acpi_power_meter
+     CPUs        Xeon Silver 4114 2.20GHz Core i7 4770 3.40GHz                                  intel_cstate
+     Cores       2x10, no HyperThreading 1x4, no HyperThreading                                ipmi_devintf
+
+
+
+
+                                                                                Module
+     L1/L2 cache 64 / 1024 KB per core    64 / 256 KB per core                                            wmi
+     L3 cache    14080 KB                 8192 KB                                                   x_tables
+                                                                                                       iw_cm
+     Memory      96 GB                    16 GB
+                                                                                                    ioatdma
+     Network     Intel E1000E 1GbE        Intel E1000E 1GbE                                           libiscsi
+     Storage     Samsung 970 EVO NVMe Samsung 860 EVO SSD                                    snd_hda_core
+     USB 3.0     Intel C620 xHCI          N/A                                                      snd_pcm
+                                                                                                   raid6_pq
+                                                                                            snd_hda_codec
+                                                                                                                 0   50    100
+                                                                                                                     Size (KB)
+module can still be self-sufficient in terms of ROP gadgets, frequent
+address changes prevent the attacker from performing a successful                                (a) Module Size                    (b) Microbenchmark
+attack.
+   Frequent address space remapping may contribute to re-random-
+ization costs. More specifically, TLB needs to be flushed more fre-
+quently after page table updates. We did not find that to be a sig-
+nificant problem in Section 5 for re-randomization periods that we
+used. The TLB cost is also somewhat unavoidable for continuous
+re-randomization even for other alternatives (e.g., simple copying),
+where the page table would still have to be updated frequently due
+to the 64-bit address space being very sparse.
+
+5    EXPERIMENTAL EVALUATION
+Our primary goal is to determine Adelie’s performance overheads
+(if any). We use various microbenchmarks to evaluate overall sys-
+tem performance when running position-independent modules. We                               (c) Sysbench (Cached)                       (d) Kernbench
+also use macrobenchmarks including ApacheBench [3] and Sys-
+Bench/OLTP (mySQL) [65] to evaluate the performance of real-life                                        Figure 5: PIC vs. non-PIC modules.
+server applications, specifically when using continuous re-random-
+ization. Finally, we considered the SPEC CPU benchmarks, but since
+they are CPU intensive, we did not observe significant differences,
+and consequently we do not present SPEC CPU results.                           5.1           Position-Independent Modules
+    We evaluate each data point three times and present the average.           We first measured PIC modules (our first contribution), their overall
+Unless specified otherwise, the standard deviation is < 0.5%. As               impact on system performance, and memory footprint.
+there is no other kernel re-randomization system for Linux, we                    In Figure 5a, we randomly selected modules of different sizes to
+compare directly against original Linux.                                       demonstrate the memory footprint related to the conversion to the
+    In all of our tests, we use Ubuntu 18.04 with standard packages            PIC model. The difference in memory footprint of the retpoline and
+but a different Linux kernel version (v5.0.4). In all test combinations,       non-retpoline modules is insignificant here; thus, we only present
+we use the kernel with the default Ubuntu configuration, which                 retpoline-enabled (PIC) and vanilla Linux modules. Overall, the
+compiles over 5000 various kernel modules. All modules use the PIC             overhead is negligible for all modules.
+model, presented in the paper. We tested a fair amount of modules                 Next, we ran micro- and macro- benchmarks to evaluate the
+on various hardware to confirm that PIC is bug-free across different           performance impact of PIC modules. We use four setups: vanilla
+modules.                                                                       Linux without retpoline, vanilla Linux with retpoline, PIC modules
+    Table 1 shows our experimental setup. For continuous re-random-            without retpoline, and PIC modules with retpoline. We used the
+ization, we evaluate widely used device drivers: Intel E1000E (net-            default Ubuntu configuration in all tests.
+work) and NVMe (storage). Additionally, we tested re-randomizable                 In Figure 5b, we ran our own microbenchmark which uses dd to
+xHCI, FUSE (file systems in user space), and ext4 modules as an                read files with varying block sizes. This test is CPU bound due to
+extra load. Finally, we successfully ran other network drivers in-             the use of the buffer cache. This experiment revealed the real impact
+cluding E1000 (used in VirtualBox) and ENA (used in Amazon AWS                 of retpoline (a Spectre-V2 mitigation). Figure 5b shows that without
+clouds). This choice of re-randomizable modules is based on a rea-             retpoline the performance of PIC and non-PIC is nearly identical.
+sonable assumption that device drivers are the most vulnerable                 A slight performance hit of the PIC code (with enabled retpoline)
+components; we choose drivers from the most critical classes of                is due to retpoline-safe indirect jumps to external functions in PLT
+drivers: network, storage, USB, and file systems.                              stubs.
+                                                                           8
+Adelie: Continuous Address Space Layout Re-randomization for Linux Drivers                                           ASPLOS ’22, February 28 – March 4, 2022, Lausanne, Switzerland
+
+
+                                                                                                                                  Linux           5 ms                        1 ms
+
+
+
+
+                                                                                                                                                  CPU Usage (%)
+                                                                                 Transactions / s
+                                                                                                     2500
+                                                                                                                                                                  30
+                                                                                                     2000
+                                                                                                                                                                  20
+                                                                                                     1500
+
+                                                                                                     1000                                                         10
+                                                                                                                    25      50     75      100                                25      50     75     100
+                 Figure 6: NVMe read throughput.                                                                         Concurrency                                               Concurrency
+
+
+                                                                                                           Figure 7: mySQL with re-randomizable modules.
+   We used the sysbench file_io benchmark to measure the
+throughput on random and sequential reads. For this experiment,
+the files were cached in RAM to keep the results I/O invariant. The                                                       Linux           20 ms                        5 ms            1 ms
+results in Figure 5c show that the performance of PIC-enabled and                                                    1kb and 8kb                                              512b and 4kb
+                                                                                                     120                                          120
+non-PIC systems is nearly identical.
+                                                                                                     100                                    8kb 100
+
+
+
+
+                                                                                 Throughput (MB/s)
+   Kernbench is a CPU throughput benchmark that is often used                                                                                                                                       4kb
+to compare kernels. We recorded the time spent in kernel space                                       80                                               80
+at three levels of concurrency. The results in Figure 5d show no                                     60                                               60
+substantial difference across different configurations.
+                                                                                                     40                                     1kb       40
+   Overall, PIC’s cost is negligible even for enabled retpoline.
+                                                                                                     20                                               20                                            512b
+
+5.2     Evaluation of Re-randomization                                                                0                                                    0
+
+                                                                                                     30                                               30
+To evaluate module re-randomization, we use multiple benchmarks.                                                                            1kb                                                     512b
+                                                                                 CPU Usage (%)
+
+
+
+
+We first run experiments using typical I/O loads with ordinary                                       25                                               25
+                                                                                                                                                                                                    4kb
+device drivers. To estimate worst-case overheads, we also run a                                      20                                               20
+                                                                                                                                            8kb
+separate CPU bound test in Section 5.3 by designing a special driver                                 15                                               15
+which handles dummy IOCTL requests in a loop.                                                        10                                               10
+   We use the retpoline-enabled kernel, as we previously already                                      5                                                    5
+identified the cost of the retpoline mitigation. For all tests, we                                    0                                                    0
+present CPU usage across all 20 cores. We evaluate up to five differ-                                          20        40    60    80     100                          20        40    60    80    100
+                                                                                                                         Concurrency                                               Concurrency
+ent device drivers. We focus on the most critical classes of drivers,
+which are likely to be very attractive to an attacker.
+   To reliably evaluate the NVMe driver under re-randomization,                              Figure 8: ApacheBench with re-randomizable modules.
+we designed an experiment that minimizes the effects of I/O in
+the underlying hardware. We created our own benchmark that
+measures read throughput of a file stored on the NVMe storage.                       We then measure network and storage intensive applications
+The file is opened with O_DIRECT and O_SYNC flags using the open                 while re-randomizing corresponding drivers. We use mySQL and
+syscall, and a block size of 512 bytes is repeatedly read from the               Apache with their default configurations from Ubuntu. We run the
+beginning of the file in a tight loop. The above-mentioned flags                 corresponding macrobenchmarks from a client machine which is
+guarantee synchronous data transfer through the NVMe driver and                  directly connected to the network adapter of our testbed (server).
+prevent buffer caching in the kernel. We read the same block over                We only present results with enabled stack re-randomization as no
+and over again to leverage NVMe’s internal DRAM cache in an                      substantial difference is observed otherwise. We omit Linux with
+effort to minimize I/O wait time. We measured the read throughput                no re-randomization since its results are almost identical to that of
+of the NVMe driver and recorded the CPU usage for the duration                   vanilla Linux.
+of the experiment. We set different re-randomization intervals (1                    We measure mySQL performance using sysbench oltp on a
+and 5 ms) and compare against vanilla Linux. Past works, e.g.,                   database comprising 10 tables with 1,000,000 rows of data each.
+Shuffler [69], argued that even 50 ms is more than sufficient to                 The database is partially cached in memory and the experiment is
+prevent typical attacks, but we use much shorter intervals to reflect            conducted with varying levels of concurrency and different re-
+Adelie’s performance in the event that intervals must be shortened               randomization periods. We re-randomize both the E1000E and
+in the future as the sophistication of security attacks grows. We                NVMe drivers. (Re-randomizing any of them alone yields very
+also measure results when performing no re-randomization. Apart                  similar results.) Figure 7 shows that mySQL’s rate of transactions
+from a slight increase in CPU usage (Figure 6), which is within                  is identical for vanilla Linux, 1 ms, and 5 ms. The CPU usage in-
+the margin of error, the performance of NVMe storage remains                     creases slightly (< 2%) prior to the concurrency saturation point.
+largely unaffected by re-randomization. Enabling or disabling stack              The network throughput (going up to 110MB/s) is identical across
+re-randomization does not create much impact.                                    all configurations.
+                                                                             9
+ASPLOS ’22, February 28 – March 4, 2022, Lausanne, Switzerland                            Ruslan Nikolaev, Hassan Nadeem, Cathlyn Stone, and Binoy Ravindran
+
+
+                                                                             6     SECURITY ANALYSIS
+                                                                             Traditional ROP. Since attackers inject absolute addresses for
+                                                                             ROP gadgets, and the kernel uses one half of the 64-bit virtual
+                                                                             address space (57-bit for present CPUs), the probability of guessing
+                                                                             a correct address is 2−56 , which is practically impossible. Moreover,
+                                                                             an attacker can often assume that certain code is aligned at 212 =
+                                                                             4KB page boundaries. Thus, the effective probability is 2−(56−12) =
+                                                                             2−44 , which is still unrealistic. In comparison, Shuffler’s [69] and
+                                                                             CodeArmor’s [16] probability is only 2−(31−12) = 2−19 (they use
+                    Figure 9: IOCTL throughput.
+                                                                             32-bit offsets).
+                                                                             Blind ROP [8] uses fork(2) and does not apply to the kernel.
+   In Figure 8, we present results for Apache using different block          JIT ROP. The first step for the attack is to find some vulnerability
+sizes (512B-8KB). We re-randomize several modules: E1000E, NVMe,             such that ROP gadgets can be placed. We observe that: (1) vulner-
+FUSE, ext4, and xHCI drivers. In this test, the pressure is applied          abilities through buffer overflows are likely to be discovered in
+mostly to E1000E with occasional NVMe accesses. Other drivers are            drivers, which we re-randomize; (2) stack re-randomization and
+not on the critical path; they just provide an extra re-randomization        address encryption (Section 3.4) already prevent ROP gadget in-
+load. Re-randomizing any driver alone yields very similar results.           jections through the return address from non-rerandomized (e.g.,
+Smaller blocks put more stress on the system as the total num-               kernel) code; (3) the corresponding module is re-randomized, i.e.,
+ber of system calls increases. As Figure 8 shows, re-randomization           code locations keep moving; (4) the latter implies that pointers
+does not impact the overall system throughput. Re-randomization              are also adjusted when re-randomizing by adding an offset.7 If a
+increases CPU usage for smaller blocks (≈ 2%, except smaller con-            hijacker inserts an absolute address to a non-rerandomized (e.g.,
+currency). We found that the CPU usage can be reduced by using               kernel) code, this address is also adjusted and consequently becomes
+20 ms periods, which still provide sufficient security guarantees.           invalid due to completely random module movements. The only
+                                                                             recourse for an attacker is to use non-rerandomizable (e.g., kernel)
+5.3     CPU-bound test                                                       pointers inside the module. However, these pointers are strictly
+                                                                             controlled by thin/secure wrappers (immovable part) and fixed
+Most of our experiments on device drivers showed that re-random-
+                                                                             GOTs (movable part). Fixed GOTs are write-protected, making hi-
+ization does not impact the device performance. This can be attrib-
+                                                                             jacking impossible. Fixed GOTs are always accessed in RIP-relative
+uted to the fact that device drivers are I/O bound. The I/O wait time
+                                                                             mode, and the (movable-part) fixed GOT moves with the module
+outweighs the CPU time by a large margin.
+                                                                             (i.e., cannot be faked). Moreover, JIT ROP attacks must complete
+   To test the extreme case of a CPU bounded driver, we designed
+                                                                             between re-randomization intervals of modules, and an interval
+a special microbenchmark. We created a dummy device driver that
+                                                                             of one kernel module does not coincide with that of another one,
+implements a null ioctl operation. We repeatedly make the ioctl
+                                                                             further reducing the probability of inserting (and even discovering)
+syscall on the driver in a tight loop and measure the number of ioctl
+                                                                             a working chain of ROP gadgets.
+operations performed per second. Figure 9 shows the throughput (in
+                                                                             The entire attack must be performed within several milliseconds;
+million operations per second) along with the corresponding CPU
+                                                                             all known attacks need several seconds to complete [69].
+usage. This benchmark captures the impact of function wrappers
+                                                                             Address Hijacking. Aside from return-address hijacking, our ap-
+and stack randomization. We found that function wrappers cause
+                                                                             proach defends against any static data or stack related attacks. In
+a performance drop of ≈ 4% and stack randomization causes an
+                                                                             Linux, static data function pointers are very common; e.g., consider
+additional drop of ≈ 6% when compared to the original Linux.
+                                                                             this definition in fs/ext4/file.c:
+5.4     Scalability                                                          struct inode_operations ext4_file_inode_ops = {
+From the macrobenchmarks, we found that driver re-randomization                  .setattr = ext4_setattr, ...        };
+does not increase CPU usage significantly, which indicates great             Our idea stems from the fact that pointers that can be hijacked in
+scalability. Furthermore, adding an extra driver has very little             a (re-randomizable) module can only be of two types: (1) pointers
+performance impact, as we observed in OLTP and ApacheBench                   to addresses within the module itself (the vast majority of the
+benchmarks, which simultaneously re-randomize several poten-                 pointers in almost all modules). This is not a concern; hijacking
+tially vulnerable modules in the presented results. Nonetheless,             these pointers is futile since these addresses are going be changed
+we wanted to get worst-case scenario estimates. The CPU usage                randomly when the module is moved (re-randomized). (2) pointers
+of the re-randomizer thread is 0.4% for a period of 20 ms (shared            to non-rerandomizable kernel code, e.g., network API calls, VFS
+across all modules). A typical server has an average utilization ≈           calls, printk, etc. The latter are guaranteed to be safely accessed
+20-30% [4, 10]. With the default Ubuntu configuration, a typical             through (read-only) GOT inside the movable part since there is no
+system uses around 100 modules. Estimating very roughly, even if             other way to access arbitrary 64-bit addresses.
+we make all these modules re-randomizable and assume that CPU
+                                                                             7 Those will typically be stack and static data pointers, e.g., the static ext4_file_inode_-
+usage will increase by 0.36% per every group of five additional mod-
+                                                                             operations structure (below) references many functions. Heap pointers are less common
+ules as in ApacheBench (a very pessimistic, worst-case estimate),            and are modified during re-randomization since they are typically module-local. See
+our approach can comfortably re-randomize over 950 modules.                  more details in the next paragraph.
+                                                                        10
+Adelie: Continuous Address Space Layout Re-randomization for Linux Drivers                        ASPLOS ’22, February 28 – March 4, 2022, Lausanne, Switzerland
+
+
+                                                                                                   Table 2: ROP gadget categories.
+
+                                                                                                                                     Non-PIC         PIC
+                                                                                      With ROP Chain, no side-effect                    4,320        4,358
+                                                                                      With ROP Chain, with side-effect                    1            1
+                                                                                      Without ROP Chain                                 1,008         970
+                                                                                      Number of Modules                                 5,329        5,329
+
+
+
+                                                                                  gadgets reside in modules, and only a fraction (15%) is in the core
+                                                                                  kernel. The number of gadgets does increase for PIC vs. non-PIC
+                                                                                  modules, but PIC also enables 64-bit KASLR, efficient continuous
+                                                                                  re-randomization, and reduces the possibility of absolute address
+                                                                                  disclosures, which is a good trade-off.
+Figure 10: ROP gadget distribution (the number of gadgets).                       To evaluate the quality of ROP gadgets, we constructed a specific
+                                                                                  example with NX. Table 2 shows that 80% of the modules contain
+                                                                                  enough gadgets for a chain to disable NX.
+The immovable part may also contain static data that exports
+wrapped module functions. The wrappers will access module-local
+functions through local GOT inside the immovable part, which is                   7    RELATED WORK
+read-only. Typically, suitable static data itself is also read-only as in          Modern attacks use ROP, even when using SGX [41]. ASLR has been
+the example above (i.e., uses the const qualifier). Even if the data is           widely researched from early user-space implementations [5, 51]
+writable, an attacker cannot easily modify it since the immovable                  to OS-specific approaches such as fine-grained ASR in MINIX [30].
+part (as any other fixed kernel location) is arbitrarily far away from             Similarly, (32-bit) KASLR was implemented in Linux [45]. Adelie
+the vulnerable movable part.                                                       enables full 64-bit KASLR in Linux by transforming all modules to
+A notable exception would be return addresses, which are writable,                 use PIC.
+not adjusted during re-randomization (unlike other module-local                       Continuous re-randomization was previously proposed and used
+addresses), and hard to manage in a controlled manner. For this                    in various contexts. Stabilizer [20] uses re-randomization to en-
+reason, we encrypt return addresses, making non-rerandomizable                     hance performance evaluation in user space. Stabilizer, however,
+address injections via them impossible.                                            focuses on performance evaluation and lacks Adelie’s security fea-
+Finally, even though heap-based hijacking seems to be less of a                    tures, e.g., address encryption. Fine-grained ASR [30] is an early im-
+concern for the kernel in general (unlike typical user-space C++                   plementation of re-randomization for OSs that rely on component-
+code), it is still typically prevented by our approach. If a module                based designs such as MINIX. Shuffler [69] is a user-space tech-
+allocates pointers in the heap (e.g., some data structure that is                  nique for continuous re-randomization to protect against blind
+passed to the kernel), those addresses will be modified during re-                 and just-in-time ROP attacks, a similar problem that we address
+randomization since they are typically module-local. Commonly,                     for kernel code. CodeArmor [16] is another user-space technique
+modules export their addresses to the kernel and import only a few                which uses page remapping and QSBR for better efficiency. Shuf-
+addresses (e.g., kernel API functions).                                            fler’s and CodeArmor’s goals are different from ours: they rely on
+Delayed Unmapping. A hypothetical problem arises when un-                          binary transformation of user-space programs, whereas our tech-
+mapping is delayed indefinitely. A similar concern exists in prior                 nique benefits from Linux code availability as well as from the
+solutions, e.g., CodeArmor’s QSBR, since unmapping cannot be                       position-independent model used by our modules.
+triggered until pending calls are active. We have not found that to                   There also exist (user-space) techniques that rely on compiler
+be a practical issue for modules we tested, since all in-kernel calls              support. Remix [17] extends the LLVM compiler to add extra nop-
+are very quick and do not have indefinite blocking. Linux also has                 paddings, allowing runtime flexibility for moving code inside func-
+built-in mechanisms to detect calls that block for too long, which                 tions. This way ROP gadget locations change. However, attack-
+safeguards from any potential issues. In Section 3.4, we discuss how               ers can still use function pointers to defeat this re-randomization
+we address specific corner cases such as long-term blocking and                    scheme. TASR [6] is another system based on the assumption that
+work queues so that unmapping is never delayed indefinitely.                       re-randomization in the program should happen before input and
+ROP Gadget Distribution. We quantified ROP gadgets using the                       output (between corresponding system calls). TASR is only suit-
+Ropper tool [59]. Our protection guarantees are not based on mere                  able for user-space programs. Although authors report that TASR
+ROP gadgets availability, but their reduction certainly makes the                  overheads are very low, [69] argues there are additional 30-40%
+life of an attacker even harder. Figure 10 shows distribution for the              overheads due to the use of the -Og compiler optimization flag (vs.
+kernel, original modules, and our PIC-enabled modules in Ubuntu                   -O2 which is normally used). The -Og flag is intrinsic to TASR. TASR
+18.04. The ROP gadgets are classified according to the type of their               also has limitations unacceptable for typical kernel-mode code, e.g.,
+instructions. The immovable part of PIC modules has a negligible                   disallowing upcasting into function pointers, use of custom memory
+amount of gadgets as almost all code stays in the movable part. Most               allocators, sizeof() assumptions, etc.
+                                                                             11
+ASPLOS ’22, February 28 – March 4, 2022, Lausanne, Switzerland                            Ruslan Nikolaev, Hassan Nadeem, Cathlyn Stone, and Binoy Ravindran
+
+
+   It is also possible to do arbitrary changes to existing binaries by a        API involving system calls, interrupt handling, and hardware ac-
+special recompiler. Egalito [70] modifies existing binaries such that           cess in device drivers. Due to the tremendous engineering effort
+they can change process layout entirely. More specifically, Egalito             involved, along with legacy and low-level code in the core kernel,
+is demonstrated to work together with JIT-Shuffling, a continuous               we did not consider re-randomizing the entire kernel. Moreover,
+re-randomization technique which is similar to TASR and Shuffler.               re-randomization incurs additional overheads. For these practical
+   Although Adelie does not need to restart kernel modules while                reasons, we re-randomize only the most vulnerable components.
+re-randomizing address space layout, a number of techniques to do               However, as we justify in Section 6, we gain strong protection
+so were proposed in the past. One approach [64], which is specific              against ROP gadget injection for the entire kernel ecosystem re-
+to device drivers, enables user programs to still work correctly                gardless of whether gadgets (e.g., in the core kernel) still exist.
+even when device drivers are restarted. This approach extends the                  Driver VMs, specialized OSs that run device drivers, exemplify
+kernel to use special shadow drivers which replace failed drivers.              one particular use case where Adelie additionally strengthens the
+This approach cannot be applied directly to enhance security, as                security of a system which is already built with security considera-
+an attacker can still figure out ROP gadget locations for shadow                tions in mind. In fact, Adelie currently re-randomizes drivers in an
+drivers and insert them.                                                        enterprise-level system, which heavily relies on guest VM isolation
+   Other techniques aim to enhance OS security by other means.                  to protect against external and internal malicious actors. Adelie,
+NICKLE [54] uses virtual machines to run kernel code in shadow                  however, is more general and can be used for any Linux-based
+regions. The kernel code can be transparently executed in a virtual             system.
+machine in runtime. Similar techniques are also used by Hook-                      Adelie is designed with Linux’s source availability in mind. Un-
+Safe [67] and hvmHarvard [31]. Other techniques such as [42] rely               like Shuffler and CodeArmor, both user-space solutions, Adelie
+on special compiler support to protect kernel control data. Unfortu-            avoids binary-level transformation. Also unlike them, Adelie imple-
+nately, none of these techniques provide an exhaustive solution to              ments 64-bit KASLR while using a zero-copying method for moving
+the security problems that modern OSs have to deal with.                        data and code, and efficiently keeps track of and unmaps previously
+   Adelie also differs from existing approaches in its focus on large-          used address ranges. Although CodeArmor also employs remap-
+scale, monolithic OS kernels such as Linux, which use a low-level               ping, it lacks PIC support and consequently restricts ASLR to 32
+programming model and have many inter-connected components                      bits. Adelie is also unique in the way it creates and handles multiple
+that lack strict boundaries and isolation from each other. Adelie               GOT tables. Adelie’s GCC plugin greatly reduces the engineering
+also provides a comprehensive solution that can be adopted to a                 effort by changing kernel modules automatically.
+wide range of modules.
+   Control Flow Integrity (CFI) can prevent code reuse attacks by
+ensuring that the control flow of a program remains valid. In CFI,              AVAILABILITY
+any indirect branch taken by an application must be in accordance
+                                                                                Adelie’s latest code is available at https://github.com/adelie-kaslr.
+with its control flow graph. CFI mechanisms were also applied to
+kernels (KCoFI) [19]. KCoFI is compiler-based and can complement
+Adelie. Unfortunately, CFI can still be defeated by a careful selection
+of ROP gadgets [25, 26].                                                        ACKNOWLEDGEMENTS
+   Specialized hardware techniques, such as Morpheus [29], can                  We would like to thank the anonymous reviewers and our shepherd
+mitigate control-flow attacks. They can also complement Adelie’s                Baris Kasikci for their insightful comments and suggestions, which
+KASLR defense mechanisms for stronger security.                                 helped greatly improve this paper.
+   Finally, some papers [52] focus on the NX bit enforcement and                   This research is based upon work supported by the Office of the
+code diversification. This is still very desirable for Adelie, irrespec-        Director of National Intelligence (ODNI), Intelligence Advanced
+tive of continuous re-randomization, and can complement Adelie’s                Research Projects Activity (IARPA). The views and conclusions con-
+defense mechanisms.                                                             tained herein are those of the authors and should not be interpreted
+                                                                                as necessarily representing the official policies or endorsements,
+                                                                                either expressed or implied, of the ODNI, IARPA, or the U.S. Gov-
+                                                                                ernment. The U.S. Government is authorized to reproduce and
+8    CONCLUSIONS                                                                distribute reprints for Governmental purposes notwithstanding
+We presented Adelie, which contributes to KASLR in several ways.                any copyright annotation thereon.
+First, we extend KASLR to 64 bits using PIC, which substantially                   This research is also based upon work supported by the U.S.
+increases KASLR’s entropy and makes traditional ROP attacks im-                 Office of Naval Research (ONR) under grants N00014-18-1-2022 and
+practical for kernel space. It is intended for the entire kernel ecosys-        N00014-19-1-2493 and U.S. Naval Surface Warfare Center Dahlgren
+tem. We successfully tested Ubuntu 18.04’s default configuration                Division/NAVSEA/NEEC under grant N00174-20-1-0009.
+(with ≈ 5000 modules) across different machines in a self-hosting                  Adelie was integrated into an enterprise-level software infras-
+mode.                                                                           tructure called SAVIOR (Secure Applications in Virtual Instan-
+   The paper’s other contributions are continuous re-randomization              tiations of Roles) system, which was developed as part of the
+of kernel modules, return address encryption, and stack re-random-              IARPA VirtUE (Virtuous User Environment) program [38]. SAV-
+ization. This is the first effort to use these techniques in kernel             IOR’s source code repository is publicly available [47]. Adelie pro-
+space. Kernel space poses additional challenges due to a low-level              vides the Amazon ENA driver re-randomization in SAVIOR.
+                                                                           12
+Adelie: Continuous Address Space Layout Re-randomization for Linux Drivers                       ASPLOS ’22, February 28 – March 4, 2022, Lausanne, Switzerland
+
+
+A ARTIFACT APPENDIX                                                               A.3.2 Hardware dependencies. We recommend to use a system
+                                                                                  used for the paper evaluation (Xeon Silver 4114 2.20GHz, 96GB of
+A.1 Abstract
+                                                                                  RAM) or a system close to that.
+In this Appendix, we provide information about how to deploy
+Adelie using pre-installed VMs and run the benchmarks. We also
+describe the hardware and software requirements necessary to run                  A.3.3 Software dependencies. We used VirtualBox 6.1.26 to test the
+the experiments and reproduce the results presented in Section 5.                 provided VM images. It should also be possible to use more recent
+   Note that the experiments from the paper were run on physical                  versions of VirtualBox. VirtualBox must be used for both the client
+machines, but we adapted the artifact to use VMs to make deploy-                  VM and the server VM images. For simplicity, both the client VM
+ment and testing easier. As a result, we had to use E1000 rather                  and the server VM can be executed on the same machine.
+than E1000E as a NIC driver. Also, the NVMe driver runs on top                       The provided VM images need VirtualBox Extension Pack. In
+of an emulated rather than a physical device. Our artifact consists               Ubuntu, VirtualBox and VirtualBox Extension Pack can be installed
+of two VMs: (1) the server VM with the modified Linux kernel                      as follows:
+and modules; (2) the client VM (load generator), where we keep
+benchmark scripts.                                                                $ sudo apt-get install virtualbox
+   Our work specifically targets x86-64. Consequently, the provided               $ sudo apt-get install virtualbox-ext-pack
+artifact can only be deployed on x86-64 systems.
+
+A.2      Artifact check-list (meta-information)                                   A.4    Installation
+      • Program: Modified Linux kernel and modules (Adelie). mySQL,               The installation and compilation process is non-trivial and time-
+        Sysbench, Apache benchmarks are also included.                            consuming. Although the system was evaluated on physical hard-
+      • Compilation: Ubuntu 18.04, GCC 8.4.                                       ware (which uses E1000E, NVMe), we decided to provide virtual
+      • Transformations: GCC plugins can be used for re-randomization.            images with similar drivers (E1000, NVMe). Although the results
+      • Binary: Pre-compiled kernel, kernel modules, and other binaries           may not necessarily be as precise as in the paper due to virtualiza-
+        are provided in the VM images.                                            tion, we went with this approach to simplify deployment.
+      • Run-time environment: Ubuntu / VirtualBox.
+                                                                                     Adelie’s version of the Linux kernel and all other dependen-
+      • Hardware: Ideally, hardware described in Section 5 or similar.
+                                                                                  cies are installed on the provided VM images. Since the compiled
+      • Run-time state: All VMs must be configured appropriately and
+        placed on the same network. A correct host name, interface name,          Linux source tree occupies around 20GB, we did not include it
+        and other parameters must be specified on the client VM side. See         into the server VM image. If you wish to compile Adelie’s version
+        below for more details.                                                   of the Linux kernel yourself, you can follow the instructions in
+      • Execution: Automated via provided benchmark scripts.                      /home/asplos22/source/README.md in the server VM image. We
+      • Metrics: Throughput.                                                      recommend using /home/asplos22/mnt for compilation since the
+      • Output: Results are output to /home/client/benchmark/results              root file system does not have sufficient space. Source code is also
+        on the client VM. Additionally, the status of re-randomization can        provided outside of the VM image in source_code.zip.
+        be analyzed by running ‘dmesg’ (see below).                                  Before importing images into VirtualBox, you need to ensure
+      • Experiments: mySQL, Apache, IOCTL, Sysbench, etc.
+                                                                                  that both images will use the same NAT network. First, go to
+      • How much disk space required (approximately)?: 200GB (can
+                                                                                  File->Preferences->Network in VirtualBox. Then, click on the
+        be much less if not using FileIO).
+      • How much time is needed to prepare workflow (approximately)?:             plus sign. Create a new network named “NatNetwork” with CIDR
+        30 minutes.                                                               “10.0.2.0/24” and enable DHCP.
+      • How much time is needed to complete experiments (approx-                     Then, import both the server and client VM images into Virtual-
+        imately)?: 2 hours (if not running many iterations).                      Box. The easiest way to import VMs is to extract files directly into
+      • Publicly available?: Yes.                                                 the VirtualBox VMs directory and then double click on the corre-
+      • Code licenses (if publicly available)?: The Linux kernel code             sponding .vbox files. Once imported, VM settings can be adjusted.
+        uses Linux’s original (GPLv2-only with the syscall exception) license     We recommend increasing the default memory size, especially if
+        unless specified otherwise. Other components that are not directly        you are planning to run the mySQL benchmark. At least 8GB is
+        related to the Linux kernel (evaluation scripts, GCC plugins, etc)
+                                                                                  preferable. You may also adjust the number of virtual CPUs (vCPUs)
+        may be licensed under either the 3-Clause BSD or the GPLv2 license.
+                                                                                  accordingly. (The default parameters are 1GB of RAM and 1 vCPUs
+      • Archived (provide DOI)?: 10.5281/zenodo.5831326
+                                                                                  for the client VM, 4GB of RAM and 2 vCPUs for the server VM.)
+                                                                                     Note that we already provide sample configuration files along
+A.3      Description                                                              with the VDI images. Please make sure that your configuration uses
+A.3.1 How to access. The artifact is available at https://doi.org/10.             an E1000-compatible adapter (e.g., Intel 82540EM). The server VM
+5281/zenodo.5831326.                                                              also requires attention when importing storage images. The server
+   The artifact contains source code, benchmark scripts, and pre-                 VM must contain three storage images: Adelie_Boot (the very first
+installed VM images that should be used with VirtualBox. You need                 SATA image, the /boot directory), Adelie (the / NVMe partition,
+to download the client (load generator) VM image (Client.zip)                     which is re-randomized), Adelie_140G (an additional 140GB-max
+and the server VM image (Adelie.zip). Adelie’s latest source code                 NVMe partition which is used by FileIO tests and is mounted to
+is also available at https://github.com/adelie-kaslr.                             /home/asplos22/mnt).
+                                                                             13
+ASPLOS ’22, February 28 – March 4, 2022, Lausanne, Switzerland                          Ruslan Nikolaev, Hassan Nadeem, Cathlyn Stone, and Binoy Ravindran
+
+
+  When done, you can launch both the client VM and the server                 [   295.023676] -----
+VM and log in. Username and password for the server VM im-                    [   295.023677] Randomized 2117 times
+age are asplos22 and asplos22 correspondingly. Username and                   [   295.023678] SMR Retire: 4234
+password for the client VM image are client and client.                       [   295.023678] SMR Free: 4234
+                                                                              [   295.023679] SMR Delta: 0
+A.5      Experiment workflow                                                  [   295.023680] Stack Alloc: 21170
+Running the experiments (and reboots) are automated through a                 [   295.023680] Stack Free: 21170
+script in the client VM. Please modify the configuration in the client        [   295.023681] Stack Delta: 0
+VM (in the home directory):                                                       Generally speaking, results corresponding to figures in Section 5
+$ vim benchmark/config.py                                                     (mySQL, Apache, IOCTL, etc) are expected. The only excluded test
+   Specifically, change 𝐻𝑂𝑆𝑇 𝑁 𝐴𝑀𝐸 to the IP address of the server            is kernbench. It is not fundamentally important, but it would require
+(which can be identified by running ‘ifconfig’ on the server side).           storing (and compiling) the entire Linux source tree (≈ 20GB) in
+Also specify the correct interface name in 𝐸𝑇 𝐻 _𝑁 𝐴𝑀𝐸 (which can             the server image.
+also be observed in ‘ifconfig’). You may also adjust other parameters             The benchmark scripts take care of re-randomization automati-
+via the config file, including which benchmarks you want to run               cally. However, if desired, re-randomization of modules can also be
+(mySQL, Apache, etc.)                                                         started independently of the benchmark script (assuming that you
+   To run the benchmarks, use:                                                boot up the 5.0.4-KASLR kernel). For example, to load the E1000
+                                                                              and NVMe modules with a re-randomization period of 20 ms, type:
+$ cd benchmark
+$ python benchmark.py                                                         $ sudo modprobe randmod \
+   Once the benchmarks complete, you can optionally generate                  >     module_names=e1000,nvme rand_period=20
+plots by running:                                                                 Similarly, to stop re-randomization, run:
+$ python plots.py
+                                                                              $ sudo rmmod randmod
+A.6      Evaluation and expected results
+Results are output to /home/client/benchmark/results on the                   A.7     Experiment customization
+client VM. Additionally, if plots are generated, they will be located         We recommend customizing tests in config.py. For example, if you
+at /home/client/benchmark/plots.                                              only wish to run Apache, you can simply specify:
+    The benchmark script on the client VM will automatically re-
+                                                                              TESTS_TO_RUN = ["APACHE"]
+boot the server VM to load the correct version of the kernel. In
+the paper, we had different Linux kernels (e.g., retpoline enabled,              We also recommend reducing the number of iterations for Apache,
+retpoline disabled, etc). The differences are not very significant,           especially if you need quicker testing. For this, you need to locate
+thus we only provided one version of Adelie’s 5.0.4-KASLR kernel              def run_apache_sweep in benchmark.py and change NUM_REQ
+with enabled retpoline and stack randomization. In this version,              to 5000 (or use another smaller value).
+re-randomization can be enabled or disabled for the modules which
+were compiled with that option (e.g., e1000, nvme). Regardless of             A.8     Notes
+this, all modules use the position-independent code model as dis-
+                                                                              We recommend adjusting the number of vCPUs and increasing
+cussed in the paper. To further reduce the size of the server VM
+                                                                              RAM size for VMs. Our default configuration for VMs does not use
+image, we also kept Ubuntu’s out-of-the-box Linux kernel as the
+                                                                              too many cores and memory to be on the safe side for everyone.
+vanilla kernel.
+                                                                              Please be advised that the output might not exactly match the paper
+    Two different kernel versions will be evaluated by the benchmark
+                                                                              results due to (1) using a machine with different specs than in the
+scripts (vanilla and Adelie’s KASLR). The 5.0.4-KASLR version will
+                                                                              paper; (2) running all tests using VMs rather than natively.
+also run tests using re-randomization periods of varying lengths
+                                                                                 If you encounter any errors during tests, try increasing the re-
+(i.e., 1 ms, 5 ms).
+                                                                              sources of both the server and client VMs.
+    Whenever the 5.0.4-KASLR kernel is loaded and the re-random-
+                                                                                 If desired, the contents of the VM images can be copied to physi-
+ization period is non-zero, you should be able to see something like
+                                                                              cal partitions. Adelie can also be deployed to existing Linux instal-
+this by running ‘dmesg’:
+                                                                              lations by compiling from sources (see source_code.zip and the
+[   288.737300] Randomize: kthread started                                    provided README file).
+[   289.023680] -----
+[   289.023682] Randomized 53 times
+[   289.023682] SMR Retire: 106
+                                                                              A.9     Methodology
+[   289.023683] SMR Free: 106                                                 Submission, reviewing and badging methodology:
+[   289.023683] SMR Delta: 0                                                     • https://www.acm.org/publications/policies/artifact-review-
+[   289.023684] Stack Alloc: 530                                                   badging
+[   289.023684] Stack Free: 530                                                  • http://cTuning.org/ae/submission-20201122.html
+[   289.023685] Stack Delta: 0                                                   • http://cTuning.org/ae/reviewing-20201122.html
+                                                                         14
+Adelie: Continuous Address Space Layout Re-randomization for Linux Drivers                                         ASPLOS ’22, February 28 – March 4, 2022, Lausanne, Switzerland
+
+
+REFERENCES                                                                                           47/cvssscoremin-7/cvssscoremax-7.99/Linux-Linux-Kernel.html.
+ [1] Advanced Micro Devices, Inc. 2021. AMD64 Architecture. (2021). https://                    [23] CVE Details. 2021.            MacOS X Security Vulnerabilities.             (2021).
+     developer.amd.com/resources/developer-guides-manuals/.                                          https://www.cvedetails.com/vulnerability-list/vendor_id-49/product_id-
+ [2] Air Force Research Laboratory AFRL/RIEB. 2021. SecureView. https://www.                         156/Apple-Mac-Os-X.html.
+     ainfosec.com/technologies/secureview/.                                                     [24] CVE Details. 2021.          Windows 10 Security Vulnerabilities.            (2021).
+ [3] Apache Software Foundation. 2021. ab - Apache HTTP server benchmarking                          https://www.cvedetails.com/vulnerability-list/vendor_id-26/product_id-
+     tool. https://httpd.apache.org/docs/2.2/en/programs/ab.html.                                    32238/Microsoft-Windows-10.htmll.
+ [4] Luiz André Barroso and Urs Hölzle. 2007. The Case for Energy-Proportional                  [25] Lucas Davi, Ahmad-Reza Sadeghi, Daniel Lehmann, and Fabian Monrose. 2014.
+     Computing. IEEE Computer 40 (2007). https://doi.org/10.1109/MC.2007.443                         Stitching the gadgets: On the ineffectiveness of coarse-grained control-flow in-
+ [5] Sandeep Bhatkar, R. Sekar, and Daniel C. DuVarney. 2005. Efficient Techniques for               tegrity protection. In Proceedings of the 23rd USENIX Security Symposium (Security
+     Comprehensive Protection from Memory Error Exploits. In Proceedings of the 14th                 ’14). 401–416.
+     USENIX Security Symposium (Baltimore, MD) (SSYM ’05). USENIX Association,                  [26] Isaac Evans, Fan Long, Ulziibayar Otgonbaatar, Howard Shrobe, Martin Rinard,
+     255–270.                                                                                        Hamed Okhravi, and Stelios Sidiroglou-Douskos. 2015. Control jujutsu: On the
+ [6] David Bigelow, Thomas Hobson, Robert Rudd, William Streilein, and Hamed                         weaknesses of fine-grained control flow integrity. In Proceedings of the 22nd ACM
+     Okhravi. 2015. Timely Rerandomization for Mitigating Memory Disclosures. In                     SIGSAC Conference on Computer and Communications Security. ACM, 901–913.
+     Proceedings of the 22nd ACM SIGSAC Conference on Computer and Communications                    https://doi.org/10.1145/2810103.2813646
+     Security (Denver, Colorado, USA) (CCS ’15). ACM, New York, NY, USA, 268–279.               [27] Ubuntu Foundation. 2017. Weekly Newsletter, 2017-06-15. (2017). https://lists.
+     https://doi.org/10.1145/2810103.2813691                                                         ubuntu.com/archives/ubuntu-devel/2017-June/039816.html.
+ [7] Bill Mertka. 2018. Recent Linux vulnerabilities and the importance of patching.            [28] Keir Fraser. 2004. Practical lock-freedom. Technical Report UCAM-CL-TR-579.
+     (2018). https://www.servercentral.com/blog/linux-vulnerabilities-importance-                    University of Cambridge, Computer Laboratory. http://www.cl.cam.ac.uk/
+     patching/.                                                                                      techreports/UCAM-CL-TR-579.pdf.
+ [8] Andrea Bittau, Adam Belay, Ali Mashtizadeh, David Mazières, and Dan Boneh.                 [29] Mark Gallagher, Lauren Biernacki, Shibo Chen, Zelalem Birhanu Aweke, Sales-
+     2014. Hacking Blind. In Proceedings of the 2014 IEEE Symposium on Security                      sawi Ferede Yitbarek, Misiker Tadesse Aga, Austin Harris, Zhixing Xu, Baris
+     and Privacy (SP ’14). IEEE Computer Society, Washington, DC, USA, 227–242.                      Kasikci, Valeria Bertacco, Sharad Malik, Mohit Tiwari, and Todd Austin. 2019.
+     https://doi.org/10.1109/SP.2014.22                                                              Morpheus: A Vulnerability-Tolerant Secure Architecture Based on Ensembles
+ [9] Tyler Bletsch, Xuxian Jiang, Vince W. Freeh, and Zhenkai Liang. 2011. Jump-                     of Moving Target Defenses with Churn. In Proceedings of the 24th International
+     oriented Programming: A New Class of Code-reuse Attack. In Proceedings of the                   Conference on Architectural Support for Programming Languages and Operating
+     6th ACM Symposium on Information, Computer and Communications Security                          Systems (Providence, RI, USA) (ASPLOS ’19). ACM, New York, NY, USA, 469–484.
+     (Hong Kong, China) (ASIACCS ’11). ACM, New York, NY, USA, 30–40. https:                         https://doi.org/10.1145/3297858.3304037
+     //doi.org/10.1145/1966913.1966919                                                          [30] Cristiano Giuffrida, Anton Kuijsten, and Andrew S. Tanenbaum. 2012. Enhanced
+[10] Pat Bohrer, Elmootazbellah N Elnozahy, Tom Keller, Michael Kistler, Charles                     Operating System Security Through Efficient and Fine-grained Address Space
+     Lefurgy, Chandler McDowell, and Ram Rajamony. 2002. The case for power                          Randomization. In Proceedings of the 21st USENIX Security Symposium (Bellevue,
+     management in web servers. In Power aware computing. Springer, 261–289.                         WA) (Security ’12). USENIX Association, Berkeley, CA, USA, 475–490.
+     https://doi.org/10.1007/978-1-4757-6217-4_14                                               [31] Michael Grace, Zhi Wang, Deepa Srinivasan, Jinku Li, Xuxian Jiang, Zhenkai
+[11] Erik Buchanan, Ryan Roemer, Hovav Shacham, and Stefan Savage. 2008. When                        Liang, and Siarhei Liakh. 2010. Transparent Protection of Commodity OS Kernels
+     Good Instructions Go Bad: Generalizing Return-oriented Programming to RISC.                     Using Hardware Virtualization. In SecureComm ’10. 162–180. https://doi.org/10.
+     In Proceedings of the 15th ACM Conference on Computer and Communications                        1007/978-3-642-16161-2_10
+     Security (Alexandria, Virginia, USA) (CCS ’08). ACM, 27–38. https://doi.org/10.            [32] Daniel Gruss, Moritz Lipp, Michael Schwarz, Richard Fellner, Clémentine Mau-
+     1145/1455770.1455776                                                                            rice, and Stefan Mangard. 2017. KASLR is Dead: Long Live KASLR. In En-
+[12] Canonical Ltd. 2021. Ubuntu Security Features. (2021). https://wiki.ubuntu.com/                 gineering Secure Software and Systems - 9th International Symposium, ESSoS
+     Security/Features.                                                                              2017, Proceedings, Vol. 10379 LNCS. Springer-Verlag Italia, Italy, 161–176. https:
+[13] Stephen Checkoway, Lucas Davi, Alexandra Dmitrienko, Ahmad-Reza Sadeghi,                        //doi.org/10.1007/978-3-319-62105-0_11
+     Hovav Shacham, and Marcel Winandy. 2010. Return-oriented Programming                       [33] Kernel Hardening. 2019. PIE support for Linux. (2019). https://www.openwall.
+     Without Returns. In Proceedings of the 17th ACM Conference on Computer and                      com/lists/kernel-hardening/2019/01/31/5.
+     Communications Security (Chicago, Illinois, USA) (CCS ’10). ACM, 559–572. https:           [34] Thomas E. Hart, Paul E. McKenney, Angela Demke Brown, and Jonathan Walpole.
+     //doi.org/10.1145/1866307.1866370                                                               2007. Performance of memory reclamation for lockless synchronization. J.
+[14] Haogang Chen, Yandong Mao, Xi Wang, Dong Zhou, Nickolai Zeldovich, and                          Parallel and Distrib. Comput. 67, 12 (2007), 1270 – 1285. https://doi.org/10.1016/j.
+     M. Frans Kaashoek. 2011. Linux Kernel Vulnerabilities: State-of-the-Art Defenses                jpdc.2007.04.010 Best Paper Awards: 20th International Parallel and Distributed
+     and Open Problems. In Proceedings of the 2nd Asia-Pacific Workshop on Systems                   Processing Symposium (IPDPS 2006).
+     (Shanghai, China) (APSys ’11). ACM, New York, NY, USA, Article 5, 5 pages.                 [35] Jorrit N. Herder, Herbert Bos, Ben Gras, Philip Homburg, and Andrew S. Tanen-
+     https://doi.org/10.1145/2103799.2103805                                                         baum. 2006. Reorganizing UNIX for Reliability. In Proceedings of the 11th Asia-
+[15] Shuo Chen, Jun Xu, Emre C. Sezer, Prachi Gauriar, and Ravishankar K. Iyer. 2005.                Pacific Conference on Advances in Computer Systems Architecture (Shanghai,
+     Non-control-data Attacks Are Realistic Threats. In Proceedings of the 14th USENIX               China) (ACSAC ’06). 81–94. https://doi.org/10.1007/11859802_8
+     Security Symposium (Baltimore, MD) (SSYM ’05). USENIX Association, Berkeley,               [36] Jason Hiser, Anh Nguyen-Tuong, Michele Co, Matthew Hall, and Jack W. David-
+     CA, USA, 177–191.                                                                               son. 2012. ILR: Where’D My Gadgets Go?. In Proceedings of the 2012 IEEE Sympo-
+[16] X. Chen, H. Bos, and C. Giuffrida. 2017. CodeArmor: Virtualizing the Code Space                 sium on Security and Privacy (SP ’12). IEEE Computer Society, Washington, DC,
+     to Counter Disclosure Attacks. In 2017 IEEE European Symposium on Security and                  USA, 571–585. https://doi.org/10.1109/SP.2012.39
+     Privacy (EuroS&P). 514–529. https://doi.org/10.1109/EuroSP.2017.17                         [37] Lu H.J., Michael Matz, Milind Girkar, Jan Hubicka, Andreas Jaeger, and Mark
+[17] Yue Chen, Zhi Wang, David Whalley, and Long Lu. 2016. Remix: On-demand                          Mitchell. 2018. System V Application Binary Interface AMD64 Architecture
+     Live Randomization. In Proceedings of the 6th ACM Conference on Data and                        Processor Supplement Version 1.0. (2018). https://github.com/hjl-tools/x86-
+     Application Security and Privacy (New Orleans, LA, USA) (CODASPY ’16). ACM,                     psABI/wiki/x86-64-psABI-1.0.pdf.
+     50–61. https://doi.org/10.1145/2857705.2857726                                             [38] IARPA. 2021. VirtUE (Virtuous User Environment). https://www.iarpa.gov/
+[18] Andy Chou, Junfeng Yang, Benjamin Chelf, Seth Hallem, and Dawson Engler.                        index.php/research-programs/virtue.
+     2001. An Empirical Study of Operating Systems Errors. SIGOPS Oper. Syst. Rev.              [39] Intel Corporation. 2021. Intel 64 and IA-32 architectures software developer’s
+     35, 5 (Oct. 2001), 73–88. https://doi.org/10.1145/502059.502042                                 manual. (2021). https://software.intel.com/en-us/articles/intel-sdm.
+[19] John Criswell, Nathan Dautenhahn, and Vikram Adve. 2014. KCoFI: Complete                   [40] Paul Kocher, Daniel Genkin, Daniel Gruss, Werner Haas, Mike Hamburg, Moritz
+     Control-Flow Integrity for Commodity Operating System Kernels. In Proceedings                   Lipp, Stefan Mangard, Thomas Prescher, Michael Schwarz, and Yuval Yarom. 2018.
+     of the 2014 IEEE Symposium on Security and Privacy (SP ’14). IEEE Computer                      Spectre Attacks: Exploiting Speculative Execution. (2018). https://spectreattack.
+     Society, Washington, DC, USA, 292–307. https://doi.org/10.1109/SP.2014.26                       com/spectre.pdf.
+[20] Charlie Curtsinger and Emery D. Berger. 2013. STABILIZER: Statistically                    [41] Jaehyuk Lee, Jinsoo Jang, Yeongjin Jang, Nohyun Kwak, Yeseul Choi, Changho
+     Sound Performance Evaluation. In Proceedings of the 18th International Con-                     Choi, Taesoo Kim, Marcus Peinado, and Brent Byunghoon Kang. 2017. Hacking in
+     ference on Architectural Support for Programming Languages and Operating Sys-                   Darkness: Return-Oriented Programming against Secure Enclaves. In Proceedings
+     tems (Houston, Texas, USA) (ASPLOS ’13). ACM, New York, NY, USA, 219–228.                       of the 26th USENIX Conference on Security Symposium (Vancouver, BC, Canada)
+     https://doi.org/10.1145/2451116.2451141                                                         (SEC ’17). USENIX Association, USA, 523–539.
+[21] CVE. 2021. The number of vulnerabilities. (2021). https://cve.mitre.org.                   [42] J. Li, Z. Wang, T. Bletsch, D. Srinivasan, M. Grace, and X. Jiang. 2011. Com-
+[22] CVE Details. 2021.        Linux Kernel Vulnerabilities.       (2021).        https:             prehensive and Efficient Protection of Kernel Control Data. IEEE Transac-
+     //www.cvedetails.com/vulnerability-list/vendor_id-33/product_id-                                tions on Information Forensics and Security 6, 4 (Dec 2011), 1404–1417. https:
+                                                                                                     //doi.org/10.1109/TIFS.2011.2159712
+                                                                                           15
+ASPLOS ’22, February 28 – March 4, 2022, Lausanne, Switzerland                                              Ruslan Nikolaev, Hassan Nadeem, Cathlyn Stone, and Binoy Ravindran
+
+
+[43] Zhuohua Li, Jincheng Wang, Mingshen Sun, and John C.S. Lui. 2019. Securing                 [58] Joanna Rutkowska and Rafal Wojtczuk. 2010. Qubes OS architecture. Invisible
+     the Device Drivers of Your Embedded Systems: Framework and Prototype. In                        Things Lab Tech Rep. https://www.qubes-os.org/attachment/doc/arch-spec-
+     Proceedings of the 14th International Conference on Availability, Reliability and               0.3.pdf
+     Security (Canterbury, CA, United Kingdom) (ARES ’19). ACM, New York, NY,                   [59] Sascha Schirra. 2021. Ropper. https://github.com/sashs/Ropper.
+     USA, Article 71, 10 pages. https://doi.org/10.1145/3339252.3340506                         [60] Edward J. Schwartz, Thanassis Avgerinos, and David Brumley. 2011. Q: Exploit
+[44] LWN.net. 2004. x86 NX support. (2004). https://lwn.net/Articles/87814/.                         Hardening Made Easy. In Proceedings of the 20th USENIX Security Symposium
+[45] LWN.net. 2013. Kernel address space layout randomization. (2013). https:                        (San Francisco, CA) (SEC ’11). USENIX Association, Berkeley, CA, USA, 1–16.
+     //lwn.net/Articles/569635/.                                                                [61] Hovav Shacham. 2007. The Geometry of Innocent Flesh on the Bone: Return-into-
+[46] LWN.net. 2014. "Strong" stack protection for GCC. (2014). https://lwn.net/                      libc Without Function Calls (on the x86). In Proceedings of the 14th ACM Conference
+     Articles/584225/.                                                                               on Computer and Communications Security (Alexandria, Virginia, USA) (CCS ’07).
+[47] Next Century. 2019. SAVIOR (Secure Applications in Virtual Instantiations of                    ACM, New York, NY, USA, 552–561. https://doi.org/10.1145/1315245.1315313
+     Roles). https://github.com/NextCenturyCorporation/VirtUE.                                  [62] Kevin Z. Snow, Fabian Monrose, Lucas Davi, Alexandra Dmitrienko, Christopher
+[48] Ruslan Nikolaev and Binoy Ravindran. 2019. Brief Announcement: Hyaline: Fast                    Liebchen, and Ahmad-Reza Sadeghi. 2013. Just-In-Time Code Reuse: On the
+     and Transparent Lock-Free Memory Reclamation. In Proceedings of the 2019 ACM                    Effectiveness of Fine-Grained Address Space Layout Randomization. In Proceed-
+     Symposium on Principles of Distributed Computing (Toronto ON, Canada) (PODC                     ings of the 2013 IEEE Symposium on Security and Privacy (SP ’13). IEEE Computer
+     ’19). ACM, New York, NY, USA, 419–421. https://doi.org/10.1145/3293611.3331575                  Society, Washington, DC, USA, 574–588. https://doi.org/10.1109/SP.2013.45
+[49] Ruslan Nikolaev and Binoy Ravindran. 2021. Snapshot-Free, Transparent, and                 [63] Richard M. Stallman and the GCC Developer Community. 1988-2018. GNU
+     Robust Memory Reclamation for Lock-Free Data Structures. In Proceedings of the                  Compiler Collection Internals. Free Software Foundation, Inc., Chapter 24, 665–
+     42nd ACM SIGPLAN International Conference on Programming Language Design                        672.
+     and Implementation (Virtual, Canada) (PLDI ’21). ACM, New York, NY, USA,                   [64] Michael M. Swift, Muthukaruppan Annamalai, Brian N. Bershad, and Henry M.
+     987–1002. https://doi.org/10.1145/3453483.3454090                                               Levy. 2006. Recovering Device Drivers. ACM Trans. Comput. Syst. 24, 4 (Nov.
+[50] Nicolas Palix, Gaël Thomas, Suman Saha, Christophe Calvès, Julia Lawall, and                    2006), 333–360. https://doi.org/10.1145/1189256.1189257
+     Gilles Muller. 2011. Faults in Linux: Ten Years Later. SIGPLAN Not. 46, 3 (March           [65] SysBench. 2021. A System Performance Benchmark. http://sysbench.sourceforge.
+     2011), 305–318. https://doi.org/10.1145/1961296.1950401                                         net/.
+[51] PaX project. 2021. ASLR Design Document. (2021). https://pax.grsecurity.net/               [66] Paul Turner. 2018. Retpoline: a software construct for preventing branch-target-
+     docs/aslr.txt.                                                                                  injection. (2018). https://support.google.com/faqs/answer/7625886.
+[52] Marios Pomonis, Theofilos Petsios, Angelos D. Keromytis, Michalis Polychron-               [67] Zhi Wang, Xuxian Jiang, Weidong Cui, and Peng Ning. 2009. Countering Kernel
+     akis, and Vasileios P. Kemerlis. 2017. kR^X: Comprehensive Kernel Protection                    Rootkits with Lightweight Hook Protection. In Proceedings of the 16th ACM
+     against Just-In-Time Code Reuse. In Proceedings of the 12th European Conference                 Conference on Computer and Communications Security (Chicago, Illinois, USA)
+     on Computer Systems (Belgrade, Serbia) (EuroSys ’17). ACM, New York, NY, USA,                   (CCS ’09). ACM, 545–554. https://doi.org/10.1145/1653662.1653728
+     420–436. https://doi.org/10.1145/3064176.3064216                                           [68] Richard Wartell, Vishwath Mohan, Kevin W. Hamlen, and Zhiqiang Lin. 2012.
+[53] Aravind Prakash and Heng Yin. 2015. Defeating ROP Through Denial of Stack                       Binary Stirring: Self-randomizing Instruction Addresses of Legacy x86 Binary
+     Pivot. In Proceedings of the 31st Annual Computer Security Applications Conference              Code. In Proceedings of the 2012 ACM Conference on Computer and Communi-
+     (Los Angeles, CA, USA) (ACSAC 2015). ACM, New York, NY, USA, 111–120.                           cations Security (Raleigh, North Carolina, USA) (CCS ’12). ACM, New York, NY,
+     https://doi.org/10.1145/2818000.2818023                                                         USA, 157–168. https://doi.org/10.1145/2382196.2382216
+[54] Ryan Riley, Xuxian Jiang, and Dongyan Xu. 2008. Guest-Transparent Prevention               [69] David Williams-King, Graham Gobieski, Kent Williams-King, James P. Blake,
+     of Kernel Rootkits with VMM-Based Memory Shadowing. In Proceedings of the                       Xinhao Yuan, Patrick Colp, Michelle Zheng, Vasileios P. Kemerlis, Junfeng Yang,
+     11th International Symposium on Recent Advances in Intrusion Detection (Cam-                    and William Aiello. 2016. Shuffler: Fast and Deployable Continuous Code Re-
+     bridge, MA, USA) (RAID ’08). Springer-Verlag, 1–20. https://doi.org/10.1007/978-                randomization. In Proceedings of the 12th USENIX Conference on Operating Systems
+     3-540-87403-4_1                                                                                 Design and Implementation (Savannah, GA, USA) (OSDI ’16). USENIX Association,
+[55] Ryan Roemer, Erik Buchanan, Hovav Shacham, and Stefan Savage. 2012. Return-                     Berkeley, CA, USA, 367–382.
+     Oriented Programming: Systems, Languages, and Applications. ACM Trans.                     [70] David Williams-King, Hidenori Kobayashi, Kent Williams-King, Graham Pat-
+     Inf. Syst. Secur. 15, 1, Article 2 (March 2012), 34 pages. https://doi.org/10.1145/             terson, Frank Spano, Yu Jian Wu, Junfeng Yang, and Vasileios P. Kemerlis.
+     2133375.2133377                                                                                 2020. Egalito: Layout-Agnostic Binary Recompilation. In Proceedings of the
+[56] Giampaolo Fresi Roglia, Lorenzo Martignoni, Roberto Paleari, and Danilo Bruschi.                25th International Conference on Architectural Support for Programming Lan-
+     2009. Surgically Returning to Randomized Lib(C). In Proceedings of the 2009                     guages and Operating Systems (ASPLOS ’20). ACM, New York, NY, USA, 133–147.
+     Annual Computer Security Applications Conference (ACSAC ’09). IEEE Computer                     https://doi.org/10.1145/3373376.3378470
+     Society, Washington, DC, USA, 60–69. https://doi.org/10.1109/ACSAC.2009.16                 [71] Xen Project. 2021. PCI Passthrough. https://wiki.xenproject.org/wiki/Xen_PCI_
+[57] ROPgadget project. 2021. ROPgadget Tool. (2021).               https://github.com/              Passthrough.
+     JonathanSalwan/ROPgadget.                                                                  [72] J. Xu, Z. Kalbarczyk, and R. K. Iyer. 2003. Transparent runtime randomization for
+                                                                                                     security. In Proceedings of the 22nd International Symposium on Reliable Distributed
+                                                                                                     Systems. 260–269. https://doi.org/10.1109/RELDIS.2003.1238076
+
+
+
+
+                                                                                           16
+

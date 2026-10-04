@@ -1,0 +1,1064 @@
+           Address-Oblivious Code Reuse:
+  On the Effectiveness of Leakage-Resilient Diversity
+
+                       Robert Rudd,∗ Richard Skowyra,∗ David Bigelow,∗ Veer Dedhia,∗ Thomas Hobson,∗
+                               Stephen Crane,† Christopher Liebchen,‡ Per Larsen,§ Lucas Davi,¶
+                                   Michael Franz,§ Ahmad-Reza Sadeghi,‡ Hamed Okhravi∗
+                                      ∗ MIT Lincoln Laboratory. {firstname.lastname,dbigelow}@ll.mit.edu
+                                                           † Immunant, Inc. sjc@immunant.com
+                            ‡ CYSEC/TU Darmstadt.{christopher.liebchen,ahmad.sadeghi}@trust.tu-darmstadt.de
+                                               § University of California, Irvine. {perl,franz}@uci.edu
+                                               ¶ University of Duisburg-Essen. lucas.davi@uni-due.de
+
+
+    Abstract—Memory corruption vulnerabilities not only allow                                             I.   I NTRODUCTION
+modification of control data and injection of malicious payloads;
+they also allow adversaries to reconnoiter a diversified program,                       Memory corruption has been a primary attack vector
+customize a payload, and ultimately bypass code randomization                       against computer systems for decades [2]. Memory corruption
+defenses. In response, researchers have proposed and built various                  attacks range from conventional stack smashing techniques [44]
+leakage-resilient defenses against code reuse. Leakage-resilient                    to more sophisticated code-reuse attacks (CRAs) such as
+defenses use memory protection techniques to prevent adversaries                    return-oriented programming (ROP) [50], which emerged in
+from directly reading code as well as pointer indirection or                        response to the widespread adoption of defenses such as W⊕X
+encryption techniques to decouple code pointers from the ran-                       (Write⊕eXecute). Part of the appeal of memory corruption to
+domized code layout, avoiding indirect leakage. In this paper, we
+                                                                                    attackers is the ability to execute arbitrary code on a remote
+show that although current code pointer protections do prevent
+leakage per se, they are fundamentally unable to stop code                          target system after hijacking the control flow. Despite numerous
+reuse. Specifically, we demonstrate a new class of attacks we                       advances, comprehensively protecting native code written in
+call address-oblivious code reuse that bypasses state-of-the-art                    C/C++ from ROP and other CRAs remains an open challenge.
+leakage-resilience techniques by profiling and reusing protected
+code pointers, without leaking the code layout. We show that
+                                                                                        Code-reuse defenses are either based on enforcement [1, 33,
+an attacker can accurately identify protected code pointers of                      41] or randomization [7, 23, 34, 37]. In this paper, we focus
+interest and mount code-reuse attacks at the abstraction level                      on state-of-the-art code randomization techniques that provide
+of pointers without requiring any knowledge of code addresses.                      resilience against information leakage attacks and have shown
+We analyze the prevalence of opportunities for such attacks in                      to be both efficient and scalable to large codebases. We call
+popular code bases and build three real-world exploits against                      such techniques leakage-resilient defenses.
+Nginx and Apache to demonstrate their practicality. We analyze
+recently proposed leakage resilient defenses and show that they                         Preventing all types of information leakage is extremely
+are vulnerable to address oblivious code reuse. Our findings                        challenging. Direct leakage of memory content (a.k.a., memory
+indicate that because of the prevalence of code pointers in realistic               disclosure) [53, 56], indirect leakage of addresses from the
+programs and the fundamental need to expose them to “read”                          stack or heap [17], and side-channels [5, 9, 42, 48] are different
+operations (even indirectly), diversity defenses face a fundamental                 forms of information leakage that have been used successfully
+design challenge in mitigating such attacks.                                        to bypass recent code randomization defenses [17, 18]. Due to
+                                                                                    the prevalence and threat of such information leakage attacks,
+                                                                                    recent defenses have been based on a threat model that assumes
+                                                                                    the attacker can read and write arbitrary memory if allowed
+  DISTRIBUTION STATEMENT A. Approved for public release: distribution               by the page permissions [7, 11, 15, 16].
+unlimited.
+                                                                                        Execute-only code memory (a.k.a. execute-no-read, XnR,
+   This material is based upon work supported by the Department of Defense
+under Air Force Contract No. FA8721-05-C-0002 and/or FA8702-15-D-0001.              or X-only) is used by many leakage-resilient defenses [3, 11,
+Any opinions, findings, conclusions or recommendations expressed in this            15, 22] to shield randomized code layouts from direct leakage.
+material are those of the author(s) and do not necessarily reflect the views of     Some defenses [3, 58, 61] relax ideal X-only code permissions
+the Department of Defense.                                                          to handle legacy binaries that may embed readable data in code,
+                                                                                    but these defenses have been shown to be lacking [54, 61]. The
+Permission to freely reproduce all or part of this paper for noncommercial
+                                                                                    most powerful leakage-resilient defenses also prevent indirect
+purposes is granted provided that copies bear this notice and the full citation     leakage by hiding code pointer destinations, e.g., using pointer
+on the first page. Reproduction for commercial purposes is strictly prohibited      encryption [38] or an indirection layer [15].
+without the prior written consent of the Internet Society, the first-named author
+(for reproduction of an entire paper only), and the author’s employer if the
+paper was prepared within the scope of employment.                                  Goals and Contributions.
+NDSS ’17, 26 February - 1 March 2017, San Diego, CA, USA
+Copyright 2017 Internet Society, ISBN 1-891562-46-0                                     In this paper, we will consider a state-of-the-art leakage-
+http://dx.doi.org/10.14722/ndss.2017.23477                                          resilient defense that combines the strengths of all concrete,
+leakage-resilient defenses [3, 11, 15, 16, 22, 38] proposed                 filesystem to directly leak memory content even in the presence
+to date. We will not consider leakage-tolerant defenses                     of defenses such as GRSecurity [55]. Both these vectors can
+which seek to obsolete leaked information via runtime re-                   be used to maliciously leak actual non-readable code pages,
+randomization [7, 23, 37]. We use Readactor–one of the                      after which conventional ROP attacks become straightforward.
+most comprehensive implementations of a leakage-resilient                   In other words, if these vectors are not blocked by the defense,
+code randomization defense–to demonstrate a new class of                    the attacker can use conventional ROP attacks instead of having
+CRAs, which we call Address-Oblivious Code Reuse (AOCR),                    to resort to AOCR.
+that can generically bypass leakage-resilient defenses without
+knowledge of the code layout. The intuition behind AOCR                        In summary, our contributions are as follows:
+is that execute-only permissions apply just to code, not code                  •    We present AOCR, a new class of CRAs that generi-
+pointers (e.g., function pointers and return addresses). Code                       cally bypass state-of-the-art leakage-resilient defenses
+pointers/identifiers must be readable for programs to function                      by reusing indirect code pointers. Unlike existing
+correctly. Various execute-only defenses use indirection or                         attacks, AOCR does not rely on the layout of vtables
+encryption to protect these code pointers, but these alternative                    or the allocation and use of registers which renders
+code pointer representations remain exploitable by adversaries.                     COOP-centric defenses ineffective [16, 59].
+    Specifically, we demonstrate that an attacker can profile this             •    We demonstrate that code-reuse attacks can be con-
+layer of indirection in code pointers by observing the state of                     structed out of protected code pointers without direct
+the protected program remotely, and extract these indirect code                     knowledge of the code layout. We do so by building
+pointers. We then show that by only reusing these indirect code                     three AOCR exploits targeting Nginx and Apache.
+pointers, an attacker can achieve malicious behavior without
+explicitly requiring read access to the diversified code. We call              •    We present two techniques to accurately profile the
+our attack Address-Oblivious Code Reuse because its strength                        indirection layer (Malicious Thread Blocking) and
+lies in the fact that it does not need to leak or otherwise learn the               chain (Malicious Loop Redirection) AOCR gadgets
+address of code snippets in order to successfully exploit them.                     that make our attacks highly practical.
+Rather, by stitching together their indirect code pointers, the
+attacker can successfully execute code snippets while remaining                •    We discuss two main implementation challenges to
+oblivious to their randomized (hidden) addresses. Unlike COOP                       achieve ideal leakage resilience in modern operating
+attacks [47], our AOCR attack does not rely on the layout of                        systems that further demonstrate the difficulty of effec-
+vtables, the allocations, or the use of registers. In a sense, AOCR                 tively and universally enforcing memory permissions.
+can be thought of as position-independent form of CRA.
+                                                                                                 II.   T HREAT M ODEL
+    To accurately profile indirect code pointers in a running
+process remotely, we devise a new attack technique that we                      Our threat model assumes that a remote attacker uses a
+call Malicious Thread Blocking (MTB). To chain indirect                     memory corruption vulnerability to access arbitrary memory
+code pointers, we show a new exploitation technique against                 and achieve remote code execution on the victim machine.
+imperative programming languages we call Malicious Loop                     We assume W⊕X is deployed to prevent code injection and
+Redirection (MLR).                                                          modification. Moreover, we assume that the software executing
+                                                                            on the target system is protected by a state-of-the-art leakage-
+    Using these techniques, we build two real-world AOCR                    resilient randomization-based defense capable of stopping
+exploits against Nginx and one against Apache, that each                    conventional [50] and just-in-time [53] CRAs. In particular, we
+hijack the control flow and execute arbitrary code. Unlike                  assume that the target system:
+recent attacks on some leakage-resilient techniques that focus
+on particular technique-specific or implementation weaknesses                  1)    maps code pages with execute-only permissions to
+[39], these attacks generically bypass leakage-resilient tech-                       prevent direct leakage [3, 15, 22];
+niques, and are not limited to Readactor, which we solely                      2)    hides, encrypts, or obfuscates code pointers to prevent
+use for demonstration and evaluation purposes. We discuss                            indirect leakage [11, 15, 38];
+the generality of these attacks against other recent defenses                  3)    randomizes the code layout at any granularity up to
+and show that many of them are also vulnerable to AOCR in                            (and including) individual instructions [27, 45];
+Section VII.                                                                   4)    randomizes the entries of function tables [16] ren-
+    In contrast to previous attacks on the implementation of                         dering COOP [47] and return-into-libc attacks
+leakage resilience [39], our AOCR attack can bypass ideal                            cumbersome.
+implementations and comprehensive applications of leakage-                  We assume that dynamically generated code is protected in the
+resilience techniques. However, we also show that enforcing                 same way as code compiled ahead of time since the alternative
+ideal and comprehensive execute-only defenses is surprisingly               is insecure as mentioned by Crane, et al. [15]. We do not
+difficult. We call these caveats implementation challenges and              consider side-channel attacks arising from memory sharing
+discuss two practical attack vectors in Linux systems. The first            and deduplication between processes and virtual machines or
+vector maliciously redirects Direct Memory Access (DMA)                     attacks exploiting weaknesses in the underlying hardware. Our
+operations that do not abide by page permissions. Unlike related            threat model is consistent with related work on leakage-resilient
+work in this domain that focuses on abusing DMA through                     randomization-based defenses against code reuse.
+malicious hardware devices, we show that an attacker can trick
+the system to issue malicious DMA requests on its behalf using                 While strong enforcement-based and randomization-based
+software-only attacks. The second vector uses Linux’s proc                  defenses in the literature have assumed that the adversary can
+
+                                                                        2
+read and write arbitrary memory, we demonstrate that practical                           No Hiding                                        Hiding
+                                                                                         RX code                                    XO trampolines
+attacks can in fact be mounted by a less powerful adversary.
+                                                                                                                                     t_F: …
+
+                                                                                        F:
+III.       A DDRESS -O BLIVIOUS C ODE R EUSE (AOCR) ATTACK                                             Observable     Hidden
+                                                                                                                                         XO code
+
+    Current state-of-the-art randomization-based defenses [3, 4,                                                                     F:
+
+11, 15, 16, 22, 38] aim to prevent CRAs by limiting an attacker’s
+ability to disclose the code layout, either by leaking the code
+itself or by leaking code pointers. As noted in Section II,
+                                                                                             ptr                                          icptr
+the adversary is assumed to have arbitrary read and write
+capabilities. Two primary techniques are employed to stop
+these adversaries:                                                                                              Adversary
+                                                                                         RW stack                                        RW stack
+
+       •    Execute-only permissions prevent read accesses to code                                 Observable               Observable
+            pages (existing W⊕X policies already prevent writes                                                       attacker infers that icptr → F( )
+            to code pages). Thus, any attempts by an attacker to
+            directly disclose the locations and contents of code          Fig. 1. Profiling of indirect code pointers by comparing Protected and
+            pages will lead to a segmentation violation. Execute-         Unprotected Execution States
+            only permissions are either implemented in software
+            using page fault handlers [3] or with hardware-assisted
+            paging (e.g., Extended Page Tables) [15, 16, 29].             that icprt is the pointer to the indirection layer (trampoline
+                                                                          or encrypted pointer) that corresponds to F.
+       •    Code pointer indirection and encryption seeks to
+            prevent indirect memory disclosure by decoupling                  To infer this mapping, we exploit the fact that programs
+            code pointers from the code layout. Indirect memory           execute in a manner that inherently leaks information about
+            disclosure happens when an attacker learns about code         the state of execution. Knowledge about the execution state of
+            locations from the code pointers temporarily stored           a program at the time of a memory disclosure enables us to
+            on stack or heap. Some approaches alter the pointer           infer the icptr→F mapping from a leaked icptr.
+            representation using fast XOR encryption [11, 14, 38]
+            to prevent indirect leakage. Others use indirection               An attacker can use her knowledge about function addresses
+            mechanisms [4, 15]. For instance, Readactor [15]              in the unprotected version of the program (i.e., attacker’s local
+            replaces all observable code pointers with pointers to        copy) to infer the locations of indirect code pointers in the
+            trampolines. A forward trampoline is simply a direct          protected version. We illustrate this idea in Fig 1. By observing
+            jump to a function stored in execute-only memory.             what function pointers are placed in observable memory (i.e.,
+            Because the location of the forward trampoline and            stack or heap) in the unprotected version, an attacker can infer
+            the function it jumps to are randomized independently,        that the pointers observed in the protected version must be the
+            attackers cannot infer the function layout by observing       corresponding indirect code pointers of the same functions.
+            the trampoline layout.                                            At a high-level, to perform the profiling, the attacker collects
+    In this section, we describe a code-reuse attack that                 a list of function pointers from an unprotected version of
+generically circumvents leakage-resilience techniques described           the application offline, then she collects some indirect code
+above, even under the strong assumption that these techniques             pointers from the protected application in an online manner
+are universally and ideally enforced. We show how an attacker             by sending the victim a few queries and observing parts
+can indeed use indirect code pointers to launch meaningful                of its data memory (e.g., stack). This allows the attacker
+exploits, without requiring the knowledge of code addresses.              to create a mapping between the discovered indirect code
+This is achieved by profiling indirect code pointers to determine         pointers and their underlying functions. The attacker can
+the underlying code to which they point. We demonstrate how               then chain these indirect code pointers to achieve the desired
+multiple profiled indirect code pointers can be used together             malicious behavior. Since the code snippets pointed to by these
+to launch a chained AOCR attack akin to traditional ROP, but              indirect code pointers behave like traditional ROP gadgets
+at the granularity of code blocks identified by indirect code             we call them AOCR gadgets. Note that this attack can be
+pointers.                                                                 completed successfully without knowing the actual location
+                                                                          (addresses) of the underlying functions. Although these steps
+                                                                          look straightforward, in practice the attacker faces a number
+A. Profiling and Malicious Thread Blocking                                of technical challenges. Here, we describe the techniques we
+    The goal of profiling is to determine the original function           devised to overcome these challenges.
+F() that is invoked by an indirect code pointer icptr. Various
+X-only defenses use different names for indirect code pointers.               Repeatedly disclosing memory with precise timing to read
+For example, Readactor [15] calls them trampoline pointers,               indirect code pointers is a naı̈ve first approach to create an
+while ASLR-Guard [38] calls them encrypted code locators.                 accurate mapping of pointers to underlying functions. However,
+We use the generic name “indirect code pointers”, but the                 since the state of the system changes rapidly, this can result in
+discussions apply to these and similar defenses.                          inaccuracies in the mappings that may eventually cause a crash
+                                                                          at exploitation time. To enhance the precision of the mapping,
+    An attacker who can identify the mapping of icptr→F can               we devised a technique that we call Malicious Thread Blocking
+redirect control flow to F indirectly via icptr. “→” denotes              (MTB).
+
+                                                                      3
+                       Thread TA                 Thread TB                    call(int arg1, int arg2) {
+                                   mutex = 1
+                               lock(mutex)
+                                                                                  fptr(arg1, arg2); }
+                               …
+              time 1           unlock(mutex)
+                               …
+                                                                              call_with_defaults() {
+                                                                                  fptr(default_arg1, default_arg2);}
+                                   mutex = 0
+                               lock(mutex)                                  If the attacker modifies the region of memory
+              time 2           …
+                               unlock(mutex)                            containing fptr, the next invocation of call or
+                               …                                        call_with_defaults will be redirected to an indirect
+                                   mutex = 1                            code pointer chosen by the attacker. Unlike ROP and similar
+                               lock(mutex)                              attacks, this redirection is consistent with the high-level
+              time 3           …                       Malicious        semantics of C, and is thus unaffected by any underlying
+                               unlock(mutex)            Thread
+                               …                       Blocking         randomization (at the instruction-level, basic block-level,
+                                                                        function-level, or library-level). In a valid C program fptr
+                                                                        can potentially point to any function in the program.
+Fig. 2.   Normal vs. Malicious Thread Blocking
+                                                                             Hijacking control flow in this manner does have limitations.
+                                                                        If the attacker ends up hijacking a call like the one in call, the
+    In the case of programs that utilize threading, we can employ       attacker will have very limited ability to control the arguments.
+MTB to enable us to profile a broader range of indirect code            The x86 64 ABI mandates a calling convention in which the
+pointers and avoid dependence upon strict timing requirements           first few arguments must be passed via registers. It is much
+for triggering the disclosure vulnerability.                            more difficult to control a register value than it is to control a
+    The approach of MTB is to use one thread, TA , to cause             memory value. Some diversity techniques further complicate
+another thread, TB , to hang at an opportunistic moment by              this by randomizing how registers are allocated to variables and
+manipulating variables that cause TB ’s execution to block, e.g.,       how registers are saved to and restored from the stack [15, 45].
+by maliciously locking a mutex. By opportunistically blocking               An attacker can overcome these defenses by concentrating
+a thread, we can more easily locate and map desired indirect            on hijacking calls like the call in call_with_defaults.
+code pointers without worrying about rapid changes in memory.           call_with_defaults invokes fptr on global variables.
+A memory disclosure vulnerability may be triggered in TA that           As global variables are stored in memory, they are trivial
+enables memory inspection at a known point in execution in              to modify. If an attacker is able to locate a function like
+TB . Note that this technique avoids any timing unpredictability        call_with_defaults, she will be able to redirect control
+that the attacker may face when trying to trigger a disclosure          to a function of her choosing, with up to two arguments of her
+in thread TA at the appropriate time in execution for thread            choosing. We found many such cases in our experiments with
+TB . The idea of this approach is illustrated in Figure 2.              Nginx and Apache, as discussed in Section IV.
+     As one example of this technique in practice, we show in
+Section IV how an attacker can lock a mutex in Nginx to cause
+a thread to block upon returning from a system call. Triggering         C. Chaining via Malicious Loop Redirection
+a memory disclosure vulnerability in another thread at any point            An attacker wishing to chain multiple AOCR gadgets
+after the system call enables the attacker to inspect a memory          together faces another challenge: after calling an indirect code
+state that she knows contains indirect code pointers relevant           pointer, the execution returns to the original call site. This
+to the system call. To more easily distinguish one system call          makes it difficult for the attacker to take the execution control
+from another, the attacker can supply a unique input and scan           back after a single function call. For example, in Readactor,
+disclosed memory for that input. For instance, if the attacker          trampolines consist of a call immediately followed by a jump
+wishes to profile the open() call, she may supply a unique              to the original call site; any redirected call will end with a
+file name as normal input to the program. Upon inspecting the           return to normal program execution. Theoretically, there is a
+stack of a blocked thread, the attacker would expect to find this       window, potentially very narrow, between the invocation of a
+unique value as an argument to the open() call. An attacker             redirected call and the return of the redirected call in which
+can continually block and unblock a thread by manipulating              an attacker may modify the return address to maintain control.
+the mutex until this value is discovered in disclosed memory,           This approach requires a very precise level of timing which
+which indicates that the attacker has located the relevant frame        may be difficult to achieve in practice.
+for open(). We illustrate this technique in more depth in our
+real-world exploits.                                                        Another option can be to use COOP-style attacks [47] to
+                                                                        chain AOCR gadgets together using virtual functions. How-
+B. Passing Proper Arguments                                             ever, COOP attacks have various limitations that make them
+                                                                        undesirable in an address oblivious attack. First, COOP relies
+    After the attacker has mapped relevant indirect code pointers
+                                                                        on the dynamic dispatch implementation based on vtables; as
+to their underlying functions, it is straightforward to redirect
+                                                                        such, it requires the leakage of vtable addresses. Second, COOP
+control flow to one of the functions. For the purpose of control-
+                                                                        is hindered by vtable-randomization or register-randomization
+flow hijacking, knowing an indirect code pointer address is just
+                                                                        defenses [16, 59]. Third, COOP only applies to object-oriented
+as good as knowing the address of a function.
+                                                                        languages, and is thus unavailable in applications developed in
+    Consider the following code fragment:                               C (e.g., Nginx).
+
+                                                                    4
+               while (task) {                                            target Nginx and the third targets the Apache HTTP Server.
+                   task->fptr(task->arg);                                The attacks are tested on Readactor as a proof-of-concept, but
+                   task = task->next;                                    they are generally applicable to other leakage-resilient defenses
+               }                                                         as we discuss in Section VII. Nginx Attack 1 uses profiling to
+                                                                         locate and call indirect code pointers (trampolines) for open
+                                                                         and _IO_new_file_overflow and uses these to hijack
+Fig. 3.   A loop with a corruptible call site appropriate for MLR        control. Nginx Attack 2 and the Apache Attack use profiling
+                 XO trampolines               XO trampolines
+                                                                         to locate call trampolines for functions that eventually reach
+                                                                         exec. Our exploits only assume the existence of memory
+                write_tramp                  write_tramp
+                                                                         corruption vulnerabilities akin to CVE 2013-2028 (Nginx) and
+                open_tramp                   open_tramp
+                                                                         CVE-2014-0226 (Apache).
+                     ...                          ...
+
+                func_tramp_01                func_tramp_01
+                func_tramp_03                func_tramp_03
+                                                                         A. Nginx Attack 1
+
+                  RW non-code                  RW non-code
+                                                                             We ran our experiments on stock Nginx 1.9.4 configured
+                     fptr                         fptr
+                                                                         with support for asynchronous I/O. While this configuration is
+                     arg                          arg                    not default, it is very commonly used. The default configuration
+                     next                         next                   is generally not used in practice, and Nginx strives to be as
+                                                                         portable as possible in its default configuration. By default,
+                                                                         Nginx does not support HTTP SSL (https), ipv6, asynchronous
+                     fptr                         fptr                   I/O, or threading and runs a single worker process. Nginx
+                     arg                          arg
+                     next                         next                   specifically recommends the use of thread pools for performance
+                                                                         benefits [6].
+                Before Attack                 During Attack
+                                                                            The aim of our attack is to cause Nginx to perform a
+Fig. 4.   Malicious Loop Redirection (MLR)
+                                                                         malicious write to a file from a buffer located in execute-only
+                                                                         memory. This requires locating addresses of functions that open
+                                                                         and write files. We must also locate an indirect call site with
+    To overcome this, we introduce a new technique we call               enough corruptible arguments to call our target functions.
+Malicious Loop Redirection (MLR), which only depends on                      We began by inspecting the Nginx source code for suit-
+language-level semantics widely found in C applications (loops           able, corruptible call sites. We were able to find an indirect
+over function pointers). In an MLR attack, an attacker chains a          call site that retrieved both of its arguments from memory
+set of indirect code pointers (i.e., AOCR gadgets) using loops           in Nginx’s main loop for worker threads. On line 335 of
+that contain indirect call sites in their body.                          core/ngx_thread_pool.c, the following call is made:
+    An appropriate redirectable loop gadget in MLR is a loop
+                                                                            task->handler(task->ctx, tp->log);
+that:
+                                                                             This call site is ideal for our purposes: both the function
+    1)      has a loop condition that can be subverted by an             pointer itself and the arguments are obtained by referencing
+            attacker (e.g., the loop condition is in RW memory),         fields of structs retrieved from memory, which are thus
+            and                                                          corruptible.
+    2)      it must call functions through code pointers
+                                                                             While this call site is suitable for calling open, which only
+   A simple example is presented in Fig 3. If task points                requires two arguments, it does not allow us to call write,
+to attacker-controllable memory, the attacker can cause the              which requires three. As it seemed unlikely that a better callsite
+program to perform calls to multiple functions of her choosing           could be found, we began searching for ways to perform a write
+by creating several fake task structures and setting up their            via a function that only takes two arguments. We eventually
+task->next pointers to point to the next AOCR gadget.                    found _IO_new_file_overflow, an internal function in
+When the loop runs, AOCR gadgets are executed one by one                 the GNU C Library (glibc) used when a write to a file is about
+without loss of control on attacker’s side. We depict this attack        to overflow its internal buffer. The signature for this function
+graphically in Fig 4.                                                    is included below:
+    While some defenses implement register randomization to                _IO_new_file_overflow(_IO_FILE *f,int
+prevent chaining computations together, it does not prove to be          ch)
+an effective deterrent in this situation. The high-level semantics
+of the call dictate that the first argument will be taken from               f is a pointer to an _IO_FILE, glibc’s internal version
+task->arg and moved to rdi, so our method of chaining                    of the C standard library type FILE. ch is the character that
+AOCR gadgets using MLR succeeds against any randomization                was being written when the overflow occurred. If a pointer to
+technique that preserves the x86 64 ABI.                                 an attacker controlled _IO_FILE were to be passed to this
+                                                                         function, they would be able to reliably perform a write from an
+                   IV.      R EAL -W ORLD E XPLOITS                      arbitrary buffer of arbitrary size to an arbitrary file descriptor.
+    In this section we present three real-world exploits combin-            To locate the indirect code pointers of these functions during
+ing various techniques described earlier. The first two exploits         an attack, we perform profiling as described in Section III.
+
+                                                                     5
+_IO_new_file_overflow can be located using only anal-                     state. To prevent this, before sending a signal, the requesting
+ysis of in-memory values. Locating open, however, requires                thread uses a Compare and Exchange instruction that can ensure
+the use of the MTB technique. At a high level this attack                 TCB_CANCELING is false, TCB_CANCELTYPE is true and
+proceeds in four phases:                                                  set TCB_CANCELING to true atomically. pthread_cancel
+                                                                          performs this instruction in a loop until it succeeds.
+   1)    Locate a mutex for MTB.
+   2)    Profile an indirect code pointer for open (our first                 Analogously, upon exiting a cancellation point, a thread
+         AOCR gadget).                                                    uses a Compare and Exchange instruction to both ensure
+   3)    Profile    an     indirect     code     pointer    for           TCB_CANCELING is false and to set TCB_CANCELTYPE to
+         _IO_new_file_overflow (our second AOCR                           false. This instruction is also executed in a loop until it succeeds.
+         gadget).                                                         Therefore TCB_CANCELING is a Mutual Exclusion Device
+   4)    Corrupt Nginx’s task queue so that a worker thread               (mutex) that prevents concurrently disabling asynchronous
+         makes calls to our profiled trampolines using the MLR            cancellation and sending an asynchronous cancellation signal.
+         technique.                                                       By setting TCB_CANCELING to true, an attacker can force
+                                                                          a thread to loop in __pthread_disable_asynccancel,
+    1) Locating a mutex: During execution, Nginx makes                    forever waiting for a signal that will never come.
+several open system calls. During these calls, the address of the
+trampoline (i.e., indirect code pointer) for open is vulnerable              Many      cancellation   points     map     directly    to
+to being read by an attacker. However, in practice, determining           system calls and these system calls are surrounded
+the exact address of this trampoline is difficult. Furthermore,           by       __pthread_enable_asynccancel                    and
+the attacker would have to perform a read within the very                 __pthread_disable_asynccancel. A simplified
+narrow window of opportunity in which the address is on the               example of glibc’s implementation of open is presented below:
+stack. We overcome this difficulty by employing MTB. glibc’s
+threading implementation supports a feature known as thread               __pthread_enable_asynccancel();
+cancellation. There are two forms of cancellation: asynchronous,          open syscall;
+which means a thread’s execution can be cancelled at any point            __pthread_disable_asynccancel();
+in its execution, and deferred, which means any cancellation
+requests are deferred until a special predetermined point known               Since glibc’s open function uses a cancellable system
+as a cancellation point.                                                  call we can profile a trampoline for open by setting
+                                                                          TCB_CANCELING to true and reading it off the stack when it
+    Every thread in a program contains a Thread Control Block             hangs in the __pthread_disable_asynccancel after
+(TCB). This structure contains thread-specific information and            open.
+is used by glibc for maintaining metadata such as thread local
+storage, the current extent of the thread’s stack, and thread can-             Having identified a suitable mutex for MTB, we then
+cellation. Inside the TCB is a field named cancelhandling.                determine a way to locate it at runtime. As cancelhandling
+This field contains flags representing various aspects of a               is a field of a thread’s TCB, given the base address of a TCB,
+thread’s cancellation state. We are concerned with the following          it is trivial to locate cancelhandling. In glibc every TCB
+flags:                                                                    contains a header with the type tcbhead_t. The first field of
+                                                                          this structure is defined as void *tcb; which is, actually, just
+   •    TCB CANCELTYPE: indicates that the thread can be                  a pointer to itself. The fact that the TCB begins with a pointer
+        cancelled asynchronously via a signal.                            to itself makes it easily distinguishable in memory. Given an
+   •    TCB CANCELING: indicates that the thread’s cancel-                8-byte value aligned at a known 8-byte aligned address, if the
+        lation state is being mutated.                                    address is equal to its contents the address might represent the
+                                                                          beginning of a TCB. In practice, for Nginx, the TCB is the only
+   •    TCB CANCELED: indicates that the thread was                       value on the stack that satisfies this property. Thus, starting
+        successfully canceled.                                            from a known stack address, we can locate a thread’s TCB
+                                                                          by scanning backward for self-referential pointers. Once we
+    Before entering a cancellation point, glibc executes                  locate a thread’s TCB we can leverage cancelhandling to
+__pthread_enable_asynccancel, a function that en-                         execute MTB against the thread. Additionally, since all TCBs
+ables asynchronous cancellation by setting TCB_CANCELTYPE                 are connected via linked list pointers, locating a single TCB
+to true. After exiting a cancellation point, glibc executes               allows us to locate the TCBs of all other threads.
+__pthread_disable_asynccancel, a function that dis-
+ables asynchronous cancellation by setting TCB_CANCELTYPE                     2) Profiling open: Using the mutex found in the previous
+to false. A thread’s cancellation can be requested by calling             section, we can cause a thread of our choosing to hang at a
+pthread_cancel, which will set TCB_CANCELED to true                       non-determinate system call. By modifying TCB_CANCELING
+if asynchronous cancellation is disabled. If asynchronous                 to false then true in quick succession, we can permit that
+cancellation is enabled the requesting thread will send a signal          thread’s execution to continue and then stop again at a non-
+to the target thread and a signal handler will mark the thread for        determinate system call. As Nginx makes many system calls
+cancellation. This use of signals creates the possibility of a data       that involve cancellation points, locating open requires the
+race: if a thread is in the process of requesting a cancellation          ability to distinguish when a thread is blocked at open versus
+and the target thread disables asynchronous cancellation before           when it is blocked at some other cancellable system call. We
+the requesting thread sends its signal, the target thread will be         distinguish these situations by exploiting knowledge of how
+forced to execute its cancellation handler while in an unexpected         Nginx responds to requests for static files.
+
+                                                                      6
+    When Nginx receives an HTTP GET request for static                  structures in local variables, meaning few pointers to glibc’s
+content, it transforms the requested path into a path on the            data segment are on the stack. The attack is further complicated
+local filesystem. It calls open on this path and, if successful,        by the fact that we cannot dereference random stack values
+responds with the file’s contents. If open fails, it responds           due to the risk of causing a segmentation fault.
+with HTTP 404 Not Found. During this process, a pointer
+to a string containing the path will be present on the stack. To           Instead, we find a pointer into the heap, which occur
+determine whether or not Nginx is blocked at an open call               more frequently in the stack. While pointers into the heap
+we craft an HTTP request with a unique string and examine               are common, they are not easily distinguishable from non-
+all strings pointed to from Nginx’s stack.                              pointer values. To distinguish heap pointers we perform a
+                                                                        simple statistical analysis on the values of the stack, the details
+void next_syscall(struct pthread *tcb)                                  of which we will present in a technical report for the sake of
+{                                                                       brevity. Here we briefly describe this analysis.
+        /* Rapidly mutate the cancelhandling field
+         * to allow thread to proceed to next system                        We collect 8-byte values from a 2-page range starting at the
+         * call                                                         bottom of the stack. We bin these values based on their top 48
+         */
+        tcb->cancelhandling |= 4;                                       bits; i.e., all values in the range (0, 0x0FFFFF) are placed in
+        tcb->cancelhandling &= ˜4;                                      the first bin, all values in the range (0x100000, 0x1FFFFF) are
+}                                                                       placed in the second bin, and so on. We then sort the bins by
+                                                                        their size. In our experiments, when Nginx’s stack is partitioned
+void *profile_open()
+{
+                                                                        in this fashion, the largest bin corresponds to non-pointers, the
+        const char *fprint = "4a7ed3b71413902422846"                    second largest bin corresponds to stack pointers, and the third
+        struct pthread *main_tcb = find_main_tcb();                     large bin corresponds to heap pointers. This is due to the size of
+        while (next_syscall()) {                                        the address space available to a 64-bit program; any individual
+               if (string_in_stack(rsp, fprint)) {                      region of allocated memory will be several orders of magnitude
+                       return *rsp
+               }                                                        smaller than the distance between the regions causing clustering
+        }                                                               of values. We found that, for Nginx, 2 pages of values collected
+}                                                                       at a single point in time is enough to reliably distinguish heap
+                                                                        pointers. If, for some reason, we needed a higher degree of
+Fig. 5.   Pseudocode for profiling open                                 precision, this technique could be extended to either collect
+                                                                        values at multiple points in time, or to collect values from more
+    If our string is sufficiently distinct (an example request is       pages of the stack.
+provided below), we can easily determine whether or not the
+current system call was made while processing our request.                  Now that we have pointers into the heap, it becomes possible
+In practice, if Nginx does not find a requested file, the string        for us to analyze the heap. We leverage this to find a pointer
+holding the path is discarded and no pointers will appear to            to main_arena, a glibc global variable. main_arena is a
+it on the stack in subsequent system calls. Thus, if we know            structure used by glibc to maintain information on allocated
+that both (1) Nginx is blocked at a system call and (2) Nginx’s         chunks of memory. To accelerate allocation operations, glibc
+stack contains a pointer to our constructed string, we can be           partitions chunks into pre-sized bins and stores them in
+sure Nginx is blocked at open. On average, we have been                 main_arena. Every heap chunk allocated via malloc,
+able to locate open by inspecting under 50 blocked system               calloc, or realloc is prefixed with metadata containing a
+calls. The pseudocode for profiling open is shown in Fig 5.             pointer back to the main_arena bin it came from. We take
+                                                                        advantage of this to locate a pointer into main_arena.
+GET /4a7ed3b71413902422846 HTTP/1.1                                        Starting from the smallest pointer in our bin of heap pointers,
+                                                                        we collect 8-byte values from a 20 page range of the heap. We
+     3) Profiling _IO_new_file_overflow: We profile                     then filter out values unlikely to be pointers.
+_IO_new_file_overflow by taking advantage of glibc’s
+implementation of the stdio FILE type. Every FILE                          Our criteria for discarding non-pointers is described below.
+contains a file descriptor, pointers to the file’s buffers,
+and a table of function pointers to various file operations.               1)    Discard all values that are not multiples of 8
+_IO_new_file_overflow is included among these func-                        2)    Discard all values greater than 0x7FFFFFFFFFFF
+tion pointers. By locating a valid FILE, we can easily locate              3)    Discard all values less than 0x1000
+_IO_new_file_overflow as the ordering of functions                          Finally, we partition the remaining values into bins of size
+within the table is fixed. Finding a valid FILE pointer in Nginx        0x100000. The most common pointer of the largest bin will
+proved to be a challenge as Nginx uses file descriptors instead         be a pointer into main_arena. This is due to most chunks
+of FILE pointers. In this situation, scanning the stack will not        of the heap being allocated out of the same bin.
+yield a pointer to a valid FILE object. To overcome this, we
+locate glibc’s FILE for the standard output stream stdout.                  Now that we have a pointer into glibc’s data section we
+stdout is a global variable and is always automatically                 can search for stdout. We identify stdout by scanning
+initialized on startup. Since stdout is a global variable defined       backwards from main_arena, and looking for a region
+by glibc, it is located in glibc’s data segment. Due to ASLR,           that is both a valid FILE and has the value 1 for its
+the location of glibc’s data segment cannot be known a priori;          underlying file descriptor. At this point, the location of
+nor can it be directly inferred from the address of the stack.          _IO_new_file_overflow can be trivially read off of
+Additionally, Nginx does not keep many pointers to glibc                stdout.
+
+                                                                    7
+    4) Corrupting the Nginx Task Queue: The main loop for Ng-               oblivious, but further steps built on top of it can take advantage
+inx worker threads is located in ngx_thread_pool_cycle.                     of conventional ROP or even code injection techniques (after
+All new worker threads spin in this loop, checking if new tasks             disabling W⊕X) for ease of implementation.
+have been added to their work queue. A simplified version of
+this loop is presented below:                                               B. Nginx Attack 2
+for (;;) {                                                                      We now illustrate the generality of our techniques by
+    task = queue_get(tp->task_queue);                                       performing a second attack against Nginx that both (1) targets
+    task->handler(task->ctx, tp->log);                                      different functions and (2) corrupts a different call site.
+}
+                                                                                This attack relies on invoking Nginx’s master process loop
+                                                                            from an attacker-controlled worker in order to trigger a specific
+    To carry out the attack, we leverage our MLR technique.
+                                                                            signal handler and cause arbitrary process execution. There are
+We craft a fake task structure in the region of the stack that
+                                                                            three phases to this attack:
+originally contained Nginx’s environment variables. At startup
+Nginx copies these to a new location and the original location                 1)    Use profiling to get the address of the master process
+goes unused.                                                                         loop.
+   We initialize our fake task such that task->handler                         2)    Use MTB to corrupt a function pointer to point at the
+points     to    open      and    task->ctx       points    to                       master process loop.
+html/index.html. We also modify tp->log to                                     3)    Set global variables via MTB to cause the master
+be equal to (O_DIRECT | O_SYNC | O_WRONLY |                                          process loop to call exec under attacker-chosen
+O_TRUNC). While this invalidates the tp->log pointer, in                             parameters.
+practice, threads do not log unless Nginx is compiled in debug                 For the sake of brevity, we describe the details of this attack
+mode. When the worker thread executes this task, it will                    in Appendix A.
+open the file in O_DIRECT mode, allowing us to perform an
+FDMA attack.
+                                                                            C. Apache Attack
+    Once we have our fake task structure, we can append it to
+the task queue and wait for Nginx to execute the task. In most                 Finally, we describe an attack using similar techniques
+cases, this happens instantaneously, so after a few seconds we              against the Apache HTTP Server. While previous attacks have
+can be confident our call has occurred. We repeat this process              focused on Nginx, MTB and profiling are general and can be
+100 times so that there will be at least 100 file descriptors in            applied to other targets. Arbitrary process execution can be
+O_DIRECT mode opened by the Nginx process.                                  achieved on the Apache web server using a similar approach:
+
+    For the call to _IO_new_file_overflow, we begin by                         1)    Use profiling to find the indirect code pointer of the
+creating a fake FILE that matches stdout except for the                              exec-like function ap_get_exec_line.
+following fields:                                                              2)    Use MTB to corrupt a function pointer to point at
+                                                                                     ap_get_exec_line and cause an exec call under
+    1)   file->file__fileno = 75                                                     attacker control.
+    2)   file->file_
+                   IO_write_base =
+         file->vtable->__overflow & 0xFFF                                      For the sake of brevity, we describe the details of this attack
+    3)   file->file_
+                   IO_write_ptr =                                           in Appendix B.
+         file->file_
+                   IO_write_base + 0x1000
+    4)   file->file_
+                   IO_read_end =                                                All exploits succeeded in control hijacking while Apache
+         file->file_
+                   IO_write_base                                            and Nginx were protected by full-featured Readactor. Note
+                                                                            that Turing completeness is trivially provided if the inputs to
+    Next, we modify our fake task such that task->handler points            exec() or system() can be compromised. An example of
+to _IO_new_file_overflow and task->ctx points to our fake                   this is in Nginx Attack 2, where we leverage an exec() call
+FILE. We also modify tp->log to be -1 EOF. This will cause                  made by Nginx to execute a reverse shell written in python.
+_IO_new_file_overflow to think the write buffer overflowed
+just as the end of the file was reached, so it will immediately flush
+the buffer via a write. Once we have crafted our fake arguments                        V.   G ENERALITY OF AOCR ATTACKS
+we append the fake task to the task queue and wait for the task
+to be executed. Conceptually _IO_new_file_overflow will be                      The sophisticated exploitation techniques discussed in this
+executing the equivalent of the following code:                             paper may provide the impression that opportunities for such ex-
+                                                                            ploits are rare. We argue that, in fact, the exploitable constructs
+write(75,\_IO\_FILE\_Overflow & ˜0xFFF, 0x1000);                            are very common in real-world code bases. Code pointers
+                                                                            are extremely common in any production-level application or
+    Which results in a dump from execute only memory into the               server, so the opportunities for leaking indirect code pointers
+file html/index.html. We can then retrieve this page of                     are almost certainly present too. It is also a common idiom in
+code by sending GET /index.html HTTP/1.1. We now                            C to pass around structs filled with function pointers as a way
+have the contents of a page of code at a known location and that            to perform dynamic dispatch, which also provides additional
+can be reused in arbitrary ways. If necessary, we can perform               code pointers.
+this as many times as we want to leak more pages of memory.
+Note that this is an optional and additional step to the initial                We also argue that the MTB technique used to facilitate
+exploit detailed above. The initial exploit is completely address           the exploits is both optional and surprisingly easy to find.
+
+                                                                        8
+A. Necessity of MTB                                                            VI.    X-O NLY I MPLEMENTATION C HALLENGES
+
+    In our exploits, we leveraged MTB to simplify the identifi-               Up until this point, we assumed an ideal and comprehensive
+cation of the open() callstack. MTB allowed us to assume                 implementation of execute-only memory that our AOCR
+that at the time of our probe Nginx or Apache was blocked                attack can bypass. However, actually achieving such an ideal
+immediately before a system call, reducing the set of possible           and comprehensive implementation is surprisingly difficult in
+callstacks to less than 10 and providing unlimited time to read          practice. Leaky code pointer protection is not the only challenge
+the stack. This allowed us to profile a pointer to the open()            facing code randomization defenses. Modern operating systems
+system call in seconds.                                                  such as UNIX-based systems provide a myriad of facilities
+                                                                         that can potentially leak protected memory to an attacker. In
+    While MTB makes profiling substantially easier, it is not            this section, we briefly discuss two such vectors that are hard
+required to successfully perform such an attack. The attack              to mitigate and are in fact unprotected in the execute-only
+can succeed even if the targeted thread was still running.               defenses that we studied. The first, Direct Memory Access
+However, instead of having to identify the open() callstack              (DMA), offers attackers the potential to bypass execute-only
+out of approximately 10 possibilities, the attacker would have           protection by abusing memory access and leaking code directly.
+to identify it out of potentially hundreds of possibilities. To          Unlike related work that focuses on abusing DMA via malicious
+quantify the difficulty of such an attack we captured a sample           hardware devices, we discuss an attack that is a form of the
+of stack traces, and analyzed whether an attacker is still able          confused deputy attack through which an application can fool
+to identify a targeted function call.                                    the system to make malicious DMA requests on its behalf
+                                                                         using software-only attacks. The second vector is the proc
+    Therefore, we ran Nginx under Linux perf tools in                    filesystem in Linux that can potentially leak information about
+sampling mode, and captured 2,500 samples of the callstack               execute-only memory. Preventing this vector is hard because
+(approximately 200 unique) over a period of 10 seconds. Of               disabling it would break many benign applications.
+those 2,500 sampled callstacks, about 12 samples (∼0.5%) were                If these vectors are available, an attacker can use them
+the targeted open() callstack from our attack. Without MTB,              to leak code pages directly, and does not have to resort to
+the application might modify the stack during a probe. An                AOCR techniques. We discuss them here to further illustrate
+attacker can tolerate this by repeating the probes to confirm the        the challenges of effectively preventing CRA attacks in complex,
+results. Given this small adjustment, we found that our profiling        modern systems.
+attack (see Section III-A) is still effective in identifying the
+open() callstacks without generating false-positives.                    A. Forged Direct Memory Access Attack
+                                                                             Execute-only defenses protect code pages from direct read
+                                                                         accesses by applying additional permissions to memory pages in
+B. Applicability of MTB                                                  software [3] or hardware [15, 22]. This enforcement, however,
+                                                                         applies only to regular memory accesses (i.e., TLB-mediated).
+    While MTB utilizes mutexes to exert control over a target, it        Accesses performed by devices capable of Direct Memory
+is important to note that this does not mean a program needs to          Access (DMA), e.g., GPUs, disk drives, and network cards, do
+rely on mutexes to be vulnerable to MTB. In fact, in our exploits,       not undergo translation by the MMU and are unaffected by
+we do not target a mutex used by Nginx. Instead we target a              page permission. We call these accesses “non-TLB-mediated.”
+mutex used by glibc. Due to the use of mutexes by glibc to
+implement POSIX compliance, any application that both (1) is                The idea of exploiting systems via DMA is well studied, es-
+multithreaded and (2) performs I/O is potentially vulnerable. As         pecially in the context of DMA-capable interfaces with external
+threads are used to perform I/O without blocking an applications         connectors, e.g., IEEE 1394 “Firewire” and Thunderbolt.
+execution, this makes MTB applicable to a very large variety                 As described in the threat model (Section II), we are mainly
+of server applications. In fact, on Linux, performing I/O on             concerned about a remote attacker. For that, the attacker must
+threads is essentially the only way to achieve non-blocking file         be able to perform software-based DMA from a userspace appli-
+I/O (Nginx claims performance improvements of up to 9x by                cation. Typically, user space applications cannot directly make
+simply enabling threaded I/O).                                           requests to DMA-capable devices. However, some user space
+                                                                         functionality is implemented via the kernel requesting a device
+    Furthermore, it is not necessary for an application to
+                                                                         to perform DMA against a userspace-controlled address. Ex-
+be explicitly multi-threaded. There are many situations in
+                                                                         amples of this include OpenCL’s CL_MEM_USE_HOST_PTR
+which application frameworks make use of threads internally,
+                                                                         flag and Linux’s O_DIRECT flag.
+unbeknownst to the application. Examples of this include (1)
+libuv: the framework for asynchronous I/O. Used in projects                  An attacker can use Linux’s O_DIRECT flag to maliciously
+such as node.js and the Julia language, libuv implements                 request software-based DMA to bypass execute-only memory
+all file operations via a thread pool; (2) OpenJDK: the                  permissions, thus alleviating the need for compromised pe-
+open source implementation of the Java Platform, Standard                ripheral devices or hardware attacks. We call such an attack
+Edition. OpenJDK implements asynchronous I/O via a thread                a Forged DMA (FDMA) attack which is a form of confused
+pool; (3) glibc: the POSIX asynchronous I/O functions (e.g.              deputy attack, and briefly demonstrate its feasibility. The novelty
+aio_read()) are implemented with glibc-internal threads and              of FDMA is its broad applicability remotely and from user
+mutexes. Thus, even seemingly single-threaded applications               space applications. Unlike well-studied DMA attacks such the
+may be vulnerable simply due to underlying frameworks                    one used in bypassing Xen [62], FDMA does not require a
+creating threads.                                                        malicious device or kernel permissions.
+
+                                                                     9
+    Applications that use the O_DIRECT flag natively are                   directly leaks the executable regions. Note that even when the
+vulnerable to our FDMA attack. More surprisingly though,                   vulnerability does not allow arbitrary file reads, the procfs
+even applications that never use the O_DIRECT flag, but pass               attack can be mounted by performing a data-only corruption
+the flags to file read or write operations through a flags variable        on any file read operation.
+residing in data memory are also vulnerable to this attack. An
+attacker can perform a simple data-only attack to maliciously                 The procfs attack also allows a leakage of the actual
+change the flag variable to O_DIRECT in order to force a                   code pointers followed by a traditional ROP attack, without
+regular file operation to become a DMA access.                             requiring the sophistication of an AOCR attack.
+                                                                              Because procfs is baked into the Linux ecosystem as the
+    We investigated the prevalence of direct I/O and flags vari-
+                                                                           needed native interface for many system utilities and programs,
+ables is in popular real-world software packages. Our analysis
+                                                                           removing or otherwise blocking access to it would disrupt a
+focused on Internet-facing web servers (AOLserver, Apache,
+                                                                           major kernel API and break a Linux distribution. Fundamental
+Boa, lighttpd, Nginx, OpenSSH, Squid, and Firebird) due to
+                                                                           Linux command-line tools depend on access to procfs, most
+their exposure and database managers (Hypertable, MariaDB,
+                                                                           notably free, kill, pkill, pgrap, pmap, ps, pwdx,
+Memcached, MongoDB, MySQL, PostgreSQL, Redis, and
+                                                                           skill, slabtop, snice, sysctl, tload, top, uptime,
+SQLite) due to their focus on fast I/O. The results indicate that
+                                                                           vmstat, w, and watch. Similarly, additional programs in
+the majority of web servers and database managers (13 out of
+                                                                           GNU coreutils and binutils, and the util-linux package make
+16) do not natively use the O_DIRECT flag; however, 10 out
+                                                                           use of procfs. Debuggers like gdb and system monitoring
+of 16 of them (AOLserver, Nginx, OpenSSH, Squid, Firebird,
+                                                                           tools like nmon are among the many other programs reliant
+Hypertable, MongoDB, MySQL, PostgreSQL, and SQLite) use
+                                                                           upon the continued functionality of procfs.
+variables to store flags that can be corrupted by an attacker
+to set the O_DIRECT flag. As such, an attacker can use an                      The exposed nature of procfs has long been recognized
+FDMA attack in these applications to read execute-only code                and attacks proposed to exploit it especially with regard to
+pages to build a conventional ROP attack even in the presence              differential privacy [30, 64]. Although it cannot be removed
+of execute-only defenses. The FDMA attack would obviate                    entirely due to the above-mentioned concerns, some defenses
+the exploit, and does not require an AOCR attack to bypass                 have attempted to restrict access to procfs. For example,
+execute-only memory permissions.                                           GRSecurity’s kernel patchset [55] has several configuration
+                                                                           options to restrict access to procfs entries by user or group,
+B. Procfs Attack                                                           with the intent that different critical processes can run as
+                                                                           different users and be unable to compromise other processes.
+    The proc filesystem is another implementation challenge                One recent defense [63] proposes falsifying information in
+that can obviate execute-only bypasses.                                    procfs to mitigate other types of attacks.
+    The proc filesystem is a file-like structure that contains                 However, these defenses focus on blocking other processes’
+information about each process. It is implemented for a variety            access to the procfs of a given process; they do not prevent
+of UNIX-like operating systems [20, 32]. In this paper, we                 access by a process to its own procfs entry set, and any
+focus on the Linux implementation of procfs [10].                          finer-grained procfs restriction by username would result
+                                                                           in breaking benign applications. As such, effectively securing
+    The Linux kernel creates a directory for each process that             procfs without breaking benign applications remains an open
+can be accessed via /proc/<process id>/. Processes can                     research problem.
+access their own directory via /proc/self/. The files within
+the procfs directory are, for the most part, treated in the
+same way as any other file in a filesystem. They have ownership                VII.   I MPACT ON L EAKAGE -R ESILIENT D EFENSES
+settings and assigned permissions, and are accessed via the                   Defenses that do not provide leakage resilience are trivially
+same mechanisms as any other file. Through them, a wealth                  vulnerable to AOCR and weaker forms of information leakage.
+of information about the process is made available: details                Therefore, we focus on those that offer (some) resilience.
+about program invocation, processing status, memory access,
+file descriptors, networking, and other internal details.                      Direct leakage refers to attacks that read code pages, while
+                                                                           indirect leakage refers to attacks that leak code addresses
+   Several of the procfs files (e.g., auxv, maps,                          from the stack or heap during execution. Since AOCR attacks
+numa_maps, pagemaps, smaps, stat, syscall,                                 leak hidden or indirection (e.g., trampoline) pointers indirectly
+exe, stack, and task) include memory addresses that                        from the stack or heap, they are a form of indirect leakage
+reveal information about the randomized code layout. The                   attacks. Also, since non-TLB-mediated leakages directly read
+mem file even allows direct disclosure of the process memory               code pages (using mechanisms not protected by memory
+regardless of memory permissions.                                          permissions), they are a form of direct information leakage.
+                                                                           Accordingly, there are four sub-classes of information leakage:
+    To carry out a procfs attack, the attacker needs to (1)                direct leakage via TLB-mediated code reads, direct leakage
+discover the location of a suitable piece of executable memory,            via non-TLB-mediated code reads, indirect leakage of code
+and (2) leak executable memory directly by corrupting the                  pointers, and indirect leakage of indirect code pointers.
+filename argument to a file read operation. The maps and
+smaps files provide, among other things, the starting and                     Our attacks are applicable to randomization defenses
+ending addresses of each mapped memory region, along with                  regardless of the granularity or type of randomization. For
+that region’s memory permissions and the file (if any) with                example, various randomization defenses propose library-level,
+which the region is associated. After that, reading the mem file           function-level, or instruction-level randomization approaches.
+
+                                                                      10
+                         TABLE I.       D EFENSES PROTECTING AGAINST DIFFERENT CLASSES OF INFORMATION LEAKAGE ATTACKS
+
+                                                         Direct Leaks                                                Indirect Leaks
+                               TLB-Mediated                     Non-TLB-Mediated            Code Pointer Leaks               Indirect Code Pointer Leaks
+              Defenses
+                               (e.g., buffer over-read [56])    (e.g., DMA§ VI)             (e.g., Ret addr. leak [17])      (e.g., AOCR § III)
+
+           PointGuard [14]
+            Oxymoron [4]
+            Isomeron [17]
+               XnR [3]
+             HideM [22]
+          Readactor [15, 16]
+           Heisenbyte [58]
+             NEAR [61]
+          ASLR-Guard [38]
+              TASR [7]
+
+
+
+In AOCR, we abuse and chain indirect code pointers to achieve                      Nginx.
+control-flow hijacking. Regardless of how the underlying code
+has been randomized, as long as the semantics remain intact,                           Heisenbyte [58] and NEAR [61] prevents executable region
+our profiling attack remain applicable. In attacks that use                        leakages by making any code-area read destructive. Therefore,
+implementation challenges (FDMA), the exact contents of code                       these techniques can only mitigate TLB-mediated direct leakage.
+pages are read (via non-TLB-mediated accesses), so regardless                      Non-TLB-mediated memory accesses do not cause a byte
+of the how intrusive the randomization is, we can disclose the                     destruction; thus, they are not mitigated. Indirect leakages
+randomized code and perform a conventional ROP attack.                             also remain possible because code pointers are not protected
+                                                                                   in any way.
+    Table I summarizes leakage-resilient randomization defenses
+                                                                                       ASLR-Guard [38] provides leakage resistant ASLR by
+and their vulnerabilities to various types of attacks. We briefly
+                                                                                   decoupling code and data, storing code locators in a secure
+discuss each defense and how our attacks apply in the following.
+                                                                                   region of memory, and encrypting code locators that are stored
+    PointGuard [14] protects all pointers stored in memory by                      in observable memory. As a result, code locators themselves
+masking them with an XOR key. It therefore prevents leakage                        cannot leak because they are encrypted whenever placed in
+of code addresses via pointers. However, indirect leakage of                       regular memory. However, the encrypted forward pointers can
+encrypted pointers and direct leakage attacks remain possible.                     be profiled and reused by an attacker. This is hinted at in the
+                                                                                   paper itself: “... attackers may reused [sic] the leaked encrypted
+    Oxymoron [4] attempts to prevent JIT-ROP attacks by                            code locators to divert control flow.” Direct code reads, whether
+adding a layer of indirection to instructions such as branches                     they are through TLB (e.g., buffer over-reads) or not, also
+that reference other code pages. While Oxymoron thwarts the                        remain possible in ASLR-Guard.
+recursive disassembly step of the original JIT-ROP attack, it
+does not protect all pointers to code. Davi et al. [17] show an                        TASR [7] re-randomizes code regions at every I/O system
+attack against Oxymoron, exploiting indirect address leakage.                      call pair to mitigate any potential information leakage. It also
+They then propose Isomeron that combines execution-path                            fixes the code pointers on the stack and heap for every re-
+randomization with code randomization to build indirect leakage                    randomization. It can potentially mitigate all classes of remote
+resistance. Neither of these techniques prevent direct code reads.                 leakage attacks, but it requires source code for compilation
+                                                                                   and it cannot mitigate leakages within the application boundary
+    XnR [3] and HideM [22] perform permission checks on                            (e.g., in JIT-ROP attacks).
+memory accesses to implement execute-only, thus preventing
+TLB-mediated code reads. They, however, do not check non-
+                                                                                    VIII.      M ITIGATING A DDRESS -O BLIVIOUS C ODE R EUSE
+TLB-mediated code reads. They are also vulnerable to indirect
+leakage attacks, since code pointers are not hidden or protected                       Since AOCR attacks induce unintended control flows,
+in any way during execution. Leakage of return addresses or                        enforcing control-flow integrity is one way to mitigate them.
+function pointers from the stack or heap remains possible during                   Isolating indirect code pointers using code-pointer integrity is
+execution.                                                                         another option. These mitigations, however, come with their
+                                                                                   own set of performance and security challenges, so we only
+    Readactor [15] utilizes Extended Page Table permissions to                     consider ways to extend leakage-resilient diversity to counter
+enforce execute-only permission and adds a layer of indirection                    AOCR in this section.
+(trampolines) to prevent indirect leaks. Therefore, it prevents
+TLB-mediated direct code reads and indirect leaks of code                              Although our variant of code reuse is oblivious to the code
+pointers (e.g., return addresses and function pointers). Its                       layout, it is not oblivious to the data layout. In particular, it
+permissions, however, do not apply to non-TLB-mediated                             makes assumptions on the layout of structures as well as the
+accesses as demonstrated in Section VI. Moreover, leakage                          layout of global variables. Therefore, one might argue that these
+of trampoline pointers (i.e., indirect code pointers) are possible                 areas need randomization too. Techniques to do so are well
+as demonstrated by our AOCR attack against Apache and                              known in the literature [13, 23, 36]. However, this would not
+
+                                                                              11
+prevent adversaries from reading and writing the data structures            motivated fine-grained diversity approaches [34] that randomize
+after diversification so our attacks could, at least in theory, be          at the level of individual code pages [4], functions [31], basic
+extended to leak the data layout.                                           blocks [60], or single instructions [25, 27, 45]. The emergence
+                                                                            of JIT-ROP [53] and side-channel attacks [5, 28, 48] that
+    Perhaps a better strategy is to extend the code pointer                 directly or indirectly disclose the randomized code layout
+indirection layer with an authentication step to prevent misuse.            undermined the assumption that these finer-grained diversity
+One way to instantiate this idea is to have every calling function          techniques address the shortcomings of ASLR [26]. These
+store a cookie in a register before using an indirect pointer and           findings led to work on leakage-resilient code randomization
+have the callee function check the register for the expected                defenses. We already discussed these defenses and how their
+cookie value (after which the cookie register must be cleared               security is impacted by AOCR attacks in Section VII. For the
+to avoid spills to the stack [35]). Cookies would simply be                 sake of brevity, we do not repeat that discussion here.
+random values stored as immediate operands in execute-only
+code to prevent leakage. This scheme would prevent abuse                         Davi, et al. [17] demonstrated the first attack against leakage-
+of trampolines for direct calls but would not prevent abuse                 resilient diversity approaches. In particular, they showed that
+of indirect calls or returns because we may not know their                  execute-only memory (on its own) does not provide sufficient
+control-flow targets at compile time [19].                                  protection against all JIT-ROP attacks. This inspired subse-
+                                                                            quent work on code pointer hiding [15, 38]. Maisuradze, et
+     To protect indirect calls and returns from abuse, we can
+                                                                            al. [39] then demonstrated that the predictability of dynamically
+still verify that the function pointer used in an indirect call or
+                                                                            compiled code provides another way to bypass execute-only
+return was correctly stored and not forged without having to
+                                                                            defenses without directly disclosing the code. However, our
+compute the control-flow graph at compile time. To do so, we
+                                                                            AOCR attacks are strictly more powerful as none of these
+can leverage the recently proposed cryptographically-enforced
+                                                                            earlier attacks are fully oblivious to the code layout. The attack
+control flow integrity, CCFI, technique by Mashtizadeh, et
+                                                                            by Davi, et al., requires that the code is either readable or that
+al. [40]. In Readactor, an indirect code pointer is simply the
+                                                                            the code is not randomized below the page level. The attack by
+address of the forward trampoline; to prevent AOCR, we can
+                                                                            Maisuradze, et al. assumes that i) pointers into JIT compiled
+associate each indirect pointer and return address with a hash-
+                                                                            code are not protected against indirect leakage, and ii) that
+based message authentication code, HMAC. Note that if we use
+                                                                            JIT compiled code is not randomized below the function level.
+the storage location of the indirect code pointer (not the address
+                                                                            Since we only rely on the high-level semantics of the code, our
+it points to) as input to the HMAC function, copying the indirect
+                                                                            bypass is not even stopped by instruction-level randomization.
+pointer from one storage location to another (as our AOCR
+requires) will cause the HMAC check to fail. CCFI uses an                       In work closely related to ours, Snow, et al. [54] evaluated
+128-bit AES-based HMACs and stored the AES key in SIMD                      the effectiveness of leakage-resilience techniques relying on
+registers. This led to high performance overheads (52% on                   destructive reads such as Heisenbyte [58] and NEAR [61]. Their
+average on SPEC CPU2006), especially relative to conventional               main finding was that destructive reads can be bypassed using
+CFI approaches, but has the undeniable advantage of enforcing               so called constructive reloads. Such reloads exploit the fact that
+a very precise CFI policy without the need for complicated and              multiple copies of the same code are often loaded into the same
+brittle static analysis. Moreover, future hardware will likely              process which means that adversaries can disclose one copy
+include hardware support for protection of return addresses,                and reuse code from another, thereby avoiding any gadgets
+which would simplify our task to protection of forward pointers.            destroyed by adversarial reads. However, the constructive read
+                                                                            techniques are limited to bypassing leakage-resilience defenses
+     Our work adds to the growing body of evidence showing that
+                                                                            relying on destructive reads while our techniques generalize to
+it is nigh impossible to avoid all types of information leakage.
+                                                                            all of the defenses listed in Table I.
+If given the choice between randomizing more implementation
+aspects or incorporating (or switching to) enforcement-based                    Gawlik, et al. [21] reported that the security assumptions of
+mitigations, the latter seems like a better choice w.r.t. attainable        leakage-resilient defenses can be weakened by using crash resis-
+security. Enforcement-based mitigations also have important                 tant exploitation primitives. These primitives allow adversaries
+practical advantages in that they naturally do not interfere                to scan memory without crashing when trying to read execute-
+with code signing, distribution, memory de-duplication, or                  only memory or accessing unmapped memory. However, as
+debugging; code diversity engines must be carefully designed                the authors note, crash-resilience techniques cannot bypass the
+to avoid interference in these areas.                                       Readactor++ [16] system, unlike our AOCR attacks.
+                                                                                Göktaş, et al. [24] demonstrated that malicious thread
+                     IX.   R ELATED W ORK
+                                                                            spraying can, in certain instances, be used to find even very
+    Our work mainly relates to memory corruption vulnera-                   small hidden memory regions associated with a particular
+bilities and mitigation thereof. The literature in these areas              thread (the safe stack). However, malicious thread spraying
+is vast. We refer the interested reader to the relevant sur-                does not disclose the code layout in our threat model since
+veys [12, 34, 43, 52, 57] and focus on closely related work.                we assume perfect use of code pointer hiding and fine-grained
+                                                                            randomization.
+    Early work on the effectiveness of ASLR found that 32-
+bit address spaces do not allow sufficient entropy in the                       Memory deduplication between processes or between virtual
+layout to prevent brute force guessing [51]. A decade later, it             machines in a public cloud poses another threat to information
+became clear that not even 64-bit ASLR implementations are                  hiding. Early work demonstrated how to leak the base address
+impervious to brute-force attacks [8] and exploits now routinely            of 64-bit ASLR in a cloud environment [5]. Subsequent work
+bypass ASLR using a variety of techniques [42, 49, 56]. This                showed how to leak entire pages [9, 46]. These techniques
+
+                                                                       12
+rely on timing side channels induced by the copy-on-write                     [5] A. Barresi, K. Razavi, M. Payer, and T. R. Gross. CAIN: Silently
+semantics of deduplicated, writable pages and thus do not help                    Breaking ASLR in the Cloud. In WOOT, 2015.
+leak the contents of read-only or execute-only memory pages.                  [6] V. Bartenev.         Thread pools in nginx boost perfor-
+                                                                                  mance 9x, 2015, https://www.nginx.com/blog/thread-pools-boost-
+                       X.    C ONCLUSION                                          performance-9x/.
+                                                                              [7] D. Bigelow, T. Hobson, R. Rudd, W. Streilein, and H. Okhravi.
+    In this paper, we evaluated the effectiveness of leakage-                     Timely rerandomization for mitigating memory disclosures. In
+resilient code randomization. We presented a generic class                        ACM Conference on Computer and Communications Security,
+of attacks, Address-Oblivious Code Reuse (AOCR), that can                         CCS, 2015.
+bypass ideal execute-only defenses including the state-of-the                 [8] A. Bittau, A. Belay, A. J. Mashtizadeh, D. Mazières, and
+                                                                                  D. Boneh. Hacking blind. In 35th IEEE Symposium on Security
+art system, Readactor, and showed two new attack techniques
+                                                                                  and Privacy, S&P, 2014.
+to facilitate AOCR. We demonstrated that AOCR is a realistic                  [9] E. Bosman, K. Razavi, H. Bos, and C. Giuffrida. Dedup est
+threat with three concrete attacks against Nginx and Apache.                      machina: Memory deduplication as an advanced exploitation
+We also discussed two important implementation challenges that                    vector. In 37th IEEE Symposium on Security and Privacy, 2016.
+practitioners must address to correctly deploy leakage-resilient             [10] T. Bowden, B. Bauer, J. Nerin, S. Feng, and S. Seibold. The
+defenses.                                                                         /proc filesystem. Linux Kernel Documentation, 2009.
+                                                                             [11] K. Braden, S. Crane, L. Davi, M. Franz, P. Larsen, C. Liebchen,
+    Our findings add to the mounting body of evidence that                        and A.-R. Sadeghi. Leakage-resilient layout randomization for
+preventing information leaks without addressing the root causes                   mobile devices. In 23rd Annual Network and Distributed System
+of memory corruption vulnerabilities is fiendishly hard if not                    Security Symposium, NDSS, 2016.
+downright impossible. As long as the adversaries can observe                 [12] N. Burow, S. A. Carr, S. Brunthaler, M. Payer, J. Nash, P. Larsen,
+and swap code pointers (or their encrypted/indirect equivalents),                 and M. Franz. Control-flow integrity: Precision, security, and
+code reuse attacks remain possible. Our main contribution is                      performance. CoRR, abs/1602.04056, 2016.
+to show, for the first time, that such attacks can be constructed            [13] P. Chen, J. Xu, Z. Lin, D. Xu, B. Mao, and P. Liu. A practical
+without any knowledge of the randomized code addresses. Thus,                     approach for adaptive data structure layout randomization. In
+we conclude that i) the research community is running up                          20th European Symposium on Research in Computer Security,
+                                                                                  ESORICS, 2015.
+against the limits of leakage-resilient diversity techniques and             [14] C. Cowan, S. Beattie, J. Johansen, and P. Wagle. Pointguard:
+that ii) enforcement techniques seem like the most attractive                     protecting pointers from buffer overflow vulnerabilities. In 12th
+way to further raise the bar against exploitation.                                USENIX Security Symposium, USENIX Sec, 2003.
+                                                                             [15] S. Crane, C. Liebchen, A. Homescu, L. Davi, P. Larsen, A.-R.
+                     ACKNOWLEDGMENTS                                              Sadeghi, S. Brunthaler, and M. Franz. Readactor: Practical code
+                                                                                  randomization resilient to memory disclosure. In 36th IEEE
+   This material is based upon work partially supported by                        Symposium on Security and Privacy, S&P, 2015.
+the Defense Advanced Research Projects Agency (DARPA)                        [16] S. Crane, S. Volckaert, F. Schuster, C. Liebchen, P. Larsen,
+under contracts FA8750-15-C-0124, FA8750-15-C-0085, and                           L. Davi, A.-R. Sadeghi, T. Holz, B. D. Sutter, and M. Franz. It’s a
+FA8750-10-C-0237, by the National Science Foundation under                        TRaP: Table randomization and protection against function-reuse
+award number CNS-1513837 as well as gifts from Mozilla,                           attacks. In ACM Conference on Computer and Communications
+Oracle and Qualcomm.                                                              Security, CCS, 2015.
+                                                                             [17] L. Davi, C. Liebchen, A.-R. Sadeghi, K. Z. Snow, and F. Monrose.
+    Any opinions, findings, and conclusions or recommenda-                        Isomeron: Code randomization resilient to (Just-In-Time) return-
+tions expressed in this material are those of the authors and                     oriented programming. In 22nd Annual Network and Distributed
+do not necessarily reflect the views of the Defense Advanced                      System Security Symposium, NDSS, 2015.
+Research Projects Agency (DARPA), its Contracting Agents,                    [18] I. Evans, S. Fingeret, J. Gonzalez, U. Otgonbaatar, T. Tang,
+the National Science Foundation, or any other agency of the                       H. Shrobe, S. Sidiroglou-Douskos, M. Rinard, and H. Okhravi.
+U.S. Government.                                                                  Missing the point(er): On the effectiveness of code pointer
+                                                                                  integrity. In 36th IEEE Symposium on Security and Privacy,
+   This work was supported in part by the German Science                          S&P, 2015.
+Foundation (project S2, CRC 1119 CROSSING), the European                     [19] I. Evans, F. Long, U. Otgonbaatar, H. Shrobe, M. Rinard,
+Unions Seventh Framework Programme (609611, PRACTICE),                            H. Okhravi, and S. Sidiroglou-Douskos. Control jujutsu: On
+and the German Federal Ministry of Education and Research                         the weaknesses of fine-grained control flow integrity. In ACM
+within CRISP.                                                                     Conference on Computer and Communications Security, CCS,
+                                                                                  2015.
+                                                                             [20] R. Faulkner and R. Gomes. The process file system and process
+                            R EFERENCES                                           model in unix system v. In USENIX Technical Conference, ATC,
+ [1] M. Abadi, M. Budiu, Ú. Erlingsson, and J. Ligatti. Control-flow             1991.
+     integrity. In ACM Conference on Computer and Communications             [21] R. Gawlik, B. Kollenda, P. Koppe, B. Garmany, and T. Holz.
+     Security, CCS, 2005.                                                         Enabling client-side crash-resistance to overcome diversification
+ [2] J. P. Anderson. Computer security technology planning study.                 and information hiding. In 23rd Annual Network and Distributed
+     volume 2. Technical report, DTIC Document, 1972.                             System Security Symposium, NDSS, 2016.
+ [3] M. Backes, T. Holz, B. Kollenda, P. Koppe, S. Nürnberger, and          [22] J. Gionta, W. Enck, and P. Ning. HideM: Protecting the contents
+     J. Pewny. You can run but you can’t read: Preventing disclosure              of userspace memory in the face of disclosure vulnerabilities.
+     exploits in executable code. In ACM Conference on Computer                   In 5th ACM Conference on Data and Application Security and
+     and Communications Security, CCS, 2014.                                      Privacy, CODASPY, 2015.
+ [4] M. Backes and S. Nürnberger. Oxymoron: Making fine-grained             [23] C. Giuffrida, A. Kuijsten, and A. S. Tanenbaum. Enhanced
+     memory randomization practical by allowing code sharing. In                  operating system security through efficient and fine-grained ad-
+     23rd USENIX Security Symposium, USENIX Sec, 2014.                            dress space randomization. In 21st USENIX Security Symposium,
+
+
+                                                                        13
+     USENIX Sec, 2012.                                                               focus in the blur of moving-target techniques. Security Privacy,
+[24] E. Göktaş, R. Gawlik, B. Kollenda, E. Athanasopoulos, G. Por-                 IEEE, 12(2):16–26, Mar 2014.
+     tokalidis, C. Giuffrida, and H. Bos. Undermining information               [44] A. One. Smashing the stack for fun and profit. Phrack magazine,
+     hiding (and what to do about it). In 25th USENIX Security                       7, 1996.
+     Symposium, 2016.                                                           [45] V. Pappas, M. Polychronakis, and A. D. Keromytis. Smashing
+[25] J. Hiser, A. Nguyen, M. Co, M. Hall, and J. Davidson. ILR:                      the gadgets: Hindering return-oriented programming using in-
+     Where’d my gadgets go. In 33rd IEEE Symposium on Security                       place code randomization. In 33rd IEEE Symposium on Security
+     and Privacy, S&P, 2012.                                                         and Privacy, S&P, 2012.
+[26] T. Hobson, H. Okhravi, D. Bigelow, R. Rudd, and W. Streilein.              [46] K. Razavi, B. Gras, E. Bosman, B. Preneel, C. Giuffrida, and
+     On the Challenges of Effective Movement. In ACM CCS Moving                      H. Bos. Flip feng shui: Hammering a needle in the software
+     Target Defense (MTD) Workshop, Nov 2014.                                        stack. In 25th USENIX Security Symposium, 2016.
+[27] A. Homescu, T. Jackson, S. Crane, S. Brunthaler, P. Larsen, and            [47] F. Schuster, T. Tendyck, C. Liebchen, L. Davi, A.-R. Sadeghi,
+     M. Franz. Large-scale automated software diversity—program                      and T. Holz. Counterfeit object-oriented programming: On the
+     evolution redux. IEEE Transactions on Dependable and Secure                     difficulty of preventing code reuse attacks in C++ applications.
+     Computing, PP(99):1, 1 2015. Pre-Print.                                         In 36th IEEE Symposium on Security and Privacy, S&P, 2015.
+[28] R. Hund, C. Willems, and T. Holz. Practical timing side channel            [48] J. Seibert, H. Okhravi, and E. Söderström. Information leaks
+     attacks against kernel space ASLR. In 34th IEEE Symposium                       without memory disclosures: Remote side channel attacks
+     on Security and Privacy, S&P, 2013.                                             on diversified code. In ACM Conference on Computer and
+[29] Intel. Intel 64 and IA-32 architectures software developer’s                    Communications Security, CCS, 2014.
+     manual. ch 28, 2015.                                                       [49] F. J. Serna. CVE-2012-0769, the case of the perfect info leak,
+[30] S. Jana and V. Shmatikov. Memento: Learning secrets from                        2012.
+     process footprints. In 33rd IEEE Symposium on Security and                 [50] H. Shacham. The geometry of innocent flesh on the bone: return-
+     Privacy, S&P, 2012.                                                             into-libc without function calls (on the x86). In ACM Conference
+[31] C. Kil, J. Jun, C. Bookholt, J. Xu, and P. Ning. Address space                  on Computer and Communications Security, CCS, 2007.
+     layout permutation (ASLP): towards fine-grained randomization              [51] H. Shacham, M. Page, B. Pfaff, E.-J. Goh, N. Modadugu, and
+     of commodity software. In 22nd Annual Computer Security                         D. Boneh. On the effectiveness of address-space randomization.
+     Applications Conference, ACSAC, 2006.                                           In Proc. of ACM CCS, pages 298–307, 2004.
+[32] T. J. Killian. Processes as files. In USENIX Association Software          [52] R. Skowyra, K. Casteel, H. Okhravi, N. Zeldovich, and
+     Tools Users Group Summer Conference, STUG, 1984.                                W. Streilein. Systematic Analysis of Defenses Against Return-
+[33] V. Kuznetsov, L. Szekeres, M. Payer, G. Candea, R. Sekar, and                   Oriented Programming. In 16th International Symposium on
+     D. Song. Code-pointer integrity. In 11th USENIX Symposium                       Research in Attacks, Intrusions, and Defenses (RAID’13), LNCS,
+     on Operating Systems Design and Implementation, OSDI, 2014.                     pages 82–102, Oct 2013.
+[34] P. Larsen, A. Homescu, S. Brunthaler, and M. Franz. SoK:                   [53] K. Z. Snow, F. Monrose, L. Davi, A. Dmitrienko, C. Liebchen,
+     Automated software diversity. In 35th IEEE Symposium on                         and A. Sadeghi. Just-in-time code reuse: On the effectiveness of
+     Security and Privacy, S&P, 2014.                                                fine-grained address space layout randomization. In 34th IEEE
+[35] C. Liebchen, M. Negro, P. Larsen, L. Davi, A.-R. Sadeghi,                       Symposium on Security and Privacy, S&P, 2013.
+     S. Crane, M. Qunaibit, M. Franz, and M. Conti. Losing control:             [54] K. Z. Snow, R. Rogowski, J. Werner, H. Koo, F. Monrose, and
+     On the effectiveness of control-flow integrity under stack attacks.             M. Polychronakis. Return to the zombie gadgets: Undermining
+     In ACM Conference on Computer and Communications Security,                      destructive code reads via code inference attacks. In 37th IEEE
+     CCS, 2015.                                                                      Symposium on Security and Privacy, 2016.
+[36] Z. Lin, R. D. Riley, and D. Xu. Polymorphing software by                   [55] B. Spengler. Grsecurity. Internet [Nov, 2015]. Available on:
+     randomizing data structure layout. In 6th International Confer-                 http://grsecurity.net, 2015.
+     ence on Detection of Intrusions and Malware, and Vulnerability             [56] R. Strackx, Y. Younan, P. Philippaerts, F. Piessens, S. Lachmund,
+     Assessment, DIMVA, 2009.                                                        and T. Walter. Breaking the memory secrecy assumption. In
+[37] K. Lu, S. Nürnberger, M. Backes, and W. Lee. How to Make                       2nd European Workshop on System Security, EUROSEC, 2009.
+     ASLR Win the Clone Wars: Runtime Re-Randomization. In 23rd                 [57] L. Szekeres, M. Payer, T. Wei, and D. Song. Sok: Eternal war
+     Annual Network and Distributed System Security Symposium,                       in memory. In IEEE Symposium on Security and Privacy, 2013.
+     NDSS, 2016.                                                                [58] A. Tang, S. Sethumadhavan, and S. Stolfo. Heisenbyte: Thwarting
+[38] K. Lu, C. Song, B. Lee, S. P. Chung, T. Kim, and W. Lee.                        memory disclosure attacks using destructive code reads. In ACM
+     ASLR-Guard: Stopping Address Space Leakage for Code Reuse                       Conference on Computer and Communications Security, CCS,
+     Attacks. In ACM Conference on Computer and Communications                       2015.
+     Security, CCS, 2015.                                                       [59] V. van der Veen, E. Goktas, M. Contag, A. Pawlowski, X. Chen,
+[39] G. Maisuradze, M. Backes, and C. Rossow. What Cannot Be                         S. Rawat, H. Bos, T. Holz, E. Athanasopoulos, and C. Giuffrida.
+     Read, Cannot Be Leveraged? Revisiting Assumptions of JIT-ROP                    A tough call: Mitigating advanced code-reuse attacks at the
+     Defenses. In 25th USENIX Security Symposium, USENIX Sec,                        binary level. In 37th IEEE Symposium on Security and Privacy,
+     2016.                                                                           2016.
+[40] A. J. Mashtizadeh, A. Bittau, D. Boneh, and D. Mazières.                  [60] R. Wartell, V. Mohan, K. W. Hamlen, and Z. Lin. Binary stirring:
+     CCFI: cryptographically enforced control flow integrity. In ACM                 self-randomizing instruction addresses of legacy x86 binary code.
+     Conference on Computer and Communications Security, CCS,                        In ACM Conference on Computer and Communications Security,
+     2015.                                                                           CCS, 2012.
+[41] S. Nagarakatte, J. Zhao, M. M. Martin, and S. Zdancewic.                   [61] J. Werner, G. Baltas, R. Dallara, N. Otternes, K. Snow,
+     SoftBound: Highly compatible and complete spatial memory                        F. Monrose, and M. Polychronakis. No-execute-after-read:
+     safety for C. In ACM Conference on Programming Language                         Preventing code disclosure in commodity software. In 11th
+     Design and Implementation, PLDI, 2009.                                          ACM Symposium on Information, Computer and Communications
+[42] A. Oikonomopoulos, E. Athanasopoulos, H. Bos, and C. Giuf-                      Security, ASIACCS, 2016.
+     frida. Poking holes in information hiding. In 25th USENIX                  [62] R. Wojtczuk. Subverting the Xen hypervisor. In Blackhat USA,
+     Security Symposium, USENIX Sec, 2016.                                           BH US, 2008.
+[43] H. Okhravi, T. Hobson, D. Bigelow, and W. Streilein. Finding               [63] Q. Xiao, M. K. Reiter, and Y. Zhang. Mitigating storage
+
+
+                                                                           14
+     side channels using statistical privacy mechanisms. In ACM           the target function’s execution causes an exec under our
+     Conference on Computer and Communications Security, CCS,             control. This can be achieved via the range of signals that
+     2015.                                                                Nginx can handle in ngx_master_process_cycle.
+[64] K. Zhang and X. Wang. Peeping tom in the neighborhood:               In particular, Nginx provides a new_binary signal used
+     Keystroke eavesdropping on multi-user systems. In 18th USENIX        to provide rolling updates to a new version of the server
+     Security Symposium, USENIX Sec, 2009.
+                                                                          without compromising availability. This signal handler
+                                                                          is invoked whenever a global integer variable named
+                              A PPENDIX                                   ngx_change_binary is non-zero. The path to the
+                                                                          binary is stored in ngx_argv, another global variable. By
+                 A.    N GINX ATTACK 2 D ETAILS                           corrupting the first global value we ensure that an exec
+    Nginx’s design employs a master process, which provides               call will eventually be made when the log handler pointer is
+signal handling and spawns worker processes to handle                     dereferenced. By corrupting the latter, we ensure that a binary
+requests via fork calls. This processing loop is implemented              of our choice is executed. For example, setting ngx_argv to
+by the ngx_master_process_cycle function, which                           the values shown in Figure 6 will create a reverse shell bound
+is called from main after Nginx configures itself. The                    to a chosen IP address (127.0.0.1 in this case).
+trampoline address of this function can be determined
+via profiling after causing a system call to hang. Since                                  B.   A PACHE ATTACK D ETAILS
+ngx_master_process_cycle forks, worker processes                              In order to maintain portability across operating systems,
+inherit the parent’s current stack. This includes the return              Apache uses its own portable runtime libraries (APR and APR-
+address trampoline of ngx_master_process_cycle.                           Util) instead of directly calling functions in libc. However,
+Recall that return addresses are replaced with a pointer to a             modules may call functions in this library that the base Apache
+trampoline whose code resembles the following:                            process does not. The build process must ensure that all
+                                                                          APR functions and related utility libraries are linked during
+call ngx_master_process_cycle                                             compilation whether or not they are explicitly used in the base
+jmp callsite_main                                                         code. This is achieved via an exports.c file for each library.
+                                                                          Each of these files contains function pointers to every function
+    The return address points to the jmp instruction. From that           in that library. They are linked to the executable during program
+address, we can easily derive where the call instruction is               compilation, and loaded into the data section of memory on
+located.                                                                  execution.
+    Identifying the relevant return address on the stack is                   One of these exported functions is ap_get_exec_line
+straightforward, as Nginx’s initial execution is predictable. The         in Apache’s server utility library (httpd.h), which takes three
+ngx_master_process_cycle frame will be near the base                      arguments: a pointer to a valid memory pool, a command to
+of the stack, immediately after the main stack frame.                     run, and the arguments to supply that command. We recover
+                                                                          the trampoline for this function by profiling while hanging
+     Once the address of ngx_master_process_cycle                         execution via MTB. The region of memory containing pointers
+is found, we can take advantage of a function pointer in the              from exports.c is easily identified, as it contains nothing
+Nginx worker’s log handler. The log_error_core function                   but function pointers (with common higher-order bits) pointing
+contains a pointer to a log handler function taking three                 to functions in one library. The order in which function pointers
+arguments: p = log -> handler(log, p, last-p).                            are declared in exports.c is deterministic, so recovering the
+There are multiple system calls in the function prior to the              pointer for ap_get_exec_line is straightforward.
+pointer being dereferenced during a logging event, which
+enables us to hang the program via MTB and corrupt the                        Next, we corrupt a function pointer to point to the revealed
+handler to point instead at ngx_master_process_cycle.                     address. When choosing the pointer, we must ensure that
+In order to prevent a program crash, we must also modify the              the parameters passed to ap_get_exec_line are passed
+first argument (log) to resemble the ngx_cycle_t expected                 correctly, as this attack does not rely on global variables like the
+by ngx_master_process_cycle. The parameter is not                         Nginx variant. Additionally, our ability to modify memory is
+used in our attack, so any non-crashing value suffices.                   limited to the periods surrounding system calls. Only functions
+                                                                          that pass parameters via pointers to memory addresses are
+ ngx_argv[0] = "/usr/bin/python3"                                         viable. Given these criteria we chose to corrupt the errfn
+ ngx_argv[1] = "-c"                                                       pointer in sed_reset_eval, part of Apache’s mod_sed.
+ ngx_argv[2] = "import os,socket,subprocess;                              The errfn pointer is dereferenced in the eval_errf
+    s=socket.socket(socket.AF_INET,
+      socket.SOCK_STREAM);
+                                                                          function, which pulls all of its parameters from pointers to
+    s.connect((\\\’127.0.0.1\\\’,1234));                                  memory. Similar functions are available in other modules,
+    [os.dup2(s.fileno(),i) for i in range(3)];                            should mod_sed not be available.
+    subprocess.call([\\\’/bin/sh\\\’,\\\’-i                                   Finally, we set errfn to point to ap_get_exec_line.
+    \\\’]);"
+                                                                          The first argument pointer is corrupted to point at a valid
+  ngx_argv[3] = 0
+                                                                          apr_pool_t object, which the attacker-controller worker will
+Fig. 6.   Reverse Shell in Nginx with AOCR                                likely already have. (APR pools are used to handle memory
+                                                                          allocation in Apache.) The second pointer is made to point at
+  Once we have pointed the log handler at                                 a string containing the path to a binary of our choice. When
+ngx_master_process_cycle, we must ensure that                             the errfn pointer is dereferenced, the binary is executed.
+
+
+                                                                     15
+

@@ -1,0 +1,955 @@
+                 Timely Rerandomization for Mitigating Memory
+                                Disclosures                                                 ∗
+
+
+
+
+                      David Bigelow                                 Thomas Hobson                           Robert Rudd
+                 MIT Lincoln Laboratory                           MIT Lincoln Laboratory                MIT Lincoln Laboratory
+                dbigelow@ll.mit.edu     thomas.hobson@ll.mit.edu robert.rudd@ll.mit.edu
+                               William Streilein        Hamed Okhravi
+                                         MIT Lincoln Laboratory                      MIT Lincoln Laboratory
+                                             wws@ll.mit.edu                       hamed.okhravi@ll.mit.edu
+Abstract                                                                           or executable but not both (W⊕X), or defenses that check
+Address Space Layout Randomization (ASLR) can increase                             the integrity of code before execution [34]. Although in
+the cost of exploiting memory corruption vulnerabilities.                          many cases these attacks may be mitigated through the use
+One major weakness of ASLR is that it assumes the secrecy                          of a memory safe language, protecting against such attacks
+of memory addresses and is thus ineffective in the face of                         remains challenging due to enormous volumes of existing
+memory disclosure vulnerabilities. Even fine-grained vari-                         code combined with modern programs that continue to be
+ants of ASLR are shown to be ineffective against memory                            developed in C/C++ [44] for reasons of practicality, perfor-
+disclosures. In this paper we present an approach that syn-                        mance, and developer familiarity.
+chronizes randomization with potential runtime disclosure.                            Because memory safe languages are not always a reason-
+By applying rerandomization to the memory layout of a pro-                         able option, numerous defenses have been proposed over
+cess every time it generates an output, our approach renders                       the years to mitigate memory corruption attacks in non-
+disclosures stale by the time they can be used by attackers                        memory safe languages. These defenses can be broadly cat-
+to hijack control flow. We have developed a fully function-                        egorized into enforcement-based and randomization-based
+ing prototype for x86 64 C programs by extending the Linux                         defenses. In the enforcement-based category, certain checks
+kernel, GCC, and the libc dynamic linker. The prototype                            are performed on the code to prevent memory corruption
+operates on C source code and recompiles programs with a                           attacks. Complete memory safety techniques such as Soft-
+set of augmented information required to track pointer lo-                         Bound and its CETS extension [31, 32] are an example of
+cations and support runtime rerandomization. Using this                            such defenses; however, they incur a high overhead, up to
+augmented information we dynamically relocate code seg-                            4x slowdowns in some cases. Other enforcement-based tech-
+ments and update code pointer values during runtime. Our                           niques include control-flow integrity (CFI) [3], along with
+evaluation on the SPEC CPU2006 benchmark, along with                               its coarse-grained enforcement variants [47, 48], that try to
+other applications, show that our technique incurs a very                          stop control-hijacking attacks by verifying the target of any
+low performance overhead (2.1% on average).                                        control transfer. Unfortunately, ideal CFI has not proven
+                                                                                   practical to date, and coarse-grained enforcement of CFI
+                                                                                   has been shown to be ineffective [18].
+1.    INTRODUCTION                                                                    In the randomization-based category, the process’s instruc-
+  Memory corruption attacks have been one of the most                              tions [26, 8] or memory layout [35] are randomized to thwart
+prevalent types of attack for decades [5], and they continue                       memory corruption attacks. A widely deployed memory
+to pose a threat to modern systems. These attacks have                             randomization technique is Address Space Layout Random-
+evolved from simple stack-based buffer overflows [33] to a                         ization (ASLR), implemented in most modern desktop and
+more sophisticated type that reuses existing code in a pro-                        mobile operating systems, that randomizes the location of
+cess’s memory space [40]. Known as code reuse attacks, or                          the stack, heap, linked libraries, and main program [35]. A
+return-oriented programming (ROP), these attacks bypass                            major assumption of randomization-based defenses is that
+traditional defenses such as marking memory pages writable                         the memory layout remains secret. Unfortunately, this as-
+∗
+  This work is sponsored by the Department of Defense un-                          sumption has been shown to be incorrect. Memory data
+der Air Force Contract #FA8721-05-C-0002. Opinions, in-                            can be leaked to a potential attacker either directly using
+terpretations, conclusions and recommendations are those of                        memory disclosure vulnerabilities [43], or indirectly using
+the author and are not necessarily endorsed by the United                          remote timing or fault analysis attacks [38, 9]. In response
+States Government.                                                                 to such weaknesses, one trend in the research community
+Permission to make digital or hard copies of all or part of this work for          has been to make randomization techniques finer-grained.
+personal or classroom use is granted without fee provided that copies are not      Techniques such as Binary Stirring [46], medium- and fine-
+made or distributed for profit or commercial advantage and that copies bear        grained ASLR [27, 17], or in-place code rewriting [20] try to
+this notice and the full citation on the first page. Copyrights for components
+of this work owned by others than ACM must be honored. Abstracting with
+                                                                                   make randomization of memory layout more granular than
+credit is permitted. To copy otherwise, or republish, to post on servers or to     traditional memory segments. However, as shown by recent
+redistribute to lists, requires prior specific permission and/or a fee. Request    offensive techniques such as just-in-time ROP [42] or side-
+permissions from Permissions@acm.org.                                              channel attacks [38], even fine-grained randomization can
+CCS’15, October 12–16, 2015, Denver, Colorado, USA.                                be bypassed with an extensive-enough leakage of memory
+ c 2015 ACM. ISBN 978-1-4503-3832-5/15/10 ...$15.00.                               content.
+DOI: http://dx.doi.org/10.1145/2810103.2813691.
+   In this work, we take a different approach to mitigate           ality), but can cause crashes or worse in a TASR-enabled
+memory leakage attacks. We observe that the weaknesses              process. Therefore, we have also improved pointer tracking
+of existing traditional and fine-grained randomization tech-        for compiler-generated temporary variables so as to achieve
+niques arise from the fact that randomization happens a             greater precision. We additionally use techniques from re-
+single time at program load and never again, while leaks            lated work [36] to handle other hard cases, such as disam-
+may happen many times at runtime. As a result, the infor-           biguation of unions and other dynamically allocated objects.
+mation leaked to an attacker remains valid as long as the              TASR is practical and lightweight. We have implemented
+process is running. We therefore rerandomize a process’s            a complete TASR prototype which includes the improved
+memory layout at runtime in order to mitigate the impact            compile-time pointer analyzer and a runtime rerandomizer
+of information leakage.                                             on x86 64 Linux systems. We also evaluate the performance
+   An important question is when to rerandomize the mem-            characteristics, compatibility, and security of TASR. We
+ory layout. Overly frequent rerandomization can incur an            have evaluated TASR against the SPEC 2006 benchmark
+unacceptably high overhead, while insufficiently frequent re-       and show that it offers significant protection with low per-
+randomization can weaken or eliminate security guarantees           formance overhead. The average runtime overhead incurred
+because an attacker may have the opportunity to leak mem-           by TASR on SPEC 2006 is 2.1% with a maximum overhead
+ory layout information and execute the main attack before           of 10.1%. Thus, TASR’s overhead is well within the com-
+the process is rerandomized. A key insight in our technique         monly recommended threshold of 10% overhead for practical
+is the need to tie rerandomization to the actions of a poten-       memory corruption defenses [44].
+tial attacker. Therefore, we rerandomize the process mem-              TASR is subject to certain limitations. First, it is designed
+ory layout whenever there is an output from the process; that       to protect precompiled binary applications rather than inter-
+is, a socket write, a file write, a console write, etc. More pre-   preted code, and as such, attacks such as JIT-ROP [42] that
+cisely, we rerandomize the memory layout after many out-            apply to scripting engines are not in scope. Second, TASR
+put system calls and before processing an input system call.        cannot automatically handle code that is not compliant with
+This mitigates the impact of memory disclosure attacks be-          the C Standard in certain ways. Specifically, upcasting any
+cause any information about the layout of memory that an            other pointer type into a function pointer prevents necessary
+attacker obtains at output time is stale by the time there          code annotations during the compilation process. Third, use
+is an opportunity to use that information to hijack control         of a custom memory allocator requires the manual addition
+flow (i.e. at input time).                                          of the allocator signature into the compilation process in or-
+   In this paper, we describe the design, implementation, and       der to properly convey necessary information between com-
+evaluation of our technique, Timely Address Space Random-           pilation stages. Related to this, memory allocations must
+ization (TASR1 ), which rerandomizes the memory layout              make use of the sizeof() operator when allocating mem-
+during runtime before the attacker can take advantage of            ory that includes function pointers. Fourth, TASR does not
+any stolen knowledge (hence, the timely aspect). TASR is            protect against data-only attacks or attacks that use relative
+conceptually simple, but its realization required a substan-        addressing, and as such, partial pointer overwrite attacks re-
+tial design and implementation effort, most notably in track-       main possible without the incorporation of additional fine-
+ing the locations of all code pointers in a live process. TASR      grained ASLR techniques. These limitations are described
+consists of three major components. First, the compile-time         in more detail in Sections 3 and 4.
+component annotates source code written in C with infor-               Our contributions are summarized as follows:
+mation needed to support its relocation at runtime. This
+information is added as a new section into the compiled bi-            • We design a complete prototype that continuously ran-
+nary (ELF) file of the application which is used in a TASR-              domizes memory layout in a manner that is synchro-
+enabled system and ignored otherwise. Second, the kernel                 nized with attacker interactions in order to thwart
+component of TASR uses this information to manage the re-                memory disclosure attacks (direct or indirect) that are
+randomization whenever the appropriate input/output sys-                 commonly used to bypass existing defensive techniques.
+tem call pairings occur, and third, an injected process ele-
+ment performs the actual pointer updating each time it is              • We implement a prototype for applications written in
+required.                                                                C on x86 64 Linux systems. We modify GCC and
+   TASR was designed with the intent of achieving source                 the dynamic linker to support rerandomization, and
+code compatibility [44] with complex, production-level ap-               develop a kernel component and userspace module to
+plication while having low performance overhead, which has               control and perform it.
+been shown to be critical for widespread adoption of defen-
+sive techniques.                                                       • We evaluate TASR using the SPEC 2006 benchmark
+   Pointer analysis similar to what is needed for TASR has               and show that it incurs a low performance overhead.
+been studied before in other contexts including control-flow             We illustrate that by tying output system calls to re-
+integrity techniques [3] or garbage collection for C [36]; how-          randomization events, we can minimize the overhead of
+ever, those analyses are not sufficient for our prototype be-            TASR while providing the desired security guarantees.
+cause the pointer analysis must be exact and complete in
+order for TASR to work properly. Imprecise pointer track-
+                                                                       We begin in Section 2 by reviewing existing defenses and
+ing can be tolerated in previous work where correctness is
+                                                                    their weaknesses with respect to memory disclosures. Sec-
+not at stake (e.g. a garbage collector simply fails to collect
+                                                                    tion 3 details the threat model under which TASR operates.
+an unused region of memory which does not break function-
+                                                                    The design and implementation of our prototype make up
+                                                                    Section 4. We evaluate the performance and security of our
+1
+    Pronounced “taser”                                              prototype in Section 5. Finally, we conclude in Section 6.
+2.   BACKGROUND AND RELATED WORK                                  the process because of a memory disclosure vulnerability.
+                                                                  For example, a buffer overread vulnerability can be used to
+2.1 Randomization-Based Defenses                                  leak memory content [43]. Moreover, the same vulnerabil-
+   In 2001, the PaX team released Address Space Layout            ity may be used repeatedly to leak large parts of memory,
+Randomization which took the form of a Linux kernel patch         a technique that has been used to successfully bypass fine-
+[35]. It applies a one-time randomization to various memory       grained ASLR [13] and Oxymoron [13]. In the indirect form,
+components of a process at load time. With the advent of          timing or fault analysis attacks are used to remotely leak
+sophisticated exploitation techniques such as ROP in which        the contents of memory. These attacks have been shown
+small code snippets are chained together to achieve a mali-       to be effective in bypassing one-time randomization tech-
+cious purpose, finer-grained forms of ASLR have been pro-         niques [38], and are effective even against unknown binaries
+posed in the literature. For example, ASLP [27] randomizes        [9]. In its indirect form, the attack can cover large regions
+the location of functions within libraries (a.k.a. medium-        of memory, and is not limited to areas adjacent to an over-
+grained ASLR), and Binary Stirring [46] applies randomiza-        flowed buffer. Moreover, these attacks do not require a sep-
+tion at the basic block level (a.k.a. fine-grained ASLR). Oxy-    arate memory leakage vulnerability; that is, a single buffer
+moron [7] is another technique that facilitates fine-grained      overflow vulnerability can be used for the dual purposes of
+randomization while allowing code sharing among processes.        leaking the content of memory and then hijacking control
+   Randomization can also be applied to the content of mem-       [38]. The indirect information leakage attack [16] was also
+ory. For example, the multicompiler technique [24] diversi-       used to bypass an enforcement-based memory corruption de-
+fies the content of memory by adding random no-operation          fense known as code pointer integrity [28], and even recent
+(NOP) instructions into the code at compile-time, among           generalized techniques such as Counterfeit Object-Oriented
+other protections. ILR [21] is another example that imple-        Programming [37] make use of information leakage to carry
+ment in-place code rewriting of binaries. Techniques such         out an otherwise low-requirement attack. A promising new
+as multicompiler and ILR can achieve sufficiently high en-        defense, Readactor [11], combines execute-only permissions
+tropy to make traditional brute-force attacks [41] hard to        with a randomized indirection layer to resist memory disclo-
+implement without unacceptably high numbers of crashes.           sure attacks. It provides much greater resistance to memory
+   The challenge in these techniques, however, arises in the      disclosure attacks than previous defenses, but maintains a
+frequency of randomization. Multicompiler randomizes the          one-time only randomization strategy.
+code at compile-time, and ASLR, ASLP, Binary Stirring,               TASR solves these memory disclosure problems by reran-
+Oxymoron, and ILR randomize the code at load-time. Al-            domizing the layout of memory at every opportunity that
+though the latter case ensures that the code or layout will       an attacker has to obtain such information.
+be different every time that the process is run, the code and
+layout will then stay the same during the entire execution
+of the process which can be days, weeks, months, or longer
+in the case of some server programs.
+                                                                  2.4 Previous Rerandomization Efforts
+2.2 Enforcement-Based Defenses                                       Memory rerandomization has been proposed [17] or men-
+   Numerous enforcement-based memory defenses have also           tioned in the literature [9, 13, 6]. To the best of our knowl-
+been proposed in the literature. Complete memory safety           edge, the work by Giuffrida et al. [17] is the only one that
+techniques such as the SoftBound technique with its CETS          provides an actual implementation, applying live rerandom-
+extension [31] incur large runtime overhead (up to 4x slow-       ization in the Minix 3 microkernel. This technique employs
+down). “Fat pointer” techniques such Cyclone [25] have also       a wall clock timing-based rerandomization model. There
+been proposed to provide spatial pointer safety, but are not      are two drawbacks to such a timing-based approach. First,
+compatible with existing C codebases. Other efforts such as       it imposes unnecessary overhead when the system is cur-
+Cling [4] and AddressSanitizer [39] only provide temporal         rently performing operations which permit no opportunity
+pointer safety to prevent use-after-free attacks.                 for attack. Second, and more importantly, even very fre-
+   Control flow integrity (CFI) [3] techniques are another        quent rerandomization may not provide sufficient security.
+class of enforcement-based defenses. They enforce a compile-      For example, the technique proposed by Giuffrida et al. can
+time extracted control flow graph (CFG) at runtime to pre-        rerandomize as fast as once a second, but we note that one
+vent control hijacking attacks. Unfortunately, precise CFI        second is sufficient to execute an attack even for remote
+enforcement has not yet shown itself to be practical [3]. As      attackers that require multiple network round trips: the at-
+a result, weaker forms of CFI have been implemented in CC-        tacker can leak memory content and send the control flow
+FIR [47] and bin-CFI [48], but have also been shown to be         hijacking payload, all within the interval between two ran-
+vulnerable to carefully crafted control hijacking attacks [18].   domizations. Other discussions of possible rerandomization
+Other, finer-grained forms of CFI have also been proposed         in the literature also focus on timing-based rerandomization.
+recently among which are: Opaque CFI [29] and Forward-            For example, Davi et al. [13] note that “However, the ad-
+Edge CFI [45].                                                    versary could exploit the (small) time frame between the
+                                                                  subsequent randomization to launch the attack”, and Backes
+2.3 Memory Disclosure                                             et al. [6] note that “an attacker can potentially abuse this
+  A major assumption in the existing layout and code ran-         long time window to perform a JIT-ROP attack”. The nov-
+domization techniques is that the layout of memory remains        elty in TASR is tying rerandomization to output in order
+unknown to the attacker. As many attacks have illustrated,        to synchronize it with potential observation points for an
+however, memory content can leak directly or indirectly [22].     attacker, achieving efficiency while providing the desired se-
+In the direct form, memory content is sent as an output of        curity guarantees.
+                                              Main            Library      a whole, and then proceed into the three major individual
+                 GCC           Annotated     Program          Library      components.
+                TASR            Binary
+ C Source                                       TASR
+              Modifications
+  Code                                                            User
+                                             Rerandomizer
+                                                                  Space    4.1 High-Level Design and Core Architecture
+                              Rerandomizer           TASR         Kernel      We chose to implement TASR as a prototype for the x86 64
+                                                                  Space
+                                 Module             Kernel                 architecture running Linux, applied to programs written in
+                                                    Support
+                                                                           the C language. The security and functionality requirements
+                                                                           discussed above may be applied to a variety of different im-
+             Figure 1: TASR Architecture                                   plementations, but this particular combination was chosen
+                                                                           due to its general suitability for both experimental research
+3.    THREAT MODEL                                                         projects and production systems, its robust and open-source
+                                                                           toolchain and ecosystem, and its familiarity to developers.
+   In our threat model, an attacker has remote or console ac-              Additionally, C programs are particularly notorious for en-
+cess to the application and can interact with it via standard              abling memory corruption attacks, and are a common target
+system interfaces but is not explicitly authorized to directly             for the type of code reuse attack that we aim to prevent.
+access the memory of the application (e.g., via shared mem-                   We identified three high-level tasks for achieving effec-
+ory). However, the application is assumed to contain one or                tive rerandomization of a given program. First, we need to
+more memory corruption vulnerabilities that unintention-                   gather enough information on the code to be able to reran-
+ally allow the attacker to corrupt and read memory. Since                  domize it without breaking it. Second, it is necessary to
+memory corruption vulnerabilities are known to be strong                   select appropriate rerandomization points that deny an at-
+for modifying or leaking memory content [38], we assume                    tacker any opportunity for a successful attack. Third, we
+that the attacker exploits these vulnerabilities to read or                require the rerandomization component itself.
+write arbitrary memory pages. Thus, the attacker can take                     Ideally, TASR could be applied to any arbitrary precom-
+advantage of memory disclosure vulnerabilities that allow                  piled binary. Unfortunately, as is often the case, the opacity
+the layout of memory to be leaked in its entirety, in addi-                of compiled code renders it extraordinarily difficult to col-
+tion to vulnerabilities that enable the corruption of point-               lect sufficient information about the program structure to
+ers, for the purposes of hijacking control flow. The attacker              apply the technique, using only static offline analysis. Dy-
+cannot, however, inject or modify code. This can be, for ex-               namic analysis at runtime offers greater opportunities, but
+ample, because W⊕X or Data Execution Prevention (DEP)                      also imposes higher overhead. At the opposite end of the
+has been enabled on the system. As a result, the attacker                  spectrum, a requirement for developers to write their code
+must resort to code reuse attacks. We further assume that                  according to predefined and strict standards would render
+the operating system, dynamic linker, and hardware devices                 analysis trivial, but would also violate our requirement of
+are trusted. Our threat model is consistent with related lit-              minimal manual source code changes on the part of the de-
+erature on memory corruption [44] and code reuse attacks                   veloper.
+[9].                                                                          TASR works between the two extremes: during compila-
+   We also note that the TASR prototype is designed to pro-                tion without manual modifications, so it is a source com-
+tect precompiled application binaries. Applications making                 patible technique in the taxonomy developed by Szekeres
+use of interpreted code, such as in script execution engines,              et al. [44]. Two opportunities are afforded to us during
+are capable of leaking memory content to uninstrumented                    the compilation process. First, we can analyze the source
+code in the same process address space without traversing                  code and extract necessary pointer information, carrying it
+a system call boundary. As such, attacks such as JIT-ROP                   along through the multi-stage compilation process as debug-
+[42] are out of scope for this work.                                       ging information. Second, we can minimize the amount of
+                                                                           debugging information for performance reasons. The reran-
+                                                                           domization stage itself must be triggered during runtime,
+4.    DESIGN AND IMPLEMENTATION                                            but it need not be integrated into the program as native
+   Many code reuse attacks begin with the exploitation of a                code, and is not in the case of TASR.
+memory disclosure vulnerability that reveals the location of                  We chose rerandomization points by reasoning about the
+an existing piece of executable code. TASR is designed to                  threat model and following it to its natural conclusion. Our
+thwart these attacks. It repeatedly rerandomizes the loca-                 threat model assumes that an unknown attacker has knowl-
+tion of all executable code at runtime, and does so at every               edge of, and access to, both an arbitrary memory disclosure
+opportunity an attacker has for observing the system.                      vulnerability and a control flow redirection vulnerability, in
+   This core functionality requirement is augmented by the                 the targeted program. We assume that we cannot detect the
+practical considerations of ensuring low performance over-                 use of either vulnerability, and are likely entirely unaware of
+head, and avoiding the imposition of overly burdensome                     their presence. Therefore, we must assume that knowledge
+practices upon software developers. A recent survey suggests               of the program’s memory layout may be undetectably leaked
+that security techniques must impose low overhead in order                 in any output from the program, and that control flow may
+to be practical [44], and similarly, requiring manual code                 be redirected at any point where the program acts upon ex-
+annotations or limiting existing standard coding practices                 ternal input.
+(e.g., unions) is unscalable and unlikely to gain widespread                  Although we cannot identify the exact points at which
+adoption.                                                                  the attacker actually exercises either vulnerability, we can
+   TASR’s development was guided accordingly, and is de-                   identify every opportunity at which it is possible to do so.
+scribed in the remainder of this section. We begin with                    Specifically, an attacker can redirect control flow on the first
+the high-level direction and core architecture of TASR as                  input made to the program following the data leakage from
+an output. Put more simply, the minimum interval to carry            1 int main() {
+                                                                     2     int x = 20, y;
+out an attack is the time between the most recent output             3     uintptr_t x_loc, y_loc;
+and the following input. If rerandomization occurs at each           4     int *x_ptr;
+such interval, there is never an opportunity to use knowledge        5     x_loc = (uintptr_t)&x;
+of the previous memory state.                                        6     y_loc = (uintptr_t)&y;
+   TASR uses a kernel component to invoke rerandomization            7     x_ptr = (int *)x_loc;
+at these points. Because the kernel handles all external I/O         8     printf("x and y are %" PRIuPTR
+                                                                     9            " bytes apart, and x = %d.\n",
+calls, it is in the best position to track I/O events across the    10            (x_loc - y_loc), *x_ptr);
+entire process, including events in multiple threads. It would      11     return(0);
+also have been possible to invoke rerandomization via code          12 }
+injected during the compilation process, but that approach
+would have required extra logic to handle the tracking of          Figure 2: Code with valid (ab)use of data pointers.
+I/O ordering.
+                                                                      Code references come in two flavors. The first type is gen-
+   Finally, the actual memory rerandomization step has com-
+                                                                   erated implicitly, and is comprised of inter-code references,
+ponents that reside in both kernelspace and userspace. Al-
+                                                                   intra-code references, and return addresses on the stack.
+though we initially considered both kernel-only and userspace-
+                                                                   None are explicitly declared in the C language, and are
+only approaches to rerandomization, we determined that a
+                                                                   only accessible by taking advantage of architecture-specific
+hybrid approach offered the best tradeoff between security,
+                                                                   knowledge of code and data layout. The second type is de-
+performance, and ease of implementation. The kernel selects
+                                                                   clared explicitly as a function pointer, as in this example:
+the new random locations to which the code segments will be
+                                                                   int (*fptr)(int, char *);. These references may be ma-
+moved, carries out the actual movement, and injects a tem-
+                                                                   nipulated, set, and explicitly invoked at will by the program-
+porary userspace component into the memory space of the
+                                                                   mer. So long as both reference types can be tracked and
+process being rerandomized. This userspace component is
+                                                                   updated when needed, rerandomization should be possible.
+logically separate from the target process, but is considered
+                                                                      TASR is intended to protect against code reuse attacks,
+to be the process for the duration of its existence, and it has
+                                                                   and thus our focus is on code location rerandomization. The
+full memory access thereby. All rerandomization tasks aside
+                                                                   question naturally arises: should program code alone be
+from the code movement are carried out by this userspace
+                                                                   moved, or should program data (possibly including dynami-
+component, which the kernel then removes before returning
+                                                                   cally allocated data segments) also be moved? We elected to
+control to the original program control flow.
+                                                                   move code only for two primary reasons: performance, and
+   The overall architecture of TASR is depicted in Figure 1.
+                                                                   the difficulties in precisely tracking data reference locations.
+A compiler component, implemented as a customized ver-
+                                                                   We discuss the security implications of this design choice in
+sion of GCC, compiles programs in a form suitable for reran-
+                                                                   Section 5.
+domization through TASR. The kernel component controls
+                                                                      For performance, we noted that the incidence of references
+the timing of rerandomization and handles certain other
+                                                                   to code was extremely low compared to the incidence of ref-
+bookkeeping tasks. An injected userspace component per-
+                                                                   erences to data. Code references typically number in the
+forms the bulk of the rerandomization in a way that is trans-
+                                                                   hundreds, whereas it is common for a large program to have
+parent to the original program. Detail on each component
+                                                                   many thousands of data pointers, and millions are not un-
+follows in the subsequent sections.
+                                                                   usual. Since each reference must be updated at each reran-
+                                                                   domization point, this can impose significant performance
+4.2 Compilation                                                    overhead.
+   The first two required steps in code rerandomization are           According to the C standard, one cannot cast into a func-
+to produce code that is capable of being easily rerandomized,      tion pointer from any other data type. This is of particular
+and then to have sufficient information about that code to         importance to us, because it ensures that a user-defined code
+carry out the actual rerandomization step. Fortunately, the        reference cannot exist outside of a function pointer vari-
+first step is not only a solved problem, but has been regu-        able. Unfortunately, no corresponding restraint is placed
+larly applied to production code for many years in the form        upon data references, which makes ambiguous data refer-
+of PIE/PIC compiler options (Position Independent Exe-             ences possible.
+cutable/Code) for UNIX-like systems, and the equivalents              Consider the example in Figure 2. The integer variable
+in other major operating system environments. These com-           x_loc is first used to set an integer pointer to point at a
+piler options are used to enable ASLR, and any program             specific integer, and then used to calculate a byte offset. If
+that supports ASLR is randomizable at least once and thus          rerandomization is invoked at line 6, we have the choice of
+well-poised for future rerandomization. The second step,           treating x_loc as a data pointer (because we note that it
+having sufficient information about that code to enable re-        was assigned from a data pointer), or as an integer (which
+randomization, is more complicated.                                is its native type). If x_loc is treated as a data pointer,
+   At the time of rerandomization, all references to the code      the printf statement’s calculation of x_loc - y_loc yields
+(i.e. function pointers and return addresses) must be up-          an incorrect result according to the original programmer in-
+dated to point at the new location of that code. To be             tent. If x_loc is treated as an integer, line 7 yields an in-
+updated, those references must be fully tracked throughout         correct result because x_loc now points to an outdated lo-
+the lifetime of the program such that they can be identified       cation. There is no solution to this issue, short of requiring
+and updated at any time. Such tracking must be precise and         explicit code annotations or forbidding the use of a valid and
+sound. Missed references will result in segmentation viola-        common C construction. Neither solution is acceptable ac-
+tions and thus program crashes, whereas falsely-identified         cording to our initial requirements. Movement of code only
+references will result in corrupted data.                          avoids the need for either of these two undesirable options.
+  References to code can be divided into three major cate-        evaluation, we show that memory allocations without mak-
+gories:                                                           ing use of sizeof() are rare in practice for major programs
+                                                                  (none in the SPEC2006 suite; see Section 5), and are typi-
+  1. References to code residing within the same compila-         cally only used for char arrays, and can thus be assumed to
+     tion unit.                                                   contain no function pointers in this context. If such alloca-
+  2. References to code residing in other compilation units.      tions are discovered, the TASR compiler component issues a
+                                                                  visible warning and treats any such allocation as a character
+  3. References to code that are assigned at runtime, of          array not containing function pointers.
+     which there are three subtypes: (a) global variables,           The preceding code generation steps ensure that the pro-
+     (b) local variables and return addresses residing on the     gram can be rerandomized, so long as precise location in-
+     stack, and (c) dynamic allocations.                          formation for non-dynamic code references is made avail-
+                                                                  able. Such tracking requires location information at every
+   Code references from category 1 require no special action
+                                                                  single program instruction, including the exact memory ad-
+beyond compilation as PIE/PIC, using standard compiler
+                                                                  dresses (calculable through an offset) and hardware regis-
+and linker flags. Position-independent code uses relative
+                                                                  ters in which the reference resides. As previously discussed,
+offsets to access code within the same unit, rather than ab-
+                                                                  missing even a single pointer sets up a segmentation viola-
+solute references. Because each code segment moves as a
+                                                                  tion crash situation, and false identifications corrupt data.
+block, relative offsets do not change and there are no refer-
+                                                                     GCC has built-in compiler options that begin
+ences that require updating.
+                                                                  to address this problem:            the -fvar-tracking and
+   Category 2 references similarly require no special action
+                                                                  -fvar-tracking-assignments debugging options. These
+beyond standard compilation and linking options. Refer-
+                                                                  options are intended to compute the locations at which vari-
+ences to code in other compilation units are not resolvable
+                                                                  ables are stored for each instruction, and that information
+at the time of compilation, and thus are not assigned ab-
+                                                                  is carried through the compilation process and emitted as
+solute addresses. Instead, references are made by relative
+                                                                  debugging output at the end. The implementation of these
+offset into the Global Offset Table (GOT), a data structure
+                                                                  tracking options was not entirely complete in GCC 4.8.2,
+present in each compilation unit. Thereafter, only one well-
+                                                                  which we used as a base. It did not properly track global
+defined reference, residing at a known location in the GOT,
+                                                                  variables, variables that existed in multiple simultaneous
+need be updated at each rerandomization.
+                                                                  locations, certain transient locations where temporary vari-
+   Code references of subtypes 3(a) and 3(b) from category 3
+                                                                  ables were being used in a different stage of the compilation
+can be identified at compilation time and pose a special
+                                                                  process, around transition points when passing parameters
+problem only in the context of unions. Global variables re-
+                                                                  into functions, in certain structure operations, with arrays
+side at permanent known locations, and items on the stack
+                                                                  of structures, and in certain other miscellaneous corner
+exist in calculable locations. In the case of unions, a sin-
+                                                                  cases. We modified GCC to track all of these cases and
+gle data location may contain a function pointer or may
+                                                                  emit the appropriate debugging information.
+contain some other data type, and its contents are non-
+                                                                     In standard compilation, objects in the data segment are
+deterministic at compilation time. Therefore, during the
+                                                                  usually referenced by relative addressing from the text seg-
+compilation phase, we use the technique proposed by Rafkind,
+                                                                  ment. This would normally represent a problem for TASR,
+et al. [36] to add code to create tagged unions wherever such
+                                                                  which repeatedly moves the text segment while leaving be-
+unions may contain a function pointer. This incorporates an
+                                                                  hind the data segment at its original load-time position, be-
+extra data field to label the present type contained in the
+                                                                  cause all relative references between the two sections are
+union, and at each union assignment, the label is updated
+                                                                  invalidated after the first move. To handle this problem,
+to mark it as containing a function pointer, or some other
+                                                                  we modified GCC so that it treats all data segment object
+data type.
+                                                                  references as if they were externally visible global references
+   Finally, code references of subtype 3(c) from category 3
+                                                                  residing in different compilation units. We then rely upon
+are non-determinable at compilation time. Therefore, a run-
+                                                                  GCC’s normal handling of such references, which is to route
+time tracking component must be inserted into any program
+                                                                  them through the GOT. This converts all relative references
+that contains dynamically allocated function pointers. This
+                                                                  to the data section into relative references to the GOT, and
+component is added automatically during compilation by in-
+                                                                  because TASR moves the GOT relative to the text segment,
+corporating the equivalent of a small library, through which
+                                                                  all relative references remain valid after each runtime re-
+all dynamic allocations are routed. Instructions are auto-
+                                                                  randomization. As per references to code residing in other
+matically generated to record the dynamically allocated lo-
+                                                                  compilation units, only this one well-defined reference need
+cations of function pointers in a table established at runtime.
+                                                                  be updated at each randomization. This results in an extra
+Entries are added and subtracted as they are allocated and
+                                                                  level of indirection for all statically allocated variables; how-
+deallocated.
+                                                                  ever, it contributed no significant penalty to CPU overhead
+   This solution comes at a price. Dynamic allocations must
+                                                                  or program memory usage in our tests.
+make use of the sizeof() operator in order for the compiler
+                                                                     The final product of this process is a standard ELF ob-
+to understand what types are present. The statement void
+                                                                  ject file, including a debugging section in the DWARF for-
+*mem = malloc(10 * sizeof(struct some_structure)) is
+                                                                  mat [15]. It also contains one extra program segment: the
+interpreted as an allocation of a block of memory containing
+                                                                  “TASR GOT”. As previously mentioned, the Global Offset
+ten elements of that particular structure, from which the
+                                                                  Table is a data section that contains references to code, and
+locations of function pointers are calculated. In contrast,
+                                                                  is accessed via relative offset from the code. This data sec-
+void *mem = malloc(800) has no such metadata present,
+                                                                  tion is an exception to the code-only movement, and is itself
+and nothing can be inferred about the location of poten-
+                                                                  treated as if it were part of the code segment that references
+tial function pointers within that block. Fortunately, in our
+it. It is safe to move this data segment, since user code                        Input                     Output
+                                                                       #      syscall               #     syscall
+cannot normally gain direct reference to the GOT without
+                                                                       0      read()                1     write()
+taking particularly convoluted actions, for which we have              17     pread64()             18    pwrite64()
+been unable to identify any practical use, and nor have we             19     readv()               20    writev()
+detected any instances of this happening in our testing. The           45     recvfrom()            44    sendto()
+extra segment and name “TASR GOT” also serves a more                   47     recvfrom()            46    sendmsg()
+utilitarian purpose: it immediately identifies an ELF file as          243    mq_timedreceive()     242   mq_timedsend()
+                                                                       295    preadv()              296   pwritev()
+being TASR-enabled.
+                                                                       299    recvmmsg()            307   sendmmsg()
+                                                                               Input-like
+4.3 Invocation and Kernel Support                                      57     fork()
+                                                                       58     vfork()
+   TASR modifications to the Linux kernel include support
+for TASR process start-up, appropriate triggers for reran-
+                                                                 Table 1: System call numbers and names for input
+domization, selection of new movement locations within the
+                                                                 and output on the x86 64 architecture.
+address space, and maintenance of certain kernel-stored code
+references. To do this, the kernel keeps a small amount of
+per-process TASR information (proportional to the number
+of TASR-enabled modules in the program), monitors I/O               Aside from startup and shutdown (including calls to
+related system calls, and initializes userspace code to han-     exec(), fork(), and the exit() family), kernel behavior
+dle the actual rerandomization. The kernel itself does not       with regard to a TASR program differs in only two regards.
+perform the rerandomization according to the principle of        First, any use of a write() family system call (see Table 1)
+least privileges; the rerandomization functionality has no       toggles a flag in the process (or process group) to indicate
+need for elevated privilege and its actions are easily handled   that output was produced. Second, any use of a read()
+in userspace without kernel involvement beyond the initial       family system call checks that output flag, triggers a reran-
+setup.                                                           domization if it is set, and then clears the flag again.
+   In Linux, all communication that crosses the process ad-         Actual rerandomization works as follows. First, all vir-
+dress space boundary must route through the kernel by            tual memory areas are checked in order to determine if they
+means of a system call. Such communication occurs through        should be rerandomized. The addition of new areas is rel-
+file descriptors (for both standard filesystem files and “spe-   atively rare: standard linked libraries are examined at the
+cial files” like named pipes) through system calls in the        time of the first rerandomization and the list subsequently
+read() and write() families. Therefore, tracking those sys-      changes only when new libraries are dynamically added or
+tem calls allows us to appropriately time rerandomization.       subtracted. For each TASR-enabled object, a new random
+The system calls used for I/O are listed in Table 1. In the      address in memory is generated. This addressing informa-
+remainder of this text, references to read() and write() are     tion is then placed into a userspace memory segment of ap-
+intended to represent the entire family of calls unless other-   propriate size, along with a copy of the original register set
+wise noted. Also note the inclusion of fork() and vfork()        and the addresses used for dynamic runtime tracking of code
+system calls in the “Input”column. Although not technically      references.
+“input” system calls, treating them as such ensures that two        The kernel then injects a component called the “pointer
+correlated processes have different memory layouts at the        updater” into the process. This component consists of the
+time of their split.                                             virtual memory areas of what could normally be considered
+   Therefore, the rerandomization strategy is as follows: re-    a separate process, along with certain other information that
+randomize before any read() that follows one or more             allows it to be injected, in toto, into any other address space.
+write() calls. As previously discussed, this strategy is best    Control is transferred to this injected component with the
+imposed by the kernel. Not only is the kernel involved in        address of the aforementioned userspace memory segment as
+each system call, but also it is in a position to correlate      an initial parameter. Specifics of the pointer updater compo-
+read() and write() calls between processes in a process          nent are discussed in subsection 4.4, and do not involve the
+group, without which multithreaded programs would go un-         kernel between setup and withdrawal from userspace. When
+randomized over multiple I/O cycles in split threads. The        the pointer updater component completes its task and ex-
+rerandomization itself, also as previously discussed, takes      its, the kernel withdraws it from userspace, tidies up any
+place in userspace. Although we initially considered kernel      memory areas that were not part of the original process,
+space rerandomization, security best practices dictate that      updates the register set of the original process if required,
+we spend as little time as possible in kernel mode. There-       and performs the actual move of the memory segments in
+fore, we developed a method of code segment injection: re-       question. This movement is efficiently made by updating
+randomization code can be injected into the address space        the process page tables rather than copying the contents of
+and control flow transferred to that code. This also allows      memory from one location to another. Control is then re-
+the use of userspace libraries without the necessity of port-    turned to the original program. The rerandomization is thus
+ing them to the kernel and the risk of introducing additional    seamless to the original process.
+vulnerabilities thereby.                                            The kernel must also maintain the location of any set
+   The initialization of a TASR process is recognized in the     signal handling functions, a task easily accomplished since
+kernel by the presence of the “TASR GOT” program seg-            the kernel is the one to choose new addresses for all TASR-
+ment in the ELF file, as generated during compilation. The       enabled code. Should correlation between processes be re-
+process is loaded normally with a small amount of TASR           quired in the context of multi-threaded programs sharing
+data also associated with the process. Execution commences       address space, it also tracks I/O calls across an entire pro-
+normally.                                                        cess group.
+4.4 Rerandomization Process
+                                                                             1400
+   The pointer updater bears most hallmarks of a standalone                               Unmodified Program
+process, except that it runs in the address space of a TASR                  1200   TASR Rerandomized Program
+process that is currently being rerandomized, rather than in
+                                                                             1000
+its own. It would ideally be a self-contained segment within
+
+
+
+
+                                                                  Time (s)
+the kernel, but has been initially implemented in the pro-                    800
+totype as a standalone process for reasons of developmental
+convenience. It is run once at startup for initialization pur-                600
+poses, then withdrawn into the kernel.                                        400
+   Rerandomization requires that code references in the three
+major categories enumerated in Section 4.2 be updated.                        200
+Code references most likely exist at specific addresses in                      0
+memory, but may also exist in the active register set if it
+
+
+
+
+                                                                                    bz
+                                                                                    gc 2
+                                                                                    m
+                                                                                    go
+                                                                                    hm mk
+                                                                                    sp er
+                                                                                    sje nx3
+                                                                                    h2 g
+                                                                                    m 4re
+                                                                                    lb
+                                                                                    lib
+so happens that a code pointer is “in use” at the time of re-
+
+
+
+
+                                                                                      cf
+
+
+
+
+                                                                                      ilc f
+                                                                                      m
+                                                                                       hi
+                                                                                       ip
+                                                                                       c
+
+                                                                                       b
+
+
+
+
+                                                                                       6
+
+
+
+                                                                                       qu
+                                                                                        n
+                                                                                        m
+
+
+
+
+                                                                                          an
+randomization. The addresses to which code pointers must
+
+
+
+
+                                                                                            t                                  um
+be updated are calculable from the information provided by
+the kernel. Each pointer location is examined in turn. When       Figure 3: Runtime overhead for TASR rerandomiz-
+the pointer contains a valid code address (it may not, if not     ation triggering at input/output system calls for the
+yet initialized), its new value is computed and updated.          SPEC CPU2006 Benchmark
+   The locations of dynamically allocated code pointers re-
+side in a simple list, to which the pointer updater has a
+reference by means of the kernel-passed parameter. Updat-         4.5 Limitations
+ing these pointers is merely a case of iterating through the         TASR is subject to certain caveats and limitations beyond
+list and applying the transformation described above. Other       those that have already been discussed. The use of inline
+code references are more complicated.                             assembly in a C program cannot be tracked by our current
+   As a result of changes discussed in subsection 4.2, the        methods and would require manual annotation of the as-
+DWARF debugging information contains a complete refer-            sembly snippets in order to allow DWARF information to
+ence to all global and local variables. The data is assembled     be generated. Should the author of a process manipulate
+into a data structure known as an “interval tree” which al-       code pointers in a block of inline assembly, such manipula-
+lows fast variable lookup based on the program instruction        tion will not show up in DWARF tracking information and
+pointer. This data structure is used in conjunction with          it becomes possible that a code pointer will not be updated
+stack unwinding to step back through each stack frame of          during rerandomization. Naturally, the inability to update
+the process and determine what variables were in use during       even a single code pointer will likely result in eventual pro-
+each frame. For each stack frame, the instruction pointer is      gram crash via segmentation violation when attempting to
+used to query the interval tree and return a complete list of     run code at a location not presently allocated.
+code pointers in use, and the memory addresses (or regis-
+ters) in which they are located at that time. Each pointer
+is updated in turn. Global variables and other global refer-      5. EVALUATION
+ences, which reside at static locations, are also queried via        The goals of our evaluation are to determine the perfor-
+the DWARF interval tree but do not depend on the current          mance overhead of executing TASR-enabled binaries, exam-
+instruction pointer.                                              ine the frequency of coding practices in common applica-
+   After all updates are made, the pointer updater returns        tions that would require manual modification in order to be
+control to the kernel and shortly thereafter ceases to exist in   compatible with TASR, and to analyze the technique’s ef-
+the address space of the program being rerandomized. No           fectiveness against attacks that leverage memory disclosure
+state is maintained between runs of the pointer updater.          vulnerabilities in order to hijack control flow. These items
+   As a userspace component, we were able to make use of          are addressed in the following subsections.
+a large body of existing code, most notably libunwind [30]
+for the purpose of stack unwinding. This library is not par-      5.1 Performance
+ticularly well-suited to this task, and required modification        The CPU and memory overhead of TASR were evaluated
+to enable desired functionality. We speculate that moderate       using the C programs in the SPEC CPU2006 benchmark,
+performance improvement would be possible with the use of         with the exception of perlbench, which was excluded due
+a more efficient library. Similarly, we suspect that there are    to TASR not currently supporting interpreted environments
+opportunities for significant performance improvements in         as per Section 3 (see Section 5.2 for further details). We
+DWARF parsing and variable tracking. Our current imple-           acknowledge that the SPEC benchmark has certain limi-
+mentation of the DWARF interval tree includes all variables       tations in evaluating TASR’s overhead. Since SPEC CPU
+rather than only code pointers, and must be assembled anew        is a compute-intensive benchmark, it is primarily useful in
+on each run of the pointer updater. Significant performance       evaluating the runtime performance impact of the allocator
+improvements could likely be achieved by optimization of          instrumentation in both CPU and memory overhead, but
+DWARF parsing and pre-generation of the needed interval           does not capture the full impact of rerandomization over-
+tree as a one-time compilation step. However, performance         head in an I/O-intensive program (such as a webserver).
+results (see Section 5) are initially favorable even without      Ideally, TASR should also be evaluated on an appropriate
+these optimizations, and we have instead concentrated our         I/O-intensive benchmark, but such benchmarks are unfor-
+efforts on other areas.                                           tunately not as widely used or available as SPEC.
+   All experiments were conducted on a Debian 7 machine         formation passed to malloc(). These cases require manual
+running Linux kernel 3.2.65 on a 4-Core Intel Xeon 2.66         modifications of the source code such that function point-
+GHz processor with 8 GB of RAM. The performance of              ers are indeed declared as function pointer types. There
+TASR-enabled programs is compared against the perfor-           are four programming practices that could require manual
+mance of the same set of programs compiled using an             modification in order to be compatible with TASR: function
+unmodified GCC 4.8.2 and using the default ASLR base            pointer casting, allocations without type information, union
+address randomization but without runtime rerandomiz-           type punning with function pointers, and custom memory
+ation. The baseline programs were compiled with GCC’s           allocators.
+unmodified DWARFv4 debugging information (-gdwarf-4                Function pointer casting: TASR assumes strict com-
+and -fvar-tracking flags) while the TASR-enabled set was        pliance with the C standard’s rules on conversions involv-
+compiled with the additional debugging information and          ing function pointers. Specifically, a program should not
+runtime instrumentation code required for rerandomization.      cast a non-function pointer into a function pointer [23]; thus
+Both the baseline and the TASR-enabled binaries were com-       TASR only modifies pointers that are declared as pointing
+piled using the -Og flag, which performs optimizations that     to a function. Pointers that are declared as pointing to a
+preserve debugging information.                                 non-function and later converted to pointers to functions
+   As shown in Figure 3, the CPU overhead ranged from           may cause the program to fail. Outside of a few specific in-
+negligible in more than half the cases to 10.1% in the worst    stances (interpreter implementations and usage of POSIX’s
+case, with an average overhead of 2.1%.                         dlsym) these conversions are not common. We analyzed the
+   Note that in a few cases the difference was sufficiently     frequency of casting between function pointers and object
+insignificant such that TASR binaries actually reported         pointers using GCC’s -pedantic flag. This flag enables all
+marginally faster runtimes than unmodified binaries, within     warnings demanded by strict ISO C compliance. Several
+the limits of expected variation. This is normal and, in        of these warnings indicate the presence of a cast between
+fact, expected due to layout randomization. A similar phe-      function pointers and object pointers. The total number of
+nomenon has been observed in the related work [11, 12].         function pointer casts found are shown in the two rightmost
+Overhead in comparison to the total number of I/O pairings      columns of Table 2. Note that not all function pointer casts
+during the program run, average number of function point-       enumerated in those columns actually cause a problem for
+ers that needed to be updated at rerandomization time, and      TASR. Typically only those cases where an object pointer is
+the average depth of the stack at rerandomization time are      upcast to a function pointer prove to be problematic in prac-
+detailed in Table 2. Virtual memory overhead ranged from        tice. In these cases, the mistyped function pointer would not
+negligible in the best case up to 3.5MB in the worst case,      be updated during rerandomization and thus would contain
+with an average overhead of 1MB. The increase in mem-           a stale address that would break the program if the function
+ory consumption is primarily attributable to the additional     pointer were subsequently called. While there were some
+DWARF debugging information that is added to binaries           function pointer casts in the SPEC benchmark programs,
+for tracking function pointer locations and unwinding the       we found no actual problematic cases (i.e. upcasting) dur-
+stack. The storage of debugging information was not opti-       ing our evaluation.
+mized in any way and the memory overhead could likely be           Union type punning: TASR’s union tagging requires
+significantly reduced by performing such optimizations.         that whenever a union member is accessed, that member
+   The very low overhead of TASR is because of its synchro-     must be the same as the member last used to store a value
+nization with the I/O system calls. Note that the expensive     into the union. Occasionally programmers will intentionally
+context switching cost (from userspace to kernelspace and       access a union member that does not correspond to the last
+back) is already paid by the system call when rerandomiz-       assigned union member to reinterpret the stored value as a
+ation is in-sync with read/write calls.                         different type (a process known as type-punning). In prac-
+                                                                tice, this does not pose a problem to TASR as the number of
+5.2 Compatibility                                               union members of type pointer to function is low as shown
+                                                                in the two rightmost columns of Table 2. While we did find
+   TASR successfully compiled and rerandomized all tested
+                                                                some cases of unions containing function pointers, we did
+programs with the exception of perlbench. The perlbench
+                                                                not find any actual instances of type-punning in our test
+component interprets code at runtime and TASR currently
+                                                                programs.
+does not have the mechanism for adding debug informa-
+                                                                   Malloc without type: TASR tracks function pointers
+tion to track interpreted or runtime-generated code. Simi-
+                                                                located on the heap by annotating all allocations with type
+lar mechanisms that were added to GCC would need to be
+                                                                information. This type information is inferred via a syn-
+added to the Perl interpreter in order to generate such de-
+                                                                tactic analysis on the call site of a heap allocation. The
+bug information at runtime. Moreover, we observed that
+                                                                syntactic analysis examines the arguments passed to the al-
+perlbench violated the C standard by treating function
+                                                                locator, looking for a sizeof(). If a sizeof() is found, the
+pointers as data pointers in some areas, which prevents ac-
+                                                                type inside the sizeof() will be used to annotate allocations
+curate compilation under TASR without manual modifica-
+                                                                made from that site. If no sizeof() is found, it examines
+tions. We thus did not evaluate perlbench under TASR.
+                                                                the type of the pointer to which the newly allocated space
+   As discussed in Section 4.2, there are certain cases where
+                                                                is assigned. If the pointer is of type pointer to void, our
+TASR can miss pointers to code and thus would fail to up-
+                                                                analysis will display a warning as it is unable to determine
+date the pointers at rerandomization time. Specifically, this
+                                                                the type associated with the allocation. We did not find any
+occurs when function pointers are stored as other types but
+                                                                such instance in the SPEC benchmark programs.
+later used as function pointers, or where dynamic allocations
+                                                                   Custom allocators: Many large programs use custom
+of function pointers cannot be automatically recognized by
+                                                                allocators and these need to be instrumented for TASR to
+TASR due to custom allocators or the lack of any type in-
+         Program      CPU Over-     Memory       I/O Pairs      Mean Code     Mean          Function      Unions
+                      head          Overhead                    Ptrs          Stack         Ptr Casts     Containing
+                                    (KB)                                      Depth                       Function Ptrs
+         bzip2        ∼0%           28           6              144           5             0             0
+         gcc          5.5%          2512         0              0             0             175           0
+         mcf          ∼0%           84           2              147           6             0             0
+         gobmk        4.8%          3156         551            2019          11            0             3
+         hmmer        ∼0%           264          2              223           10            0             0
+         sphinx3      ∼0%           88           124            209           4             0             5
+         sjeng        10.1%         3436         2              169           6             0             0
+         h264ref      .8%           1002         36             212           6             0             21
+         milc         ∼0%           48           2              167           11            0             1
+         lbm          1.6%          680          0              146           7             0             1
+         libquantum   ∼0%           0            0              0             0             1             1
+
+Table 2: Overhead in relation to frequency of I/O Pairs (rerandomizations), code pointers requiring updat-
+ing, and depth of the stack at rerandomization time. The two rightmost columns show the frequency of
+function pointer casting and unions containing function pointers. Note that none of these cases were actually
+problematic and thus no manual modification was necessary.
+
+track dynamic allocations. Currently, this requires one to         single byte of an address are immediately rendered stale at
+determine the signatures of all custom allocators used by a        the next I/O pairing or failed guess, preventing the attacker
+program and to add the signature to TASR. This usually             from building upon piecewise guesses.
+requires minimal manual effort as most programs tend to               Similarly TASR prevents remote side-channel attacks
+have only a few custom allocators. Of the SPEC C pro-              (timing and fault analysis) such as those proposed by Seib-
+grams, only gcc and perlbench contain custom allocators            ert et al. [38] because they still rely on (side properties of)
+and there are only 31 between them [10].                           system output to leak memory content. TASR rerandom-
+                                                                   izes the memory after every output rendering information
+5.3 Security                                                       gained through these side-channels stale.
+                                                                      The recently proposed COOP attack [37] is also prevented
+5.3.1 Analysis                                                     by TASR because it requires the knowledge of the memory
+   Traditional memory disclosures directly leak a memory           layout (at least for “the base addresses of a set of C++ mod-
+address or part of an address via benign but vulnerable code.      ules”). COOP assumes the presence of a direct or indirect
+For example, a format string or buffer overread vulnerability      memory disclosure vulnerability. TASR prevents COOP by
+such as Heartbleed [19] could be used by attackers to coerce       hindering an attacker’s ability to gain this knowledge.
+the program to output return addresses or function pointers.
+Following the output, the attacker can use the learned ad-
+dresses to craft a subsequent payload that redirects control           5.3.2 Nginx Memory Disclosure Attack
+flow to locations discovered via this leak. TASR triggers re-         We evaluated TASR on a version of Nginx vulnerable to a
+randomization prior to allowing the process to complete an         stack-based buffer overflow [1] discovered in 2013. This vul-
+input system call, thus preventing such attacks by rendering       nerability can be used to disclose the contents of the stack,
+the addresses used in the payload stale by the time the pro-       including return addresses, by writing a guessed value to
+gram attempts to act upon them. In contrast to the case of         the stack and observing whether or not Nginx crashes, in an
+standard ASLR where such attacks succeed with certainty,           attack known as Blind ROP [9]. We used a version of the
+TASR effectively reverts the attacker’s use of a known ad-         Braille [2] exploit tool optimized for conducting this attack
+dress to a mere guess of an address that succeeds with a           against ASLR-enabled Nginx binaries.
+probability corresponding to the baseline entropy of the tar-         We found that TASR broke this attack in the first of the
+geted memory object. The guess will likely result in the           six attack stages (disclosing the value of a return address).
+process crashing. While DoS attacks of this variety are still      Braille’s attack depends on being able to read a return ad-
+possible under TASR, code execution attacks are prevented          dress byte-by-byte over the course of several requests. How-
+with high probability.                                             ever, when Nginx is run with TASR each request triggers a
+   Another form of memory disclosure allows an attacker to         rerandomization due to either an I/O operation or a fork()
+indirectly leak memory addresses by guessing addresses and         system call. Due to these rerandomizations, when Braille
+observing whether or not a process crashes. There are tech-        finishes the first stage of its attack, it is left with a return
+niques that are more effective than simple brute force guess-      address that does not point to the text section of any run-
+ing: they perform partial overwrites of existing addresses         ning Nginx process. Braille then proceeds to the second
+and guess one byte of an address at a time rather than a           stage of its attack (finding both a stop gadget and the PLT).
+full 64-bit address, reducing the expected number of guesses       Braille uses the return address it read in the first stage as
+on 64-bit Linux from 227 to 640 [9]. This piecewise guess-         an origin and scans backwards looking for a stop gadget.
+ing technique is commonly known as stack reading and was           A stop gadget is any gadget which causes the program to
+generalized for use in a form of code reuse attacks known          block, such as a sleep() system call. During our evaluation,
+as Blind ROP attacks [9]. These attacks rely upon the pro-         as expected, this stage never terminated when run against
+cess automatically invoking fork() after the crash and with        a TASR-protected binary as the pointer Braille used as the
+the same address layout. As TASR triggers rerandomiz-              origin of its scan does not point to the text section of any
+ation each time fork() is called, any successful guesses of a      running Nginx process.
+5.3.3 Limitations                                                     Control flow hijacking attacks that do not rely upon mem-
+   An ideal rerandomization approach would rerandomize             ory disclosures naturally remain possible. One such attack
+the entire address space, including the data segments. How-        is a partial overwrite attack [14] in which an attacker is able
+ever, TASR leaves data segments in fixed locations after the       to overwrite part of an address in order to reach a target
+initial load-time randomization has been applied by base           object that is fixed relatively to that address. Rerandom-
+ASLR. The current state of C programs makes it challeng-           ization does not impact the relative positioning of objects.
+ing to definitively distinguish pointers to data segments from     Fine-grained ASLR techniques that randomize the relative
+non-pointer types. While the C standard places restric-            positioning of objects [21, 46, 27] provide one promising ap-
+tions on casting between function pointer and non-function         proach that could complement TASR in order to protect
+pointer types, there are no such restrictions in casting point-    against these attacks, and in fact TASR already makes use
+ers to data to non-pointer types. It is quite common for           of whatever base ASLR technique that the system can sup-
+programs to cast integer pointers into simple base integer         port.
+types and vice versa. This results in the inability to identify
+at rerandomization time whether or not a variable contains         6. CONCLUSION
+a pointer or a data value, and thus makes the movement
+                                                                      TASR is a technique that introduces the concept of “time-
+of data unreliable. Unfortunately, excluding data segments
+                                                                   liness” to the broader area of code randomization in order to
+from rerandomization affords minimal additional protection
+                                                                   enable address space re-randomization. It builds upon the
+from data-only modifications over base ASLR. An attacker
+                                                                   concepts introduced by ASLR and allows programs to be
+that leaks the location of a data object will be able to access
+                                                                   rerandomized at arbitrary points in their lifespan. By care-
+that object in its same location following the leak.
+                                                                   ful selection of those rerandomization points, the impact of
+   The ability to modify data additionally has implications
+                                                                   memory disclosure vulnerabilities can be entirely mitigated
+for control flow hijacking attacks. Attackers that leak the
+                                                                   as applied to code reuse attacks. Because attackers never
+location of a function pointer or return address may be able
+                                                                   have the opportunity to make use of the information dis-
+to indirectly use the code pointer at that location. Attack-
+                                                                   closed, a successful code reuse attack cannot be carried out.
+ers can overwrite pointers to code pointers to point to the
+                                                                      Application of TASR imposes a reasonable performance
+location of a leaked code pointer. Should the benign applica-
+                                                                   overhead (2.1% on average) over a wide variety of tested
+tion later attempt to dereference and call the pointer to code
+                                                                   programs. Although not yet applicable to certain classes of
+pointer, control will be redirected to the leaked code pointer
+                                                                   program, it requires only recompilation for many existing
+instead. While an attacker does not know which value to
+                                                                   codebases without requiring further manual changes.
+use for the code pointer itself since it has been subject to re-
+                                                                      Future work will focus on adding support for interpreted
+randomization, the layer of indirection makes it sufficient to
+                                                                   environments and additional custom memory allocators.
+simply know the location of the code pointer, not the value
+itself; this location is in the data segment which remains
+fixed.                                                             7. REFERENCES
+   It is important to note that this attack is far weaker than      [1] Cve-2013-2028. Online, 2013.
+the ROP attacks. In particular, the attacker would not be
+                                                                    [2] Blind return oriented programming. Online, 2014.
+able to easily chain ROP gadgets that point to arbitrary
+                                                                    [3] Abadi, M., Budiu, M., Erlingsson, U., and
+addresses as is currently possible. The attacker cannot use
+                                                                        Ligatti, J. Control-flow integrity. In Proc. of ACM
+ret or direct/indirect jmp instructions to reach arbitrary
+                                                                        CCS (2005).
+gadgets since the attacker would not actually know the lo-
+cation of any gadgets themselves. The attacker is limited           [4] Akritidis, P. Cling: A memory allocator to mitigate
+to using function pointers or return addresses that natively            dangling pointers. In Proc. of USENIX Security
+exist in the benign program at the time of attack and whose             (2010).
+locations were leaked. Additionally, the attacker could only        [5] Anderson, J. P. Computer security technology
+reach them via existing double indirection code (i.e. code              planning study. volume 2. Tech. rep., DTIC
+that dereferences and calls a function pointer).                        Document, 1972.
+   The TASR prototype is also constrained to protecting             [6] Backes, M., Holz, T., Kollenda, B., Koppe, P.,
+against leaks that operate at I/O boundaries. This excludes             Nürnberger, S., and Pewny, J. You can run but
+attacks from processes that already have shared access to               you can’t read. In Proc. of ACM CCS (2014).
+memory given that addresses could be leaked without any             [7] Backes, M., and Nürnberger, S. Oxymoron:
+system output from the vulnerable process. This would                   Making fine-grained memory randomization practical
+also limit TASR’s effectiveness in environments where the               by allowing code sharing. Proc. of USENIX Security
+attacker’s code may be running in the the same address                  (2014).
+space as the vulnerable program, such as web browsers in-           [8] Barrantes, E. G., Ackley, D. H., Palmer, T. S.,
+terpreting JavaScript. To protect these applications, the               Stefanovic, D., and Zovi, D. D. Randomized
+I/O boundary would need to be set as the transition be-                 instruction set emulation to disrupt binary code
+tween the user-supplied JavaScript that is to be interpreted            injection attacks. In Proc. of ACM CCS (2003).
+and the vulnerable engine code that is being exploited. As          [9] Bittau, A., Belay, A., Mashtizadeh, A.,
+mentioned earlier in this section, TASR does not currently              Mazieres, D., and Boneh, D. Hacking blind. In
+support interpreted or runtime generated code but could be              Proc. of IEEE S&P (2014).
+extended to do so using the same principles described here.        [10] Chen, X., Slowinska, A., and Bos, H. Membrush:
+We leave this component to future work.                                 A practical tool to detect custom memory allocators
+                                                                        in c binaries. In Proc. of WCRE (2013).
+[11] Crane, S., Liebchen, C., Homescu, A., Davi, L.,           [31] Nagarakatte, S., Zhao, J., Martin, M. M., and
+     Larsen, P., Sadeghi, A.-R., Brunthaler, S., and                Zdancewic, S. Softbound: Highly compatible and
+     Franz, M. Readactor: Practical code randomization              complete spatial memory safety for c. In Proc. of
+     resilient to memory disclosure. In IEEE S&P (2015).            PLDI (2009).
+[12] Curtsinger, C., and Berger, E. D. Stabilizer:             [32] Nagarakatte, S., Zhao, J., Martin, M. M., and
+     Statistically sound performance evaluation. In Proc. of        Zdancewic, S. Cets: Compiler enforced temporal
+     ASPLOS (2013).                                                 safety for c. In Proc. of ISMM (2010).
+[13] Davi, L., Liebchen, C., Sadeghi, A.-R., Snow,             [33] One, A. Smashing the stack for fun and profit. Phrack
+     K. Z., and Monrose, F. Isomeron: Code                          magazine 7, 49 (1996), 14–16.
+     randomization resilient to (just-in-time)                 [34] Parno, B., McCune, J. M., and Perrig, A.
+     return-oriented programming. Proc. of NDSS (2015).             Bootstrapping trust in commodity computers. In Proc.
+[14] Durden, T. Bypassing pax aslr protection, 2002.                of IEEE S&P (may 2010), pp. 414 –429.
+[15] Eager, M. J. Introduction to the dwarf debugging          [35] PaX. Pax address space layout randomization, 2003.
+     format. Group (2007).                                     [36] Rafkind, J., Wick, A., Regehr, J., and Flatt,
+[16] Evans, I., Fingeret, S., Gonzalez, J.,                         M. Precise garbage collection for c. In Proc. of ISMM
+     Otgonbaatar, U., Tang, T., Shrobe, H.,                         (2009).
+     Sidiroglou-Douskos, S., Rinard, M., and                   [37] Schuster, F., Tendyck, T., Liebchen, C., Davi,
+     Okhravi, H. Missing the point(er): On the                      L., Sadeghi, A.-R., and Holz, T. Counterfeit
+     effectiveness of code pointer integrity. In Proc. of           object-oriented programming: On the difficulty of
+     IEEE S&P (2015).                                               preventing code reuse attacks in c++ applications. In
+[17] Giuffrida, C., Kuijsten, A., and Tanenbaum,                    Proc. of IEEE S&P (2015).
+     A. S. Enhanced operating system security through          [38] Seibert, J., Okhravi, H., and Soderstrom, E.
+     efficient and fine-grained address space randomization.        Information leaks without memory disclosures:
+     In Proc. of USENIX Security (2012).                            Remote side channel attacks on diversified code. In
+[18] Göktas, E., Athanasopoulos, E., Bos, H., and                  Proc. of ACM CCS (2014).
+     Portokalidis, G. Out of control: Overcoming               [39] Serebryany, K., Bruening, D., Potapenko, A.,
+     control-flow integrity. In Proc. of IEEE S&P (2014).           and Vyukov, D. Addresssanitizer: A fast address
+[19] Heartbleed.com. The heartbleed bug. Online, 2014.              sanity checker. In USENIX (2012).
+[20] Hiser, J., Nguyen, A., Co, M., Hall, M., and              [40] Shacham, H. The geometry of innocent flesh on the
+     Davidson, J. Ilr: Where’d my gadgets go. In Proc. of           bone: Return-into-libc without function calls (on the
+     IEEE S&P (2012).                                               x86). In Proc. of ACM CCS (2007).
+[21] Hiser, J., Nguyen, A., Co, M., Hall, M., and              [41] Shacham, H., Page, M., Pfaff, B., Goh, E.-J.,
+     Davidson, J. Ilr: Where’d my gadgets go. In Proc. of           Modadugu, N., and Boneh, D. On the effectiveness
+     IEEE S&P (2012).                                               of address-space randomization. In Proc. of ACM CCS
+[22] Hobson, T., Okhravi, H., Bigelow, D., Rudd, R.,                (2004).
+     and Streilein, W. On the challenges of effective          [42] Snow, K. Z., Monrose, F., Davi, L., Dmitrienko,
+     movement. In Proceedings of the First ACM Workshop             A., Liebchen, C., and Sadeghi, A.-R. Just-in-time
+     on Moving Target Defense (2014), pp. 41–50.                    code reuse: On the effectiveness of fine-grained
+[23] ISO. ISO/IEC 9899:2011 Information technology —                address space layout randomization. In Proc. of IEEE
+     Programming languages — C. 2011.                               S&P (2013).
+[24] Jackson, T., Salamat, B., Homescu, A.,                    [43] Strackx, R., Younan, Y., Philippaerts, P.,
+     Manivannan, K., Wagner, G., Gal, A.,                           Piessens, F., Lachmund, S., and Walter, T.
+     Brunthaler, S., Wimmer, C., and Franz, M.                      Breaking the memory secrecy assumption. In Proc. of
+     Compiler-generated software diversity. Moving Target           EuroSec’09 (2009), pp. 1–8.
+     Defense (2011), 77–98.                                    [44] Szekeres, L., Payer, M., Wei, T., and Song, D.
+[25] Jim, T., Morrisett, J. G., Grossman, D., Hicks,                Sok: Eternal war in memory. In Proc. of IEEE S&P
+     M. W., Cheney, J., and Wang, Y. Cyclone: A safe                (2013).
+     dialect of c. In USENIX (2002).                           [45] Tice, C., Roeder, T., Collingbourne, P.,
+[26] Kc, G. S., Keromytis, A. D., and Prevelakis, V.                Checkoway, S., Erlingsson, Ú., Lozano, L., and
+     Countering code-injection attacks with instruction-set         Pike, G. Enforcing forward-edge control-flow integrity
+     randomization. In Proc. of ACM CCS (2003).                     in gcc & llvm. In Proc. of USENIX Security (2014).
+[27] Kil, C., Jun, J., Bookholt, C., Xu, J., and Ning,         [46] Wartell, R., Mohan, V., Hamlen, K. W., and
+     P. Address space layout permutation (aslp). In Proc.           Lin, Z. Binary stirring: Self-randomizing instruction
+     of ACSAC (2006).                                               addresses of legacy x86 binary code. In Proc. of ACM
+[28] Kuznetsov, V., Szekeres, L., Payer, M., Candea,                CCS (2012), pp. 157–168.
+     G., Sekar, R., and Song, D. Code-pointer integrity.       [47] Zhang, C., Wei, T., Chen, Z., Duan, L.,
+[29] Mohan, V., Larsen, P., Brunthaler, S., Hamlen,                 Szekeres, L., McCamant, S., Song, D., and Zou,
+     K., and Franz, M. Opaque control-flow integrity. In            W. Practical control flow integrity and randomization
+     Proc. of NDSS (2015).                                          for binary executables. In Proc. of IEEE S&P (2013).
+[30] Mosberger, D. The libunwind project, 2014.                [48] Zhang, M., and Sekar, R. Control flow integrity for
+                                                                    cots binaries. In Proc. of USENIX Security (2013).
+

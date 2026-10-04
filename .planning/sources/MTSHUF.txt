@@ -1,0 +1,1629 @@
+    Shuffler: Fast and Deployable Continuous
+             Code Re-Randomization
+David Williams-King and Graham Gobieski, Columbia University; Kent Williams-King,
+University of British Columbia; James P. Blake and Xinhao Yuan, Columbia University;
+  Patrick Colp, University of British Columbia; Michelle Zheng, Columbia University;
+     Vasileios P. Kemerlis, Brown University; Junfeng Yang, Columbia University;
+                      William Aiello, University of British Columbia
+     https://www.usenix.org/conference/osdi16/technical-sessions/presentation/williams-king
+
+         This paper is included in the Proceedings of the
+      12th USENIX Symposium on Operating Systems Design
+                 and Implementation (OSDI ’16).
+                       November 2–4, 2016 • Savannah, GA, USA
+                                    ISBN 978-1-931971-33-1
+
+
+
+                                               Open access to the Proceedings of the
+                                           12th USENIX Symposium on Operating Systems
+                                                   Design and Implementation
+                                                     is sponsored by USENIX.
+       Shuffler: Fast and Deployable Continuous Code Re-Randomization
+
+           David Williams-King1         Graham Gobieski1          Kent Williams-King2
+         James P. Blake1        Xinhao Yuan 1       Patrick Colp2       Michelle Zheng1
+                Vasileios P. Kemerlis3       Junfeng Yang1        William Aiello2
+         1 Columbia University             2 University of British Columbia              3 Brown University
+
+
+
+
+                        Abstract                               mitigation is to deny the attacker knowledge about the
+   While code injection attacks have been virtually elim-      program’s code through randomization. Unfortunately,
+inated on modern systems, programs today remain vul-           memory disclosure vulnerabilities are common in the
+nerable to code reuse attacks. Particularly pernicious are     real world, with 500–2000 discovered per year over the
+Just-In-Time ROP (JIT-ROP) techniques, where an at-            last three years [20]. Such vulnerabilities can be used
+tacker uses a memory disclosure vulnerability to discover      to read the program’s code, at runtime, and unravel any
+code gadgets at runtime. We designed a code-reuse de-          static randomization in a so-called Just-In-Time ROP
+fense, called Shuffler, which continuously re-randomizes       (JIT-ROP) attack [55].
+code locations on the order of milliseconds, introducing          We propose a system, called Shuffler, which provides a
+a real-time deadline on the attacker. This deadline makes      deployable defense against JIT-ROP and other code reuse
+it extremely difficult to form a complete exploit, partic-     attacks. Other such defenses have appeared in the lit-
+ularly against server programs that often sit tens of mil-     erature, but all have had significant barriers to deploy-
+liseconds away from attacker machines.                         ment: some utilize a custom hypervisor [4, 17, 33, 57];
+   Shuffler focuses on being fast, self-hosting, and non-      others involve a modified compiler [7,10,13,40,42], run-
+intrusive to the end user. Specifically, for speed, Shuffler   time [10, 42], or operating system kernel [4, 7, 17]. Note
+randomizes code asynchronously in a separate thread and        that there is a security risk in any solution that requires
+atomically switches from one code copy to the next. For        additional privileges, as an attacker can potentially gain
+security, Shuffler adopts an “egalitarian” principle and       access to that elevated privilege level. Also, modified
+randomizes itself the same way it does the target. Lastly,     components present a large barrier to the adoption of the
+to deploy Shuffler, no source, kernel, compiler, or hard-      system and have less chance of incorporating upstream
+ware modifications are necessary.                              patches and updates, so users may continue to run vul-
+   Evaluation shows that Shuffler defends against all          nerable software versions. In comparison, Shuffler runs
+known forms of code reuse, including ROP, direct JIT-          in userspace alongside the target program, and requires
+ROP, indirect JIT-ROP, and Blind ROP. We observed              no system modifications beyond a minimal patch to the
+14.9% overhead on SPEC CPU when shuffling every                loader. Shuffler can be deployed amongst existing cloud
+50 ms, and ran Shuffler on real-world applications such        infrastructure, adopted by software distributors, or used
+as Nginx. We showed that the shuffled Nginx scales up          at small scale by individual security-conscious users.
+to 24 worker processes on 12 cores.                               Shuffler operates by performing continuous code re-
+                                                               randomization at runtime, within the same address space
+1   Introduction                                               as the programs it defends. Most defenses operating at
+At present, programs hardened with the latest mainline         the same level of privilege as their target do not consider
+protection mechanisms remain vulnerable to code reuse          defending their own attack surface. In contrast, we boot-
+attacks. In a typical scenario, the attacker seizes con-       strap into a self-hosted and self-modifying egalitarian
+trol of the instruction pointer and executes a sequence        environment—Shuffler actually shuffles itself. We also
+of existing code fragments to form an exploit [54]. This       defend all of a program’s shared libraries, and handle
+is fundamentally very difficult to defend against, as the      multithreading and process forks, shuffling each child
+program must be able to run its own code, and yet the          independently. Our current prototype does not handle
+attacker should be prevented from running out-of-order         certain hand-coded assembly, but in principle, all exe-
+instruction sequences of that same code. One popular           cutable code in a process’s address space can be shuffled.
+
+
+
+USENIX Association                  12th USENIX Symposium on Operating Systems Design and Implementation              367
+   With Shuffler, we aim to rapidly obsolete leaked infor-         Our main contributions are as follows:
+mation by rearranging memory as fast as possible. Shuf-
+fler operates within a real-time deadline, which we call           1. Deployability: We design a re-randomization de-
+the shuffle period. This deadline constrains the total ex-            fense against JIT-ROP and code reuse, which runs
+ecution time available to any attack, since no informa-               without modification to the source, compiler, linker,
+tion about the memory layout transfers from one shuf-                 or kernel, and with minimal changes to the loader.
+fle period to the next. We achieve a shuffle period on             2. Speed: We introduce a real-time deadline on the or-
+the order of tens of milliseconds, so fast that it is nearly          der of milliseconds for any disclosure-based attack,
+impossible to form a complete exploit. Shuffler creates               using a new asynchronous re-randomization archi-
+new function permutations asynchronously in a separate                tecture that has low latency and low overhead.
+thread, and then atomically migrates program execution
+from one copy of code to the next. This migration re-              3. Egalitarianism: We describe how we bootstrap our
+quires a vanishingly small global pause time, as program              defense into a self-hosting environment, thus avoid-
+threads continue to execute unhindered 99.7% of the time              ing any expansion of the trusted computing base.
+(according to SPEC CPU experiments). Thus, if the host
+machine has a spare CPU core, shuffling at faster rates            4. Augmented binary analysis: We show that com-
+does not significantly impact the target’s performance.               plete and precise analysis is possible on binaries by
+Shuffler’s default behaviour is to use a fixed shuffling              leveraging information available from today’s com-
+rate, but it can work with different policies. For instance,          pilers (namely, symbols and relocations).
+if the system is under reduced load, a new vulnerability
+is announced, or an intrusion detection system raises an       2     Background and Threat Model
+alarm, the shuffling rate can be increased dynamically.        Attack taxonomy Many attacks seen in the wild
+   Our system operates on program binaries, analyzing          against running programs are based on control-flow hi-
+them and performing binary rewriting. This analysis            jacking. An attacker uses a memory corruption vulner-
+must be complete and precise; missing even a single code       ability to overwrite control data, like return addresses
+pointer and failing to update it upon re-randomization         or function pointers, and branches to a location of their
+can cause correctness issues. Because of the difficulty        choosing [2]. In the early days, that location could be
+of binary analysis, we leverage existing compiler and          a buffer where the attacker had directly written their de-
+linker flags to preserve symbols and relocations. Some         sired exploit code, thus enacting a so-called code injec-
+(but not all [46]) vendors strip symbol information from       tion attack. Nowadays, the widespread deployment of
+binaries to impede reverse engineering, but reversing          Write-XOR-Execute (W^X) [15] ensures that pages can-
+stripped binaries is still feasible using disassemblers like   not be both executable and writable, which has led to the
+IDA Pro [27]. We anticipate that vendors would be will-        effective demise of code injection.
+ing to include (obfuscated) symbols and relocations in            In response, attackers began to create code reuse at-
+their binaries, given the additional defensive possibili-      tacks, stitching together pieces of code already present
+ties. For instance, relocations enable shuffling but are       in a program’s code section. The first and simplest such
+also required for executable base address randomization        attack was return-to-libc (ret2libc) [51,56], where an
+on Windows. In the open-source Linux world, high-              attacker redirects control flow to reuse whole libc func-
+level build systems are already designed to support the        tions, such as system, after setting up arguments on
+introduction of additional compiler flags [26], allowing       the stack. A more sophisticated technique called Return-
+distribution-wide security hardening [25, 29, 58].             Oriented Programming (ROP) [54] was soon discovered,
+   Evaluation shows that our system successfully defends       where an attacker stitches together very short instruction
+against all known forms of code reuse, including ROP,          sequences ending with a return instruction (or other in-
+direct JIT-ROP, indirect JIT-ROP, and Blind ROP. We ran        direct branch instructions [9, 36])—sequences known as
+Shuffler on a range of programs including web servers,         gadgets. The terminating return instruction allows the at-
+databases, and Mozilla’s SpiderMonkey Javascript inter-        tacker to jump to the next gadget, and the attacker may
+preter. We successfully defend against a Blind ROP at-         set up the stack to contain the addresses of a desired
+tack on Nginx, and against a JIT-ROP attack on a toy web       “chain” of gadgets. ROP has been shown to be Turing-
+server. Shuffler incurs 14.9% overhead on SPEC CPU             complete, and there are tools known as ROP compilers
+when shuffling every 50 ms, and has good scalability on        which can automatically generate ROP chains [52].
+Nginx when shuffling up to 24 workers every 50 ms. We          Defenses against code reuse The research community
+show that a 50 ms shuffle period is orders of magnitude        has proposed two main categories of defenses against
+faster than the time required by existing JIT-ROP attacks,     code reuse. The first is Control Flow Integrity (CFI) [1],
+which take 2.3 to 378 seconds to complete [52, 55].            which tries to ensure that every indirect branch taken
+
+
+
+368   12th USENIX Symposium on Operating Systems Design and Implementation                           USENIX Association
+by the program is in accordance with its control-flow        program input (which may contain an exploit). How-
+graph. However, both coarse-grained CFI [61, 62] and         ever, TASR requires kernel and compiler modifications,
+fine-grained CFI [47] can be bypassed through careful        is currently only applicable to C programs, and has high
+selection of gadgets [11, 23, 28].                           performance overhead, as we discuss in Section 5.5.
+   The second category of defense is code randomization,        Finally, another form of ROP called Blind ROP [8] tar-
+performed at load-time to make the addresses of gad-         gets servers that fork workers. Since the workers inherit
+gets unpredictable. Module-level Address Space Lay-          the parent’s address space layout, Blind ROP brute forces
+out Randomization (ASLR) is currently deployed in all        them without worrying about causing crashes. Run-
+major operating systems [49, 60]. Fine-grained random-       timeASLR [42] uses heavyweight instrumentation to al-
+ization schemes have been proposed at the function [6],      low re-randomization of the child process on fork.
+basic block [59], and instruction [38] level. These de-
+fenses spurred a noteworthy new attack called Just-In-       2.1     Threat Model
+Time ROP (JIT-ROP) in 2013 [55]. In JIT-ROP, the at-         Shuffler is built upon continuous re-randomization. We
+tacker starts with one known code address, recursively       aim to defend against all known forms of code reuse at-
+reads code pages at runtime with a memory disclosure         tacks, including ROP, direct JIT-ROP, indirect JIT-ROP,
+vulnerability, then compiles an attack using gadgets in      and Blind ROP. We assume that protection against code
+the exfiltrated code. The authors conclude that no load-     injection (W^X) is in place, and that an x86-64 architec-
+time randomization scheme can stand against this attack.     ture is in use. Our system does not require (and, in fact,
+                                                             is orthogonal to) other defensive techniques like intra-
+Defenses in the JIT-ROP era The first defenses
+                                                             function ASLR, stack smashing protection, or any other
+against JIT-ROP concentrated on preventing recursive
+                                                             compiler hardening technique.
+gadget harvesting. Oxymoron [5] and Code Pointer In-
+                                                                On the attacker’s side, we assume:
+tegrity [40] proposed an inaccessible table to hide the
+true destination of call instructions. Other works pro-          1. The attacker is performing a code reuse attack, and
+posed execute-only memory, either with a custom hy-                 not code injection (handled by W^X [15]) or a data-
+pervisor [17, 57] or software emulation [4, 33]. Un-                only attack [12] (outside the scope of Shuffler).
+fortunately, preventing the direct disclosure of memory
+pages is insufficient. Indirect JIT-ROP [14, 24] shows           2. The attacker has access to 1) a memory disclosure
+that harvesting code pointers from data pages allows the            vulnerability that may be invoked repeatedly to read
+location of gadgets to be inferred, without ever being              arbitrary memory locations, and 2) a memory cor-
+read. Leakage-resilient diversification [10, 17] combines           ruption vulnerability for bootstrapping exploits.
+execute-only memory with fine-grained ASLR and func-
+tion trampolines. Thus, code pages cannot be read and            3. Any memory read or write that violates memory
+their contents cannot be inferred through pointers. This            permissions (or targets an unmapped page) will
+defense is currently still effective, though implementing           cause a detectable crash, and the attacker has no
+execute-only memory without extensive system modifi-                meta-information about page mappings.1
+cations remains challenging.
+                                                                 4. The attacker knows the re-randomization rate and
+Continuous re-randomization Following a handful
+                                                                    can time their attack to start at the very beginning
+of early re-randomization schemes [19, 34], researchers
+                                                                    of a shuffling period, maximizing the time that code
+began to realize that continuous re-randomization can de-
+                                                                    addresses remain the same.
+fend against JIT-ROP. If code is re-randomized between
+the time it is leaked and when a gadget chain is invoked,       Our technique is particularly effective when defend-
+the attack will fail because the gadgets no longer exist.    ing long-lived processes and network-facing applica-
+   For instance, Remix [13] continuously re-randomizes       tions, such as servers. Note that network-based attack-
+the basic block ordering within functions, so that gadgets   ers have additional latency induced by communication
+no longer stay at constant offsets. The system utilizes an   delays, each time they invoke a vulnerability; see Sec-
+LLVM compiler pass to add padding NOPs so that there         tion 6.3 for details.
+will be enough space to reorder blocks. However, this
+intra-function randomization is vulnerable to attacks that   3     Design
+leverage function locations or reuse function pointers.      This section presents the design goals of Shuffler, along
+   The closest system to Shuffler is TASR [7]. TASR is a     with its architecture, and outlines significant technical
+source-level technique which performs re-randomization       challenges.
+based on pairs of read/write system calls, between any
+program output (which may leak information) and any              1 Such as access to /proc/<pid>/maps.
+
+
+
+
+USENIX Association                 12th USENIX Symposium on Operating Systems Design and Implementation             369
+                                                              into a code pointer table. These indices cannot be altered
+                                                              after load time (the potential security implications of this
+                                                              choice are discussed in Section 6), but they trade off very
+                                                              favorably against performance and ease of implementa-
+                                                              tion. We handle return addresses (dynamically generated
+                                                              code pointers) differently, encrypting them on the stack
+                                                              rather than using indices, thereby preventing disclosure
+                                                              while maintaining good performance.
+Figure 1: Shuffler architecture. We use symbols and re-          Our system performs re-randomization at the level of
+locations (0) for augmented binary analysis (1), rewrite      functions within a specific shuffle period, a randomiza-
+code into shufflable form (2), and asynchronously create      tion deadline specified in milliseconds. Shuffler runs in a
+new code copies at runtime (3), while self-hosting (4).       separate thread and prepares a new shuffled copy of code
+                                                              within this deadline, as shown in Figure 1 part (3). This
+                                                              step is accelerated using a Fenwick tree (see Section 4.4).
+3.1    Goals                                                  The vast majority of the re-randomization process is per-
+The main goals of Shuffler are:                               formed asynchronously: creating new copies of code,
+                                                              fixing up instruction displacements, updating pointers in
+  • Deployability: We aim to reduce the burden on             the code table, etc. The threads are globally paused only
+    end-users as much as possible. Thus, we require no        to atomically update return addresses. Since any existing
+    direct access to source code, no static binary rewrit-    return addresses reference the old copy of code, we must
+    ing on disk, and no modifications to system compo-        revisit saved stack frames and update them. Each thread
+    nents (except our small loader patch).                    walks its own stack in parallel, following base point-
+                                                              ers backwards to iterate through stack frames (a process
+  • Security: Our goal is to defeat all known code reuse
+                                                              known as stack unwinding); see Section 3.3 for details.
+    attacks, without expanding the trusted computing
+                                                                 Shuffler runs in an egalitarian manner, at the same
+    base. We constrain the lifetime of leaked informa-
+                                                              level of privilege as target programs, and within the same
+    tion by providing a configurable shuffling period,
+                                                              address space. To prevent our own code from being used
+    mitigating code reuse and JIT-ROP attacks.
+                                                              in a code reuse attack, Shuffler randomizes it the same
+  • Performance: Because time is an integral part of          way it does all other code (Figure 1 part (4)). In fact,
+    our security model, speed is of the essence. We aim       our scheme uses binary rewriting to transform all code
+    to provide low runtime overhead, and also low total       in a userspace application (the program, Shuffler, and all
+    shuffling latency to allow for high shuffling rates.      shared libraries) into a single code sandbox, essentially
+                                                              turning it into a statically linked application at runtime.
+3.2    Architecture                                           Bootstrapping from original code into this self-hosting
+Shuffler is designed to require minimal system modi-          environment is challenging, particularly without substan-
+fications. To avoid kernel changes, it runs entirely in       tially changing the system loader.
+userspace; to avoid requiring source or a modified com-
+                                                              3.3    Challenges
+piler, it operates on program binaries. Performing re-
+randomization soundly requires complete and precise           Changing function pointer behaviour Normal binary
+pointer analysis. Rather than attempting arbitrary binary     code is generated under the assumption that the pro-
+analysis, we leverage symbol and relocation information       gram’s memory layout remains consistent and function
+from the (unmodified) compiler and linker. Options to         pointers have indefinite lifetime. Re-randomization in-
+preserve this information exist in every major compiler.      troduces an arbitrary lifetime for each block of code,
+Thus, we are able to achieve completely accurate disas-       and so re-randomization becomes an exercise in avoid-
+sembly in what we call augmented binary analysis—as           ing dangling code pointers. Failing to update even one
+shown in Figure 1 part (1) and detailed in Section 3.3.       such pointer may cause the program to crash, or worse,
+   At load-time, Shuffler transforms the program’s code       fall victim to a use-after-free attack.
+using binary rewriting (Figure 1 part (2)). The goal of          Hence, we need to accurately track and update every
+rewriting is to be able to track and update all code point-   code pointer during the re-randomization process. We
+ers at runtime. We avoid the taint tracking used by related   opt to statically transform all code pointers into unique
+work [7, 42] because it is expensive and would introduce      identifiers—namely, indices into a hidden code pointer
+races during asynchronous pointer updates. Instead, we        table. Relying on accurate and complete disassembly
+leverage our complete and accurate disassembly to trans-      (discussed next), we transform all initialization points to
+form all code pointers into unique identifiers—indices        use indices. Then, wherever the code pointer is copied
+
+
+
+370   12th USENIX Symposium on Operating Systems Design and Implementation                          USENIX Association
+throughout memory, it will continue to refer to the same       sizable codebases. We describe the details of our aug-
+entry in the table. This scheme does not affect the seman-     mented binary analysis in Section 4.2.
+tics of function pointer comparison. Iterating through
+                                                               Bootstrapping into shuffled code As stated above,
+and updating the pointer values stored in the table can
+                                                               Shuffler defends its own code the same way it defends
+be done quickly and asynchronously.
+                                                               all other code—leading to a difficult bootstrapping prob-
+   Some code pointers are dynamically generated, in par-
+                                                               lem. Shuffled code cannot start running until the code
+ticular, return addresses on the stack. We could dy-
+                                                               pointer table is initialized, requiring some unshuffled
+namically allocate table indices, but on the x86 architec-
+                                                               startup code. Shuffled and original code are incompati-
+ture, call/ret pairs are highly optimized, and replac-
+                                                               ble if they use code pointers; the process of transforming
+ing them with the table mechanism would involve a large
+                                                               code pointers to indices overwrites data that the original
+performance degradation [22, 43]. Instead, we allow or-
+                                                               code accesses, and then the original code will no longer
+dinary calls to proceed as usual, and at re-randomization
+                                                               execute correctly. For example, if Shuffler naïvely be-
+time we unwind the stack and update return addresses
+                                                               gan fixing code pointers while making code copies with
+to new values. Rather than leave return addresses ex-
+                                                               memcpy, it would at some point break the memcpy im-
+posed on the stack, we encrypt each address with an
+                                                               plementation, because the latter uses code pointers for a
+XOR cipher. Every callee is responsible for disguising
+                                                               jump table.2 Hence, we would have to call new func-
+the return address on the top of the stack, encrypting it at
+                                                               tions as they became available, and carefully order the
+function entry and decrypting before any function exit.
+                                                               function-pointer rewrite process to avoid invalidating any
+Callers, meanwhile, are responsible for erasing the (now
+                                                               functions currently on the call stack.
+unencrypted) return address immediately after the called
+                                                                  Instead, we opted for a simpler and more general so-
+function returns. Even though the address is never used
+                                                               lution. Shuffler is split into two stages, a minimal and
+by the program, it is still a (leakable) dangling reference.
+                                                               a runtime stage. The minimal stage is completely self-
+The encryption key can be unique to each function and
+                                                               contained, and it can safely transform all other code,
+changed during each stack unwind; see Section 4.1.
+                                                               including libc and the second-stage Shuffler. Then it
+Augmented binary analysis The commonly accepted                jumps to the shuffled second stage, which erases the pre-
+wisdom is that program analysis can be performed at the        vious stage (and all other original code). The second
+source level (requiring access to source code) or at the       stage inherits all the data structures created in the first so
+binary level (plagued with completeness issues). In this       that it can easily create new shuffled code copies. From
+work, we propose a middle ground, augmented binary             this point on, Shuffler is fully self-hosting.
+analysis, which involves analyzing program binaries that
+have additional information included by the compiler.          4     Implementation
+Compiler-generated binaries are much more amenable             Shuffler runs in userspace on x86-64 Linux. It shuffles
+to analysis than hand-crafted binaries. We use existing        binaries, all the shared libraries that a binary depends
+compiler flags and have no visibility into the source code,    on, as well as itself. The shuffling process runs asyn-
+and yet can achieve complete disassembly.                      chronously in a thread, without impeding the execution
+   The common problems with binary analysis are dis-           of the program’s threads. Figure 2 shows a running snap-
+tinguishing code from data, and distinguishing pointers        shot of shuffled code. Code pointers are directed through
+from integers. To tackle these issues, we require that         the code pointer table and return addresses are stored on
+(a) the compiler preserve the symbol table, and (b) that       the stack, encrypted with an XOR cipher. In each shuf-
+the linker preserve relocations. The symbol table in-          fle period, Shuffler makes a new copy of code, updates
+dicates all valid call targets and makes disassembly           the code pointer table and sends a signal to all threads
+straightforward—we iterate through symbols and disas-          (including itself); each thread unwinds and fixes up its
+semble each one independently; there is no need for a          stack. Shuffler waits on a barrier until all threads have
+linear sweep or recursive traversal algorithm [53]. Relo-      finished unwinding, then erases the previous code copy.
+cations are used to indicate portions of an object file (or       Our Shuffler implementation supports many system-
+executable) that need to be patched up once its base ad-       level features, including shared libraries, multiple
+dress is known. Since each base address is initially zero,     threads, forking (each child gets it own Shuffler thread),
+every absolute code pointer must have a relocation—but         {set,long}jmp, system call re-entry, and signals.
+as object files are linked together, most code pointers get    Shuffler does not currently support dlopen or C++ ex-
+resolved and their relocations are discarded. We simply        ceptions. Yet, it does expose several debugging features,
+ask the linker to preserve these relocations.                  notably, exporting shuffled symbol tables to GDB and
+   These two augmentations enable complete and accu-           printing shuffled stack traces on demand.
+rate disassembly, for any optimization level—at least on
+the ∼30 programs that we tested, many of which have                2 This crash took place in an earlier prototype of Shuffler.
+
+
+
+
+USENIX Association                  12th USENIX Symposium on Operating Systems Design and Implementation                          371
+                                                                 Source instruction              Transformation
+                                                                lea funcptr, %rax    → lea index, %rax
+                                                                call *%rax           → callq *%gs:(%rax)
+                                                                                       mov (%rax,%rbx,8),%r11
+                                                                callq *(%rax,%rbx,8) →
+                                                                                       callq *%gs:(%r11)
+                                                                jmp *%rax            → jmpq *%gs:(%rax)
+                                                                                       mov %r11, %fs:0x88
+                                                                                       mov (%rax,%rbx,8),%r11
+                                                                jmpq *(%rax,%rbx,8) → mov %gs:(%r11),%r11
+                                                                                       xchg %r11, %fs:0x88
+                                                                                       jmpq *%fs:0x88
+
+                                                                      (a) Transforms to support the code pointer table.
+
+                                                                      Source instruction        Transformation
+                                                                                         mov %fs:0x28,%r11
+                                                                      # function begin → xor %r11,(%rsp)
+                                                                                         # function begin
+                                                                                         mov %fs:0x28,%r11
+Figure 2: Overview of shuffled code at runtime, as Shuf-              ret / jmp *%rax → xor %r11,(%rsp)
+fler executes a shuffle pass. The old code is shown with                                 ret / jmp *%rax
+                                                                                         call anything
+solid lines and the new code with dotted lines.                       call anything    →
+                                                                                         mov $0x0, -8(%rsp)
+
+                                                                     (b) Transforms to support return address encryption.
+4.1    Transformations to Support Shuffling
+                                                               Figure 3: Binary rewriting transformations performed
+Code pointer abstraction We allocate the code                  by Shuffler. %fs:0x28 is the stack canary, %r11 is
+pointer table at load-time and set the base address of the     a scratch register, and %fs:0x88 is a scratch variable.
+GS segment (selected by the %gs register) at it. Then, we
+transform every function pointer at its initialization point
+from an address value to an index into this table. We use      insert a mov instruction to erase the now-visible return
+relocations generated by the compiler and preserved by         address on the stack. We again use %r11 as a scratch
+the linker flag -q to find all such code pointers. Pointer     register, since it is a caller-saved register according to
+values are deduplicated as they are assigned indices in        the x86-64 ABI, and thus safe to overwrite.
+the table, for more efficient updating. Jump tables are
+                                                               Displacement reach A normal call instruction has a
+handled similarly, with indices assigned to each offset
+                                                               32-bit displacement and must be within ± 2GB of its tar-
+within a function that is used as a target. Note that in-
+                                                               get to “reach” it. Shared libraries use Procedure Linkage
+dices may also be assigned dynamically by Shuffler (e.g.,
+                                                               Table trampolines to jump anywhere in the 64-bit address
+so that setjmp works across shuffle periods).
+                                                               space. We wish to use only 32-bit calls and still enable
+   We must also transform the code so that indices are in-
+                                                               function permutation; thus, we place all shuffled code at
+voked properly. As shown in the Figure 3a, every instruc-
+                                                               most 2GB apart, and transform calls through the PLT into
+tion which originally used a function pointer value is
+                                                               direct function calls. Essentially, we convert dynamically
+rewritten to instead indirect through the %gs table. This
+                                                               linked programs into statically linked ones at runtime.
+adds an extra memory dereference. Since x86 instruc-
+tions can contain at most one memory reference, if there       4.2     Completeness of Disassembly
+is already a memory dereference, we use the caller-saved
+                                                               We demonstrate the complete and precise disassembly
+register %r11 as scratch space. For (position-dependent)
+                                                               of binaries that have been augmented with a symbol table
+jump tables, there is no register we can safely overwrite,
+                                                               and relocations. The techniques shown here are sufficient
+so we use a thread-local variable allocated by Shuffler as
+                                                               to analyze libc, libm, libstdc++, the SPEC CPU
+a scratch space (denoted as %fs:0x88).
+                                                               binaries, and the programs listed in our performance
+Return-address encryption We encrypt return ad-                evaluation section. While shuffling these libraries and
+dresses on the stack with a per-thread XOR key. We             programs, we encountered myriad special cases. Fig-
+reuse the stack canary storage location for our key; our       ure 4 lists the main issues we faced, which would also
+scheme operates similarly to stack canaries, but does not      need to be handled by other systems performing similar
+affect the layout of the stack frame. As shown in Fig-         analyses. The issues boil down to: (a) dealing with inac-
+ure 3b, we add two instructions at the beginning of every      curate/missing metadata, especially in the symbol table;
+function (to disguise the return address) and before every     (b) handling special types of symbols and relocations;
+exit jump (to make it visible again); after each call, we      and (c) discovering jump table entries and invocations.
+
+
+
+372   12th USENIX Symposium on Operating Systems Design and Implementation                             USENIX Association
+           Issue              Description                                                      How to handle
+  Missing symbol sizes        Internal GCC functions have a symbol size of zero.               Hard-code sizes; _start is 42 bytes.
+  Fall-through symbols        Functions implicitly fall through to the following function.     Attach a copy of the following code.
+  Overlapping symbols         Some functions are a strict subset of an enclosing function.     Binary search for targets very carefully.
+    Symbol aliases            Symbol tables have many names for the same function.             Pick one representative name.
+   Ambiguous names            One LOCAL name, multiple versions (bsloww in libm).              Look up address resolved by the loader.
+      Pointers to             For pointers to functions within the same module, the offset     Determine if lea instructions target a
+    static functions          is known, and object files contain no relevant relocations.      known symbol (not completely sound).
+       noreturn               GCC always generates a NOP after calls to noreturn               Detect when at a NOP following a call
+      function calls          functions like longjmp, but omits unwind information.            and use unwind info from at the call.
+    COPY relocations          Object initialized in one library, then memcpy’d to another.     Track data symbols, not just code.
+     IFUNC symbols            Return pointer to actual function to call (cached in PLT).       Statically evaluate from lea refs.
+       Conditional            Does not appear in normal GCC-generated code. Used in            Can do XOR’ing both before and after,
+      tail recursion          hand-coded assembly by glibc (lowlevellock.h).                   works whether or not the jump is taken.
+     Indirect tail rec.       Difficult to tell apart from jump-table jumps.                   Use a function epilogue heuristic.
+   Finding jump tables        Jump tables are not clearly delineated.                          See the text for a discussion on this.
+
+                                     Figure 4: Special cases in augmented binary disassembly.
+
+
+Jump tables One major challenge is identifying                         (within a window size). If an indirect jump is preceded
+whether relocations are part of jump tables, and distin-               by pop instructions that are in the reverse order of the
+guishing between indirect tail-recursive jumps and jump-               push instructions, we assume we have found a function
+table jumps. If we fail to realize a relocation in a jump              epilogue and that the jump is indirect tail recursive.
+table, we will calculate its target incorrectly and the jump
+will branch to the wrong location; if we decide that a
+                                                                       4.3     Bootstrapping and Requirements
+jump table’s jump is actually tail recursive, we will insert           We carefully bootstrap into shuffled code using two li-
+return-address decryption instructions before it, corrupt-             braries (stage 1 and stage 2) so that the system never
+ing %r11 and scrambling the top of the stack.                          overwrites code pointers for the module that is currently
+   GCC generates jump tables differently in position-                  executing. These libraries are injected into the target
+dependent and position-independent code (PIC).                         using LD_PRELOAD.4 Rather than reimplement loader
+Position-dependent jump tables use 8-byte direct point-                functionality, we defer to the system loader to create
+ers, and are nearly always invoked by an instruction                   a valid process image, and then take over before the
+of the form jmpq *(%rax,%rbx,8) at any opti-                           program—or even its constructors—begin executing.
+mization level. PIC jump tables use 4-byte relative                       The constructor of stage 1 is called before any other
+offsets added to the address of the beginning of the                   via the linker mechanism -z initfirst.5 Then, by
+table—and the lea that loads the table address may be                  setting breakpoints in the loader itself, stage 1 makes sure
+quite distant from the final indirect jump. To find PIC                all other constructors run in shuffled code. The last con-
+jump tables, we use outgoing %rip-relative references                  structor to be called (a side effect of LD_PRELOAD) is
+from functions as bounds and check if they point at                    stage 2’s own constructor; stage 2 creates a dedicated
+sequences of relocations in the data section.3 Note that               Shuffler thread, erases the original copy of all other code,
+R_X86_64_PC32 relocations must have 4 bytes added                      and resumes execution at the shuffled ELF entry point.
+to their value (the displacement size) if present in an                4.3.1    Full Shuffling Requirements
+instruction, and they must not if present in a jump table.
+                                                                       Compiler flags We require the program binary and
+   It is difficult to tell whether a jmpq *%rax instruc-               all dependent libraries to be compiled with -Wl,-q,
+tion is used for indirect tail recursion, or a PIC jump ta-            a linker flag that preserves relocations. Since we
+ble. In our system, we must distinguish these to decide                require symbols and DWARF unwind information,
+whether to decrypt the return address or not. We do this               the user must avoid -s, which strips symbols, and
+with a heuristic that pairs function epilogues with func-              -fno-asynchronous-unwind-tables, which
+tion prologues. We use a linear sweep to record push                   elides DWARF unwind information. For simplicity, we
+instructions in the function’s first basic block, and keep             do not support some DWARF 3 and 4 opcodes, so the
+a log of the pop instructions seen since the last jump                 user may need to pass -gdwarf-2 when compiling
+   3 Fortunately, GCC only emits jump tables of size five or more,        4 LD_PRELOAD=./libshuffle0.so:./libshuffle.so
+
+which makes this heuristic very accurate.                                 5 We require a patch to fully use this mechanism; see Section 4.3.1.
+
+
+
+
+USENIX Association                          12th USENIX Symposium on Operating Systems Design and Implementation                         373
+C++. Finally, we found that some SPEC CPU programs                        mapping in logarithmic time. This guarantees that each
+required -fno-omit-frame-pointer, due to a                                allocation is selected uniformly at random.
+limitation in our DWARF unwind implementation.
+                                                                          Stack unwinding Stack unwinding is performed by
+System modifications The -z initfirst loader                              parsing the DWARF unwind information from the exe-
+feature currently only supports one shared library, and                   cutable. This information is used by exception handling
+libpthread already uses it. To maintain compatibil-                       code, and by the debugger to get accurate stack traces.
+ity with libpthread, we patched the loader to support                     We found that the popular library libunwind [35] was
+constructor prioritization in multiple libraries. Our 24-                 quite unwieldy, used unwind heuristics, and made it dif-
+line patch transforms a single variable into a linked list.               ficult to add an address-translation mechanism. Hence,
+(We have submitted our patch to glibc for review.)                        we wrote a custom unwind library with a straightforward
+   Since shuffled functions must be within ± 2GB of                       DWARF state machine, using binary search to translate
+each other, we simplify Shuffler’s task and map all                       between shuffled and original addresses. We generate
+ELF PT_LOAD sections into the lower 32 bits of the                        DWARF information for new code inserted through bi-
+address space (1-line change to the loader). Since                        nary rewriting, and also record the points where return
+glibc and libdl refer directly to variables in the                        addresses are (or are not) encrypted.
+loader with only 32-bit displacements, we also place the                  Binary rewriting Shuffler’s load-time transformations
+loader itself into that region, preresolving its relocations              are all implemented through binary rewriting. We disas-
+with prelink [3]. Finally, we disabled a manually-                        semble each function with diStorm [21] and produce in-
+constructed jump table in the vfprintf of glibc,                          termediate data structures which we call rewrite blocks.
+which used computed goto statements (1-line change).                      Rewrite blocks are similar to basic blocks but may be
+No other library changes were necessary.                                  split at arbitrary points to accommodate newly inserted
+                                                                          instructions. Through careful block splitting, we can
+4.4     Implementation Optimizations
+                                                                          choose whether incoming jumps execute or skip over
+Generating new code The Shuffler thread maintains a                       new instructions as appropriate. This data structure also
+large code sandbox that stores shuffled (and currently ex-                allows fast linear updates of internal offsets for jump in-
+ecuting) functions. In each shuffle period, every function                structions. We promote 8-bit jumps to 32-bit jumps (it-
+within the sandbox is duplicated and the old copies are                   eratively) if the jump targets have become too far away.
+erased. The sandbox is split in half so that one half may                 Once jumps and other data structures are consistent, the
+be easily erased with a single mprotect system call.6                     final code size is known and we create the first shuffled
+Performance suffers if each function is written to an in-                 copy of a function. The runtime shuffling process copies
+dependent location in the sandbox. The bottleneck is in                   the shuffled version of each function to a new location
+issuing many mprotect system calls (we do not want                        and patches it without invoking the rewriting procedure.
+to expose the whole sandbox by making it writable).
+Instead, we maintain several buckets (64KB–1MB) and                       5     Performance Evaluation
+each function is placed in a random bucket; when a                        Unless otherwise noted, performance results were mea-
+bucket fills up, it is committed with an mprotect call                    sured on a dual-socket 2.8GHz Westmere Xeon X5660
+and a fresh bucket is allocated. The Memory Protection                    machine, with 64GB of RAM and 24 cores (hyperthread-
+Keys (MPK) feature on upcoming Intel CPUs [16] may                        ing enabled), running Ubuntu 16.04 with GCC 4.8.4.
+allow buckets to be created even more efficiently.
+   Generating function addresses with high entropy (i.e.,                 5.1    SPEC CPU2006 Overhead
+uniformly at random) is a challenging task. The simplest                  We ran Shuffler on all C and C++ benchmarks in SPEC
+allocator would pick random addresses repeatedly until                    CPU2006, over a range of different shuffling periods.
+a free location is found, but this may require many at-                   The SPEC baseline was compiled with its default set-
+tempts due to fragmentation. Instead, we use a Fenwick                    tings (-O2). The shuffled versions were compiled
+Tree (or Binary Indexed Tree) [30,32] for our allocations.                the same way with the addition of -Wl,-q (see Sec-
+Our tree keeps track of all valid addresses for new buck-                 tion 4.3.1), and also -fno-omit-frame-pointer
+ets, storing disjoint intervals; it also tracks the sum of                due to a limitation in our DWARF unwind implementa-
+interval lengths (i.e., the amount of free space). We can                 tion. Since Shuffler does not yet support C++ exceptions,
+select a random number less than this sum and be assured                  we replaced exceptions with conventional control flow in
+that it maps to some valid free location, and compute this                omnetpp (20-line change) and povray (15 lines).
+   6 This also clears the old code from the instruction cache, since      Effect of shuffling rate Figure 5 shows the overhead
+Linux’s updates to the Translation Lookaside Buffer (TLB) flush the       observed by the single-threaded SPEC benchmarks at
+appropriate cache lines as per Section 4.10.4 of the Intel manual [39].   different shuffling rates, excluding the overhead of the
+
+
+
+374    12th USENIX Symposium on Operating Systems Design and Implementation                                    USENIX Association
+                        60
+                                                                       shuffle once                    200ms shuffling                                          100ms shuffling                        50ms shuffling
+ Runtime overhead (%)
+
+                        50
+                        40
+                        30
+                        20
+                        10
+                         0
+                        -10
+                              40
+
+
+                                        40
+
+
+                                                   40
+
+
+                                                             42
+
+
+                                                                       43
+
+
+                                                                                  44
+
+
+                                                                                             44
+
+
+                                                                                                       44
+
+
+                                                                                                                  45
+
+
+                                                                                                                          45
+
+
+                                                                                                                                    45
+
+
+                                                                                                                                                                 45
+
+
+                                                                                                                                                                            46
+
+
+                                                                                                                                                                                      46
+
+
+                                                                                                                                                                                               47
+
+
+                                                                                                                                                                                                           47
+
+
+                                                                                                                                                                                                                     47
+
+
+                                                                                                                                                                                                                                48
+
+
+                                                                                                                                                                                                                                       48
+
+
+                                                                                                                                                                                                                                               ari
+
+
+                                                                                                                                                                                                                                                          ge
+                               0.p
+
+
+                                        1.b
+
+
+                                                   3.g
+
+
+                                                             9.m
+
+
+                                                                        3.m
+
+
+                                                                                   4.n
+
+
+                                                                                             5.g
+
+
+                                                                                                       7.d
+
+
+                                                                                                                    0.s
+
+
+                                                                                                                            3.p
+
+
+                                                                                                                                     6.h
+
+
+                                                                                                                                                                     8.s
+
+
+                                                                                                                                                                            2.l
+
+
+                                                                                                                                                                                       4.h
+
+
+                                                                                                                                                                                                  0
+
+
+                                                                                                                                                                                                           1.o
+
+
+                                                                                                                                                                                                                       3.a
+
+
+                                                                                                                                                                                                                                2.s
+
+
+                                                                                                                                                                                                                                         3.x
+
+
+                                                                                                                                                                                                                                                   thm
+
+
+                                                                                                                                                                                                                                                           o-m
+                                                                                                                                                                                                   .lb
+                                                                                                                                                                                ib
+                                                                                                                     op
+
+
+
+
+                                                                                                                                                                      jen
+
+
+
+
+                                                                                                                                                                                                                                 ph
+
+
+                                                                                                                                                                                                                                           ala
+                                  erl
+
+
+                                             zip
+
+
+                                                        cc
+
+
+
+
+                                                                                       am
+
+
+                                                                                                  ob
+
+
+                                                                                                            ea
+
+
+
+
+                                                                                                                               ov
+
+
+                                                                                                                                         mm
+
+
+
+
+                                                                                                                                                                                           26
+
+
+
+
+                                                                                                                                                                                                                mn
+
+
+                                                                                                                                                                                                                          sta
+                                                                                                                                                                                                       m
+                                                                  cf
+
+
+                                                                            ilc
+
+
+
+
+                                                                                                                                                                                                                                                    eti
+
+
+                                                                                                                                                                                                                                                               ea
+                                                                                                                                                                                 qu
+                                                                                                                      lex
+
+
+                                                                                                                               ray
+
+
+
+
+                                                                                                                                                                                                                                     inx
+                                   be
+
+
+
+
+                                                                                                  mk
+
+
+                                                                                                            lII
+
+
+
+
+                                                                                                                                                                                             4re
+                                              2
+
+
+
+
+                                                                                                                                                                       g
+
+
+
+
+                                                                                                                                                                                                                                              nc
+
+
+                                                                                                                                                                                                                                                     c-m
+                                                                                                                                                                                                                           r
+                                                                                         d
+
+
+
+
+                                                                                                                                                                                                                 etp
+
+
+
+
+                                                                                                                                                                                                                                                                 n
+                                                                                                                                                                                 an
+                                                                                                                                                                er
+                                    nc
+
+
+
+
+                                                                                                                                                                                                                                      3
+
+
+                                                                                                                                                                                                                                               bm
+                                                                                                                                                                                              f
+                                                                                                                                                                                     tum
+
+
+
+
+                                                                                                                                                                                                                     p
+
+
+
+
+                                                                                                                                                                                                                                                         ea
+                                        h
+
+
+
+
+                                                                                                                                                                                                                                                k
+
+
+                                                                                                                                                                                                                                                           n
+                        Figure 5: Shuffler performance (shown as overhead percentage) on SPEC CPU2006 at different shuffling rates.
+
+
+                         40                                                                                                                                     60
+                                                                               Miscellaneous                                                                                                                               Jump table
+
+
+
+
+                                                                                                                                         Runtime overhead (%)
+                         35                                         Update code pointer table                                                                   50                                                Return-address XOR
+                                                                          Fix call instructions                                                                                                                  Code pointer indexing
+                                                                             Sort function list                                                                 40
+                         30
+Time in milliseconds
+
+
+
+
+                                                                               Memcpy code
+                                                                  Stack unwind (synchronous)                                                                    30
+                         25
+                                                                                                                                                                20
+                         20
+                                                                                                                                                                10
+                         15
+                                                                                                                                                                 0
+
+                                                                                                                                                                      40
+                                                                                                                                                                      40 erlbe
+                                                                                                                                                                      40 zip2
+                                                                                                                                                                      42
+                                                                                                                                                                      43 cf
+                                                                                                                                                                      44 ilc
+                                                                                                                                                                      44 amd
+                                                                                                                                                                      44 obm
+                                                                                                                                                                      45 ealII
+                                                                                                                                                                      45
+                                                                                                                                                                      45 ovra
+                                                                                                                                                                      45 mme
+                                                                                                                                                                      46
+                                                                                                                                                                      46 bqua
+                                                                                                                                                                      47 264r m
+                                                                                                                                                                      47
+                                                                                                                                                                      47 mne
+                                                                                                                                                                      48 star
+                                                                                                                                                                      48
+                                                                                                                                                                      ari alanc
+                                                                                                                                                                      ge etic- k
+                         10
+                                                                                                                                                                         0.p
+                                                                                                                                                                         1.b
+                                                                                                                                                                         3.g
+                                                                                                                                                                         9.m
+                                                                                                                                                                         3.m
+                                                                                                                                                                         4.n
+                                                                                                                                                                         5.g
+                                                                                                                                                                         7.d
+                                                                                                                                                                         0.s
+                                                                                                                                                                         3.p lex
+                                                                                                                                                                         6.h
+                                                                                                                                                                         8.s
+                                                                                                                                                                         2.l g
+                                                                                                                                                                         4.h
+                                                                                                                                                                         0.l
+                                                                                                                                                                         1.o
+                                                                                                                                                                         3.a
+                                                                                                                                                                         2.s
+                                                                                                                                                                         3.x inx3
+                                                                                                                                                                         thm
+                                                                                                                                                                         o-m
+                                                                                                                                                                             i
+
+
+                                                                                                                                                                            bm f
+                                                                                                                                                                               o
+
+
+
+
+                                                                                                                                                                               j
+
+
+
+
+                                                                                                                                                                               p
+                                                                                                                                                                               c
+
+
+
+
+                                                                                                                                                                                 e
+
+
+
+
+                                                                                                                                                                                 ea ean
+                                                                                                                                                                                  c
+
+
+
+
+                                                                                                                                                                                  p
+
+
+
+
+                                                                                                                                                                                  h
+                          5
+
+
+
+
+                                                                                                                                                                                   n
+
+
+
+
+                                                                                                                                                                                     n
+                                                                                                                                                                                      k
+
+
+
+
+                                                                                                                                                                                      y
+
+
+
+
+                                                                                                                                                                                      tpp
+                                                                                                                                                                                       e
+                                                                                                                                                                                       ntu
+
+
+
+
+                                                                                                                                                                                       m
+                                                                                                                                                                                       nc
+
+
+
+
+                                                                                                                                                                                       r
+
+
+
+
+                                                                                                                                                                                        bm
+                                                                                                                                                                                          h
+                          0
+                              40
+                              40 per
+                              40 bzip nch
+                              42 gcc
+                              43 mcf
+                              44 milc
+                              44 nam
+                              44 gob
+                              45 dea
+                              45 sop
+                              45 pov
+                              45 hm
+                              46 sjen r
+                              46 libq
+                              47 h26 ntu
+                              47 lbm f
+                              48 asta
+                              48 sph
+                                 0.
+                                 1. lbe
+                                 3. 2
+                                 9.
+                                 3.
+                                 4.
+                                 5. d
+                                 7. m
+                                 0. lII
+                                 3. lex
+                                 6. ra
+                                 8. me
+                                 2. g
+                                 4. ua
+                                 0. 4r m
+                                 3.
+                                 2. r
+                                 3. inx
+                                    xa 3
+                                      la
+
+
+
+
+                                                                                                                                     Figure 7: Static transformation overheads in SPEC CPU.
+                                        n
+                                          k
+
+
+
+
+                                          y
+
+
+
+
+                                          e
+
+
+
+
+Figure 6: SPEC CPU continuous shuffling breakdown.
+Synchronous (stack unwind) overhead is barely visible                                                                                points of the approximation. For instance, xalancbmk
+at the bottom. Data for omnetpp was not gathered.                                                                                    was predicted to use 61.31% of the CPU in the Shuffler
+                                                                                                                                     thread and in fact used 58.64%. This overhead is exam-
+                                                                                                                                     ined in more detail in Section 5.2.
+Shuffler thread. The average overheads are 7.99% (shuf-                                                                              Synchronous overhead The only synchronous work
+fling once), 13.5% (200ms shuffling), 13.7% (100ms                                                                                   in Figure 6 is the short time when the program thread
+shuffling), and 14.9% (50ms shuffling). Considering that                                                                             is interrupted via a signal to perform stack unwind-
+thousands of shuffles were performed in each case (the                                                                               ing. Shuffler’s stack unwind performance is linear in
+runtime per program is from 3.5–10 minutes), the ob-                                                                                 the call stack depth, processing 3247 stack frames per
+served overhead is acceptable. Note that faster shuf-                                                                                millisecond (including the thread barrier synchronization
+fling rates do not cause significant slowdown, because                                                                               time between Shuffler and the program threads). Most
+the static code rewriting cost is paid only once (up-front).                                                                         SPEC programs have modest call stack depths, except
+Asynchronous overhead By design, Shuffler offloads                                                                                   xalancbmk, where certain stages have call stacks at
+the majority of the shuffling computations onto another                                                                              least 20,000 deep (up to 45,000), and take up to 6 ms
+CPU core (see Figure 6). We assume that the protected                                                                                to unwind. The highest average unwind time is 0.53 ms
+system is not at full capacity and has sufficient cycles to                                                                          for gcc; the Shuffler thread unwinds itself in ∼0.025 ms.
+execute the Shuffler thread concurrently.
+                                                                                                                                     5.1.1                                 Static overhead on SPEC CPU
+   We can, however, approximate the shuffling overhead:
+the asynchronous shuffling time divided by the shuf-                                                                                 In Figure 7, we break down the overhead observed due to
+fling period yields the CPU load. Assuming gcc asyn-                                                                                 static code transformations (when only shuffling once).
+chronously shuffles in 25 milliseconds, it would use 50%                                                                             This overhead is purely from the inserted instructions.
+of the offload core in a shuffle period of 50 milliseconds,                                                                          The average overhead is 2.68% due to jump table rewrit-
+and 25% in a shuffle period of 100 milliseconds. We                                                                                  ing, 4.36% due to return address encryption, and 4.78%
+confirmed this approximation by measuring the reported                                                                               due to code pointer abstraction. Jump table numbers are
+CPU usage once per second, as each SPEC CPU program                                                                                  relative to a baseline with jump tables; everything else,
+ran. The true overheads were within a few percentage                                                                                 to one without (the baselines only differ by 0.45%).
+
+
+
+USENIX Association                                                                12th USENIX Symposium on Operating Systems Design and Implementation                                                                                                               375
+Normalized throughput (%)   100                                                                                                                40000
+
+
+
+
+                                                                                                                  Throughput (trans/second)
+                            80
+                                                                                                                                               30000
+                            60
+
+                            40                                                                                                                 20000
+                                                                                      shuffle 100ms
+                            20                                                       100ms nice+19
+                                                                                       shuffle 50ms                                                                                            baseline
+                                                                                                                                               10000                                     shuffle 100ms
+                             0                                                                                                                                                            shuffle 50ms
+                                    1-
+
+                                           2-
+
+                                                  1-
+
+                                                         2-
+
+                                                                4-
+
+                                                                       2-
+
+                                                                              3-
+
+                                                                                     6-
+
+                                                                                            2-
+
+                                                                                                   4-
+
+                                                                                                           8-
+                                                                                                                                                                                        100ms nice+19
+                                      on
+
+                                             on
+
+                                                    on
+
+                                                           on
+
+                                                                  on
+
+                                                                         on
+
+                                                                                on
+
+                                                                                       on
+
+                                                                                              on
+
+                                                                                                     on
+
+                                                                                                             on
+                                                                                                                                                  0
+                                      -1
+
+                                             -1
+
+                                                    -2
+
+                                                           -2
+
+                                                                  -2
+
+                                                                         -3
+
+                                                                                -3
+
+                                                                                       -3
+
+                                                                                              -4
+
+                                                                                                      -4
+
+                                                                                                             -4
+                                                                                                                                                       1      2           4           6            12         24
+                                                                                                                                                            Number of worker processes (pinned to 4 cores)
+Figure 8: Shuffler thread impact on Nginx throughput.
+                                                                                                                                              (a) Nginx workers and Shuffler threads pinned to 4 cores.
+t-on-n means t worker processes pinned to n cores.
+
+                                                                                                                                               40000
+
+
+
+
+                                                                                                                  Throughput (trans/second)
+Jump tables Jump table overhead can be high, because
+                                                                                                                                               30000
+our transformation to support code pointer indices is in-
+efficient for position-dependent jump tables (see Sec-                                                                                         20000
+tion 4.2). With greater compiler integration or more thor-                                                                                                                                     baseline
+                                                                                                                                                                                         shuffle 100ms
+                                                                                                                                               10000
+ough binary rewriting, this overhead can be reduced.                                                                                                                                      shuffle 50ms
+                                                                                                                                                                                        100ms nice+19
+                                                                                                                                                  0
+Return-address encryption The return-address en-                                                                                                       1     2           4            6            12         24
+cryption overhead increases as the program makes more                                                                                                      Number of worker processes (run on all 12 cores)
+
+function calls. The 4.36% overhead is higher than for                                                                                           (b) Shuffled Nginx running on all 12 available cores.
+a straightforward stack canary scheme. However, it
+also provides disclosure resilience for return addresses,                                                         Figure 9: Shuffled Nginx performance at a larger scale.
+which is essential for our method. Other strong shadow
+stack schemes are available [22], with comparable per-
+formance. We could use dynamically allocated table                                                                30-second runs. Siege reported a latency of less than 10
+indices for return addresses, but disrupting call/ret                                                             milliseconds, and a concurrency level between 30.86 and
+pairs has high performance overhead [22, 43].                                                                     31.76, for all baseline and shuffled test cases.
+Code pointer abstraction The code pointer abstrac-
+                                                                                                                  Shuffler thread overhead First, we investigated the
+tion overhead is high when the program makes a large
+                                                                                                                  performance of Shuffler threads in Nginx. In the be-
+number of indirect calls. For instance, xalancbmk
+                                                                                                                  ginning, Nginx has one master process and one Shuffler
+makes 3.35 million indirect calls on the test input size,
+                                                                                                                  thread, and then it forks into a user-specified number of
+3.60 billion calls on train, and likely an order of magni-
+                                                                                                                  worker processes (each with their own Shuffler thread).
+tude more on ref. This overhead is mostly unavoidable;
+                                                                                                                  In our evaluation, we pinned all Nginx workers and their
+the layer of indirection introduced by these transforma-
+                                                                                                                  associated Shuffler threads to a case-dependent number
+tions is what allows Shuffler to invalidate old code ad-
+                                                                                                                  of cores, and excluded the master and its Shuffler thread
+dresses without using (code) pointer tracking. We con-
+                                                                                                                  by pinning them to a different core on the same socket.
+firmed with the Linux perf tool that the percentage
+overhead from code pointer abstraction corresponds to                                                                The results are shown in Figure 8. In the 1-on-1 case,
+the percentage of the newly inserted instructions.                                                                there is one Nginx worker process and its Shuffler thread
+                                                                                                                  on a single core. These two threads will compete for
+5.2                               Nginx Overhead                                                                  scheduling time slices on the same core, and whenever
+We ran performance experiments on the Nginx 1.4.6                                                                 the Shuffler thread is scheduled, throughput is stalled
+web server. Our setup used two dual hex-core machines                                                             (since Nginx can only run on the same core). Shuf-
+on a dedicated gigabit network, each with Turbo mode                                                              fler takes about 15 milliseconds to shuffle Nginx, so we
+and hyperthreading disabled (hence 12 cores each). The                                                            would expect 15% slowdown at 100 millisecond shuf-
+client machine was the same one used for SPEC CPU,                                                                fling and 30% slowdown at 50 millisecond shuffling. The
+and the server had two 2.50GHz Xeon E5-2640 CPUs.                                                                 measurements track this expectation quite closely.
+   To generate client load, we used the multithreaded                                                                Some cases have greater overcommitting, e.g., 4-on-2
+Siege [31] benchmarking tool. We used a request size                                                              has four Nginx workers plus four Shuffler threads on two
+of 100 bytes with 32 concurrent connections. This con-                                                            cores. Overhead is still reasonable, and the throughput is
+figuration ensures that the server is CPU-bound; larger                                                           around 85%-90% of the baseline. Setting the Shuffler
+sizes may exceed network bandwidth, while more con-                                                               threads to lower priority (nice +19) at 100 ms does not
+nections cause CPU scheduling delays on the client ma-                                                            increase throughput here, although it does help when a
+chine. Measurements are reported as the average of five                                                           greater portion of the system is in use (see below).
+
+
+
+376                               12th USENIX Symposium on Operating Systems Design and Implementation                                                                                  USENIX Association
+Transactions per second   1000                                                               Program     Code + Syms/Relocs    Data Structs + Overhead
+                          800
+                                                                                             Shuffler     0.16MB + 0.15MB        (included below)
+                                                                                             SQLite       2.20MB + 1.63MB       32.2MB + 23.7MB
+                          600
+                                                                                              Nginx       3.14MB + 2.68MB       45.7MB + 37.7MB
+                          400                                           baseline              Xalan       4.36MB + 5.09MB       76.7MB + 44.3MB
+                                                                    shuffle once
+                          200                                shuffle every 50ms
+                                                                                                 Figure 11: Program size and Shuffler overhead.
+                            0
+                                 1   2     3         4        5         6          7   8
+                                         Number of concurrent client threads
+
+                                                                                           So using multithreaded workers instead of multiprocess
+Figure 10: MySQL transaction throughput as measured
+                                                                                           workers can amortise Shuffler’s performance overhead,
+by SysBench. Shuffle once and shuffle every 50ms incurs
+                                                                                           with an appropriate tradeoff in security (see Section 6.2).
+the same overhead.
+                                                                                           SQLite SQLite has a reasonably small codebase which
+                                                                                           only takes the Shuffler thread 5 milliseconds to shuffle.
+Full-scale Nginx overhead In our second set of Nginx                                       We shuffled it at 20 ms for a week without incident.
+experiments, we pinned all threads (including the master                                   Mozilla’s SpiderMonkey We shuffled the JavaScript
+process) to a certain number of cores. Figure 9a shows                                     engine SpiderMonkey and it passed its test suite of 3600
+the results when pinned to four cores on the same socket,                                  test cases. We had to disable JIT code generation (Ion-
+and Figure 9b shows the results with no pinning (i.e.,                                     Monkey); Shuffler could in future handle JIT code if it
+all 12 cores available for scheduling). In the four-core                                   was informed of when new code chunks were generated.
+case, the overhead starts to get very high with 12 and 24
+workers. This is because the Linux scheduler must try to                                   5.4     Memory Overhead
+place all worker threads, Shuffler threads, and the master                                 Figure 11 reports the code/relocation/symbol section
+(for a total of 26 or 50 threads) onto a mere four cores. To                               sizes for programs and their libraries. Shuffler’s total
+assist the scheduler, we made each Shuffler thread set its                                 memory overhead consists of: an in-flight copy of all
+nice value to +19 (low priority) at 100 ms, which results                                  code sections; the code pointer table (1MB); one signal
+in longer shuffling latencies but greater throughput since                                 stack (64KB) per thread; metadata structures like reloca-
+Nginx worker threads get more CPU time.                                                    tion and symbol hash tables; and the current permuted
+   In the case of no CPU pinning (Figure 9b), Shuffler                                     list of functions (32 bytes per function). For alloca-
+performance tracks the baseline very well. There is less                                   tion efficiency, code copies are stored in a preallocated
+overcommitting here: even in the 24 worker case, each                                      160MB sandbox. We use a custom malloc implemen-
+core has two workers and two Shuffler threads to sched-                                    tation [41], and report its bookkeeping/fragmentation
+ule. In the nice+19 case, shuffling latencies (for 24-on-                                  overhead separately. The permuted function list is de-
+12) are high with average 18.1 ms and std. dev. 266,                                       stroyed and recreated for each shuffle period.
+instead of the original average 17.4 ms, std. dev. 39.
+Overall, we measured small speedups over the baseline,                                     5.5     TASR Performance Comparison
+which is likely experimental noise; Shuffler threads do                                    The closest re-randomization system to Shuffler is
+not significantly impact the overall system performance.                                   TASR [7], which has a reported overhead of 0–10%
+This full-system experiment incorporates the master pro-                                   (2.1% average) on SPEC CPU. However, those numbers
+cess overhead, as well as kernel I/O threads, which nor-                                   are against a baseline compiled with -Og, which only
+mally ignore userspace CPU pinning (and use idle cores).                                   performs optimizations that preserve debugging informa-
+                                                                                           tion. Such optimizations are fairly limited: we found that
+5.3                         Other Macro Benchmarks
+                                                                                           SPEC CPU with -Og is 30% slower than with the normal
+MySQL We shuffled MySQL continuously every                                                 optimization level -O2. In other words, TASR’s perfor-
+50 ms (asynchronous shuffling takes 30 ms), querying                                       mance overhead is 30-40% relative to the true baseline
+its 10 million row database using SysBench on local-                                       (while Shuffler’s is under 15%). Unfortunately, using
+host. The machine had 24 cores and MySQL used the                                          -Og is intrinsic to any scheme like TASR that requires
+default of 16 threads. Figure 10 shows that the perfor-                                    accurate tracking of source-level variables.
+mance overhead (30.9%) is almost completely due to                                            Additionally, TASR’s scheme of randomizing on I/O
+static rewriting, and shuffling every 50ms has the same                                    system call pairs provides strong guarantees, but seems
+performance as shuffling once. This is partially because                                   unlikely to scale to real-world server applications. In the
+unlike Nginx, where workers are separate processes and                                     case of Nginx, we measured that processing a 100KB re-
+thus require separate Shuffler threads, MySQL worker                                       quest takes 0.22 milliseconds. Let us assume that TASR
+threads are all randomized by a single Shuffler thread.                                    can randomize Nginx in 15 milliseconds (note that this
+
+
+
+USENIX Association                                            12th USENIX Symposium on Operating Systems Design and Implementation                  377
+is Shuffler’s rate—TASR is likely to take even longer             Our argument against JIT-ROP is threefold. First, the
+since it injects and runs a pointer updater process). Since    attacker must be able to obtain the first valid code ad-
+TASR re-randomizes after each request, it would incur          dress, and as described for indirect JIT-ROP, there is no
+15 milliseconds of latency per 0.22 milliseconds of use-       accessible source of code pointers in the program. Thus
+ful work, resulting in 1.5% of the original throughput.        the attacker must resort to brute force or side channels (as
+The scheme could be extended to allow multiple requests        for Blind ROP below). Second, once an attack has been
+to run in parallel, but this would still require 68 threads    completely constructed, there is no easy way to jump to
+on 68 cores to maintain the original throughput.               an address of the attacker’s choosing: indirect calls and
+                                                               jumps treat their operands as table indices, not addresses,
+6     Security Analysis                                        while return statements mangle the return address before
+In this section we show how Shuffler defends against ex-       branching to a target. The attacker must therefore use a
+isting attacks assuming all its mechanisms are in place,       partial return address overwrite (described below in Sec-
+including code pointer indirection, return address en-         tion 6.2), which itself has a significant chance of failure.
+cryption, and continuous shuffling every r milliseconds.          Thirdly, and most importantly, the entire attack must
+Then we discuss other possible attacks against the Shuf-       be completed within the shuffle period of r milliseconds.
+fler infrastructure, and follow up with some case studies.     No useful information carries over from one shuffle pe-
+                                                               riod to the next, and all previously discovered code pages
+6.1    Analysis of Traditional Attacks                         and gadgets are immediately erased. If the attacker can
+Normal ROP It is fairly obvious that a traditional ROP         do everything in r milliseconds, they win; thus, the de-
+attack will fail when the target is being shuffled, because    fender should select a small enough r to disrupt any an-
+the addresses of gadgets are hard-coded into the exploit.      ticipated attacks. We discuss the attack time required in
+Shuffler’s code sandbox currently has 27 bits of entropy       Section 6.3. The fastest published attack times are on the
+(a 31-bit sandbox should be possible as per Section 4.1)       order of several seconds, not tens of milliseconds.
+and gadgets could be anywhere in the sandbox. Thus,            Blind ROP Blind ROP [8] tries to infer the layout of a
+if the ROP attack uses N distinct gadgets, the chance of       server process by probing its workers, which are forked
+it succeeding is approximately 2−27N . Any attack which        from the parent and have the same layout. The attack
+desires better odds needs to incorporate a memory dis-         uses a timing channel to infer information about the par-
+closure component to discover what Shuffler is doing.          ent based on whether the child crashed or not. Shuffler
+                                                               easily thwarts this attack because it randomizes child and
+Indirect JIT-ROP Indirect JIT-ROP relies on leaked
+                                                               parent processes independently.
+code pointers and computes gadgets accordingly. Be-
+cause code pointers are replaced with table indices, the       6.2    Shuffler-specific Attacks
+attacker cannot gather code pointers from data structures;
+                                                               Breaking XOR encryption Our XOR encryption is
+nor can the attacker infer code pointers from data point-
+                                                               less vulnerable to brute force than typical XOR ciphers.
+ers, since the relative offset between code and data sec-
+                                                               Leaking multiple return addresses does not allow the at-
+tions changes continuously. While the attacker can dis-
+                                                               tack to easily construct linear relations, because there are
+close indices, these are not nearly as useful as addresses:
+                                                               two unknowns: random values (addresses) encrypted un-
+they can only be used to jump to the beginning of a func-
+                                                               der a random key. The addresses are re-randomized dur-
+tion, and they cannot reveal the locality of nearby func-
+                                                               ing each shuffle period, and the XOR key could be too.
+tions. We assume indices are randomly ordered at load
+                                                               If every function uses it own key, the attacker’s task be-
+time, with gaps (traps) in the index space to prevent an
+                                                               comes even harder [10]. The keys are stored at unknown
+attacker from easily brute-forcing it [18]. The table itself
+                                                               addresses in thread-local storage. While there is a small
+is a potential source of information, but the table’s loca-
+                                                               window of two instructions after calls during which the
+tion is randomized and it is continuously moved (see Sec-
+                                                               unencrypted return address is visible on the stack, this
+tion 6.2 below). Return addresses are encrypted with an
+                                                               would be difficult to exploit because the attacker cannot
+XOR cipher, so disclosing them does not reveal true code
+                                                               insert any intervening instructions—though a determined
+addresses. In fact there are no sources of code pointers
+                                                               attacker might try to do so from another thread.
+accessible to an attacker by way of memory disclosure,
+                                                                  It is possible to bypass XOR in other ways. For exam-
+and so indirect JIT-ROP is impossible by construction.
+                                                               ple, an attacker might partially overwrite an encrypted re-
+Direct JIT-ROP In direct JIT-ROP [55], the attacker            turn address, attempting to increment the return address
+is assumed to know one valid code address, and employs         by a small amount without knowing the plaintext value.
+a memory disclosure recursively, harvesting code pages         This could be used to initiate execution of a misaligned
+and finding enough gadgets for a ROP attack. A control         gadget, or to trampoline through a return instruction and
+flow hijack is used to kick off the exploit execution.         jump straight to an attacker-controlled address. Such an
+
+
+
+378    12th USENIX Symposium on Operating Systems Design and Implementation                          USENIX Association
+attack would be difficult; the attacker would need to find                  Shuffler’s code pointer table might itself be used to ex-
+a function on the call stack with appropriate known code                 ecute functions, or read or write function locations. As
+layout, and then brute-force several bits of the canary.                 described earlier in Section 6.1, we assume that the table
+                                                                         contains traps or invalid entries. This impedes execution
+Ciphertext-only attacks The attacker could attempt
+                                                                         of gadgets and requires the index-to-code mapping to be
+to swap valid code pointer indices. This allows an at-
+                                                                         unravelled first. However, the table can be read and writ-
+tacker to jump to the beginning of functions whose ad-
+                                                                         ten directly with %gs-relative gadgets—which are not
+dress is taken, similar to the restrictions under coarse-
+                                                                         used by shuffled code but may occur at misaligned off-
+grained Control Flow Integrity (CFI) [61, 62]—and such
+                                                                         sets. Writes can be disallowed using page permissions.
+defenses have been bypassed [23, 36]. The mapping be-
+                                                                         Reads yield information that is only useful for one shuf-
+tween indices and functions would have to first be dis-
+                                                                         fle period; it is also a “chicken-and-egg” problem to rely
+covered (subject to permutation and traps). We consider
+                                                                         on such a gadget to find one’s gadgets.
+this a data-only attack [12]. As per Section 2.1, we do
+                                                                            Although the table contains many addresses that the
+not attempt to add to the literature for data-only attacks.7
+                                                                         attacker would like to disclose, we assume that the ta-
+   The attacker might swap valid encrypted return ad-
+                                                                         ble location is randomized and is continuously moving
+dresses on the stack. This is equivalent to jumping to
+                                                                         during the shuffling process. The table’s location is
+call-preceded gadgets (as in coarse-grained CFI), but us-
+                                                                         only stored in kernel data structures and the inaccessi-
+ing only those functions which occur on the call stack.
+                                                                         ble model-specific register %gs. While x86 has a new
+While such an attack may be theoretically possible, it
+                                                                         instruction to read %gs, called RDGSBASE, it must be
+has not been demonstrated in the literature—especially
+                                                                         enabled through processor control flags (Linux v4.6 does
+within the constraints of a single shuffle period, where
+                                                                         not support that feature). Thus, the attacker must find the
+return addresses change every r milliseconds.
+                                                                         table’s location through cache timing attacks or alloca-
+Parallel attacks When Shuffler is defending a multi-                     tion spraying [37, 48], which has not been shown to be
+threaded program, every thread uses the same shuffled                    effective against a continuously moving target.
+code layout. Thus, an attacker might run a parallel dis-                    Finally, even if all of Shuffler’s data is disclosed, the
+closure attack, multiplying the information that may be                  addresses for the next shuffle period can be made unpre-
+gathered from a single-threaded program. However, par-                   dictable by reseeding Shuffler’s random number genera-
+allel disclosure is limited by dependencies—often one                    tor with the kernel-space PRNG /dev/urandom.
+page’s address is computed from another’s content, so                    Shuffler thread compromise If the Shuffler thread
+the disclosures are not parallelizable. In the worst case,               crashes for whatever reason, the target program could
+defending a parallel attack requires a linearly faster shuf-             continue executing its current copy of code unhindered
+fling rate. Currently, the user can run a multiprocess pro-              (and undefended). To guard against this, we install sig-
+gram instead (like Nginx) to avoid this issue. We also                   nal handlers for common fatal signals. Our default policy
+used the %gs register to store our code pointer table in-                is to terminate the process if a crash occurs in Shuffler
+tentionally so that code could be shared between threads.                code. We could also attempt to restart the Shuffler thread
+It would be fairly straightforward to use the thread-local               (as is done on fork). Instead of causing an outright crash,
+%fs register instead to maintain separate code copies                    the attacker could attempt to hang the Shuffler thread,
+and pointer tables for each thread, at a corresponding in-               e.g., by pretending that another thread has been created
+crease in memory and CPU use.                                            through data structure corruption. This particular tech-
+Exploiting the Shuffler infrastructure Since Shuffler                    nique would cause all threads to hang in the post-unwind
+runs in an egalitarian manner in the same address space                  synchronization barrier, inside Shuffler code, which is
+as the target, it may be vulnerable to attack. Shuffler’s                not very useful for an attacker. Still, if a user is concerned
+code is shuffled and defended in the same way as the tar-                that the Shuffler thread may be compromised, an exter-
+get, and any specific functionality (e.g., dynamic index                 nal watchdog can periodically ensure (e.g., by examining
+allocation) is not accessible through static references.                 /proc/<pid>/maps) that shuffling is still occurring.
+However, Shuffler’s data structures might be disclosed                   6.3    Case Studies
+at runtime—e.g., to reveal the location of every chunk of
+code. We are careful to place sensitive information in ex-               Disclosing memory pages When conducting a JIT-
+actly one data structure, the list of chunks, which is itself            ROP attack, the attacker has a tradeoff: either quickly
+destroyed and moved in each shuffle period. There is a                   scan memory pages for desired gadgets, which may re-
+single global pointer to this list, which is stored in the               quire many source pages; or, spend more time looking
+%gs table along with code pointers.                                      for gadgets in a small number of pages, which can be
+                                                                         computationally prohibitive. The original JIT-ROP [55]
+  7 Thwarting this means updating indices at runtime; see Section 3.2.   attack searches through 50 pages to find the gadgets for
+
+
+
+USENIX Association                       12th USENIX Symposium on Operating Systems Design and Implementation                     379
+an attack, and takes 2.3–22 seconds to carry out a full ex-    7   Discussion and Future Work
+ploit. The ROP compiler Q [52] can attack executables as       The commonly accepted wisdom is that performing anal-
+small as 20KB, but due to their use of heavyweight sym-        ysis on binaries is challenging. In fact, while hand-
+bolic execution and constraint solving, their published        crafted binaries can be pathological, compiler-generated
+real-world attack computation times are 40–378 seconds.        code is relatively straightforward to disassemble. Thus,
+   Fetching pages takes time because real memory dis-          building binary-level defenses is quite possible, espe-
+closures do not execute instantaneously. The origi-            cially for symbol- and relocation-augmented binaries.
+nal JIT-ROP [55] attacks can harvest 3.2, 22.4, and               We are able to perform continuous re-randomization
+84 pages/second (e.g., requiring between 12 and 312            quite efficiently. This is partially because program code
+milliseconds per page). We reproduced Heartbleed on            size is small, and because the cost of code rewriting is
+OpenSSL 1.0.1f using Metasploit [45] and found that            paid only once up-front (not during each shuffle). How-
+the attack takes 60ms to complete (17.2ms per additional       ever, while shuffling in a separate thread is excellent for
+disclosure), when the attacker is on the local machine.        efficiency, it can lead to unpredictable shuffling laten-
+                                                               cies, especially under load. Ideally, the target code would
+Network communication latency For server pro-                  need to check in periodically with Shuffler and not run
+grams, the network communication latency must be               indefinitely. Also, while we currently use a single Shuf-
+added to every memory disclosure’s execution time. Ac-         fler thread, the shuffling process is parallelizable to mul-
+cording to data from WonderProxy [50], long-distance           tiple worker threads if higher shuffling rates are desired.
+packet speeds are about 22% the speed of light. We                Most defensive techniques exist outside the infrastruc-
+tested this by communicating between servers on the east       ture they defend, or declare themselves part of the trusted
+and west coast of the United States, observing 65.94 and       computing base. We hope that Shuffler’s design will in-
+67.57 ms ping times where 59.27 was predicted. Thus,           spire more egalitarian techniques, and in general more
+every millisecond of round-trip ping implies a physical        techniques that pay attention to their own attack surface.
+separation of 41 miles (66 km). For example, to per-
+form a single disclosure and then a control-flow hijack        8   Conclusion
+against a server shuffled every 20 milliseconds, the at-       We present Shuffler, a system which defends against
+tacker would need to be within 820 miles (1320 km).            all forms of code reuse through continuous code re-
+   Continuous re-randomization ensures that addresses          randomization. Shuffler randomizes the target, all of the
+are only valid for a short time period. One could elimi-       target’s libraries, and even the Shuffler code itself—all
+nate this time window entirely by introducing artificial       within a real-time shuffling deadline. Our focus on egali-
+latency for requests. Each request response would be           tarian defense allows Shuffler to operate at the same level
+held in an outgoing queue until a re-randomization has         of privilege as the target, from within the same address
+occurred—increasing the server’s latency, but guarantee-       space, enabling deployment in environments such as the
+ing that all leaked information is already out-of-date.        cloud. We require no modifications to the compiler or
+                                                               kernel, nor access to source code, leveraging only exist-
+Small-scale JIT-ROP attack We created a small vul-             ing compiler flags to preserve symbols and relocations.
+nerable server to simulate a JIT-ROP scenario. The pro-        For the best possible performance, we perform shuffling
+gram prints its stack canary and a known code address,         asynchronously, making use of spare CPU cycles on idle
+using inline assembly to read the code pointer table. We       cores. Programs spend 99.7% of their time running un-
+have an 8-byte memory disclosure (a request which over-        hindered, and only 0.3% of their time running stack un-
+runs a buffer and corrupts a pointer). We use this vulner-     winding to migrate between copies of code. Shuffler can
+ability repeatedly to leak a full 4KB page (which takes        randomize SPEC CPU every 50 milliseconds with 14.9%
+8 milliseconds over loopback). Finally, we overwrite a         overhead. We shuffled real-world applications including
+return address to point at a leaked function. With 8 mil-      MySQL, SQLite, Mozilla’s SpiderMonkey, and Nginx.
+lisecond shuffling or faster, the attack crashes the target;   Finally, Shuffler scales well on Nginx, up to a full sys-
+at slower shuffling rates, the attack succeeds.                tem load of 24 worker processes on 12 cores.
+
+Real-world Blind-ROP attack We reproduced the                  9   Acknowledgements
+Blind-ROP [8] attack against Nginx 1.4.0 (using CVE-           We thank the anonymous reviewers, our shepherd An-
+2013-2028 [44]). We measured that the attack takes             drew Baumann, and Mihir Nanavati for their valuable
+seven minutes to complete. When Nginx was shuffled,            comments. This paper was supported in part by ONR
+the attack was unable to find the Procedure Linkage Ta-        N00014-12-1-0166 and N00014-16-1-2263; NSF CCF-
+ble or stack canary; it received false feedback since par-     1162021, CNS-1054906, and CNS-1564055; an NSF
+ent and child processes are randomized independently.          CAREER award; and an NSERC PGS-D award.
+
+
+
+380   12th USENIX Symposium on Operating Systems Design and Implementation                           USENIX Association
+References                                                               [20] CVE DETAILS. Vulnerability distribution of CVE security vul-
+                                                                              nerabilities by types. https://www.cvedetails.com/
+ [1] A BADI , M., B UDIU , M., E RLINGSSON , U., AND L IGATTI , J.
+                                                                              vulnerabilities-by-types.php, 2016.
+     Control-flow integrity. In Proc. of ACM CCS (2005).
+                                                                         [21] DABAH , G.     distorm3.           http://ragestorm.net/
+ [2] A LEPH O NE. Smashing the stack for fun and profit.
+                                                                              distorm/, 2003–2012.
+     https://users.ece.cmu.edu/~adrian/630-f04/
+     readings/AlephOne97.txt, 1997.                                      [22] DANG , T. H., M ANIATIS , P., AND WAGNER , D. The perfor-
+                                                                              mance cost of shadow stacks and stack canaries. In Proc. of ACM
+ [3] A RCH W IKI. Prelink. https://wiki.archlinux.org/
+                                                                              CCS (2015), pp. 555–566.
+     index.php/Prelink, 2015.
+                                                                         [23] DAVI , L., L EHMANN , D., S ADEGHI , A.-R., AND M ONROSE ,
+ [4] BACKES , M., H OLZ , T., KOLLENDA , B., KOPPE , P., N ÜRN -
+                                                                              F. Stitching the gadgets: On the ineffectiveness of coarse-grained
+     BERGER , S., AND P EWNY, J. You can run but you can’t read:
+                                                                              control-flow integrity protection. In Proc. of USENIX Security
+     Preventing disclosure exploits in executable code. In Proc. of
+                                                                              (Aug. 2014).
+     ACM CCS (2014).
+ [5] BACKES , M., AND N ÜRNBERGER , S. Oxymoron: Making fine-            [24] DAVI , L., L IEBCHEN , C., S ADEGHI , A.-R., S NOW, K. Z., AND
+     grained memory randomization practical by allowing code shar-            M ONROSE , F. Isomeron: Code randomization resilient to (just-
+     ing. In Proc. of USENIX Security (2014), pp. 433–447.                    in-time) return-oriented programming. In Proc. of NDSS (2015).
+
+ [6] B HATKAR , S., S EKAR , R., AND D U VARNEY, D. C. Efficient         [25] D EBIAN.    Hardening - Debian Wiki.                    https:
+     techniques for comprehensive protection from memory error ex-            //wiki.debian.org/Hardening, 2015.
+     ploits. In Proc. of USENIX Security (2005), pp. 271–286.            [26] D EBIAN.    sbuild - Debian Wiki.                    https://
+ [7] B IGELOW, D., H OBSON , T., RUDD , R., S TREILEIN , W., AND              wiki.debian.org/sbuild, 2016.
+     O KHRAVI , H. Timely rerandomization for mitigating memory          [27] E AGLE , C. The IDA pro book: the unofficial guide to the world’s
+     disclosures. In Proc. of ACM CCS (2015), pp. 268–279.                    most popular disassembler. No Starch Press, 2011.
+ [8] B ITTAU , A., B ELAY, A., M ASHTIZADEH , A., M AZIERES , D.,        [28] E VANS , I., L ONG , F., OTGONBAATAR , U., S HROBE , H., R I -
+     AND B ONEH , D. Hacking blind. In Proc. of IEEE S&P (2014),              NARD , M., O KHRAVI , H., AND S IDIROGLOU -D OUSKOS , S.
+     pp. 227–242.                                                             Control jujutsu: On the weaknesses of fine-grained control flow
+ [9] B LETSCH , T., J IANG , X., F REEH , V. W., AND L IANG , Z.              integrity. In Proc. of ACM CCS (2015), pp. 901–913.
+     Jump-oriented programming: a new class of code-reuse attack.        [29] F EDORA.   Harden All Packages - Fedora Project.
+     In Proc. of ACM CCS (2011), pp. 30–40.                                   https://fedoraproject.org/wiki/Changes/
+[10] B RADEN , K., C RANE , S., DAVI , L., F RANZ , M., L ARSEN , P.,         Harden_All_Packages, 2016.
+     L IEBCHEN , C., AND S ADEGHI , A.-R. Leakage-resilient layout       [30] F ENWICK , P. M. A new data structure for cumulative frequency
+     randomization for mobile devices. In Proc. of NDSS (2016).               tables. Software: Practice and Experience 24, 3 (1994), 327–336.
+[11] C ARLINI , N., BARRESI , A., PAYER , M., WAGNER , D., AND           [31] F ULMER , J. Siege home.        https://www.joedog.org/
+     G ROSS , T. R. Control-flow bending: On the effectiveness of             siege-home/, 2012.
+     control-flow integrity. In Proc. of USENIX Security (2015),
+     pp. 161–176.                                                        [32] G EEKS F OR G EEKS. Binary indexed tree or Fenwick tree.
+                                                                              http://www.geeksforgeeks.org/binary-indexed-
+[12] C HEN , S., X U , J., S EZER , E. C., G AURIAR , P., AND I YER ,         tree-or-fenwick-tree-2/, 2015.
+     R. K. Non-control-data attacks are realistic threats. In Proc. of
+     USENIX Security (2005).                                             [33] G IONTA , J., E NCK , W., AND N ING , P. HideM: Protecting the
+                                                                              contents of userspace memory in the face of disclosure vulnera-
+[13] C HEN , Y., WANG , Z., W HALLEY, D., AND L U , L. Remix: On-             bilities. In Proc. of ACM CODASPY (2015), pp. 325–336.
+     demand live randomization. In Proc. of ACM CODASPY (2016),
+     pp. 50–61.                                                          [34] G IUFFRIDA , C., K UIJSTEN , A., AND TANENBAUM , A. S.
+                                                                              Enhanced operating system security through efficient and fine-
+[14] C ONTI , M., C RANE , S., DAVI , L., F RANZ , M., L ARSEN , P.,          grained address space randomization. In Proc. of USENIX Secu-
+     N EGRO , M., L IEBCHEN , C., Q UNAIBIT, M., AND S ADEGHI ,               rity (2012), pp. 475–490.
+     A.-R. Losing control: On the effectiveness of control-flow
+     integrity under stack attacks. In Proc. of ACM CCS (2015),          [35] GNU.       The libunwind project.    http://
+     pp. 952–963.                                                             savannah.nongnu.org/projects/libunwind/, 2014.
+[15] C ORBET, J. x86 NX support. http://lwn.net/Articles/                [36] G ÖKTAS , E., ATHANASOPOULOS , E., B OS , H., AND P OR -
+     87814/, 2004.                                                            TOKALIDIS , G. Out of control: Overcoming control-flow in-
+                                                                              tegrity. In Proc. of IEEE SOSP (2014).
+[16] C ORBET, J. Memory protection keys [lwn.net]. https://
+     lwn.net/Articles/643797/, 2015.                                     [37] G ÖKTAS , E., G AWLIK , R., KOLLENDA , B., ATHANASOPOU -
+                                                                              LOS , E., P ORTOKALIDIS , G., G IUFFRIDA , C., AND B OS , H.
+[17] C RANE , S., L IEBCHEN , C., H OMESCU , A., DAVI , L.,
+                                                                              Undermining information hiding (and what to do about it). In
+     L ARSEN , P., S ADEGHI , A.-R., B RUNTHALER , S., AND
+                                                                              Proc. of USENIX Security (2016).
+     F RANZ , M. Readactor: Practical code randomization resilient to
+     memory disclosure. In Proc. of IEEE S&P (2015), pp. 763–780.        [38] H ISER , J., N GUYEN -T UONG , A., C O , M., H ALL , M., AND
+                                                                              DAVIDSON , J. W. ILR: Where’d My Gadgets Go? In Proc. of
+[18] C RANE , S. J., VOLCKAERT, S., S CHUSTER , F., L IEBCHEN , C.,
+                                                                              IEEE SOSP (2012), pp. 571–585.
+     L ARSEN , P., DAVI , L., S ADEGHI , A.-R., H OLZ , T., D E S UT-
+     TER , B., AND F RANZ , M. It’s a TRaP: Table randomization and      [39] I NTEL. Intel 64 and IA-32 Architectures Software Developer’s
+     protection against function-reuse attacks. In Proc. of ACM CCS           Manual Volume 3A: System Programming Guide, Part 1, Mar
+     (2015), pp. 243–255.                                                     2010.
+[19] C URTSINGER , C., AND B ERGER , E. D. Stabilizer: Statistically     [40] K UZNETSOV, V., S ZEKERES , L., PAYER , M., C ANDEA , G.,
+     sound performance evaluation. In Proc. of ACM SIGARCH (Mar.              S EKAR , R., AND S ONG , D. Code-pointer integrity. In Proc. of
+     2013), pp. 219–228.                                                      USENIX OSDI (2014), pp. 147–163.
+
+
+
+
+USENIX Association                        12th USENIX Symposium on Operating Systems Design and Implementation                             381
+[41] L EE , D. A memory allocator. http://g.oswego.edu/dl/              [53] S CHWARZ , B., D EBRAY, S., AND A NDREWS , G. Disassembly
+     html/malloc.html, 2000.                                                 of executable code revisited. In Proc. of IEEE WCRE (2002),
+                                                                             pp. 45–54.
+[42] L U , K., N ÜRNBERGER , S., BACKES , M., AND L EE , W. How
+     to make ASLR win the clone wars: Runtime re-randomization.         [54] S HACHAM , H. The geometry of innocent flesh on the bone:
+     In Proc. of NDSS (2016).                                                Return-into-libc without function calls (on the x86). In Proc. of
+                                                                             ACM CCS (2007), pp. 552–61.
+[43] M C C AMANT, S., AND M ORRISETT, G. Evaluating SFI for a
+     CISC Architecture. In Proc. of USENIX Security (2006).             [55] S NOW, K. Z., M ONROSE , F., DAVI , L., D MITRIENKO , A.,
+                                                                             L IEBCHEN , C., AND S ADEGHI , A.-R. Just-in-time code reuse:
+[44] MITRE C ORPORATION.    CVE-2013-2028.   http:                           On the effectiveness of fine-grained address space layout random-
+     //cve.mitre.org/cgi-bin/cvename.cgi?name=                               ization. In Proc. of IEEE SOSP (2013).
+     CVE-2013-2028, 2013.
+                                                                        [56] S OLAR  D ESIGNER.         lpr  libc   return ex-
+[45] M OORE , H., ET AL . The Metasploit Project.         http://            ploit.             http://insecure.org/sploits/
+     www.metasploit.com/, 2009.                                              linux.libc.return.lpr.sploit.html, 1997.
+[46] MSDN. Symbols and symbol files - Windows 10 hardware               [57] TANG , A., S ETHUMADHAVAN , S., AND S TOLFO , S. Heisen-
+     dev. https://msdn.microsoft.com/en-us/library/                          byte: Thwarting memory disclosure attacks using destructive
+     ff558825.aspx, 2016.                                                    code reads. In Proc. of ACM SIGSAC (2015), pp. 256–267.
+[47] N IU , B., AND TAN , G. Modular control-flow integrity. In Proc.   [58] U BUNTU.       Security/features - Ubuntu                  Wiki.
+     of ACM PLDI (2014).                                                     https://wiki.ubuntu.com/Security/
+[48] O IKONOMOPOULOS , A., ATHANASOPOULOS , E., B OS , H.,                   Features#Userspace_Hardening, 2016.
+     AND G IUFFRIDA , C. Poking holes in information hiding. In         [59] WARTELL , R., M OHAN , V., H AMLEN , K. W., AND L IN , Z.
+     Proc. of USENIX Security (2016).                                        Binary stirring: Self-randomizing instruction addresses of legacy
+                                                                             x86 binary code. In Proc. of ACM CCS (2012), pp. 157–168.
+[49] PA X T EAM. PaX address space layout randomization (ASLR).
+     http://pax.grsecurity.net/docs/aslr.txt, 2003.                     [60] X U , J., K ALBARCZYK , Z., AND I YER , R. Transparent run-
+                                                                             time randomization for security. In Proc. of IEEE SRDS (2003),
+[50] R EINHEIMER , P. Miles per millisecond: A look at the Won-              pp. 260–269.
+     derProxy network. https://wonderproxy.com/blog/
+     miles-per-milisecond/, 2011.                                       [61] Z HANG , C., W EI , T., C HEN , Z., D UAN , L., S ZEKERES , L.,
+                                                                             M C C AMANT, S., S ONG , D., AND Z OU , W. Practical control
+[51] ROGLIA , G. F., M ARTIGNONI , L., PALEARI , R., AND B R -               flow integrity and randomization for binary executables. In Proc.
+     USCHI , D. Surgically returning to randomized lib(c). In Proc.          of IEEE SOSP (2013).
+     of USENIX ACSAC (2009), pp. 60–69.
+                                                                        [62] Z HANG , M., AND S EKAR , R. Control flow integrity for COTS
+[52] S CHWARTZ , E. J., AVGERINOS , T., AND B RUMLEY, D. Q: Ex-              binaries. In Proc. of USENIX Security (2013).
+     ploit hardening made easy. In Proc. of USENIX Security (2011),
+     pp. 25–25.
+
+
+
+
+382    12th USENIX Symposium on Operating Systems Design and Implementation                                         USENIX Association
+

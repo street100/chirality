@@ -1,0 +1,1250 @@
+                     Enhanced Operating System Security Through
+               Efficient and Fine-grained Address Space Randomization
+
+                         Cristiano Giuffrida                            Anton Kuijsten
+                   Vrije Universiteit, Amsterdam                Vrije Universiteit, Amsterdam
+                         giuffrida@cs.vu.nl                            akuijst@cs.vu.nl
+                                              Andrew S. Tanenbaum
+                                          Vrije Universiteit, Amsterdam
+                                                  ast@cs.vu.nl
+
+Abstract                                                      variants [37, 4], and embedded operating systems [25].
+                                                              This emerging trend stems from a number of important
+In recent years, the deployment of many application-          factors. First, the deployment of defense mechanisms for
+level countermeasures against memory errors and the in-       user programs has made application-level exploitation
+creasing number of vulnerabilities discovered in the ker-     more challenging. Second, the kernel codebase is com-
+nel has fostered a renewed interest in kernel-level ex-       plex, large, and in continuous evolution, with many new
+ploitation. Unfortunately, no comprehensive and well-         vulnerabilities inevitably introduced over time. Studies
+established mechanism exists to protect the operating         on the Linux kernel have shown that its codebase has
+system from arbitrary attacks, due to the relatively new      more than doubled with a steady fault rate over the past
+development of the area and the challenges involved.          10 years [55] and that many known but potentially crit-
+   In this paper, we propose the first design for fine-       ical bugs are at times left unpatched indefinitely [29].
+grained address space randomization (ASR) inside the          Third, the number of targets in large-scale attacks is sig-
+operating system (OS), providing an efficient and com-        nificant, with a plethora of internet-connected machines
+prehensive countermeasure against classic and emerg-          running the same kernel version independently of the
+ing attacks, such as return-oriented programming. To          particular applications deployed. Finally, an attacker has
+motivate our design, we investigate the differences with      generally more opportunities inside the OS, for example
+application-level ASR and find that some of the well-         the ability to disable in-kernel defense mechanisms or
+established assumptions in existing solutions are no          the option to execute shellcode at the user level (similar
+longer valid inside the OS; above all, perhaps, that infor-   to classic application-level attacks) or at the kernel level
+mation leakage becomes a major concern in the new con-        (approach taken by kernel rootkits).
+text. We show that our ASR strategy outperforms state-
+                                                                 Unfortunately, existing OS-level countermeasures fail
+of-the-art solutions in terms of both performance and se-
+                                                              to provide a comprehensive defense mechanism against
+curity without affecting the software distribution model.
+                                                              generic memory error exploits. A number of techniques
+Finally, we present the first comprehensive live reran-
+                                                              aim to thwart code injection attacks [65, 28, 60], but
+domization strategy, which we found to be particularly
+                                                              are alone insufficient to prevent return-into-kernel-text
+important inside the OS. Experimental results demon-
+                                                              attacks [56] and return-oriented programming (ROP) in
+strate that our techniques yield low run-time perfor-
+                                                              general [35]. Other approaches protect kernel hooks or
+mance overhead (less than 5% on average on both SPEC
+                                                              generally aim at preserving control-flow integrity [69,
+and syscall-intensive benchmarks) and limited run-time
+                                                              74, 44, 57]. Unfortunately, this does not prevent attack-
+memory footprint increase (around 15% during the exe-
+                                                              ers from tampering with noncontrol data, which may lead
+cution of our benchmarks). We believe our techniques
+                                                              to privilege escalation or allow other attacks. In addi-
+can greatly enhance the level of OS security without
+                                                              tion, most of these techniques incur high overhead and
+compromising the performance and reliability of the OS.
+                                                              require virtualization support, thus increasing the size of
+                                                              the trusted computing base (TCB).
+1   Introduction                                                 In this paper, we explore the benefits of address space
+                                                              randomization (ASR) inside the operating system and
+Kernel-level exploitation is becoming increasingly pop-       present the first comprehensive design to defend against
+ular among attackers, with local and remote exploits sur-     classic and emerging OS-level attacks. ASR is a well-
+facing for Windows [5], Linux [2], Mac OS X [3], BSD          established defense mechanism to protect user programs
+against memory error exploits [12, 39, 14, 72, 73]; all       after-free, and uninitialized reads. In the first two cases,
+the major operating systems include some support for it       the attack requires assumptions on the relative distance
+at the application level [1, 68]. Unfortunately, the OS it-   between two memory objects (e.g., a vulnerable buffer
+self is typically not randomized at all. Recent Windows       and a target object) to locate the code pointer correctly.
+releases are of exception, as they at least randomize the     In the other cases, the attack requires assumptions on the
+base address of the text segment [56]. This randomiza-        relative alignment between two memory objects in case
+tion strategy, however, is wholly insufficient to counter     of memory reuse. For example, use-after-free attacks re-
+many sophisticated classes of attacks (e.g., noncontrol       quire control over the memory allocator to induce the al-
+data attacks) and is extremely vulnerable to information      location of an object in the same location of a freed ob-
+leakage, as better detailed later. To date, no strategy has   ject still pointed by a vulnerable dangling pointer. Simi-
+been proposed for comprehensive and fine-grained OS-          larly, attacks based on stack/heap uninitialized reads re-
+level ASR. Our effort lays the ground work to fill the gap    quire predictable allocation strategies to reuse attacker-
+between application-level ASR and ASR inside the OS,          controlled data from a previously deallocated object. All
+identifying the key requirements in the new context and       these attacks also rely on the absolute location of the
+proposing effective solutions to the challenges involved.     code the attacker wants to execute, in order to adjust the
+   Contributions. The contributions of this paper are         value of the code pointer correctly. In detail, code in-
+threefold. First, we identify the challenges and the key      jection attacks rely on the location of attacker-injected
+requirements for a comprehensive OS-level ASR solu-           shellcode. Attacks using return-into-libc strategies [22]
+tion. We show that a number of assumptions in exist-          rely on the location of a particular function—or multiple
+ing solutions are no longer valid inside the OS, due to       functions in case of chained return-into-libc attacks [52].
+the more constrained environment and the different at-        More generic attacks based on return-oriented program-
+tack models. Second, we present the first design for fine-    ming [66] rely on the exact location of a number of gad-
+grained ASR for operating systems. Our approach ad-           gets statically extracted from the program binary.
+dresses all the challenges considered and improves ex-           Attacks on data pointers. These attacks commonly
+isting ASR solutions in terms of both performance and         exploit one of the memory errors detailed above to over-
+security, especially in light of emerging ROP-based at-       ride the value of a data pointer and perform an arbitrary
+tacks. In addition, we consider the application of our de-    memory read/write. Arbitrary memory reads are often
+sign to component-based OS architectures, presenting a        used to steal sensitive data or information on the mem-
+fully fledged prototype system and discussing real-world      ory layout. Arbitrary memory writes can also be used
+applications of our ASR technique. Finally, we present        to override particular memory locations and indirectly
+the first generic live rerandomization strategy, particu-     mount other attacks (e.g., control-flow attacks). Attacks
+larly central in our design. Unlike existing techniques,      on data pointers require the same assumptions detailed
+our strategy is based on run-time state migration and can     for code pointers, except the attacker needs to locate the
+transparently rerandomize arbitrary code and data with        address of some data (instead of code) in memory.
+no state loss. In addition, our rerandomization code runs        Attacks on nonpointer data. Attacks in this category
+completely sandboxed. Any run-time error at rerandom-         target noncontrol data containing sensitive information
+ization time simply results in restoring normal execution     (e.g., uid). These attacks can be induced by an arbitrary
+without endangering the reliability of the OS.                memory write or commonly originate from buffer over-
+                                                              flows, format bugs, integer overflows, signedness bugs,
+                                                              and use-after-free memory errors. While unable to di-
+2   Background
+                                                              rectly subvert control flow, they can often lead to priv-
+The goal of address space randomization is to ensure that     ilege escalation or indirectly allow other classes of at-
+code and data locations are unpredictable in memory,          tacks. For example, an attacker may be able to perform
+thus preventing attackers from making precise assump-         an arbitrary memory write by corrupting an array index
+tions on the memory layout. To this end, fine-grained         which is later used to store attacker-controlled data. In
+ASR implementations [14, 39, 72] permute the order of         contrast to all the classes of attacks presented earlier,
+individual memory objects, making both their addresses        nonpointer data attacks only require assumptions on the
+and their relative positioning unpredictable. This strat-     relative distance or alignment between memory objects.
+egy attempts to counter several classes of attacks.
+   Attacks on code pointers. The goal of these attacks        3   Challenges in OS-level ASR
+is to override a function pointer or the return address on
+the stack with attacker-controlled data and subvert con-      This section investigates the key challenges in OS-level
+trol flow. Common memory errors that can directly al-         address space randomization, analyzing the differences
+low these attacks are buffer overflows, format bugs, use-     with application-level ASR and reconsidering some of
+the well-established assumptions in existing solutions.        mised or attacker-controlled application are more com-
+We consider the following key issues in our analysis.          mon. In addition, many known attack strategies become
+   W⊕X. A number of ASR implementations comple-                significantly more effective inside the OS. For exam-
+ment their design with W⊕X protection [68]. The idea           ple, noncontrol data attacks are more appealing given the
+is to prevent code injection attacks by ensuring that no       amount of sensitive data available. In addition, ROP-
+memory page is ever writable and executable at the same        based control-flow attacks can benefit from the large
+time. Studies on the Linux kernel [45], however, have          codebase and easily find all the necessary gadgets to per-
+shown that enforcing the same property for kernel pages        form arbitrary computations, as demonstrated in [35].
+introduces implementation issues and potential sources         This means that disclosing information on the locations
+of overhead. In addition, protecting kernel pages in a         of “useful” text fragments can drastically increase the
+combined user/kernel address space design does not pre-        odds of successful ROP-based attacks. Finally, the par-
+vent an attacker from placing shellcode in an attacker-        ticular context opens up more attack opportunities than
+controlled application and redirecting execution there.        those detailed in Section 2. First, unchecked pointer
+Alternatively, the attacker may inject code into W∧X re-       dereferences with user-provided data—a common vul-
+gions with double mappings that operating systems share        nerability in kernel development [18]—can become a
+with user programs (e.g., vsyscall page on Linux) [56].        vector of arbitrary kernel memory reads/writes with no
+   Instrumentation. Fine-grained ASR techniques typi-          assumption on the location of the original pointer. Sec-
+cally rely on code instrumentation to implement a com-         ond, the combined user/kernel address space design used
+prehensive randomization strategy. For example, Bhak-          in most operating systems may allow an attacker control-
+tar et al. [14] heavily instrument the program to cre-         ling a user program to directly leverage known applica-
+ate self-randomizing binaries that completely rearrange        tion code or data for the attack. The conclusion is that
+their memory layout at load time. While complex in-            making both the relative positioning between any two
+strumentation strategies have been proven practical for        memory objects and the location of individual objects
+application-level solutions, their applicability to OS-        unpredictable becomes much more critical inside the OS.
+level ASR raises a number of important concerns. First,           Information leakage. Prior work on ASR has of-
+heavyweight instrumentation may introduce significant          ten dismissed information leakage attacks—in which the
+run-time overhead which is ill-affordable for the OS.          attacker is able to acquire information about the inter-
+Second, these load-time ASR strategies are hardly sus-         nal memory layout and carry out an exploit in spite of
+tainable, given the limited operations they would be able      ASR—as relatively rare for user applications [14, 67,
+to perform and the delay they would introduce in the boot      72]. Unfortunately, the situation is completely differ-
+process. Finally, complex instrumentation may introduce        ent inside the OS. First, there are several possible entry
+a lot of untrusted code executed with no restriction at        points and a larger leakage surface than user applications.
+runtime, thus endangering the reliability of the OS or         For instance, a recent study has shown that uninitialized
+even opening up new opportunities for attack.                  data leading to information leakage is the most common
+   Run-time constraints. There are a number of con-            vulnerability in the Linux kernel [18]. In addition, the
+straints that significantly affect the design of an OS-level   common combined user/kernel address space design al-
+ASR solution. First, making strong assumptions on the          lows arbitrary memory writes to easily become a vector
+memory layout at load time simplifies the boot process.        of information leakage for attacker-controlled applica-
+This means that some parts of the operating system may         tions. To make things worse, modern operating systems
+be particularly hard to randomize. In addition, existing       often disclose sensitive information to unprivileged ap-
+rerandomization techniques are unsuitable for operating        plications voluntarily, in an attempt to simplify deploy-
+systems. They all assume a stateless model in which a          ment and debugging. An example is the /proc file sys-
+program can gracefully exit and restart with a fresh reran-    tem, which has already been used in several attacks that
+domized layout. Loss of critical state is not an option for    exploit the exposed information in conventional [56] and
+an OS and neither is a full reboot, which introduces unac-     nonconventional [76] ways. For instance, the /proc im-
+ceptable downtime and loss of all the running processes.       plementation on Linux discloses details on kernel sym-
+Luckily, similar restrictions also apply to an adversary       bols (i.e., /proc/kallsyms) and slab-level memory in-
+determined to attack the system. Unlike application-level      formation (i.e., /proc/slabinfo). To compensate for
+attacks, an exploit needs to explicitly recover any critical   the greater chances of information leakage, ASR at the
+memory object corrupted during the attack or the system        finest level of granularity possible and continuous reran-
+will immediately crash after successful exploitation.          domization become both crucial to minimize the knowl-
+   Attack model. Kernel-level exploitation allows for a        edge acquired by an attacker while probing the system.
+powerful attack model. Both remote and local attacks are          Brute forcing. Prior work has shown that many ex-
+possible, although local attacks mounted from a compro-        isting application-level ASR solutions are vulnerable to
+simple brute-force attacks due to the low randomization                           User applications
+entropy of shared libraries [67]. The attack presented
+in [67] exploits the crash recovery capabilities of the        Proc Mgr      Mem Mgr         Sched                ...
+Apache web server and simply reissues the same return-                                                              rand()
+
+into-libc attack with a newly guessed address after ev-                                                rand()
+                                                                Storage       Network          ...               RM
+ery crash. Unlike many long-running user applications,
+                                                                                                                    rand()
+crash recovery cannot be normally taken for granted in-
+side the OS. An OS crash is normally fatal and imme-           Disk Driver   NIC Driver   KBD Driver              ...
+diately hinders the attack while prompting the attention
+of the system administrator. Even assuming some crash               IPC              Microkernel           Hw interface
+recovery mechanism inside the OS [43, 27], brute-force
+attacks need to be far less aggressive to remain unno-          Figure 1: The OS architecture for our ASR design.
+ticed. In addition, compared to remote clients hiding
+their identity and mounting a brute-force attack against
+a server application, the source of an OS crash can be       trast, are traditionally based on monolithic architectures
+usually tracked down. In this context, blacklisting the      and lack well-defined component boundaries. While this
+offensive endpoint/request becomes a realistic option.       does not prevent adoption of our randomization tech-
+                                                             nique, it does eliminate the ability to selectively reran-
+4   A design for OS-level ASR                                domize specific parts of the OS, yielding poorer flexibil-
+                                                             ity and longer rerandomization times to perform whole-
+Our fine-grained ASR design requires confining differ-       OS state migration. Encouragingly, there is an emerging
+ent OS subsystems into isolated event-driven compo-          trend towards allowing important commodity OS subsys-
+nents. This strategy is advantageous for a number of         tems to run as isolated user-space processes, including
+reasons. First, this enables selective randomization and     filesystems [6] and user-mode drivers in Windows [50]
+rerandomization for individual subsystems. This is im-       or Linux [16]. Our end-to-end design can be used to pro-
+portant to fully control the randomization and rerandom-     tect all these subsystems as well as other operating sys-
+ization process with per-component ASR policies. For         tem services from several classes of attacks. Note that,
+example, it should be possible to retune the rerandomiza-    while running in user space, operating system services
+tion frequency of only the virtual filesystem after notic-   are typically trusted by the kernel and allowed to per-
+ing a performance impact under particular workloads.         form a variety of critical system operations. An example
+Second, the event-driven nature of the OS components         is udev, the device manager for the Linux kernel, which
+greatly simplifies synchronization and state management      has already been target of several different exploits [17].
+at rerandomization time. Finally, direct intercomponent      Finally, given the appropriate run-time support, our de-
+control transfer can be more easily prevented, thus limit-   sign could also be used to improve existing application-
+ing the freedom of a control-flow attack and reducing the    level ASR techniques and offer better protection against
+number of potential ROP gadgets by design.                   memory error exploits for generic user-space programs.
+   Our ASR design is currently implemented by a                 Figure 1 shows the OS architecture implementing our
+microkernel-based OS architecture running on top of the      ASR design. At the heart lies the microkernel, providing
+M INIX 3 microkernel [32]. The OS components are con-        only IPC functionalities and low-level resource manage-
+fined in independent hardware-isolated processes. Hard-      ment. All the other core subsystems are confined into
+ware isolation is beneficial to overcome the problems of     isolated OS processes, including drivers, memory man-
+a combined user/kernel address space design introduced       agement, process management, scheduling, storage and
+earlier and limit the options of an attacker. In addition,   network stack. In our design, all the OS processes (and
+the MMU-based protection can be used to completely           the microkernel) are randomized using a link-time trans-
+sandbox the execution of the untrusted rerandomization       formation implemented with the LLVM compiler frame-
+code. Our ASR design, however, is not bound to its cur-      work [42]. The transformation operates on prelinked
+rent implementation and has more general applicability.      LLVM bitcode to avoid any lengthy recompilation pro-
+   For example, our ASR design can be directly applied       cess at runtime. Our link-time strategy avoids the need
+to other component-based OS architectures, including         for fine-grained load-time ASR, eliminating delays in the
+microkernel-based architectures used in common em-           boot process and the run-time overhead introduced by the
+bedded OSes—such as L4 [41], Green Hills Integrity [7],      indirection mechanisms adopted [14]. In addition, this
+and QNX [33]—and research operating systems using            strategy reduces the instrumentation complexity to the
+software-based component isolation schemes—such as           bare minimum, with negligible amount of untrusted code
+Singularity [36]. Commodity operating systems, in con-       exposed to the runtime. The vast majority of our ASR
+transformations are statically verified by LLVM at the        LLVM link-time transformation to embed relocation and
+bitcode level. As a result, our approach is also safer than   type information into the final process binary. This infor-
+prior ASR solutions relying on binary rewriting [39].         mation is exposed to the runtime to accurately introspect
+   As pointed out in [14], load-time ASR has a clear          the state of the two variants and migrate all the random-
+advantage over alternative strategies: the ability to cre-    ized memory objects in a layout-independent way.
+ate self-randomizing binaries distributed to every user in
+identical copies, thus preserving today’s software distri-    5   ASR transformations
+bution model. Fortunately, our novel live rerandomiza-
+tion strategy can fully address this concern. In our model,   The goal of our link-time ASR transformation is to ran-
+every user receives the same (unrandomized) binary ver-       domize all the code and data for every OS component.
+sion of the OS, as well as the prelinked LLVM bitcode         Our link-time strategy minimizes the time to produce
+of each OS component. The bitcode files are stored in a       new randomized OS variants on the deployment plat-
+protected disk partition inaccessible to regular user pro-    form and automatically provides randomization for the
+grams, where a background process periodically creates        program and all the statically linked libraries. Our trans-
+new randomized variants of the OS components using            formation design is based on five key principles: (i) min-
+our link-time ASR transformation (and any valid LLVM          imal performance impact; (ii) minimal amount of un-
+backend to generate the final binary). The generated vari-    trusted code exposed to the runtime; (iii) architecture-
+ants are consumed by the randomization manager (RM),          independence; (iv) no restriction on compiler optimiza-
+a special component that periodically rerandomizes ev-        tions; (v) maximum randomization granularity possible.
+ery OS process (including itself). Unlike all the existing    The first two principles are particularly critical for the
+solutions, rerandomization is applied transparently on-       OS, as discussed earlier. Architecture-independence en-
+line, with no system reboot or downtime required. The         hances portability and eliminates the need for complex
+conclusion is that we can directly leverage our live reran-   binary rewriting techniques. The fourth principle dictates
+domization technique to randomize the original OS bi-         compiler-friendly strategies, for example avoiding indi-
+nary distributed to the user. This strategy retains the ad-   rection mechanisms used in prior solutions [12], which
+vantages of link-time ASR without affecting the software      inhibit a number of standard optimizations (e.g., inlin-
+distribution model.                                           ing). Eliminating the need for indirection mechanisms
+   When the OS boots up for the first time, a full reran-     is also important for debuggability reasons. Our trans-
+domization round is performed to relinquish any unran-        formations are all debug-friendly, as they do not signif-
+domized code and data present in the original binary. To      icantly change the code representation—only allocation
+avoid slowing down the first boot process, an option is       sites are transformed to support live rerandomization, as
+to perform the rerandomization lazily, for example re-        detailed later—and preserve the consistency of symbol
+placing one OS process at the time at regular time in-        table and stack information. Finally, the last principle is
+tervals. After the first round, we continuously perform       crucial to provide lower predictability and better security
+live rerandomization of individual OS components in the       than existing techniques.
+background. Currently, the microkernel is the only piece         Traditional ASR techniques [1, 68, 12] focus on ran-
+of the OS that does not support live rerandomization.         domizing the base address of code and data regions. This
+Rerandomization can only be performed after a full re-        strategy is ineffective against all the attacks that make
+boot, with a different variant loaded every time. While it    assumptions only about relative distances/alignments be-
+is possible to extend our current implementation to sup-      tween memory objects, is prone to brute forcing [67], and
+port live rerandomization for the microkernel, we believe     is extremely vulnerable to information leakage. For in-
+this should be hardly a concern. Microkernel implemen-        stance, many examples of application-level information
+tations are typically in the order of 10kLOC, a vastly        leakage have emerged on Linux over the years, and expe-
+smaller TCB than most hypervisors used for security en-       rience shows that, even by acquiring minimal knowledge
+forcement, as well as a candidate for formal verification,    on the memory layout, an attacker can completely bypass
+as demonstrated in prior work [40].                           these basic ASR techniques [24].
+   Our live rerandomization strategy for an OS process,          To overcome these limitations, second-generation
+in turn, is based on run-time state migration, with the en-   ASR techniques [14, 39, 72] propose fine-grained strate-
+tire execution state transparently transferred to the new     gies to permute individual memory objects and random-
+randomized process variant. The untrusted rerandomiza-        ize their relative distances/alignments. While certainly
+tion code runs completely sandboxed in the new variant        an improvement over prior techniques, these strategies
+and, in case of run-time errors, the old variant immedi-      are still vulnerable to information leakage, raising seri-
+ately resumes execution with no disruption of service or      ous concerns on their applicability at the OS level. Un-
+state loss. To support live migration, we rely on another     like traditional ASR techniques, these strategies make it
+normally impossible for an attacker to make strong as-          prevented, since the location of individual gadgets is no
+sumptions on the locations of arbitrary memory objects          longer predictable. While the dummy basic block is in a
+after learning the location of a single object. They are        predictable location, it is sufficient to cherrypick its in-
+completely ineffective, however, in inhibiting precise as-      structions to avoid giving rise to any new useful gadget.
+sumptions on the layout of the leaked object itself. This       It is easy to show that a sequence of nop instructions does
+is a serious concern inside the OS, where information           not yield any useful gadget on the x86 [54], but other
+leakage is the norm rather than the exception.                  strategies may be necessary on other architectures.
+   To address all the challenges presented, our ASR                 Static data randomization. The data-transformation
+transformation is implemented by an LLVM link-time              pass randomly permutes all the static variables and read-
+pass which supports fine-grained randomization of both          only data on the symbol table, as done before for func-
+the relative distance/alignment between any two memory          tions. We also employ the same padding strategy, except
+objects and the internal layout of individual memory ob-        random-sized dummy variables are used for the padding.
+jects. We now present our transformations in detail and         Buffer variables are also separated from other variables
+draw comparisons with state-of-the-art techniques.              to limit the power of buffer overflows. In addition, unlike
+   Code randomization. The code-transformation pass             existing ASR solutions, we randomize the internal layout
+performs three primary tasks. First, it enforces a ran-         of static data, when possible.
+dom permutation of all the program functions. In LLVM,              All the aggregate types in the C programming lan-
+this is possible by shuffling the symbol table in the in-       guage are potential candidates for layout randomization.
+tended order and setting the appropriate linkage to pre-        In practice, there are a number of restrictions. First, the
+serve the permutation at code generation time. Second, it       order of the elements in an array cannot be easily ran-
+introduces (configurable) random-sized padding before           domized without changing large portions of the code and
+the first function and between any two functions in the         resorting to complex program analysis techniques that
+bitcode, making the layout even more unpredictable. To          would still fail in the general case. Even when possi-
+generate the padding, we create dummy functions with a          ble, the transformation would require indirection tables
+random number of instructions and add them to the sym-          that translate many sequential accesses into random array
+bol table in the intended position. Thanks to demand            accesses, sensibly changing the run-time cache behav-
+paging, even very large padding sizes do not significantly      ior and introducing overhead. Second, unions are cur-
+increase the run-time physical memory usage. Finally,           rently not supported natively by LLVM and randomizing
+unlike existing ASR solutions, we randomize the inter-          their layout would introduce unnecessary complications,
+nal layout of every function.                                   given their rare occurrence in critical system data struc-
+   To randomize the function layout, an option is to per-       tures and their inherent ambiguity that already weakens
+mute the basic blocks and the instructions in the function.     the assumptions made by an attacker. Finally, packed
+This strategy, however, would hinder important compiler         structs cannot be randomized, since the code makes
+optimizations like branch alignment [75] and optimal in-        explicit assumptions on their internal layout.
+struction scheduling [49]. Nonoptimal placements can                In light of these observations, our transformation fo-
+result in poor instruction cache utilization and inadequate     cuses on randomizing the layout of regular struct
+instruction pipelining, potentially introducing significant     types, which are pervasively used in critical system data
+run-time overhead. To address this challenge, our pass          structures. The layout randomization permutes the order
+performs basic block shifting, injecting a dummy basic          of the struct members and adds random-sized padding
+block with a random number of instructions at the top of        between them. To support all the low-level programming
+every function. The block is never executed at runtime          idioms allowed by C, the type transformations are oper-
+and simply skipped over, at the cost of only one addi-          ated uniformly for all the static and dynamic objects of
+tional jump instruction. Note that the order of the origi-      the same struct type. To deal with code which treats
+nal instructions and basic blocks is left untouched, with       nonpacked structs as implicit unions through pointer
+no noticeable impact on run-time performance. The off-          casting, our transformation pass can be instructed to de-
+set of every instruction with respect to the address of the     tect unsafe pointer accesses and refrain from randomiz-
+function entry point is, however, no longer predictable.        ing the corresponding struct types.
+   This strategy is crucial to limit the power of an attacker       Layout randomization of system data structures is im-
+in face of information leakage. Suppose the attacker ac-        portant for two reasons. First, it makes the relative dis-
+quires knowledge on the absolute location of a number of        tance/alignment between two struct members unpre-
+kernel functions (e.g., using /proc/kallsyms). While            dictable. For example, an overflow in a buffer allocated
+return-into-kernel-text attacks for these functions are still   inside a struct cannot make precise assumptions about
+conceivable (assuming the attacker can subvert control          which other members will be corrupted by the overflow.
+flow), arbitrary ROP-based computations are structurally        Second, this strategy is crucial to limit the assumptions
+of an attacker in face of information leakage. Suppose an          Stack frame                       New stack frame
+attacker is armed with a reliable arbitrary kernel mem-            Previous frame                       Previous frame
+ory write generated by a missing pointer check. If the              Parameters                       Inter-frame padding
+attacker acquires knowledge on the location of the data           Return address                          Parameters
+                                                                 Saved base pointer                     Return address
+structure holding user credentials (e.g., struct cred on           Local variables                    Saved base pointer
+Linux) for an attacker-controlled unprivileged process,                                               Nonbuffer variables
+the offset of the uid member is normally sufficient to                                               Intra-frame padding
+surgically override the user ID and escalate privileges.                                                Buffer variables
+All the existing ASR solutions fail to thwart this attack.
+In contrast, our layout randomization hinders any precise              Figure 2: The transformed stack layout.
+assumptions on the final location of the uid. While brute
+forcing is still possible, this strategy will likely compro-
+mise other data structures and trigger a system crash.         to the base pointer and the return address. Buffer vari-
+   Stack randomization. The stack randomization pass           ables, in turn, are pushed to the bottom, with random-
+performs two primary tasks. First, it randomizes the base      sized padding (i.e., dummy alloca instructions) added
+address of the stack to make the absolute location of any      before and between them. This strategy matches our re-
+stack object unpredictable. In LLVM, this can be ac-           quirements while allowing the code generator to emit a
+complished by creating a dummy alloca instruction—             maximally efficient function prologue.
+which allocates memory on the stack frame of the cur-             To randomize the relative alignment between any two
+rently executing function—at the beginning of the pro-         stack frame allocations of the same function (and thus
+gram, which is later expanded by the code generator.           the relative alignment between their objects), we create
+This strategy provides a portable and efficient mecha-         random-sized padding before every function call. Albeit
+nism to introduce random-sized padding for the initial         static, this strategy faithfully emulates dynamically gen-
+stack placement. Second, the pass randomizes the rel-          erated padding, given the level of unpredictability intro-
+ative distance/alignment between any two objects allo-         duced across different function calls. Function calls in-
+cated on the stack. Prior ASR solutions have either ig-        side loops are an exception and need to be handled sepa-
+nored this issue [39, 72] or relied on a shadow stack and      rately. Loop unrolling is a possible solution, but enforc-
+dynamically generated random padding [14], which in-           ing this optimization in the general case may be expen-
+troduces high run-time overhead (10% in the worst case         sive. Our approach is instead to precompute N random
+in their experiments for user applications).                   numbers for each loop, and cycle through them before
+   To overcome these limitations, our approach is com-         each function call. Figure 2 shows the randomized stack
+pletely static, resulting in good performance and code         layout generated by our transformation.
+which is statically verified by LLVM. In addition, this           Dynamic data randomization. Our operating sys-
+strategy makes it realistic to use cryptographically ran-      tem provides malloc/mmap-like abstractions to every
+dom number generators (e.g., /dev/random) instead              OS process. Ideally, we would like to create memory al-
+of pseudo-random generators to generate the padding.           location wrappers to accomplish the following tasks for
+While care should be taken not to exhaust the random-          both heap and memory-mapped regions: (i) add random-
+ness pool used by other user programs, this approach           sized padding before the first allocated object; (ii) add
+yields much stronger security guarantees than pseudo-          random-sized padding between objects; (iii) permute the
+random generators, like recent attacks on ASR demon-           order of the objects. For memory-mapped regions, all
+strate [24]. Our transformations can be configured to use      these strategies are possible and can be implemented ef-
+cryptographically random number generators for code,           ficiently [39]. We simply need to intercept all the new
+data, and stack instrumentation, while, similar to prior       allocations and randomly place them in any available lo-
+approaches [14], we always resort to pseudo-random             cation in the address space. The only restriction is for
+generation in the other cases for efficiency reasons.          fixed OS component-specific virtual memory mappings,
+   When adopting a static stack padding strategy, great        which cannot be randomized and need to be explicitly
+care should be taken not to degrade the quality of the         reserved at initialization time.
+randomization and the resulting security guarantees. To           For heap allocations, we instrument the code to ran-
+randomize the relative distances between the objects in        domize the heap base address and introduce random-
+a stack frame, we permute all the alloca instructions          sized padding at allocation time. Permuting heap ob-
+used to allocate local variables (and function parame-         jects, however, is normally impractical in standard allo-
+ters). The layout of every stack-allocated struct is also      cation schemes. While other schemes are possible—for
+randomized as described earlier. Nonbuffer variables are       example, the slab allocator in our memory manager ran-
+all grouped and pushed to the top of the frame, close          domizes block allocations within a slab page—state-of-
+the-art allocators that enforce a fully and globally ran-       6   Live rerandomization
+domized heap organization incur high overhead (117%
+worst-case performance penalty) [53]. This limitation is        Our live rerandomization design is based on novel auto-
+particularly unfortunate for kernel Heap Feng Shui at-          mated run-time migration of the execution state between
+tacks [25], which aim to carefully drive the allocator into     two OS process variants. The variants share the same op-
+a deterministic exploitation-friendly state. While random       erational semantics but have arbitrarily different memory
+interobject padding makes these attacks more difficult, it      layouts. To migrate the state from one variant to the other
+is possible for an attacker to rely on more aggressive ex-      at runtime, we need a way to remap all the corresponding
+ploitation strategies (i.e., heap spraying [59]) in this con-   global state objects. Our approach is to transform the bit-
+text. Suppose an attacker can drive the allocator into a        code with another LLVM link-time pass, which embeds
+state with a very large unallocated gap followed by only        metadata information into the binary and makes run-time
+two allocated buffers, with the latter vulnerable to under-     state introspection and automated migration possible.
+flow. Despite the padding, the attacker can induce a large         Metadata transformation. The goal of our pass is to
+underflow to override all the traversed memory locations        record metadata describing all the static state objects in
+with the same target value. Unlike stack-based over-            the program and instrument the code to create metadata
+flows, this strategy could lead to successful exploitation      for dynamic state objects at runtime. Access to these ob-
+without the attacker worrying about corrupting other crit-      jects at the bitcode level is granted by the LLVM API. In
+ical data structures and crashing the system. Unlike prior      particular, the pass creates static metadata nodes for all
+ASR solutions, however, our design can mitigate these           the static variables, read-only data, and functions whose
+attacks by periodically rerandomizing every OS process          address is taken. Each metadata node contains three key
+and enforcing a new unpredictable heap permutation. We          pieces of information: node ID, relocation information,
+also randomize (and rerandomize) the layout of all the          and type. The node ID provides a layout-independent
+dynamically allocated structs, as discussed earlier.            mechanism to map corresponding metadata nodes across
+   Kernel modules randomization. Traditional load-              different variants. This is necessary because we random-
+able kernel module designs share many similarities—             ize the order and the location of the metadata nodes (and
+and drawbacks, from a security standpoint—with                  write-protect them) to hinder new opportunities for at-
+application-level shared libraries. The attack presented        tacks. The relocation information, in turn, is used by our
+in [61] shows that the data structures used for dynamic         run-time migration component to locate every state ob-
+linking are a major source of information leakage and           ject in a particular variant correctly. Finally, the type is
+can be easily exploited to bypass any form of random-           used to introspect any given state object and migrate the
+ization for shared libraries. Prior work on ASR [67, 14]        contained elements (e.g., pointers) correctly at runtime.
+discusses the difficulties of reconciling sharing with fine-       To create a metadata node for every dynamic state ob-
+grained randomization. Unfortunately, the inability to          ject, our pass instruments all the memory allocation and
+perform fine-grained randomization on shared libraries          deallocation function calls. The node is stored before the
+opens up opportunities for attacks, including probing,          allocated data, with canaries to protect the in-band meta-
+brute forcing [67], and partial pointer overwrites [23].        data against buffer overflows. All the dynamic metadata
+   To overcome these limitations, our design allows only        nodes are stored in a singly-linked list, with each node
+statically linked libraries for OS components and inhibits      containing relocation information, allocation flags, and a
+any form of dynamic linking inside the operating sys-           pointer to an allocation descriptor. Allocation flags de-
+tem. Note that this requirement does by no means limit          fine the nature of a particular allocation (e.g., heap) to
+the use of loadable modules, which our design simply            reallocate memory in the new variant correctly at migra-
+isolates in independent OS processes following the same         tion time. The allocation descriptors, in turn, are stat-
+distribution and deployment model of the core operating         ically created by the pass for all the allocation sites in
+system. This approach enables sharing and lazy load-            the program. A descriptor contains a site ID and a type.
+ing/unloading of individual modules with no restriction,        Similar to the node ID, the site ID provides a layout-
+while allowing our rerandomization strategy to random-          independent mechanism to map corresponding allocation
+ize (and rerandomize) every module in a fine-grained            descriptors (also randomized and write-protected) across
+manner. In addition, the process-based isolation prevents       different variants. The type, in contrast, is determined
+direct control-flow and data-flow transfer between a par-       via static analysis and used to correctly identify the run-
+ticular module and the rest of the OS (i.e., the access is      time type of the allocated object (e.g., a char type with
+always IPC- or capability-mediated). Finally, this strat-       an allocation of 7 bytes results in a [7 x char] run-
+egy can be used to limit the power of untrusted loadable        time type). Our static analysis can automatically identify
+kernel modules, an idea also explored in prior work on          the type for all the standard memory allocators and cus-
+commodity operating systems [16].                               tom allocators that use simple allocation wrappers. More
+advanced custom allocation schemes, e.g., region-based
+memory allocators [11], require instructing the pass to
+locate the proper allocation wrappers correctly.
+   The rerandomization process. Our OS processes
+follow a typical event-driven model based on message
+passing. At startup, each process initializes its state and
+immediately jumps to the top of a long-running event-
+processing loop, waiting for IPC messages to serve. Each
+message can be processed in cooperation with other OS
+processes or the microkernel. The message dispatcher,
+isolated in a static library linked to every OS process,
+can transparently intercept two special system messages                Figure 3: The rerandomization process.
+sent by the randomization manager (RM): sync and init.
+These messages cannot be spoofed by other processes            two variants. Our run-time error detection mechanism al-
+because the IPC is mediated by the microkernel.                lows for safe rerandomization without trusting the (com-
+   The rerandomization process starts with RM loading          plex) migration code. Moreover, the reversibility of the
+a new variant in memory, in cooperation with the mi-           rerandomization process makes detecting semantic er-
+crokernel. Subsequently, it sends a sync message to the        rors in the migration code a viable option. For example,
+designated OS process, which causes the current variant        one could transparently migrate the state from one vari-
+to immediately block in a well-defined execution point.        ant to another, migrate it again to another instance of the
+A carefully selected synchronization point (e.g., in main)     original variant, and then compare the results. Figure 3
+eliminates the need to instrument transient stack regions      depicts the proposed rerandomization process.
+to migrate additional state, thus reducing the run-time           State migration. The migration starts by transferring
+overhead and simplifying the rerandomization strategy.         all the metadata from the old variant to a local cache in
+The new variant is then allowed to run and delivered an        the new variant. Our capability-based design allows the
+init message with detailed instructions. The purpose of        migration code to locate a root metadata descriptor in the
+the init message is to discriminate between fresh start and    old variant and recursively copy all the metadata nodes
+rerandomization init. In the latter scenario, the message      and allocation descriptors to the new variant. To auto-
+contains a capability created by the microkernel, allow-       mate the metadata transfer, all the data structures copied
+ing the new variant to read arbitrary data and metadata        use a fixed and predetermined layout. At the end, both
+from the old variant. The capability is attached to the IPC    the old and the new metadata are available locally, al-
+endpoint of the designated OS process and can thus only        lowing the code to arbitrarily introspect the state of the
+be consumed by the new variant, which by design inher-         two variants correctly. To automate the data transfer, we
+its the old variant’s endpoint. This is crucial to transpar-   map every old metadata node in the local cache with its
+ently rerandomize individual operating system processes        counterpart in the new variant. This is done by pairing
+without exposing the change to the rest of the system.         nodes by ID and carefully reallocating every old dynamic
+   When the rerandomization init message is intercepted,       state object in the new variant. Reallocations are per-
+the message dispatcher requests the run-time migration         formed in random order, thus enforcing a new unpre-
+component to initialize the new variant properly and then      dictable permutation of heap and memory-mapped re-
+jumps to the top of the event-processing loop to resume        gions. An interesting side effect of the reallocation pro-
+execution. This preserves the original control flow se-        cess is the compaction of all the live heap objects, an op-
+mantics and transparently restores the correct execution       eration that reduces heap fragmentation over time. Our
+state. The migration component is isolated in a library        reallocation strategy is indeed inspired by the way a com-
+and runs completely sandboxed in the new variant. RM           pacting garbage collector operates [70].
+monitors the execution for run-time errors (i.e., panics,         The mapping phase generates all the perfect pairs of
+crashes, timeouts). When an error is detected, the new         state objects in the two variants, ready for data migra-
+variant is immediately cleaned up, while the old vari-         tion. Note that paired state objects may not reflect the
+ant is given back control to resume execution normally.        same type or size, due to the internal layout rerandom-
+When the migration completes correctly, in contrast, the       ization. To transfer the data, the migration code intro-
+old variant is cleaned up, while the new variant resumes       spects every state object in the old variant by walking
+execution with a rerandomized memory layout. We have           its type recursively and examining each inner state ele-
+also implemented rerandomization for RM itself, which          ment found. Nonpointer elements are simply transferred
+only required some extra microkernel changes to detect         by value, while pointer elements require a more care-
+run-time errors and arbitrate control transfer between the     ful transfer strategy. To deal with layout randomization,
+each recursive step requires mapping the current state el-                                  1.40
+                                                                                                                                                       ASR instrumentation
+                                                                                            1.35                                                       ASR+ASRR instrumentation
+ement to its counterpart (and location) in the new variant.
+
+
+
+
+                                                                Normalized execution time
+                                                                                            1.30
+This can be easily accomplished because the old type and
+                                                                                            1.25
+the new type have isomorphic structures and only dif-
+                                                                                            1.20
+fer in terms of member offsets for randomized struct
+                                                                                            1.15
+types. For example, to transfer a struct variable with                                      1.10
+3 primitive members, the migration code walks the orig-                                     1.05
+inal struct type to locate all the members, computes                                        1.00
+their offsets in the two variants, and recursively transfers
+
+
+
+
+                                                                                                     bz
+
+                                                                                                            pe
+
+                                                                                                              gc
+
+                                                                                                                             m
+
+                                                                                                                                  m
+
+                                                                                                                                        go
+
+                                                                                                                                               hm
+
+                                                                                                                                                    sj
+
+                                                                                                                                                          lib
+
+                                                                                                                                                              h2 tum
+
+                                                                                                                                                              lb
+
+                                                                                                                                                                           sp
+
+                                                                                                                                                                             SP 3
+
+                                                                                                                                                                             de ave
+the corresponding data in the correct location.
+
+
+
+
+                                                                                                                                                       en
+
+
+
+
+                                                                                                                                                                 m
+                                                                                                                             cf
+
+                                                                                                                                  ilc
+
+
+
+
+                                                                                                                                                                 qu
+                                                                                                        i
+
+
+
+
+                                                                                                                 c
+
+
+
+
+                                                                                                                                                                              h
+                                                                                                               r
+
+
+
+
+                                                                                                                                           b
+
+
+
+
+                                                                                                                                                                 64
+
+
+
+
+                                                                                                                                                                               vt
+                                                                                                      p2
+
+
+
+
+                                                                                                                                                                               EC
+                                                                                                                                                m
+                                                                                                                  lb
+
+
+
+
+                                                                                                                                                                                in
+                                                                                                                                          m
+
+
+
+
+                                                                                                                                                          g
+
+
+
+
+                                                                                                                                                                                  oo age
+                                                                                                                                                                   an
+                                                                                                                     en
+
+
+
+
+                                                                                                                                                er
+
+
+
+
+                                                                                                                                                                    re
+
+
+
+
+                                                                                                                                                                                   x
+                                                                                                                                           k
+
+
+
+
+                                                                                                                                                                                     ls
+                                                                                                                                                                       f
+                                                                                                                        ch
+   Pointer migration. The C programming language al-
+
+
+
+
+                                                                                                                                                                                        r
+lows several programming constructs that make pointer
+migration particularly challenging in the general case.        Figure 4: Execution time of the SPEC CPU 2600 bench-
+Our approach is to fully automate migration of all the         marks and our devtools benchmark normalized against
+common cases and only delegate the undecidable cases           the baseline (no OS/benchmark instrumentation).
+to the programmer. The first case to consider is a pointer
+to a valid static or dynamic state object. When the pointer
+points to the beginning of the object, we simply reini-        7                             Evaluation
+tialize the pointer with the address of the pointed object
+in the new variant. Interior pointers (i.e., pointers into     We have implemented our ASR design on the M INIX 3
+the middle of an object) in face of internal layout reran-     microkernel-based operating system [32], which already
+domization require a more sophisticated strategy. Simi-        guarantees process-based isolation for all the core oper-
+lar to our introspection strategy, we walk the type of the     ating system components. The OS is x86-based and ex-
+pointed object and recursively remap the offset of the tar-    poses a complete POSIX interface to user applications.
+get element to its counterpart. This strategy is resilient     We have heavily modified and redesigned the original OS
+to arbitrary layout rerandomization and makes it easy to       to implement support for our ASR techniques for all the
+reinitialize the pointer in the new variant correctly.         possible OS processes. The resulting operating system
+   Another scenario of interest is a pointer which is as-      comprises a total of 20 OS processes (7 drivers and 13
+signed a special integer value (e.g., NULL or MAP FAILED       servers), including process management, memory man-
+(-1)). Our migration code can explicitly recognize spe-        agement, storage and network stack. Subsequently, we
+cial ranges and transfer the corresponding pointers by         have applied our ASR transformations to the system and
+value. Currently, all the addresses in reserved memory         evaluated the resulting solution.
+ranges (e.g., zero pages) are marked as special values.
+   In another direction, memory addresses or other             7.1                                 Performance
+layout-specific information may be occasionally stored
+in integer variables. This is, unfortunately, a case of un-    To evaluate the performance of our ASR technique, we
+solvable ambiguity which cannot be automatically set-          ported the C programs in the SPEC CPU 2006 bench-
+tled without programmer assistance. To this end, we sup-       mark suite to our prototype system. We also put together
+port annotations to mark “hidden” pointers in the code.        a devtools macrobenchmark, which emulates a typical
+   Pointers stored in unions are another case of un-           syscall-intensive workload with the following operations
+solvable ambiguity. Since C does not support tagged            performed on the OS source tree: compilation, find,
+unions, it is impossible to resolve these cases automat-       grep, copying, and deleting. We performed repeated
+ically. In our experiments with OS code, unions with           experiments on a workstation equipped with a 12-core
+pointers were the only case of ambiguity that required         1.9Ghz AMD Opteron “Magny-Cours” processor and
+manual intervention. Other cases are, however, possi-          4GB of RAM, and averaged the results. All the OS code
+ble. For example, any form of pointer encoding or ob-          and our benchmarks were compiled using Clang/LLVM
+fuscation [13] would require knowledge on the particu-         2.8 with -O2 optimization level. To thoroughly stress the
+lar encoding to migrate pointers correctly. Other classes      system and identify all the possible bottlenecks, we in-
+of pointers—guard pointers, uninitialized pointers, dan-       strumented both the OS and the benchmarks using the
+gling pointers—are instead automatically handled in our        same transformation in each run. The default padding
+implementation. In the last two cases, the general strat-      strategy used in the experiments extends the memory oc-
+egy is to try to transfer the pointer as a regular pointer,    cupancy of every state object or struct member by 0-
+and simply reinitialize it to NULL in the new variant          30%, similar to the default values suggested in [14]. Fig-
+whenever our dynamic pointer analysis reports an error.        ure 4 depicts the resulting execution times.
+                             1000                                                                                                       55
+                                                                                  ILR Coverage: 0%                                           SPEC CPU 2006 benchmarks
+                              900                                                 ILR Coverage: 50%                                     50   devtools benchmark
+ Rerandomization time (ms)
+
+                              800                                                 ILR Coverage: 100%                                    45
+
+
+
+
+                                                                                                                 Runtime overhead (%)
+                              700                                                                                                       40
+                              600                                                                                                       35
+                              500                                                                                                       30
+                              400                                                                                                       25
+                              300                                                                                                       20
+                              200                                                                                                       15
+                              100                                                                                                       10
+                               0                                                                                                         5
+                                    Av
+
+
+                                             M
+
+
+                                                      M
+
+
+
+
+                                                           Av
+
+
+                                                                    M
+
+
+                                                                             M
+
+
+
+
+                                                                                         Av
+
+
+                                                                                                  M
+
+
+                                                                                                           M
+                                               ed
+
+
+                                                      ax
+
+
+
+
+                                                                      ed
+
+
+                                                                             ax
+
+
+
+
+                                                                                                    ed
+
+
+                                                                                                           ax
+                                       e
+
+
+
+
+                                                              e
+
+
+
+
+                                                                                            e
+                                                                                                                                         0
+                                      ra
+
+
+
+
+                                                             ra
+
+
+
+
+                                                                                           ra
+                                                 ia
+
+
+
+
+                                                                        ia
+
+
+
+
+                                                                                                      ia
+                                         g
+
+
+
+
+                                                                g
+
+
+
+
+                                                                                              g
+                                                 n
+
+
+
+
+                                                                        n
+
+
+
+
+                                                                                                      n
+                                           e
+
+
+
+
+                                                                  e
+
+
+
+
+                                                                                                e
+                                                                                                                                              32           16           8             4       2   1
+                                           ALL               SERVERS                       DRIVERS
+                                                                                                                                                                Rerandomization latency (s)
+
+
+Figure 5: Rerandomization time against coverage of in-                                                          Figure 6: Run-time overhead against periodic rerandom-
+ternal layout rerandomization.                                                                                  ization latency.
+
+
+   The ASR instrumentation alone introduces 0.9% run-                                                           median, max) measured across all the OS components.
+time overhead on average on SPEC benchmarks and                                                                 With no internal layout rerandomization (ILR), a generic
+1.1% on devtools. The average run-time overhead in-                                                             component completes the rerandomization process in
+creases to 4.8% and 1.6% respectively with ASRR in-                                                             272ms on average. A higher ILR coverage increases
+strumentation. The maximum overhead reported across                                                             the average rerandomization time only slightly (297ms
+all the benchmarks was found for perlbench (36%                                                                 at 100% coverage). The impact is more noticeable for
+ASRR overhead). Profiling revealed this was caused                                                              OS servers than drivers, due to the higher concentra-
+by a massive amount of dynamic memory allocations.                                                              tion of complex rerandomized structs (and pointers to
+This test case pinpoints a potential source of overhead                                                         them) that need to be remapped during migration. Al-
+introduced by our technique, which, similar to prior ap-                                                        beit satisfactory, we believe these times can be further
+proaches, relies on memory allocation wrappers to in-                                                           reduced, for example using indexes to speed up our dy-
+strument dynamically allocated objects. Unlike prior                                                            namic pointer analysis. Unfortunately, we cannot com-
+comprehensive solutions, however, our run-time over-                                                            pare our current results against existing solutions, given
+head is barely noticeable on average (1.9% for ASRR                                                             that no other live rerandomization strategy exists to date.
+without perlbench). The most comprehensive second-                                                                 Finally, Figure 6 shows the impact of periodic reran-
+generation technique presented in [14]—which, com-                                                              domization on the execution time of SPEC and devtools.
+pared to other techniques, also provides fine-grained                                                           The experiment was performed by rerandomizing a sin-
+stack randomization—introduces a run-time overhead of                                                           gle OS component at the end of every predetermined
+11% on average and 23% in the worst case, even by in-                                                           time interval. To ensure uniform coverage, the OS com-
+strumenting only the test programs. The main reasons for                                                        ponents were all rerandomized in a round-robin fashion.
+the much higher overheads are the use of heavyweight                                                            Figure 6 reports a barely noticeable overhead for reran-
+stack instrumentation and indirection mechanisms that                                                           domization latencies higher than 20s. For lower laten-
+inhibit compiler optimizations and introduce additional                                                         cies, the overhead increases steadily, reaching the value
+pointer dereferences for every access to code and data                                                          of 42.7% for SPEC and 51.9% for devtools at 1s. The
+objects. Their stack instrumentation, however, includes                                                         rerandomization latency defines a clear tradeoff between
+a shadow stack implementation that could complement                                                             performance and unobservability of the system. Reason-
+our techniques to offer stronger protection against stack                                                       able choices of the rerandomization latencies introduce
+spraying attacks.                                                                                               no performance impact and leave a small window with a
+   Although we have not observed strong variations                                                              stable view of the system to the attacker. In some cases, a
+in our macrobenchmark performance across different                                                              performance penalty may also be affordable to offer extra
+runs, our randomization technique can potentially af-                                                           protection in face of particularly untrusted components.
+fect the original spatial locality and yield nonoptimal
+cache usage at runtime. The possible performance im-
+                                                                                                                7.2                          Memory usage
+pact introduced—inherent in all the fine-grained ASR
+techniques—is subject to the particular compiler and sys-                                                       Table 1 shows the average run-time virtual memory over-
+tem adopted and should be carefully evaluated in each                                                           head introduced by our technique inside the OS during
+particular deployment scenario.                                                                                 the execution of our benchmarks. The overhead mea-
+   Figure 5 shows the rerandomization time (average,                                                            sured is comparable to the space overhead we observed
+  Type                                        Overhead                                           ASR1          ASR2      ASR3
+  ASRR state                                      16.1%                                Vulnerability
+  ASRR overall                                    14.6%            Buffer overflows                Ar            Ro           Re
+  ASR paddinga       ((8as + 2ah + 4a f )·10−4 + cbase )%          Format string bugs              Ar            Ro           Re
+  ASR paddingr       ((2rs +0.6rh +3r f )·10−1 + cbase )%          Use-after-free                  Ar            Ro           Re
+                                                                   Uninitialized reads             Ar            Ro           Re
+Table 1: Average run-time virtual memory overhead                                         Effect
+measured during the execution of our benchmarks.                   Arbitrary memory R|W            Ar           Ao            Ae
+                                                                   Controlled code injection       Ar           Ao            Ae
+                                                                   Return-into-libc/text           Ar          N · Ao        N · Ao
+for the OS binaries on the disk. In the table, we re-              Return-oriented programming Ar              N · Ao          -
+port the virtual memory overhead to also account for dy-
+namic state object overhead at runtime. For the aver-              Ar = Known region address
+age OS component, support for rerandomization intro-               Ao = Known object address
+duces 16.1% state overhead (the extra memory neces-                Ae = Known element address
+sary to store state metadata w.r.t. the original memory            Ro = Known relative distance/alignment between objects
+occupancy of all the static and dynamic static objects)            Re = Known relative distance/alignment between elements
+and 14.6% overall memory overhead (the extra mem-
+ory necessary to store state metadata and migration code                 Table 2: Comparison of ASR techniques.
+w.r.t. the original memory footprint) on average. The vir-
+tual memory overhead (not directly translated to physical
+                                                                  tion does the attacker need to acquire for successful ex-
+memory overhead, as noted earlier) introduced by our
+                                                                  ploitation?”. In this respect, Table 2 compares our ASR
+randomization strategy is only due to padding. Table 1
+                                                                  technique (ASR3 ) with first-generation techniques like
+reports the overhead for two padding schemes using byte
+                                                                  PaX [68] and comprehensive second-generation tech-
+granularity (but others are possible): (i) paddinga , gen-
+                                                                  niques like the one presented in [14]. Most attacks re-
+erating an inter-object padding of a bytes, with a uni-
+                                                                  quire at least some knowledge of a memory area to cor-
+formly distributed in [0; as,h, f ] for static, heap, and func-
+                                                                  rupt and of another target area to achieve the intended
+tion objects, respectively; (ii) paddingr , generating an
+                                                                  effect (missing kernel pointer checks and non control
+inter-object padding of r·s bytes, with a preceding ob-
+                                                                  data attacks are examples of exceptions in the two cases).
+ject of size s, and r uniformly distributed in [0; rs,h, f ]
+                                                                  Table 2 shows that first-generation techniques only re-
+for static, heap, and function objects, respectively. The
+                                                                  quire the attacker to learn the address of a memory re-
+coefficient cbase is the overhead introduced by the one-
+                                                                  gion (e.g., stack) to locate the target correctly. Second-
+time padding used to randomize the base addresses. The
+                                                                  generation techniques, in turn, allow the attacker to cor-
+formulations presented here omit stack frame padding,
+                                                                  rupt the right memory location by learning the relative
+which does not introduce persistent memory overhead.
+                                                                  distance/alignment between two memory objects.
+                                                                     In this respect, our internal layout randomization pro-
+7.3    Effectiveness                                              vides better protection, forcing the attacker to learn the
+                                                                  relative distance/alignment between two memory ele-
+As pointed out in [14], an analytical analysis is more gen-       ments in the general case. For example, if the attacker
+eral and effective than empirical evaluation in measur-           learns the relative alignment between two heap-allocated
+ing the effectiveness of ASR. Bhaktar et al. [14] present         data structures S1 and S2 and wants to exploit a vulnera-
+an excellent analysis on the probability of exploitation          ble dangling pointer to hijack a write intended for a mem-
+for different vulnerability classes. Their entropy anal-          ber of S1 to a member of S2 , he still needs to acquire
+ysis applies also to other second-generation ASR tech-            information on the relative positioning of the members.
+niques, and, similarly, to our technique, which, how-                Similarly, our technique constraints attacks based on
+ever, provides additional entropy thanks to internal lay-         arbitrary memory reads/writes to learn the address of
+out randomization and live rerandomization. Their anal-           the target element. In contrast, second-generation tech-
+ysis, however, is mostly useful in evaluating the effec-          niques only require knowledge of the target memory
+tiveness of ASR techniques against guessing and brute-            object. This is easier to acquire, because individual
+force attacks. As discussed earlier, these attacks are far        objects can be exposed by symbol information (e.g.,
+less attractive inside the operating system. In contrast,         /proc/kallsyms) and are generally more likely to have
+information leakage dominates the scene.                          their address taken (and leaked) than interior elements.
+   For this reason, we explore another direction in our           Controlled code injection shows similar differences—
+analysis, answering the question: “How much informa-              spraying attacks are normally “Ar ”, in contrast. Return-
+                        P(ROP Payload) - Call/Store                           140
+                                                                                                                        only useful in the current rerandomization window. In
+                   1    Average Source File Size
+
+
+
+
+                                                                                    Average Source File Size (KBytes)
+                                                                                                                        particular, let us assume the duration of every round to
+                  0.9                                                         120
+                  0.8
+                                                                                                                        be distributed according to some probability distribution
+ P(ROP Payload)
+
+
+
+
+                                                                              100
+                  0.7                                                                                                   p(t) (e.g., computed from the probabilities given in [14]).
+                  0.6                                                         80                                        Hence, the time to complete an n-round probing phase is
+                  0.5
+                                                                              60                                        distributed according to the convolution of the individ-
+                  0.4
+                  0.3                                                         40
+                                                                                                                        ual pi (t). Assuming the same pi (t) in every round for
+                  0.2                                                                                                   simplicity, it can be shown that the expected time before
+                                                                              20
+                  0.1                                                                                                   the attacker can complete the probing phase in a single
+                   0                                                          0
+                                                                                                                        rerandomization window (and thus the attack) is:
+                           4           8              16    32     64   128
+                                             Number of Functions                                                                                    Z T             −1
+                                                                                                                                                           ∗n
+Figure 7: The probability that state-of-the-art tech-                                                                               Tattack = T ·          p (τ)dτ         ,
+                                                                                                                                                      0
+niques [64] can successfully generate ROP payloads to
+call linked functions or perform attacker-controlled arbi-                                                              where T is the size (ms) of the rerandomization window,
+trary memory writes. The (fitted) distribution is plotted                                                               n is the number of probing rounds, and p∗n (t) is the n-
+against the number of known functions in the program.                                                                   fold convolution power of p(t). Since the convolution
+                                                                                                                        power decreases rapidly with the number of targets n, the
+                                                                                                                        attack can quickly become impractical. Given a vulner-
+into-libc/text, in turn, requires the attacker to learn the                                                             ability and an attack model characterized by some p(t),
+location of N chosen functions in both cases, because                                                                   this formula gives a practical way to evaluate the impact
+our function layout randomization has no effect.                                                                        of a given rerandomization frequency on attack preven-
+                                                                                                                        tion. When a new vulnerability is discovered, this for-
+   Things are different in more general ROP-based at-
+                                                                                                                        mula can also be used to retune the rerandomization fre-
+tacks. Our strategy completely hinders these attacks by
+                                                                                                                        quency (perhaps accepting a performance penalty) and
+making the location of the gadgets inside a function un-
+                                                                                                                        make the attack immediately impractical, even before an
+predictable. Given that individual gadgets cannot have
+                                                                                                                        appropriate patch is developed and made available. This
+their address taken and function pointer arithmetic is
+                                                                                                                        property suggests that our ASR design can also be used
+generally disallowed in a program, the location of a gad-
+                                                                                                                        as the first “live-workaround” system for security vulner-
+get cannot be explicitly leaked. This makes informa-
+                                                                                                                        abilities, similar, in spirit, to other systems that provide
+tion leakage attacks ineffective in acquiring any useful
+                                                                                                                        immediate workarounds to bypass races at runtime [71].
+knowledge for ROP-based exploitation. In contrast, prior
+techniques only require the attacker to learn the address
+of any N functions with useful gadgets to mount a suc-                                                                  8   Related work
+cessful ROP-based attack. To estimate N, we made an
+analysis on GNU coreutils (v7.4), building on the re-                                                                   Randomization. Prior work on ASR focuses on ran-
+sults presented in [64]. Figure 7 correlates the number                                                                 domizing the memory layout of user programs, with
+of program functions with the probability of locating all                                                               solutions based on kernel support [39, 1, 68], linker
+the necessary ROP gadgets, and shows, for example, that                                                                 support [73], compiler-based techniques [12, 14, 72],
+learning 16 function addresses is sufficient to carry out                                                               and binary rewriting [39, 15]. A number of studies
+an attack in more than 80% of the cases.                                                                                have investigated attacks against poorly-randomized pro-
+   Another interesting question is: “How fast can the                                                                   grams, including brute forcing [67], partial pointer over-
+attacker acquire the required information?”. Our live                                                                   writes [23], and return-oriented programming [64, 61].
+rerandomization technique can periodically invalidate                                                                   Our ASR design is more fine-grained than existing tech-
+the knowledge acquired by an attacker probing the                                                                       niques and robust against these attacks and information
+system (e.g., using an arbitrary kernel memory read).                                                                   leakage. In addition, none of the existing approaches
+Shacham et al. [67] have shown that rerandomization                                                                     can support stateful live rerandomization. The general
+slows down single-target probing attacks by only a fac-                                                                 idea of randomization has also been applied to instruc-
+tor of 2. As shown in Table 2, however, many attacks                                                                    tion sets (to thwart code injection attacks) [38, 58, 34],
+require knowledge of multiple targets when fine-grained                                                                 data representation (to protect noncontrol data) [13], data
+ASR is in place. In addition, other attacks (e.g., Heap                                                                 structures (to mitigate rootkits) [46], memory allocators
+Feng Shui) may require multiple probing rounds to as-                                                                   (to protect against heap exploits) [53]. Our struct layout
+sert intermediate system states. When multiple rounds                                                                   randomization is similar to the one presented in [46], but
+are required, the attacker is greatly limited by our reran-                                                             our ASR design generalizes this strategy to the internal
+domization strategy because any knowledge acquired is                                                                   layout of any memory object (including code) and also
+allows live layout rerandomization. Finally, randomiza-       9    Conclusion
+tion as a general form of diversification [26] has been
+proposed to execute multiple program variants in parallel     In this paper, we introduced the first ASR design for op-
+and detect attacks from divergent behavior [20, 62, 63].      erating systems. To fully explore the design space, we
+   Operating system defenses. Prior work on OS de-            presented an analysis of the different constraints and at-
+fenses against memory exploits focuses on control-flow        tack models inside the OS, while highlighting the chal-
+attacks. SecVisor [65] is a hypervisor-based solution         lenges of OS-level ASR. Our analysis reveals a funda-
+which uses memory virtualization to enforce W⊕X pro-          mental gap with long-standing assumptions in existing
+tection and prevent code injection attacks. Similarly,        application-level solutions. For example, we show that
+NICKLE [60] is a VMM-based solution which stores au-          information leakage, traditionally dismissed as a rela-
+thenticated kernel code in guest-isolated shadow mem-         tively rare event, becomes a major concern inside the OS.
+ory regions and transparently redirects execution to these    Building on these observations, our design takes the first
+regions at runtime. Unlike SecVisor, NICKLE can sup-          step towards truly fine-grained ASR for OSes. While our
+port unmodified OSes and seamlessly handle mixed ker-         prototype system is targeted towards component-based
+nel pages with code and data. hvmHarvard [28] is a            OS architectures, the principles and the techniques pre-
+hypervisor-based solution similar to NICKLE, but im-          sented are of much more general applicability. Our tech-
+proves its performance with a more efficient instruction      nique can also be applied to generic user programs, im-
+fetch redirection strategy at the page level. The idea of     proving existing application-level techniques in terms of
+memory shadowing is also explored in HookSafe [69], a         both performance and security, and opening up opportu-
+hypervisor-based solution which relocates kernel hooks        nities for third-generation ASR systems. The key to good
+to dedicated memory pages and employs a hook indi-            performance (and no impact on the distribution model)
+rection layer to disallow unauthorized overrides. Other       is our link-time ASR strategy used in combination with
+techniques to defend against kernel hook hijacking have       live rerandomization. In addition, this strategy is more
+suggested dynamic monitoring strategies [74, 57] and          portable and much safer than existing techniques, which
+compiler-based indirection mechanisms [44]. Finally,          either rely on complex binary rewriting or require a sub-
+Dalton et al. [21] present a buffer overflow detection        stantial amount of untrusted code exposed to the runtime.
+technique based on dynamic information flow tracking          In our technique, the complex rerandomization code runs
+and demonstrate its practical applicability to the Linux      completely sandboxed and any unexpected run-time er-
+kernel. None of the techniques discussed here provides        ror has no impact on normal execution. The key to good
+a comprehensive solution to OS-level attacks. Remark-         security is the better randomization granularity combined
+ably, none of them protects noncontrol data, a common         with periodic live rerandomization. Unlike existing tech-
+target of attacks in local exploitation scenarios.            niques, we can (re)randomize the internal layout of mem-
+   Live rerandomization. Unlike our solution, none of         ory objects and periodically rerandomize the system with
+the existing ASR techniques can support live rerandom-        no service interruption or state loss. These properties are
+ization with no state loss. Prior work that comes closest     critical to counter information leakage attacks and truly
+to our live rerandomization technique is in the general       maximize the unobservability of the system.
+area of dynamic software updating. Many solutions have
+been proposed to apply run-time updates to user pro-
+                                                              10    Acknowledgments
+grams [51, 47, 8, 19] and operating systems [48, 10, 9].
+Our rerandomization technique shares with these solu-
+                                                              We would like to thank the anonymous reviewers for
+tions the ability to modify code and data of a running sys-
+                                                              their insightful comments. This work has been supported
+tem without service interruption. The fundamental dif-
+                                                              by European Research Council under grant ERC Ad-
+ference is that these solutions apply run-time changes in
+                                                              vanced Grant 2008 - R3S3.
+place, essentially assuming a fixed memory layout where
+any state transformation is completely delegated to the
+programmer. Our solution, in contrast, is generic and         References
+automated, and can seamlessly support arbitrary mem-
+                                                               [1] ASLR:   leopard  versus vista.       http://blog.
+ory layout transformations between variants at runtime.            laconicsecurity.com/2008/01/aslr-leopard-versus-
+Other solutions have proposed process-level run-time up-           vista.html.
+dates to release some of the assumptions on the memory         [2] Linux vmsplice vulnerabilities.   http://isec.pl/
+layout [30, 31], but they still delegate the state transfer        vulnerabilities/isec-0026-vmsplice_to_kernel.txt.
+process completely to the programmer. This completely          [3] The story of a simple and dangerous kernel bug.
+hinders their applicability in live rerandomization scenar-        http://butnotyet.tumblr.com/post/175132533/the-
+ios where arbitrary layout transformations are allowed.            story-of-a-simple-and-dangerous-kernel-bug.
+ [4] OpenBSD’s IPv6 mbufs remote kernel buffer overflow.                  [23] D URDEN , T. Bypassing PaX ASLR protection.
+     http://www.securityfocus.com/archive/1/462728/                       [24] E DGE , J. Linux ASLR vulnerabilities.       http://lwn.net/
+     30/0/threaded, 2007.                                                      Articles/330866/, 2009.
+ [5] Microsoft windows TCP/IP IGMP MLD remote buffer over-
+                                                                          [25] E SSER , S. Exploiting the iOS kernel. In Black Hat USA (2011).
+     flow vulnerability. http://www.securityfocus.com/bid/
+     27100, 2008.                                                         [26] F ORREST, S., S OMAYAJI , A., AND ACKLEY, D. Building di-
+                                                                               verse computer systems. In Proc. of the 6th Workshop on Hot
+ [6] FUSE: filesystem in userspace. http://fuse.sourceforge.
+                                                                               Topics in Operating Systems (1997), pp. 67–.
+     net/, 2012.
+                                                                          [27] G IUFFRIDA , C., C AVALLARO , L., AND TANENBAUM , A. S. We
+ [7] Green hills integrity. http://www.ghs.com/products/rtos/
+                                                                               crashed, now what? In Proc. of the 6th Workshop on Hot Topics
+     integrity.html, 2012.
+                                                                               in System Dependability (2010), pp. 1–8.
+ [8] A LTEKAR , G., BAGRAK , I., B URSTEIN , P., AND S CHULTZ , A.
+     OPUS: online patches and updates for security. In Proc. of the       [28] G RACE , M., WANG , Z., S RINIVASAN , D., L I , J., J IANG , X.,
+     14th USENIX Security Symp. (2005), vol. 14, pp. 19–19.                    L IANG , Z., AND L IAKH , S. Transparent protection of com-
+                                                                               modity OS kernels using hardware virtualization. In Proc.of the
+ [9] A RNOLD , J., AND K AASHOEK , M. F. Ksplice: Automatic re-                6th Conf. on Security and Privacy in Communication Networks
+     bootless kernel updates. In Proc. of the Fourth European Conf.            (2010), pp. 162–180.
+     on Computer Systems (2009), pp. 187–198.
+                                                                          [29] G UO , P. J., AND E NGLER , D. Linux kernel developer responses
+[10] BAUMANN , A., A PPAVOO , J., W ISNIEWSKI , R. W., S ILVA ,                to static analysis bug reports. In Proc. of the USENIX Annual
+     D. D., K RIEGER , O., AND H EISER , G. Reboots are for hard-              Tech. Conf. (2009), pp. 285–292.
+     ware: Challenges and solutions to updating an operating system
+     on the fly. In Proc. of the USENIX Annual Tech. Conf. (2007),        [30] G UPTA , D., AND JALOTE , P. On line software version change
+     pp. 1–14.                                                                 using state transfer between processes. Softw. Pract. and Exper.
+                                                                               23, 9 (1993), 949–964.
+[11] B ERGER , E. D., Z ORN , B. G., AND M C K INLEY, K. S. Recon-
+     sidering custom memory allocation. In Proc. of the 17th ACM          [31] H AYDEN , C. M., S MITH , E. K., H ICKS , M., AND F OSTER ,
+     SIGPLAN Conf. on Object-oriented Programming, Systems, Lan-               J. S. State transfer for clear and efficient runtime updates. In
+     guages, and Applications (2002), pp. 1–12.                                Proc. of the Third Int’l Workshop on Hot Topics in Software Up-
+                                                                               grades (2011), pp. 179–184.
+[12] B HATKAR , S., D U VARNEY , D. C., AND S EKAR , R. Address
+     obfuscation: an efficient approach to combat a board range of        [32] H ERDER , J. N., B OS , H., G RAS , B., H OMBURG , P., AND
+     memory error exploits. In Proc. of the 12th USENIX Security               TANENBAUM , A. S. Reorganizing UNIX for reliability. In Proc.
+     Symp. (2003), p. 8.                                                       of the 11th Asia-Pacific Conf. on Advances in Computer Systems
+                                                                               Architecture (2006), pp. 81–94.
+[13] B HATKAR , S., AND S EKAR , R. Data space randomization. In
+     Proc. of the Fifth Int’l Conf. on Detection of Intrusions and Mal-   [33] H ILDEBRAND , D. An architectural overview of QNX. In Proc.
+     ware, and Vulnerability Assessment (2008), pp. 1–22.                      of the Workshop on Micro-kernels and Other Kernel Architectures
+                                                                               (1992), pp. 113–126.
+[14] B HATKAR , S., S EKAR , R., AND D U VARNEY, D. C. Efficient
+     techniques for comprehensive protection from memory error ex-        [34] H U , W., H ISER , J., W ILLIAMS , D., F ILIPI , A., DAVIDSON ,
+     ploits. In Proc. of the 14th USENIX Security Symp. (2005), p. 17.         J. W., E VANS , D., K NIGHT, J. C., N GUYEN -T UONG , A., AND
+[15] B OJINOV, H., B ONEH , D., C ANNINGS , R., AND M ALCHEV, I.               ROWANHILL , J. Secure and practical defense against code-
+     Address space randomization for mobile devices. In Proc. of the           injection attacks using software dynamic translation. In Proc. of
+     Fourth ACM Conf. on Wireless network security (2011), pp. 127–            the Second Int’l Conf. on Virtual Execution Environments (2006),
+     138.                                                                      pp. 2–12.
+
+[16] B OYD -W ICKIZER , S., AND Z ELDOVICH , N. Tolerating mali-          [35] H UND , R., H OLZ , T., AND F REILING , F. C. Return-oriented
+     cious device drivers in linux. In Proc. of the USENIX Annual              rootkits: bypassing kernel code integrity protection mechanisms.
+     Tech. Conf. (2010), pp. 9–9.                                              In Proc. of the 18th USENIX Security Symp. (2009), pp. 383–398.
+
+[17] C- SKILLS.  Linux udev trickery. http://c-skills.                    [36] H UNT, G. C., AND L ARUS , J. R. Singularity: rethinking the
+     blogspot.com/2009/04/udev-trickery-cve-2009-                              software stack. SIGOPS Oper. Syst. Rev. 41, 2 (2007), 37–49.
+     1185-and-cve.html.                                                   [37] JANMAR , K. FreeBSD 802.11 remote integer overflow. In Black
+[18] C HEN , H., M AO , Y., WANG , X., Z HOU , D., Z ELDOVICH , N.,            Hat Europe (2007).
+     AND K AASHOEK , M. Linux kernel vulnerabilities: State-of-the-       [38] K C , G. S., K EROMYTIS , A. D., AND P REVELAKIS , V. Counter-
+     art defenses and open problems. In Proc. of the Second Asia-              ing code-injection attacks with instruction-set randomization. In
+     Pacific Workshop on Systems (2011).                                       Proc. of the 10th ACM Conf. on Computer and Commun. Security
+[19] C HEN , H., Y U , J., C HEN , R., Z ANG , B., AND Y EW, P. POLUS:         (2003), pp. 272–280.
+     a POwerful live updating system. In Proc. of the 29th Int’l Conf.    [39] K IL , C., J UN , J., B OOKHOLT, C., X U , J., AND N ING , P. Ad-
+     on Software Engineering (2007), pp. 271–281.                              dress space layout permutation (ASLP): towards Fine-Grained
+[20] C OX , B., E VANS , D., F ILIPI , A., ROWANHILL , J., H U ,               randomization of commodity software. In Proc. of the 22nd An-
+     W., DAVIDSON , J., K NIGHT, J., N GUYEN -T UONG , A., AND                 nual Computer Security Appl. Conf. (2006), pp. 339–348.
+     H ISER , J. N-variant systems: a secretless framework for security   [40] K LEIN , G., E LPHINSTONE , K., H EISER , G., A NDRONICK , J.,
+     through diversity. In Proc. of the 15th USENIX Security Symp.             C OCK , D., D ERRIN , P., E LKADUWE , D., E NGELHARDT, K.,
+     (2006), pp. 105–120.                                                      KOLANSKI , R., N ORRISH , M., S EWELL , T., T UCH , H., AND
+[21] DALTON , M., K ANNAN , H., AND KOZYRAKIS , C. Real-world                  W INWOOD , S. seL4: formal verification of an OS kernel. In
+     buffer overflow protection for userspace & kernelspace. In Proc.          Proc. of the 22nd ACM Symp. on Oper. Systems Prin. (2009),
+     of the 17th USENIX Security Symp. (2008), pp. 395–410.                    ACM, pp. 207–220.
+[22] D ESIGNER , S. Getting around non-executable stack (and fix).        [41] L ABS , O. K. OKL4 community site. http://wiki.ok-labs.
+     http://seclists.org/bugtraq/1997/Aug/63.                                  com/, 2012.
+[42] L ATTNER , C., AND A DVE , V. LLVM: a compilation framework          [60] R ILEY, R., J IANG , X., AND X U , D. Guest-Transparent preven-
+     for lifelong program analysis & transformation. In Proc. of the           tion of kernel rootkits with VMM-Based memory shadowing. In
+     Int’l Symp. on Code Generation and Optimization (2004), p. 75.            Proc. of the 11th Int’l Conf. on Recent Advances in Intrusion De-
+                                                                               tection (2008), pp. 1–20.
+[43] L ENHARTH , A., A DVE , V. S., AND K ING , S. T. Recovery do-
+     mains: an organizing principle for recoverable operating systems.    [61] ROGLIA , G. F., M ARTIGNONI , L., PALEARI , R., AND B R -
+     In Proc. of the 14th Int’l Conf. on Architectural Support for Pro-        USCHI , D. Surgically returning to randomized lib(c). In Proc. of
+     gramming Languages and Operating Systems (2009), pp. 49–60.               the 2009 Annual Computer Security Appl. Conf. (2009), pp. 60–
+                                                                               69.
+[44] L I , J., WANG , Z., B LETSCH , T., S RINIVASAN , D., G RACE ,
+     M., AND J IANG , X. Comprehensive and efficient protection of        [62] S ALAMAT, B., G AL , A., JACKSON , T., M ANIVANNAN , K.,
+     kernel control data. IEEE Trans. on Information Forensics and             WAGNER , G., AND F RANZ , M. Multi-variant program execu-
+     Security 6, 4 (2011), 1404–1417.                                          tion: Using multi-core systems to defuse Buffer-Overflow vulner-
+                                                                               abilities. In Proc. of the 2008 Int’l Conf. on Complex, Intelligent
+[45] L IAKH , S., G RACE , M., AND J IANG , X. Analyzing and im-               and Software Intensive Systems (2008), pp. 843–848.
+     proving linux kernel memory protection: a model checking ap-
+     proach. In Proc. of the 26th Annual Computer Security Appl.          [63] S ALAMAT, B., JACKSON , T., G AL , A., AND F RANZ , M. Or-
+     Conf. (2010), pp. 271–280.                                                chestra: intrusion detection using parallel execution and moni-
+                                                                               toring of program variants in user-space. In Proc. of the Fourth
+[46] L IN , Z., R ILEY, R. D., AND X U , D. Polymorphing software              European Conf. on Computer Systems (2009), pp. 33–46.
+     by randomizing data structure layout. In Proc. of the 6th Int’l
+     Conf. on Detection of Intrusions and Malware, and Vulnerability      [64] S CHWARTZ , E. J., AVGERINOS , T., AND B RUMLEY, D. Q: ex-
+     Assessment (2009), pp. 107–126.                                           ploit hardening made easy. In Proc. of the 20th USENIX Security
+                                                                               Symp. (2011), p. 25.
+[47] M AKRIS , K., AND BAZZI , R. Immediate multi-threaded dy-
+     namic software updates using stack reconstruction. In Proc. of       [65] S ESHADRI , A., L UK , M., Q U , N., AND P ERRIG , A. SecVisor: a
+     the USENIX Annual Tech. Conf. (2009), pp. 397–410.                        tiny hypervisor to provide lifetime kernel code integrity for com-
+                                                                               modity OSes. In Proc. of the 21st ACM Symp. on Oper. Systems
+[48] M AKRIS , K., AND RYU , K. D. Dynamic and adaptive updates                Prin. (2007), pp. 335–350.
+     of non-quiescent subsystems in commodity operating system ker-
+                                                                          [66] S HACHAM , H. The geometry of innocent flesh on the bone:
+     nels. In Proc. of the Second European Conf. on Computer Systems
+                                                                               return-into-libc without function calls (on the x86). In Proc. of
+     (2007), pp. 327–340.
+                                                                               the 14th ACM Conf. on Computer and Commun. Security (2007),
+[49] M ALIK , A. M., M C I NNES , J., AND B EEK , P. V. Optimal basic          pp. 552–561.
+     block instruction scheduling for Multiple-Issue processors using
+                                                                          [67] S HACHAM , H., PAGE , M., P FAFF , B., G OH , E., M ODADUGU ,
+     constraint programming. In Proc. of the 18th IEEE Int’l Conf. on
+                                                                               N., AND B ONEH , D. On the effectiveness of address-space ran-
+     Tools with Artificial Intelligence (2006), pp. 279–287.
+                                                                               domization. In Proc. of the 11th ACM Conf. on Computer and
+[50] M ICROSOFT.      Windows User-Mode driver frame-                          Commun. Security (2004), pp. 298–307.
+     work.    http://msdn.microsoft.com/en-us/windows/                    [68] T EAM , P. Overall description of the PaX project. http://pax.
+     hardware/gg463294, 2010.                                                  grsecurity.net/docs/pax.txt, 2008.
+[51] N EAMTIU , I., H ICKS , M., S TOYLE , G., AND O RIOL , M. Prac-      [69] WANG , Z., J IANG , X., C UI , W., AND N ING , P. Countering ker-
+     tical dynamic software updating for C. ACM SIGPLAN Notices                nel rootkits with lightweight hook protection. In Proc. of the 16th
+     41, 6 (2006), 72–83.                                                      ACM Conf. on Computer and Commun. Security (2009), pp. 545–
+[52] N ERGAL. The advanced return-into-lib(c) exploits. Phrack Mag-            554.
+     azine 4, 58 (2001).                                                  [70] W ILSON , P. R. Uniprocessor garbage collection techniques.
+[53] N OVARK , G., AND B ERGER , E. D. DieHarder: securing the                 In Proc. of the Int’l Workshop on Memory Management (1992),
+     heap. In Proc. of the 17th ACM Conf. on Computer and Commun.              pp. 1–42.
+     Security (2010), pp. 573–584.                                        [71] W U , J., C UI , H., AND YANG , J. Bypassing races in live applica-
+[54] O NARLIOGLU , K., B ILGE , L., L ANZI , A., BALZAROTTI , D.,              tions with execution filters. In Proc. of the 9th USENIX Symp. on
+     AND K IRDA , E. G-Free: defeating return-oriented programming             Operating Systems Design and Implementation (2010), pp. 1–13.
+     through gadget-less binaries. In Proc. of the 26th Annual Com-       [72] X U , H., AND C HAPIN , S. J. Improving address space random-
+     puter Security Appl. Conf. (2010), pp. 49–58.                             ization with a dynamic offset randomization technique. In Proc.
+[55] PALIX , N., T HOMAS , G., S AHA , S., C ALVES , C., L AWALL , J.,         of the 2006 ACM Symp. on Applied Computing (2006), pp. 384–
+     AND M ULLER , G. Faults in linux: ten years later. In Proc. of
+                                                                               391.
+     the 16th Int’l Conf. on Architectural Support for Programming        [73] X U , J., K ALBARCZYK , Z., AND I YER , R. K. Transparent run-
+     Languages and Operating Systems (2011), pp. 305–318.                      time randomization for security. In Proc. of the 22nd Int’l Symp.
+[56] P ERLA , E., AND O LDANI , M. A guide to kernel exploitation:             on Reliable Distributed Systems (2003), pp. 260– 269.
+     attacking the core. 2010.                                            [74] Y IN , H., P OOSANKAM , P., H ANNA , S., AND S ONG , D.
+                                                                               HookScout: proactive binary-centric hook detection. In Proc. of
+[57] P ETRONI ,J R ., N. L., AND H ICKS , M. Automated detection of
+                                                                               the 7th Int’l Conf. on Detection of Intrusions and Malware, and
+     persistent kernel control-flow attacks. In Proc. of the 14th ACM
+                                                                               Vulnerability Assessment (2010), pp. 1–20.
+     Conf. on Computer and Commun. Security (2007), pp. 103–115.
+                                                                          [75] YOUNG , C., J OHNSON , D. S., S MITH , M. D., AND K ARGER ,
+[58] P ORTOKALIDIS , G., AND K EROMYTIS , A. D. Fast and practical
+                                                                               D. R. Near-optimal intraprocedural branch alignment. In Proc.
+     instruction-set randomization for commodity systems. In Proc. of
+                                                                               of the ACM SIGPLAN Conf. on Programming Language Design
+     the 26th Annual Computer Security Appl. Conf. (2010), pp. 41–
+                                                                               and Implementation (1997), pp. 183–193.
+     48.
+                                                                          [76] Z HANG , K., AND WANG , X. Peeping tom in the neighborhood:
+[59] R ATANAWORABHAN , P., L IVSHITS , B., AND Z ORN , B. NOZ-                 keystroke eavesdropping on multi-user systems. In Proc. of the
+     ZLE: a defense against heap-spraying code injection attacks. In           18th USENIX Security Symp. (2009), pp. 17–32.
+     Proc. of the 18th USENIX Security Symp. (2009), pp. 169–186.
+

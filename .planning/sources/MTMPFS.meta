@@ -1,0 +1,7 @@
+id: MTMPFS
+url: https://raw.githubusercontent.com/ufrisk/MemProcFS/master/vmm/vmmwininit.c
+origin: raw
+pinned: 2026-10-04
+sha256: 52798708bc588fd1f2ed0c7e8d1b2cbc38670e52fbb15c72ab7c8ef9cab8cd0d
+lines: 1489
+bytes: 76835
