@@ -659,6 +659,8 @@ Asked for by the author 2026-10-03: every piece of new ground the session's rese
 
 A new session reads this block and `.planning/CRYPTO-COVERAGE.md`'s first section, then works. Everything named here is committed. One agent at a time, model `opus`, commits by pathspec; the pre-crypto lane is live in the same tree.
 
+**In flight at the handoff.** The declassification research, CW18, was running. If `records/findings.md` shows an uncommitted `FD` row on declassification with `CS`- or `DC`-style pins untracked beside it, verify it (open the row, run `tools/xlat/xlat.sh check records/findings.md` and compare unresolved counts against HEAD), commit it by pathspec with its pins, and bring the finding to the author. If no such row exists, the run did not land and CW18 goes out again.
+
 **Ruled today, each in its register row.** `:78` Keccak-f[1600] alone on every target, an 8-bit device a goal, a second width set aside. `:661` no small Keccak members. `:667` no Ascon. `:670` the commitment at a capacity of 512, and `:673` exactly SHAKE256, suffix included. `:671` the round count as one binder that is tag and value. `:660` constant time is a primitive to develop, and `:672` it is `crypto-primitives/K54`, last in the arc.
 
 **Built today.**
