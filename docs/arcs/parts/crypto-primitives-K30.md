@@ -207,13 +207,25 @@ it belongs to `KC15`, and its price is stated below.
   derivation per open; per open, 16 B of epoch plus a tag on air, `unmeasured`;
   a receiver that restarts loses its window and must learn the sender's epoch
   again, which is `K47`'s frame.
-- **Forbids:** a repeat after any restart or any rollback of stored state,
-  since nothing is stored: a restored disk or a rebooted device draws a new
-  epoch. Two opens of one link key in one process draw two epochs, so no table
-  is needed. Epoch collisions under one link key reach one half at about 2^64
-  opens. Its one limit is a live memory image restored with its cell, which
-  repeats under every shape here and which only a hardware counter refuses
-  (`key-custody/KC68`, `KC70`).
+- **Forbids:** a repeat after any restart or any rollback of stored state on
+  disk, since nothing is stored: a restored disk or a rebooted device draws a
+  new epoch. Two opens of one link key in one process draw two epochs, so no
+  table is needed. Epoch collisions under one link key reach one half at about
+  2^64 opens. Its limits are two. A live memory image restored with its cell
+  repeats under every shape here, and only a hardware counter refuses it
+  (`key-custody/KC68`, `KC70`). A VM image restored before the open repeats the
+  first run's epoch where the kernel has not reseeded, under the ⚑ below.
+  ⚑ **AMENDED 2026-10-04 against FD-97 (`records/findings.md:3665`).** This
+  text said a restore draws a new epoch and named one limit, an image restored
+  with its cell. A VM image carries the kernel's generator, so an open after its
+  restore draws the first run's epoch on a kernel before 5.18, under a
+  hypervisor without VM Generation ID, or before the vmgenid notification is
+  handled (KELWNVMFORK:88-89, :115-118; KEVMFORK:6-10; KEVMGENID:21-22,
+  :28-31). The epoch key repeats, and every nonce under it. No cell exists
+  before the open, so no hardware counter on a cell reaches that draw. Whether
+  a target's kernel and hypervisor deliver the reseed is its entropy source,
+  which `K13`'s target declaration states, as `K18`'s Q9 sends it
+  (`docs/arcs/parts/crypto-primitives-K18.md:314`).
 
 ### What a repeat costs
 
@@ -272,11 +284,11 @@ receiver's table, and the key stops when either reaches its cap.
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
 | 1 | Misuse-resistant mode, or a counter structurally enforced? | RESOLVED | the counter. `records/author-calls.md:639` fixes the mode and KEYAKV2:1081 states its loss on a repeat |
-| 2 | Across a restart, does the counter rest on an epoch drawn at every open, with the counter in RAM only (R2), or on a reserved mark written to disk (R1)? | NEEDS-AUTHOR | R2 puts 16 B of epoch on air per open and needs the entropy crossing; R1 needs a durability barrier the backend lacks (P2) and repeats on any rollback of its file (open edge 20). Recommended: R2 |
+| 2 | Across a restart, does the counter rest on an epoch drawn at every open, with the counter in RAM only (R2), or on a reserved mark written to disk (R1)? | NEEDS-AUTHOR | R2 puts 16 B of epoch on air per open and needs the entropy crossing; R1 needs a durability barrier the backend lacks (P2) and repeats on any rollback of its file (open edge 20). ⚑ FD-97 §3: R2 repeats its epoch on a VM image restored before the open where the kernel has not reseeded, and R1 repeats on every whole-VM restore, whose image carries the file (the run's reading). Recommended: R2 |
 | 3 | What forgery probability per key does the canonical profile accept, which sets the cap on failed verifications? | NEEDS-AUTHOR | FD-95 §2: SP 800-232 caps at 2^32 for a 64-bit tag, which is 2^-32 per key; OSCORE caps at 2^14, which is 2^-50, the CFRG draft's target. Recommended: 2^-50 on the canonical profile, set per profile |
 | 4 | The in-program home | RESOLVED | Shape C, the call above; the cell pattern is `lib/ports/pool.port:27` and a bare `porttype` is linear (`lib/surface/parse.chiral:705-707`) |
 | 5 | Does a cell cross a fork? | RESOLVED | no: a child holds no parent cell and opens its own, since a copied cell repeats every value (KEYAKV2:1081). No port names a fork today (`lib/ports/process.port`); the mechanism is the SPEC's |
-| 6 | A live memory image restored with its cell | DEFERRED(`key-custody/KC68`, `KC70`) | a named limit under every shape; refused only by a hardware counter (`docs/definitions/open-edges.md:643-646`) |
+| 6 | A memory image restored with its cell, or a VM image restored before the open | DEFERRED(`key-custody/KC68`, `KC70`; the post-restore draw to `K13`) | a named limit under every shape; refused only by a hardware counter (`docs/definitions/open-edges.md:643-646`). ⚑ The row named the first half only. FD-97 §3 adds the second: an open after a restore the kernel has not reseeded draws the first run's epoch (KELWNVMFORK:88-89; KEVMGENID:21-22), and no hardware counter reaches that draw. The target declaration states whether its kernel and hypervisor reseed |
 | 7 | The receiver accepting each nonce at most once | DEFERRED(`K47`) | its table is the replay window (`docs/arcs/parts/crypto-primitives-K47.md:195`); FD-95 §3 states the need |
 | 8 | The epoch's frame on air and a receiver's recovery after its own restart | DEFERRED(`K47`) | how a value crosses the air is `K47`'s (`docs/arcs/parts/crypto-primitives-K47.md:274-277`) |
 | 9 | The lock's derived nonce | DEFERRED(`key-custody/KC15`) | the price is in §4; the arrangement owes its evidence under `records/author-calls.md:621` |
