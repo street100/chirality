@@ -29,7 +29,7 @@ lands, and the enforcement lane owned it.
 (`$TMPDIR` under Hermes, `/tmp` elsewhere). A finding that the gates turn up is
 reported. Fixing it is a separate stage with its own artifact.
 
-**A count with no baseline is not a comparison.** If no baseline exists, this
+**A comparison needs a baseline.** If no baseline exists, this
 run takes one and says so, and the report is the baseline itself.
 
 ## Step 1: the three runs
@@ -57,7 +57,7 @@ minutes for the whole script.
 | ledger-lint | the last line, `ledger-lint: N violations found, …` | `grep -oE '^\s*\[[A-Z]+\]' lint.txt \| tr -d ' []' \| sort \| uniq -c` |
 | lens | the last line, `lens: N row(s), M finding(s)` | the `[XX]` lines above it |
 
-`[ok]` lines in the lint output match the finding shape and are not findings.
+`[ok]` lines in the lint output match the finding shape. Skip them.
 `.planning/protocol/placement.md` records a count that included them for four
 days.
 
@@ -85,7 +85,11 @@ Taken 2026-10-04 at `05af4bf`, the first run under Hermes:
 | ledger-lint | 309 violations, 13 element homes owed, 87 author calls owed, 188 lens rulings owed, 2 checks that checked nothing |
 | ledger-lint tags | AI 231, AK 87, B 41, AH 17, FAIL 11, G 7, R 5, AN 5, OWED 3, F 3, VACUOUS 2, AE 2, AC 2, N 1, LN 1, I 1, AG 1, AA 1, A 1 |
 | lens | 224 rows, 1 finding: LN on `records/lenses/limits.md:355` LIM-26 |
-| suite | the first line in §Suite below |
+| suite | `exit=0`, `assertions: 494 passed, 0 failed`, `compile-only: 96 roots built, 0 failed`, `chirality test: gate PASSED` |
+
+A `FAIL` token inside an `ok` line is a mutant's verdict reddening its gate,
+which is the mutant doing its job: `M1 … verdicts G1:FAIL G2:ok G3:ok` is a
+pass. Count the rows whose first word is `FAIL`. The bare token overcounts.
 
 The baseline moves when the orchestrator says it moves: after a verified commit,
 re-run and replace this table. A baseline that drifts on its own compares a run

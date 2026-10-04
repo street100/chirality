@@ -22,7 +22,7 @@ the S17 arena decomposition and for E95, and `USER-LAYER-GAP.md` plus
 `SCRIBA-PRIMITIVE-CHECKLIST.md` are two of `pack.py`'s three ledger sources.
 Read a file here before assuming it is dead.
 
-## The four protocol documents
+## The protocol documents
 
 | document | answers |
 |---|---|
@@ -31,6 +31,7 @@ Read a file here before assuming it is dead.
 | `protocol/workflow.md` | the element pipeline end to end, stage by stage |
 | `protocol/dispatch.md` | how an arc session orchestrates, and what a stage prompt carries |
 | `protocol/reconcile.md` | the stage before mint that settles an author call by principle and researched precedent, or hands it to the author plainly |
+| `protocol/harness.md` | the tool surface under Claude Code or Hermes, and how dispatch maps onto it |
 
 Each states the operational procedure and cites the tracked document that holds
 the rule. Where the two disagree the tracked document wins, and the disagreement
@@ -38,7 +39,7 @@ is a defect to fix here.
 
 ## The harness
 
-Nine skills in `.claude/skills/`, each one run, one unit of work, one artifact,
+Ten skills in `.claude/skills/`, each one run, one unit of work, one artifact,
 then stop. The pipeline they run is
 `docs/decisions/decision-design-before-mint.md`.
 
@@ -53,6 +54,7 @@ then stop. The pipeline they run is
 | `doc-audit` | one doc, semantic pass against its live authorities |
 | `translate` | one published external object into this tree's forms |
 | `research` | one question about the outside world, with its sources pinned |
+| `gate-check` | the three mechanical gates, beside the saved baseline. It writes nothing in the tree |
 
 `worked-example` and `example-to-spec` are retired.
 

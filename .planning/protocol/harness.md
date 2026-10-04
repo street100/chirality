@@ -80,7 +80,7 @@ Measured 2026-10-04 at `05af4bf` on a 12-CPU container, through `terminal`:
 |---|---|---|
 | `python3 tools/lens/lens.py check` | 0.2 s | `224 row(s), 1 finding(s)`, the finding LN on LIM-26 |
 | `python3 tools/ledger-lint/ledger-lint.py` | 1 min 54 s | `309 violations found, 13 element homes owed, 87 author calls owed, 188 lens rulings owed, 2 checks that checked nothing` |
-| `tools/test/run-tests.sh` | see the suite row below | |
+| `tools/test/run-tests.sh` | not timed | `exit=0`, `assertions: 494 passed, 0 failed`, `compile-only: 96 roots built, 0 failed`, `chirality test: gate PASSED` |
 
 The ledger-lint wall is the reason it runs through `terminal` with a timeout of
 300 and never inside `execute_code`, whose limit is five minutes for the whole

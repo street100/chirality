@@ -29,7 +29,7 @@ was emptied to close.
 
 ## The agent tier
 
-`.planning/README.md` maps it. Five protocol documents carry the procedure.
+`.planning/README.md` maps it. Six protocol documents carry the procedure.
 
 | document | answers |
 |---|---|
@@ -38,12 +38,13 @@ was emptied to close.
 | `.planning/protocol/workflow.md` | the element pipeline end to end, stage by stage |
 | `.planning/protocol/dispatch.md` | how an arc session orchestrates, and what a stage prompt carries |
 | `.planning/protocol/reconcile.md` | the stage before mint that settles an author call by principle and researched precedent, or hands it to the author plainly |
+| `.planning/protocol/harness.md` | the tool surface under Claude Code or Hermes, and how dispatch maps onto it |
 
 `.planning/PERSONA.md` is the operating stance.
 
 ## The harness
 
-Nine skills. Each is one run, one unit of work, one artifact, then stop. The
+Ten skills. Each is one run, one unit of work, one artifact, then stop. The
 pipeline they run is `docs/decisions/decision-design-before-mint.md`:
 design, audit, mint, spec, audit, implement, with revisit reaching any of them.
 
@@ -58,6 +59,7 @@ design, audit, mint, spec, audit, implement, with revisit reaching any of them.
 | `doc-audit` | one doc, semantic pass against its live authorities | the doc under audit |
 | `translate` | one published external object into this tree's forms | `docs/translations/<object>.md` |
 | `research` | one question about the outside world, with its sources pinned | an `FD` row in `records/findings.md` |
+| `gate-check` | the suite, ledger-lint and the lens check, beside the saved baseline | nothing in the tree; a report |
 
 | tool | is |
 |---|---|
