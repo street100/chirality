@@ -66,11 +66,14 @@ Measured 2026-10-04.
 | the radio packet: a 256 B payload (`.planning/REACH-MODEL.md:632`), 16 B of it the tag (`docs/arcs/parts/crypto-primitives-K47.md:219-220`), 266 B on air (`:235`) | as cited | DESIGNED | `K47`, `K48` |
 | the class's price: "payload size classes", "log2 of the class count, in bits, per packet" | `.planning/REACH-MODEL.md:648` | DESIGNED | this row |
 | the length as a release: delimited release with the length as a public output fits it (AUCTVERIF:1341); "a length that a tool treats as public is a release whose safety the protocol layer decides"; robust declassification asks that an attacker who chooses an input learn no more than a passive observer (DCZMROBUST:45, :87) | `records/findings.md` FD-92 at `:3560`, sections 3 and 4 | pinned, `OPEN` | `K54`, CW18 |
-| CRIME and BREACH | FD-92 section 6: "BREACH could not be fetched"; no pin names CRIME | unpinned | `KO5`, `docs/arcs/crypto-primitives-arc.md:774`, unrun |
+| CRIME, BREACH, HEIST, HPACK's never-indexed literal, deduplication | `records/findings.md` FD-96 at `:3644`, ten pins; CRIME held through CMPRFC7541:1073 | pinned, `OPEN` | `KO5`, `docs/arcs/crypto-primitives-arc.md:774`, run |
 | the constant-time judgment | `docs/arcs/native-protocol-arc.md:64` (`N5`, "not started"); `K54` last in the arc (`records/author-calls.md:672`) | open | nothing |
 | a module exports every constructor | `records/lenses/gaps.md:383` (GAP-28) | open | nothing |
 | a record holding a quantity-1 field lacks linearity | `records/lenses/problems.md:1588` (PRB-113) | open | nothing |
 | a guard joined by `and` proves neither bound | `records/lenses/problems.md:1602` (PRB-114) | open | nothing |
+
+⚑ The CRIME and BREACH row read "unpinned" with `KO5` unrun. FD-96 ran it on
+2026-10-04 and pinned ten sources.
 
 ### Probes, 2026-10-04
 
@@ -130,6 +133,11 @@ first rounding is 9 to 10. The worst overhead the formula gives is 11.6%, at a
    integrity constraints are given "by simply giving another lattice of
    integrity levels" (DCZMROBUST:537). The tree marks integrity only as a check
    at the inbound crossing (§2), and carries no integrity label on a value.
+   ⚑ This item said a secrecy label alone cannot state the fence. FD-96,
+   2026-10-04, finds that true of a label the join collapses (Shape A) and
+   false of one kept on each span through concatenation: Debreach states the
+   fence with secrecy marks alone (CMPDEBREACH:718, :750). §4 lists it as
+   Shape D.
 3. **No carrier holds either label.** `GS2` is unbuilt, and today's index is
    forgeable (P2), relabelable (P3, P4c), and has no join (P4).
 4. **No size class.** CL8 is a direction without a row, CL4's Padmé is ruled
@@ -154,18 +162,24 @@ secret's. Read across `K48`'s levers, derived here and unpinned:
 | lever (`K48`) | cross term between parts | what it leaks with no fence |
 |---|---|---|
 | an unbounded list (`:159`) | none; its length is its count | the count |
-| the dictionary, by name (D1, `:203-213`) | equality with the receiver's holdings | whether a secret equals a held value, an equality oracle wherever an attacker can place a value in those holdings |
+| the dictionary, by name (D1, `:203-213`) | equality with the receiver's holdings | whether a secret equals a held value, an equality oracle wherever an attacker can place a value in those holdings; and the reverse, whether an attacker's value sent by name equals a held secret (⚑ under Shape B) |
 | a session table (D2, `:215-227`) | every earlier entry | the CRIME shape |
 | a generator, as a delta against a held base (`:240-241`) | the base | the CRIME shape when an attacker chose the base |
 | a static predictor (P1, `:256-261`) | none beyond the coder's final rounding | each part's own coded length |
 | an adaptive predictor (P2, `:263-271`) | every earlier symbol | the CRIME shape |
 
+⚑ The table was "derived here and unpinned". FD-96, 2026-10-04, pins the
+session table's row (CMPRFC7541:1073) and the dictionary's (CMPRFC9842:681).
+
 Padding the whole message to a class closes none of it. An attacker who
 controls one part tunes its length until the total sits on a class boundary;
 the class then flips on one byte of the secret's length, and repeated with
 other offsets it reads that length exactly. The same holds for an uncompressed
-variable field. This is derived here; that padding fails against an adaptive
-attacker is from memory for BREACH and unpinned, and `KO5` owes it.
+variable field. BREACH aligns a response to a block's tipping point with a
+filler (CMPBREACH:287, :291), and HEIST searches a TCP window the same way
+(CMPHEIST:208-220).
+⚑ Said "from memory for BREACH and unpinned, and `KO5` owes it"; FD-96 pins
+both attacks, 2026-10-04.
 
 ### Separation
 
@@ -201,6 +215,21 @@ attacker is from memory for BREACH and unpinned, and `KO5` owes it.
   attacker's base. It is the published form of the property (DCZMROBUST:87,
   "through active attacks than they can through passive observation").
 
+⚑ The by-name rule covered one direction, a secret sent by name against
+holdings an attacker placed. FD-96, 2026-10-04, pins the reverse: attacker
+bytes sent by name against holdings that contain a secret, the size answering
+whether a guess equals it (CMPHPS:256-268, CMPRFC9842:681). Shape B catches
+that only if the receiver's holdings count as part of the context; the form
+says so for a delta's base and leaves it unsaid for by-name holdings. The
+published fixes are the symmetric rule, where only the entity that created a
+value can extract it (CMPRFC7541:1134), and removing what the attacker
+observes, as server-side deduplication does (CMPHPS:527, CMPDEDUP:125).
+
+⚑ The costs omitted that a secret beside bytes no attacker chose, in one
+context, still leaks against data an observer knows (CMPRFC9842:676,
+CMPKELSEY:266). Per-part padding bounds that leak to the part's class, and its
+release stays with `K54` (FD-96, 2026-10-04).
+
 #### Shape C: structure with no labels
 
 - **Form:** one context per field, no state crossing fields, every field padded
@@ -211,6 +240,32 @@ attacker is from memory for BREACH and unpinned, and `KO5` owes it.
   cookie in one string being that case, and it leaves the by-name equality
   oracle open. It also forbids nothing once `K48`'s Q2 admits adaptive state,
   and this design does not lean on Q2's answer.
+
+#### Shape D: secrecy kept per span
+
+- **Form:** a value is a sequence of spans, each with its own secrecy label,
+  and concatenation keeps the spans where `·` raises the whole value. No match
+  and no model state may start in or extend into an `H` span (CMPDEBREACH:718),
+  so a secret enters a context as a literal and no attacker byte matches
+  against it. Debreach states the fence with these marks alone and proves
+  non-interference for the LZ77 stage (CMPDEBREACH:750); Alawatugoda, Stebila
+  and Boyd prove the same separation under a filter no prefix or suffix can
+  fool (CMPASB:143, :591). Holdings that contain an `H` span answer no by-name
+  or delta reference in either direction.
+- **Costs:** a label indexed by span in `GS2`, where A6 labels a whole value,
+  and a carrier whose concatenation keeps spans, which today's index cannot
+  state (P4). The label has to survive every relay that may recompress, as
+  HPACK's never-indexed literal must, which no intermediary may re-encode
+  (CMPRFC7541:1167, :1183). The carrier has to resist a forged span boundary,
+  which GAP-28 leaves open (P2). A secret span gains nothing from compression.
+  Each published guarantee leaves the secret span's length outside it
+  (CMPDEBREACH:730, :750; CMPASB:527), and per-part padding covers that.
+- **Forbids:** a match or a model update across a secret span's boundary, on
+  the session table and the adaptive predictor, and a by-name or delta
+  reference into an `H` span. The rule keys on the secret, so it needs no mark
+  on attacker influence. Debreach's proof covers the LZ77 stage only, and the
+  same rule over an adaptive predictor's model is derived here. Whether this
+  shape or Shape B's integrity lattice carries the fence is Q1's.
 
 ### Padding
 
@@ -233,6 +288,14 @@ One point is open. On the radio wire the packet is coarser than Padmé below
 classes over the packet count leave every message of 8 packets or fewer at its
 exact count. Q2 carries it.
 
+⚑ Padding each part alone appears in no source FD-96 consulted (its §4 and §7,
+2026-10-04), so the unit rests on CL8 and on this design's reasoning. It holds
+under two conditions this design already states: no raw compressed length
+reaches the packer, and the parts are the contexts separation draws, so no
+part's class is computed over a context an attacker feeds. It covers the gap
+Debreach and Alawatugoda et al. leave, the secret span's length
+(CMPDEBREACH:730, CMPASB:527).
+
 ### The timing path
 
 Compression over a secret runs in time that follows its content. The fence
@@ -250,7 +313,7 @@ names each variable lever over an `H` input as a timing path for
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 1 | Does the fence carry an integrity label beside the secrecy label? | NEEDS-AUTHOR, Q1 | the tree holds integrity as an inbound check and no integrity algebra (§2); DCZMROBUST:92 and :537 make it the published form; recommended yes |
+| 1 | Does the fence carry an integrity label beside the secrecy label? | NEEDS-AUTHOR, Q1 | the tree holds integrity as an inbound check and no integrity algebra (§2); DCZMROBUST:92 and :537 make it the published form; recommended yes; FD-96 adds per-span secrecy (§4 Shape D) as a second published form |
 | 2 | On the radio wire, are classes taken over bytes or over the packet count, and is there a smallest class? | NEEDS-AUTHOR, Q2 | CL4 rules Padmé and names no unit; R1 measures both units; a smallest class is an idea the tree does not hold |
 | 3 | Is a part padded alone or the message as a whole? | RESOLVED | alone, by CL8's "a value has an outside view, a size class" (`.planning/DISPATCH-QUEUE.md:608`) |
 | 4 | Does the fence use CL8's size class? | RESOLVED | yes, CL8 at `:608`, rounded by the wire's Padmé ruled in CL4 at `:598`, which names `K49` |
@@ -289,6 +352,10 @@ names each variable lever over an `H` input as a timing path for
   chose or influenced? The published theory of a release an active attacker
   can steer uses exactly that second lattice. The recommendation is yes, as a
   factor of the grade decision `GS2`.
+  ⚑ Q1 named one published answer. FD-96, 2026-10-04, finds a second, the
+  secrecy label kept on each span through concatenation (§4 Shape D), so Q1
+  weighs an integrity part against per-span secrecy. The recommendation
+  predates Shape D.
 - **Q2.** The wire rounds sizes with Padmé. A radio packet carries 240 B of
   content, which is coarser than Padmé's steps for any message under about
   4 KB, so rounding in bytes there spends extra packets and hides nothing.
@@ -306,7 +373,7 @@ names each variable lever over an `H` input as a timing path for
   (`docs/arcs/crypto-primitives-arc.md:14`), so it mints the next free
   number tree-wide.
 - **Catalog row:**
-  `| E<NN> | **The compression fence: a context that holds a secret refuses any byte an attacker chose, and every variable length is padded per part to its size class before the seal.** Each input to a variable-length lever of K48 carries a secrecy and an integrity label; a context holding any H input refuses every U input; a by-name reference for an H value is chosen only against holdings of integrity T; each part is padded alone to its CL8 class under the wire's Padmé, so the packer sees classes and no raw compressed length; each lever over an H input is a named timing path for native-protocol/N5 and K54 | law | Zdancewic and Myers, robust declassification (DCZMROBUST); Padmé (OBPADME); CRIME and BREACH from memory, pin owed under KO5 | PAPER | The CRIME shape needs attacker bytes and a secret in one context, and a secrecy label alone permits it after any join (DCZMROBUST:92, :537) | SH |`
+  `| E<NN> | **The compression fence: a context that holds a secret refuses any byte an attacker chose, and every variable length is padded per part to its size class before the seal.** Each input to a variable-length lever of K48 carries a secrecy and an integrity label; a context holding any H input refuses every U input; a by-name reference for an H value is chosen only against holdings of integrity T; each part is padded alone to its CL8 class under the wire's Padmé, so the packer sees classes and no raw compressed length; each lever over an H input is a named timing path for native-protocol/N5 and K54 | law | Zdancewic and Myers, robust declassification (DCZMROBUST); Padmé (OBPADME); CRIME, BREACH and HEIST, FD-96 (CMPRFC7541:1073, CMPBREACH:287, CMPHEIST:208) | PAPER | The CRIME shape needs attacker bytes and a secret in one context, and a secrecy label alone permits it after any join (DCZMROBUST:92, :537) | SH |`
 - **Ledger row:**
   `| E<NN> | fence | design | the compression fence: secrecy and integrity labels on every variable-length lever's context, per-part padding to the CL8 class, the timing path named | K48's elements, a CL8 row, enforcement/N30 | SH |`
 - **Size:** one module of about 150 lines for the context type, `absorb`, the
@@ -332,9 +399,12 @@ names each variable lever over an `H` input as a timing path for
     tunes a boundary, and the deduplication side channel the by-name lever
     shares; and the published enforcement of robust declassification with
     integrity labels, from memory Myers, Sabelfeld and Zdancewic, unpinned.
+    ⚑ FD-96 ran `KO5` on 2026-10-04 and pinned all of it but the last item;
+    the catalog row read "CRIME and BREACH from memory, pin owed under KO5".
+    The enforcement of robust declassification stays from memory.
 - **Related:** [[arcs/parts/crypto-primitives-K48]],
   [[arcs/parts/crypto-primitives-K47]], [[arcs/parts/crypto-primitives-K27]],
-  [[records/findings]] FD-85 and FD-92.
+  [[records/findings]] FD-85, FD-92 and FD-96.
 
 Every `E#` named here is already minted. Where one is owed, this names a roster
 row instead.
