@@ -5,7 +5,7 @@ title: the mutant set of §The gate at Keccak-f[1600], the *Mutant* line of each
 kind: tool
 origin: new
 req: 3
-status: draft
+status: audited
 updated: 2026-10-04
 ---
 
@@ -67,13 +67,29 @@ named, not counting check 1's *"every mutant of checks 2 to 6"*:
 | 9, each representation | `:1070` | 2 | `crypto-primitives/K15` (`:216`), `K14`, `K51` | no |
 | 10, the 12-round member | `:1076` | 2 | E205, step 4, parts (a) and (b) | no |
 
+Check 9's two named mutants are both on representations, not on the
+bit-indexed half: the interleaved form is `K14`'s and the byte-wide form `K51`'s
+(`:1103`; E205 SPEC `:291-292`), and `K15`'s design runs them only once its slot
+holds an admitted form (`docs/arcs/parts/crypto-primitives-K15.md:197-201`, Q8
+at `:271`). The bit-indexed half has no named mutant in the arc; `K15`'s design
+names its own (`:140-145`).
+
+The ladder's other mutant columns (`docs/arcs/crypto-primitives-arc.md:191-196`)
+are accounted for by the rung table at `:1094-1101`. Rung 0's pass to checks 2
+to 6 (drift (a) below), rung 1's to checks 1 to 7, rung 2's two to checks 4 and 6
+(the cell's ⚑), and rung 3's to check 1. Rung 4's two, a pruning bound that cuts
+the minimum and Hamming weight counted in place of restriction weight (`:195`),
+are the trail-search tool's and are held with `crypto-primitives/K37` (`:238`,
+`open`; `:1099`). Rung 5's rerun at one plane (`:196`) lapsed with that rung's
+rescope to `K39`'s two published arrangements (`:1100`).
+
 | what exists | where | rung | reached by |
 |---|---|---|---|
 | the ten checks with their *Mutant* lines, and the sentence that a mutant no check convicts is a finding against the gate | `docs/arcs/crypto-primitives-arc.md:1016-1078`, `:1003-1004`; the set named at `:1104` | DESIGNED | E205's SPEC §4 |
 | **E205's audited SPEC, whose §4 table lists, per check, *"mutants run, each from the arc"*, for checks 1 to 8 and 10, each at the step it lands at** | `docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:221-237` (`status: audited`, `:6`) | SPEC, audited | steps 1 to 5 |
 | the SPEC's mutant rule: each row of the table run by `sed` in a scratch `lib/` copy, or a scratch fixture for an inverse mutant; a `sed` that changes nothing refuses; done when *"every listed mutant red"* | `docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:246-256` | SPEC, audited | phase 38 |
 | check 9 is not E205's: *"the bit-indexed form is `crypto-primitives/K15`'s ... This module is the plain form those compare against"* | `docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:236`, `:291-292` | SPEC | `K15`, in design now |
-| **the convicting mechanism, built:** each mutant carries a pinned verdict vector over the gate's rows; the run must match it or the phase fails. A needle that matches other than once, a mutation that leaves the file unchanged, and a mutant that does not build are each `bad`, never a pass | `tools/test/keccak-p.sh:195-208`; `verdicts` at `:146`; exit 1 on any `bad` at `:219-220` | the module's generators SEEDED (`docs/definitions/status-ledger.md:218`); the gate runs in the suite | `tools/test/run-tests.sh:395`, phase 38 |
+| **the convicting mechanism, built:** each mutant carries a pinned verdict vector over the gate's rows; the run must match it or the phase fails. A needle that matches other than once, a mutation that leaves the file unchanged, and a mutant that does not build are each `bad`, never a pass | `tools/test/keccak-p.sh:195-208`; `verdicts` at `:146`; exit 1 on any `bad` at `:219-220` | the module's generators SEEDED (`docs/definitions/status-ledger.md:227`, under the SEEDED heading at `:218`); the gate runs in the suite | `tools/test/run-tests.sh:395`, phase 38 |
 | why the gate does not use `tools/test/mutant.sh`: the module sits outside the compiler's closure, so a compiler-rebuild mutant scores inert | `tools/test/keccak-p.sh:30-32`; `tools/test/mutant.sh:1-80` | IMPLEMENTED, for compiler rules | phases 3, 4, 6 |
 | `K16` closed into E205: checks 2 to 8 and their mutants are E205's gate rows; it left the set as a set to this row | `docs/arcs/parts/crypto-primitives-K16.md:79`, `:87-89`, `:153-157` (`status: audited`, `:8`) | audited | — |
 | the judge floor every new gate runs on, with its *port protocol*: *"same-input verdict differential over base and mutants"* | ledger `docs/elements/ledger.md:479`; `docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md:364` (`status: draft`, `:6`) | SPEC, draft; another agent builds it | nothing yet |
@@ -97,14 +113,20 @@ named, not counting check 1's *"every mutant of checks 2 to 6"*:
    (`docs/arcs/parts/enforcement-N49.md:409`). The module also sits outside the
    compiler's closure (`tools/test/keccak-p.sh:30-32`), so E211's full-compiler
    route would score it inert as `mutant.sh` does.
-2. *What convicts "a mutant no check convicts is a finding"?* The gate itself.
-   A mutant whose vector does not match its pin is `bad` and the phase exits 1
-   (`tools/test/keccak-p.sh:206-207`, `:220`), and a mutant that matches no row
-   cannot carry a pin with a `FAIL` in it. E205's *Done when* requires *"every
-   listed mutant red"* (`:254-256`). The converse, a check row no mutant turns
-   red, is E213's (`docs/arcs/parts/enforcement-N11.md:163-164`). The finding
-   is a red phase; no `records/` row is written by any instrument, and none is
-   owed by the requirement beyond the red.
+2. *What convicts "a mutant no check convicts is a finding"?* E205's gate, and
+   today only in part. A mutant whose vector does not match its pin is `bad`
+   and the phase exits 1 (`tools/test/keccak-p.sh:206-207`, `:220`). Nothing
+   refuses a pin with no `FAIL` in it: `mutant()` (`:195-208`) compares the
+   observed vector with the pinned one and never reads whether the pin reddens
+   a row, so a survivor pinned `G1:ok G2:ok G3:ok` prints `ok` and the phase
+   stays green. The rule's owner is E205, whose *Done when* requires *"every
+   listed mutant red"* (`docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:254-255`);
+   the mechanical guard, a mutant whose pin holds no `FAIL` is `bad`, is owed
+   to E205's gate and is named in §6. The converse, a check row no mutant turns
+   red, is E213's (`docs/arcs/parts/enforcement-N11.md:163-164`). With the guard,
+   the finding is a red phase, which the problem lens records
+   (`records/lenses/README.md:17`); no instrument writes a `records/` row of its
+   own.
 3. *Per object or generic?* Per object. Each object's cell names its own mutants
    (`:1221`, `:1222`, `:1224`), and they run in that object's own gate. The
    generic discipline exists twice over and is not this arc's: the run-the-mutant
@@ -121,7 +143,8 @@ named, not counting check 1's *"every mutant of checks 2 to 6"*:
   of 5-lane rows. Under `:1104` the *Mutant* lines govern, so these lapse, and no
   ⚑ says so for the mutant column.
 - (b) `:1003-1004` attributes the survivor finding to `K38`; once this row closes,
-  the finding is E205's pinned verdicts (and `K15`'s for check 9).
+  the finding is E205's gate, under the no-`FAIL`-pin guard owed in §6 (and the
+  check 9 gate's for check 9).
 - (c) `K56` and `K57` (`:1221`, `:1222`) cite *"the form ... `K38` fix[es]"*; the
   form is now E205's §4 table and harness.
 - (d) E205's SPEC still runs its mutants by `sed` in shell (`:251-253`), against
@@ -143,10 +166,11 @@ Subtract §2 from §1 and no element is left. The set is defined, check by check
 at `docs/arcs/crypto-primitives-arc.md:1016-1078`. Every mutant of checks 1 to 8
 and 10 is already a planned row of E205's audited gate
 (`docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:226-237`), three of them
-built and killed at phase 38. Check 9's two belong to the gate `K15` designs. The
-survivor finding is already convicted mechanically: a mutant pinned to rows it
-does not turn red fails the phase. A K38 element would hold a list E205's SPEC
-already holds and run mutants E205's gate already runs.
+built and killed at phase 38. Check 9's two are `K14`'s and `K51`'s, run
+through the slot `K15` designs. The survivor rule is E205's by its *Done when*
+(`:254-255`); its mechanical half, refusing a pin that reddens no row, is a
+guard in E205's own gate and not an element. A K38 element would hold a list
+E205's SPEC already holds and run mutants E205's gate already runs.
 
 What the row's work leaves, none of it an element:
 
@@ -161,8 +185,8 @@ What the row's work leaves, none of it an element:
    already owed by `K16`, carries the mutants with the rows.
 3. **The drifts (a) to (d) of §2.**
 
-**Verdict:** `closed`, into E205 (checks 1 to 8 and 10) and `crypto-primitives/K15`
-(check 9). The run-the-mutant rule and E213 are the generic discipline; `K56`,
+**Verdict:** `closed`, into E205 (checks 1 to 8 and 10), with check 9's two
+mutants to `crypto-primitives/K14` and `K51` through `K15`'s slot. The run-the-mutant rule and E213 are the generic discipline; `K56`,
 `K57` and `K59` keep their own mutant lists. The row mints nothing.
 
 ## 4. The shapes
@@ -174,8 +198,8 @@ the close commits to.
 - **Form:** E205's gate runs checks 1 to 8 and 10 with each mutant pinned to its
   verdict vector, as at `tools/test/keccak-p.sh:211-216`; on E208's floor the
   build half makes each mutant's artifact and the native judge compares base and
-  mutant vectors under the port protocol (E208 SPEC `:364`). `K15`'s gate runs
-  check 9's two. `K56`, `K57` and `K59` do the same in their own gates.
+  mutant vectors under the port protocol (E208 SPEC `:364`). Check 9's two run
+  in `K15`'s slot once `K14` and `K51` admit their forms. `K56`, `K57` and `K59` do the same in their own gates.
 - **Costs:** nothing new. The revisit `K16` named.
 - **Forbids:** a mutant listed apart from the gate that runs it, which is what lets
   the two drift.
@@ -207,24 +231,25 @@ The tree settles it for A: E205's SPEC is audited with the set as its own
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
 | 1 | Does the mutant set need an element of its own? | RESOLVED: no | `docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:226-237` lists every mutant of checks 1 to 8 and 10 as audited gate rows, and `:236` gives check 9 to `K15` |
-| 2 | What convicts a mutant no check turns red? | RESOLVED: the owning gate's pinned verdicts | `tools/test/keccak-p.sh:206-207`, `:220`; E205 *Done when* `:254-256`. The converse, a row no mutant reddens, is E213's (`docs/elements/ledger.md:484`) |
+| 2 | What convicts a mutant no check turns red? | DEFERRED(E205): its *Done when* `:254-255` requires every listed mutant red; the gate's guard refusing a pin with no `FAIL` is owed (§6), since `tools/test/keccak-p.sh:195-208` checks only that a vector matches its pin | The converse, a row no mutant reddens, is E213's (`docs/elements/ledger.md:484`) |
 | 3 | Is the set named, derived, or both? | RESOLVED: named, by requirement 3 (`docs/arcs/crypto-primitives-arc.md:107` ff.). A derived set adds to it under enforcement requirement 6 (`docs/arcs/enforcement-arc.md:390`) | the derivation for a non-refusal element is unrostered at `docs/arcs/parts/enforcement-N49.md:409`, enforcement's to open |
 | 4 | Is `K38` per object or a generic discipline? | RESOLVED: per object | `K56`, `K57`, `K59` carry their own mutants (`:1221`, `:1222`, `:1224`); the generic rule is `docs/definitions/testing-floors.md:287-290` and E213 |
-| 5 | Shell or native for the mutant runs | RESOLVED: native judgment, build half in shell | `records/author-calls.md:546`, `:698`; `docs/arcs/parts/enforcement-N10.md:214-226` |
-| 6 | Where check 9's mutants run | DEFERRED(`crypto-primitives/K15`) | `docs/arcs/crypto-primitives-arc.md:216`; its design is in flight |
+| 5 | Shell or native for the mutant runs | DEFERRED(E205), the SPEC revisit against `records/author-calls.md:546` and `:698` that `K16` Q4 names (`docs/arcs/parts/crypto-primitives-K16.md:216`) | the rulings fix native judgment with the build half in shell (`docs/arcs/parts/enforcement-N10.md:214-226`); where E205's rows land is that revisit's, as in `K16` |
+| 6 | Where check 9's mutants run | DEFERRED(`crypto-primitives/K14`, `K51`), through `crypto-primitives/K15`'s slot | `docs/arcs/crypto-primitives-arc.md:1103`; `docs/arcs/parts/crypto-primitives-K15.md:197-201`, Q8 `:271`; `K15`'s design is in flight |
 | 7 | Check 7's inverse mutants | DEFERRED(E205), step 5, which waits on `records/author-calls.md:674` | that call is open and is not answered here |
 
 No question here needs the author.
 
 ## 6. The mint packet
 
-- **Elements:** none. §3 closes the row into E205 and `crypto-primitives/K15`.
+- **Elements:** none. §3 closes the row into E205, with check 9 to
+  `crypto-primitives/K14` and `K51` through `K15`'s slot.
 - **Band:** none drawn.
 - **Catalog row:** none.
 - **Ledger row:** none.
 - **Roster:** the row's `state` moves `designed` to `closed`, and its element
-  cell names `E205` (with check 9 to `K15`). That is an edit to the arc, which
-  this run does not write.
+  cell names `E205` (check 9's mutants to `K14` and `K51`). That is an edit to the
+  arc, which this run does not write.
 - **Owed, named for the orchestrator and written nowhere by this run:**
   - in the arc, drifts (a) to (c) of §2: rung 0's lapsed mutant column at `:191`,
     the `K38` pointer at `:1003-1004`, and `K56` and `K57`'s *"form `K38`
@@ -233,7 +258,10 @@ No question here needs the author.
     non-refusal element, which a crypto gate needs before it can read ENFORCED
     under `docs/arcs/enforcement-arc.md:390`;
   - the E205 SPEC revisit `K16` already named, which carries the mutants with the
-    rows (drift (d));
+    rows (drift (d)), and adds to its *Mutant* rule (`:251-253`) a guard that a
+    mutant whose pinned vector reddens no row is `bad`, so a survivor cannot be
+    pinned green. `tools/test/keccak-p.sh:195-208` lacks it today; M1 to M3 each
+    pin a `FAIL`, so nothing passes on it now;
   - prior-art research: whether published crypto libraries mutation-test their
     kernels, and with which operators.
 - **Size:** 0 files and 0 lines in `lib/`, `prog/` and `tools/`.
