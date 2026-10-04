@@ -24,6 +24,10 @@ to 3"*. Until then the directive read "one stage at a time, one agent at a
 time. Not a batch, not a wave, not three", and §The sources quotes it as it
 stood.
 
+The count is per orchestrating session. The author ruled it the same day,
+asked whether the limit counts another session's agents: *"3 per session"*. Two
+sessions in the tree may have six agents live between them.
+
 Within a unit the cadence is still serial: a unit's next stage goes out only
 after its previous stage has returned and been merged. The three slots are for
 different units.
@@ -39,7 +43,10 @@ swallowed another's uncommitted work. Two agents collided through `diag.sh`'s
 tree-wide `grep '(r-relayed '`, and the gating floor went red. A disjoint write
 set is not disjoint when a command reads or rewrites the whole tree. Three
 slots are safe only under these conditions, and a dispatch that cannot meet
-them waits for a free tree.
+them waits for a free tree. The count is per session, but the conditions hold
+across the whole tree: an agent of another session writing `records/findings.md`
+holds that file. Before a dispatch, the session reads `git status --short` for
+another lane's uncommitted work on the files the stage would write.
 
 - **One writer per file.** No two live agents may write the same file. The
   appended registers are single files: `records/findings.md` numbers its `FD`
