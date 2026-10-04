@@ -6,7 +6,7 @@ kind: tool
 origin: new
 req: 6
 status: blocked
-updated: 2026-09-29
+updated: 2026-10-03
 ---
 
 # enforcement/N11: every gate row names a mutant that is actually run, checked mechanically
@@ -135,7 +135,7 @@ declaration, `transport.sh:34-37`.
 | needles assembled, so the checker's own source cannot satisfy its check | `registration.sh:77-82` | ENFORCED | registration |
 | native: a `Gate` cannot be built without a `MutRun` | `lib/evidence/test-floor.chiral:501-503`, `:641` | IMPLEMENTED | Phase 2 only |
 | the native type's limit: one `MutRun` per gate, public constructors | `test-floor.chiral:506-513`, `:530-532`; `docs/definitions/testing-floors.md:389-390` | stated | nothing |
-| the per-row verdict vector N10's port protocol asks for | `docs/arcs/parts/enforcement-N10.md:237-242` | DESIGNED, blocked | nothing |
+| the per-row verdict vector N10's port protocol asks for | `docs/arcs/parts/enforcement-N10.md:237-242` | DESIGNED | nothing |
 | the hand audit | [[records/gate-audit]], 26 rows; three passes in 2026-09-04 and -05 | record | nothing re-derives it |
 
 ### Reading 4: N10's witness, and whether this is the same mechanism
@@ -216,8 +216,8 @@ fold reads that evidence), and the `PEND` gates' dispatch (author-held).
   W4 and W5 are what keep the witness off AM's and AL's shape. A run that
   reaches no verdict reads red.
 - **Costs:** one edit per helper, 36 in 20 scripts plus one in `mutant.sh`
-  for three; stable row ids where a script has none; one new witness file.
-  No compiler build, since the fold is text over logs.
+  for three; stable row ids where a script has none; one native judge on N10's
+  floor, built by the promoted binary and outside the compiler's closure.
 - **Forbids:** a counted row with no run mutant and no stated reason; a gate
   that stops printing its trace; a tally format the suite cannot read.
   All wanted.
@@ -225,25 +225,25 @@ fold reads that evidence), and the `PEND` gates' dispatch (author-held).
 ### Shape N, per-row `MutRun` on the native floor
 - **Form:** every gate a `Gate` value, with `Gate`'s single `adequacy` field
   (`test-floor.chiral:641`) widened to one `MutRun` per check.
-- **Costs:** the whole tier ported, which is N10's port programme; blocked on
-  N10's Q5 (`docs/arcs/parts/enforcement-N10.md:275`) and on `J1`.
+- **Costs:** the whole tier ported, which is `N39`'s programme on N10's floor;
+  N10's Q5 holds no port on `J1` (`docs/arcs/parts/enforcement-N10.md:275`).
 - **Forbids:** omission per row by construction. It inherits the floor's
   forgeability (`test-floor.chiral:506-513`). This is the endpoint, and it
-  cannot start this year. Deferred, and the trace is the evidence format a
+  waits on every port. Deferred, and the trace is the evidence format a
   port carries over.
 
 ## 5. The call
 
-- **Chosen:** Shape T. It is the one shape that reads what was run, costs no
-  compiler build, and lands without N10's blocked calls. It also supplies the
+- **Chosen:** Shape T, its fold a native judge on N10's floor (Q5). It is the
+  one shape that reads what was run and ports no gate to do it. It also supplies the
   per-row vector N10's port protocol clause (a) otherwise has to invent.
 
 **The line against N10.** This row owns the trace grammar, the coverage fold
 and the `no-mutant:` declaration. N10 owns the judge floor, registration's
 port, the reach census and the port protocol, and its clause (a) consumes this
 row's traces as the two vectors it compares. Neither row claims the other's
-file. The witness is a new file beside `registration.sh`, and registration
-gains nothing from this row.
+file. The witness is the floor's second consumer, a judge beside registration's,
+and registration gains nothing from this row.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
@@ -251,12 +251,12 @@ gains nothing from this row.
 | 2 | Where the witness runs | **RESOLVED → after the table, by `run-tests.sh` itself, no phase number** | GA-24's reasoning, `registration.sh:1-11`; `run-tests.sh:380-397` |
 | 3 | Trace from the pin or from the observation | **RESOLVED → the observation** | GA-18: the want is computed by the function that graded the base; a trace of the pin would be a second copy of a claim |
 | 4 | Does condition 4 quantify over rows or classes | **DEFERRED → `records/author-calls.md:98`** | carried and unanswered. The `class=` field is reserved so either ruling costs no format change; the class fold is `enforcement/N21` |
-| 5 | Does GAP-03's note, *"a native harness is what makes a mutant checkable mechanically"* (`records/lenses/gaps.md:37`), require this witness to be native, which sequences it behind N10's element and N10's three open calls? | **NEEDS-AUTHOR** | a no lets the shell witness land now and port later under N10's protocol like any gate; a yes makes it N10's second consumer |
+| 5 | Does GAP-03's note, *"a native harness is what makes a mutant checkable mechanically"* (`records/lenses/gaps.md:37`), require this witness to be native, which sequences it behind N10's element and N10's three open calls? | **RESOLVED → yes; native, the second consumer of N10's judge floor, no shell witness first** | ⚑ 2026-10-03: read NEEDS-AUTHOR until the author ruled the session's derivation, *"1-5 are good"* (`records/author-calls.md:548`). Every gate is chirality (`:545`, `:546`), and N10's three blocking calls are ruled (`:545` to `:547`), so the floor is no longer the long wait the question assumed. The witness is a judge on that floor, built by the promoted binary, its import closure holding no module that defines what it judges (`docs/arcs/parts/enforcement-N10.md:217-222`), and it builds after N10's element. The gates whose traces it folds stay shell until `N39` ports them. Read a shell witness file beside `registration.sh` landing ahead of N10, and corrected to this ruling: §2's N10 cell (blocked), §4 Shape T's and Shape N's costs, §5's chosen line and the line against N10, §6's catalog row, ledger row and size table |
 | 6 | Is cost an admissible reason on a `no-mutant:` line, or only impossibility? | **NEEDS-AUTHOR** | GA-04's eleven rows are held on *"measured churn: eleven message-rename mutants and eleven compiler builds"* (`docs/arcs/enforcement-arc.md:442-444`), GA-08's on a consumer that does not exist. The witness cannot tell the two apart unless a ruling names which reasons count |
 | 7 | Does the witness land red, or with every uncovered row declared | **NEEDS-AUTHOR, with a proposal** | at least 34 rows are uncovered today (Reading 2). Proposed: the landing commit writes one `no-mutant:` line per uncovered row with its measured reason, the suite stays green, and each `OWED` line is condition 4's open residue until it reaches zero. The alternative is a red suite until every row is covered |
 
-Three NEEDS-AUTHOR, so `status: blocked`. Each earns a row in
-[[records/author-calls]]. This run writes none, by its brief.
+Two NEEDS-AUTHOR, Q6 and Q7, so `status: blocked`. Each earns a row in
+[[records/author-calls]]. Q5's row is ruled at `:548`.
 
 ## 6. The mint packet
 
@@ -268,16 +268,16 @@ Three NEEDS-AUTHOR, so `status: blocked`. Each earns a row in
   as N10 §6 read it). The next free number tree-wide at mint. N10, N23 and N24
   draw on the same pool, so the number depends on mint order.
 - **Catalog row:**
-  `| E<NN> | **The mutant witness: every counted gate row is turned red by a mutant the suite ran, or its own file says why none can** | Not built. Each gate's mutant helper prints a trace line per mutant carrying the observed per-row vector, from the function that graded the base; a witness beside `tools/test/registration.sh`, run by `run-tests.sh` after the table, folds the phase logs of the same run and reddens on a row in no run mutant's red set, a phase with no trace, and a log with no parseable tally. Exempt rows carry a `no-mutant:` line with a reason and print as OWED. Measured 2026-09-29: 34 counted rows uncovered in three phases where a vector is printed, 111 of 196 mutant rows printing no vector, and 50 rows missing from the assertion count | `OURS`; the hand audit `records/gate-audit.md` GA-04, GA-07, GA-21 | SH |`
+  `| E<NN> | **The mutant witness: every counted gate row is turned red by a mutant the suite ran, or its own file says why none can** | Not built. Each gate's mutant helper prints a trace line per mutant carrying the observed per-row vector, from the function that graded the base; a native judge on `enforcement/N10`'s floor, beside its registration witness, run by `run-tests.sh` after the table, folds the phase logs of the same run and reddens on a row in no run mutant's red set, a phase with no trace, and a log with no parseable tally. Exempt rows carry a `no-mutant:` line with a reason and print as OWED. Measured 2026-09-29: 34 counted rows uncovered in three phases where a vector is printed, 111 of 196 mutant rows printing no vector, and 50 rows missing from the assertion count | `OURS`; the hand audit `records/gate-audit.md` GA-04, GA-07, GA-21 | SH |`
 - **Ledger row:**
-  `| E<NN> | gate-witness | design | **The mutant witness.** Trace grammar with a reserved class column, coverage fold over one suite run's logs, in-file `no-mutant:` declaration, seven falsifiers W1 to W7, tally repair on five phases. The per-row vectors are the input `enforcement/N10`'s port protocol compares | →`enforcement/N10`, →`enforcement/N21`, ←E168 | SH |`
+  `| E<NN> | gate-witness | design | **The mutant witness.** Trace grammar with a reserved class column, coverage fold over one suite run's logs as a native judge on `enforcement/N10`'s floor, in-file `no-mutant:` declaration, seven falsifiers W1 to W7, tally repair on five phases. The per-row vectors are the input `enforcement/N10`'s port protocol compares | →`enforcement/N10`, →`enforcement/N21`, ←E168 | SH |`
 - **Size.** Basis: `tools/test/registration.sh` is 300 lines for six rows and
   seven mutants; a helper edit is a `printf` of the vector the helper already
   computes.
 
   | file | change | lines |
   |---|---|---|
-  | `tools/test/mutant-witness.sh` (new) | trace parser, fold, `OWED` report, W1 to W7 | 250 to 350 |
+  | the witness, a `.prog` judge on N10's floor (new) | trace parser, fold, `OWED` report, W1 to W7 | unmeasured native; 250 to 350 was the shell estimate |
   | 20 gate scripts, 36 helpers | print the trace line | 2 to 8 each, 100 to 250 in all |
   | `tools/test/mutant.sh` | the library's trace line, reaching phases 3, 4, 6 | 5 to 10 |
   | 5 gate scripts | tally line to `N passed, M failed` | 1 each |
@@ -285,8 +285,8 @@ Three NEEDS-AUTHOR, so `status: blocked`. Each earns a row in
   | uncovered rows | one `no-mutant:` line each, if Q7 takes the proposal | 34 or more |
   | `tools/test/run-tests.sh` | invoke the witness after registration | 10 to 20 |
 
-  Nothing under `lib/` or `prog/`; no closure file, so the BUILD RULE owes no
-  cycle. The suite's assertion count rises by 50 at the first commit, which is
+  One judge outside the compiler's closure, as N10's floor is
+  (`enforcement-N10.md:217-218`), so the BUILD RULE owes no cycle. The suite's assertion count rises by 50 at the first commit, which is
   the repair and should be read as one.
 - **Related:** [[goals/enforcement]] condition 4 · `GAP-03` · [[records/gate-audit]]
   GA-01, GA-04, GA-07, GA-18, GA-19, GA-21, GA-24 · PRB-55, PRB-56 ·
