@@ -1,0 +1,2977 @@
+CHURP: Dynamic-Committee Proactive Secret Sharing
+Sai Krishna Deepak Maram
+Cornell Tech
+∗†
+Fan Zhang Lun Wang
+Cornell Tech UC Berkeley
+∗
+Yupeng Zhang Ari Juels
+Texas A&M Cornell Tech
+ABSTRACT
+We introduce CHURP (CHUrn-Robust Proactive secret sharing).
+CHURP enables secure secret-sharing in dynamic settings, where the
+committee of nodes storing a secret changes over time. Designed for
+blockchains, CHURP has lower communication complexity than pre-
+2
+vious schemes: O(n) on-chain and O(n ) off-chain in the optimistic
+case of no node failures.
+CHURP includes several technical innovations: An efficient new
+proactivization scheme of independent interest, a technique (using
+asymmetric bivariate polynomials) for efficiently changing secret-
+sharing thresholds, and a hedge against setup failures in an efficient
+polynomial commitment scheme. We also introduce a general new
+technique for inexpensive off-chain communication across the peer-
+to-peer networks of permissionless blockchains.
+We formally prove the security of CHURP, report on an imple-
+mentation, and present performance measurements.
+CCS CONCEPTS
+• Theory of computation → Cryptographic protocols; • Se-
+curity and privacy → Key management.
+KEYWORDS
+secret sharing; dynamic committee; decentralization; blockchain
+ACM Reference Format:
+Sai Krishna Deepak Maram, Fan Zhang, Lun Wang, Andrew Low, Yupeng
+Zhang, Ari Juels, and Dawn Song. 2019. CHURP: Dynamic-Committee Proac-
+tive Secret Sharing. In 2019 ACM SIGSAC Conference on Computer and Commu-
+nications Security (CCS ’19), November 11–15, 2019, London, United Kingdom.
+ACM, New York, NY, USA, 20 pages. https://doi.org/10.1145/3319535.3363203
+1 INTRODUCTION
+Secure storage of private keys is a pervasive challenge in cryp-
+tographic systems. It is especially acute for blockchains and other
+decentralized systems. In these systems, private keys control the
+∗
+Also part of IC3, The Initiative for CryptoCurrencies & Contracts
+†
+The first two authors contributed equally to this work.
+CCS ’19, November 11–15, 2019, London, United Kingdom
+© 2019 Association for Computing Machinery.
+This is the author’s version of the work. It is posted here for your personal use. Not
+for redistribution. The definitive Version of Record was published in 2019 ACM SIGSAC
+Conference on Computer and Communications Security (CCS ’19), November 11–15, 2019,
+London, United Kingdom, https://doi.org/10.1145/3319535.3363203.
+∗†
+∗ ∗
+Andrew Low
+UC Berkeley
+∗ ∗
+Dawn Song
+UC Berkeley
+most important resources—money, identities [6], etc. Their loss has
+serious and often irreversible consequences.
+An estimated four million Bitcoin (today worth $14+ Billion) have
+vanished forever due to lost keys [69]. Many users thus store their
+cryptocurrency with exchanges such as Coinbase, which holds at
+least 10% of all circulating Bitcoin [ 9 ]. Such centralized key storage
+is also undesirable: It erodes the very decentralization that defines
+blockchain systems.
+An attractive alternative is secret sharing. In (t,n)-secret sharing,
+a committee of n nodes holds shares of a secret s—usually encoded
+as P(0) of a polynomial P(x) [73 ]. An adversary must compromise
+at least t +1 players to steal s, and at least n −t shares must be lost
+to render s unrecoverable.
+Proactive secret sharing (PSS), introduced in the seminal work of
+Herzberg et al. [48 ], provides even stronger security. PSS periodically
+proactivizes the shares held by players, while keeping s constant.
+Players obtain new shares of the secret s that are independent of their
+old shares, which are then discarded. Provided an adversary never
+obtains more than t shares between proactivizations, PSS protects
+the secret s against ongoing compromise of players.
+Secret sharing—particularly PSS—would seem to enable users to
+delegate private keys safely to committees and avoid reliance on a
+single entity or centralized system. Indeed, a number of commercial
+and research blockchain systems, e.g., [ 10, 21 , 31 , 53, 81 ], rely on
+secret sharing to protect users’ keys and other sensitive data.
+These systems, though, largely overlook a secret-sharing problem
+that is critical in blockchain systems: node churn.
+In permissionless (open) blockchains, such as Bitcoin or Ethereum,
+nodes may freely join and leave the system at any time. In permis-
+sioned (closed) blockchains, only authorized nodes can join, but
+nodes can fail and membership change. Thus blockchain protocols
+for secret sharing must support committee membership changes,
+i.e., dynamic committees.
+Today there are no adequate PSS schemes for dynamic commit-
+tees. Existing protocols support static, but not dynamic commit-
+tees [18 , 48 ], assume weak, passive adversaries [ 30 , 70 ], or incur
+prohibitive communication costs [12, 59, 72, 77, 80].
+In this paper, we address this critical gap by introducing a new
+dynamic-committee proactive secret-sharing protocol called CHURP
+(CHUrn-Robust Proactivization).
+1.1 CHURP functionality
+CHURP allows a dynamic committee, i.e., one undergoing churn,
+to maintain a shared secret s securely.
+1
+[page 1]
+CCS ’19, November 11–15, 2019, London, United Kingdom
+Like a standard PSS scheme, CHURP proactivizes shares in every
+fixed interval of time known as an epoch. It supports dynamic com-
+mittees as follows. An old committee of size n with a (t,n)-sharing of
+a secret s can transition during a handoff to a possibly disjoint new
+committee of size n with a new (t,n)-sharing of s. CHURP achieves
+security against an active adversary that compromises t <n/2 nodes
+in each of the old and new committees. CHURP also allows changes
+to t and n between epochs. (Periodic changes to s are specifically not
+a goal of PSS schemes, but are easy to add.)
+Our main achievement in CHURP is its very low communication
+complexity: optimistic per-epoch communication complexity in a
+2
+blockchain setting of O(n) on-chain—which is optimal—and O(n )
+off-chain, i.e., over point-to-point channels. While the on-chain com-
+plexity is lower than off-chain, it comes with the additional cost of
+placing transactions on the blockchain. Cheating nodes cause pes-
+2
+simistic O(n ) on-chain communication complexity (no off-chain
+cost). Both communication costs are substantially lower than in
+other schemes.
+Despite somewhat complicated mechanics, CHURP realizes a very
+simple abstraction: It simulates a trusted third party that stores s for
+secure use in a wide range of applications—threshold cryptography,
+secure multi-party computation, etc.
+1.2 Technical challenges and solutions
+CHURP is the first dynamic committee PSS scheme with an end-
+to-end implementation that is practical even for large committees.
+To achieve its low communication complexity, CHURP overcomes
+several technical challenges in a different manner than the prior
+work aimed at dynamic committees, as explained below.
+The first challenge is that previous PSS schemes, relying on tech-
+niques from Herzberg et al. [ 48], incur high communication com-
+3
+plexity for proactivization (O(n ) off-chain per epoch). CHURP uses
+a bivariate polynomial B(x,y) to share secret s, and introduces a new
+2
+proactivization protocol with cost O(n ). This protocol is based on
+efficient bivariate 0-sharing, i.e., generation of a randomized, shared
+polynomial B(x,y) with B(0,0) = 0 to refresh shares. Alternative ap-
+proaches to PSS that do not explicitly generate a shared polynomial
+exist [37 , 68 ], but CHURP’s 0-sharing technique is of independent in-
+terest: It can also lower the communication complexity of Herzberg
+et al. [48] and related schemes.
+The second challenge is that during a handoff, an adversary may
+control t nodes in each of the old and new committees, and thus
+2t nodes in total. Compromise of 2t shares in a (t,n)-sharing would
+leak the secret s. Previous schemes, e.g., [ 72 ], address this problem
+using “blinding” approaches with costly communication, while [ 12 ],
+address it via impractical virtualization techniques. Instead, CHURP
+uses a low communication-complexity technique called dimension-
+switching, that is based on known share resharing techniques. It uses
+an asymmetric bivariate polynomial B(x,y), with degree t in one
+dimension and degree 2t in the other. During a handoff, it switches
+temporarily to a (2t,n)-sharing of s to tolerate up to 2t compromised
+shares; afterward, it switches back to a (t,n)-sharing. Each switching
+involves a round of share resharing. Although dimension-switching
+is based on known techniques, CHURP’s novelty lies in applying
+them to the dynamic committee setting to tolerate 2t compromises.
+Finally, most PSS schemes commit to secret degree-t polynomials
+using classical schemes (e.g., [ 34, 64 ]) with per-commitment size
+Maram et al.
+O(t). CHURP uses an alternative due to Kate, Zaverucha, and Gold-
+berg (KZG) [ 50 ] with size O(1). Use of KZG for secret sharing isn’t
+new [11 ], but CHURP introduces a novel KZG hedge. KZG assumes
+trusted setup and a non-standard hardness assumption. If these fail,
+CHURP still remains secure—but degrades to slightly weaker adver-
+sarial threshold t <n/3. The detection mechanisms used to hedge are
+efficient—O(n) on-chain—and are KZG-free—so, our techniques can
+easily be adapted to future secret-sharing schemes that rely similarly
+on KZG or related non-standard assumptions.
+We compose these techniques to realize CHURP with provable
+security and give a rigorous security proof.
+1.3 Implementation and Experiments
+We present an implementation of CHURP. Our experiments show
+very practical communication and computation costs—at least 1000x
+improvement over the existing state-of-the-art dynamic-committee
+PSS scheme [ 72] in the off-chain communication complexity for
+large committees (See Section 6).
+Additionally, to achieve inexpensive off-chain communication
+among nodes in CHURP, we introduce a new technique for per-
+missionless blockchains that is of independent interest. It leverages
+the peer-to-peer gossip network as a low-cost anonymous point-to-
+point channel. We experimentally demonstrate off-chain commu-
+nication in Ethereum with monetary cost orders of magnitude less
+than on-chain communication.
+1.4 Outline and Contributions
+After introducing the functional, adversarial, and communication
+models in Section 2, we present our main contributions:
+• CHUrn-Robust Proactive secret sharing (CHURP): In Section 3, we
+introduce CHURP, a dynamic-committee PSS scheme with lower
+communication complexity than previous schemes.
+• Novel secret-sharing techniques: We introduce a new 0-sharing pro-
+tocol for efficient proactivization in Section 4, dimension-switching
+technique to safeguard the secret in committee handoffs in Sec-
+tion 5.3, and hedging techniques for failures in the KZG commit-
+ment scheme in Section 5.5.
+• New point-to-point blockchain communication technique: We intro-
+duce a novel point-to-point communication technique for permis-
+sionless blockchains in Section 7—usable in CHURP and elsewhere—
+with orders of magnitude less cost than on-chain communication.
+• Implementation and experiments: We report on an implementation
+of CHURP in Section 6 and present performance measurements
+demonstrating its practicality.
+We give a security proof for CHURP in Appendix A. We discuss
+related work in Section 8 and CHURP’s many potential applications—
+threshold cryptography, smart contracts with private keys, consen-
+sus simplification for light clients, etc.—in Appendix B. We have
+released the CHURP system as an open-source tool at https://www.
+churp.io.
+2 MODEL AND ASSUMPTIONS
+We now describe the functional, adversarial, and communication
+models used for CHURP.
+In a secret-sharing scheme, a committee of nodes shares a fixed
+n
+secret s. Let C denote a committee and {Ci } denote the n nodes in
+i=1
+2
+[page 2]
+CHURP: Dynamic-Committee Proactive Secret Sharing
+Old committee New committee
+A B
+1 1
+A B
+2 2
+s
+A B s
+3 3
+A B
+4 4
+B
+5
+Figure 1: Handoff between two committees at the end of a dy-
+namic proactive secret-sharing epoch. The secret s remains fixed.
+Committees may intersect, e.g., B = A and B = A .
+2 2 3 3
+the committee. Each node C holds a distinct share s . CHURP proac-
+i i
+tivizes shares, i.e., changes them periodically to prevent leakage of
+s to an adversary that gradually compromises nodes. Again, we em-
+phasize that CHURP does so for a dynamic committee [12 , 72 ], i.e.,
+nodes may periodically leave / join the committee.
+Shares change in a proactive secret-sharing protocol such as
+CHURP during what is called a handoff protocol. Handoff proac-
+tivizes s, i.e., changes its associated shares, while transferring s from
+an old committee to a new, possibly intersecting one. Fig. 1 depicts
+the handoff process. The adversarial model for proactive secret shar-
+ing in general limits adversarial control to a threshold t of nodes per
+committee. During a handoff, CHURP allows nodes to agree out of
+band on a change to t, as explained below.
+2.1 Functional model
+Epoch: Time in CHURP, as in any proactive secret-sharing scheme [ 48 ],
+is divided into fixed intervals of predetermined length called epochs.
+In each epoch, a specific committee of nodes assumes control of and
+(e) (e)
+then holds s. Concretely, in an epoch e, a committee C of size N
+(e)
+shares s using a (t,N )-threshold scheme.
+(e −1) (e )
+Handoff Committee C Handoff Committee C
+Epoch e −1 Epoch e
+Figure 2: Each epoch begins with a handoff phase where the old
+committee hands off the secret s to the new committee. It is followed
+by a period of committee operation.
+Handoff: Fig. 2 depicts the handoff at the beginning of an epoch.
+It involves a transfer of s from an old committee, which we denote
+(e−1) (e)
+C , to a new committee, denoted C . Prior to completion of the
+(e−1)
+handoff, C is able to perform operations using s.
+Churn: In the dynamic-committee setting of CHURP, nodes can
+leave a committee at any time, but can only be added during a handoff.
+(e−1)
+Let C denote the set of nodes that have left the committee before
+l ef t
+(e−1) (e−1)
+(e−1)
+the handoff in epoch e. Let C = C \C denote the set of
+alive l ef t
+nodes that participate in the handoff. We let churn rate α denote a
+(e−1) (e−1)
+bound such that |C | ≥ |C |(1−α). Later, we provide a lower
+alive
+bound on the committee size using the rate α.
+CCS ’19, November 11–15, 2019, London, United Kingdom
+Keys: We assume that every node in CHURP has private / public
+key pair and that public keys are known to all nodes in the system.
+Such a setup is common in secret-sharing systems [48, 72].
+2.2 Adversarial model
+We consider a powerful active adversary A. It may decide to cor-
+rupt nodes at any time. Once a node is corrupted by the adversary,
+it is assumed to be corrupted until the end of the current epoch. (A
+node may thus be “released” by an adversary in a new epoch so
+that it is no longer corrupted.) Corrupted nodes are allowed to devi-
+ate from the protocol arbitrarily. The proofs of correctness used by
+nodes in CHURP requires that we assume a computationally bounded
+(polynomial-time) adversary.
+As noted above, we limit the adversary A to corruption of no
+more than a threshold of nodes in a given committee. This threshold,
+as noted above, may change in CHURP through out-of-band agree-
+′
+ment by committees. In this case, letting t and t denote corruption
+thresholds for old and new committees respectively, A may control
+(e−1) ′ (e)
+at most t nodes in C and t nodes in C . We present the pro-
+tocol in CHURP for threshold changes in Section 5.4. For simplicity
+′
+of exposition, however, we assume in what follows that t = t , i.e.,
+the corruption threshold t remains fixed.
+Observe that during the handoff between epochs e −1 and e, mem-
+(e−1) (e)
+bers of both committees, C and C , are active. Thus A may
+control up to 2t nodes at this time. As committees may intersect, i.e.,
+an adversary may control a given node i in both the old and new com-
+mittees. Alternatively, A may control node i in one committee, but
+not the other, reflecting either a fresh corruption or node recovery.
+Definition 1. A protocol for dynamic-committee proactive secret
+sharing satisfies the following properties in the functional model above
+for any probabilistic polynomial time adversary A with threshold t:
+Secrecy: If A corrupts no more than t nodes in a committee of any
+epoch, A learns no information about the secret s.
+Integrity: If A corrupts no more than t nodes in each of the com-
+(e−1) (e)
+mittees C and C , after the handoff, the shares for honest nodes
+can be correctly computed and the secret s remains intact.
+2.3 Communication model
+We aim to minimize communication complexity in CHURP. Specif-
+ically, we optimize for on-chain complexity and off-chain complexity
+in that order. We also consider the round complexity of our pro-
+tocol designs, but prioritize communication complexity because
+blockchains—particularly permissionless ones—incur high costs for
+on-chain operations. We measure the communication complexity
+of our protocol (and related ones) in terms of on-chain and off-chain
+communication cost, as follows:
+On-chain: Existing approaches such as MPSS [72 ] use PBFT [19 ]
+for consensus. Instead, we assume the availability of a blockchain
+(or other bulletin-board abstraction) to all nodes in the committee.
+We do this for two reasons. First, abstracting away the consensus
+layer results in simpler, and more modular secret-sharing protocols.
+Second, it makes sense to capitalize on the availability of blockchains
+today, rather than re-engineer their functionality.
+In our model, nodes can either post a message (or) retrieve any
+number of messages from the blockchain. After a node posts a mes-
+sage to the blockchain, within a finite time periodT , it gets published,
+3
+[page 3]
+CCS ’19, November 11–15, 2019, London, United Kingdom
+i.e., blockchain access is synchronous and the message is now retriev-
+able by any node. This channel is assumed to be reliable: messages
+posted are not lost. This model is widely adopted in the literature
+(e.g., See [54, 63, 79]).
+Permissionless blockchains. While our techniques apply also to
+permissioned blockchains, we focus on permissionless blockchains—
+e.g., Ethereum. On such chains, users pay (heavily) for writes, but
+reads are free. Thus we measure on-chain communication complex-
+ity only in terms of writes, e.g., O(n) on-chain cost means O(n) bits
+written to the blockchain.
+Off-chain: Nodes may alternatively communicate point-to-point
+(P2P) without direct use of the blockchain. We assume that every
+node has such a channel with every other node. P2P channels are also
+assumed to be reliable: all messages arrive without getting lost. We
+work in a synchronous model, i.e., any message sent via this channel
+′
+will be received within a known bounded time period, T .
+We emphasize that synchronicity of the P2P network is required
+only for performance, not for liveness, secrecy or integrity. Looking
+ahead, without enough synchronicity, the off-chain protocol halts
+and the execution switches to the on-chain channel. In other words,
+an adversary may slow down the protocol execution temporarily
+by delaying messages, but she cannot learn or corrupt the secret.
+Moreover, CHURP only requires a short period of synchronicity (e.g.,
+a few minutes) at the end of every epoch (a relatively long epoch,
+e.g., a day, would be the norm for CHURP). We discuss synchronicity
+assumptions in Section 5.3.3.
+Off-chain P2P channels can be implemented in different ways de-
+pending on the deployment environment. In a decentralized setting,
+though, nodes are often assumed not to have P2P communication,
+to protect them from targeted attacks and anonymity compromise.
+In such cases, one can use anonymous channels, such as Tor [75 ],
+to preserve anonymity with additional setup cost and engineering
+complexity. Alternatively, off-chain channels can be implemented by
+an overlay on top of the existing blockchain infrastructure. We show
+how to leverage the gossip network of a blockchain system [ 32] for
+inexpensive off-chain communication in Section 7.
+We measure off-chain communication complexity as the total
+number of bits transmitted in P2P channels. In general, where we
+refer informally to proactivization protocols’ cost in this work, we
+mean their communication complexity, on-chain or off-chain, as the
+case may be.
+3 OVERVIEW OF CHURP
+Now we provide an overview of CHURP, with intuition behind
+our core techniques. First, we briefly review two key new techniques
+used in CHURP: bivariate 0-sharing and dimension-switching. (We
+defer details until later in the paper.) Then we give an overview and
+example of optimistic execution of CHURP. Finally, we briefly dis-
+cuss pessimistic execution paths in CHURP, i.e., what happens when
+nodes are faulty, and our third key technique of hedging against
+failures in KZG.
+3.1 Key secret-sharing techniques
+Recall that in an ordinary (t,n)-threshold Shamir secret sharing
+(see [73 ]), shares of secret s are points on a univariate polynomial
+P(x) such that P(0) = s. Instead, to enable its two key techniques,
+Maram et al.
+CHURP employs a bivariate polynomial B(x,y) such that B(0,0) =s.
+A share of B(x,y) is itself a univariate polynomial: Either B(x,i) or
+B(i,y) where i is the node index.
+Bivariate 0-sharing: Proactivization in nearly all secret-sharing
+schemes involves generating a fresh, random polynomial that shares
+a 0-valued secret, e.g., Q(x,y) such that Q(0,0) = 0. This is added to
+the current polynomial that encodes the secret s. We call such a poly-
+nomial Q(x,y) a 0-hole polynomial and generation of this polynomial
+0-sharing. Previous approaches’ main communication bottleneck is
+3
+naïve 0-sharing that incurs high (O(n ) off-chain) communication
+2
+complexity. Our 0-sharing protocol achieves lower (O(n ) off-chain)
+complexity. (Details in Section 4).
+Dimension-switching: CHURP uses a bivariate polynomial B(x,y)
+asymmetric and of non-uniform degree. Specifically, it uses a polyno-
+mial B(x,y) of degree ⟨t,2t⟩. By this, we mean that it is degree-t in x
+t 2t
+(highest term x ) and degree-2t in y (highest term y ).
+This structure enables our novel dimension-switching technique
+in CHURP. Nodes can switch between a sharing in the degree-t
+dimension of B(x,y) and the degree-2t dimension. The result is a
+change from a (t,n)-sharing of s to a (2t,n)-sharing—and vice versa.
+We apply known resharing techniques [28 , 36 ] via bivariate polyno-
+mials to switch between different sharings. As we show, dimension
+switching provides an efficient way to address a key challenge men-
+tioned above. During a handover, the adversary can control up to
+2t nodes, but between handovers, we instead want a (t,n)-threshold
+sharing of s. (Details in Section 5.3.)
+3.2 CHURP: Overview
+We now give an overview of CHURP execution. We first consider
+the optimistic case, and discuss pessimistic cases below in Section 3.5.
+At the end of a given epoch e − 1, before a handoff occurs, the
+(e−1)
+current committee C is in what we call a steady state.
+(e−1)
+The committee C holds a (t,n)-sharing of s = B(0,0). This
+sharing uses the degree-t dimension of B(x,y), as noted above. Node
+(e−1)
+C holds share s = B(i,y), and can compute B(x,0) for x = i. So
+i
+i
+it is easy to see that si is actually a share in a (t,n)-sharing of B(0,0).
+We refer to the shares in steady state as full shares.
+During the handoff in epoch e, nodes in the old and new com-
+(e−1) (e)
+mittees C and C switch their sharing of s to the degree-2t
+dimension of B(x,y), resulting in what we call reduced shares.
+(e) (e)
+Specifically, node C holds share s =B(x,j). Node C can com-
+j
+j j
+pute B(0,y) fory = j, and consequently s is a share in a (2t,n)-sharing
+j
+of B(0,0). The share sj here has “reduced” power in the sense that
+2t +1 of these shares (as opposed to t +1 full shares in steady state)
+are needed to reconstruct s. Thus the adversary cannot recover s
+despite potentially compromising 2t nodes across the old and new
+(e−1) (e)
+committees C and C .
+After share reduction, the polynomial B(x,y) is proactivized. A
+0-hole bivariate polynomial Q(x,y), i.e., such that Q(0,0) = 0, is gener-
+ated (using the new protocol given in Section 4). Q(x,y) is then added
+′
+to B(x,y), yielding a fresh polynomial B (x,y) = B(x,y) + Q(x,y).
+Nodes update their reduced shares accordingly. Because Q(x,y) is
+′
+0-hole, the secret s remains unchanged, i.e., s =B (0,0).
+′
+Shares in B (x,y), i.e., for the new committee, are now indepen-
+dent of those for B(x,y), i.e., for the old committee. So it is now safe
+4
+[page 4]
+CHURP: Dynamic-Committee Proactive Secret Sharing
+to perform full-share distribution, i.e., to switch to the degree-t di-
+′
+mension of B (x,y). This involves distributing full shares to the new
+(e)
+committee C . At this point, the steady state is achieved for epoch
+(e) ′
+e. Committee C holds a (t,n)-sharing of s using B (x,y).
+To summarize, the three phases in the CHURP handoff are:
+• Share reduction: Nodes switch from the degree-t dimension of
+(e)
+B(x,y) to the degree-2t dimension. As a result, each node C in
+j
+the new committee obtains a reduced share B(x,j).
+• Proactivization: The new committee generates Q(x,y) such that
+(e)
+′
+Q(0,0) = 0, and each node C obtains a reduced share: B (x,j) =
+j
+B(x, j) + Q(x, j). Proactivization ensures that shares in the new
+committee are independent of those in the old.
+′
+• Full-share distribution: New shares B (i,y) are generated from
+′
+reduced shares {B (x,j) } , by switching back to the degree-t di-
+j
+′
+mension of B (x,y).
+The protocol thus returns to its steady state. Note that during the
+handoff, remaining nodes in old committee can still perform oper-
+ations using s. So there is no operational discontinuity in CHURP.
+3.3 An example
+In Fig. 3, we show a simple example of the handoff protocol in
+CHURP assuming all nodes are honest. The old committee con-
+(e−1)
+sists of three nodes C = {A ,A ,A }. A leaves at the end of
+1 2 3 3
+′
+the epoch, and a new node A joins. The new committee is thus
+3
+
+(e) ′
+C = A ,A ,A . The underlying polynomial B(x,y) is thus of
+1 2
+3
+degree ⟨1,2⟩. Node Ai ’s share is B(i,y) or 3 points: B(i,1),B(i,2) and
+B(i,3). The figure depicts the three phases of the handoff, as follows.
+Share reduction: To start the handoff, each node j in the new
+committee constructs its reduced share B(x,j) from points received
+(e−1) ′
+from C . As shown in the figure, node A receives points B(1,3)
+3
+and B(2,3) from A and A respectively, from which B(x,3) can be
+1 2
+constructed. Similarly, A1 and A2 construct B(x,1) and B(x,2).
+Proactivization: Having reconstructed reduced shares {B(x,j) } ,
+j
+nodes in the new committee collectively generate a 0-hole bivariate
+polynomial Q(x,y) of degree ⟨t,2t⟩, with the constraint that each j
+′
+only learns Q(x,j). Reduced shares are updated as B (x,j) =B(x,j)+
+Q(x,j). In the example above, node j ends up with Q(x,j) of a random
+0-hole polynomial Q(x,y).
+Full-share distribution: Nodes in the new committee get their full
+shares from the updated reduced shares. Take A as an example.
+1
+′ ′
+By this point, A has B (x,1) and sends B (i,1) to A for i ∈ {2,3 }.
+1 i
+′ ′
+Other nodes do the same. Hence, A1 receives B (1,2) and B (1,3)
+′
+from A and A respectively. It now has the necessary three points
+2
+3
+′ ′
+{B (1,j) } in order to interpolate its full share B (1,y).
+j ∈[3]
+3.4 Active security
+As noted before, the above example assumes an honest-but-curious
+adversary. Additional machinery in the form of cryptographic proofs
+of correctness for node communications—detailed in Section 5.3—are
+required against an active adversary. These proofs do not alter the
+overall structure of the protocol.
+CCS ’19, November 11–15, 2019, London, United Kingdom
+3.5 Pessimistic CHURP execution paths
+What we have described thus far is an optimistic execution of
+CHURP. This corresponds to a subprotocol Opt-CHURP that is
+highly efficient and optimistic: it only completes when all nodes are
+honest and the assumptions of the KZG scheme hold.
+When things go wrong, CHURP can detect the violation and
+resort to pessimistic paths. Specifically, Exp-CHURP-A can hold
+malicious nodes accountable. Moreover, CHURP introduces a novel
+hedge against any soundness failure of the KZG scheme, due to ei-
+ther a compromised trusted setup or a falsified hardness assumption
+(t-SDH). The hedging technique is efficient and incurs only O(n) on-
+chain cost to detect such failures. When detected, CHURP switches
+to Exp-CHURP-B that only relies on DL and no trusted setup.
+As noted above, the on-chain / off-chain communication complex-
+2
+ity of CHURP is O(n) / O(n ) in the optimistic case. Unlike the opti-
+mistic path, the two pessimistic paths do not use the off-chain channel
+2
+and incur O(n ) on-chain cost. Opt-CHURP and Exp-CHURP-A re-
+quires t <n/2, while Exp-CHURP-B requires t <n/3. We give more
+details on all the paths in CHURP in Section 5.
+4 EFFICIENT BIVARIATE 0-SHARING
+In this section, we introduce our technique for efficient 0-sharing
+of bivariate polynomials. It is a key new building block in CHURP,
+used in the proactivization phase. The bivariate 0-sharing protocol
+uses resharing techniques [28, 36] as a building block.
+Recall that in the context of bivariate polynomials, 0-sharing
+means having a committee C generate a ⟨t,2t⟩-bivariate polynomial
+Q(x,y) such that Q(0,0) = 0. Each node C holds a share Q(i,y).
+i
+Previous works have naïvely extended 0-sharing techniques for
+univariate polynomials to the bivariate case: Each node generates its
+own 0-hole bivariate polynomial Qi i.e., Qi (0,0) = 0, and distributes
+points on it. Thus each node transmits O(n) univariate polynomials,
+2
+resulting in O(n ) off-chain communication complexity per node,
+3
+and O(n ) in total.
+Our new technique, specified as protocol BivariateZeroShare,
+brings the total off-chain communication complexity down to just
+O(tn) in the optimistic case. In the pessimistic case, i.e., if a node
+is caught cheating, different protocols (see Section 5) must then be
+invoked. Even in the pessimistic case, though, our techniques incur
+3
+no more cost than in previous schemes: O(n ) in the dynamic setting
+2
+and O(n ) in the static Herzberg et al. setting.
+BivariateZeroShare comprises two steps. In the first step, a 0-
+sharing subprotocol UnivariateZeroShare is executed among a sub-
+set U of 2t +1 nodes. At the end of this step, each node U holds a
+j
+shares of a univariate polynomial P(x). In the second step, each node
+j
+in U reshares its share s among all nodes, i.e., the full committee.
+j
+Each node C thereby obtains share Q(i,y) of bivariate polynomial
+i
+Q(x,y), as desired.
+BivariateZeroShare is formally specified in Fig. 10. (For the in-
+terest of space, we present all protocols formally in the appendix.
+Nonetheless, the text description here is sufficient to understand the
+paper.) For ease of presentation, we describe an honest-but-curious
+protocol version in this section. Our full protocol, which is secure
+against active adversaries, is detailed in Section 5.3.
+First step—Sharing P(x): As noted, BivariateZeroShare first chooses
+a subset U ⊆ C of 2t + 1 nodes, i.e., |U| = 2t + 1. This can be done
+5
+[page 5]
+CCS ’19, November 11–15, 2019, London, United Kingdom
+Share
+Epoch e-1 Proactivization
+Reduction
+𝐴
+1 𝐴
+1
+𝐴 s 𝐴
+2 2
+𝐴 𝐴
+3 3
+X
+Figure 3: An example of the handoff protocol: Curves denote univariate polynomials (reduced shares) while squares denote points on these
+polynomials. See Section 3.3 for a description.
+as follows: Order nodes lexicographically by their public keys and
+2t +1
+choose the first 2t +1. Without loss of generality, U = {C } .
+j
+j=1
+The nodes of U then execute the univariate 0-sharing subproto-
+col UnivariateZeroShare presented in Fig. 9. This subprotocol is not
+new—it was previously used for proactivization in [48 ]. Each node
+1
+Uj generates a degree-2t univariate 0-hole polynomial Pj (x). The
+Í
+2t +1
+sum P(x) = P (x) is itself a degree-2t univariate 0-hole polyno-
+j
+j=1
+mial P(x). Then, U redistributes points on its local polynomial P (x),
+j j
+enabling every U at the end of the step to compute its share s =P(i).
+i i
+Second step—Resharing P(x): Nodes in U now reshare P(x) among
+all of C, resulting in a sharing of the desired bivariate polynomial
+Q(x,y).
+Each node Uj generates a degree-t univariate polynomial Rj (x)
+uniformly at random under the constraint R (0) =s , i.e., R (x) en-
+j j j
+codes the node’s share sj . Together, the 2t +1 degree-t polynomials
+{R (x)} uniquely define a degree-⟨t,2t⟩ bivariate polynomial Q(x,y)
+j
+such that Q(x,j) =Rj (x) for j = 1,2,...,2t +1 and Q(0,0) = 0.
+Node U sends R (i) = Q(i,j) to every other node C in the full
+j j i
+committee. Using the received points, each committee member Ci
+interpolates to compute its share—a 2t-degree polynomial Q(i,y).
+The constraint Q(0,0) = 0 is satisfied because the zero coefficients
+of R (x) are composed of shares generated from the 0-sharing step
+j
+before, i.e., UnivariateZeroShare. Since each node in U transmits
+n points, the overall cost incurred is just O(tn) off-chain.
+We use (t, n)-BivariateZeroShare as a subroutine in CHURP
+with some modifications. As explained before, it can also reduce
+the off-chain communication complexity of Herzberg et al.’s PSS
+scheme [48], i.e., the static-committee setting, by a factor of O(n).
+Due to lack of space, we present this application in Appendix D.
+5 CHURP PROTOCOL DETAILS
+CHURP consists of a suite of tiered protocols with different trust
+assumptions and communication complexity.
+The execution starts at the top tier—a highly efficient optimistic
+protocol. Only upon detection of adversarial misbehavior, does the
+execution fall back to lower tiers. The three tiers of CHURP and their
+relationship are shown in Fig. 4, detailed as below.
+1
+An attack is outlined in [56 ] that breaks the UnivariateZeroShare protocol in [ 48 ].
+It does so in an adversarial model similar to ours, i.e., the adversary controls t nodes
+in old and new committees and thus 2t in total, rather than t in total as in [48]. CHURP
+defeats this attack via dimension-switching, using reduced shares during the handoff.
+Maram et al.
+Full Share
+Epoch e
+Distribution
+𝐴
+1
+s
+Randomize 𝐴
+2
+′
+𝐴
+3
+Handoff
+The top tier, Opt-CHURP, is the default protocol of CHURP. It
+is optimistic and highly efficient: if no node misbehaves, the exe-
+2
+cution completes incurring only O(n) on-chain and O(n ) off-chain
+cost. As a design choice, Opt-CHURP does not identify faulty nodes
+but rather just detects faulty behavior, upon which the execution
+switches to a lower tier protocol, also referred to as a pessimistic path.
+The second tier is Exp-CHURP-A, the main pessimistic path of
+CHURP. Unlike the optimistic path, Exp-CHURP-A exclusively uses
+on-chain communication channel, which allows to identify and ex-
+pel faulty nodes using proofs of correctness. Exp-CHURP-A trades
+performance for robustness: the execution is guaranteed to com-
+2
+plete as long as the adversarial threshold t < n/2, but incurs O(n )
+on-chain communication in the worst case.
+Both Opt-CHURP and Exp-CHURP-A use KZG commitments to
+achieve t <n/2. As noted before, this commitment scheme requires
+a trusted setup phase to generate public keys with a trapdoor. The
+trapdoor must be “destroyed” after the setup; otherwise soundness is
+lost, i.e., binding property of KZG is broken. KZG introduces the only
+trusted setup in CHURP, and thus represents its main protocol-level
+vulnerability. KZG also relies on a non-standard hardness assump-
+tion, the t-Strong Diffie-Hellman assumption (t-SDH).
+To hedge against soundness failure in KZG (either due to a falsi-
+fied trust assumption or a compromised trusted setup), we introduce
+an additional verification step (StateVerif), which can be executed
+at the end of Opt-CHURP or Exp-CHURP-A. StateVerif is highly
+efficient—incurs only O(n) on-chain complexity. Any fault detected
+by StateVerif indicates that KZG is unusable, and triggers a KZG-free
+pessimistic path named Exp-CHURP-B. Exp-CHURP-B has the same
+cost as Exp-CHURP-A, but one drawback: It tolerates a lower adver-
+sarial threshold, t <n/3. More details on StateVerif in Section 5.5.
+In summary, the three tiers (subprotocols) of CHURP are:
+(1) Opt-CHURP: The default protocol of CHURP. It incurs O(n)
+2
+on-chain and O(n ) off-chain communication complexity under
+the optimal resilience bound t <n/2.
+2
+(2) Exp-CHURP-A: Invoked if Opt-CHURP fails. It incurs O(n )
+on-chain communication complexity under the optimal bound
+t <n/2.
+(3) Exp-CHURP-B: Invoked if a soundness breach of KZG is de-
+tected by StateVerif. It incurs the same cost as Exp-CHURP-A,
+but requires t <n/3.
+6
+[page 6]
+CHURP: Dynamic-Committee Proactive Secret Sharing
+Table 2 summarizes the three tiers. Due to space constraints, we
+present only Opt-CHURP in the body of the paper and present Exp-
+CHURP-A and Exp-CHURP-B in Appendix C.
+Opt-CHURP
+Start End
+(t <n/2)
+Exp-CHURP-A
+(t <n/2)
+Exp-CHURP-B
+(t <n/3)
+Trusted-setup failure Fault detected
+Figure 4: CHURP protocol tiers. Opt-CHURP is the default protocol
+of CHURP. Exp-CHURP-A and Exp-CHURP-B are run only if a fault
+occurs in Opt-CHURP.
+5.1 Notation and Invariants
+We now introduce the notation and invariants that will be used to
+explain the protocols of CHURP. Notation is summarized in Table 1.
+KZG polynomial commitments: KZG commitment allows a prover
+to commit to a polynomial P(x) and later prove the correct evaluation
+P(i) to a verifier. (Further details in Fig. 8 and [50].)
+CHURP invariants: We say the system arrives at a steady state
+after it completes a successful handoff. The following invariants
+stipulate the desired properties of a steady state. We use invariants
+to explain the protocol and reason about its security.
+n
+Let C be a committee of n nodes {Ci } . Let B(x,y) denote the
+i=1
+asymmetric bivariate polynomial of degree ⟨t,2t⟩ used to share the
+secret s, i.e., s =B(0,0). In a steady state, the three invariants below
+must hold:
+• Inv-Secret: The secret s is the same across handoffs.
+• Inv-State: Each node C holds a full share B(i,y) and a proof to the
+i
+correctness thereof. Specifically, the full share B(i,y) is a degree-
+2t polynomial, and hence can be uniquely represented by 2t +1
+
+2t +1
+2t +1
+points {B(i,j) } . The proof is a set of witnesses W .
+j=1 B(i, j)
+j=1
+2t +1
+• Inv-Comm: KZG commitments to reduced shares ( {B(x,j) } )
+j=1
+are available to all nodes.
+The first invariant Inv-Secret ensures the secret remains un-
+changed, a core functionality of CHURP.
+Inv-State and Inv-Comm ensures the correctness of the protocol.
+For example, recall from Section 3 that during the handoff (the Share
+Reduction phase), nodes in the old and the new committee switch
+their dimension of sharing, from full shares to reduced shares. Using
+the commitments (specified by Inv-Comm) and the witnesses (speci-
+fied by Inv-State), new committee nodes can verify the correctness
+of reduced shares, thus the correctness of dimension-switching.
+Note that to realize Inv-Comm, hashes of KZG commitments are
+put on-chain for consensus while the commitments are transmitted
+off-chain between nodes.
+CCS ’19, November 11–15, 2019, London, United Kingdom
+Notation Description
+(e−1) (e)
+C ,C Old, New committee
+B(x,y) Bivariate polynomial used to share the secret
+⟨t,k⟩ Degree of ⟨x,y⟩ terms in B
+RS (x) =B(x,i) Reduced share held by C
+i i
+FS (y) =B(i,y) Full share held by C ’s
+i i
+C KZG commitment to B(x,j)
+B(x, j)
+W Witness to evaluation of B(x,j) at i
+B(i, j)
+Q(x,y) Bivariate proactivization polynomial
+′
+U Subset of nodes chosen to participate in handoff
+λi Lagrange coefficients
+Table 1: Notation
+5.2 CHURP Setup
+The setup phase of CHURP sets the system to a proper initial
+(0)
+steady state. To start, an initial committee C is selected. The setup
+(0)
+of KZG is performed and the secret is shared among C . Using their
+(0)
+shares, members of C can generate commitments to install the
+three invariants.
+The setup of KZG can be performed by a trusted party or a commit-
+tee assuming at least one of them is honest. The secret to be managed
+by CHURP can be generated by a trusted party or in a distributed
+fashion, e.g., [ 41]. We leave committee selection out-of-scope for
+this paper. Readers can refer to, e.g., [44], for a discussion.
+5.3 CHURP Optimistic Path (Opt-CHURP)
+Recall that Opt-CHURP transfers shares of some secret s from an
+(e−1) ′ (e)
+old committee, denoted C = C , to a new committee C = C .
+CHURP can support both committee-size and threshold changes, i.e.,
+′ ′
+a transition from (n,t) to some (n ,t ) in any epoch. For ease of exposi-
+tion here, though, we allown to change across epochs assuming a con-
+stant threshold t. Changing the threshold is discussed in Section 5.4.
+Opt-CHURP proceeds in three phases. The first phase,
+Opt-ShareReduce, performs dimension-switching to tolerate an
+adversary capable of compromising 2t nodes across the old and
+new committees. By the end of this phase, reduced shares are con-
+structed by members of the new committee. The second phase, Opt-
+Proactivize, proactivizes these reduced shares so that new shares
+are independent of the old ones. The third and the final phase, Opt-
+ShareDist, restores full shares from reduced shares, and thus returns
+to the steady state.
+′
+At the beginning of Opt-CHURP, each node in C requests the
+set of KZG commitments from any node in C, say C . Recall that
+1
+by the invariant Inv-Comm, each node in C holds the KZG com-
+
+2t +1
+mitments to the current reduced shares, C , while the
+B(x, j)
+j=1
+corresponding hashes are on-chain. The received commitments are
+′
+verified using the on-chain hashes. Optimistically, each node in C
+receives the correct set of commitments. If a node receives corrupt
+ones, we switch to a pessimistic path where the KZG commitments
+are published on-chain. The above check enabled by the on-chain
+hashes ensures that new committee nodes receive the correct set of
+commitments. The phases of Opt-CHURP are as follows:
+5.3.1 Share Reduction (Opt-ShareReduce). The protocol starts by
+′ ′
+choosing a subset U ⊆ C of 2t + 1 members (possible because
+′ ′ ′ 2t +1
+|C | > 2t). The nodes in U are denoted {U } .
+j j=1
+7
+[page 7]
+CCS ’19, November 11–15, 2019, London, United Kingdom
+Some members in the old committee C may have left the protocol
+by this point. Let C ⊆ C denote the subset of nodes that are
+alive
+| C |
+al iv e
+present, w.l.o.g., let this subset be {Ci } .
+i=1
+Recall that by the invariant Inv-State, each node C holds a full
+i
+share B(i,y). Now, Ci distributes points on its full share allowing com-
+′
+putation of reduced shares B(x,j) by all members of U —making
+a dimension-switch from the degree-t dimension of B(x,y) to the
+′
+degree-2t dimension. Specifically, C sends B(i,j) to U , which inter-
+i
+j
+2
+polates the received points to get its reduced share B(x,j). Note that
+′
+in the optimistic path we require all 2t +1 nodes in U to participate.
+If any adversarial nodes fail to do so, we switch to a pessimistic path
+as detailed above.
+The received points are accompanied by witnesses allowing for
+verification using the KZG commitments received previously. Since
+t +1 correct points are sufficient to reconstruct the reduced share,
+we need at least 2t +1 points (|C | > 2t) to guarantee liveness.
+alive
+The size of C is governed by the bounded churn rate α, i.e.,
+alive
+|C | ≥ |C|(1−α). Thus, the condition for liveness, |C | > 2t,
+alive alive
+places a lower bound on the committee size, |C|(1 − α) > 2t or
+|C| > ⌊2t/1−α ⌋.
+The protocol Opt-ShareReduce is formally specified in Fig. 11. At
+the end of Opt-ShareReduce, dimension-switching is complete and
+′
+each node U has a reduced share B(x,j).
+j
+′
+Communication complexity: Each node in U receives O(n) points,
+so Opt-ShareReduce incurs O(nt) off-chain cost.
+′
+5.3.2 Proactivization (Opt-Proactivize). In this phase, U proac-
+tivizes the bivariate polynomial B(x,y)—a key step in generating
+new shares independent of the old ones held by members of C. The
+polynomial B(x,y) is updated using a random bivariate polynomial
+Q(x,y) generated such that Q(0, 0) = 0. The result is a new poly-
+′
+nomial B (x,y) = B(x,y) +Q(x,y). The fact that Q(0,0) = 0 ensures
+preservation of our first invariant Inv-Secret.
+We achieve this by adapting the bivariate 0-sharing technique
+(BivariateZeroShare) presented in Section 4 to handle active adver-
+saries. Recall that BivariateZeroShare comprises two steps. First,
+a univariate 0-sharing subroutine generates shares of the number
+0. These shares are then re-shared in a second step resulting in a
+′
+sharing of Q(x,y) among C .
+By the end of the previous, i.e., Share Reduction phase, every
+′ ′
+node U in the set of 2t +1 nodes U holds a reduced share B(x,j).
+j
+Now, by the end of the current, i.e., Proactivization phase, we update
+these reduced shares by adding Q(x,j) from the generated bivariate
+polynomial Q(x,y).
+The protocol starts by invoking the 0-sharing subroutine Uni-
+variateZeroShare introduced previously, which is the first step of
+BivariateZeroShare. Specifically, (2t,2t +1)-UnivariateZeroShare is
+′ ′
+run among U to generate shares s at each U . To handle active ad-
+j
+j
+′ sj
+versaries, U sends a commitment to the share, д , to all other nodes
+j
+′
+in U (where д is a publicly known generator). Lagrange coefficients
+2t
+{λ } can be precomputed to interpolate and verify if the shares
+j
+j
+Í
+2t +1 2t
+form a 0-sharing, λ s = 0. Translating it to the commitments,
+j
+j=1 j
+all nodes check the following:
+2
+Dimension-switch can be thought as a resharing of the shares. The zero points on
+full shares B(i,0) i.e., shares of the secret s, are reshared.
+Maram et al.
+2Öt +1
+2t
+s λ
+j j
+(д ) = 1. (1)
+j=1
+′
+Then, U generates a random degree-t univariate polynomial
+j
+R (x) that encodes the node’s share s , i.e., R (0) =s . Together, the
+j j j j
+2t + 1 polynomials uniquely define a 0-hole bivariate polynomial
+2t +1 ′
+Q(x,y) such that {Q(x,j) =R (x)} . U also updates the reduced
+j
+j=1 j
+′ ′
+share, B (x,j) = B(x,j)+R (x). Points on B (x,j) will be distributed
+j
+′
+to the entire committee C in the next phase of Opt-CHURP. (We
+make a modification to BivariateZeroShare: In the re-sharing step
+of BivariateZeroShare, points on Q(x,j) were distributed directly.)
+′
+Each U sends constant-size information to other nodes off-chain
+j
+enabling verification of the above step. Let Z (x) =R (x)−s denote
+j j j
+a 0-hole polynomial, the commitment to Zj (x), CZ , and a witness
+j
+to the evaluation at zero are distributed enabling verification of the
+statement: Z (0) = 0; equivalent to R (0) = s . The commitment to
+j j j
+′ ′
+the updated reduced share B (x,j) is also distributed. Since B (x,j) =
+B(x, j) + Z + s , the homomorphic property of the commitment
+j j
+scheme allows other nodes to verify if C ′ =C ×C ×C
+B (x, j) B(x, j) Zj sj
+sj
+where Cs =д and the other two were received previously.
+j
+′
+In total, each node U generates the following set of commit-
+j
+ment and witness information during Opt-Proactivize,
+n o
+s
+j
+д ,C ,W ,C ′ . While this set is transmitted off-chain
+Zj Zj (0) B (x, j)
+′
+to all nodes in the full committee C , a hash of it is published on-
+chain. The received commitments can then be verified using the
+published hash, thereby ensuring that everyone receives the same
+′
+commitments. Note that the set of commitments is sent to C instead
+′
+of just the subset U to preserve the invariant Inv-Comm, i.e., ensure
+that all nodes hold KZG commitments to the updated reduced shares.
+The verification mechanisms used in this protocol are sufficient
+to detect any faulty behavior, although they do not identify which
+nodes are faulty. Thus, the adversary can disrupt the protocol without
+revealing his / her nodes. For example, it could send corrupt commit-
+ments to nodes selectively. Although the published hash reveals this,
+a verifiable accusation cannot be made since the commitments were
+sent off-chain. Another example would be a corrupt node sending
+points from a non-0-hole polynomial in the UnivariateZeroShare
+protocol. Again, we detect such a fault but cannot identify which
+nodes are faulty. So detection of a fault simply leads to a switch to the
+pessimistic path, Exp-CHURP-A. While Exp-CHURP-A is capable
+of identifying misbehaving nodes, note that we do not retroactively
+identify the faulty nodes from Opt-CHURP.
+The protocol Opt-Proactivize is formally specified in Fig. 12. By
+′ ′
+the end of this, if no faults are detected, each U holds B (x,j). The
+j
+′
+invariants Inv-Secret and Inv-Comm hold as s = B (0,0) and all of
+′
+C hold the KZG commitments respectively. In the next phase, we
+preserve the other invariant Inv-State.
+′
+Communication complexity: Each node in U publishes a hash on-
+chain and transmits O(t) data off-chain. Hence, Opt-Proactivize
+2
+incurs O(t) on-chain and O(t ) off-chain cost.
+5.3.3 Full Share Distribution (Opt-ShareDist). In the final phase,
+full shares are distributed to all members of the new committee, thus
+preserving the Inv-State invariant. A successful completion of this
+phase marks the end of handoff.
+′
+By the end of the previous phase, each U in the chosen subset
+j
+′ ′ ′
+of nodes U ⊆ C holds a new reduced share B (x,j).
+8
+[page 8]
+CHURP: Dynamic-Committee Proactive Secret Sharing
+Protocol On-chain, Off-chain Threshold Optimistic
+2
+Opt-CHURP O(n),O(n ) t <n/2 Yes
+2
+Exp-CHURP-A O(n ),n/a t <n/2 No
+2
+Exp-CHURP-B O(n ),n/a t <n/3 No
+4
+Opt-Schultz-MPSS O(n),O(n ) t <n/3 Yes
+2 4
+Schultz-MPSS O(n ),O(n ) t <n/3 No
+Table 2: On-chain costs and Off-chain costs for the dynamic setting.
+An optimistic protocol ends successfully only if no faulty behavior
+is detected. n/a indicates Not Applicable.
+′ ′
+Now, U distributes points on B (x,j), allowing computation of
+j
+′ ′
+full shares B (i,y) by all members of C —we make a dimension-switch
+′
+from the degree-2t dimension of B (x,y) to the degree-t dimension.
+′ ′ 2t +1
+Specifically, each C receives 2t +1 points {B (i,j)} , which can be
+i j=1
+′
+interpolated to compute B (i,y), its full share. This is made verifiable
+by sending witness along with the points.
+Since the point distribution is off-chain, a faulty node can send
+corrupt points without getting identified similar to the previous
+phase. In this event, we switch to the pessimistic path Exp-CHURP-A
+without identifying which nodes are faulty.
+The protocol Opt-ShareDist is formally specified in Fig. 13. If all
+nodes receive correct points, this phase ends successfully and the
+optimistic path ends. The remaining invariant Inv-State is fulfilled
+′
+as each node in C receives a full share, and hence the system returns
+to the steady state. After a successful completion of CHURP, we
+require that members of the old committee C delete their old full
+′
+shares and members of U delete their new reduced shares.
+′
+Communication complexity: Each node in C receives 2t +1 points,
+thus Opt-ShareDist incurs O(nt) off-chain cost.
+Each of the three phases in Opt-CHURP (and thus Opt-CHURP
+2
+itself) incur no more than O(n) on-chain and O(n ) off-chain cost.
+In terms of round complexity, it completes in three rounds (one for
+each phase) that does not depend on the committee size. Due to
+lack of space, we reiterate that the pessimistic paths of CHURP are
+discussed in Appendix C. Table 2 compares on-chain and off-chain
+costs of the three paths of CHURP and Schultz-MPSS [72 ], the latter
+will be explained in more detail in Section 6.3.1.
+Theorem 1. Protocol Opt-CHURP is a dynamic-committee proac-
+tive secret sharing scheme by Definition 1.
+We present the security proof in Appendix A.
+Notes on the synchronicity assumptions. As discussed in Section 2,
+CHURP works in the synchronous model and assumes a latency
+bound for both on-chain and off-chain communication. While the for-
+mer is a well-accepted assumption (e.g., see [ 54, 63 , 79]), the latter is
+assumed by the blockchain consensus protocol itself, as the required
+difficulty of proof-of-work is dependent on the maximum network
+delay [ 62 ]. However, we emphasize that synchronicity for off-chain
+communication is needed only for performance, not for liveness or
+safety of the full protocol. In the optimistic path, if messages take
+longer to deliver, a fault is detected and the protocol switches to the
+pessimistic path. After that, nodes communicate via the on-chain
+channel only.
+CCS ’19, November 11–15, 2019, London, United Kingdom
+5.4 Change of threshold
+Thus far we have focused on schemes that allow the committee
+size to change while the threshold t remains constant. We now briefly
+describe how to enable an old committee with threshold te−1 (i.e.
+the adversary can corrupt up to t nodes) to hand off shares to a
+e−1
+new committee with a different threshold te .
+Generally, we follow the same methodology as that of [58 , 72]. To
+increase the threshold (i.e., te >te−1), the new committee generates a
+(t ,2t )-degree zero-hole polynomial Q(x,y) so that the proactivized
+e e
+sharing has threshold te . To reduce the threshold (i.e., te <te−1), the
+old committee creates 2×(t −t ) virtual servers that participate
+e−1 e
+in the handoff as honest players, but expose their shares publicly. At
+the end of the handoff, the new commitment incorporates the virtual
+servers’ shares to form a sharing of threshold t in a similar process
+e
+as the public evaluation scheme in [58].
+To make changes of the threshold verifiable, we also need to
+extend the KZG commitment scheme with the degree verification
+functionality such that given a commitment C to a polynomial ϕ,
+ϕ,d
+it can be publicly verified that ϕ is at most d-degree. Our extension re-
+lies on the q-power knowledge of exponent (q-PKE [45 ]) assumption.
+Due to lack of space, we refer readers to Appendix E for more details.
+5.5 State Verification (StateVerif)
+Both Opt-CHURP and Exp-CHURP-A make use of the KZG com-
+mitment scheme, which requires a trusted setup phase and its se-
+curity (binding property) relies on the t-SDH assumption. Now, we
+devise a hedge against these—a verification phase that relies only on
+discrete log assumptions. At a high level, StateVerif includes checks
+to ensure that the two important invariants, Inv-Secret and Inv-State,
+hold, without using the KZG commitments on-chain.
+Checking Inv-Secret: Assume that the commitment to the secret
+s
+д is on-chain from the beginning (done as part of the setup phase).
+Recall that at the end of Opt-CHURP or Exp-CHURP-A, each new
+′ ′
+committee node C holds a full share B (i,y). The secret can also be
+i
+Í
+n
+′
+computed from the zero points of the full shares, s = λ B (i,0),
+i
+i=1
+′ n−1 ′
+where n = |C | and λ =λ as defined in Eq. (1). Each C computes
+i
+i i
+′ s
+i
+si =B (i,0) and publishesд . All nodes verify that Inv-Secret remains
+Î
+s n si λi
+intact by checking д = (д ) .
+i=1
+Checking Inv-State: In this check, we ensure that the bivariate
+′
+polynomial B (x,y) is of degree ⟨t,2t⟩. We achieve this by check-
+′
+ing that the 2t + 1 reduced shares {B (x,j) } are of degree
+j ∈[2t +1]
+t. We build an efficient procedure that reduces the checks to a sin-
+gle check through a random linear combination. If the degree of
+Í
+def
+2t +1 ′
+Pr (x) = rj B (x,j) is t, where rj s are chosen randomly, then
+j=1
+′
+with high probability, the degree of all B (x,j) is t. It is important that
+the adversary does not know the randomness a priori, as adversarial
+nodes can then choose reduced shares of degree > t (in the proac-
+tivization phase) in such a way that the higher degree coefficients
+cancel in the linear combination. In practice, rj s can be obtained
+from a public source of randomness [15].
+Í ′
+′ ′ 2t +1 ′ s
+i
+Each C computes s = P (i) = r B (i,j) and publishes д
+i i r j=1 j
+on-chain. All nodes now compute powers of the coefficients of Pr . Let
+Í Í
+n n
+j
+P (x) = a x , then a = λ P (i), where λ are Lagrange
+r j j i j r i j
+j=1 i=1
+Î ′
+n s
+aj λi j
+coefficients (an extension of Eq. (1)). Therefore, д = (д i ) .
+i=1
+a
+j
+All nodes check ∀j >t,д = 1, thus Pr (x) is t-degree.
+9
+[page 9]
+CCS ’19, November 11–15, 2019, London, United Kingdom
+The two checks above incur O(n) on-chain cost in total, thus
+StateVerif is highly efficient. StateVerif can fail due to two possible
+reasons: either the commitments are computed incorrectly by adver-
+sarial nodes, or the assumptions in the KZG scheme fail. Additional
+tests need to be performed to determine the cause of failure, these
+2
+incur O(n ) on-chain cost and are discussed in Appendix C.2. If ad-
+versarial nodes are detected, the protocol expels these nodes and
+switches to Exp-CHURP-A. On the other hand, if KZG assumptions
+fail, the protocol switches to Exp-CHURP-B.
+6 CHURP IMPLEMENTATION & EVALUATION
+We now report on an implementation and evaluation of CHURP,
+including a comparison with the state-of-the-art alternative, Schultz-
+MPSS [72].
+6.1 Implementation
+We implemented Opt-CHURP in about 2,100 lines of Go and the
+code is available at https://www.churp.io. Our implementation uses
+the GNU Multiprecision Library [3] and the Pairing-Based Cryp-
+tography Library [5 ] for cryptographic primitives, and gRPC [ 4] for
+network infrastructure.
+For polynomial arithmetic, we used the polynomial ring Fp [x]
+for a 256-bit prime p. For the KZG commitment scheme, we used a
+2 3
+type A pairing on an elliptic curve y =x +x over Fq for a 512-bit
+q. The order of the EC group is also p. We use SHA256 for hashing.
+Blockchain Simulation: CHURP can be deployed on both per-
+missioned and permissionless blockchains. We abstract away the
+specific choice and simulate one using a trusted node. Note that
+when deployed in the wild, writing to the blockchain would incur
+an additional constant latency.
+6.2 Evaluation
+In our evaluation, experiments are run in a distributed network
+of up to 1000 EC2 c5.large instances, each with 2 vCPU and 4GB
+of memory. Each instance acts as a node in the committee and the
+handoff protocol is executed assuming a static committee. All ex-
+periments are averaged over 1000 epochs, i.e., 1000 invocations of
+Opt-CHURP. We measure three metrics for each protocol epoch:
+the latency (the total execution time), the on-chain complexity (the
+total bytes written to the blockchain (i.e. the trusted node)), and the
+off-chain complexity (the total bytes transmitted between all nodes).
+The evaluation results are presented below.
+Latency: In the first set of experiments, all EC2 instances belong
+to the same region, also referred to as the LAN setting. This setting is
+useful to understand the computation time of Opt-CHURP, results
+are presented in Fig. 5. The experimental results show a quadratic in-
+2
+crease consistent with the O(n ) asymptotic computational complex-
+ity of Opt-CHURP and suggests a low constant, e.g., for a committee
+of size 1001 the total protocol execution time is only about 3 minutes
+(Fig. 5b). As noted before, this does not include the additional latency
+for on-chain writes. Note that Opt-CHURP involves only 1 on-chain
+write per node which happens at the end of Opt-Proactivize, and in
+Ethereum currently each write takes about 15 seconds. Fig. 5b also
+shows that among the three phases, Opt-ShareDist dominates the
+execution time due to the relatively expensive O(n) calls to KZG’s
+Maram et al.
+66
+Opt-ShareReduce
+Opt-Proactivize
+44
+Opt-ShareDist
+22
+Latency (sec)
+00
+2020 4040 6060 8080 100100
+# Nodes
+(a) Latency for the LAN (left bar) and WAN (right bar) setting with
+committee sizes 11-101.
+200
+Opt-ShareReduce
+150
+Opt-Proactivize
+Opt-ShareDist
+100
+Latency (sec)
+50
+0
+200 400 600 800 1,000
+# Nodes
+(b) Latency for the LAN setting with committee size 101-1001.
+Figure 5: Latency
+CreateWitness per node. (CreateWitness involves O(n) group ele-
+2
+ment exponentiation, thus total O(n ) computation.)
+In the second set of experiments, we select EC2 instances across
+multiple regions in US, Canada, Asia and Europe, also referred to as
+the WAN setting. In this setting the network latency is relatively un-
+stable, although even in the worst-case it is still sub-second. Hence,
+during a handoff of Opt-CHURP in the WAN setting, we expect a
+constant increase in the latency over the LAN setting. Moreover,
+we expect this constant to be relatively small compared to the time
+spent in computation. We validate our hypothesis—for a committee
+size of 100, the WAN latency is 4.54 seconds while the LAN latency
+is 2.92 seconds (Fig. 5a), i.e., the additional time spent in network
+latency is around 1.6 sec and constant across different committee
+sizes as expected. Note that we were unable to execute experiments
+in the WAN setting for committee sizes beyond 100 due to scaling
+limitations in AWS. (We plan to get around this soon.)
+On-chain communication complexity: Opt-CHURP incurs a linear
+on-chain communication complexity—n hashes, i.e. 32n bytes, are
+written to the blockchain in each handoff.
+Off-chain communication complexity: Fig. 6 compares the off-chain
+complexity for different committee sizes for Opt-CHURP and [72],
+a discussion about the comparison is in Section 6.3.1. Now, we dis-
+cuss the off-chain costs of Opt-CHURP. The concrete performance
+2
+numbers are consistent with the expected O(n ) complexity.
+The off-chain data transmitted per node includes: 2n (polynomial
+point, witness) pairs in the share reduction and the share distribution
+phase, and n elements of F in the proactivization phase; each node
+p
+also sends 1 commitment to share, 3 commitments to polynomials,
+and 1 witness. With aforementioned parameters, a commitment to a
+t-degree polynomial is of size 65B (with compression) and points on
+10
+[page 10]
+CHURP: Dynamic-Committee Proactive Secret Sharing
+8
+10
+Opt-CHURP
+Opt-Schultz-MPSS
+3
+10
+−2
+10
+Off-chain comm. comp. (Mbytes)
+0 200 400 600 800 1,000
+# Nodes
+Figure 6: Concrete off-chain communication complexity for
+Opt-CHURP and Schultz-MPSS, with log-scale y-axis. Points show
+experimental results; expected polynomial curves (respectively
+quadratic and quartic) are also shown.
+polynomial are of size 32B. For example, for t = 50 and n = 101, the
+2
+off-chain complexity of Opt-CHURP is about 226n +325n ≈ 2.3MB.
+In Fig. 6, the expected curve is slightly below the observed data points
+due to trivial header messages unaccounted in the above calculations.
+As we’ll show now, the above is about 2300x lower than the com-
+munication complexity of the state of the art.
+6.3 Comparison with other schemes
+6.3.1 Schultz’s MPSS. The Mobile Proactive Secret Sharing (MPSS)
+protocol of Schultz et al. [ 72], referred to as Schultz-MPSS hereafter,
+achieves the similar goal as CHURP in asynchronous settings, as-
+2
+suming t <n/3. Compared to [ 72 ], Opt-CHURP achieves an O(n )
+improvement for off-chain communication complexity. To evaluate
+the concrete performance, we also implemented the optimistic path
+of Schultz-MPSS (Section 5 of [ 72 ]) and evaluated the communica-
+tion complexity empirically.
+Asymptotic improvement: Schultz-MPSS extends the usage of ex-
+pensive blinding polynomials introduced by Herzberg et al. [48 ]
+to enable a dynamic committee membership. We recall briefly the
+asymptotic complexity of Schultz-MPSS and refer readers to [72 ]
+for details. Each node in the old committee generates a proposal of
+2 4
+size O(n ) and send it to other nodes, resulting in an O(n ) off-chain
+communication complexity in total. Each node then validates the
+proposals and reaches consensus on the set of proposals to use by
+2
+sending O(n) accusations to the primary, incurring a O(n ) on-chain
+communication complexity. In the optimistic case where no accusa-
+tion is sent—labelled Opt-Schultz-MPSS—the consensus publishes
+O(n) hashes of proposals on chain and thus only incursO(n) on-chain
+communication complexity.
+Table 2 compares the asymptotic communication complexity of
+Schultz-MPSS and CHURP. Schultz-MPSS has the same on-chain
+2
+complexity as CHURP, but is O(n ) more expensive for off-chain.
+Performance evaluation: We implemented the optimistic path of
+Schultz-MPSS in about 3,100 lines of Go code. To adapt Schultz-
+MPSS to the blockchain setting, we replace the BFT component of
+Schultz-MPSS with a trusted node. Fig. 6 compares the off-chain
+communication complexity of Opt-Schultz-MPSS and Opt-CHURP.
+For practical parameterizations, our experiments show that Opt-
+CHURP can incur orders of magnitude less (off-chain) communica-
+tion complexity than Opt-Schultz-MPSS. For example, for a com-
+mittee of size 100, the off-chain complexity of Schultz-MPSS is
+CCS ’19, November 11–15, 2019, London, United Kingdom
+On-chain Transaction Ghosting
+Bandwidth (KB/sec) ≤ 6.4 32.3 (9.31)
+Latency (sec) varies (Fig. 7) 1.09 (0.82)
+Message transmission cost (USD/MB) varies (Fig. 7) $0.06 ($0.02)
+Transaction delivery rate 100% 92.2% (14.2%)
+Table 3: Comparison between communication via the Ethereum
+blockchain and via Transaction Ghosting. Numbers in parentheses
+are standard deviations. The cost for Transaction Ghosting is based
+on an initial gas price of 1GWei. See Section 7.3 for details.
+4
+53.667n ≈ 5.3GB, whereas that for Opt-CHURP is only 2.3MB,
+a 2300x improvement! (If n ≥ 65, the improvement is at least three
+orders of magnitude.) Since Schultz-MPSS incurs excessive (GB)
+off-chain cost, we do not run it for committee sizes beyond 100.
+6.3.2 Baron et al. [ 12]. Baron et al. devise a batched secret-sharing
+3 3
+scheme that incurs O(n ) cost to transfer O(n ) secrets from an old to
+a new committee. In the single secret setting of CHURP, [12] achieves
+3
+worse asymptotic cost than CHURP’s optimistic path (O(n ) vs
+2
+O(n )) and equivalent in the pessimistic case. The asymptotic cost,
+though, masks the much worse practical performance caused by
+the use of impractical techniques to boost corruption tolerance. The
+implications are twofold. First, their protocol only works when the
+committee size is large (hundreds to thousands as we explain be-
+low), whereas CHURP works for arbitrary committee sizes. Second,
+even with a large committee, their protocol requires large subgroups
+of nodes (hundreds to thousands) to run maliciously-secure MPC,
+making their protocol significantly more expensive in practice.
+The bottleneck in [12 ] lies in the use of virtualization techniques to
+achieve corruption threshold close to t <n/2. Virtualization involves
+two steps: first, the committee of sizen is divided inton virtual groups
+of size s <n; then each group is treated as a node in the committee
+to execute the protocol using MPC. [ 12] uses the group construction
+techniques of [26 ] that only work for large committees: for a fixed
+ϵ > 0, to achieve a corruption threshold t < (1/2−ϵ)n, the size of the
+2
+constructed group is 16/ϵ (See Appendix B.2 of [26]). We want ϵ to
+be small, e.g., ϵ = 0.01—yielding t only slightly worse than CHURP.
+This, however, causes the group size to explode to s = 160,000. Even
+choosing a moderate ϵ, say ϵ = 1/6—yielding t <n/3 which is worse
+than CHURP, still requires a group of sizes = 576, meaning [ 12 ] needs
+to be run using maliciously-secure MPC among n > 576 groups of
+576 nodes each, making it extremely impractical.
+7 POINT-TO-POINT TECHNIQUE DETAILS
+CHURP takes advantage of a hybrid on-chain / off-chain com-
+munication model to minimize communication costs. A blockchain
+is used to reach consensus on a total ordering of messages, while
+much cheaper and faster off-chain P2P communication transmits
+messages with no ordering requirement.
+Off-chain P2P channels can be implemented in different ways
+depending on the deployment environment. However, in a decen-
+tralized setting, establishing direct off-chain connection between
+nodes is undesirable, as it would compromise nodes’ anonymity.
+Revealing network-layer identities (e.g., IP addresses) would also
+be dangerous, as it could lead to targeted attacks. One can instead
+use anonymizing overlay networks, such as Tor—but at the cost of
+considerable additional setup cost and engineering complexity.
+11
+[page 11]
+CCS ’19, November 11–15, 2019, London, United Kingdom Maram et al.
+Alternatively, off-chain channels can be implemented as an over- The above analysis assumes the kth transaction can always suc-
+lay on existing blockchain infrastructure. In this section, we present cessfully overwrite previous ones, which happens in our exper-
+Transaction Ghosting, a technique for cheap P2P messaging on a iments for two reasons. First, the kth transaction is smaller and
+blockchain. The key trick to reduce cost is to overwrite transactions higher-priced, thus preferred by miners; second, previous transac-
+so that they are broadcast, but subsequently dropped by the network. tions usually remain pending for a long time (tens of minutes or
+Most of these transactions—and their embedded messages—are then longer), always allowing enough time for the kth to fully propagate.
+essentially broadcast for free. We focus on Ethereum, but similar
+techniques can apply to other blockchains, e.g., Bitcoin. 7.3 Experiments
+We validate our ideas experimentally on the Ethereum blockchain
+7.1 Transaction Ghosting (mainnet). The sender and receiver are full nodes connected to the
+Ethereum P2P network—with no out-of-band channel. The goal is
+A (simplified) Ethereum transaction tx = (n,m,д) includes a nonce
+for the sender to transmit messages to the receiver by embedding
+n, payload m, and a per-byte gas price д paid to the miner of tx. For
+them in pending transactions. To overwrite a pending transaction in
+a basic (“send”) transaction, Alice pays a miner f + |m| ×д, where
+0
+Ethereum, the sender reuses the same nonce and raises the gas price.
+f0 is a base transaction cost and |m| is the payload size. (We make
+In our experiments, we rewrite k = 7 times. Each of the first 7
+this more precise below.)
+transactions contains 31KB of data and the 8th is empty. A total
+Alice sends tx to network peers, who add tx to their pool of uncon-
+of approximately 100MB data is successfully transmitted in 4,200
+firmed transactions, known as the mempool [61 ]. They propagate tx
+transactions, in about 1 hour. Table 3 summarizes the results of our
+so that it can be included ultimately in all peers’ view of the mem-
+experiments, which we now discuss.
+pool. tx remains in the mempool until a miner includes it in a block,
+at which point it is removed and f + |m| × д units of currency is
+0
+Bandwidth: DoS prevention measures and network latency in Ethereum
+transferred from Alice to the miner.
+cause overly frequent overwritten transactions to drop. Experimen-
+The key observation is, until tx is mined, Alice can overwrite it
+tally, we can propagate overwritten transactions at a rate of just
+′
+with another transaction tx . When this happens, tx is dropped from
+under once a second, yielding approximate bandwidth 32.3KB/s, as
+′
+the mempool. Thus, both tx and tx are propagated to all nodes, but
+the maximum permitted per-transaction data is 32KB [ 43 ]. While
+′
+Alice only pays for tx , i.e., tx is broadcast for free.
+this suffices for CHURP, we belived more engineering would yield
+Two additional techniques can further reduce costs. Alice can
+higher bandwidth. Studies of blockchain arbitrage [ 38 ] show that
+′
+embed m in tx only, putting no message data in tx . She then only
+arbitrageurs can overwrite transactions in hundreds of milliseconds.
+pays nothing for the data containing m, only the cost associated with
+We emphasize that the shown bandwidth is per channel. One
+′
+tx . Additionally, this technique generalizes to multiple overwrites,
+can establish N concurrent channels by overwriting N transactions
+i.e., Alice can embed a large message m in multiple transactions
+simultaneously.
+{txi } , which is useful given bounds (e.g., 32kB in Ethereum)
+i ∈[k−1]
+Message-transmission cost: Transaction costs for message deliv-
+on transaction sizes. Alice will still pay only the cost of the final
+ery in Transaction Ghosting are extremely low: $0.06 per megabyte
+transaction tx .
+k
+on average, with gas price 1 GWei. The gas price should be chosen
+minimum required to get transactions relayed by peer nodes. Em-
+7.2 Choosing overwrite rate k
+pirically of late, a gas price between 1 to 2 GWei offers good delivery
+An optimal strategy is to make k as high as possible, i.e., overwrite
+rate, which we now explain.
+many times. Ethereum, though, imposes a constraint on overwriting:
+Transaction delivery rate: Although a sender can make sure over-
+the sender must raise the transaction fee in a fresh transaction by
+writing succeeds in her mempool, overwritten transactions are not
+at least a minimum fraction ρ. (In Ethereum clients, ρ ranges from
+guaranteed to arrive on the receiver’s side. Possible reasons are an
+10% to 12.5%).
+overloaded mempool [ 61 ], network congestion and/or out-of-order
+Here we determine the optimal value of k. Recall that the fee for a
+delivery. Generally transactions with a higher transaction fee are
+transaction with |m| bytes of data is f = f0 +д×|m|, for constants f0
+relayed preferentially by peer nodes, and less frequently dropped.
+and д. Overwriting transactions with a fractional fee increase of ρ
+k
+f ×ρ The 8th transaction in our rewriting sequence has the highest fee
+results in an average per-byte fee of for k overwritings, as-
+(1+k)×|m |
+and the smallest payload, and is always delivered in our experiments.
+suming the kth transaction gets mined. In the worst case, where ρ =
+Overall, we observe an average transaction delivery rate of 91.9%
+12.5%, the optimal strategy is to overwrite k = 7 times, yielding aver-
+in our experiments, or a ≈ 9% loss rate. Our Transaction Ghosting is
+f
+age cost 0.29× per byte, about 70% less than without overwriting.
+|m | thus an erasure channel. A sender can either erasure-codem to ensure
+Moreover, if we send the first k −1 transactions with |m| bytes of
+full delivery without interaction with the receiver, or use a standard
+k
+f ×ρ
+0
+network retransmission protocol so the receiver can signal a delivery
+data and the last one empty, the average cost is driven down to
+|m |×k
+failure. These techniques are out of scope for our exploration here.
+per byte (because one only pays for the last empty transaction). As
+a concrete example, for k = 7, |m| = 31K, and f = (21,000+68×m)×1
+3 7.4 Comparison to on-chain communication
+GWei , sending 1MB data costs about $0.06.
+For comparison, we estimate the same metrics for on-chain com-
+munication, i.e. using the Ethereum blockchain as a message carrier.
+3 −9
+GWei is an unit in Ethereum. 1 GWei is 10 Ether. The results are summarized in Table 3.
+12
+[page 12]
+CHURP: Dynamic-Committee Proactive Secret Sharing
+On-chain (Ethereum)
+400 Transaction Ghosting
+200
+(0.06s,1.09USD/MB)
+Latency (sec)
+0
+0 100 200 300
+Message transmission cost (USD/MB)
+Figure 7: Tradeoff in latency vs. message transmission cost. The
+blue curve shows the observed on-chain tradeoff. The red dot at
+(0.06s,1.09USD/MB) corresponds to Transaction Ghosting.
+An upper bound on the on-chain bandwidth is estimated assum-
+ing a 8 million block gas limit. Each block can hold at most three 32KB
+transactions, thus a total of 96KB data every 15 seconds, or 6.4 KB/s.
+The message transmission cost per megabyte is estimated as that
+of sending 32 transactions with 32KB data in each, assuming an
+exchange rate of 1ETH = $200. The latency, i.e., the time between a
+transaction first appears in the mempool and the time it is mined,
+depends on the gas price and the network condition. A lower la-
+tency requires a higher gas price and thus a higher transmission
+cost. Several services such as [ 1 , 2 ] collect metrics for gas price vs. la-
+tency tradeoff. We used [ 1] for our estimation. The tradeoff between
+latency and message transmission cost is shown in Fig. 7.
+At the time of writing, gas prices in Ethereum have been consis-
+tently low for a period of approximately two months [33], preventing
+experimentation in a high-gas-price regime. We believe, however,
+that the same techniques would still work in such settings—with
+higher overall cost.
+8 RELATED WORK
+Verifiable Secret Sharing (VSS): Polynomial-based secret sharing
+was introduced by Shamir [ 73 ]. Feldman [34 ] and Pedersen [64 ]
+proposed an extension called verifiable secret sharing (VSS), in which
+dealt shares’ correctness can be verified against a commitment of
+the underlying polynomial. In these schemes, a commitment to a
+degree-t polynomial has size O(t). The polynomial-commitment
+scheme of Kate et al. [50 ] (KZG) reduces this to O(1), and is adopted
+for secret sharing in, e.g., [11], and in CHURP.
+KZG hedge: Prior works [ 46 ] hedge against the failure of a commit-
+ment scheme (or a cryptosystem [ 13]) by creating hybrid schemes
+that combine multiple schemes, in contrast to CHURP’s approach
+of using protocol tiers with different schemes in each tier. This ap-
+proach coupled with novel, efficient detection techniques to switch
+between tiers (StateVerif), allows CHURP to include an efficient top
+tier (optimistic path). The notion of graceful degradation in the event
+of a failure appears in several works [13, 39 , 71 ]—loosely similar to
+how CHURP degrades to a lower corruption threshold when the
+KZG scheme fails (exact notion hasn’t appeared before).
+Proactive Secret Sharing (PSS): Proactive security, the idea of re-
+freshing secrets to withstand compromise, was first proposed by
+Ostrovsky and Yung [60 ] for multi-party computation (MPC). It was
+first adapted for secret sharing by Herzberg et al. [ 48 ], whose tech-
+niques continue to be used in subsequent works, e.g., [ 16 , 24 , 40, 47,
+CCS ’19, November 11–15, 2019, London, United Kingdom
+Protocol Dynamic Adversary Network Threshold Cost
+2
+Herzberg et al. [48] No active synch. t <n/2 O(n )
+4
+Cachin et al. [18] No active asynch. t <n/3 O(n )
+2
+Desmedt et al. [28] Yes passive synch. t <n/2 O(n )
+Wong et al. [77] Yes active synch. t <n/2 exp(n)
+Zhou et al. [80] Yes active asynch. t <n/3 exp(n)
+4
+Schultz-MPSS [72] Yes active asynch. t <n/3 O(n )
+3
+Baron et al. [12] Yes active synch. t <n(1/2−ϵ) O(n )
+2
+O(n ) (optimistic)
+CHURP (this work) Yes active synch. t <n/2
+3
+O(n ) (pessimistic)
+Table 4: Comparison of Proactive Secret Sharing (PSS) schemes—
+those above the line do not handle dynamic committees while the
+ones below do so. Cost indicates the off-chain commn. complexity.
+55 , 58, 72 ], and in CHURP (in UnivariateZeroShare). As noted, a
+result of independent interest in our work is an O(n) reduction in
+the off-chain communication complexity of [48 ]. (See Appendix D.)
+All the above schemes assume a synchronous network model and
+computationally bounded adversary; CHURP does too, given its
+blockchain setting. PSS schemes have also been proposed in asyn-
+chronous settings [ 18 , 72 , 80] and unconditional settings [59 , 74 ].
+Nikov and Nikova [56 ] provide a survey of the different techniques
+used in PSS schemes along with some attacks (which CHURP ad-
+dresses via its novel dimension-switching techniques).
+Dynamic committee membership: Desmedt and Jajodia [28] pro-
+pose a scheme that can change the committee and threshold in a
+secret-sharing system, but is unfortunately not verifiable. Wong et
+al. [77 ] build a verifiable scheme assuming that the nodes in the
+new committee are non-faulty. Subsequent works [ 12 , 29 , 80 ] build
+schemes that do not make such assumptions, but are impractical for
+our use—[80] incurs exponential communication cost, [29 ] incurs
+exponential computation cost, and [ 12 ] uses impractical virtualiza-
+tion techniques (See Section 6.3.2). Schultz et al. [72 ] were the first
+to build a practical scheme under an adversarial model similar to
+4
+ours. While [72 ] incurs O(n ) off-chain communication cost, as Ta-
+3
+ble 4 shows, CHURP improves it to worst-case O(n ) off-chain cost
+2
+(O(n ) in the optimistic case). We convert the on-chain cost incurred
+by CHURP to its equivalent off-chain cost in order to facilitate a
+comparison with prior work in the following manner: Instead of
+using a blockchain, use PBFT [19 ] to post messages on the bulletin
+board which incurs an extra O(n) off-chain cost per bit.
+Bivariate polynomials: Bivariate polynomials have been explored
+extensively in the secret-sharing literature, to build VSS protocols [ 18 ,
+35 ], for multipartite secret-sharing [76], to achieve unconditional
+security [59], and to build MPC protocols [ 14 , 42 ]. Prior to CHURP,
+few works [30 , 70 ] have considered application of bivariate polyno-
+mials to dynamic committees, but these have been limited to passive
+adversaries. CHURP’s novel use of dimension-switching provides
+security against a strong active adversary controlling 2t nodes dur-
+ing the handoff. The dimension-switching technique applies well
+known resharing techniques [28 , 42 ] via bivariate polynomials to
+switch between full and reduced shares.
+0-sharing, the technique of generating a 0-hole polynomial has
+been widely used for proactive security since the work of [ 48 ]. As we
+explain before, prior works [30 , 59 , 70] have naively extended these
+to the bivariate case leading to expensive 0-sharing protocols. In-
+stead, CHURP applies resharing techniques [28 ] to build an efficient
+bivariate 0-sharing protocol.
+13
+[page 13]
+CCS ’19, November 11–15, 2019, London, United Kingdom
+CHURP’s use of two sharings appears in some prior works [66, 68 ]
+(with largely differing goals and detail) where each node stores an
+additive share of the secret and a backup share of every other node’s
+additive share. Proactivization is achieved by resharing the additive
+shares, in contrast to CHURP’s approach of generating a shared
+polynomial explicitly which is then used to update the reduced
+shares. We note that adapting these techniques for use in CHURP
+is non-trivial, moreover, CHURP’s bivariate 0-sharing protocol has
+other uses as well, e.g., can reduce the off-chain cost of [48].
+ACKNOWLEDGEMENT
+This work was funded by NSF grants CNS-1514163, CNS-1564102,
+and CNS-1704615, as well as ARO grant W911NF16-1-0145 and sup-
+port from IC3 industry partners.
+REFERENCES
+[1] [n.d.]. ETH Gas Station. https://ethgasstation.info/. (Accessed on 11/13/2018).
+[2] [n.d.]. Ethereum Gas Price Tracker. https://etherscan.io/gastracker.
+[3] [n.d.]. Go language interface to GMP - GNU Multiprecision Library.
+[4] [n.d.]. gRPC: A high performance, open-source universal RPC framework.
+[5] [n.d.]. The PBC Go Wrapper. https://github.com/Nik-U/pbc.
+[6] 2018. Decentralized Identity Foundation (DIF) homepage.
+[7] 2018. uPort. https://www.uport.me/.
+[8] Yazin Akkawi. 21 Dec. 2017. Bitcoin’s Most Pressing Issue Summarized in Two
+Letters: UX. Inc. (21 Dec. 2017).
+[9] Brian Armstrong. Feb. 25, 2018. Coinbase is not a wallet. https:
+//blog.coinbase.com/coinbase-is-not-a-wallet-b5b9293ca0e7.
+[10] Avi Asayag, Gad Cohen, Ido Grayevsky, Maya Leshkowitz, Ori Rottenstreich,
+Ronen Tamari, and David Yakira. 2018. Helix: a scalable and fair consensus
+algorithm. Technical Report. Technical report, Orbs Research.
+[11] Michael Backes, Amit Datta, and Aniket Kate. 2013. Asynchronous computational
+VSS with reduced communication complexity. In CT-RSA. Springer.
+[12] Joshua Baron, Karim El Defrawy, Joshua Lampkins, and Rafail Ostrovsky. 2015.
+Communication-optimal proactive secret sharing for dynamic groups. In ACNS.
+[13] Mihir Bellare, Zvika Brakerski, Moni Naor, Thomas Ristenpart, Gil Segev, Hovav
+Shacham, and Scott Yilek. 2009. Hedged public-key encryption: How to protect
+against bad randomness. In ASIACRYPT. Springer, 232–249.
+[14] Michael Ben-Or, Shafi Goldwasser, and Avi Wigderson. 1988. Completeness theo-
+rems for non-cryptographic fault-tolerant distributed computation. In ACM TOCS.
+[15] Joseph Bonneau, Jeremy Clark, and Steven Goldfeder. 2015. On Bitcoin as a public
+randomness source. IACR ePrint Archive 2015 (2015), 1015.
+[16] Kevin D Bowers, Ari Juels, and Alina Oprea. 2009. HAIL: A high-availability and
+integrity layer for cloud storage. In 16th ACM CCS.
+[17] Vitalik Buterin. 2014. Slasher: A punitive proof-of-stake algorithm. (2014).
+[18] Christian Cachin, Klaus Kursawe, Anna Lysyanskaya, and Reto Strobl. 2002.
+Asynchronous verifiable secret sharing and proactive cryptosystems. In ACM CCS.
+[19] Miguel Castro and Barbara Liskov. 2002. Practical Byzantine fault tolerance and
+proactive recovery. ACM TOCS (2002).
+[20] David Chaum, Claude Crépeau, and Ivan Damgard. 1988. Multiparty uncondi-
+tionally secure protocols. In ACM TOCS.
+[21] Raymond Cheng, Fan Zhang, Jernej Kos, Warren He, Nicholas Hynes, Noah
+Johnson, Ari Juels, Andrew Miller, and Dawn Song. 2019. Ekiden: A Platform
+for Confidentiality-Preserving, Trustworthy, and Performant Smart Contracts.
+In 2019 IEEE EuroS&P.
+[22] Konstantinos Christidis and Michael Devetsikiotis. 2016. Blockchains and smart
+contracts for the internet of things. Ieee Access (2016).
+[23] Ronald Cramer, Ivan Damgård, and Ueli Maurer. 2000. General secure multi-party
+computation from any linear secret-sharing scheme. In EUROCRYPT.
+[24] Ronald Cramer, Rosario Gennaro, and Berry Schoenmakers. 1997. A secure and
+optimally efficient multi-authority election scheme. ETT (1997).
+[25] Phil Daian, Rafael Pass, and Elaine Shi. 2016. Snow White: Provably Secure Proofs
+of Stake. Cryptology ePrint Archive, Report 2016/919.
+[26] Ivan Damgård, Yuval Ishai, Mikkel Krøigaard, Jesper Buus Nielsen, and Adam
+Smith. 2008. Scalable multiparty computation with nearly optimal work and
+resilience. In CRYPTO. Springer, 241–261.
+[27] Yvo Desmedt and Yair Frankel. 1991. Shared generation of authenticators and
+signatures. In CRYPTO.
+[28] Yvo Desmedt and Sushil Jajodia. 1997. Redistributing secret shares to new access
+structures and its applications. Technical Report.
+[29] Yvo Desmedt and Kirill Morozov. 2015. Parity check based redistribution of secret
+shares. In ISIT.
+Maram et al.
+[30] Shlomi Dolev, Juan Garay, Niv Gilboa, and Vladimir Kolesnikov. 2009. Swarming
+secrets.
+[31] Michael Egorov, MacLane Wilkison, and David Nuñez. 2017. Nucypher KMS:
+decentralized key management system. arXiv preprint arXiv:1707.06140 (2017).
+[32] Ethereum. [n.d.]. Devp2p. https://github.com/ethereum/devp2p
+[33] Etherscan. [n.d.]. Ethereum Average GasPrice Chart. https://etherscan.io/chart/
+gasprice. [Online; accessed 2018].
+[34] Paul Feldman. 1987. A practical scheme for non-interactive verifiable secret
+sharing. In FOCS.
+[35] Pesech Feldman and Silvio Micali. 1997. An optimal probabilistic protocol for
+synchronous Byzantine agreement. SIAM J. Comput. (1997).
+[36] Yair Frankel, Peter Gemmell, Philip D MacKenzie, and Moti Yung. 1997.
+Optimal-resilience proactive public-key cryptosystems. In FOCS.
+[37] Yair Frankel, Peter Gemmell, Philip D MacKenzie, and Moti Yung. 1997. Proactive
+rsa. In CRYPTO.
+[38] frontrun.me. [n.d.]. Visualizing Ethereum gas auctions. http://frontrun.me/.
+[39] Georg Fuchsbauer. 2018. Subversion-zero-knowledge SNARKs. In IACR
+International Workshop on Public Key Cryptography. Springer, 315–347.
+[40] Rosario Gennaro, Stanisław Jarecki, Hugo Krawczyk, and Tal Rabin. 1996. Robust
+threshold DSS signatures. In EUROCRYPT.
+[41] Rosario Gennaro, Stanisław Jarecki, Hugo Krawczyk, and Tal Rabin. 1999. Secure
+distributed key generation for discrete-log based cryptosystems. In EUROCRYPT.
+[42] Rosario Gennaro, Michael O Rabin, and Tal Rabin. [n.d.]. Simplified VSS and
+fast-track multiparty computations with applications to threshold cryptography.
+[43] geth. [n.d.]. The maximum data size in a transaction is 32 KB. https://github.com/
+ethereum/go-ethereum/blob/6a33954731658667056466bf7573ed1c397f4750/
+core/tx_pool.go#L570.
+[44] Yossi Gilad, Rotem Hemo, Silvio Micali, Georgios Vlachos, and Nickolai Zeldovich.
+2017. Algorand: Scaling Byzantine Agreements for Cryptocurrencies. In SOSP.
+[45] Jens Groth. 2010. Short pairing-based non-interactive zero-knowledge arguments.
+In ASIACRYPT.
+[46] Amir Herzberg. 2009. Folklore, practice and theory of robust combiners. Journal
+of Computer Security 17, 2 (2009), 159–189.
+[47] Amir Herzberg, Markus Jakobsson, Stanislław Jarecki, Hugo Krawczyk, and Moti
+Yung. 1997. Proactive public key and signature systems. In ACM CCS.
+[48] Amir Herzberg, Stanisław Jarecki, Hugo Krawczyk, and Moti Yung. 1995.
+Proactive secret sharing or: How to cope with perpetual leakage. In CRYPTO.
+[49] Kames. 26 June 2018. The Basics of Decentralized Identity How Blockchain
+Technology & Cryptographic Primitives Embolden the Future of Digital Identity.
+[50] Aniket Kate, Gregory M Zaverucha, and Ian Goldberg. 2010. Constant-size
+commitments to polynomials and their applications. In ASIACRYPT.
+[51] Aggelos Kiayias, Alexander Russell, Bernardo David, and Roman Oliynykov. 2017.
+Ouroboros: A provably secure proof-of-stake blockchain protocol. In CRYPTO.
+[52] Sunny King and Scott Nadal. 2012. Ppcoin: Peer-to-peer crypto-currency with
+proof-of-stake. self-published paper, August (2012).
+[53] Eleftherios Kokoris-Kogias, Enis Ceyhun Alp, Sandra Deepthy Siby, Nicolas Gailly,
+Linus Gasser, Philipp Jovanovic, Ewa Syta, and Bryan Ford. 2018. CALYPSO:
+Auditable Sharing of Private Data over Blockchains. Cryptology ePrint Archive.
+[54] A. Kosba, A. Miller, E. Shi, Z. Wen, and C. Papamanthou. 2016. Hawk: The
+Blockchain Model of Cryptography and Privacy-Preserving Smart Contracts. In
+IEEE S&P.
+[55] Haiyun Luo, Petros Zerfos, Jiejun Kong, Songwu Lu, and Lixia Zhang. 2002.
+Self-Securing Ad Hoc Wireless Networks. In ISCC.
+[56] Ventzislav Nikov and Svetla Nikova. 2004. On proactive secret sharing schemes.
+In International Workshop on Selected Areas in Cryptography.
+[57] John P. Njui. [n.d.]. Coinbase Custody Service Secures Major Institutional Investor
+Worth $20 Billion. Ethereum World News ([n. d.]).
+[58] Mehrdad Nojoumian and Douglas R Stinson. 2013. On dealer-free dynamic
+threshold schemes. Adv. in Math. of Comm. (2013).
+[59] Mehrdad Nojoumian, Douglas R Stinson, and Morgan Grainger. 2010. Uncon-
+ditionally secure social secret sharing scheme. IET information security (2010).
+[60] Rafail Ostrovsky and Moti Yung. 1991. How to withstand mobile virus attacks.
+In ACM PODC.
+[61] Parity. [n.d.]. Transaction Queue. https://wiki.parity.io/Transactions-Queue.
+[62] Rafael Pass, Lior Seeman, and Abhi Shelat. 2017. Analysis of the blockchain
+protocol in asynchronous networks. In EUROCRYPT. Springer, 643–673.
+[63] Rafael Pass and Elaine Shi. 2018. Thunderella: Blockchains with Optimistic
+Instant Confirmation. In EUROCRYPT.
+[64] Torben Pryds Pedersen. 1991. Non-interactive and information-theoretic secure
+verifiable secret sharing. In CRYPTO.
+[65] Giulio Prisco. 2015. Slock.it to Introduce Smart Locks Linked to Smart Ethereum
+Contracts, Decentralize the Sharing Economy. Bitcoin Magazine (2015).
+[66] Bartosz Przydatek and Reto Strobl. 2004. Asynchronous proactive cryptosystems
+without agreement. In ASIACRYPT. Springer, 152–169.
+[67] Michael O Rabin. 1983. Randomized byzantine generals. In FOCS.
+[68] Tal Rabin. 1998. A simplified approach to threshold and proactive RSA. In CRYPTO.
+[69] Jeff John Roberts and Nicolas Rapp. 2017. Exclusive: Nearly 4 Million Bitcoins
+Lost Forever, New Study Says. http://fortune.com/2017/11/25/lost-bitcoins/
+14
+[page 14]
+CHURP: Dynamic-Committee Proactive Secret Sharing
+[70] Nitesh Saxena, Gene Tsudik, and Jeong Hyun Yi. 2005. Efficient node admission
+for short-lived mobile ad hoc networks. In 13th ICNP.
+[71] Berry Schoenmakers, Meilof Veeningen, and Niels de Vreede. 2016. Trinocchio:
+privacy-preserving outsourcing by distributed verifiable computation. In ACNS.
+[72] David A Schultz, Barbara Liskov, and Moses Liskov. 2008. Mobile proactive secret
+sharing. In ACM PODC.
+[73] Adi Shamir. 1979. How to share a secret. Commun. ACM (1979).
+[74] Douglas R Stinson and Ruizhong Wei. 1999. Unconditionally secure proactive
+secret sharing scheme with combinatorial structures. In SAC.
+[75] Paul Syverson, R Dingledine, and N Mathewson. 2004. Tor: The secondgeneration
+onion router. In Usenix Security.
+[76] Tamir Tassa and Nira Dyn. 2009. Multipartite secret sharing by bivariate
+interpolation. Journal of Cryptology (2009).
+[77] Theodore M Wong, Chenxi Wang, and Jeannette M Wing. 2002. Verifiable secret
+redistribution for archive systems. In the 1st Security in Storage Workshop.
+[78] Jay J Wylie, Michael W Bigrigg, John D Strunk, Gregory R Ganger, Han Kiliccote,
+and Pradeep K Khosla. 2000. Survivable information storage systems. In Computer
+(2000).
+[79] Fan Zhang, Philip Daian, Gabriel Kaptchuk, Iddo Bentov, Ian Miers, and Ari Juels.
+2018. Paralysis Proofs: Secure Access-Structure Updates for Cryptocurrencies
+and More. Cryptology ePrint Archive, Report 2018/096.
+[80] Lidong Zhou, Fred B Schneider, and Robbert Van Renesse. 2005. APSS: Proactive
+secret sharing in asynchronous systems. ACM TISSEC (2005).
+[81] Guy Zyskind, Oz Nathan, et al. 2015. Decentralizing privacy: Using blockchain
+to protect personal data. In Security and Privacy Workshops.
+A SECURITY PROOF FOR Opt−CHURP
+Recall that a protocol for dynamic-committee proactive secret
+sharing satisfies secrecy and integrity. We prove secrecy first.
+Secrecy. We consider the handoff protocol of one epoch first. As
+described in Section 5.3, Opt-CHURP consists of three phases: Opt-
+ShareReduce, Opt-Proactivize and Opt-ShareDist. Other than the
+public inputs, the information obtained by the adversary A is:
+Opt-ShareReduce:
+• For all corrupt U in the previous handoff, reduced share B(x,j).
+j
+• For all corrupt nodes C in the old committee,
+i
+
+B(i,j),W (full share B(i,y)).
+B(i, j)
+j ∈[2t +1]
+′
+• For all corrupt U in the new committee selected to participate
+j
+
+in the handoff, B(i,j),W (reduced share B(x,j)).
+B(i, j)
+i ∈[2t +1]
+Opt-Proactivize:
+′
+• For all corrupt nodes U , s and Q(x,j) =R (x).
+j j
+j
+′
+• For all corrupt nodes C in the new committee, H and
+j
+n i o
+sj
+д ,C ,W ,C ′ .
+Z Z (0) B (x, j)
+j j
+Opt-ShareDist:
+n o
+′ ′ ′
+• For all corrupt C in the new committee, B (i,j),W .
+i B(i, j)
+j ∈[2t +1]
+The information above assumes the secrecy of our bivariate 0-sharing
+protocol, which we explained in the main body. In addition, note
+that the public information posted on chain are all commitments of
+the polynomials. By the hiding property of the commitment scheme
+based on the discrete log assumption, the PPT A learns no extra
+information from these commitments. To prove secrecy, we have
+the following lemmas.
+Lemma 2. If A corrupts no more than t nodes in the old committe
+′
+node, and no more than t nodes in U , the information received by A
+in Opt-ShareReduce is random and independent of the secret s.
+Proof. This is implied by the degree of the bivariate polynomial
+B(x,y). In the worst case when all t corrupted nodes are in U and
+′
+U , A learns 2t reduced shares B(x,j) and t full shares B(i,y). For a
+CCS ’19, November 11–15, 2019, London, United Kingdom
+⟨t,2t⟩-bivariate polynomial, any t shares of B(i,y) and 2t shares of
+B(x,j) are random and independent of s =B(0,0).
+Moreover, based on the discrete-log assumption, the proofsW
+B(i, j)
+are computationally zero-knowledge by the KZG scheme, and the
+PPT adversary cannot learn additional information from them. □
+Lemma 3. Given a bivariate 0-sharing scheme with secrecy and
+integrity, if at least one node is honest in Opt-Proactivize, Q(x,y) is
+randomly generated.
+Proof. Any 2t +1 degreet univariate polynomialsQ(x,j) uniquely
+define a ⟨t,2t⟩-bivariate polynomial. Therefore, as long as one node
+is honest and generates a random degree t polynomial, Q(x,y) is
+randomly generated to mask B(x,y).
+Similar to the proof above, the hashes and commitments do not
+leak additional information to a PPT adversary A.
+□
+Lemma 4. If A corrupts no more than t nodes in the new committee
+′
+C , the information received by A in Opt-ShareDist is random and
+independent of the secret s.
+′
+Proof. By Lemma 2,Q(x,y) is randomly generated, thus B (x,y) =
+B(x,y)+Q(x,y) is independent of B(x,y). Regardless of the number
+′
+of nodes corrupted by A in U , A receives no more than t out of
+′ ′ ′
+n shares of B (i,y) in Opt-ShareDist. As the degree of B (x,y) is
+⟨t,2t⟩ and is independent of B(x,y), these shares are random and
+independent of s. Again, the proofs in the second part do not leak
+additional information. □
+By Lemma 2, 3 and 4, A does not learn any information about s in
+consecutive epochs. The secrecy of the scheme follows by induction.
+Integrity. For integrity, we have the following lemmas.
+′
+Lemma 5. After Opt-ShareReduce, at least t +1 honest nodes U
+j
+can successfully reconstruct B(x,j).
+Proof. As the number of nodes in the old committee n ≥ 2t +1,
+′
+each node U receives at least t +1 correct shares of B(i,j). As the
+j
+′
+degree on the first variable of B(x,y) is t, U can reconstruct B(x,j)
+j
+′
+successfully. Finally, as the number of nodes in U is 2t +1, there are
+at least t +1 honest nodes. □
+Lemma 6. Assuming the correctness of the bivariate 0-sharing
+′
+scheme, after Opt-Proactivize, either honest nodes U hold the correct
+j
+′ ′
+shares of B (x,j) such that B (0,0) =B(0,0) =s and their commitments
+′
+C ′ are on-chain, or at least t +1 honest nodes in C output fail.
+B (x, j)
+s
+j
+Proof. By line 15 in Figure 12, {д ,C ,W ,C ′ } is consis-
+Zj Z (0) B (x, j)
+j
+′
+tent with the hash H posted on chain by U . IfC is not a univariate
+j Zj
+j
+polynomial with constant term 0, by line 16, VerifyEval outputs false
+′
+and C outputs fail by the soundness of KZG. Otherwise, by the
+i
+second check of line 16, C ′ is the commitment of a polyno-
+B (x, j)
+′
+mial B (x,j) with constant term B(x,j)+s . Finally, by the check of
+j
+Í
+2t +1
+2t
+line 17, by the discrete-log assumption, s λ = 0. Therefore,
+j
+j=1 j
+′
+B (0,0) =B(0,0) because of the property of Lagrange coefficients. □
+By Lemma 5 and 6, if Opt-ShareReduce and Opt-Proactivize do
+′ ′
+not fail, all nodes U hold the correct shares of B (x,j) such that
+j
+′
+B (0,0) =B(0,0) =s and their commitments C ′ are on the chain.
+B (x, j)
+′ ′
+In Opt-ShareDist, each node C receives 2t +1 shares of B (i,j) from
+i
+′
+all U s. By the soundness of the KZG scheme, if any of these shares
+j
+15
+[page 15]
+CCS ’19, November 11–15, 2019, London, United Kingdom
+KZG Commitment
+λ λ
+(sk,pk) ← Keygen(1 ,q): Select a bilinear group (p,G,G ,e,д) ← BilGen(1 ) and s
+T
+1 : 2 q
+∗ s s s
+randomly in Z . Set sk =s and pk =д ,д , ...,д .
+p
+ϕ(s )
+2 : Cϕ ← Commit(ϕ(x ),pk): Compute Cϕ =д using pk.
+(ϕ(i),W ) ← CreateWitness(ϕ(x ),i,pk): Compute ϕ(x )−ϕ(i) = (x −i)w (x ), set
+i
+3 : w (s )
+Wi =д .
+ϕ(i )
+{True,False} ← VerifyEval(C ,i,ϕ(i),W ,pk): Output True if e(C /д ,д) =
+ϕ i ϕ
+4 :
+s −i
+e(д ,W ). Otherwise, output False.
+i
+Figure 8: Protocols of KZG commitment scheme.
+(2t,2t +1)-UnivariateZeroShare
+1 : Input: t , set of 2t +1 nodes {Uj }j ∈[2t +1]
+2 : Output: Each node Uj outputs a share sj = P (j) for randomly
+3 : generated degree-2t polynomial P (y) with P (0) = 0
+4 : node Uj
+5 : Generate a random 2t -degree polynomial Pj s.t. Pj (0) = 0
+6 : Send a point Pj (i) to node Ui for each i ∈ [2t +1]
+Wait to receive points {P (j) } from all other nodes
+7 : i i ∈[2t +1]
+Í Í
+8 : Let P = P , compute share P (j) = P (j)
+i ∈[2t +1] i i ∈[2t +1] i
+Figure 9: (2t,2t +1)-UnivariateZeroShare between 2t +1 nodes. A 0-hole
+univariate polynomial P of degree-2t is generated.
+(t,n)-BivariateZeroShare
+1 : Input: t,n, set of nodes { Ci } (2t < n)
+i ∈[n]
+Output: Each node Ci outputs a share Q (i,y) for randomly generated degree- ⟨t,2t ⟩
+2 :
+bivariate polynomial Q (x,y) with Q (0,0) = 0
+3 : Order { C } based on lexicographic order of their public keys
+i i ∈[n]
+4 : Choose first 2t +1 nodes, w.l.o.g., U = { Cj }
+j ∈[2t +1]
+Invoke (2t,2t +1)-UnivariateZeroShare among {Uj }j ∈[2t +1] to generate shares
+
+5 :
+s
+j
+j ∈[2t +1]
+node U :
+6 : j
+Generate a random t -degree polynomial R s.t R (0) =s
+7 : j j j
+8 : Send a point R (i) to node C for each i ∈ [n]
+j i
+
+Denote the bivariate polynomial Q (x,y) where Q (x, j) = R (x )
+9 : j
+j ∈[2t +1]
+node C :
+10 : i
+
+11 : Wait to receive points Rj (i) = {Q (i, j) }j ∈[2t +1]
+j ∈[2t +1]
+12 : Interpolate to reconstruct a 2t -degree polynomial Q (i,y)
+13 : Output share Q (i,y)
+Figure 10: (t, n)-BivariateZeroShare between n nodes. A 0-hole
+bivariate polynomial Q of degree-⟨t,2t ⟩ is generated.
+′
+is corrupt, VerifyEval rejects, and honest nodes in C output fail.
+′ ′
+Otherwise, with 2t +1 correct shares of B (i,j), C can successfully
+i
+′
+reconstruct B (i,y), which completes the proof of integrity.
+B APPLICATIONS
+IN DECENTRALIZED SYSTEMS
+Secret sharing finds use in innumerable applications involving
+cryptographic secrets, including secure multi-party computation
+(MPC) [ 14, 20 , 23 ], threshold cryptography [27 ], Byzantine agree-
+ment [ 67 ], survivable storage systems [78], and cryptocurrency cus-
+tody [9, 57], to name just a few.
+Decentralized systems, however, are an especially attractive ap-
+plication domain, though, for two reasons.
+Maram et al.
+Opt-ShareReduce
+
+1 : Public Input: C
+B(x, j) j ∈[2t +1]
+
+Input: Set of nodes { C } where each node C is given B(i, j),W .
+i i ∈[n] i B(i, j)
+j ∈[2t +1]
+2 :
+′ ′
+Set of nodes { C } ′ s.t. n ≥ 2t +1
+j ∈[n ]
+j
+′
+Output: ∀j ∈ [2t +1], node C output B(x, j)
+3 :
+j
+′
+Order { C } based on lexicographic order of their public keys
+4 :
+j
+′ ′ ′
+5 : Choose the first 2t +1 nodes, denoted as U , w.l.o.g., U = { C }j ∈[2t +1]
+j
+node C :
+6 : i
+
+′
+7 : ∀j ∈ [2t +1], send a point and witness B(i, j),W to U off-chain
+B(i, j) j
+′
+node U :
+8 : j
+
+Wait and receive n points and witnesses, B(i, j),W
+9 : B(i, j)
+i ∈[n]
+∀i ∈ [n], invoke VerifyEval(C ,i, B(i, j),W )
+10 : B(x, j) B(i, j)
+11 : Interpolate any t +1 verified points to construct B(x, j)
+′
+Figure 11: Opt-ShareReduce between the committees C and C .
+Opt-Proactivize
+
+1 : Public Input: C
+B(x, j) j ∈[2t +1]
+′ ′ ′ ′
+Input: Set of nodes { C } ′ . Let U = { C } , each node U is given B(x, j)
+2 : i i ∈[n ] j j ∈[2t +1] j
+′ ′
+Output: U outputs success and B (x, j) for a degree- ⟨t,2t ⟩ bivariate polynomial
+j
+3 :
+′ ′
+B (x,y) with B (0,0) = B(0,0) (or) fail
+n o
+Public Output: C ′
+4 : B (x, j)
+j ∈[2t +1]
+′
+Invoke (2t,2t +1)-UnivariateZeroShare among the nodes {U } to generate
+j ∈[2t +1]
+j
+5 : 
+shares s
+j
+j ∈[2t +1]
+′
+6 : node U :
+j
+Generate random t -degree polynomial R (x ) such that R (0) =s
+7 : j j j
+
+8 : Denote the bivariate polynomial Q (x,y) where Q (x, j) = Rj (x )
+j ∈[2t +1]
+′
+9 : Denote the bivariate polynomial B (x,y) = B(x,y)+Q (x,y)
+′
+node U :
+10 : j
+′
+11 : Compute B (x, j) = B(x, j)+Q (x, j) and Z (x ) = R (x )−s
+j j j
+n o
+sj ′
+Sendд ,C ,W ,C ′ off-chain to all nodes in C , where
+Z Z (0) B (x, j)
+j j
+12 :
+′
+C = Commit(Z ); W = CreateWitness(Z ,0); C ′ = Commit(B (x, j))
+Z j Z (0) j B (x, j)
+j j
+s
+j
+13 : Publish hash of the commitments on-chain H = H (д | |C | |W | |C ′ )
+j Zj Zj (0) B (x, j)
+′
+node C :
+14 :
+i
+n o
+s
+j
+∀j ∈ [2t +1], retrieve on-chain hash H , also receive д ,C ,W ,C ′
+15 : j Zj Z (0) B (x, j)
+j
+off-chain
+s
+∀j ∈ [2t + 1], if H , H (д j | |C | |W | |C ) or
+j Z Z (0) B′(x, j)
+j j
+16 : s
+j
+VerifyEval(CZ ,0,0,W ) , True or C ′ ,C ×CZ ×д , output fail
+j Zj (0) B (x, j) B(x, j) j
+2t
+Î λ
+2t +1 s
+17 : j j
+Using Lagrange coefficients in Eq. (1), if (д ) , 1 output fail
+j=1
+′
+node U :
+18 : j
+′
+19 : Output success and B (x, j)
+Figure 12: Opt-Proactivize updates the reduced shares.
+First, blockchain systems task individual users with management
+of their own private keys, an unworkable approach for most users. A
+frequent result, as noted above, is key loss [69 ] or centralized key man-
+agement [9, 57 ] that defeats the main purpose of blockchain systems.
+Second, blockchain objects cannot keep private state. This fact no-
+tably limits the useful applications of smart contracts, as they cannot
+compute digital signatures or manage encrypted data.
+We briefly enumerate a few of the most important potential appli-
+cations in decentralized systems of the (dynamic-committee proac-
+tive) secret-sharing enabled by CHURP:
+16
+[page 16]
+CHURP: Dynamic-Committee Proactive Secret Sharing
+Opt-ShareDist
+n o
+1 : Public Input: C ′
+B (x, j)
+j ∈[2t +1]
+′ ′ ′ ′ ′
+2 : Input: Set of nodes { C } ′ . Let U = { C } , each node U is given B (x, j)
+i i ∈[n ] j j ∈[2t +1] j
+′ ′ ′
+3 : Output: ∀i ∈ [n ], C outputs success and B (i,y) (or) fail
+i
+′
+node U :
+4 : j
+n o
+′ ′ ′ ′
+∀i ∈ [n ], send a point and witness off-chain B (i, j),W to C where
+B(i, j) i
+5 :
+′ ′
+W = CreateWitness(B (x, j),i)
+B(i, j)
+′
+node C :
+6 :
+i
+n o
+′ ′
+7 : Wait and receive points and witnesses B (i, j),W
+B(i, j) j ∈[2t +1]
+′ ′
+∀j ∈ [2t +1], invoke VerifyEval(C ′ ,i, B (i, j),W )
+8 : B (x, j)
+B(i, j)
+′
+9 : If all 2t +1 points are correct, interpolate to construct B (i,y)
+′
+10 : Output success and the full share B (i,y)
+11 : In all other cases, output fail
+Figure 13: Opt-ShareDist uses the updated reduced shares to distribute
+′
+full shares in C .
+Usable cryptocurrency management. Rather than relying on cen-
+tralized parties (e.g., exchanges) to custody private keys for cryp-
+tocurrency, or using hardware or software wallets, which are notori-
+ously difficult to manage [8], users could instead store their private
+keys with committees. These committees could authenticate users
+and enforce access-control, resulting in the decentralized equivalent
+of today’s exchanges.
+Decentralized identity. Initiatives such as the Decentralized Iden-
+tity Foundation [ 6], which is backed by a number of major IT and
+services firms, as well as smaller efforts, such as uPort [ 7 ], envision
+an ecosystem in which users control their identities and data by
+means of private keys. Who will store these keys and how is left an
+open question [49 ]. The same techniques used in the cryptocurrency
+case for private-key management would similarly apply to assets
+such as identities. Additionally, a committee could manage encrypted
+identity documents on users’ behalf.
+Auditable access control. As proposed in [53], a committee could
+manage encrypted documents and decrypt them for recipients under
+a given access-control policy while logging their accesses on-chain.
+The result would be a strongly auditable access-control system. This
+application could be managed by a smart contract.
+Smart-contract attestations. Committee management of smart-
+contract private keys could also enable digital signing by smart con-
+tracts. The idea would be that committee members execute threshold
+signatures using a shared private key, emitting a signature for a par-
+ticular smart contract in response to a request issued by the contract
+on chain.
+Such signing would be of particular benefit in creating a sim-
+ple smart-contract interface with off-chain systems. For example,
+control of Internet-of-Things (IoT) devices is commonly proposed
+application of smart contracts [22] (smart locks being a notable early
+example [ 65 ]). If smart contracts cannot generate digital signatures,
+then the devices they control must monitor a blockchain, an ongoing
+resource-intensive operation. A smart contract that can generate a
+digital signature, however, can simply issue authenticable commands
+to target devices.
+CCS ’19, November 11–15, 2019, London, United Kingdom
+Simplified Committee-based consensus for light clients. A number
+of consensus schemes, e.g., proof-of-stake protocols [17, 25 , 51 , 52 ],
+aim to achieve good scalability by delegating consensus to commit-
+tees. These committees change over time. Therefore verifying the
+blocks they sign requires awareness of their identities. By instead
+maintaining or only periodically rotating its public / private key pair,
+a committee could instead make it easier for light clients to verify
+signed blockchains.
+Secure multiparty computation (MPC) for smart contracts. More
+generally, dynamic-committee secret sharing would enable decen-
+tralized secure multiparty computation (MPC) by smart contracts,
+effectively endowing them with confidential storage and computa-
+tion functionalities, as envisioned in, e.g., [21, 81].
+C CHURP PESSIMISTIC PATHS
+In this section, we present protocols for the two pessimistic paths
+of CHURP: Exp-CHURP-A and Exp-CHURP-B.
+C.1 Exp-CHURP-A
+This path is invoked when a failure occurs in Opt-CHURP. It
+also consists of three phases: Exp-ShareReduce, Exp-Proactivize,
+Exp-ShareDist.
+Before the first phase starts, commitments to reduced shares
+2t +1
+{B(x,j) } are published on-chain by t +1 nodes in the old com-
+j=1
+mittee. The on-chain hashes can be used to verify the posted com-
+mitments. As at least one of the t +1 nodes is honest, and thus each
+member of the new committee has the commitments.
+C.1.1 Share Reduction (Exp-ShareReduce). This phase is the same
+as Opt-ShareReduce, and is not re-executed if Opt-ShareReduce
+ends successfully. This is because the degree of B(x,j) is t and an
+′
+honest member U can successfully reconstruct the polynomial
+j
+given t +1 honest values from C assuming |C | ≥ 2t +1.
+alive alive
+C.1.2 Proactivization (Exp-Proactivize). The goal of this phase is
+to perform a bivariate 0-sharing, and identify and expel adversaries
+if malicious behavior is detected.
+′
+We first use a different zero-sharing protocol. Each node U
+i
+
+generates 2t +1 sub-shares s that form a 0-sharing i.e.,
+i j
+j ∈[2t +1]
+Í
+2t +1 2t 2t
+λ s = 0 where the Lagrange coefficients λ are introduced
+i j
+j=1 j j
+′ si j
+before. U then publishes {д } and {Encpk [si j ]}
+i j ∈[2t +1] j j ∈[2t +1]
+′
+on-chain. U also publishes a zk proof of correctness of the encrypted
+i
+′ si j
+ciphertext. A receiving node U verifies the set {д } using Eq. (1).
+j
+j
+Then, it decrypts the ciphertext to receive s .
+i j
+The advantage of this univariate zero-sharing protocol is that
+honest parties do not need to re-execute the protocol when an ad-
+versary is detected. They can simply discard the shares generated
+by the adversarial nodes. This is depicted pictorially in Fig. 14. One
+Í
+′
+′ ′
+can see that by setting sj = si j for j ∈ U , the shares
+i ∈U \U
+cor r upt
+form a valid univariate zero-sharing among the honest parties.
+After the univariate zero-sharing, the same protocol as that in
+Opt-Proactivize (step 6-16 in Figure 12) is executed with commit-
+ments and witnesses in step 12 posted on-chain. Finally, another
+major difference to the optimistic path is that if any adversary in the
+′
+U is expelled in this phase, we do not have enough nodes to recover
+′
+the full shares in the next phase, as the degree of B (i,y) is 2t and
+17
+[page 17]
+CCS ’19, November 11–15, 2019, London, United Kingdom
+s s s s s
+11 12 13 14 15
+s s s s s
+21 22 23 24 25
+s31 s32 s33 s34 s35
+−
+s41 s42 s43 s44 s45
+−
+s51 s52 s53 s54 s55
+Figure 14: Matrix of sub-shares. The sub-share s is generated by
+i j
+node i and sent to j. Each node generates a row while it’s share is
+the sum of sub-shares in a column. If nodes 4 and 5 are adversarial,
+sub-shares generated by them are discarded.
+′
+a member C needs 2t +1 points to reconstruct the polynomial. To
+i
+address this problem, we further ask members in the old committee
+to publish the shares and witnesses sent to the adversarial nodes
+during Opt-ShareReduce on the chain. In this way, all honest parties
+have access to those reduced shares that belong to adversarial nodes,
+which allows them to reconstruct the full shares in the next phase.
+The security of the new protocol still holds, as these shares were
+accessed by the adversary anyway.
+The full protocol of Exp-Proactivize is presented in Figure 15. The
+2
+on-chain cost of this phase is O(t ).
+C.1.3 Full Share Distribution (Exp-ShareDist). Finally, full shares
+are distributed to all members of the new committee in this phase.
+To allow identification and expulsion of malicious nodes, members
+post all messages on the chain in contrast to the optimistic path.
+If adversarial nodes are detected in this phase, similar to the proac-
+tivization phase, we ask members of the old committee to publish
+the reduced shares sent to them in Opt-ShareReduce. In addition,
+honest members need to exclude the proactivization polynomials
+generated by the adversarial nodes in the second phase. In particular,
+they discard the sub-shares related to the adversaries in the new uni-
+variate zero-sharing protocol, as explained in the previous section,
+and post their sub-shares for the the adversaries publicly on-chain.
+Fortunately, this only incurs a small extra on-chain cost.
+The full protocol of Exp-ShareDist is presented in Figure 16. The
+on-chain cost of this phase is also O(tn). Therefore, the overall on-
+2
+chain complexity of the Exp-CHURP-A is O(n ) on-chain (no off-
+chain).
+C.2 State Verification Details
+Failure. There are two possible reasons that may cause StateVerif
+to fail: either the commitments are computed incorrectly by adver-
+sarial nodes, or the assumptions in the KZG scheme fails. We further
+perform the following test to determine the reason.
+We make use of the on-chain KZG commitments (published
+′
+s r nd s
+i i
+in CHURP) to verify the commitments Zi = д and Z = д .
+i
+′
+B (i, j)
+Each node i posts exponents of their state {д } ∀j ∈ [2t +
+′
+1], and their witness w to the KZG polynomial commitments
+j,i
+C ′ on-chain (each node already has these witnesses at the end
+B (x, j)
+of Opt-CHURP or Exp-CHURP-A). Then all members verify the
+′
+B (i, j)
+message published by node i: VerifyEvalExp(C ′ ,i,д ,Wj,i )
+B (x, j)
+Maram et al.
+Exp-Proactivize
+
+1 : Public Input: CB(x, j)
+j ∈[2t +1]
+′ ′
+2 : Input: Set of 2t +1 nodes {U } . Each node U is given B(x, j)
+j j ∈[2t +1] j
+′ ′ ′
+Output: U outputs B (x, j) for a degree- ⟨t,2t ⟩ bivariate polynomial B (x,y) with
+j
+3 :
+′
+B (0,0) = B(0,0)
+n o
+4 : Public Output: C ′
+B (x, j)
+j ∈[2t +1]
+′
+node U :
+5 : i
+
+Í
+2t +1 2t
+6 : Generate s that form a 0-sharing i.e., λ s = 0.
+i j j ∈[2t +1] j=1 j i j
+s
+Publish {д i j } , {Enc [s ]} and zk proofs of correctness of the
+j ∈[2t +1] pk i j j ∈[2t +1]
+j
+7 :
+encryptions on-chain.
+′
+node U :
+8 : j
+s
+Decrypt {Enc [s ]} from node i and verify s using д i j on-chain.
+9 : pk i j i j
+j
+′
+node U :
+10 : j
+′
+11 : If any adversarial node i is detected in step 9, add it to U , and publish sji .
+cor r upt ed
+Í
+Set s = ′ ′ s .
+12 : j i ∈U \U i j
+cor r upt ed
+Execute step 7-9, 11-12 of Opt-Proactivize in Figure 12, with messages posted on the
+13 :
+chain in step 12.
+′
+14 : node C
+i
+′
+Execute step 16 of Opt-Proactivize in Figure 12. If it outputs fail, add j to U .
+cor r upt ed
+15 :
+′
+Nodes in U discard shares by executing step 12 again.
+16 : node Ci :
+For all malicious nodes j detected in step 9 and 15, publish point and witness
+
+17 :
+B(i, j),wi, j on-chain.
+Figure 15: Exp-Proactivize protocol.
+for j ∈ [2t +1]. (We make use of the following additional function-
+ality in KZG scheme that allows us to verify the exponent of the
+Exp-ShareDist
+n o
+1 : Public Input: CB′(x, j)
+j ∈[2t +1]
+′ ′ ′ ′ ′
+2 : Input: Set of nodes { C } ′ . Let U = { C }j ∈[2t +1], each node U is given B (x, j)
+i i ∈[n ] j j
+′ ′ ′
+3 : Output: ∀i ∈ [n ], C outputs B (i,y)
+i
+′
+4 : node U :
+j
+′
+′ ′ B (i, j) ′ ′
+∀i ∈ [n ], publish Enc (B (i, j)), д , w on-chain, where w =
+pk
+5 : i i, j i, j
+′
+CreateWitness(B (x, j),i). Also publish zk proofs of correctness of the encryption.
+′
+node C :
+6 : i
+n o
+′ ′
+7 : Decrypt the message on-chain to get B (i, j),w
+i, j
+j ∈[2t +1]
+′ ′ ′ ′
+∀j ∈ U \ U , invoke VerifyEval(C ′ ,i, B (i, j),w ). If any of the
+cor r upt ed B (x, j) i, j
+8 :
+′
+checks fail, add j to U
+cor r upt ed
+node C :
+9 : i
+10 : Publish B(i, j),w for any new adversarial node j detected above.
+i, j
+′
+node U :
+11 : i
+Publish si j for any new adversarial node j detected above and discard shares by executing
+12 :
+step 12 in Fig. 15.
+′
+node C :
+13 :
+i
+′
+∀j ∈ U , validate their reduced shares posted by the old committee by
+cor r upt ed
+14 :
+∀i ∈ [n], VerifyEval(C ,i, B(i, j),wi, j ).
+B(x, j)
+′
+∀j ∈ U Interpolate any t +1 verified points to construct B(x, j). Set
+cor r upt ed
+15 : Í
+′
+B (i, j) = B(i, j)+ i ∈hones t si j
+′ ′
+16 : Interpolate all B (i, j) for j ∈ [2t +1] to construct B (i,y)
+′
+17 : Output the full share B (i,y)
+Figure 16: Exp-ShareDist protocol.
+18
+[page 18]
+CHURP: Dynamic-Committee Proactive Secret Sharing
+evaluation without any changes to the scheme: {True, False} ←
+ϕ(i)
+VerifyEvalExp(C ,i,д ,Wi ).)
+ϕ
+r nd
+If the checks above pass, all members validate Z , Z as: Z =
+i i
+i
+Î 2t Î 2t
+′ λ ′ r λ
+2t +1 B (i, j) r nd 2t +1 B (i, j) j
+j j
+(д ) , Z = (д ) .
+j=1 i j=1
+If any of the checks above fail, it means the commitments are
+not correctly computed. The members can perform a verifiable ac-
+cusations since all information is on-chain, and then switch to pes-
+simistic path Exp-CHURP-A. Otherwise, it implies a failure of the
+assumptions in the KZG scheme. In this case, we switch to a different
+pessimistic path Exp-CHURP-B. In this test, each node publishes
+2
+O(n) data on-chain, incurring O(n ) on-chain cost overall.
+C.3 Exp-CHURP-B
+This pessimistic path is taken only after a detection of breach in
+the underlying assumptions of the KZG scheme.
+In this path, we use relatively expensive polynomial commitments
+(Pedersen commitments) instead of KZG and supports a lower thresh-
+old on the number of adversarial nodes n > 3t. In the share reduction
+phase, as n > 3t, we rely on the error correcting mechanisms of Reed-
+Solomon codes to construct reduced shares, instead of the verifica-
+tion of KZG scheme. In the proactivization phase and full share distri-
+bution phase, we replace the KZG commitments and verification with
+the Pedersen commitments (step 13 in Figure 15 and step 5,8,12 in Fig-
+2
+ure 16). Exp-CHURP-B incurs O(n ) on-chain cost, assuming n > 3t.
+Due to the space limit, we omit the full protocol of Exp-CHURP-B.
+D THE STATIC SETTING: IMPROVED PSS
+We also consider a different and narrower setting, one with a
+static committee i.e., the old and new committees are identical. The
+adversarial model is also weaker i.e., corruptions during the hand-
+off phase are counted towards the threshold in both the adjacent
+epochs. The handoff in such a setting is simply an update since the
+committee is static. Hence, the update protocol consists of a recovery
+phase, enabling recovery of lost shares and a refresh phase, updating
+shares of all nodes.
+In this section, we look at different techniques seen in literature
+for the static setting. Herzberg et al. [ 48 ] introduce this setting and
+present a protocol, Herzberg’s PSS. A second technique seen in the
+literature makes use of bivariate polynomials. We then present an
+improved PSS protocol which achieves better overall performance
+than any known scheme.
+2
+Herzberg’s PSS: This protocol incurs O(n ) off-chain communication
+2
+complexity for refresh and an expensive O(n ) per node recovery
+(See [48]).
+Bivariate Polynomials: One way to avoid the expensive recovery cost
+is to perform secret sharing with a bivariate polynomial. This allows
+for efficient recovery, i.e., O(n) off-chain communication complexity.
+As discussed previously in Section 4, existing techniques for refresh
+3
+are expensive costing O(n ).
+Improved PSS: Much like the dynamic setting, we build an improved
+PSS protocol using the efficient bivariate 0-sharing technique. This
+technique brings down the total communication complexity to just
+2
+O(n ) off-chain. A comparison of communication costs incurred by
+different PSS schemes is in Table 5.
+CCS ’19, November 11–15, 2019, London, United Kingdom
+Univariate [48] Bivariate Improved PSS
+2
+Recovery O(n ) O(n) O(n)
+Off-chain
+2 3 2
+Refresh O(n ) O(n ) O(n )
+State O(1) O(n) O(n)
+Table 5: Comparison of protocols in the static setting with a honest-
+but-curious adversary. The original protocol of Herzberg et al. is
+presented in the univariate column. Recovery costs are per node.
+Note that recovery costs of our protocol are amortized over the total
+number of nodes being replaced.
+Improved-PSS
+′
+Input: Set of n nodes C. Each node C is given a degree-t polynomial B(i,y)
+1 :
+i
+′ ′ ′
+Output: C outputs B (i,y) for a degree- ⟨t,t ⟩ bivariate polynomial B (x,y) with
+i
+2 :
+′
+B (0,0) = B(0,0)
+3 : Order nodes in C based on the lexicographic ordering determined by public keys
+4 : Choose first t +1 nodes, U ⊂ C, |U | =t +1
+node C :
+5 : i
+6 : send B(i, j) to node U , ∀j ∈ [t +1]
+j
+7 : node Uj :
+8 : Reconstruct degree-t polynomial B(x, j)
+Invoke (t,t +1)-UnivariateZeroShare among U generating shares {s } , ∀j ∈ [t +1]
+9 : j j
+node U :
+10 : j
+11 : Generate a degree-t polynomial Q (x, j) s.t. Q (0, j) =s
+j
+′
+12 : Update the reconstructed polynomial B (x, j) = B(x, j)+Q (x, j)
+′
+13 : send B (i, j) to each node i ∈ C
+14 : node Ci :
+′
+15 : Construct degree-t polynomial B (i,y) using t +1 received points
+Figure 17: Improved PSS for static setting, honest-but-curious
+adversary.
+(e−1) (e)
+Let C denote the committee, C = C = C , comprising n
+n
+nodes {C } . The secret is shared using an asymmetric bivariate
+i
+i=1
+polynomial B(x,y), s =B(0,0). Unlike before, the degree of bivariate
+polynomial is only ⟨t,t⟩ as we have a weaker adversary.
+Recall that node’s share is a single polynomial B(i,y). In Fig. 17, we
+present the improved PSS assuming a honest-but-curious adversary.
+Throughout the protocol, each node sends out atmost O(n) points.
+2
+Thus, our improved PSS scheme completes in O(n ) off-chain cost.
+Active adversaries: In face of adversarial behaviour, multiple reruns
+of the protocol might be needed. This is crucial since all the t + 1
+received points need to be correct in order to compute the new share.
+Adversaries are detectable with the use of KZG commitments similar
+to the dynamic setting. We replace the detected adversarial nodes
+with uncorrupted nodes from C (guaranteed to find such a node,
+2
+|C| ≥ 2t +1). We stress that this protocol incurs O(n ) off-chain cost
+even after adapting to handle active adversaries. This is achieved due
+to the following key property: Honest nodes never rerun any phase
+of the protocol. This is possible by making a slight modification to
+the univariate 0-sharing (step 9): invoke (t,n)-UnivariateZeroShare
+among all nodes in C instead of executing it in a subset of nodes only.
+Observe that the set of univariate polynomials held by any t +1-sized
+subset in C defines a 0-hole bivariate polynomial. Thus, reruns are
+executed only by the new uncorrupt nodes that replace the detected
+faulty nodes.
+19
+[page 19]
+CCS ’19, November 11–15, 2019, London, United Kingdom
+KZG extended with degree verification
+λ λ
+1) (sk, pk) ← Keygen(1 , q): Select a bilinear group (p, G, G , e, д) ← BilGen(1 ),
+T
+d
+∗ s s
+q +1 group elements {αi }i ∈[q] and s randomly in Zp . Set sk =s, pk0 = {д , ...,д },
+d
+αd s αd s
+pk = {д , ...д } for d ∈ [q] and pk = {pk ,pk , ...,pk }.
+d 0 1 q
+ϕ(s ) α ϕ(s )
+d
+2) Cϕ ← Commit(ϕ(x ),pk): Let d = deg(ϕ). Compute Cϕ = (d,д ,д ) using
+pk and pk .
+0 d
+3) (ϕ(i),Wi ) ← CreateWitness(ϕ(x ),i,pk): Compute ϕ(x )−ϕ(i) = (x −i)w (x ), set
+w (s )
+W =д .
+i
+4) {True,False} ← VerifyEval(C ,i,ϕ(i),W ,pk): Parse C as (d,C,C ). Output True
+ϕ i ϕ d
+ϕ(i ) s −i
+if e(C/д ,д) =e(д ,W ). Otherwise, output False.
+i
+5) {True,False} ← VerifyDegree(C ): Parse C as (d,C,C ). Output True if
+ϕ ϕ d
+α
+d
+e(Cd ,д) =e(C,д ). Otherwise, output False.
+Figure 18: KZG [50] extended with degree verification.
+E CHANGING THE THRESHOLD
+E.1 Increasing the threshold: t >t
+e e−1
+Note that a change of the threshold reflects that of the adversary’s
+power, i.e., the number of nodes it can corrupt in the committee
+(e−1) (e)
+C and C , respectively. Therefore extra care is needed if we
+were to increase the power of the adversary (i.e. t >t ). Similar
+e e−1
+to [72], increasing the threshold takes two steps: first, a handoff is
+(e−1) (e)
+executed between C and C assuming the threshold doesn’t
+change; then we increase the threshold to te after the handoff. As
+illustrated below, the new threshold takes effect after the handoff.
+threshold t threshold t
+e −1 e
+t , t
+e −1 e
+handoff (e −1) (e )
+committee C committee C
+handoff
+epoch e epoch e +1
+Specifically, to increase the threshold, (t ,t )-handoff runs the
+e−1 e
+proactivization phase with parameters t = te . That is, during the
+proactivization protocol, a bivariate polynomial Q(x,y) of degree
+(te ,2te ) is generated such that Q(0,0) = 0. Each node i holds a te -
+degree polynomial Q(x,i) and commitments to {Q(x,i) } are pub-
+i
+licly available. The rest of the proactivization follows without modifi-
+cation, besides now each node i holds two polynomials with different
+′
+degrees: B (x,i) that is te−1-degree while Q(x,i) is te -degree. Thus
+′
+the proactivized global polynomial B (x,y) is of degree (t ,2t ), con-
+e e
+cluding the threshold upgrade.
+We also need to extend KZG to support dynamic thresholds, i.e.,
+given a commitment C , it can be publicly verified that ϕ is at most
+ϕ
+d-degree. Essentially, the setup phase of the KZG fixes the highest
+degree (say, D) of polynomials it can work with. In the setting of a
+static threshold t, we set D =t and a KZG commitment can guarantee
+that hidden polynomials are of degree ≤ t, which is critical to the
+correctness of shares. To support dynamic thresholds up to t , we
+max
+extend KZG as specified in Fig. 18 and run the trusted setup with
+D =t . Our extension relies on the q-PKE [45] assumption.
+max
+E.2 Decreasing the threshold
+The intuition of decreasing the threshold is to create 2×(t −t )
+e−1 e
+virtual nodes, denoted as V, and execute the handoff protocol be-
+(e−1) ′ (e)
+tween C = C and C = C ∪V, assuming the threshold remains
+t . A virtual node participates in the protocol as if an honest player,
+e−1
+but exposes its state publicly. At the end of the handoff protocol,
+Maram et al.
+′
+nodes in C incorporate V’s state and restore the invariants. The
+handoff protocol is outlined as follows.
+Decreasing the threshold
+′
+1) Choose a subset U ⊆ C of 2t + 1 nodes. For notational simplicity, suppose
+e
+U = {1, ...,2te +1 } and V = {2te +2, ...,2te −1 +1 }. Each node i ∈ U recovers a
+(e −1)
+reduced share RS (x ) = B(x,i). In addition, C publishes reduced shares for virtual
+i
+(e −1)
+nodes: RS (x ) = B(x, j) for j ∈ V.
+j
+2) U executes the proactivization phase and collectively generate a (te ,2te )-degree bivari-
+ate zero-hole polynomial Q (x,y). At the end of this phase, each node i ∈ U has Q (x,i).
+Í
+2te −1 (e −1)
+3) Let V = j ∈V λ RS (0). Each node i ∈ U incorprates virtual nodes’ state and
+j j
+!
+2te −1
+λ
+(e ) (e −1) V
+i
+updates its state as RS (x ) = RS (x )+ +Q (x,i) where
+i 2te i 2t
+λ e −1
+λ (2te +1)
+i i
+2t 2te
+λ e −1 and λ are Lagrange coefficients for corresponding thresholds. One can verify
+(e )
+that RS (x ) are 2t -sharing of the secret, i.e., B(0, 0) can be calculated from any 2t +1
+i e e
+(e )
+of RS (x ).
+i
+′ (e )
+4) Each node i ∈ U sends to every node j ∈ C a point RS (j). The full share of each node
+i
+′ (e ) ′
+j ∈ C consists of 2te + 1 points {RS (j) = B (i, j)}i ∈U , from which j can compute
+i
+′
+F Sj (y) = B (j,y).
+(e)
+The updated reduced shares RS (x) can be verified using the
+i
+(e−1)
+published value V , and the commitment to RS (x) and Q(x,i). At
+i
+′
+the end, each node i has 2t +1 points on B (i,y). It remains to show
+e
+′ (e)
+that {FS (y) =B (j,y)} form a t -sharing of B (0,0), which can be
+j j e
+Í Í
+t +1 t 2t +1 2t (e−1)
+e e e −1 e −1
+checked by λ FSi (0) = λ RS (0) =B(0,0).
+i=1 i j=1 j j
+Several optimizations are possible. For example, one can reduce
+(e)
+the degree of RS (x) to t (as opposed to t currently) by building
+e e−1
+i
+(e−1)
+new polynomials and proving equivalence to RS (x). We leave
+i
+further optimization for future work.
+20
+[page 20]
