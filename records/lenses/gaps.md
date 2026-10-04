@@ -393,3 +393,17 @@ One row per entry. The schema, the states and the two axes are in `README.md`.
 - checked:  2026-10-03
 - owner:    none. Suggested: the language lane, an export control that exports a type and keeps its constructors, after PRB-112's import scope. E206's `start` row and K44's keyed state wait on it.
 - from:     none
+
+### GAP-29 a def whose signature names a concrete type index, a value or a constructor over an erased variable, does not lower
+
+- state:    open
+- author:   unreviewed
+- note:     none
+- level:    arc
+- about:    lib/lowering/upper/lower.chiral:45-49
+- claim:    The output-length design (E212, `docs/arcs/parts/crypto-primitives-K27.md`) carries a tag's length in its type so a site requiring 128 bits refuses a 64-bit tag, and the round count (`records/author-calls.md:671`) and the key-and-context index (`crypto-primitives/K36`) rest on the same kind of index. The checker accepts such an index and refuses a mismatch at it.
+- measured: **2026-10-04, by the K27 design and its audit (`e4349f8`, `6020c59`).** `(Tag t128)` handed `(Tag t64)` is refused `load: type mismatch`. A def generic over a bare index `(0 t TagLen)`, or over a whole label, lowers and runs. A def whose signature names a concrete index, `I64` or a data term, loads and fails `call target not lowered` at `lib/lowering/upper/lower.chiral:45-49`, repeating display-calculus R10's probe 5 (`docs/arcs/parts/display-calculus-R10.md`). A def generic over a constructor applied to an erased variable, `(Tag (x-tag t))`, does not lower either. A record field cannot name a data-term index (`load: data-group: unknown name t128`).
+- evidence: the probes in `docs/arcs/parts/crypto-primitives-K27.md` §2; `lib/lowering/upper/lower.chiral:45-49`; `docs/arcs/parts/display-calculus-R10.md`.
+- checked:  2026-10-04
+- owner:    none. Suggested: the lowering arc, lowering at a concrete index and at a constructor over an erased variable. Every strict site in E212 waits on it, and `docs/arcs/parts/crypto-primitives-K23.md:67` owes a correction: the data-term index checks today, and what is unbuilt is its lowering and any use in `lib/`.
+- from:     none
