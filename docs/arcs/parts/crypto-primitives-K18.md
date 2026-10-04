@@ -124,11 +124,14 @@ Each compiled with `bin/chirality-bin` over `chirality_blob_file "lib:prog"`.
   native lowering.
 
 **Whether a draw can be refused when the source is unseeded.** Today it cannot.
-The one path that runs (P1) reads `/dev/urandom`, which, from memory and
-unpinned, always returns bytes on Linux and on older kernels returns output
-before the generator is seeded. The proper crossing is `getrandom` with its non-blocking
-flag, which, from memory and unpinned, returns `EAGAIN` until the generator is
-seeded. It does not lower (P2), and the arm it would fill is spellable (P4).
+The one path that runs (P1) reads `/dev/urandom`, which refuses on no kernel and
+early in boot serves bytes before the generator is seeded (KERANDOM4:46, :49);
+from 5.18 it tries to seed first and still serves (KEURANDOPP:16). The proper
+crossing is `getrandom` with `GRND_NONBLOCK`, which returns `EAGAIN` until the
+generator is seeded on every kernel since 3.17 (KEGETRANDOM2:104, :162;
+KERANDOMC:1395-1396). `GRND_INSECURE`, added in 5.6, refuses on no kernel (KERANDOMC:1395).
+It does not lower (P2), and the arm it would fill is spellable (P4).
+⚑ **AMENDED 2026-10-04 against FD-97 (`records/findings.md:3665`).** This paragraph cited both kernel behaviours from memory and unpinned. FD-97 pins them, and adds `GRND_INSECURE` as a second path that never refuses.
 
 ## 3. The delta
 
@@ -187,12 +190,13 @@ and this row states what it needs from it.
   epoch, derives the same epoch key, starts its counter at zero and repeats
   every nonce, which leaks plaintext differences (KEYAKV2:1081, via
   `docs/arcs/parts/crypto-primitives-K30.md:222`). Reseeding at each open does
-  not help, since the copy happens between reseeds. A memory image restored from a snapshot repeats the generator the same way. A kernel draw after a fork or a restore
-  is fresh in each process, from memory and unpinned. The generator also buys
+  not help, since the copy happens between reseeds. A memory image restored from a snapshot repeats the generator the same way. A kernel draw after a fork
+  is fresh in each process (KERANDOMC:17-21; KEVDSO:37-39). The generator also buys
   nothing here: once Axis 1's Shape C holds, every high-rate consumer already
   derives, and the draws left are per identity, a handful per pairing or open.
   **The design finds it improper: it buys nothing, and it repeats under a fork
-  without exec or a restored image, where a kernel draw is fresh (unpinned).**
+  without exec, where a kernel draw is fresh, and under every restored image.**
+  ⚑ **AMENDED 2026-10-04 against FD-97.** This shape said a kernel draw is fresh after a fork or a restore, from memory. The fork half holds. After a restore the kernel replays its output on a kernel before 5.18 or under a hypervisor without VM Generation ID, and on 5.18 or later with it until the ACPI notification is handled, from the syscall and the vDSO alike (KELWNVMFORK:88-89, :115-118; KEVMFORK:6-10; KEVMGENID:21-22, :28-31). A restore repeats Shape B always and Shape C in that window, so the call stands on the fork case.
 
 **Shape C: draw per identity, derive per use.**
 - **Form:** one linear `Entropy` cap. Each draw crosses to the kernel, and the
@@ -204,6 +208,7 @@ and this row states what it needs from it.
   counter, under the one keyed construction `records/author-calls.md:639`
   fixes. No generator state exists in userspace, so nothing a fork copies can
   repeat a draw.
+  ⚑ **AMENDED 2026-10-04 against FD-97.** That holds for the crossing called as the syscall. The 6.11 vDSO path keeps a state in userspace, which the kernel wipes on fork only when libc maps it with the kernel's flags (KEVDSO:37-39; KEVDSOC:79, the run's inference). A restored image is the one case Shape C does not close: a draw before the kernel reseeds repeats, and a key drawn before the snapshot, with every key and counter derived from it, comes back with the image (FD-97 §3, the run's reading); row 9 below owns both.
 - **Costs:** a syscall per draw, at the rate of opens and ceremonies;
   `N2`'s crossing and a `getrandom` lowering; a refusal arm every drawing
   caller cases.
@@ -277,6 +282,7 @@ ceremony, an open or a split.
 1. One entropy cap, a bare `porttype`, linear (P3). Its crossing reaches the
    kernel's generator on every draw and returns `drawn` or `not-ready`, the
    cap threaded back through both.
+   ⚑ **AMENDED 2026-10-04 against FD-97.** On Linux the crossing has one form, the `getrandom` syscall with `GRND_NONBLOCK` and neither `GRND_INSECURE` nor `GRND_RANDOM`; `EAGAIN` fills `not-ready` (KEGETRANDOM2:104; KERANDOMC:1395-1396). `/dev/urandom` and `GRND_INSECURE` never refuse (KERANDOM4:46; KERANDOMC:1395), and `GRND_RANDOM` before 5.6 reads the entropy-limited pool (KEGETRANDOM2:78), so none of the three can stand for it.
 2. No module under the crypto arc imports the entropy registry or `ports/file`.
    A keyed or derived value arrives as an argument or through custody.
 3. A draw is reachable only from a per-pairing, per-ceremony, per-open or
@@ -299,26 +305,26 @@ which Shape C never holds.
 |---|----------|-------------|-------------------|
 | 1 | Draw at every use, a userspace generator, or draw per identity? | RESOLVED | Shape C: the row's own text (`docs/arcs/crypto-primitives-arc.md:219`); Shape B buys nothing at a per-identity rate and repeats under a fork without exec (the backend's fork, `lib/lowering/tal/sys.chiral:423`, execs at once, `:418-420`) or a restored image, read against `K30`'s Q5 (`docs/arcs/parts/crypto-primitives-K30.md:278`) |
 | 2 | Does cover selection draw? | RESOLVED | no: `.planning/REACH-MODEL.md:407-410` and `:454-455`, under the fixed cadence at `:446-452`; clocked cover is the measured kind, and adaptive padding falls to Deep Fingerprinting (`records/findings.md` FD-94, `:3600`). The cell at `:523` and the row's amendment are reported for correction |
-| 3 | Does a draw refuse when the source is unseeded? | RESOLVED | yes, a `not-ready` arm, on the port floor's result-sum pattern (`lib/ports/clock.port:21-23`); a caller that must wait holds a `Timer` (`:33`). The kernel behaviour this rests on is unpinned, research row below |
+| 3 | Does a draw refuse when the source is unseeded? | RESOLVED | yes, a `not-ready` arm, on the port floor's result-sum pattern (`lib/ports/clock.port:21-23`); a caller that must wait holds a `Timer` (`:33`). ⚑ The kernel behaviour this rests on was unpinned; FD-97 pins it, and only `getrandom` with `GRND_NONBLOCK` refuses (KEGETRANDOM2:104; KERANDOMC:1395-1396), which law 1 now names |
 | 4 | The crossing, its lowering and its registry | DEFERRED(`native-protocol/N2`) | `docs/arcs/native-protocol-arc.md:61`; law 1 is what `N2` hands this row |
 | 5 | The secret draw's carrier | DEFERRED(`key-custody/KC17`) | the opened key as a linear value (`docs/arcs/key-custody-arc.md:298`); `Secret` does not lower (P5) |
 | 6 | The position declaration law 3 reads | DEFERRED(`K33`) | `docs/arcs/crypto-primitives-arc.md:234` |
 | 7 | Custody's draws per open | DEFERRED(`key-custody` rows behind F44) | `docs/arcs/key-custody-arc.md:399-404` |
 | 8 | What a target with no kernel generator draws from, on the 4 KB floor | DEFERRED(`K13`) | the target declaration (`docs/arcs/crypto-primitives-arc.md:214`) would state its entropy source; a target stating none links no draw. The session's question for that design, unruled |
-| 9 | A memory image restored with its process | DEFERRED(`key-custody/KC68`, `KC70`) | repeats under every shape; the same named limit as `K30` (`docs/arcs/parts/crypto-primitives-K30.md:279`) |
+| 9 | A memory image restored with its process | DEFERRED(`key-custody/KC68`, `KC70`; the post-restore draw to `K13`) | repeats under every shape; the same named limit as `K30` (`docs/arcs/parts/crypto-primitives-K30.md:279`). ⚑ FD-97 §3 states the half those rows hold: bytes drawn before the snapshot, and every key and counter derived from them, come back with the image and no reseed reaches them. It adds a half they do not hold: a draw made after the restore repeats the first run's draw on a kernel before 5.18, under a hypervisor without VM Generation ID, or before its notification is handled (KELWNVMFORK:88-89, :115-118; KEVMGENID:21-22). A hardware counter guards a restored cell and never reaches that draw. Whether a target's kernel and hypervisor deliver the reseed is its entropy source, which row 8's target declaration states |
 | 10 | Requirement 4's reproduction clause narrowed to derived keys | DEFERRED(the arc) | F45's move (`.planning/KEY-STALL-AUDIT.md:73`, `docs/arcs/key-custody-arc.md:404`); law 5 states it, and the requirement's text is the arc's to amend |
 
 No question here needs the author. The design leans on neither answer to
 `records/author-calls.md:682` or `:675`.
 
-**Prior art, all from memory and unpinned:** Linux `getrandom` and its
-non-blocking flag, `/dev/urandom` before seeding, a kernel draw being fresh
-across `fork`, and the kernel reseeding on a VM generation change; NIST SP
-800-90A's reseed and backtracking rules and SP 800-90B/C; Fortuna. The design
-rests on the first three. Research owed: a row, id unassigned (`KE1`
-suggested), asking what `getrandom` and `/dev/urandom` return before the
-generator is seeded, after `fork`, and after a VM snapshot restore, by kernel
-version.
+**Prior art.** Pinned by FD-97 (`records/findings.md:3665`): Linux `getrandom`
+and its non-blocking flag, `/dev/urandom` before seeding, a kernel draw being
+fresh across `fork`, and the kernel reseeding on a VM generation change, which
+holds only on 5.18 or later under VM Generation ID and after its notification.
+From memory and unpinned: NIST SP 800-90A's reseed and backtracking rules and
+SP 800-90B/C; Fortuna. The design rests on the first three. Research `KE1`
+is answered by FD-97.
+⚑ **AMENDED 2026-10-04 against FD-97.** This paragraph held all prior art from memory and `KE1` owed. Still owed, from FD-97 §4: which hypervisors besides QEMU and Hyper-V expose VM Generation ID (Firecracker, cloud-hypervisor, libkrun, the major clouds); whether it is reachable without ACPI; whether the kernel tells userspace of a VM fork; how glibc 2.41 holds the vDSO state and whether its `arc4random` reaches it; and `/dev/random` under `O_NONBLOCK` from 5.6 to 6.10.
 
 **Named limit, outside this row's reach.** A module holding `ports/file` can
 read entropy by path today (P1), since `open-rw` takes any path
@@ -351,6 +357,7 @@ Refusing it everywhere needs the profile to hand caps, the direction
 - **Waits on:** `native-protocol/N2`'s crossing and a `getrandom` lowering;
   `key-custody/KC17` for the secret kind; `K33`'s declaration for law 3;
   `E206`'s `derive` for law 5; the research row on kernel semantics.
+  ⚑ **AMENDED 2026-10-04 against FD-97.** The research row is answered and leaves the waits. The catalog row's evidence cell, "Linux getrandom semantics, unpinned, research owed", now reads against FD-97, and `E215` at `docs/elements/catalog.md:664` still carries the old cell.
 - **Related:** [[arcs/crypto-primitives-arc]], [[arcs/native-protocol-arc]],
   [[arcs/key-custody-arc]], `docs/arcs/parts/crypto-primitives-K30.md`,
   `docs/arcs/parts/crypto-primitives-K36.md`, `docs/arcs/parts/crypto-primitives-K4.md`.
