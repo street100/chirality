@@ -1,0 +1,7 @@
+id: IMAMAIN
+url: https://raw.githubusercontent.com/torvalds/linux/master/security/integrity/ima/ima_main.c
+origin: raw
+pinned: 2026-10-04
+sha256: 79046987d4796da79fe87cff2e1e802badd70c97d791c6f20314aa95d43fd4ef
+lines: 1406
+bytes: 41876

@@ -1,0 +1,7 @@
+id: IMAAPPR
+url: https://raw.githubusercontent.com/torvalds/linux/master/security/integrity/ima/ima_appraise.c
+origin: raw
+pinned: 2026-10-04
+sha256: c778c3ea33a30c9cfc230d48a6d7d10d7c81e36dc4622e7b22d6d05074409414
+lines: 838
+bytes: 22556

@@ -1,0 +1,7 @@
+id: EVMCRYPTO
+url: https://raw.githubusercontent.com/torvalds/linux/master/security/integrity/evm/evm_crypto.c
+origin: raw
+pinned: 2026-10-04
+sha256: b5e1b0660cc529ced4abaf8bf8ef0f5d0bf4793ab9d635b45a65ee9334e41e16
+lines: 459
+bytes: 11924

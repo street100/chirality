@@ -1,0 +1,7 @@
+id: EVMABI
+url: https://raw.githubusercontent.com/torvalds/linux/master/Documentation/ABI/testing/evm
+origin: raw
+pinned: 2026-10-04
+sha256: b9850dec615292a8959ccd2c99224a1fa5243d861f193ec50d1ef745d8e12bcb
+lines: 109
+bytes: 3752

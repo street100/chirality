@@ -1,0 +1,7 @@
+id: EVMMAIN
+url: https://raw.githubusercontent.com/torvalds/linux/master/security/integrity/evm/evm_main.c
+origin: raw
+pinned: 2026-10-04
+sha256: e6199b811a2746a0f0fa9327e9d20ab94819f43ae360b92bd9fecfab14f1250a
+lines: 1236
+bytes: 33477
