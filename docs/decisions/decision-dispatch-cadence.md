@@ -64,6 +64,13 @@ another lane's uncommitted work on the files the stage would write.
 - **Verified one by one.** Each return is verified on its own, against
   `protocol/dispatch.md` §Verifying a return, before its commit. Three returns
   are three verifications. They are never one combined pass.
+- **A commit is checked on the branch.** Two sessions committing within a second
+  of each other race on the branch ref. On 2026-10-03 the crypto session's
+  commit `4da2dad` was built on `b360db9`, and `b0f1bc3`, committed one second
+  earlier, fell off the branch with its files left staged. After each commit,
+  `git merge-base --is-ancestor <sha> HEAD` confirms it landed. A commit that
+  fell off is committed again from the same paths, once the working tree is
+  confirmed to match it.
 
 ## What follows from it
 
