@@ -255,7 +255,7 @@ from `E206`. The draw counts do not change under either answer.
 | keyed snapshot (`K44`) | per epoch key | 0 | absorbs a held key |
 | cover selection | per slot | 0 | a total function of schedule and queue (`.planning/REACH-MODEL.md:454-455`), under §9's fixed cadence; a randomized schedule would take its values from a derivation under a drawn key, still no draw per slot |
 | padding and filler (`K49`) | per message | 0 | padded to a typed class and sealed |
-| a root key under `K36` | per root opening | 0 in `K36` | enters from `KC17`; its draw is custody's bundle key, the next row |
+| a root key under `K36`, a drawn root of `K35`'s forest | per root creation; an opening draws 0 | 1, 32 B, at law 4's floor | secret; enters from `KC17`. ⚑ 2026-10-04 against `K35:238`: this row put the root's draw at each opening as custody's bundle key, and `K35` derives each stage key from the register-held root, which a draw per opening would change. Custody's per-open draws are the next row |
 | custody's bundle key, `r`, masks, challenges (F44) | per custody open | 1 or more each; count is the custody rows' | secret |
 | pairing and ceremony: KEM key generation and encapsulation, PAKE (`K10`, `K12`) | per pairing, per ceremony | per the scheme, owed by `KS5` | secret |
 | a fresh key sent as shares over disjoint routes (`K40`) | per split | the key, plus `t` pads of its length for XOR shares (`docs/arcs/crypto-primitives-arc.md:563`) | secret |
@@ -288,8 +288,10 @@ ceremony, an open or a split.
 3. A draw is reachable only from a per-pairing, per-ceremony, per-open or
    off-path position, and from none of per-message, per-slot, per-hop or
    per-parcel. Read against `K33`'s position declaration.
+   ⚑ **Checked 2026-10-04 against `K35`'s forest (`docs/arcs/parts/crypto-primitives-K35.md:238-241`, `:256-258`).** It agrees. Two roots are drawn: the device seed when it is provisioned and a wrapped key when it is wrapped, both off-path. A pairing or ceremony root is a KEM's or PAKE's output, whose coins this law places at the pairing or ceremony. A combined key (`K11`) is drawn nowhere, and opening or unwrapping a held root draws nothing.
 4. A public draw returns `Bytes`. A secret draw returns only into custody's
-   linear carrier.
+   linear carrier. A root key's draw is 32 B, one call, which `drawn` returns whole (KEGETRANDOM2:45).
+   ⚑ **AMENDED 2026-10-04 against `K35` (`docs/arcs/parts/crypto-primitives-K35.md:199`, `:206-207`, `:272`).** This law stated no root length and no min-entropy, and `K35`'s law takes a root at 256 bits of min-entropy. The pins give a credit and no min-entropy: a draw is served once the pool has credited `POOL_READY_BITS`, set to `BLAKE2S_HASH_SIZE * 8` (KERANDOMC:86, :624-625), and its bytes are ChaCha output under a key hashed from that pool (KERANDOMC:17-21, :294-295), so 32 B carry at most the credit, computationally. No pin sets `BLAKE2S_HASH_SIZE`, which a header outside KERANDOMC defines, and none states that a credited bit is a bit of min-entropy. Research `KE2` is owed for both.
 5. A key derived from a drawn key reproduces byte for byte. A drawn key does
    not, and the reproduction clause covers derived keys alone.
 
