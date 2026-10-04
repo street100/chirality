@@ -1,0 +1,693 @@
+r
+Non-Interactive and
+Information-Theoretic Secure
+Verifiable Secret
+Torben Pryds
+Computer Science Department
+Aarhus University, Denmark
+tppedersenQdaimi.aau.dk
+Abstract
+It is shown how to distribute a secret
+verify that he has received correct information about the secret without talking
+with other persons. Any I; of these persons can later find the secret
+whereas fewer than I; persons get no (Shannon) information about the secret. The
+information rate of the scheme is 4 and the distribution
+requires approximately 2 k modular multiplications pr.
+shown how a number of persons can choose
+verifiably among themselves.
+1 Introduction
+Secret sharing schemes were introduced independently in [Sha79] and [Bla79] and since
+then much work has been put into the investigation
+of references). The verifiable secret sharing schemes constitute
+class of these schemes as they allow each receiver
+of the secret) to verify that the share is consistent with the other shares.
+Let the dealer be the person who has
+where n > 0. If the dealer trusts one of the shareholders completely, he could give the
+secret to this person and then avoid the troubles
+in many applications the dealer does not trust the shareholders completely, and therefore
+it should be expected that (some of) the shareholders do not trust the dealer either.
+this reason efficient verifiable secret sharing schemes are necessary in practice.
+However, verifiable secret sharing has also
+oretical work. In [BGW88] and [CCDSS] unconditionally secure verifiable secret sharing
+schemes are constructed and used to design secure multi-party protocols. Unfortunately,
+these schemes are interactive - interaction between the participants is needed in order
+to verify the shares. Both of these schemes require that less than
+are dishonest. This is improved in [RB89],
+presented, except that it allows less than f
+J. Feigenbaum (Ed.): Advances in Cryptology - CRYPT0 ’91, LNCS
+0Spnnger-Verlag Berlin Heidelberg 1992
+Sharing
+Pedersen
+t o TI persons such that each person can
+(1 5 k 5 n),
+as well as the verification
+bit of the secret. It is also
+a secret “in the well” and distribute it
+of such schemes (see [SimSO] for a list
+a particular interesting
+of information about the secret (share
+a secret and distributes it to n shareholders,
+of having a secret sharing scheme. Thus
+For
+turned out to be a useful tool in more the-
+3 of the shareholders
+where a scheme with the same properties is
+dishonest participants. These three schemes
+576, pp. 129-140, 1992.
+[page 1]
+all have the property that even an all powerful dealer cannot distribute incorrect shares
+(in [CCDSS] and [RB89] there is an exponentially small error probability however).
+In this paper, we are mainly interested in
+such a scheme only the dealer is allowed to send messages -in
+cannot talk with each other or the dealer when verifying a share.
+suitable in practice as it allows distribution by mail for instance.
+[Ben871 presented the first non-interactive verifiable secret sharing scheme, but
+relied on the existence of a mutually trusted entity. In [Fe187] this entity is avoided by
+letting the dealer publish probabilistic encryptions of the polynomial used to compute
+the shares, and due to a homomorphism property
+of the shares is possible. This scheme is quite efficient, but after the distribution, the
+privacy of the secret depends on a computational assumption
+of computing discrete logarithms.
+The goal of this paper is to construct an efficient non-interactive scheme for verifiable
+secret sharing in which no (Shannon) information about the secret
+presents a non-interactive verifiable secret sharing scheme which can be used for secrets,
+s, for which g‘ is known, where g is the generator
+suggested in [PedSl] is modified in order to remove the assumption that
+beforehand. This results in a secret sharing scheme which
+dealer. However, in this scheme the dealer can succeed in distributing incorrect shares,
+if he can solve the discrete logarithm problem (see [BM84] for
+property is inevitable as we shall see that it is impossible to construct
+secret sharing scheme in which no information about the secret is revealed and even a
+dealer with unlimited computing power cannot cheat. Thus this scheme is in some sense
+dual to that of [Fe187] (see Section 4.3).
+The new secret sharing scheme is constructed
+[Sha79]) with a commitment scheme, which is unconditionally secure for the committer
+and furthermore allows commitment to many bits simultaneously.
+scheme is a variant of a scheme proposed in
+After introducing some notation in Section
+scheme, and in Section 4 the secret sharing scheme is presented.
+this scheme, Section 5 shows how the shareholders can compute linear combinations
+shared secrets and Section 6 concludes the paper.
+2 Notation
+Throughout this paper p and q denote large primes such that
+unique subgroup of Zpof order q , and g
+an element a E iz; is in G, since
+a E G ,
+I
+As any element b # 1 in G, generates the group, the discrete logarithm
+respect to the base b is defined and it is denoted log,(a).
+For any integer z the length of the binary representation
+130
+non-interactive verifiable secret sharing. In
+particular the shareholders
+This model is very
+it
+of the encryption scheme verification
+-such as the intractability
+is revealed. [Pedgl]
+of a group. In this paper the scheme
+g’ is known
+is unconditionally secure for the
+a formal definition). This
+a non-interactive
+by combining Shamir’s scheme (see
+This commitment
+[BCP].
+2, Section 3 describes the commitment
+As an application of
+of
+q divides p - 1, G, is the
+is a generator of G,. It can easily be tested if
+e a q = l .
+of u E G, with
+o f t is denoted .1.1
+[page 2]
+This section describes a commitment scheme, which
+only difference is in the choice of g and h.
+Let g and h be elements of G, such that nobody knows
+either be chosen by a trusted center, when the system
+participants using a coin-flipping protocol.
+The committer commits himself to an
+computing
+E ( s , t )
+Such a commitment can later be opened by
+very easy to prove and shows that E ( s ,2 )
+committer cannot open a commitment to
+Theorem 3.1
+For any s E Zqand for randomly uniformly chosen
+tributed in G,.
+If s,s’ E 22, satisfies s # s’ and E ( s , t ) =
+log, h =
+Even though it will not be used in the following we mention that
+prove one’s ability to open two commitments
+value. Let namely
+P = E ( s ,t )
+where t # t’. Anyone who knows an r
+only if he can also open p’ as s. By revealing
+equality of the contents of t w o commitments. Furthermore,
+information about s. It is not clear how to prove efficiently, that commitments
+different values really do contain different values. In particular, the
+two blobs contain different bits given a method of proving equality does not generalize
+to this commitment scheme.
+Finally consider the efficiency of the commitment scheme.
+by first choosing q and then determining
+heuristics show that p 5 p(logq)2 (see [Wag79]). Thus a commitment to
+at most l p l + 2 log IqI bits. Furthermore, by
+to s can be done in less than 21q1 multiplications modulop
+pr. bit of s. Thus the commitment scheme is quite efficient with respect
+commitments as well as the computation required.
+4
+Non- interactive Verifiable
+This section first defines verifiable secret sharing, and then the commitment scheme
+described above and the Shamir scheme are combined resulting
+verifiable secret sharing scheme. Finally, the efficiency
+is very similar to that of [BCP]. The
+log, h . These elements can
+is initialized, or by (some of) the
+s E Zqby choosing t E 22, at random and
+= g’h‘.
+revealing s and t . The following theorem is
+reveals no information about s, and that the
+s as s’ # s unless he can find log,(h).
+t E Z,, E ( s , t ) is uniformly dis-
+E ( s ’ , t’), then t # t’ mod q and
+s - s’
+-mod q.
+t ‘ - t
+it is quite easy to
+as the same value without revealing this
+and B’ = E ( s ,t ’ )
+such that PIP‘ = h’ can open p aa s if and
+r = t - t’ it is therefore possible t o prove
+t - t‘ does not contain any
+t o two
+proof of [BCC88] that
+If p and q are constructed
+p a s the first prime congruent to 1 mod q ,
+19.1 bits requires
+first computing the product gh a commitment
+or less than two multiplications
+to the size of
+Secret Sharing
+in a non-interactive
+of the scheme is estimated.
+[page 3]
+132
+4.1 Verification of Shares
+Assume that a dealer, D,has a secret s E Zq
+P I ,. . . , P,, such that any k of the shareholders can find
+shareholders get no (Shannon) information about
+suggested that the dealer could do this by choosing a polynomial
+most k - 1 such that f(0) = s and then give
+s from the formula for f:
+k
+as
+k
+s = x(n
+j = 1 l # j
+Our goal is to extend this scheme with a verification protocol,
+participants, who have (honestly) accepted their shares in
+V P must satisfy:
+Definition 4.1
+A verification protocol, V P , takes place between the dealer and
+satisfy the following two requirements:
+1 . If the dealer follows the distribution protocol and if the dealer and
+V P , then Pi accepts with probability
+2. For all subsets S1 and Sa of (1,. . . , n}
+(Pi)iEs, have accepted their shares in
+probability in IqI: If si is the secret computed by the participants in
+then s1 = s2.
+A share is called c o w e c f , if it is accepted in
+Even though this definition allows any kind of interaction between the dealer and the
+participants we shall only be concerned with
+In this case the dealer sends extra information to each participant during the distribution,
+and in the verification protocol P, verifies
+extra information.
+Definition 4.1 does not refer to the secret when defining the correctness
+This is in accordance with the fact that no participant have any information about
+during the verification and therefore s could be whatever the dealer claims. After the
+execution of the verification protocol the secret
+participants with correct shares will find when combining their shares.
+succeeds in distributing inconsistent shares, this is not well-defined, but Definition
+guarantees that the dealer will be caught almost always when trying
+4.2 The Scheme
+Let g, h E G, be given such that the commitment scheme from Section
+Zqis a field, the dealer can distribute
+By the fact that
+and wants to distribute it among n parties,
+s if necessary, but less than k
+s (a ( k ,n)-threshold scheme). Shamir
+f E Z , [ z ] of degree at
+Pi the share f ( i ) . Pi, ~.. . , Pik can later find
+L)j(Zj).l j - ll
+V P , such that any 6
+V P can find s. More formally
+P I , . . ., P,,. It must
+Pi both follow
+1.
+of size k such that all parties (Pi)ies, and
+V P the following holds except with negligible
+Si (for i = 1 , 2 )
+V P .
+non-interactive verification protocols here.
+that his secret share is consistent with this
+of a share.
+s
+is defined aa the value, which any k
+If the dealer
+4.1
+to cheat.
+3 can be applied.
+s E Zqas follows:
+[page 4]
+1. D publishes a commitment to s: EO
+2. D chooses F E zZ,[z] of degree at most
+s, = F ( i ) for i = 1,.. . , n.
+Let F ( x ) = s + F l x + . . .+Fk-ixk-I.
+Gi when committing to to Fi for
+uses
+f o r i = l , ..., k - 1.
+3. Let G ( z ) = t + G l x -+ . . . + Gk-ld-’
+sends ( S i r t i ) secretly to Pi for i = 1 , 2 , .
+When Pi has received his share (si, 2,) he verifies that
+k-i
+Lemma 4.2
+Let S c (1, . . . , n} be a set of k participants such that
+these k parties can find a pair ( s ’ , t ’ ) such
+Proof
+Let S 5 { 1,.. . ,n} of size k be given. The participants in
+polynomials F’ and G’of degree at most k
+F y i )
+G’(i)
+for i E S. Now let h = g d . Then
+for i E S. Thus (F’+ dG’)(x)is the unique polynomial
+i to si + d t i . Let Ej = g e j . Then the polynomial
+I
+satisfies e ( i ) = si + dti for i E S. Thus
+I
+e(z) = (F’
+and in particular
+The members in S do not have to find
+efficient to use the formula
+133
+= E ( s , t ) for a randomly chosen t E Zq.
+k - 1 satisfying F ( 0 ) = s, and computes
+D chooses G I , . ..,Gk-lE Zqat randomand
+i = I , . . . , k- 1. D broadcasts Ei = E ( F i , Gi)
+and let t i = G(i) for i = 1 , .. .n. Then D
+. .,n.
+(*) holds for these k parties. Then
+that Eo = gS’ht’.
+S first find the two unique
+- 1 satisfying
+= si
+= t i
+of degree at most k - 1 mapping
+k - 1
+dG‘)(z)
+F‘ in order to find the secret. It is more
+[page 5]
+134
+Note that they can also find t by the formula
+Theorem 4.3
+Under the assumption that the dealer cannot find log,
+in 191, the verification protocol satisfies Definition
+Proof
+It is not hard to see that (*) will be satisfied for all participants if the dealer follows the
+protocol.
+S and S' be two subsets of (1,. . . , n}
+Let
+S' have accepted their shares correctly. According to Lemma
+S' can find pairs ( s , t ) and ( s ' , t ' ) , respectively, such that
+As the shares are consistent if and only if there is
+b - 1 such that
+f ( i ) = s i f o r i = 1 , 2 ,
+the dealer can find the two sets S and S' as
+1. Let f be the unique polynomial of degree at most
+i = 1 , 2 , . . . )R .
+2. Let i=k + 1.
+3. If i > n then stop (all shares are consistent).
+If f ( i ) = S i then put i := i + 1 and goto
+Otherwise return the sets S = {1,2,.
+Thus, if the dealer has succeeded in distributing inconsistent shares, he can find
+first finding S and S' as described above and then computing log,
+As a consequence of Theorem 4.3 all the shares satisfying
+the dealer succeeds in finding log,(h) before
+The following theorem shows, that fewer than
+mation about the secret. For any subset
+that the members of S see:
+views = ( E o ~ E I , .
+Theorem 4.4
+For any S c (1,. . . , n } of size at most k -
+Prob[D has secret s I views]
+for all s E Z g .
+Proof
+It is sufficient to prove the theorem in the case where
+do not get any information about s then neither does fewer than
+h except with negligible probability
+4.1.
+of size k such that all participants in S and
+4.2 the members of S and
+Eo = E ( s , t )= E(s',t').
+a polynomial, f ,of degree at most
+...,n
+follows, if the shares are inconsistent:
+k - 1 such that f(i) = sj for
+3.
+. .)k} and S' = {1,2,. . .,k - 1, i}.
+log, h by
+h as in Theorem 3.1.
+(*) are consistent unless
+the last share has been sent.
+Ic participants get no (Shannon) infor-
+S C { 1,. . . , n}, views denotes the messages,
+. . , E k - l , ( S i , t i ) i ~ s ) .
+1 and any views
+= Prob[D has secret s]
+S has size k - 1. If k - 1 parties
+k - 1 parties.
+[page 6]
+Let s = { I , . . . I k - 1 ) and let views
+every s E Zqthere is exactly one t E Zqsuch
+polynomial F of degree at most k - 1 satisfying
+F ( 0 ) = s
+F ( i ) = s;
+and exactly one polynomial G of degree at most
+G(0) = t
+G ( i ) = t i
+Let F ( z ) = s + F1r + . . . + Fk-1zk-l and
+to show that views does not contain any information about the secret it must be shown
+that F and G satisfies
+E ( F j , G i ) = E ;
+as this is true for the polynomials chosen
+this follows from the,fact that there is one and only one polynomial,
+k - 1 satisfying (so = s, t o = t )
+g l ( i )
+for i = 0 , 1 , . . ., k - 1 and the polynomial F
+{ 4.3 Efficiency and Security
+I
+In this section, the computational requirements of the scheme are estimated and the
+'
+scheme is compared to [Fe187].
+'
+First consider the size of the secret shares. The information rate (see
+size of secret
+size of share
+Ignoring the time needed to evaluate F ( z )
+als are only evaluated on small arguments), the dealer has to compute
+order to verify a share. This requires less than
+imately 21c multiplications pr. bit of the secret,
+the secret.
+The verification requires k - 1 exponentiations modulo
+cmxxitment. This can be done in less than (again ignoring the computation of
+j = 1, ...,k - 1 )
+21ql(k - 1) + 214 +
+multiplications. This is however, a pessimistic estimate
+exponentiations are rather small (in particular,
+The scheme presented here is in many respects similar to that
+for any probabilistic encryption scheme in which a number
+135
+= ( & , E l , . . . , Ek-1,( S i , ti)i=l, ...,k-1). For
+that Eo = E(s,t)and there is exactly one
+f o r z = I , . . . , k - 1
+k - 1 satisfying
+for i = 1,. . ., k - 1
+G ( r ) = i + Glz + . . . + Gk-1zk-l. In order
+f o r i = l , . . . I k - l ,
+by the dealer. As in the proof of Lemma 4.2
+f , of degree at most
+= g"htf
++ dG satisfies this for d = log, h .
+[BD90])is
+- 1
+- -
+2 '
+and G ( x )(this is reasonable as the polynomi-
+E commitments in
+2 ) q l k multiplications modulop or approx-
+if every element in Zqcan be chosen as
+p and the computation of one
+ij for
+( k - 1) = ( 2 k I +
+as many of the exponents in the
+for PI they all equal 1).
+of [Fe187], which works
+of bits (say I ) are encrypted
+[page 7]
+136
+as the “hard-core” bits of a one-way function with homomorphic properties. Specifically,
+it is suggested to use the function
+z H g“
+and encrypt 1 = O(1ogIql) bits as gc where the
+from I . Using this scheme, the computational requirements when distributing
+secret is very similar to the requirements in our scheme when distributing
+(note that IpI M 2’).
+With respect to security the two schemes are dual to each other, because the en-
+cryption schemes used in [Fe187] only protects the secret under the assumption that the
+one-way function cannot be inverted. However, even an infinitely powerful dealer can-
+not distribute incorrect shares. In contrast, the new scheme protects the privacy of the
+secret unconditionally, but the correctness of the shares depends on
+assumption.
+Having these two secret sharing schemes it is natural to
+scheme in which
+no information about the secret is revealed; and
+even an infinitely powerful dealer cannot compute inconsistent shares.
+However, the following shows that such a
+used here. Let namely b denote all the information which the dealer broadcasts in
+non-interactive secret sharing scheme, and let
+Let V(i, 6, s;) denote the verification predicate which
+share. Now consider P I , .. . ,Pk-1and assume that they have received correct shares.
+Let s k be the set of shares which Pk can receive:
+sk(b) {sk
+As even an all powerful dealer cannot find inconsistent shares then
+find the same secret for any S k E sk. This means that
+by guessing a secret share sk E sk and then combine their own shares with
+In particular note that S k ( b ) is in NP
+Therefore does P I ,. . . , Pk-1 “only” need nondeterministic polynomial time in order
+find the secret if the scheme is unconditionally secure for the shareholders. Similarly,
+dishonest dealer can distribute inconsistent shares in nondeterministic polynomial time
+if the scheme reveals no information about the secret.
+5 Computing on Shared Secrets
+As mentioned in the introduction verifiable secret sharing is
+construction of secure protocols for multiparty computations.
+construction in [BGW88] and [CCDSS] utilize the fact that
+combinations of shared secrets. In this section we show that this is
+sharing scheme presented here is used, and we present
+for z E Z;
+1 bits in question are easy to compute
+an I-bits
+a Iql-bits secret
+a computational
+ask for a non-interactive
+scheme is impossible in the model which is
+a
+s, be the secret share which is sent to Pi.
+Pi computes in order to verify his
+I V ( k , b ,sk)}.
+PI,.. . ,pk-1, Pk will
+4,.. . , Pk-1 can find the secret
+8k.
+if V can be computed in polynomial time.
+to
+a
+an important tool in the
+In particular both the
+it is easy to compute linear
+also true if the secret
+an application of this property.
+[page 8]
+137
+5.1 Linear Combinations
+Assume that two secrets s‘ and s“ have been distributed as described in Chapter 4.
+In particular let (silt:) and ( s i ( , t r ) be Pi’s share of s/ and sI’, respectively, and let
+(EA,E:, . . ., Eb-,) and (Ei,EY, I . . , Et-l) be the broadcasted messages when the two
+secrets were distributed.
+Each Pi can compute (Eo,E l , . . . , Ek-1) corresponding to a verifiable distribution of
+s = s’ + sJl mod q as
+Ej =EjEY f o r j = 0 , 1 . . .k - 1 .
+Furthermore, Pi’s secret share, ( s i , t i ) , of s is given by
+si = s i + s y m o d q
+t i = t i + t y m o d q
+By insertion it is easy to see that if both (silt;) and ( s r , t : ) are correct shares (satisfy
+(*)) then (silt;) is also a correct share of s; i.e.
+. k - 1
+galhts = EoEf. .
+If, instead, s is computed as s = as’ mod q for some a E Zi,then Pi can compute his
+share(s;,t;) and ( E o , E I ,..., Ek-1) as follows
+Ej = E f f o r j = O , l , ..., k - 1
+s; = as: m o d q
+tj = at; mod q
+Again, it is easy to see that
+g J s h * *= EoEf . . . Ef--;.
+In both of the above cases Lemma 4.2 implies that any k shareholders who have accepted
+their shares of s’ and S” can find a pair (s,t ) such that
+g’h‘ = Eo.
+Furthermore, it is an immediate consequence of Theorem 4.4 that fewer than k persons
+have no information about s if d and sll are distributed correctly.
+5.2
+Choosing an Anonymous Shared Secret
+In [IS911 it was shown how to set up a secret sharing scheme without a mutually trusted
+authority, who knows the secret and distributes it. In this section we show how to
+achieve the same goal with verifiable secret sharing by demonstrating how n participants
+can select a secret so that nobody knows it and distribute i t verifiably among themselves
+in a ( k ,n) secret sharing scheme. It is not hard to generalize the proposed method to let
+1 person ( k 5 1 5 n) select and distribute the secret.
+Let P I , . . . ,P, be the n persons who want to choose a secret and distribute it among
+themselves and assume that each Pi can make digital signatures. The protocol for P; is
+[page 9]
+1. Choose sio E Zgat random.
+2. Distribute Sio verifiably among P I ,. .
+Furthermore Pi signs each secret share and sends the signature with the share.
+3. Verify all the received shares. If a share is incorrect,
+Pi stops.
+signature. Then
+4. Compute the share ( s i f t ; )of s = s10
+information ( E o ,E l , . . ., Ek-1) as described in Subsection
+It follows from the arguments in the previous subsection that
+(Si I t i ) is a correct share of s if Pi has accepted all shares correctly; and
+any k participants can find a pair ( s ' , t ' )
+We now show that s is uniformly distributed in
+have no information about s.
+Theorem 5.1
+If Pi chooses S;O E Zquniformly at random and at most
+cooperate, then s is uniformly distributed in
+Proof
+Follows from the fact that no set of at most
+information about sio. This implies that if
+random then
+s = SIO + S
+is uniformly chosen in Z,.
+As before let views be the messages, which the participants in
+see.
+Theorem 5.2
+For any S C { 1,. . ., n} of size at most k -
+Prob[s is chosen
+for all s g Zq,if the participants not in S
+Proof sketch
+Under the assumptions in the theorem it follows from Theorem
+chosen with probability 1.
+Q
+Given S C (1,. . .,n} of size k - 1 and
+qn-(k-l)-l = q n - k values of (sjo)j@s such that
+Theorem 4.4 for each for these values of s j o
+which gives the same messages from Pj.
+. ,P,,.
+P; publishes the share and its
++ szo + sno and the corresponding public
+5.1.
+such that EO= E(s',t').
+Zq,and that fewer than k participants
+k - 1 of the other parties
+Zq.
+k - 1 participants (excluding Pi) get any
+at least one of the participants chooses sio at
+~ +O . + 6no
+I
+a subset S of { 1,. . . , n}
+1 and any views
+1
+I views] = -
+Q
+follow the protocol.
+5.1 that each s E Z,is
+views. For any s E Z,there exists
+s = C;=,sjo, and aa in the proof of
+( j $ S) there is exactly one value of t j o
+I
+[page 10]
+6 Conclusion
+We have presented a non-interactive verifiable
+as efficient as earlier proposals. Unlike the schemes in [BGW88], [CCDSS] and [RBBg]
+this scheme protects the secret to be distributed unconditionally
+(1 5 k 5 R), but the correctness of the shares depends on the assumption that the
+dealer cannot find discrete logarithm before the distribution
+result is optimal because in any non-interactive verifiable secret sharing scheme, which
+reveals no information about the secret, it
+inconsistent shares in nondeterministic polynomial time.
+The information rate of the presented scheme
+Zqas well as the verification of a share requires a t most
+It was shown that it is very easy to compute linear combinations of shared secrets,
+and in particular it w a s demonstrated how,
+democratically (without knowing the secret) and distribute it verifiably
+Pr+1,. . . , P,,in a ( b ,n)-threshold scheme.
+References
+[BCCSS] G. Brassard, D. Chaum, and C. Crdpeau. Minimum disclosure proofs
+edge. Journal of Compuier and System Sciences,
+[BCP] J. Bos, D. Chaum, and G. Purdy.
+[BD90] E. F. Brickell and D. M. Davenport. On the classification
+schemes. In Advances in Cyptology
+- 285, 1990.
+[Ben871 J. C. Benaloh. Secret sharing homomorphisms: Keeping shares
+secret. In Advances in Cryptology
+in Computer Science, pages 251-260.
+[Bla79] G. R. Blakley. Safeguarding cryptographic keys. In
+Nat. Computer Conf., pages 313
+[BM84] M. Blum and S. Micali. How to generate cryptographically strong sequences
+of pseudc-random bits. SIAM Journal
+[BGW88] M. Ben-Or, S. Goldwasser, and
+non-cryptographic fault-tolerant distributed computation.
+the Twentieth Annual ACM Symposium on Theory
+i988.
+[CCDSS] D. Chaum, C. Crkpeau, and I. Damgbrd.
+protocols. In Proceedings of the Twentieth Annual ACM Symposium
+of Computing, pages 11-19, 1988.
+[Fe187] P. Feldman. A practical scheme for non-interactive verifiable secret sharing.
+In Proceedings of the 28th IEEE
+Science, pages 427 - 437, 1987.
+139
+( b , n)-threshold scheme which is at least
+for any value of k
+has been completed. This
+is possible for a dishonest dealer to distribute
+is f and the distribution of a secret in
+21qjlc multiplications modulo p .
+I persons, 4,.. . ,Pi, can select a secret
+to P I , . . ., PI,
+of knowl-
+37:156-189, 1988.
+A voting scheme. Preliminary draft.
+of ideal secret sharing
+- proceedings of CRYPTO 89, pages 278
+of a secret
+- proceedings of CRYPTO 86, Lecture Notes
+Springer-Verlag, 1987.
+Proceedings AFIPS 1979
+- 319, 1979.
+of Compuiation, 13:850-864, 1984.
+A. Widgerson. Completeness theorems for
+In Proceedings of
+of Computing, pages 1-10,
+Multiparty unconditionally secure
+on Theory
+Symposium on the Foundations of Computer
+[page 11]
+140
+[IS911 I . Ingemarsson and G. J. Simmons.
+without the assistance of a mutually trusted party.
+- proceedings of E U R O C R Y P T 90,
+266 - 282. Springer-Verlag, 1991.
+[PedSl] T. P. Pedersen. Distributed provers with applications to undeniable signatures,
+1991. To appear in the proceedings
+[RB89] T. Rabin and M. Ben-Or. Verifiable secret sharing and multiparty protocols
+with honest majority. In Proceedings
+the Theory of Computing, pages 73
+[Sha79] A. Shamir. How to share a secret.
+1979.
+[SimSO] G. J . Simmons. How to (really) share a secret.
+proceedings of C R Y P T 0 88, Lecture Notes in Computer Science, pages 390
+448. Springer-Verlag, 1990.
+S. S.Wagstaff Jr. Greatest of the least primes in arithmetic progression having
+[Wag791
+a given modulus. Mathematics
+1979.
+A protocol to set up shared secret schemes
+In Advances in Cryptology
+Lecture Notes in Computer Science, pages
+of Eurocrypt’91.
+of the elst Annual A C M Symposium on
+- 85, 1989.
+Communications of the ACM, 22:612-613,
+In Advances in Cryptology -
+-
+of Computaiion, 33(147):1073 - 1080, July
+[page 12]

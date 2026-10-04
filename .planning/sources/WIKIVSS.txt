@@ -1,0 +1,177 @@
+{{Short description|Concept in cryptography}}
+{{technical|date=March 2014}}
+
+In [[cryptography]], a [[secret sharing]] scheme is '''verifiable''' if auxiliary information is included that allows players to verify their shares as consistent. More formally, verifiable secret sharing ensures that even if the dealer is malicious there is a well-defined secret that the players can later reconstruct. (In standard secret sharing, the dealer is assumed to be honest.)<ref>{{cite book |last1=Krenn |first1=Stephan |title=An Introduction to Secret Sharing: A Systematic Overview and Guide for Protocol Selection |last2=Loruenser |first2=Thomas |year=2023 |isbn=978-3-031-28160-0 |doi=10.1007/978-3-031-28161-7}} (also available at [https://books.google.com/books?id=RRi2EAAAQBAJ])</ref>
+The concept of verifiable secret sharing (VSS) was first introduced in 1985 by [[Benny Chor]], [[Shafi Goldwasser]], [[Silvio Micali]] and [[Baruch Awerbuch]].<ref>{{Cite book |last1=Chor |first1=Benny|author1-link= Benny Chor |last2=Goldwasser |first2=Shafi |last3=Micali |first3=Silvio |last4=Awerbuch |first4=Baruch |title=26th Annual Symposium on Foundations of Computer Science (SFCS 1985) |chapter=Verifiable secret sharing and achieving simultaneity in the presence of faults |date=1985 |pages=383–395 |doi=10.1109/SFCS.1985.64|isbn=0-8186-0644-4 |s2cid=12004245 }}</ref>
+
+In a VSS protocol a distinguished player who wants to share the secret is referred to as the dealer. The protocol consists of two phases: a sharing phase and a reconstruction phase.
+
+'''Sharing:''' Initially the dealer holds secret as input and each player holds an independent random input. The sharing phase may consist of several rounds. At each round each player can privately send messages to other players and can also broadcast a message. Each message sent or broadcast by a player is determined by its input, its random input and messages received from other players in previous rounds.
+
+'''Reconstruction:''' In this phase each player provides its entire view from the sharing phase and a reconstruction function is applied and is taken as the protocol's output.
+
+An alternative definition given by [[Oded Goldreich]] defines VSS as a secure multi-party protocol for computing the randomized functionality corresponding to some (non-verifiable) secret sharing scheme. This definition is stronger than that of the other definitions and is very convenient to use in the context of general secure multi-party computation.
+
+Verifiable secret sharing is important for [[secure multiparty computation]].  Multiparty computation is typically accomplished by making secret shares of the inputs, and manipulating the shares to compute some function.  To handle "active" adversaries (that is, adversaries that corrupt nodes and then make them deviate from the protocol), the secret sharing scheme needs to be verifiable to prevent the deviating nodes from throwing off the protocol.
+
+== Feldman's scheme ==
+A commonly used example of a simple VSS scheme is the protocol by Paul Feldman,<ref>{{Cite book |last=Feldman |first=Paul |title=28th Annual Symposium on Foundations of Computer Science (SFCS 1987) |chapter=A practical scheme for non-interactive verifiable secret sharing |date=1987 |pages=427–438 |doi=10.1109/SFCS.1987.4|isbn=0-8186-0807-2 |s2cid=16283693 }}</ref> which is based on [[Secret sharing#Shamir's scheme|Shamir's secret sharing]] scheme combined with any encryption scheme which satisfies a specific [[homomorphism|homomorphic property]] (that is not necessarily satisfied by all [[homomorphic encryption]] schemes). 
+
+The following description gives the general idea, but is not secure as written. (Note, in particular, that the published value ''g''<sup>''s''</sup> leaks information about the dealer's secret ''s''.)
+
+First, a [[cyclic group]] ''G'' of prime order ''q'', along with a generator ''g'' of ''G'', is chosen publicly as a system parameter. The group ''G'' must be chosen such that computing [[discrete logarithm]]s is hard in this group. (Typically, one takes an order-''q'' subgroup of [[Multiplicative group of integers modulo n|('''Z'''/''p'''''Z''')<sup>×</sup>]], where ''q'' is a prime dividing {{nowrap|''p'' − 1}}.)
+
+The dealer then computes (and keeps secret) a random [[polynomial]] ''P'' of degree ''t'' with coefficients in [[Cyclic group|Z<sub>''q''</sub>]], such that {{nowrap|1=''P''(0) = ''s''}}, where ''s'' is the secret.  Each of the ''n'' share holders will receive a value ''P''(1), ..., ''P''(''n'') modulo ''q''.  Any {{nowrap|''t'' + 1}} share holders can recover the secret ''s'' by using [[polynomial interpolation]] modulo ''q'', but any set of at most ''t'' share holders cannot. (In fact, at this point any set of at most ''t'' share holders has no information about ''s''.)
+
+So far, this is exactly Shamir's scheme. To make these shares verifiable, the dealer distributes commitments to the coefficients of ''P'' modulo ''q''.  If ''P''(''x'') = ''s'' + ''a''<sub>1</sub>''x'' + ... + ''a''<sub>''t''</sub>''x''<sup>''t''</sup>, then the commitments that must be given are:
+* ''c''<sub>0</sub> = ''g''<sup>''s''</sup>,
+* ''c''<sub>1</sub> = ''g''<sup>''a''<sub>1</sub></sup>, 
+* ...
+* ''c''<sub>''t''</sub> = ''g''<sup>''a''<sub>''t''</sub></sup>.
+
+Once these are given, any party can verify their share.  For instance, to verify that {{nowrap|1=''v'' = ''P''(''i'')}} modulo ''q'', party ''i'' can check that
+
+<math>
+g^v
+= c_0 c_1^i c_2^{i^2} \cdots c_t^{i^t}
+= \prod_{j=0}^t c_j^{i^j}
+= \prod_{j=0}^t g^{a_j i^j}
+= g^{\sum_{j=0}^t a_j i^j}
+= g^{P(i)}
+</math>.
+
+This scheme is, at best, secure against computationally bounded adversaries,  namely  the intractability of computing discrete logarithms. Pedersen proposed later a scheme<ref>{{Cite book |last=Pedersen |first=Torben Pryds |title=Advances in Cryptology — CRYPTO '91 |chapter=Non-Interactive and Information-Theoretic Secure Verifiable Secret Sharing |date=1992 |editor-last=Feigenbaum |editor-first=Joan |series=Lecture Notes in Computer Science |volume=576 |language=en |location=Berlin, Heidelberg |publisher=Springer |pages=129–140 |doi=10.1007/3-540-46766-1_9 |isbn=978-3-540-46766-3|doi-access=free }}</ref> where no information about the secret is revealed even with a dealer with unlimited computing power.
+
+== Baghery's hash-based scheme ==
+A recent line of research<ref>{{Cite book |last1=Atapoor |first1=Shahla |last2=Baghery |first2=Karim |last3=Cozzo |first3=Daniele |last4=Pedersen |first4=Robi |chapter=VSS from Distributed ZK Proofs and Applications |series=Lecture Notes in Computer Science |date=2023 |volume=14438 |editor-last=Guo |editor-first=Jian |editor2-last=Steinfeld |editor2-first=Ron |title=Advances in Cryptology – ASIACRYPT 2023 |chapter-url=https://link.springer.com/chapter/10.1007/978-981-99-8721-4_13 |language=en |location=Singapore |publisher=Springer Nature |pages=405–440 |doi=10.1007/978-981-99-8721-4_13 |isbn=978-981-99-8721-4}}</ref><ref name=":0">{{Cite book |last=Baghery |first=Karim |chapter=<math>{\Pi }</math>: A Unified Framework for Computational Verifiable Secret Sharing |series=Lecture Notes in Computer Science |date=2025 |volume=15677 |editor-last=Jager |editor-first=Tibor |editor2-last=Pan |editor2-first=Jiaxin |title=Public-Key Cryptography – PKC 2025 |chapter-url=https://link.springer.com/chapter/10.1007/978-3-031-91829-2_4 |language=en |location=Cham |publisher=Springer Nature Switzerland |pages=110–142 |doi=10.1007/978-3-031-91829-2_4 |isbn=978-3-031-91829-2}}</ref> has proposed a ''unified framework'', for building practical VSS schemes that do not necessarily require homomorphic commitments —a key requirement in traditional constructions such as Feldman's and Pedersen's schemes. The framework allows instantiations with different commitment schemes, including post-quantum secure options such as hash-based commitments. This offers a flexible and efficient approach to build VSS schemes, in which the verifiability of shares is decoupled from the need for homomorphic commitments, which are often tied to assumptions like the [[Discrete logarithm|Discrete Logarithm (DL)]] problem, known to be insecure against quantum adversaries. One instantiation of the new framework<ref name=":0" /> uses hash-based commitments and a [[random oracle]] to construct a hash-based VSS scheme based on [[Secret sharing#Shamir's scheme|Shamir's secret sharing]].  
+
+=== Protocol Overview ===
+
+* '''Sharing Phase:''' Given a secure hash-based [[commitment scheme]] <math>\mathcal{C}</math> and a hash function <math>\mathcal{H}
+</math> (modeled as a random oracle), to share a secret value <math>s
+</math> among <math>n
+</math> parties with threshold <math>t
+</math>, the dealer acts as follows: 
+*# Following Shamir sharing, the dealer samples a random degree-<math>t
+</math> polynomial <math>P(X)
+</math> over a filed or ring, with <math>P(0)=s
+</math>. Each of the <math>n</math> parties will receive a value <math>v_i = P(i)</math> modulo ''<math>q</math>'' as a share.
+*# To prove the validity of the shares, the dealer acts as follows: 
+*## Samples another random degree-<math>t
+</math> polynomial <math>R(X)
+</math> and <math>n
+</math> random values <math>\gamma_1, \dots, \gamma_n
+</math>  from the same filed or ring.
+*## Computes a set of commitments <math>c_i=\mathcal{C}(P(i), R(i), \gamma_i)
+</math> for <math>i=1, 2, \dots, n
+</math>. Note that, the additional randomness <math>\gamma_i
+</math> is used when the secret <math>s
+</math> does not have sufficient entropy, but it can be omitted when sharing a uniformly random secret. Each of the <math>n</math> parties will also receive a value <math>\gamma_i</math> modulo ''<math>q</math>'' as a share.
+*## Calculates a challenge value <math>d
+</math> via a hash function <math>d = \mathcal{H}(c_1, \dots, c_n)
+</math> and then computes a polynomial <math>Z(X) = R(X) + d \cdot P(X)
+</math>.
+*## Broadcasts the commitments <math>c_1, \dots, c_n
+</math> along with <math>Z(X)
+</math> as the proof and privately sends <math>(v_i, \gamma_i)
+</math> as the individual share to party <math>i
+</math>.
+* '''Verification Phase:''' Given an individual share <math>(v_i, \gamma_i)
+</math> and a proof <math>(c_1, \dots, c_n, Z(X))
+</math>, party <math>i
+</math> verifies the correctness of it as below:  
+*# Checks that <math>Z(X)
+</math> is a valid (up to) degree-<math>t
+</math> polynomial. 
+*# Recomputes the challenge value <math>d = \mathcal{H}(c_1, \dots, c_n)
+</math>, and verifies the commitment equation <math>c_i=\mathcal{C}(v_i, Z(i) - dv_i, \gamma_i)
+</math>. 
+
+If the verification fails, similar to Feldman’s and Pedersen’s schemes, the party raises a complaint. If too many complaints (more than <math>t
+</math>) are raised, the dealer is disqualified. In case of a complaint, the dealer can publicly reveal the disputed share to allow global verification. Honest parties can then collectively agree to either continue or disqualify the dealer. 
+
+This scheme supports the sharing of both low-entropy and high-entropy secrets. Moreover, since it relies solely on secure hash functions for commitments and on a (quantum) random oracle, it plausibly achieves security even against quantum adversaries. Additionally, by using only lightweight cryptographic primitives, the scheme is considerably more efficient in practice compared to traditional VSS constructions based on number-theoretic assumptions.
+
+== Benaloh's scheme ==
+Once ''n'' shares are distributed to their holders, each holder should be able to verify that all shares are collectively ''t''-consistent (i.e., any subset ''t'' of ''n'' shares will yield the same, correct, polynomial without exposing the secret).
+
+In [[Secret sharing#Shamir's scheme|Shamir's secret sharing]] scheme the shares <math>s_1,s_2,...,s_n</math> are ''t''-consistent [[if and only if]] the interpolation of the points <math>(1,s_1),(2,s_2),...,(n,s_n)</math> yields a polynomial degree at most {{nowrap|1=''d'' = ''t'' − 1}}.
+
+Based on that observation, Benaloh's protocol can be shown to allow the share holders to perform the required validation while also verifying the dealer's authenticity and integrity.
+
+A second observation is that given the degree of the sum of two polynomials ''F'' and ''G'' is less than or equal to ''t'', either the degrees of both ''F'' and ''G'' are less than or equal to ''t'', or both the degrees of ''F'' and ''G'' are greater than ''t''. This claim is evident due to Polynomial function's Homomorphic property, examples:
+
+case 1: <br />
+:<math>f_1=3x</math>,&nbsp;<math>f_2=11x^6</math>,&nbsp;<math>t=6</math>
+case 2: <br />
+:<math>f_1=18x^7</math>,&nbsp;<math>f_2=-18x^7</math>,&nbsp;<math>t=6</math>
+the case that we canceled: <br />
+:<math>f_1 = 2x^2 + 3x^3</math>,&nbsp;<math>f_2=x+x^7</math>,&nbsp;<math>t=6</math>
+
+'''Interactive proof:'''<br /> The following 5 steps verify the integrity of the dealer to the Share holders:
+* Dealer chooses polynomial ''P'', distributes shares (as per [[Secret sharing#Shamir's scheme|Shamir's secret sharing]] scheme).
+* Dealer constructs a very large number (''k'') of random polynomials <math>P_1, ..., P_k</math> of degree ''t'', and distributes shares.
+* Share-holder chooses a random subset of {{nowrap|''m'' < ''k''}} polynomials.
+* Dealer reveals shares of the ''m'' chosen polynomials <math>P_{i_1}, ..., P_{i_m}</math> and sums of remaining {{nowrap|''k'' − ''m''}} sums <math>P+\textstyle \sum_{j={m+1}}^k P_j</math> then shares the result as well.
+*Each share-holder or verifier ascertains that all revealed polynomials are degree-''t'', and corresponds to its own known share.
+The secret ''s'' remains safe and unexposed.
+
+These 5 steps will be done in small number of iterations to achieve high probability result about the dealer integrity.
+
+'''Diagnosis 1:''' Because the degree of polynomial <math>P+\textstyle \sum_{j={m+1}}^k P_j</math> is less than or equal to ''t'' and because the Dealer reveals the other <math>P_{i_1}, ..., P_{i_m}</math> polynomials (step 4), the degree of the polynomial ''P'' must be less than or equal to ''t'' (second observation case 1, with height probability when these steps are repeated in different iterations).
+
+'''Diagnosis 2:''' One of the parameters for the problem was to avoid exposing the secret which we are attempting to verify. This property is kept through the use of [[Algebra homomorphism]] to perform validation. (A set of random polynomials of degree at most ''t'' together with a set of sums of ''P'' and other polynomials of degree at most ''t'' gives no useful information about ''P''.)
+
+== Secret ballot elections ==
+{{main|End-to-end auditable voting systems}}
+Verifiable secret sharing can be used to build [[end-to-end auditable voting systems]].
+
+Using the technique of verifiable secret sharing one can satisfy the election problem that will be described here.
+
+In the election problem each voter can vote either 0 (to oppose) or 1 (for support), and the sum of all votes will determine election's result. For the election to execute, it is necessary to make sure that the following conditions are fulfilled:
+
+* The voters' privacy should not be compromised.
+* The election administrator must verify that no voter committed fraud.
+
+If using verifiable secret sharing, ''n'' tellers will replace the single election administrator. Each voter will distribute one share of its secret vote to every one of the n tellers. This way the privacy of the voter is preserved and the first condition is satisfied.
+
+Reconstruction of the election's result is easy, if there exist enough {{nowrap|''k'' < ''n''}} tellers to discover polynomial ''P''.
+
+The interactive proof can be generalized slightly to allow verification of the vote shares. Each voter will prove (in the distribution of the secret share phase) to the tellers that his vote is legitimate using the five steps of the interactive proof.
+
+== Round-optimal and efficient verifiable secret sharing ==
+The round complexity of a VSS protocol is defined as the number of communication rounds in its sharing phase; reconstruction can always be done in a single round. There is no 1-round VSS with {{nowrap|''t'' > 1}}, regardless of the number of players. The bounds on perfectly secure (not relying on a [[computational hardness assumption]]) and efficient ([[polynomial time]]) VSS protocols is given below.
+{| class="wikitable"
+|-
+! Number of rounds
+! Security
+|-
+| 1
+| ''t'' = 1, ''n'' > 4
+|-
+| 2
+| ''n'' > 4''t''
+|-
+| 3
+| ''n'' > 3''t''
+|}
+
+== See also ==
+* [[Secret sharing]]
+* [[Secure multiparty computation]]
+* [[Publicly Verifiable Secret Sharing]]
+* [[Verifiable computing]]
+
+== Bibliography ==
+* [[Tal Rabin|T. Rabin]] and M. Ben-Or, Verifiable secret sharing and multiparty protocols with honest majority. In Proceedings of the Twenty-First Annual ACM Symposium on theory of Computing (Seattle, Washington, United States, May 14–17, 1989). {{doi|10.1145/73007.73014}}
+* Rosario Gennaro, Yuval Ishai, Eyal Kushilevitz, [[Tal Rabin]], The Round Complexity of Verifiable Secret Sharing and Secure Multicast. In Proceedings of the thirty-third annual ACM symposium on Theory of computing ( Hersonissos, Greece, Pages: 580 - 589, 2001 )
+* Matthias Fitzi, Juan Garay, Shyamnath Gollakota, [[C. Pandu Rangan]], and Kannan Srinathan, Round-Optimal and Efficient Verifiable Secret Sharing. Theory of Cryptography, Third Theory of Cryptography Conference, TCC 2006, ( New York, NY, USA, March 4–7, 2006 )
+* Oded Goldreich, Secure multi-party computation
+* Josh Cohen Benaloh, Secret Sharing Homomorphisms: Keeping Shares of a Secret.  Proceedings on Advances in cryptology, CRYPTO '86. pp.&nbsp;251–260, 1987
+
+== References ==
+{{Reflist}}
+
+=== Notes ===
+
+[[Category:Cryptography]]

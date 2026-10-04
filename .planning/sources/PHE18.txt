@@ -1,0 +1,2187 @@
+Simple Password-Hardened Encryption Services
+Russell W. F. Lai and Christoph Egger, Friedrich-Alexander University Erlangen-Nuremberg;
+Manuel Reinert, Saarland University; Sherman S. M. Chow, Chinese University of Hong Kong;
+Matteo Maffei, Vienna University of Technology;
+Dominique Schröder, Friedrich-Alexander University Erlangen-Nuremberg
+https://www.usenix.org/conference/usenixsecurity18/presentation/lai
+This paper is included in the Proceedings of the
+27th USENIX Security Symposium.
+August 15–17, 2018 • Baltimore, MD, USA
+978-1-939133-04-5
+Open access to the Proceedings of the
+27th USENIX Security Symposium
+is sponsored by USENIX.
+[page 1]
+Simple Password-Hardened Encryption Services
+1
+Russell W. F. Lai , Christoph Egger
+3
+Sherman S. M. Chow , Matteo Maffei
+1
+Friedrich-Alexander University Erlangen-Nuremberg
+2
+Saarland University
+3
+Chinese University of Hong Kong
+4
+Vienna University of Technology
+Abstract
+Passwords and access control remain the popular choice
+for protecting sensitive data stored online, despite their
+well-known vulnerability to brute-force attacks. A natu-
+ral solution is to use encryption. Although standard prac-
+tices of using encryption somewhat alleviate the prob-
+lem, decryption is often needed for utility, and keeping
+the decryption key within reach is obviously dangerous.
+To address this seemingly unavoidable problem in
+data security, we propose password-hardened encryp-
+tion (PHE). With the help of an external crypto server,
+a service provider can recover the user data encrypted
+by PHE only when an end user supplied a correct pass-
+word. PHE inherits the security features of password-
+hardening (Usenix Security ’15), adding protection for
+the user data. In particular, the crypto server does not
+learn any information about any user data. More impor-
+tantly, both the crypto server and the service provider can
+rotate their secret keys, a proactive security mechanism
+mandated by the Payment Card Industry Data Security
+Standard (PCI DSS).
+We build an extremely simple password-hardened en-
+cryption scheme. Compared with the state-of-the-art
+password-hardening scheme (Usenix Security ’17), our
+scheme only uses minimal number-theoretic operations
+and is, therefore, 30% - 50% more efficient. In fact, our
+extensive experimental evaluation demonstrates that our
+scheme can handle more than 525 encryption and (suc-
+cessful) decryption requests per second per core, which
+shows that it is lightweight and readily deployable in
+large-scale systems. Regarding security, our scheme also
+achieves a stronger soundness property, which puts less
+trust on the good behavior of the crypto server.
+1 Introduction
+Online services store huge amount of sensitive user data
+in their databases, such as email and physical addresses,
+USENIX Association
+1 2
+, Manuel Reinert ,
+4 1
+, and Dominique Schr¨oder
+personal interests, etc. Pragmatically, accesses to this
+data is restricted to authorized users by an access con-
+trol mechanism instead of by encryption and decryp-
+tion, for a very simple reason that (the users of) the on-
+line services eventually need to use them. Nevertheless,
+some information is required to be stored in an encrypted
+form, such as credit card information, as mandated by
+the payment card industry data security standard (PCI
+DSS) [19]. Note that any form of encryption is use-
+less if an attacker gains access to anything which pos-
+sesses the decryption capabilities or leads to the decryp-
+tion. For example, an attacker who gets access to a pass-
+word database can first launch an offline dictionary at-
+tack to obtain user passwords, then logs in as these users
+and “legitimately” requests the online service provider to
+perform decryption. Even worse, an insider or a persis-
+tent attacker who obtains the decryption key can down-
+load the entire database and perform decryption offline.
+It is clear that as long as an online service provider has
+the full capability of decrypting the database, an attacker
+fully compromising it is just as powerful and can launch
+catastrophic attacks.
+1.1 Password-Hardening Services
+To defend against such a powerful attacker, an appeal-
+ing approach is to use external crypto services to pro-
+vide an extra layer of protection. This is a central idea in
+password-hardening (PH) services [10, 16]. In the con-
+text of PH, an online service provider who is providing
+services to end users is itself a client of a crypto server
+providing PH services. Hereinafter, we call the online
+service provider as the server and the crypto server as the
+1
+rate-limiter . When an end user registers with the server,
+the latter cooperates with the rate-limiter to jointly cre-
+ate a record which encrypts the password of the end user.
+Later, when this end user logs in with a candidate pass-
+word, the server cooperates with the rate-limiter again to
+1
+Lai et al. [16] call them the client and the server respectively.
+27th USENIX Security Symposium 1405
+[page 2]
+check if the candidate password is identical to the one
+encrypted in the corresponding record.
+Due to the cooperation requirement above, PH essen-
+tially performs a double encryption of the passwords.
+What makes PH interesting is its set of four fundamen-
+tal guarantees tailored to practical deployment. First,
+the server (or the rate-limiter) alone is unable to check
+whether a candidate password is correct. This means the
+best strategy for any attacker who has fully compromised
+the server is to launch online (instead of offline) attacks.
+Second, the rate-limiter can track the number of unsuc-
+cessful login attempts of each end user, and rate-limit
+password validation requests, and hence online attacks,
+on a per-user basis. The third guarantee is that the rate-
+limiter learns no information about the passwords, mean-
+ing that PH is not just “transferring” the problem to the
+rate-limiter. Lastly, if either the server or the rate-limiter
+is compromised, or if the secret keys are in use for quite
+some time, the parties can jointly execute a key-rotation
+mechanism to refresh their secret keys. Furthermore, the
+key-rotation is seamless to the end users and requires ar-
+guably minimal help from the rate-limiter. Specifically,
+the server can locally update the records of its end users
+without interacting with the rate-limiter or the end users.
+This proactive mechanism provides forward security.
+These strong security guarantees of PH make it very
+difficult for an attacker to get access to the passwords of
+the end users, even if the server is fully compromised.
+However, the protection of PH is confined to just the
+password itself. An attacker who fully compromises the
+server can simply decrypt any encrypted database and re-
+trieve all other related data in it.
+1.2 Password-Hardened Encryption
+The problem of PH services stems from its limitation of
+functionality. In an abstract sense, PH can only “en-
+crypt” a special message: the password. Decryption is
+not possible; one can just test whether a given message
+is encrypted. It is thus not suitable for encrypting gen-
+eral messages. In other words, PH only provides authen-
+tication. To solve this problem, we propose password-
+hardened encryption (PHE) services, which is an exten-
+sion of PH services that goes beyond authentication and
+uses the passwords to secure general data in addition to
+the passwords. PHE aims to ensure that any attacker who
+can compromise the storage of these encrypted data can-
+not decrypt directly.
+The formulation of PHE is similar to that of PH de-
+scribed above, with the following key differences. When
+an end user registers, the server and the rate-limiter
+jointly create a record which not only encrypts the user
+password but also a secret message. The message can be
+a freshly generated key for a symmetric key encryption
+1406 27th USENIX Security Symposium
+scheme (e.g., AES). The server then encrypts any sensi-
+tive information belonging to this end user with this key
+and discards the key after encryption. Later, when the
+end user logs in, the server and the rate-limiter jointly
+validate the given candidate password. If and only if the
+password is correct, the server can then recover the key
+and proceed to decrypt the sensitive user information.
+Figure 1 depicts the basic workflow of a PHE scheme.
+End User Server Rate-Limiter
+(Online Service Provider) (Crypto Service Provider)
+(un, pw) Sample M Encrypt(M)
+1 2
+(e.g., AES key)
+3
+1. Store (un, T)
+Record T
+2. Use M (e.g., to encrypt)
+Encryption
+3. Delete M
+(un, pw) Decrypt(T)
+1 Retrieve T
+2
+3
+1. Use M (e.g., to decrypt)
+Message M
+2. Delete M
+Decryption
+Figure 1: General Workflow of PHE
+1.2.1 Security Guarantee of PHE
+PHE inherits all four fundamental security guarantees
+provided by PH, with the protection of passwords ex-
+tended to additional secret messages as well. In particu-
+lar, PHE inherits the key rotation capability. This makes
+PHE an appealing approach, for example, to conform to
+PCI DSS which requires credit card information to be
+encrypted by a mechanism supporting key rotation.
+With per-user secret messages, each user can now en-
+joy the benefit of encrypting their respective data using
+an independent key. Data leakage is thus limited even if
+some of the keys are compromised. More importantly, if
+the server decides to rotate not only its own secret key
+but also some of the (data-)keys, the rotation is not as
+costly as re-encrypting the whole database.
+In a nutshell, PHE is a one-package data-security solu-
+tion for online service providers who employ password-
+based authentication and store sensitive user data.
+1.2.2 General Applicability of PHE
+PHE can be applied to any scenarios where a password-
+based authentication system is employed to protect user
+USENIX Association
+[page 3]
+data, as a cryptographic replacement to access-control-
+based protection. For example, it can be used by on-
+line retail stores and e-commerce providers to encrypt
+credit card numbers and especially the CVV (card verifi-
+cation values). It can also be used as a more secure pass-
+word vault, where the user password serves as a master
+password for encrypting other (high-entropy) passwords
+(with the aid of the rate-limiter).
+1.3 Our Contributions
+Our contributions can be summarized as follows:
+• We introduce and formalize the notion of PHE in
+order to protect arbitrary user data while retaining
+the functionality and security features of the under-
+lying PH. The definitional framework encompasses
+dedicated cryptographic games as well as a sound-
+ness property that is stronger than the one previ-
+ously adopted in PH services, inasmuch as it puts
+less trust on the good behavior of the rate-limiter.
+• We propose a remarkably simple PHE construc-
+tion. Its novelty lies in the fact that it reduces the
+number of number-theoretic operations (in particu-
+lar, dispenses from the implicit use of ElGamal en-
+cryption) in previous PH services, despite providing
+stronger security guarantees.
+• Our PHE instantiation is between 30% and 50%
+more efficient than previous PH (without E) con-
+structions. Our extensive experimental evaluation
+demonstrated that our PHE scheme is highly effi-
+cient (∼ 10ms per request) and scales well to high-
+throughput scenarios.
+• We prove the security of our construction in the
+random oracle model under the decisional Diffie-
+Hellman (DDH) assumption.
+1.4 Technical Overview
+1.4.1 A Simpler and More Efficient Construction
+To appreciate the technical contribution brought by our
+PHE construction, we first consider a natural attempt
+which builds PHE by using PH as a black box. Such
+a generic construction will likely require the use of zero-
+knowledge proof systems for a complex language de-
+pendent on the PH scheme. Since our aim is to build
+a practical scheme which is plausible for deployment,
+we decide to modify the construction of the PH scheme
+PHOENIX [16] in a non-black-box way to become a PHE
+scheme. More interestingly, it turns out that a major
+component in the construction of PHOENIX – a variant
+USENIX Association
+of the Cramer-Shoup encryption scheme [9] – is unnec-
+essary. With this observation, we design an extremely
+simple PHE scheme (which also gives a much simpler
+PH scheme) as follows.
+To encrypt the message M under the password pw, the
+server and the rate-limiter sample random nonces n and
+S
+n respectively, and jointly compute
+R
+y y
+x x y
+(H H , H H M )
+R,0 S,0 R,1 S,1
+where H = H (n , b) and H = H (n , pw, b) are
+R,b R R S,b S S
+(multiplicative) group elements output by hash functions
+H and H , b ∈ {0, 1}, and x and y are the secret keys
+R S
+of the rate-limiter and the server respectively.
+To decrypt with the password pw, the server computes
+y
+x
+H to recover the hash value H , and sends the lat-
+S,0 R,0
+ter to the rate-limiter. Upon verifying the correctness of
+x x
+H , the rate-limiter returns H . The server then com-
+R,0 R,1
+y
+x
+putes the value H . Together with H , the server can
+S,1 R,1
+then recover M.
+1.4.2 Stronger Soundness using Efficient Proofs
+We observe that in the existing definition of PH [16],
+in the case where the rate-limiter rejects in the valida-
+tion phase, it is indistinguishable to the server whether
+the rate-limiter refuses to entertain the validation request
+(even when the password is correct) or the password in-
+deed does not match the record. To address this issue, we
+define the (strong) soundness property, which requires
+the rate-limiter to explain not only the reasons for accep-
+tance, but also for rejections.
+In any real-world instantiation with strong soundness,
+compromised/cheating rate-limiters which (selectively)
+prevent legitimate logins (using correct passwords) can
+be detected. It further means that external parties can
+serve as rate-limiters with minimal trust requirements.
+To achieve our newly defined soundness, additional
+zero-knowledge proofs need to be generated by the rate-
+limiter during both encryption and decryption. This does
+not impact efficiency in any significant way, as confirmed
+by our experimental evaluation.
+1.4.3 Strengthened yet Simplified Definitions
+From the viewpoint of extending the definition of PH to
+that of PHE, we made the following contributions other
+than the stronger soundness requirement. Firstly, all se-
+curity experiments are modified to reflect attacks against
+not only the passwords but also the secret data to be en-
+crypted. Furthermore, most of the syntax and security
+experiments are more refined and simplified when com-
+paring to their PH counterparts [16]. For example, in the
+definition of PH [16], the username of an end user serves
+as a common input to both the server and the rate-limiter
+27th USENIX Security Symposium 1407
+[page 4]
+in the enrollment and validation protocols. This input is
+actually unnecessary (in the security definition nor in the
+construction) and is not present in our definition.
+In short, apart from adding encryption and decryp-
+tion functionalities, we also make several improvements
+which can also be applicable to PH schemes, in terms of
+both definition and construction.
+1.5 Related Work
+We first briefly recap PH schemes, then overview other
+cryptographic primitives which offer related security
+guarantees but not those fundamental to PHE / PH.
+1.5.1 Password-Hardening Services
+Everspaugh et al. [10] introduced the notion of PH ser-
+vices to replace salted hashes for login validation. Key-
+rotation is also identified as an important property to
+“heal the system” after compromise [10].
+While Everspaugh et al. [10] formally defined
+partially-oblivious pseudorandom functions (PO-PRF)
+services, and informally suggested PH as an application,
+the subsequent work by Schneider et al. [20] attempted
+to give a formal definition (of a closely related notion
+called partially-oblivious commitments) and a scheme
+provably secure under the said definition. Unfortunately,
+the definition of Schneider et al. [20] was shown by
+Lai et al. [16] to be flawed, as they discovered a dev-
+astating attack to the scheme of Schneider et al. [20]
+which extracts user passwords. To capture such attacks
+Lai et al. [16] gave a new security definition. They also
+proposed a scheme PHOENIX which is secure under the
+new definition.
+PHE services extend the security of PH as defined by
+Lai et al. [16] to messages, such that encrypted messages
+can only be decrypted with the correct password and the
+help of the external rate-limiter.
+Finally, we stressed again that our PHE not only per-
+forms much better than the possible approach of applying
+generic zero-knowledge proof to “glue” PH with an en-
+cryption, but also leads to an implicit PH scheme which
+is even more efficient than the state-of-the-art [16].
+1.5.2 Password-Protected Secret Sharing
+The main goal of password-protected secret shar-
+ing (PPSS) or password-authenticated key-exchange
+(PAKE) is also to protect a secret message (of an end
+user, with the help of possibly more than one server) in
+such a way that it can only be recovered using the correct
+password. Unlike the “game-based style” definition used
+in this work and in PH, the security of state-of-the-art
+PPSS/PAKE schemes [12, 13] is usually proven in “sim-
+ulation style” under the UC framework [8].
+1408 27th USENIX Security Symposium
+PPSS in the public-key model implies threshold
+PAKE [2] so we focus on PPSS. While it seems that PHE
+can be constructed from PPSS by having the server hold
+one of the shares and the rate-limiter hold the other, the
+resulting scheme lacks important features of PHE.
+Per-user rate-limiting. While global rate-limiting is
+trivial, note that PHE schemes additionally allow (and
+require) the rate-limiter to count the number of unsuc-
+cessful login attempts of each user, and refuse to provide
+decryption services to the server for a certain user (indi-
+rectly) if the latter has attempted too many unsuccessful
+logins. Existing PPSS schemes do not, nor can be easily
+extended to, support per-user rate-limiting.
+Key-rotation. Most PPSS schemes do not support key-
+rotation. The only existing scheme with key-rotation [5]
+is very inefficient: It requires “a few hundred exponenti-
+ations” per number of shares [5].
+1.5.3 Distributed Password Verification
+Distributed password verification (DPV) protocols [6]
+also require the online service provider to seek help from
+external crypto servers for verifying user passwords.
+Moreover, both notions explicitly feature key-rotation
+mechanisms. Yet, unlike PH, DPV does not explicitly
+support per-user rate limiting, nor can the existing con-
+struction [6] be modified to support it. Unlike PHE, DPV
+does not provide encryption functionality.
+1.5.4 Other Related Work
+Hidden credential retrieval (HCR) [4] also considers hav-
+ing a crypto service to unlock credentials for users who
+hold low-entropy passwords. Not protected by other
+mechanisms, the crypto service in HCR can launch an in-
+evitable offline dictionary attack to recover the user cre-
+dential. HCR does not support key rotation either.
+Password-based key-derivation or encryption [14, 15,
+17] encrypts messages directly using keys derived from
+passwords. As typical passwords have low entropy,
+salt values are also used. Yet, it is still vulnerable to
+brute-force attacks by an attacker who obtained the salts
+database.
+2 Password-Hardened Encryption (PHE)
+We formalize password-hardened encryption, an exten-
+sion of password-hardening, for encrypting messages
+which can only be decrypted by the user password, the
+secret keys of both the server and the rate-limiter.
+USENIX Association
+[page 5]
+2.1 Definition of PHE
+λ
+Let 1 be a λ -bit unary string of 1 which represents the
+security parameter. Let P and M be the password space
+and message space respectively. Let S and R refer to
+the server and the rate-limiter respectively. We denote
+`
+by (u, v) ←$ P 〈S(x), R(y)〉 the protocol P executed by
+the parties S and R with common input `, local inputs x
+and y, and local outputs u and v respectively. We denote
+the empty string by ε.
+A password-hardened encryption (PHE) scheme
+consists of the efficient algorithms and protocols (Setup,
+KGen , KGen , Encrypt, Decrypt, Rotate, Update),
+S R
+which we define as follows:
+Setup and Key Generation. The following algorithms
+initialize our PHE system.
+λ
+pp ← Setup(1 ). The setup algorithm generates the pub-
+lic parameters pp.
+(pk , skS ) ← KGenS (pp). The server runs KGenS (pp)
+S
+to generate a key-pair (pk , skS ).
+S
+(pk , sk ) ← KGen (pp). The rate-limiter runs
+R R R
+KGen (pp) to generate a key-pair (pk , sk ).
+R R R
+We assume that all parties take pp, pk , and pk as
+S R
+inputs in all algorithms and protocols.
+Encryption. When an end user registers for an account
+with password pw ∈ P and a secret message M ∈ M
+(e.g., an AES key, which can also be chosen by the server
+on behalf of the end user), the server engages in the
+(labeled) encryption protocol with the rate-limiter R to
+′
+compute a record T with label ` :
+′ `
+((` , T ), ε) ← Encrypt 〈S(sk , pw, M), R(sk )〉.
+S R
+The server S inputs a secret key sk , a password
+S
+pw ∈ P, a message M ∈ M. The rate-limiter R takes
+as inputs a secret key sk . Both parties take a common
+R
+input label ` = (` , ` ). When the protocol concludes, S
+S R
+′ ′ ′
+outputs a record T with a label ` = (` , ` ). R outputs
+S R
+nothing, denoted by the empty string ε.
+′
+We assume the convention that ` = ` or ` = ε. The
+first condition is an exception which only appears in the
+definition of forward-security, while the second holds in
+all other situations, including normal executions in real-
+′
+world applications. In this case, ` is sampled during the
+′ ′ ′
+protocol execution. The label ` consists of ` and ` ,
+S R
+which can be interpreted as the session identifiers or the
+pseudonyms of the end user assigned by the server and
+the rate-limiter respectively.
+Decryption. When an end user logs in to the service pro-
+vided by the server with a candidate password pw ∈ P,
+the server retrieves the corresponding encryption record
+T and label ` for the user, and engages in the (labeled)
+decryption protocol with the rate-limiter:
+USENIX Association
+`
+(( f , M), ε) ← Decrypt 〈S(sk , pw, T ), R(sk )〉.
+S R
+The server S inputs its secret key sk , the candidate
+S
+password pw, and the retrieved record T . The rate-limiter
+R inputs its secret key sk . Both parties take a com-
+R
+2
+mon input (non-empty) label ` . The server outputs a
+flag f and a message M. The flag f is either ⊥ to in-
+dicate failure (the rate-limiter aborts), 0 if the record or
+the password is invalid, or 1 for a successful login. The
+rate-limiter outputs nothing, i.e., the empty string ε.
+Key Rotation and Record Update. The server S and
+the rate-limiter R may decide to rotate their keys and
+update the records, which can be due to a regular routine
+or a compromise on either side. The process consists of
+two steps, performed without involving any end user.
+First, S and R engage in a key rotation protocol to
+rotate their keys and compute an update token.
+′ ′ ′ ′
+((pk , sk , τ), (pk , sk )) ← Rotate〈S(sk ), R(sk )〉.
+S S R R S R
+Their input is the respective secret key sk and sk .
+S R
+When Rotate concludes, S outputs a rotated key-pair
+′ ′
+(pk , sk ), and an update token τ. R outputs a rotated
+S S
+′ ′
+key-pair (pk , sk ).
+R R
+With the token, S then locally runs an update algo-
+rithm on each record T with label `.
+′ `
+T ← Update (τ, T ). On input a label `, an update token
+τ, and a record T (which encrypts some message M with
+′
+label `), the update algorithm outputs a new record T
+(also encrypting M with label `).
+One may consider a general treatment of update which
+allows changing the encrypted message M. For simplic-
+3
+ity, we assume that M remains unchanged.
+Correctness. A PHE is correct whenever all honestly
+generated records can be successfully decrypted to re-
+cover the encrypted message with the correct password.
+Moreover, if a record passes decryption with respect to
+some secret keys, then the updated record also passes
+decryption with respect to the rotated keys. Since cor-
+rectness is subsumed by soundness and forward security,
+we omit the formal definition.
+2.2 Security of PHE
+PHE is secure against persistent attackers. Intuitively
+key-rotation can be seen as structuring the PHE proto-
+col execution into separate rounds. In each round, the
+attacker can compromise either the rate-limiter or the
+server and use whatever he learned in the next round
+2
+Equivalently, one can think of ` where ` = (` , ` ) as part of
+R S R
+the first message sent from S to R during the execution of the protocol.
+3
+In some scenarios, updating the messages in a certain meaningful
+way should require the consent of the user (i.e., the involvement of the
+user to supply the password), or expect the accompanying system sup-
+ports some advanced functionalities (e.g., when M is used as the secret
+key of AES, it is only useful if AES supports “efficient re-encryption”).
+27th USENIX Security Symposium 1409
+[page 6]
+b λ
+Hid (1 )
+PHE,A
+λ
+1 : pp ←$ Setup(1 ), (pk , skR) ←$ KGenR(pp)
+R
+2 : O := {P〈·, R(sk , . . .)〉 :
+R
+ε ` ∗
+3 : P ∈ {Encrypt , Decrypt , Rotate : ` ∈ {0, 1} }}
+4 : // All rate-limiter outputs are given to adversary,
+′
+5 : // except for sk from Rotate〈·, R(sk )〉.
+R R
+′
+6 : // Rotate〈·, R(skR〉 updates skR embedded in all oracles to sk .
+R
+∗ ∗ ∗ O
+7 : (sk , χ, M , M , st) ←$ A (pp, pk )
+S 0 1 1 R
+∗
+8 : pw ←$ χ
+∗ ∗ ε ∗ ∗ ∗
+9 : ((` , T ), ε) ←$ Encrypt 〈S(sk , pw , M ), R(sk )〉
+S b R
+′ O ∗ ∗
+10 : b ←$ A (st, ` , T )
+2
+′
+11 : return b
+Figure 2: Message Hiding Experiment
+without gaining any additional advantage (as formalized
+in “Forward Security”).
+Both our definitions and our construction assume a
+secure channel when executing honest interactions be-
+tween server and rate-limiter. This assumption is also
+made implicitly in the original definition of PH [16].
+Practically this implies using a TLS connection between
+rate-limiter and server, and updating long-term keys and
+certificates during key-rotation.
+We formalize the security properties of PHE, extend-
+ing those from password-hardening [16]. This obviously
+makes a secure PHE scheme also a secure PH scheme.
+Message Hiding (Figure 2). Strengthening the
+(password-)hiding property of PH, the encrypted mes-
+sage corresponding to a record should also remain hidden
+even if the server (and its secret key) is compromised.
+Specifically, message hiding requires that an adversary
+∗ ∗
+cannot distinguish whether a record T is encrypting M
+0
+∗
+or M , even if these messages, as well as the distribution
+1
+of the password, are chosen by the adversary. However,
+since by functionality the message can be recovered by
+engaging in the decryption protocol with the rate-limiter
+using the correct password, the highest possible security
+level that we can hope for is upper-bounded by the en-
+tropy of the password. Our formalization covers this by
+parameterizing the winning condition of the adversary
+using the distribution of the passwords.
+Formally, we model message hiding as an experi-
+b λ
+ment Hid (1 ) participated by a 2-stage adversary
+PHE,A
+A = (A , A ) acting as the malicious server and a chal-
+1 2
+lenger acting as the honest rate-limiter. The adversary A
+1
+gets access to the encryption, decryption, and key update
+oracles on chosen inputs. Eventually, A outputs a server
+1
+∗
+secret key sk , a password distribution χ, two messages
+S
+∗ ∗
+M and M , and a state st.
+0 1
+∗
+The challenger picks a random password pw from the
+1410 27th USENIX Security Symposium
+∗ ∗
+distribution χ, and encapsulates M into a record T with
+b
+∗ ∗ ∗
+label ` honestly using sk and pw by locally emulating
+S
+the encryption protocol. Note that the communication
+transcript of the emulation is not given to A. Intuitively
+this is justified because the server was honest while the
+record was created and we assume a secure channel.
+∗ ∗
+Finally, A gets ` and T , and must guess whether
+2
+∗ ∗ ′
+M or M is encrypted by outputting a guess b , which is
+0 1
+also output by the experiment.
+Definition 1 (Message Hiding) A PHE scheme PHE is
+message hiding if, for any PPT adversary A = (A , A ),
+1 2
+there exists a negligible function negl (λ ) such that
+∣
+[ ] [ ]∣
+∣ ∣
+0 λ 1 λ
+∣Pr Hid (1 ) = 1 − Pr Hid (1 ) = 1 ∣
+PHE,A PHE,A
+Q
+≤ 2 p + negl (λ ) ,
+∑ i
+i=1
+where the probability related to an experiment outcome
+is taken over the random coins of the experiment, p is the
+i
+probability of the i-th most probable event in the distri-
+bution χ specified by the adversary, and Q is the number
+`
+of times that A queries Decrypt 〈·, R(sk )〉 with input
+2 R
+∗ 4
+label ` = (·, ` ) .
+R
+Partial Obliviousness (Figure 3). Our formalization
+of partial obliviousness follows the recent definition for
+PH [16] closely but is adapted to our PHE setting. This
+property hides the password and the encrypted message
+against a malicious rate-limiter, e.g., during the execution
+of the encryption and decryption protocols. It is partial
+in the sense that it does not guarantee the anonymity of
+the end user. In particular, it might be possible for the
+rate-limiter to link executions of the encryption and de-
+cryption protocols triggered by the same end user.
+Formally, we model partial obliviousness as an exper-
+b
+λ
+iment Obl (1 ) participated by a 3-stage adversary
+PHE,A
+A = (A , A , A ) acting as the malicious rate-limiter,
+1 2 3
+and a “challenger” acting as the honest server. Initially,
+O
+A can interact through the oracles O (denoted by A )
+1
+1
+with the challenger in the protocols for encryption, de-
+cryption, and key-rotation on inputs of its choice. The
+server outputs of the protocols are given to A, with the
+obvious exception of the rotated secret key from the ro-
+tation protocol. Eventually, A outputs two password-
+1
+∗ ∗ ∗ ∗
+message pairs (pw , M , pw , M ), with some state in-
+0 0 1 1
+∗
+formation st to be passed to A . The password pw
+2
+b
+∗
+and message M , where b is specified by the experiment,
+b
+4
+The constant 2 in the upper bound is due to the specific style and
+proof technique which we do not think is inherent: We will eventu-
+b
+ally show that, for our construction, Hid for both b ∈ {0, 1}
+PHE,A
+are indistinguishable to a hybrid experiment except with probability
+Q
+∑ p + negl (λ ). Taking the union bound yields the constant 2.
+i=1 i
+USENIX Association
+[page 7]
+b λ
+Obl (1 )
+PHE,A
+λ
+1 : pp ←$ Setup(1 ), (pk , sk ) ←$ KGen (pp)
+S S S
+2 : O := {P〈S(sk , . . .), ·〉 :
+S
+ε ` ∗
+3 : P ∈ {Encrypt , Decrypt , Rotate : ` ∈ {0, 1} }}
+∗ ∗ ∗ ∗ O
+4 : (pw , M , pw , M , st) ←$ A (pp, pk )
+0 0 1 1 1 S
+′
+5 : // All server outputs are given to A, except for sk from Rotate〈S(skS ), ·〉.
+S
+′
+6 : // Rotate〈S(skS ), ·〉 updates skS embedded in all oracles to skS .
+∗ ∗ ε ∗ ∗
+7 : ((` , T ), st) ←$ Encrypt 〈S(skS , pw , M ), A2(st)〉
+b b
+`
+8 : // The server output ( f , m) from Decrypt 〈S(skS , . . . , ), ·〉 is withheld from A
+∗ ∗ ∗ ∗
+9 : // if (`, pw) = ((`S , ·), pw0) or ((`S , ·), pw1).
+O
+′ ∗ ∗
+10 : b ←$ A (st, ` , T )
+3
+′
+11 : return b
+Figure 3: Partial Obliviousness Experiment
+is called the “challenge password” and “challenge mes-
+sage” respectively.
+The challenger, acting as the server, then engages in
+the encryption protocol using the empty label, the chal-
+lenge password, and the challenge message with the ad-
+versary A2 acting as the rate-limiter. Upon termination,
+∗ ∗
+the challenger outputs a record T with label ` and sends
+them to A3. The adversary A2 outputs a state st which
+will also be passed to A3.
+∗
+After the generation of the challenge record T , A3
+can still interact with the challenger through the oracles,
+except that the decryption oracle will no longer return
+the decryption result to A, if it is queried on inputs con-
+∗ ∗ ∗ ∗
+taining (` , pw ) or (` , pw ). This prevents A from win-
+0 1
+′
+ning trivially. Eventually, A outputs a guess b of which
+3
+password-message pair is chosen as the challenge. The
+′
+experiment then simply outputs the value b .
+Definition 2 (Partial Obliviousness) A PHE scheme
+PHE is partially oblivious if, for any three-stage PPT ad-
+versary A = (A , A , A ), there exists a negligible func-
+1 2 3
+tion negl (λ ) such that
+∣ [ ]
+∣
+0 λ
+∣ Pr Obl (1 ) = 1
+PHE,A
+[ ] ∣
+∣
+1 λ
+− Pr Obl (1 ) = 1 ∣ ≤ negl (λ ) ,
+PHE,A
+where each probability is taken over the random coins of
+the experiment.
+Soundness (Figure 4 and Figure 5). Soundness (Fig-
+ure 4) ensures that if a record and its encrypted message
+are generated by an honest server and a (possibly ma-
+licious) rate-limiter, then the message can be recovered
+by engaging in the decryption protocol using the correct
+password (unless the rate-limiter aborts). On the other
+hand, decrypting using an incorrect password is guaran-
+teed to yield f = 0 (unless the rate-limiter aborts). This
+property arguably suffices for practical applications.
+USENIX Association
+λ
+Soundness (1 )
+PHE,A
+′ λ
+1 : (pk , skS , pw, pw , M, st) ←$ A1(1 )
+R
+ε
+2 : ((`, T ), st) ←$ Encrypt 〈S(sk , pw, M), A (st)〉
+S 2
+′ ` ′
+3 : (( f , M ), st) ←$ Decrypt 〈S(sk , pw , T ), A (st)〉
+S 3
+4 : b ← ( f 6= ⊥)
+0
+′ ′
+5 : b ← (pw = pw ∧ ( f 6= 1 ∨ M 6= M ))
+1
+′
+6 : b ← (pw 6= pw ∧ f 6= 0)
+2
+7 : return b ∧ (b ∨ b )
+0 1 2
+Figure 4: Soundness Experiment
+λ
+StrongSoundness (1 )
+PHE,A
+′ ′ ′ λ
+1 : (pk , sk , `, ` , pw, pw , T, st) ←$ A (1 )
+R S
+`
+2 : (( f , M), st) ←$ Decrypt 〈S(sk , T, pw), A (st)〉
+S 2
+′
+′ ′ ` ′
+3 : (( f , M ), st) ←$ Decrypt 〈S(sk , T, pw ), A (st)〉
+S 3
+′
+4 : b ← (⊥ ∈ {/ f , f }) // Rate-limiter does not abort.
+0
+′ ′ ′ ′
+5 : b ← ((`, pw) = (` , pw ) ∧ ( f , M) 6= ( f , M ))
+1
+6 : // Same labels and passwords, different behaviors
+′ ′ ′
+7 : b ← ((`, pw) 6= (` , pw ) ∧ f = f = 1)
+2
+8 : // Record is valid under different label-password pairs
+9 : return b ∧ (b ∨ b )
+0 1 2
+Figure 5: Strong Soundness Experiment
+To make the rate-limiter even more accountable, the
+strong soundness property guarantees all properties of
+soundness, with some additional ones (Figure 5). These
+additional requirements are similar to those in the bind-
+ing property of PH. Specifically, we additionally require
+that, even for a maliciously generated record, it is infea-
+sible for the malicious rate-limiter to behave inconsis-
+tently without getting caught (assuming that it does not
+abort). The inconsistent behaviors include: 1) convince
+the server to output differently when decrypting the same
+record using the same password and the same label; 2)
+convince the server that the record is valid when decrypt-
+ing with different label-password pairs.
+Definition 3 ((Strong) Soundness) A PHE scheme
+PHE is sound if, for any PPT adversary
+A = (A1, A2, A3), there exists a negligible function
+negl (λ ) such that
+[ ]
+λ
+Pr SoundnessPHE,A(1 ) = 1 ≤ negl (λ ) .
+Furthermore, it is strongly sound if it also holds that
+[ ]
+λ
+Pr StrongSoundness (1 ) = 1 ≤ negl (λ ) .
+PHE,A
+The probabilities are taken over the random coins of the
+corresponding experiment.
+27th USENIX Security Symposium 1411
+[page 8]
+Forward Security (Figure 6). The key rotation phase
+should heal the system in the sense that it renders the old
+secret keys of the server and the rate-limiter useless to the
+adversary. The old secret keys should not help the adver-
+sary in recovering information from an updated record.
+On the other hand, the rotated keys and updated records
+should function the same as freshly generated keys and
+records respectively.
+In order not to consider all possible sequences of cor-
+ruption of the server and the rate-limiter in all security
+properties, we adopt the approach in the original PH def-
+inition [16] to define a strong notion of forward security.
+This property ensures that even for maliciously generated
+records and maliciously generated secret keys for both
+the server and the rate-limiter, the rotated keys and up-
+dated records are indistinguishable to freshly generated
+keys and records respectively, except for the information
+that is preserved for ensuring functionality, e.g., the en-
+crypted messages and the labels.
+Unlike the original definition [16], our definition al-
+lows the adversary to generate multiple records. This
+definition seems not to be equivalent to the single-record
+variant, as an adversary against the single-record variant
+cannot simulate a challenger of the multi-record variant
+without knowing the update token chosen by the chal-
+lenger of the single-record variant.
+Definition 4 (Forward Security) A PHE scheme PHE
+is forward secure if for any two-stage PPT adversary
+A = (A1, A2) there exists a negligible function negl (λ )
+with
+∣ [ ]
+∣
+0 λ
+∣ Pr FwdSec (1 ) = 1
+PHE,A
+[ ] ∣
+∣
+1 λ
+− Pr FwdSec (1 ) = 1 ∣ ≤ negl (λ ) ,
+PHE,A
+where each probability is taken over the random coins of
+the experiments.
+3 Our Construction
+Since PHE is an extension of PH with an encryption
+functionality, it is natural to construct a PHE scheme
+from an existing PH scheme (e.g., [10,16]). Recall that in
+a PH scheme, when a new end-user registers, the server
+and the rate-limiter engage in an enrollment protocol and
+jointly create a record which “encrypts” the password of
+the end user. Later, when the end user logs in with a
+candidate password, the server and the rate-limiter can
+jointly verify whether the candidate password is valid.
+3.1 Why Generic Construction Fails
+Our first attempts are to construct PHE generically from
+PH or PO-PRF. Below, we discuss why these approaches
+1412 27th USENIX Security Symposium
+b λ
+FwdSec (1 )
+PHE,A
+λ
+1 : pp ←$ Setup(1 )
+n
+2 : (skS , skR, {(`i, pw , Ti)} , st) ←$ A1(pp)
+i i=1
+3 : // for some n = poly (λ )
+`i
+4 : ∀i ∈ [n], (( f , M ), ε) ← Decrypt 〈S(sk , pw , T), R(sk )〉
+i i S i i R
+5 : if b = 0 then
+′ ′ ′ ′
+6 : ((pk , sk , τ), (pk , sk )) ←$ Rotate〈S(skS ), R(skR)〉
+S S R R
+′ `
+i
+7 : ∀i ∈ [n], T ←$ Update (τ, Ti)
+i
+8 : else
+′ ′ ′ ′
+9 : (pk , sk ) ←$ KGen (pp), (pk , sk ) ←$ KGen (pp)
+S S S R R R
+′ ′ `i ′ ′
+10 : ∀i ∈ [n], ((`i, Ti ), ε) ←$ Encrypt 〈S(sk , pwi, Mi), R(sk )〉
+S R
+′
+11 : // By the assumed convention, ` = ` ∀i ∈ [n]
+i i
+12 : endif
+′ ′ ′ ′ ′
+13 : b ←$ A2(st, sk , sk , T , . . . , T )
+S R 1 n
+′
+14 : return ((∀i ∈ [n], fi = 1) ∧ b )
+Figure 6: Forward Security Experiment
+are unsatisfactory.
+3.1.1 Generic Construction from PH
+At first glance, a PHE scheme might be built on top of
+a PH scheme, by additionally encrypting the message in
+the enrollment protocol, in such a way that it can be de-
+crypted if and only if a valid candidate password is pro-
+vided. Below, we sketch a plausible construction.
+Suppose there exist a PH scheme and a public-key en-
+cryption (PKE) scheme which are both key-rotatable. In
+the encryption phase, the server and the rate-limiter en-
+gage in the enrollment protocol of the PH scheme. The
+server additionally encrypts the message using PKE to
+the rate-limiter. Later, in the decryption phase, the server
+and the rate-limiter engage in the validation protocol of
+the PH scheme. The server additionally requests the rate-
+limiter to decrypt a possibly blinded / rerandomized ver-
+sion of the ciphertext.
+One can immediately notice that the above construc-
+tion suffers from a mix-and-match attack: The server
+can request decryption of arbitrary combinations of en-
+rollment records and ciphertexts in the decryption phase.
+One way to avoid this issue is to let the rate-limiter sign
+the record-ciphertext pairs as they are created, and let
+the server prove in zero-knowledge that a decryption re-
+quest is on a record-ciphertext pair which is blinded /
+rerandomized from another pair for which it possesses a
+signature. However, such an approach seems inefficient
+since the server likely needs to prove complex statements
+involving PH protocol execution, PKE encryption, and
+signature verification.
+USENIX Association
+[page 9]
+3.1.2 Generic Construction from PO-PRF Services
+We also investigate the possibility of building PHE
+generically from PO-PRF. Similar to the construction of
+symmetric-key encryption from PRFs, where a cipher-
+text C which encrypts message M using key k is com-
+puted as C = (PRF(k, r) ⊕ M, r), one idea is to encrypt a
+message by the output of the PO-PRF as a one-time pad.
+When instantiated with PYTHIA, the only known con-
+struction of PO-PRF, a PRF value is a group element
+k
+e(H (un), H (pw)) in the target group of a crypto-
+1 2
+graphic bilinear map e. A ciphertext of M would thus
+k
+be C = e(H (un), H (pw)) · M. The problem with this
+1 2
+approach is that, after key-rotation (from k to rk where r
+is a random field element), the corresponding ciphertext
+′ r rk r
+becomes C = C = e(H (un), H (pw)) · M , which en-
+1 2
+r
+crypts M instead of M.
+Another idea is to use the output of a PO-PRF as
+the secret key of a key-homomorphic encryption (KHE)
+scheme. However, recall that PRF values of PYTHIA are
+target group elements, and hence the companion KHE
+scheme must have target group elements as secret keys.
+Assuming the decryption algorithm of the KHE scheme
+only uses generic group operations, it seems rather dif-
+ficult to “protect” the secret key, i.e., one may infer
+the secret key from the ciphertext and its correspond-
+ing decryption result by “undoing” the generic group op-
+erations involved in decryption. Additional machinery
+such as another bilinear map might be needed. In other
+words, this approach needs a cryptographic trilinear map
+of which no known efficient construction exists.
+3.2 Non-Black-Box Approach: Intuition
+We adopt an alternative approach which upgrades the
+PH scheme PHOENIX by Lai et al. [16] in a non-black-
+box way into an efficient PHE scheme. The transform is
+based on the observation below: In the validation proto-
+col of PHOENIX, the server first sends to the rate-limiter
+a PKE ciphertext encrypting a pseudorandom value gen-
+erated by the rate-limiter. The latter decrypts the cipher-
+text and checks whether the pseudorandom value is well-
+formed, or equivalently whether the candidate password
+is valid. If so, it proves the well-formedness in zero-
+knowledge to the server. The rate-limiter essentially pro-
+vides an “equality check service” to the server. With
+this observation, the idea is to turn such a service into
+a “conditional decryption service” where decryption is
+performed if the equality check is satisfied.
+However, we can do even better. Observe that the
+use of PKE in PHOENIX is actually not necessary: It
+does not offer protection against a malicious rate-limiter
+since the latter knows the decryption key anyway. It
+also does not offer protection against a malicious server,
+USENIX Association
+since the (password-)hiding property relies on the fact
+that the server must guess the correct password to derive
+(a ciphertext of) the pseudorandom value. We believe
+that the use of PKE in PHOENIX is inherited from the
+scheme [20] the authors were trying to fix.
+In the following, we construct an extremely simple
+PHE scheme by taking the core idea of PHOENIX, strip-
+ping off the PKE operations, and adding a (symmetric-
+key) encryption mechanism for messages. The only
+drawback of removing the PKE operations seems to
+be that we now explicitly require that the communi-
+cation between the server and the rate-limiter is done
+through a secure channel, which was implicitly assumed
+5
+in PHOENIX .
+Along with the simplification and the upgrade, we also
+let the rate-limiter generate a proof even if the pseudo-
+random value given by the server, or equivalently the
+given candidate password, is invalid (which was missing
+in PHOENIX). With these modifications the scheme sat-
+isfies the strong soundness definition (which subsumes
+binding), making the rate-limiter more accountable.
+3.3 Description of Construction
+Let G be a finite multiplicative cyclic group of order
+q with identity element I. Let Π.(Gen, Prove, Vf) be
+a non-interactive zero-knowledge proof of knowledge
+(NIZKPoK) scheme for discrete logarithm representa-
+tions in G (e.g., the generalized Schnorr protocol). Let
+∗
+H , H : {0, 1} → G be hash functions (to be modeled
+S R
+as random oracles in the security proof). Let the pass-
+∗
+word space and message space to be P := {0, 1} and
+M := G respectively. Our construction is as follows.
+Setup and Key Generation (Figure 7). The setup pro-
+cedure generates a common reference string crs (which
+defines H and H ) and a generator G of the group G.
+S R
+The server and the rate-limiter generate their keys using
+KGen and KGen respectively and individually. The
+S R
+server secret key consists of an integer y ∈ Z . The rate-
+q
+x
+limiter secret key is x ∈ Z and the public key is X = G .
+q
+Encryption (Figure 8). When a new end-user registers
+for a new account with the server, the server engages in
+an encryption protocol with the rate-limiter. The server
+inputs its secret key, the password pw, and the message
+M, while the rate-limiter inputs its secret key. (As men-
+tioned in the discussion of the definitions, the input label
+` is always an empty string in real-world usage.)
+The protocol is as follows. In the usual case where `
+is empty, the server and the rate-limiter sample random
+nonces n and n respectively. These nonces serve as
+S R
+5
+In the hiding experiment, the communication transcript of the en-
+rollment protocol for creating the challenge record is not given to the
+adversary. Their security proof indeed makes use of this fact.
+27th USENIX Security Symposium 1413
+[page 10]
+λ
+Setup (1 ) KGen (pp)
+R
+λ
+crs ←$ Π.Gen(1 ) x ←$ Z
+q
+x
+G ←$ G X ← G
+return (crs, G) pk ← X
+R
+sk ← x
+R
+KGen (pp)
+S
+return (pk , sk )
+R R
+pk ← ε
+S
+sk ← y ←$ Z
+S q
+return (pk , sk )
+S S
+Figure 7: Setup and Key Generation of PHE
+session identifiers or pseudonyms of the registering end-
+user. Otherwise, if ` is non-empty, the parties simply
+parse it as the tuple (n , n ).
+R S
+Next, the parties jointly create the ciphertext
+x y x y y 6
+(H H , H H M ) , where H = H (pw, n , b)
+S,b S S
+R,0 S,0 R,1 S,1
+7
+and H = H (n , b) for b ∈ {0, 1} . To do so, the rate-
+R,b R R
+x x
+limiter sends the tuple (H , H ) along with the rate-
+R,0 R,1
+limiter nonce n to the server. The latter completes the
+R
+y y y
+ciphertext by multiplying the tuple with (H , H M )
+S,0 S,1
+(component-wise). Finally, the server stores the resulting
+ciphertext as the record T and the nonces n and n as
+S R
+′
+the label ` for the registering end-user.
+Decryption (Figure 9). When an end user logs in with
+a candidate password pw, the server looks up its corre-
+sponding record T and label `, and engages in the de-
+cryption protocol with the rate-limiter. The server inputs
+its secret key sk , the label `, the record T , and the pass-
+S
+word pw. The rate-limiter inputs its secret key sk and
+R
+the label `. In a slightly different formulation, we can let
+the server send ` with the first message to the rate-limiter.
+Recall that the record T is in the form (T , T ) =
+0 1
+x y x y y
+(H H , H H M ). To begin, the server computes
+R,0 S,0 R,1 S,1
+y x
+C as T /H (pw, n , 0) , which is equal to H if the
+0 0 S S R,0
+password pw is correct. It sends C to the rate-limiter,
+0
+x
+who checks if C0 is indeed equal to H . If so it sends
+R,0
+x
+H , and a proof that the computation is done faithfully,
+R,1
+back to the server. The latter then verifies the proof, re-
+−y
+−x 1/y
+covers M as (T1H H ) , and outputs the flag f = 1
+R,1 S,1
+and the message M. Otherwise, the rate-limiter proves
+x
+that C0 and H are not equal. The server verifies the
+R,0
+proof and outputs the flag f = 0 (and M = ε).
+Key Rotation and Update (Figure 10). When either
+one of the server and the rate-limiter is compromised, or
+due to a regular routine, they may engage in a key rota-
+tion protocol to rotate their (public and) secret keys such
+6 y
+The purpose of encrypting M instead of M is to “absorb” the effect
+of key-rotation to y, so that M does not change after key-rotation.
+7
+The input b essentially splits H (and H ) into two independent
+R S
+hash functions, thus saving the need to have a two-integer secret key.
+1414 27th USENIX Security Symposium
+that they are distributed identically as freshly generated
+keys. Then, the server locally runs the update algorithm
+on each record so that it is valid with respect to the new
+keys. Note that the update is done without knowing the
+passwords and messages corresponding to the records.
+In the key rotation protocol, the rate-limiter generates
+a tuple of random integers (α, β ) and sends it to the
+8 ′
+server . The latter updates its secret key to y = αy.
+′
+Similarly, the rate-limiter updates its secret key to x =
+′
+′ x
+αx + β . It also publishes its new public key X = G .
+To update each encryption record T without knowing
+the encrypted message and the corresponding password,
+the server runs the update algorithm on each record T
+with its label ` = (nR, nS ). Recall that a record T is in the
+y y
+x x y
+form (T0, T1) = (H H , H H M ). The algorithm
+R,0 S,0 R,1 S,1
+′ ′ ′
+simply computes T = (T , T ) as
+0 1
+′ ′ α β α β
+(T , T ) =(T H , T H )
+0 1 0 1
+R,0 R,1
+αx+β αy αx+β αy
+αy
+=(H H , H H M )
+R,0 S,0 R,1 S,1
+′ ′ ′ ′ ′
+x y x y y
+=(H H , H H M ).
+R,0 S,0 R,1 S,1
+Correctness. The correctness of the scheme follows
+immediately from the completeness of the NIZKPoK
+scheme, and is subsumed by the soundness property.
+3.4 Security Analysis
+We state our formal results with proof sketches. Full
+proofs are postponed to Appendix A.
+Theorem 1 (Partial Obliviousness) Assume that DDH
+is hard in G. Then, in the random oracle model, our
+construction achieves partial obliviousness.
+Proof 1 (Proof sketch) The proof is based on the obser-
+vation that the adversary can only obtain (pseudoran-
+∗ ∗ ∗ ∗
+dom) hashes of (pw , M ) but not (pw , M ), since
+b b 1−b 1−b
+(essentially) the only way to obtain the latter is by query-
+∗
+ing the decryption oracle on (`, pw) where ` = (` , ·) and
+S
+∗
+pw = pw , which is refused by the oracle.
+1−b
+Theorem 2 (Message Hiding) If Π is zero-knowledge
+and DDH is hard in G, then our construction achieves
+message hiding in the random oracle model.
+Proof 2 (Proof sketch) The core of the proof relies on
+the fact that the adversary must submit a pseudorandom
+value in order to gain any useful information about the
+∗
+challenge message M . However, since the pseudoran-
+b
+dom value is masked by the (pseudorandom) hash of the
+8
+It is also possible to have the server and the rate-limiter jointly
+generate these values, so that both parties are convinced that the values
+are truly random. Yet, this is not necessary for proving security in our
+model.
+USENIX Association
+[page 11]
+`
+Encrypt 〈S(sk , pw, M), ·〉
+S
+parse pk as X, parse sk as y
+R S
+if ` 6= ε then
+parse ` as (n , n )
+R S
+else
+λ
+n ← {0, 1}
+S
+endif
+H ← H (pw, n , 0), H ← H (pw, n , 1)
+S,0 S S S,1 S S
+receive (n ,C, π) from R
+R
+H ← H (n , 0), H ← H (n , 1)
+R,0 R R R,1 R R
+x x x
+stmt ← “∃x s.t. (C ,C , X) = (H , H , G )”
+0 1 R,0 R,1
+if Π.Vf(crs, stmt, π) = 0 then
+return ⊥
+endif
+y y y
+T ← (C H , C H M )
+0 S,0 1 S,1
+′
+` ← (n , n )
+R S
+′
+return (` , T )
+Figure 8: Encryption Protocol of PHE
+∗
+challenge password pw , the only way to obtain the value
+∗
+is through guessing pw .
+Theorem 3 (Strong Soundness) If Π is sound and has
+the proof of knowledge property, then our construction is
+strongly sound.
+Proof 3 (Proof sketch) The proof follows almost imme-
+diately from the soundness and the proof of knowledge
+property of Π: An adversary against (strong) soundness
+must convince an honest server to either draw an incor-
+rect conclusion about the validity of a record or a can-
+didate password, or recover a different message which
+is not encrypted in the record. This means that the ad-
+versary is able to produce proofs of contradicting state-
+ments, one of which must be false. We can thus use such
+an adversary as a black-box to break the soundness of Π.
+Theorem 4 (Forward security) Our construction is
+perfectly forward secure.
+Proof 4 (Proof sketch) The truth of the claim follows
+′ ′ 2
+from the fact that, for any tuples (x, y) and (x , y ) in Z ,
+q
+′ ′
+there exists a unique mapping (x , y ) = (αx + β , αy) de-
+2 ′ ′
+fined by (α, β ) in Z which maps (x, y) to (x , y ).
+q
+4 Evaluation and Deployment
+We report the performance evaluation of our prototype
+implementation and discuss the possibility of practi-
+USENIX Association
+`
+Encrypt 〈·, R(sk )〉
+R
+parse sk as x
+R
+if ` 6= ε then
+parse ` as (n , n )
+R S
+else
+λ
+n ← {0, 1}
+R
+endif
+H ← H (n , 0), H ← H (n , 1)
+R,0 R R R,1 R R
+x x
+C = (C ,C ) ← (H , H )
+0 1
+R,0 R,1
+x x x
+stmt ← “∃x s.t. (C ,C , X) = (H , H , G )”
+0 1 R,0 R,1
+wit ← x
+π ← Π.PoK(crs, stmt, wit)
+send (n ,C, π) to R
+R
+return ε
+cal deployment. We use SHA256 for the hash func-
+tions and NIST P-256 for the group G. For the zero-
+knowledge proofs, we use sigma protocols [7] based on
+Fiat-Shamir [11] for equality and inequality of discrete
+logarithm representations.
+4.1 Evaluation
+For a detailed evaluation, we implemented our scheme
+using the Charm [1] crypto prototyping library and the
+Falcon Web Framework. Data is passed through GET
+parameters to the crypto service and the results are com-
+municated back in JSON. We used a dedicated virtual
+machine on an off-the-shelves server and assigned one
+up to eight cores to the virtual machine. The host sys-
+tem for the local setup is running nginx and uwsgi on a
+10-core Intel Xeon E5-2640 CPU.
+For all studies, we assume an https connection with
+keep-alive. We consider this realistic for busy sites where
+a dedicated connection is kept open between the PHE
+service and the user-facing web server.
+To estimate the resources needed, we evaluated the
+throughput of the PHE rate-limiter. The measurements
+are obtained using the Apache benchmark tool. As
+shown in Figure 11, the PHE crypto service perfectly
+scales to more cores and can handle more than 525 en-
+cryption and (successful) decryption (i.e., registration
+and login) requests per second (per core). As shown
+in Table 1, this is a significant improvement even com-
+pared to PHOENIX which has no encryption functional-
+27th USENIX Security Symposium 1415
+[page 12]
+`
+Decrypt 〈S(sk , pw, T ), ·〉
+S
+parse pk as X
+R
+parse sk as y
+S
+parse T as (T , T )
+0 1
+parse ` as (n , n )
+R S
+H ← H (n , 0), H ← H (n , 1)
+R,0 R R R,1 R R
+H ← H (pw, n , 0), H ← H (pw, n , 1)
+S,0 S S S,1 S S
+−y
+C ← T H
+0 0
+S,0
+send C to R
+0
+receive ( f ,C , π) from R
+1
+if f = 1 then
+x x x
+stmt ← “∃x s.t. (C ,C , X) = (H , H , G )”
+0 1 R,0 R,1
+−y
+−1 1/y
+M ← (T1C H )
+1 S,1
+elseif f = 0 ∧C1 6= I then
+α β α β
+stmt ← “∃(α, β ) s.t. (C , I) = (C H , X G )”
+1 0
+R,0
+M ← ε
+endif
+if Π.Vf(crs, stmt, π) = 1 then
+return ( f , M)
+endif
+return (⊥, ε)
+Figure 9: Decryption Protocol of PHE
+HTTPS keep-alive
+static page > 10, 000
+parameter 2, 607.16
+PYTHIA eval 128.50
+Schneider et al. enroll 380.37
+Schneider et al. validate 221.75
+PHOENIX enroll 1, 557.81
+PHOENIX validate 371.34
+PHE encrypt 525.04
+PHE decrypt 524.21
+Table 1: Rate-Limiter Requests per Second
+ity: PHOENIX can process 371 validation requests using
+similar hardware [16]. Enrollment in PHOENIX is sig-
+nificantly cheaper (1500 requests per second [16]) than
+encryption in our scheme, as the former does not involve
+any zero-knowledge proofs. PYTHIA is even slower due
+to the pairing-based construction and achieves 129 en-
+rollment or validation requests per second [16].
+Finally, we measure the throughput of the server.
+Since the server needs to perform twice the amount of
+1416 27th USENIX Security Symposium
+`
+Decrypt 〈·, R(sk )〉
+R
+parse sk as x
+R
+parse ` as (n , n )
+R S
+receive C from S
+0
+H ← H (n , 0), H ← H (n , 1)
+R,0 R R R,1 R R
+x
+if C = H then
+0
+R,0
+x
+f ← 1, C ← H
+1 R,1
+x x x
+stmt ← “∃x s.t. (C ,C , X) = (H , H , G )”
+0 1 R,0 R,1
+wit ← x
+else
+r −rx
+f ← 0, r ←$ Z , C ← C H
+q 1 0
+R,0
+α β α β
+stmt ← “∃(α, β ) s.t. (C , I) = (C H , X G )”
+1 0
+R,0
+wit ← (α, β ) = (r, −rx)
+endif
+π ← Π.PoK(crs, stmt, wit)
+send ( f ,C , π) to S
+1
+return ε
+exponentiations than the rate-limiter does, it is expected
+that the throughput of the server is roughly half that of
+the rate-limiter. This expectation is indeed confirmed
+by the evaluation Figure 12, in which the server is uti-
+lizing the same set of machines as were used for the
+rate-limiter-side evaluation. Specifically, the server can
+process about 250 requests per core per second. Al-
+though no measurement of the server throughput is avail-
+able for PHOENIX [16], we expect our scheme comes
+on top since fewer exponentiations (e.g., encryption and
+rerandomization in PHOENIX) are required. On the other
+hand, since the server in PYTHIA does nothing but equal-
+ity checks, its computation cost should be negligible.
+Considering current recommendations for best prac-
+tice [21] on password hashing we note that algorithms
+like scrypt or Argon2 [3] are usually configured to limit
+login throughput to tens of requests per second which
+is significantly slower than the overhead introduced by
+PHE. It might be advisable to instantiate H with such
+S
+a state-of-the-art hashing function for maximum protec-
+tion. When doing so the overhead of PHE becomes tiny.
+USENIX Association
+[page 13]
+Rotate〈S(sk ), R(sk )〉
+S R
+Client S
+parse sk as y
+S
+(α, β )
+′
+y ← αy
+τ ← (α, β )
+′
+pk ← ε
+S
+′ ′
+sk ← y
+S
+′ ′
+return (pk , sk , τ)
+S S
+Figure 10: Key-Rotation Protocol of PHE
+3,000
+Encrypt
+Decrypt-Success
+2,500
+Decrypt-Fail
+2,000
+1,500
+req/s
+1,000
+500
+1-core2-core 4-core 8-core
+Figure 11: Rate-Limiter throughput in req/s
+4.2 Scalability
+Regarding the scalability of PHE, we make two remarks.
+First, note that the state kept by the rate-limiter for each
+server is small: It consists of one counter per end user
+of the server, solely for rate-limiting purposes. Second,
+instances of the encryption, decryption, and key rotation
+protocols (for the same or different servers) are indepen-
+dent. Thus, it is expected that the throughput of the rate-
+limiter scales linearly with the number of cores, except
+for the inevitable overhead for threading.
+4.3 Possibility of Deployment
+We envision a practical deployment of the system due to
+a mutual benefit of all parties – end users, online service
+providers, and crypto service providers.
+End Users. As the end users are registered for the ser-
+vices provided by the online service providers, we as-
+sume that the latter is trusted to a certain degree. Al-
+USENIX Association
+`
+Update (τ, T )
+Server R parse pk as X
+R
+parse sk as x parse ` as (n , n )
+R R S
+α, β ←$ Z parse τ as (α, β )
+q
+parse T as (T , T )
+0 1
+H ← H (n , 0)
+R,0 R R
+′
+x ← αx + β H ← H (n , 1)
+R,1 R R
+β
+′ α
+T ← T H
+0 0 R,0
+′
+′ x
+pk ← G
+′ α β
+R
+T ← T H
+1 1 R,1
+′ ′
+sk ← x
+R ′ ′ ′
+return T ← (T , T )
+0 1
+′ ′
+return (pk , sk )
+R R
+Encrypt
+Decrypt-Success
+1,500
+Decrypt-Fail
+1,000
+req/s
+500
+1-core2-core 4-core 8-core
+Figure 12: Server throughput in req/s
+though a new party, namely the rate-limiter, is introduced
+for the transition from an existing, say access-control-
+based, data security solution to the more secure PHE so-
+lution, the end users need not trust any additional parties
+due to the obliviousness property against rate-limiters. In
+fact, the transition to PHE even reduces trust in the online
+service providers, since the latter can no longer decrypt
+user data by themselves.
+Online Service Providers. By providing a better secu-
+rity solution for the end users, an online service provider
+can improve its image which potentially popularizes its
+services. The risk of financial losses due to data leak-
+age is also reduced, since attackers would now need to
+fully compromise both the online service provider and
+the rate-limiter to decrypt user data. This is particularly
+important for small companies whose developers are not
+specialized in security. Assuming that the rate-limiters
+are developed and maintained by security experts, it is a
+reasonable assumption that these rate-limiters are much
+harder to attack.
+27th USENIX Security Symposium 1417
+[page 14]
+Crypto Service Providers. Crypto service providers
+have financial incentives to run and maintain rate-
+limiters, assuming online service providers and end users
+are willing to invest in better security. The PHE solu-
+tion also introduces a better division of labor: Security
+experts can focus on developing and maintaining rate-
+limiters which are specialized in security, while online
+service providers can focus on providing (non-security)
+services they used to provide.
+4.4 Conversion of Existing Systems
+An existing system can be converted gradually in at least
+two ways. As an end user logs in, the server can retrieve
+the record from the existing system (e.g., salted hash),
+and create a new record encrypting a random message M
+using PHE.
+To convert the system in a single batch conver-
+sion step, assuming the existing system stores pass-
+words in the form of salted hashes (n , H(n , pw)),
+S S
+the server samples a random message M, further
+y y
+hashes each record to compute (n , H H ) =
+S
+S,0 S,1
+y y y
+(nS , H(H(nS , pw), 0) , H(H(nS , pw), 1) M ) (modeling
+H as a random oracle and interpreting its output as a
+group element), and communicate with the rate-limiter
+to complete the PHE record.
+Either way, the random message M is used as a sym-
+metric key (e.g., for AES) to encrypt the existing (plain-
+text) profile of the end user, and is discarded after en-
+cryption. Note that for both approaches, the entire trans-
+formation happens at the back-end and does not require
+special actions from the end user.
+5 Conclusion
+We have proposed and constructed password-hardened
+encryption (PHE) services, an extension to password-
+hardening (PH) services, which not only protects pass-
+words but also user data stored by an online service
+provider, even if the latter is fully compromised. This
+is achieved with the aid of an external yet minimally
+trusted rate-limiter. PHE inherits all useful properties of
+PH, namely obliviousness, hiding and forward security,
+and features a stronger soundness property which makes
+the rate-limiter more accountable. Forward security, or
+the ability to rotate secret keys, is particularly important
+in the data security context and is explicitly required by
+standards such as the PCI DSS [19].
+Our construction is obtained by taking the core idea
+behind a recent PH scheme PHOENIX [16], greatly sim-
+plifying it, and augmenting it with encryption function-
+ality. The result is an extremely simple and efficient
+PHE scheme, which can be readily deployed in existing
+online services without affecting the end users at all or
+1418 27th USENIX Security Symposium
+changing the database infrastructure significantly. The
+scheme incurs an even milder overhead than existing PH
+schemes, and scales well to a large number of end users
+and servers.
+This work opens up a number of research directions.
+First, it would be interesting to explore cryptographic
+techniques to achieve rate limiting while preserving end-
+user anonymity and / or do so in a distributed manner
+with more than one rate-limiter. The second is to con-
+sider a stronger attacker model, in which the attacker
+can partly observe the messages exchanged between the
+end user and the server in the decryption phase. In this
+setting, it is inevitable for the end user to also perform
+cryptographic operations, which in turns allows stronger
+security guarantees. The third is to revisit other crypto-
+graphic primitives in the password-hardened paradigm.
+Given the seamless nature of such paradigm (in the view
+of the end users), it is more likely for the cryptographic
+primitives to be deployed. Finally, new constructions,
+perhaps based on other (e.g., lattice-based) complexity
+assumptions or without using the random oracle, and
+more efficient instantiations are always welcome.
+Acknowledgments. This research is based upon
+work supported by the German research founda-
+tion (DFG) through the collaborative research center
+1223, by the German Federal Ministry of Education
+and Research (BMBF) through the project PROMISE
+(16KIS0763), and by the state of Bavaria at the Nurem-
+berg Campus of Technology (NCT). NCT is a re-
+search cooperation between the Friedrich-Alexander-
+Universit¨at Erlangen-N¨urnberg (FAU) and the Technis-
+che Hochschule N¨urnberg Georg Simon Ohm (THN).
+This work is partially supported in parts by
+Germany/Hong Kong Joint Research Scheme (G-
+CUHK406/17) of the Germany Academic Exchange Ser-
+vice (DAAD) and the Research Grants Council (RGC),
+University Grant Committee of Hong Kong, and General
+Research Funds (CUHK 14201914) of RGC. Part of the
+work of the first author was done when he was with The
+Chinese University of Hong Kong.
+This work is also partially supported by the European
+Research Council (ERC) under the European Union’s
+Horizon 2020 research (grant agreement No 771527-
+BROWSEC), by Netidee through the project EtherTrust
+(grant agreement 2158), by the Austrian Research Pro-
+motion Agency through the Bridge-1 project PR4DLT
+(grant agreement 13808694) and COMET K1 SBA.
+References
+[1] AKINYELE, J. A., GARMAN, C., MIERS, I.,
+PAGANO, M. W., RUSHANAN, M., GREEN, M.,
+AND RUBIN, A. D. Charm: a framework for
+USENIX Association
+[page 15]
+rapidly prototyping cryptosystems. Journal of
+Cryptographic Engineering 3, 2 (2013), 111–128.
+[2] BAGHERZANDI, A., JARECKI, S., SAXENA, N.,
+AND LU, Y. Password-protected secret sharing.
+In ACM CCS 11 (Chicago, Illinois, USA, Oct. 17–
+21, 2011), Y. Chen, G. Danezis, and V. Shmatikov,
+Eds., ACM Press, pp. 433–444.
+[3] BIRYUKOV, A., DINU, D., AND KHOVRATOVICH,
+D. Argon2: New generation of memory-hard
+functions for password hashing and other applica-
+tions. In IEEE European Symposium on Security
+and Privacy, EuroS&P 2016, Saarbr¨ucken, Ger-
+many, March 21-24, 2016 (2016), IEEE, pp. 292–
+302.
+[4] BOYEN, X. Hidden credential retrieval from a
+reusable password. In ASIACCS 09 (Sydney, Aus-
+tralia, Mar. 10–12, 2009), W. Li, W. Susilo, U. K.
+Tupakula, R. Safavi-Naini, and V. Varadharajan,
+Eds., ACM Press, pp. 228–238.
+[5] CAMENISCH, J., ENDERLEIN, R. R., AND
+NEVEN, G. Two-server password-authenticated
+secret sharing UC-secure against transient corrup-
+tions. In PKC 2015 (Gaithersburg, MD, USA,
+Mar. 30 – Apr. 1, 2015), J. Katz, Ed., vol. 9020
+of LNCS, Springer, Heidelberg, Germany, pp. 283–
+307.
+[6] CAMENISCH, J., LEHMANN, A., AND NEVEN, G.
+Optimal distributed password verification. In ACM
+CCS 15 (Denver, CO, USA, Oct. 12–16, 2015),
+I. Ray, N. Li, and C. Kruegel:, Eds., ACM Press,
+pp. 182–194.
+[7] CAMENISCH, J., AND SHOUP, V. Practical ver-
+ifiable encryption and decryption of discrete log-
+arithms. In CRYPTO 2003 (Santa Barbara, CA,
+USA, Aug. 17–21, 2003), D. Boneh, Ed., vol. 2729
+of LNCS, Springer, Heidelberg, Germany, pp. 126–
+144.
+[8] CANETTI, R. Universally composable security: A
+new paradigm for cryptographic protocols. In 42nd
+FOCS (Las Vegas, NV, USA, Oct. 14–17, 2001),
+IEEE Computer Society Press, pp. 136–145.
+[9] CRAMER, R., AND SHOUP, V. A practical pub-
+lic key cryptosystem provably secure against adap-
+tive chosen ciphertext attack. In CRYPTO’98
+(Santa Barbara, CA, USA, Aug. 23–27, 1998),
+H. Krawczyk, Ed., vol. 1462 of LNCS, Springer,
+Heidelberg, Germany, pp. 13–25.
+USENIX Association
+[10] EVERSPAUGH, A., CHATERJEE, R., SCOTT, S.,
+JUELS, A., AND RISTENPART, T. The Pythia
+PRF service. In 24th USENIX Security Symposium
+(USENIX Security 15) (Washington, D.C., 2015),
+USENIX Association, pp. 547–562.
+[11] FIAT, A., AND SHAMIR, A. How to prove your-
+self: Practical solutions to identification and signa-
+ture problems. In CRYPTO’86 (Santa Barbara, CA,
+USA, Aug. 1987), A. M. Odlyzko, Ed., vol. 263
+of LNCS, Springer, Heidelberg, Germany, pp. 186–
+194.
+[12] JARECKI, S., KIAYIAS, A., AND KRAWCZYK,
+H. Round-optimal password-protected secret shar-
+ing and T-PAKE in the password-only model. In
+ASIACRYPT 2014, Part II (Kaoshiung, Taiwan,
+R.O.C., Dec. 7–11, 2014), P. Sarkar and T. Iwata,
+Eds., vol. 8874 of LNCS, Springer, Heidelberg,
+Germany, pp. 233–253.
+[13] JARECKI, S., KIAYIAS, A., KRAWCZYK, H., AND
+XU, J. TOPPSS: Cost-minimal password-protected
+secret sharing based on threshold OPRF. In ACNS
+17 (Kanazawa, Japan, July 10–12, 2017), D. Goll-
+mann, A. Miyaji, and H. Kikuchi, Eds., vol. 10355
+of LNCS, Springer, Heidelberg, Germany, pp. 39–
+58.
+[14] KALISKI, B. RFC 2298: PKCS #5: Password-
+Based Cryptography Specification Version 2.0. In-
+ternet Activities Board, Sept. 2000.
+[15] KELSEY, J., SCHNEIER, B., HALL, C., AND
+WAGNER, D. Secure applications of low-entropy
+keys. In ISW’97 (Tatsunokuchi, Japan, Sept. 17–19,
+1998), E. Okamoto, G. I. Davida, and M. Mambo,
+Eds., vol. 1396 of LNCS, Springer, Heidelberg,
+Germany, pp. 121–134.
+¨
+[16] LAI, R. W. F., EGGER, C., SCHR ODER, D., AND
+CHOW, S. S. M. Phoenix: Rebirth of a cryp-
+tographic password-hardening service. In 26th
+USENIX Security Symposium (USENIX Security
+17) (Vancouver, BC, 2017), USENIX Association,
+pp. 899–916.
+[17] MORIARTY, K. M., KALISKI, B., AND RUSCH,
+A. RFC 8018: PKCS #5: Password-Based Cryp-
+tography Specification Version 2.1. Internet Activ-
+ities Board, Jan. 2017.
+[18] NAOR, M., AND REINGOLD, O. Number-theoretic
+constructions of efficient pseudo-random functions.
+In 38th FOCS (Miami Beach, Florida, Oct. 19–22,
+1997), IEEE Computer Society Press, pp. 458–467.
+27th USENIX Security Symposium 1419
+[page 16]
+[19] PCI SECURITY STANDARDS COUNCIL. Require-
+ments and security assessment procedures. PCI
+DSS v3.2, 2016.
+[20] SCHNEIDER, J., FLEISCHHACKER, N.,
+SCHR ODER¨ , D., AND BACKES, M. Efficient
+cryptographic password hardening services from
+partially oblivious commitments. In ACM CCS 16
+(Vienna, Austria, Oct. 24–28, 2016), E. R. Weippl,
+S. Katzenbeisser, C. Kruegel, A. C. Myers, and
+S. Halevi, Eds., ACM Press, pp. 1192–1203.
+[21] STEVEN, J., AND MANICO, J. Owasp password
+storage cheat sheet. https://www.owasp.org/
+index.php/Password_Storage_Cheat_Sheet,
+2016.
+A Formal Security Proofs
+Partial Obliviousness. If the DDH assumption holds
+in G, and HS is modeled as a random oracle, then PHE
+is partially oblivious. We prove by defining a sequence
+of hybrid experiments for b ∈ {0, 1}, each differs slightly
+from the previous:
+b
+Exp : is identical to Obl .
+b,0 PHE,A
+Exp : The challenger simulates the random oracle HS
+b,1
+as follows. If A queries HS directly on an input X, the
+challenger samples a random integer a ←$ Zq and pro-
+a
+grams HS (m) := G . However, if HS is invoked by the
+challenger when executing the encryption protocol on
+the password pw and the message M (and the empty la-
+λ
+bel ε), it samples n ←$ {0, 1} and programs H such
+S S
+a0 a1
+that H (pw, n , 0) = G and H (pw, n , 1)M = G for
+S S S S
+random integers a , a ←$ Z , assuming H has not been
+0 1 q S
+programmed on (pw, n , 0) and (pw, n , 1). The latter
+S S
+assumption holds except with negligible probability as
+n is uniformly random. If the above assumption holds,
+S
+this experiment is functionally equivalent to Exp .
+b,0
+Exp : The challenger replaces the values
+b,2
+y y
+H (pw, n , 0) and (H (pw, n , 1)M) by random
+S S S S
+values. This experiment is computationally indistin-
+guishable to Exp by the DDH assumption [18].
+b,1
+In the experiment Exp , the only information about
+b,2
+∗ ∗
+(pw , M ) available to A are the uniformly random val-
+b b
+∗ ∗ y ∗ ∗ ∗ y
+ues (H (pw , n , 0) and (H (pw , n , 1)M ) , where
+S S
+b S b S b
+∗ ∗ ∗
+` = (n , n ), since the decryption oracle refuses to de-
+R S
+∗
+crypt ciphertexts with the labels ` = (` , ·) and pass-
+S
+∗ ∗
+words pw and pw . The experiments Exp and Exp
+0,2 1,2
+0 1
+are thus identical in the view of A.
+Message Hiding. If the DDH assumption holds in G,
+Π is zero knowledge, and H and H are modeled as
+S R
+random oracles, then PHE is message hiding. We prove
+formally by defining a sequence of hybrid experiments,
+each differs slightly from the previous:
+1420 27th USENIX Security Symposium
+b
+Exp : is identical to Hid .
+b,0 PHE,A
+Exp : The proofs are now simulated using the sim-
+b,1
+ulator guaranteed by the zero-knowledge property of
+Π. This experiment is computationally indistinguishable
+from Exp by the zero-knowledge property of Π.
+b,0
+Exp : The challenger simulates the random oracles H
+b,2 S
+and H as follows. When H (resp. H ) is queried on
+R S R
+some input m, the challenger samples a ←$ Z and pro-
+q
+a a
+grams H (m) := G (resp. H (m) := G ). This experi-
+S R
+ment is functionally equivalent to Exp .
+b,1
+x
+Exp : The challenger replaces the function H (m) by
+b,3 R
+a random function. The indistinguishability of Exp to
+b,3
+Exp follows from the DDH assumption in the random
+b,2
+oracle model [18].
+Exp : When A queries the decryption oracle with the
+b,4
+∗
+label ` = (·, ` ), the challenger always rejects, i.e., it out-
+R
+puts a simulated proof that the value C0 is invalid. In
+the following, we show that a distinguisher which distin-
+guishes this experiment from Exp cannot succeed with
+b,3
+a probability higher than that of guessing the password
+∗
+pw , except with negligible probability. Then, the proof
+is done since Exp and Exp are functionally identical.
+0,4 1,4
+After the modification made in Exp , note that the
+b,3
+challenger essentially acts as a conditional decryption or-
+acle which, on input (n ,C ), checks if the ciphertext
+R 0
+x
+is well-formed, i.e., whether C = H (n , 0) (which
+0 R R
+is programmed to a random value), and if so outputs
+x
+C = H (n , 1) with a simulated proof of correctness.
+1 R R
+Otherwise, it outputs a simulated proof of the statement
+x
+that C and C = H (n , 0) are not equal.
+0 0 R R
+Recall that the challenge record is computed as
+[ ] [ ]
+∗ ∗ x ∗ ∗ y
+T H (n , 0) H (pw , n , 0)
+0 R R S S
+=
+∗ ∗ x ∗ ∗ y ∗ y
+T H (n , 1) H (pw , n , 1) (M )
+1 R R S S
+b
+∗ x ∗ x
+where H (n , 0) and H (n , 1) are all uniformly ran-
+R R R R
+dom values in the view of A. Thus, in the experiment
+∗ ∗
+Exp , the only information of (pw , M ) available to A,
+b,3 b
+apart from the challenge record, is obtained via interact-
+ing with the decryption oracle, which always rejects un-
+∗ x
+less A guesses the uniformly random value H (n , 0)
+R R
+correctly, which equivalently means guessing the value
+∗ ∗
+H (pw , n , 0) correctly. Since H is a random ora-
+S S S
+cle, it holds except with negligible probability that A has
+∗ ∗
+queried H at the point (pw , n , 0). Thus, the challenger
+S S
+∗
+can extract pw .
+Soundness. If Π is sound and has the proof of knowl-
+edge property, then PHE is strongly sound.
+To prove such claim, we observe that if there exists
+an adversary A which causes either of the soundness ex-
+periments to output 1, then the challenger can extract two
+USENIX Association
+[page 17]
+proofs for two contracting statements respectively, which
+breaks the soundness of Π. We can assume the server
+acted by A never aborts (else the experiment outputs 0).
+Suppose there exists A such that the experiment
+Soundness outputs 1 with non-negligible probabil-
+PHE,A
+′
+ity. There are two cases. First, (pw = pw ∧ ( f 6= 1 ∨ M 6=
+′ ′
+M )). Second, (pw 6= pw ∧ f 6= 0).
+In either case, the challenger receives upon conclu-
+sion of the encryption protocol a proof for the statement
+x x x
+“∃x s.t. (C ,C , X) = (H , H , G )”. Then, in the
+0 1 R,0 R,1
+first case, suppose the first sub-case f 6= 1 happens. It
+means that the challenger receives a proof for the state-
+β
+α α β
+ment “∃(α, β ) s.t. (C1, I) = (C H , X G )”, which
+0 R,0
+x x
+equivalently means “∃x s.t. C 6= H ∧ X = G )”. Since
+0
+R,0
+the statements are contradictory, either one is false. The
+challenger can thus be turned into an adversary against
+the soundness of Π. Similarly, in the second sub-case,
+′
+M 6= M . This means that the challenger has a proof of
+′ x x ′
+“∃x s.t. (C , X) = (H , G )” for some C 6= C , another
+1 R,1 1 1
+contradicting statement.
+′
+For the second case, since pw 6= pw , the challenger
+′
+sends C which is not equal to C except with negli-
+0 0
+gible probability to A in the decryption protocol. The
+′
+contradicting statement here is then “∃x s.t. (C , X) =
+0
+x x
+(H , G )”.
+R,0
+The analysis of the other experiment is similar. We
+describe it for completeness. Suppose there exists A
+such that the experiment StrongSoundness outputs
+PHE,A
+1 with non-negligible probability. There are again two
+′ ′ ′ ′
+cases. First, ((`, pw) = (` , pw ) ∧ ( f , M) 6= ( f , M )).
+′ ′ ′
+Second, ((`, pw) 6= (` , pw ) ∧ f = f = 1).
+USENIX Association
+′ ′
+For the first case, since (`, pw) = (` , pw ) the same
+message C is sent from the challenger to A in the
+0
+decryption protocols. We then split into two sub-
+′
+cases. First, f = 0 but f = 1. The contradicting
+x x
+statements are thus “∃x s.t. (C , X) = (H , G )” and
+0 R,0
+x x ′
+“∃x s.t. (C , X) 6= (H , G )”. Second, f = f = 1
+0
+R,0
+′
+but M 6= M . Here, the contradicting statements are
+x x ′
+“∃x s.t. (C , X) = (H , G )” and “∃x s.t. (C , X) =
+1 R,1 1
+x x ′
+(H , G )” for some C 6= C .
+1
+R,1 1
+′ ′
+For the second case, since (`, pw) 6= (` , pw ), dis-
+′
+tinct C and C are sent instead with high proba-
+0 0
+bility. The contradicting statements in this case are
+x x ′
+“∃x s.t. (C , X) = (H , G )” and “∃x s.t. (C , X) =
+0 R,0 0
+x x
+(H , G )”. This completes the proof.
+R,0
+Forward Security. We show that PHE is perfectly for-
+ward secure. To prove such claim, it suffices to show that
+′ ′
+the secret keys sk and sk output from the rotation pro-
+S R
+tocol are identically distributed as fresh secret keys. The
+public keys and the records are uniquely determined by
+the secret keys.
+For any client and server secret keys x and y, there is a
+one-to-one correspondence between each fresh key pairs
+′ ′ 2 2
+(x , y ) ∈ Z and each tuple of randomness (α, β ) ∈ Z
+q q
+chosen in the rotation protocol, given by
+{ {
+′ ′
+x = αx + β α = y /y
+≡ .
+′ ′
+y = αy β = x − αx
+′ ′
+Thus, the distribution of (x , y ) which is sampled uni-
+2
+formly from Z and that which is computed from a uni-
+q
+formly random tuple (α, β ) are identical.
+27th USENIX Security Symposium 1421
+[page 18]
