@@ -1626,3 +1626,17 @@
 - checked:  2026-10-04
 - owner:    `crypto-primitives/K57` (the typed entry and the stream's counter refusal); `K58` states P_MAX as the AEAD's case.
 - from:     none
+
+### PRB-116 `bslice` with a negative start reads before its buffer instead of trapping
+
+- state:    OPEN
+- author:   unreviewed
+- note:     none
+- level:    source
+- about:    lib/lowering/tal/bytes.chiral `nb-bslice`; records/author-calls.md:97
+- claim:    `records/author-calls.md:97` rules that an out-of-range slice request traps.
+- measured: **2026-10-04, by the `crypto-primitives/K58` design and its DESIGN audit.** `bslice s -1 15` on a 15-byte buffer returns 16 bytes starting one byte before the buffer (probe `sl.prog`, exit 117). The built `aead-open` keeps its `< 16` guard (`lib/crypto/poly1305.chiral:236`), so the AEAD never reaches this slice; with the guard dropped (mutant m10) the open still returns `op-bad`, so no AEAD row convicts it until the trap is built. `docs/arcs/parts/diagnostics-L5.md:99` measured the same case on `str-sub` at start −2. Same class as PRB-115 and PRB-47, at the prelude level.
+- evidence: `docs/arcs/parts/crypto-primitives-K58.md` §2, Q4; /root/.claude/hermes/cache/scratch/k58probe/sl.prog, m10.prog.
+- checked:  2026-10-04
+- owner:    none
+- from:     none
