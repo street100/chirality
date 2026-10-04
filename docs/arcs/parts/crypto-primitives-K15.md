@@ -230,7 +230,7 @@ generic. The tree does not settle the choice: E205's SPEC refuses check 9
   no one-byte constructor, so each output byte is `bslice` of `pack-u32`
   (`:98`, `:101`) and each step builds its output by `bcat` (`:99`). The plain
   form's fixture prints `S` from `Bits 64` lanes, which needs the family's byte
-  view (`:626`), so it lands with E205 step 4 and not before. A probe at the SPEC measures one
+  view (`records/author-calls.md:626`), so it lands with E205 step 4 and not before. A probe at the SPEC measures one
   permutation. If that is too slow for the sample count, the fallback is the
   same formulas over 25 words read bit by bit, the indexing of `KECCAKREF:160`,
   which keeps every distinct formula but storage.

@@ -1,0 +1,7 @@
+id: RUSTCTESTS
+url: https://raw.githubusercontent.com/rust-lang/rust/master/src/doc/rustc/src/tests/index.md
+origin: raw
+pinned: 2026-10-04
+sha256: 0645e5e52eb8cdedbceb0109101ad78b1a328ea44e1353191bf460b5442a7fea
+lines: 336
+bytes: 13048

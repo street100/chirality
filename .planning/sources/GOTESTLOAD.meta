@@ -1,0 +1,7 @@
+id: GOTESTLOAD
+url: https://raw.githubusercontent.com/golang/go/master/src/cmd/go/internal/load/test.go
+origin: raw
+pinned: 2026-10-04
+sha256: 05a69ee7f01e384dd9b4aa94b9f3fd1f6f4cb72d17d1b2596bbf282daefe2637
+lines: 941
+bytes: 28831

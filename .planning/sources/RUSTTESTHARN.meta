@@ -1,0 +1,7 @@
+id: RUSTTESTHARN
+url: https://raw.githubusercontent.com/rust-lang/rust/master/compiler/rustc_builtin_macros/src/test_harness.rs
+origin: raw
+pinned: 2026-10-04
+sha256: e4977eed48e8335cf61c92abaf5e172238264a0da1bb8778aa4e137dffb13ad6
+lines: 407
+bytes: 14296
