@@ -351,3 +351,17 @@ One row per entry. The schema, the states and the two axes are in `README.md`.
 - checked:  2026-10-04
 - owner:    none
 - from:     none
+
+### LIM-26 another process that reads the kernel generator before it is seeded lowers every root this program draws to 136 bits, and nothing here refuses it
+
+- state:    accepted
+- author:   unreviewed
+- note:     none
+- level:    arc
+- about:    E215 law 1 and law 4, `docs/arcs/parts/crypto-primitives-K18.md:294`
+- claim:    E216's law C1 (`docs/arcs/parts/crypto-primitives-K35.md:199`, `:206-207`) takes a root key at 256 bits of min-entropy, and E215's law 4 (`docs/arcs/parts/crypto-primitives-K18.md:294`) states the canonical kernel conditions under which a seeded draw carries it.
+- measured: **2026-10-04, FD-98 and CP-30.** BSI bounds the root at 136 bits when any caller reads `/dev/urandom` or `getrandom` with `GRND_INSECURE` before the generator is seeded (KEBSIRNG:3205, :3210). E215's law 1 makes this program's own draws wait for readiness through `getrandom` with `GRND_NONBLOCK`; it reaches no other process on the same kernel, so an early reader elsewhere lowers every root drawn here and no design in the arc refuses it.
+- evidence: `records/findings.md` FD-98 (`:3680`); `.planning/sources/KEBSIRNG.txt:3205`, `:3210`; `docs/arcs/parts/crypto-primitives-K18.md:294`; `records/crypto-primitives.md` CP-30.
+- checked:  2026-10-04
+- owner:    none. The target declaration (`crypto-primitives/K13`) could state that no early reader runs on the canonical target; whether that is a declaration or a refusal is open.
+- from:     none
