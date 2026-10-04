@@ -1,0 +1,2994 @@
+Balloon Hashing: A Memory-Hard Function
+Providing Provable Protection Against
+Sequential Attacks
+1 1 2
+Dan Boneh , Henry Corrigan-Gibbs , and Stuart Schechter
+1
+Stanford University, Stanford CA 94305, U.S.A.
+2
+Microsoft Research, Redmond WA 98052, U.S.A.
+Revised May 12, 2017.
+Abstract. We present the Balloon password-hashing algorithm. This
+is the first practical cryptographic hash function that: (i) has proven
+memory-hardness properties in the random-oracle model, (ii) uses a pass-
+word-independent access pattern, and (iii) meets or exceeds the per-
+formance of the best heuristically secure password-hashing algorithms.
+Memory-hard functions require a large amount of working space to eval-
+uate efficiently and, when used for password hashing, they dramatically
+increase the cost of offline dictionary attacks. In this work, we leverage
+a previously unstudied property of a certain class of graphs (“random
+sandwich graphs”) to analyze the memory-hardness of the Balloon algo-
+rithm. The techniques we develop are general: we also use them to give
+a proof of security of the scrypt and Argon2i password-hashing func-
+tions in the random-oracle model. Our security analysis uses a sequential
+model of computation, which essentially captures attacks that run on
+single-core machines. Recent work shows how to use massively parallel
+special-purpose machines (e.g., with hundreds of cores) to attack Balloon
+and other memory-hard functions. We discuss these important attacks,
+which are outside of our adversary model, and propose practical de-
+fenses against them. To motivate the need for security proofs in the area
+of password hashing, we demonstrate and implement a practical attack
+against Argon2i that successfully evaluates the function with less space
+than was previously claimed possible. Finally, we use experimental re-
+sults to compare the performance of the Balloon hashing algorithm to
+other memory-hard functions.
+Keywords: memory-hard functions, password hashing, pebbling argu-
+ments, time-space trade-offs, sandwich graph, Argon2, scrypt.
+1 Introduction
+The staggering number of password-file breaches in recent months demonstrates
+the importance of cryptographic protection for stored passwords. In 2015 alone,
+attackers stole files containing users’ login names, password hashes, and contact
+[page 1]
+information from many large and well-resourced organizations, including Last-
+Pass [89], Harvard [53], E*Trade [70], ICANN [51], Costco [47], T-Mobile [86],
+the University of Virginia [84], and a large number of others [74]. In this environ-
+ment, systems administrators must operate under the assumption that attackers
+will eventually gain access to sensitive authentication information, such as pass-
+word hashes and salts, stored on their computer systems. After a compromise,
+the secrecy of user passwords rests on the cost to an attacker of mounting an
+offline dictionary attack against the stolen file of hashed passwords.
+An ideal password-hashing function has the property that it costs as much
+for an attacker to compute the function as it does for the legitimate authenti-
+cation server to compute it. Standard cryptographic hashes completely fail in
+this regard: it takes 100 000× more energy to compute a SHA-256 hash on a
+general-purpose x86 CPU (as an authentication server would use) than it does
+to compute SHA-256 on special-purpose hardware (such as the ASICs that an
+attacker would use) [23]. Iterating a standard cryptographic hash function, as is
+done in bcrypt [75] and PBKDF2 [49], increases the absolute cost to the attacker
+and defender, but the attacker’s 100 000× relative cost advantage remains.
+Memory-hard functions help close the efficiency gap between the attacker
+and defender in the setting of password hashing [8, 19, 42, 64, 68]. Memory-hard
+functions exploit the observation that on-chip memory is just as costly to power
+on special-purpose hardware as it is on a general-purpose CPU. If evaluating the
+password-hashing function requires large amounts of memory, then an attacker
+using special-purpose hardware has little cost advantage over the legitimate au-
+thentication server (using a standard x86 machine, for example) at running the
+password-hashing computation. Memory consumes a large amount of on-chip
+area, so the high memory requirement ensures that a special-purpose chip can
+only contain a small number of hashing engines.
+An optimal memory-hard function, with security parameter n, has a space-
+2
+time product that satisfies S · T ∈ Ω(n ), irrespective of the strategy used to
+compute the function [68]. The challenge is to construct a function that provably
+2
+satisfies this bound with the largest possible constant multiple on the n term.
+In this paper, we introduce the Balloon memory-hard function for password
+hashing. This is the first practical password-hashing function to simultaneously
+satisfy three important design goals [64]:
+– Proven memory-hard. We prove, in the random-oracle model [14], that com-
+2
+puting the Balloon function with space S and time T requires S · T ≥ n /32
+(approximately). As the adversary’s space usage decreases, we prove even
+sharper time-space lower bounds.
+To motivate our interest in memory-hardness proofs, we demonstrate in Sec-
+tion 4 an attack against the Argon2i password hashing function [19], winner
+of a recent password-hashing design competition [64]. The attack evaluates
+the function with far less space than claimed without changing the time
+required to compute the function. We also give a proof of security for Ar-
+gon2i in the random-oracle model, which demonstrates that significantly
+2
+[page 2]
+more powerful attacks against Argon2i are impossible under our adversary
+model.
+– Password-independent memory-access pattern. The memory-access pattern
+of the Balloon algorithm is independent of the password being hashed. Pass-
+word-hashing functions that lack this property are vulnerable to a crippling
+attack in the face of an adversary who learns the memory-access patterns
+of the hashing computation, e.g., via cache side-channels [25, 62, 87]. The
+attack, which we describe in Appendix G.2, makes it possible to run a dic-
+tionary attack with very little memory. A hashing function with a password-
+independent memory-access pattern eliminates this threat.
+– Performant. The Balloon algorithm is easy to implement and it matches
+or exceeds the performance of the fastest comparable password-hashing al-
+gorithms, Argon2i [19] and Catena [42], when instantiated with standard
+cryptographic primitives (Section 6).
+We analyze the memory-hardness properties of the Balloon function using
+pebble games, which are arguments about the structure of the data-dependency
+graph of the underlying computation [54, 65, 67, 81, 85]. Our analysis uses
+the framework of Dwork, Naor, and Wee [37]—later applied in a number of
+cryptographic works [6, 8, 38, 39, 42]—to relate the hardness of pebble games
+to the hardness of certain computations in the random-oracle model [14].
+The crux of our analysis is a new observation about the properties of “random
+sandwich graphs,” a class of graphs studied in prior work on pebbling [6, 8]. To
+show that our techniques are broadly applicable, we apply them in Appendices F
+and G to give simple proofs of memory-hardness, in the random-oracle model, for
+the Argon2i and scrypt functions. We prove stronger memory-hardness results
+about the Balloon algorithm, but these auxiliary results about Argon2i and
+scrypt may be of independent interest to the community.
+The performance of the Balloon hashing algorithm is surprisingly good, given
+that our algorithm offers stronger proven security properties than other practical
+memory-hard functions with a password-independent memory access patterns.
+For example, if we configure Balloon to use Blake2b as the underlying hash
+function [10], run the construction for five “rounds” of hashing, and set the space
+parameter to require the attacker to use 1 MiB of working space to compute
+the function, then we can compute Balloon Hashes at the rate of 13 hashes per
+second on a modern server, compared with 12.8 for Argon2i, and 2.1 for Catena
+DBG (when Argon2i and Catena DBG are instantiated with Blake2b as the
+3
+underlying cryptographic hash function).
+Caveat: Parallel Attacks. The definition of memory-hardness we use puts a lower-
+bound on the time-space product of computing a single instance of the Balloon
+function on a sequential (single-core) computer. In reality, an adversary mount-
+ing a dictionary attack would want to compute billions of instances of the Bal-
+loon function, perhaps using many processors running in parallel. Alwen and
+3
+The relatively poor performance of Argon2i here is due to the attack we present in
+Section 4. It allows an attacker to save space in computing Argon2i with no increase
+in computation time.
+3
+[page 3]
+Serbinenko [8], formalizing earlier work by Percival [68], introduce a new com-
+putational model—the parallel random-oracle model (pROM)—and a memory-
+hardness criterion that addresses the shortcomings of the traditional model. In
+recent work, Alwen and Blocki prove the surprising result that no function that
+uses a password-independent memory access pattern can be optimally memory-
+hard in the pROM [3]. In addition, they give a special-purpose pROM algorithm
+for computing Argon2i, Balloon, and other practical (sequential) memory-hard
+functions with some space savings. We discuss this important class of attacks
+and the relevant related work in Section 5.1.
+Contributions. In this paper, we
+– introduce and analyze the Balloon hashing function, which has stronger prov-
+able security guarantees than prior practical memory-hard functions (Sec-
+tion 3),
+– present a practical memory-saving attack against the Argon2i password-
+hashing algorithm (Section 4), and
+– explain how to ameliorate the danger of massively parallel attacks against
+memory-hard functions with a password-independent access pattern (Sec-
+tion 5.1)
+– prove the first known time-space lower bounds for Argon2i and an idealized
+variant of scrypt, in the random-oracle model. (See Appendices F and G.)
+With the Balloon algorithm, we demonstrate that it is possible to provide prov-
+able protection against a wide class of attacks without sacrificing performance.
+Notation. Throughout this paper, Greek symbols (α, β, γ, λ, etc.) typically
+denote constants greater than one. We use log (·) to denote a base-two logarithm
+2
+and log(·) to denote a logarithm when the base is not important. For a finite
+R
+set S, the notation x ← S indicates sampling an element of S uniformly at
+random and assigning it to the variable x.
+2 Security Definitions
+This section summarizes the high-level security and functionality goals of a pass-
+word hashing function in general and the Balloon hashing algorithm in particu-
+lar. We draw these aims from prior work on password hashing [68, 75] and also
+from the requirements of the recent Password Hashing Competition [64].
+2.1 Syntax
+The Balloon password hashing algorithm takes four inputs: a password, salt,
+time parameter, and space parameter. The output is a bitstring of fixed length
+(e.g., 256 or 512 bits). The password and salt are standard [59], but we elaborate
+on the role of the latter parameters below.
+4
+[page 4]
+Space Parameter (Buffer Size). The space parameter, which we denote as “n”
+throughout, indicates how many fixed-size blocks of working space the hash
+function will require during the course of its computation, as in scrypt [68]. At
+a high level, a memory-hard function should be “easy” to compute with n blocks
+of working space and should be “hard” to compute with much less space than
+that. We make this notion precise later on.
+Time Parameter (Number of Rounds). The Balloon function takes as input a
+parameter r that determines the number of “rounds” of computation it performs.
+As in bcrypt [75], the larger the time parameter, the longer the hash computation
+will take. On memory-limited platforms, a system administrator can increase
+the number of rounds of hashing to increase the cost of computing the function
+without increasing the algorithm’s memory requirement. The choice of r has
+an effect on the memory-hardness properties of the scheme: the larger r is, the
+longer it takes to compute the function in small space.
+2.2 Memory-Hardness
+We say that a function f on space parameter n is memory-hard in the (sequen-
+n
+tial) random-oracle model [14] if, for all adversaries computing f with high prob-
+n
+2
+ability using space S and T random oracle queries, we have that S · T ∈ Ω(n ).
+This definition deserves a bit of elaboration. Following Dziembowski et al. [39]
+we say that an algorithm “uses space S” if the entire configuration of the Turing
+Machine (or RAM machine) computing the algorithm requires at least S bits to
+describe. When, we say that an algorithm computes a function “with high prob-
+ability,” we mean that the probability that the algorithm computes the function
+is non-negligible as the output size of the random oracle and the space parameter
+n tend to infinity. In practice, we care about the adversary’s concrete success
+probability, so we avoid asymptotic notions of security wherever possible. In ad-
+dition, as we discuss in the evaluation section (Section 6), the exact value of
+the constant hidden inside the Ω(·) is important for practical purposes, so our
+analysis makes explicit and optimizes these constants.
+A function that is memory-hard under this definition requires the adversary
+to use either a lot of working space or a lot of execution time to compute the
+function. Functions that are memory-hard in this way are not amenable to im-
+plementation in special-purpose hardware (ASIC), since the cost to power a unit
+of memory for a unit of time on an ASIC is the same as the cost on a commodity
+server. An important limitation of this definition is that it does not take into
+account parallel or multiple-instance attacks, which we discuss in Section 5.1.
+2.3 Password-Independent Access Pattern
+A first-class design goal of the Balloon algorithm is to have a memory access
+pattern that is independent of the password being hashed. (We allow the data-
+access pattern to depend on the salt, since the salts can be public.) As mentioned
+above, employing a password-independent access pattern reduces the risk that
+5
+[page 5]
+information about the password will leak to other users on the same machine
+via cache or other side-channels [25, 62, 87]. This may be especially important in
+cloud-computing environments, in which many mutually distrustful users share
+a single physical host [78].
+Creating a memory-hard function with a password-independent access pat-
+tern presents a technical challenge: since the data-access pattern depends only
+upon the salt—which an adversary who steals the password file knows—the ad-
+versary can compute the entire access pattern in advance of a password-guessing
+attack. With the access pattern in hand, the adversary can expend a huge amount
+of effort to find an efficient strategy for computing the hash function in small
+space. Although this pre-computation might be expensive, the adversary can
+amortize its cost over billions of subsequent hash evaluations. A function that is
+memory-hard and that uses a password-independent data access pattern must
+be impervious to all small-space strategies for computing the function so that it
+maintains its strength in the face of these pre-computation attacks. (Indeed, as
+we discuss in Section 5.1, Alwen and Blocki show that in some models of com-
+putation, memory-hard functions with password-independent access patterns do
+not exist [3].)
+2.4 Collision Resistance, etc.
+If necessary, we can modify the Balloon function so that it provides the stan-
+dard properties of second-preimage resistance and collision resistance [57]. It is
+possible to achieve these properties in a straightforward way by composing the
+Balloon function B with a standard cryptographic hash function H as
+H (passwd, salt) := H(passwd, salt, B(passwd, salt)).
+B
+4
+Now, for example, if H is collision-resistant, then HB must also be. That is
+because any inputs (xp, xs) 6= (yp, ys) to HB that cause HB (xp, xs) = HB (yp, ys)
+immediately yield a collision for H as:
+(x , x , B(x , x )) and (y , y , B(y , y )),
+p s p s p s p s
+no matter how the Balloon function B behaves.
+3 Balloon Hashing Algorithm
+In this section, we present the Balloon hashing algorithm.
+3.1 Algorithm
+4
+We are eliding important definitional questions about what it even means, in a formal
+sense, for a function to be collision resistant [17, 79].
+6
+[page 6]
+func Balloon(block_t passwd, block_t salt,
+int s_cost, // Space cost (main buffer size)
+int t_cost): // Time cost (number of rounds)
+int delta = 3 // Number of dependencies per block
+int cnt = 0 // A counter (used in security proof)
+block_t buf[s_cost]): // The main buffer
+// Step 1. Expand input into buffer.
+buf[0] = hash(cnt++, passwd, salt)
+for m from 1 to s_cost-1:
+buf[m] = hash(cnt++, buf[m-1])
+// Step 2. Mix buffer contents.
+for t from 0 to t_cost-1:
+for m from 0 to s_cost-1:
+// Step 2a. Hash last and current blocks.
+block_t prev = buf[(m-1) mod s_cost]
+buf[m] = hash(cnt++, prev, buf[m])
+// Step 2b. Hash in pseudorandomly chosen blocks.
+for i from 0 to delta-1:
+block_t idx_block = ints_to_block(t, m, i)
+int other = to_int(hash(cnt++, salt, idx_block)) mod s_cost
+buf[m] = hash(cnt++, buf[m], buf[other])
+// Step 3. Extract output from buffer.
+return buf[s_cost-1]
+Fig. 1: Pseudo-code of the Balloon hashing algorithm.
+The algorithm uses a standard (non-memory-hard) cryptographic hash func-
+2k k
+tion H : ZN × {0, 1} → {0, 1} as a subroutine, where N is a large integer. For
+the purposes of our analysis, we model the function H as a random oracle [14].
+The Balloon algorithm uses a large memory buffer as working space and we
+divide this buffer into contiguous blocks. The size of each block is equal to the
+output size of the hash function H. Our analysis is agnostic to the choice of hash
+function, except that, to prevent pitfalls described in Appendix B.3, the internal
+state size of H must be at least as large as its output size. Since H maps blocks
+of 2k bits down to blocks of k bits, we sometimes refer to H as a cryptographic
+compression function.
+The Balloon function operates in three steps (Figure 1):
+1. Expand. In the first step, the Balloon algorithm fills up a large buffer with
+pseudo-random bytes derived from the password and salt by repeatedly in-
+voking the compression function H on a function of the password and salt.
+2. Mix. In the second step, the Balloon algorithm performs a “mixing” oper-
+ation r times on the pseudo-random bytes in the memory buffer. The user-
+specified round parameter r determines how many rounds of mixing take
+7
+[page 7]
+place. At each mixing step, for each block i in the buffer, the routine up-
+dates the contents of block i to be equal to the hash of block (i − 1) mod n,
+block i, and δ other blocks chosen “at random” from the buffer. (See The-
+orem 1 for an illustration of how the choice of δ affects the security of the
+scheme.)
+Since the Balloon functions are deterministic functions of their arguments,
+the dependencies are not chosen truly at random but are sampled using a
+pseudorandom stream of bits generated from the user-specific salt.
+3. Extract. In the last step, the Balloon algorithm outputs the last block of
+the buffer.
+Multi-Core Machines. A limitation of the Balloon algorithm as described is
+that it does not allow even limited parallelism, since the value of the ith block
+computed always depends on the value of the (i−1)th block. To increase the rate
+at which the Balloon algorithm can fill memory on a multi-core machine with
+M cores, we can define a function that invokes the Balloon function M times in
+parallel and XORs all the outputs. If Balloon(p, s) denotes the Balloon function
+on password p and salt s, then we can define an M -core variant Balloon (p, s)
+M
+as:
+Balloon (p, s) := Balloon(p, s‖“1”) ⊕ · · · ⊕ Balloon(p, s‖“M ”).
+M
+A straightforward argument shows that computing this function requires com-
+puting M instances of the single-core Balloon function. Existing password hash-
+ing functions deploy similar techniques on multi-core platforms [19, 42, 68, 69].
+3.2 Main Security Theorem
+The following theorem demonstrates that attackers who attempt to compute the
+Balloon function in small space must pay a large penalty in computation time.
+The complete theorem statement is given in Theorem 33 (Appendix E).
+Theorem 1 (informal) Let A be an algorithm that computes the n-block r-
+round Balloon function with security parameter δ = 3, where H is modeled as a
+random oracle. If A uses at most S blocks of buffer space then, with overwhelming
+probability, A must run for time (approximately) T , such that
+2
+r · n
+S · T ≥ .
+32
+When δ = 7 and S < n/64, one obtains the stronger bound:
+r 2
+(2 − 1)n
+S · T ≥ .
+32
+Thus, attackers who attempt to compute the Balloon function in very small
+space must pay a large penalty in computation time. The proof of the theorem
+is given in the appendices: Appendix B introduces graph pebbling arguments,
+8
+[page 8]
+which are the basis for our memory-hardness proofs. Appendix C proves a key
+combinatorial lemma required for analysis of the Balloon functions. Appendix D
+recalls sandwich graphs and proves that stacks of random sandwich graphs are
+hard to pebble. Appendix E puts all of the pieces together to complete the proof
+of Theorem 1.
+Here we sketch the main ideas in the proof of Theorem 1.
+v_1 = hash(input, "0")
+v1 v3
+v_2 = hash(input, "1")
+v_3 = hash(v_1, v_2) v5
+in
+v_4 = hash(v_2, v_3)
+v2 v4
+v_5 = hash(v_3, v_4)
+return v_5
+Fig. 2: An example computation (left) and its corresponding data-dependency
+graph (right).
+Proof idea. The proof makes use of pebbling arguments, a classic technique
+for analyzing computational time-space trade-offs [48, 54, 67, 71, 81, 88] and
+memory-hard functions [8, 37, 38, 42]. We apply pebbling arguments to the data-
+dependency graph corresponding to the computation of the Balloon function (See
+Figure 2 for an example graph). The graph contains a vertex for every random
+oracle query made during the computation of Balloon: vertex v in the graph
+i
+represents the response to the ith random-oracle query. An edge (v , v ) indicates
+i j
+that the input to the jth random-oracle query depends on the response of the
+ith random-oracle query.
+The data-dependency graph for a Balloon computation naturally separates
+into r + 1 layers—one for each round of mixing (Figure 3). That is, a vertex on
+level ` ∈ {1, . . . , r} of the graph represents the output of a random-oracle query
+made during the `th mixing round.
+The first step in the proof shows that the data-dependency graph of a Balloon
+computation satisfies certain connectivity properties, defined below, with high
+probability. The probability is taken over the choice of random oracle H, which
+determines the data-dependency graph. Consider placing a pebble on each of a
+subset of the vertices of the data-dependency graph of a Balloon computation.
+Then, as long as there are “not too many” pebbles on the graph, we show that
+the following two properties hold with high probability:
+– Well-Spreadedness. For every set of k consecutive vertices on some level of
+the graph, at least a quarter of the vertices on the prior level of the graph
+are on unpebbled paths to these k vertices (Lemma 28).
+– Expansion. All sets of k vertices on any level of the graph have unpebbled
+paths back to at least 2k vertices on the prior level(Lemma 29). The value
+of k depends on the choice of the parameter δ.
+9
+[page 9]
+input
+L
+0
+L
+1
+L
+2
+output
+Fig. 3: The Balloon data-dependency graph on n = 8 blocks and r = 2 rounds,
+drawn with δ = 1 for simplicity. (The real construction uses δ ≥ 3.) The dashed
+edges are fixed and the solid edges are chosen pseudorandomly by applying the
+random oracle to the salt.
+The next step is to show that every graph-respecting algorithm computing
+the Balloon function requires large space or time. We say that an adversary A
+is graph respecting if for every i, adversary A makes query number i to the
+random-oracle only after it has in storage all of the values that this query takes
+5
+as input.
+We show, using the well-spreadedness and expansion properties of the Balloon
+data-dependency graph, that every graph-respecting adversary A must use space
+2
+S and time T satisfying S · T ≥ n /32, with high probability over the choice
+of H (Lemma 31). We use the graph structure in the proof as follows: fix a set
+of k values that the adversary has not yet computed. Then the graph properties
+imply that these k values have many dependencies that a space-S adversary
+cannot have in storage. Thus, making progress towards computing the Balloon
+function in small space requires the adversary to undertake a huge amount of
+recomputation.
+The final step uses a technique of Dwork, Naor, and Wee [37]. They use the
+notion of a graph labeling to convert a directed acyclic graph G into a function
+f (Definition 3). They prove that if G is a graph that is infeasible for time-T
+G
+space-S graph-respecting pebbling adversaries to compute, then it is infeasible
+′ ′
+for time-T space-S arbitrary adversaries to compute the labeling function f ,
+G
+′
+with high probability in the random-oracle model (Theorem 4), where T ≈ T
+′
+and S ≈ S.
+We observe that Balloon computes the function f where G is the Balloon
+G
+data-dependency graph (Claim 32). We then directly apply the technique of
+Dwork, Naor, and Wee to obtain a upper bound on the probability that an
+5
+This description is intentionally informal—see Appendix B for the precise statement.
+10
+[page 10]
+arbitrary adversary can compute the Balloon function in small time and space
+(Theorem 33).
+4 Attacking and Defending Argon2
+In this section, we analyze the Argon2i password hashing function [19], which
+won the recent Password Hashing Competition [64].
+An Attack. We first present an attack showing that it possible for an attacker
+to compute multi-pass Argon2i (the recommended version) saving a factor of
+6
+e ≈ 2.72 in space with no increase in computation time. Additionally, we show
+that an attacker can compute the single-pass variant of Argon2i, which is also
+described in the specification, saving more than a factor of four in space, again
+with no increase in computation time. These attacks demonstrate an unexpected
+weakness in the Argon2i design, and show the value of a formal security analysis.
+A Defense. In Appendix F, we give the first proof of security showing that,
+with high probability, single-pass n-block Argon2i requires space S and time T
+2
+to compute, such that S · T ≥ n /1536, in the sequential random-oracle model.
+Our proof is relatively simple and uses the same techniques we have developed to
+reason about the Balloon algorithm. The time-space lower bound we can prove
+about Argon2i is weaker than the one we can prove about Balloon, since the
+Argon2i result leaves open the possibility of an attack that saves a factor of
+1536 factor in space with no increase in computation time. If Argon2i becomes
+a standard algorithm for password hashing, it would be a worthwhile exercise
+to try to improve the constants on both the attacks and lower bounds to get a
+clearer picture of its exact memory-hardness properties.
+4.1 Attack Overview
+Our Argon2i attacks require a linear-time pre-computation operation that is
+independent of the password and salt. The attacker need only run the pre-
+computation phase once for a given choice of the Argon2i public parameters
+(buffer size, round count, etc.). After running the pre-computation step once,
+it is possible to compute many Argon2i password hashes, on different salts and
+different passwords using our small-space computation strategy. Thus, the cost
+of the pre-computation is amortized over many subsequent hash computations.
+The attacks we demonstrate undermine the security claims of the Argon2i
+(version 1.2.1) design documents [19]. The design documents claim that com-
+puting n-block single-pass Argon2i with n/4 space incurs a 7.3× computational
+penalty [19, Table 2]. Our attacks show that there is no computational penalty.
+The design documents claim that computing n-block three-pass Argon2i with
+6
+We have notified the Argon2i designers of this attack and the latest version of the
+specification incorporates a design change that attempts to prevent the attack [21].
+We describe the attack on the original Argon2i design, the winner of the password
+hashing competition [64].
+11
+[page 11]
+n/3 space incurs a 16, 384× computational penalty [19, Section 5.4]. We com-
+pute the function in n/2.7 ≈ n/3 space with no computational penalty.
+We analyze a idealized version the Argon2i algorithm, which is slightly sim-
+pler than that proposed in the Argon2i v1.2.1 specification [19]. Our idealized
+analysis underestimates the efficacy of our small-space computation strategy, so
+the strategy we propose is actually more effective at computing Argon2i than the
+analysis suggests. The idealized analysis yields an expected n/4 storage cost, but
+as Figure 4 demonstrates, empirically our strategy allows computing single-pass
+Argon2i with only n/5 blocks of storage. This analysis focuses on the single-
+threaded instantiation of Argon2i—we have not tried to extend it to the many-
+threaded variant.
+4.2 Background on Argon.
+At a high level, the Argon2i hashing scheme operates by filling up an n-block
+buffer with pseudo-random bytes, one 1024-byte block at a time. The first two
+blocks are derived from the password and salt. For i ∈ {3, . . . , n}, the block
+at index i is derived from two blocks: the block at index (i − 1) and a block
+selected pseudo-randomly from the set of blocks generated so far. If we denote
+the contents of block i as x , then Argon2i operates as follows:
+i
+x1 = H(passwd, salt ‖ 1)
+x = H(passwd, salt ‖ 2)
+2
+xi = H(xi−1, xr ) where ri ∈ {1, . . . , i − 1}
+i
+Here, H is a non-memory-hard cryptographic hash function mapping two blocks
+into one block. The random index r is sampled from a non-uniform distribu-
+i
+tion over S = {1, . . . , i − 1} that has a heavy bias towards blocks with larger
+i
+indices. We model the index value r as if it were sampled from the uniform dis-
+i
+tribution over S . Our small-space computation strategy performs better under a
+i
+distribution biased towards larger indices, so our analysis is actually somewhat
+conservative.
+The single-pass variant of Argon2i computes (x , . . . , x ) in sequence and
+1 n
+outputs bytes derived from the last block xn. Computing the function in the
+straightforward way requires storing every generated block for the duration of
+the computation—n blocks total
+The multiple-pass variant of Argon2i works as above except that it computes
+pn blocks instead of just n blocks, where p is a user-specified integer indicating
+the number of “passes” over the memory the algorithm takes. (The number of
+passes in Argon2i is analogous to number of rounds r in Balloon hashing.) The
+default number of passes is three. In multiple-pass Argon2i, the contents of block
+i are derived from the prior block and one of the most recent n blocks. The output
+of the function is derived from the value xpn. When computing the multiple-pass
+variant of Argon2i, one need only store the latest n blocks computed (since earlier
+blocks will never be referenced again), so the storage cost of the straightforward
+algorithm is still roughly n blocks.
+12
+[page 12]
+Predicted
+N/4
+N/5
+Actual
+Memory in use
+0
+Time
+Fig. 4: Space used by our algorithm for computing single-pass Argon2i during a
+single hash computation.
+Our analysis splits the Argon2i computation into discrete time steps, where
+time step t begins at the moment at which the algorithm invokes the compression
+function H for the tth time.
+4.3 Attack Algorithm
+Our strategy for computing p-pass Argon2i with fewer than n blocks of memory
+is as follows:
+– Pre-computation Phase. We run the entire hash computation once—on
+an arbitrary password and salt—and write the memory access pattern to
+disk. For each memory block i, we pre-compute the time t after which block
+i
+i is never again accessed and we store {t , . . . , t } in a read-only array. The
+1 pn
+7
+total size of this table on a 64-bit machine is at most 8pn bytes.
+Since the Argon2i memory-access pattern does not depend on the password
+or salt, it is possible to use this same pre-computed table for many subsequent
+Argon2i hash computations (on different salts and passwords).
+– Computation Phase. We compute the hash function as usual, except that
+we delete blocks that will never be accessed again. After reading block i
+during the hash computation at time step t, we check whether the current
+time t ≥ t . If so, we delete block i from memory and reuse the space for a
+i
+new block.
+The expected space required to compute n-block single-pass Argon2i is n/4.
+The expected space required to compute n-block many-pass Argon2i tends to
+n/e ≈ 2.7 as the number of passes tends to infinity. We analyze the space usage
+of the attack algorithm in detail in Appendix A.
+7
+On an FPGA or ASIC, this table can be stored in relatively cheap shared read-only
+memory and the storage cost can be amortized over a number of compute cores.
+Even on a general-purpose CPU, the table and memory buffer for the single-pass
+construction together will only require 8n + 1024(n/4) = 8n + 256n bytes when
+using our small-space computation strategy. Argon2i normally requires 1024n bytes
+of buffer space, so our strategy still yields a significant space savings.
+13
+[page 13]
+5 Discussion
+In this section, we discuss parallel attacks against memory-hard functions and
+compare Balloon to other candidate password-hashing functions.
+5.1 Memory Hardness Under Parallel Attacks
+The Balloon Hashing algorithm achieves the notion of memory-hardness intro-
+duced in Section 2.2: an algorithm for computing Balloon must, with high proba-
+bility in the random-oracle model, use (roughly) time T and space S that satisfy
+2
+S · T ∈ Ω(n ). Using the time-space product in this way as a proxy metric
+for computation cost is natural, since it approximates the area-time product
+required to compute the function in hardware [68].
+As Alwen and Serbinenko [8] point out, there are two key limitations to the
+standard definition of memory-hardness in which we prove security. First, the
+definition yields a single-instance notion of security. That is, our definition of
+memory-hardness puts a lower-bound on the ST cost of computing the Balloon
+function once, whereas in a password-guessing attack, the adversary potentially
+8
+wants to compute the Balloon function billions of times. Second, the definition
+treats a sequential model of computation—in which the adversary can make a
+single random-oracle query at each time step. In contrast, a password-guessing
+adversary may have access to thousands of computational cores operating in
+parallel.
+To address the limitations of the conventional single-instance sequential ad-
+versary model, which we use for our analysis of the Balloon function, Alwen and
+Serbinenko introduce a new adversary model and security definition. Essentially,
+they allow the adversary to make many parallel random-oracle queries at each
+time step. In this “parallel random-oracle model” (pROM), they attempt to put a
+∑
+2
+lower bound on the sum of the adversary’s space usage over time: S ∈ Ω(n ),
+t t
+where S is the number of blocks of space used in the t-th computation step. We
+t
+call a function that satisfies this notion of memory-hardness in the pROM an
+9
+amortized memory-hard function.
+To phrase the definition in different terms: Alwen and Serbinenko look for
+functions f such that computing f requires a large amount of working space at
+many points during the computation of f . In contrast, the traditional definition
+(which we use) proves the weaker statement that the adversary computing f
+must use a lot of space at some point during the computation of f .
+8
+Bellare, Ristenpart, and Tessaro consider a different type of multi-instance secu-
+rity [13]: they are interested in key-derivation functions f with the property that
+finding (x , . . . , x ) given (f (x ), . . . , f (x )) is roughly m times as costly as invert-
+1 m 1 m
+ing f once. Stebila et al. [83] and Groza and Warinschi [46] investigate a similar
+multiple-instance notion of security for client puzzles [36] and Garay et al. [43] in-
+vestigate related notions in the context of multi-party computation.
+9
+In the original scrypt paper, Percival [68] also discusses parallel attacks and makes
+an argument for the security of scrypt in the pROM.
+14
+[page 14]
+An impressive recent line of work has uncovered many new results in this
+model:
+– Alwen and Blocki [3, 4] show that, in the pROM, there does not exist a per-
+fectly memory-hard function (in the amortized sense) that uses a password-
+independent memory-access pattern. In the sequential setting, Balloon and
+other memory-hard functions require space S and time T to compute such
+2
+that S · T ∈ Ω(n ). In the parallel setting, Alwen and Blocki show that the
+2
+best one can hope for, in terms of amortized space usage is Ω(n / log n). Ad-
+ditionally, they give special-case attack algorithms for computing many can-
+didate password-hashing algorithms in the pROM. Their algorithm computes
+Balloon, for example, using an amortized time-space product of roughly
+7/4 10
+O(n ).
+– Alwen et al. [6] show that the amortized space-time complexity of the single-
+˜ 5/3 ˜
+round Balloon function is at least Ω(n ), where the Ω(·) ignores logarith-
+mic factors of n. This result puts a limit on the effectiveness of parallel
+attacks against Balloon.
+– Alwen et al. [5] construct a memory-hard function with a password-independ-
+ent access pattern and that has an asymptotically optimal amortized time-
+2
+space product of S · T ∈ Ω(n / log n). Whether this construction is useful
+for practical purposes will depend heavily on value of the constant hidden
+in the Ω(·). In practice, a large constant may overwhelm the asymptotic
+improvement.
+11
+– Alwen et al. [6] prove, under combinatorial conjectures that scrypt is near-
+optimally memory-hard in the pROM. Unlike Balloon, scrypt uses a data-
+dependent access pattern—which we would like to avoid—and the data-
+dependence of scrypt’s access pattern seems fundamental to their security
+analysis.
+As far as practical constructions go, these results leave the practitioner with
+two options, each of which has a downside:
+Option 1. Use scrypt, which seems to protect against parallel attacks, but which
+uses a password-dependent access pattern and is weak in the face of an
+adversary that can learn memory access information. (We describe the attack
+in Appendix G.2.)
+Option 2. Use Balloon Hashing, which uses a password-independent access pat-
+tern and is secure against sequential attacks, but which is asymptotically
+weak in the face of a massively parallel attack.
+A good practical solution is to hash passwords using a careful composition of
+Balloon and scrypt: one function defends against memory access pattern leakage
+10
+There is no consensus on whether it would be feasible to implement this parallel
+attack in hardware for realistic parameter sizes. That said, the fact that such pROM
+attacks exist at all are absolutely a practical concern.
+11
+A recent addendum to the paper suggests that the combinatorial conjectures that
+underlie their proof of security may be false [7, Section 0].
+15
+[page 15]
+and the other defends against massively parallel attacks. For the moment, let
+us stipulate that the pROM attacks on vanilla Balloon (and all other practi-
+cal password hashing algorithms using data-independent access patterns) make
+these algorithms less-than-ideal to use on their own. Can we somehow combine
+the two constructions to get a “best-of-both-worlds” practical password-hashing
+algorithm? The answer is yes: compose a data-independent password-hashing
+algorithm, such as Balloon, with a data-dependent scheme, such as scrypt.
+To use the composed scheme, one would first run the password through the
+data-independent algorithm and next run the resulting hash through the data-
+12
+dependent algorithm.
+It is not difficult to show that the composed scheme is memory-hard against
+either: (a) an attacker who is able to learn the function’s data-access pattern on
+the target password, or (b) an attacker who mounts an attack in the pROM using
+the parallel algorithm of Alwen and Blocki [3]. The composed scheme defends
+against the two attacks separately but does not defend against both of them
+simultaneously: the composed function does not maintain memory-hardness in
+the face of an attacker who is powerful enough to get access-pattern information
+and mount a massively parallel attack. It would be even better to have a practical
+construction that could protect against both attacks simultaneously, but the best
+known algorithms that do this [5, 8] are likely too inefficient to use in practice.
+The composed function is almost as fast as Balloon on its own—adding the
+data-dependent hashing function call is effectively as costly as increasing the
+round count of the Balloon algorithm by one.
+5.2 How to Compare Memory-Hard Functions
+If we restrict ourselves to considering memory-hard functions in the sequential
+setting, there are a number of candidate constructions that all can be proven se-
+13
+cure in the random-oracle model: Argon2i [21], Catena BRG, Catena DBG [42],
+and Balloon. There is no widely accepted metric with which one measures the
+quality of a memory-hard function, so it is difficult to compare these functions
+quantitatively.
+In this section, we propose one such metric and compare the four candidate
+functions under it. The metric we propose captures the notion that a good
+memory-hard function is one that makes the attacker’s job as difficult as possible
+given that the defender (e.g., the legitimate authentication server) still needs to
+hash passwords in a reasonable amount of time. Let T (A) denote the expected
+f
+running time of an algorithm A computing a function f and let ST (A) denote
+f
+its expected space-time product. Then we define the quality Q of a memory-hard
+12
+Our argument here gives some theoretical justification for the the Argon2id mode
+of operation proposed in some versions of the Argon2 specification [21, Appendix
+B]. That variant follows a hashing with a password-independent access pattern by
+hashing with a password-dependent access pattern.
+13
+We provide a proof of security for single-pass Argon2i in Appendix F.
+16
+[page 16]
+function against a sequential attacker A using space S to be the ratio:
+S
+ST (A )
+f S
+Q[AS , f ] = .
+T (Honest)
+f
+We can define a similar notion of quality in the amortized/parallel setting: just
+replace the quantity in the numerator (the adversary’s space-time product) with
+∑
+the sum of a pROM adversary’s space usage over time: S of A .
+t t S
+We can now use the existing memory-hardness proofs to put lower bounds on
+the quality (in the sequential model) of the candidate memory-hard functions.
+We show in Appendix F that Argon2i has a sequential time-space lower bound
+2
+of the form S · T ≥ n /1536. The n-block r-round Balloon function has a time-
+r 2
+space lower-bound of the form S · T ≥ (2 − 1)n /32 for S < n/64 when the
+parameter δ = 3. The n-block Catena BRG function has a time-space lower
+2
+bound of the form S · T ≥ n /16 (Catena BRG has no round parameter). The
+r-round n-block Catena DBG function has a claimed time-space lower bound of
+rn r
+the form S · T ≥ n( ) . These lower-bounds yield the following quality figures
+64S
+against an adversary using roughly n/64 space:
+r
+n (2 − 1)n
+Q[AS , Balloon ] ≥ ; Q[AS , Balloon ] ≥
+(r=1) (r>1)
+64 32(r + 1)
+r
+n r
+Q[A , Catena-BRG] ≥ ; Q[A , Catena-DBG] ≥
+S S
+32 2r log n
+2
+n
+Q[A , Argon2i] ≥
+S
+1536
+From these quality ratios, we can draw a few conclusions about the protection
+these functions provide against one class of small-space attackers (using S ≈
+n/64):
+– In terms of provable memory-hardness properties in the sequential model,
+one-round Balloon always outperforms Argon2i.
+– In terms of provable memory-hardness properties in the sequential model,
+Catena-BRG outperforms one-round Balloon.
+– When the buffer size n grows and the number of rounds r is held fixed,
+Balloon outperforms Catena-DBG.
+– When the buffer size n is fixed and the number of rounds r grows large,
+Catena-DBG provides the strongest provable memory-hardness properties
+in the sequential model.
+6 Experimental Evaluation
+In this section, we demonstrate experimentally that the Balloon hashing algo-
+rithm is competitive performance-wise with two existing practical algorithms
+(Argon2i and Catena), when all are instiated with standard cryptographic prim-
+itives.
+17
+[page 17]
+6.1 Experimental Set-up
+Our experiments use the OpenSSL implementation (version 1.0.1f) of SHA-512
+and the reference implementations of three other cryptographic hash functions
+(Blake2b, ECHO, and SHA-3/Keccak). We use optimized versions of the un-
+derlying cryptographic primitives where available, but the core Balloon code is
+written entirely in C. Our source code is available at https://crypto.stanford.
+edu/balloon/ under the ISC open-source license. We used a workstation run-
+ning an Intel Core i7-6700 CPU (Skylake) at 3.40 GHz with 8 GiB of RAM
+for our performance benchmarks. We compiled the code for our timing results
+with gcc version 4.8.5 using the -O3 option. We average all of our measurements
+over 32 trials. We compare the Balloon functions against Argon2i (v.1.2.1) [19]
+and Catena [42]. For comparison purposes, we implemented the Argon2i, Catena
+BRG, and Catena DBG memory-hard algorithms in C.
+On the Choice of Cryptographic Primitives. The four memory-hard functions
+we evaluate (Argon2i, Balloon, Catena-BRG, Catena-DBG) are all essentially
+modes of operation for an underlying cryptographic hash function. The choice
+of the underlying hash function has implications for the performance and the
+security of the overall construction. To be conservative, we instantiate all of the
+algorithms we evaluate with the Blake2b as the underlying hash function [10].
+Memory-hard functions going back at least as far as scrypt [68] have used
+reduced-round hash functions as their underlying cryptographic building block.
+Following this tradition, the Argon2i specification proposes using a new and very
+fast reduced-round hash function as its core cryptographic primitive. Since the
+Argon2i hash function does not satisfy basic properties of a traditional crypto-
+graphic hash function (e.g., it is not collision resistant), modeling it as a random
+oracle feels particularly problematic. Since our goal in this work is to analyze
+memory-hard functions with provable security guarantees, we instantiate the
+memory-hard functions we evaluate with traditional cryptographic hashes for
+the purposes of this evaluation.
+That said, we stress that the Balloon construction is agnostic to the choice
+of underlying hash function—it is a mode of operation for a cryptographic hash
+function—and users of the Balloon construction may instantiate it with a faster
+reduced-round hash function (e.g., scrypt’s BlockMix or Argon2i’s compression
+function) if they so desire.
+6.2 Authentication Throughput
+The goal of a memory-hard password hash function is to use as much working
+space as possible as quickly as possible over the course of its computation. To
+evaluate the effectiveness of the Balloon algorithm on this metric, we measured
+the rate at which a server can check passwords (in hashes per second) for various
+buffer sizes on a single core.
+Figure 5 shows the minimum buffer size required to compute each memory-
+hard function with high probability with no computational slowdown, for a va-
+riety of password hashing functions. We set the block size of the construction
+18
+[page 18]
+to be equal to the block size of the underlying compression function, to avoid
+the issues discussed in Appendix B.3. The charted results for Argon2i incor-
+porate the fact that an adversary can compute many-pass Argon2i (v.1.2.1) in
+a factor of e ≈ 2.72 less working space than the defender must allocate for
+the computation and can compute single-pass Argon2i with a factor of four
+less space (see Section 4). For comparison, we also plot the space usage of two
+non-memory-hard password hashing functions, bcrypt [75] (with cost = 12) and
+5
+PBKDF2-SHA512 [49] (with 10 iterations).
+Balloon (r = 8) Catena BRG
+Argon2i (r = 8) Balloon (r = 1)
+Catena DBG (r = 7) Argon2i (r = 1)
+5 5
+10 10
+4 4
+10 10
+3 3
+Better Better
+10 10
+2 2
+10 10
+PBKDF2 PBKDF2
+bcrypt bcrypt
+1 1
+10 10
+0 0
+10 10
+Hashes/sec (one core) Hashes/sec (one core)
+−1 −1
+10 10
+16 KiB 1 MiB 64 MiB 16 KiB 1 MiB 64 MiB
+Minimum buffer size required Minimum buffer size required
+“Strong” Security “Normal” Security
+Fig. 5: The Balloon algorithm outperforms Argon2i and Catena DBG for many
+settings of the security parameters, and Balloon is competitive with Catena
+BRG. We instantiate Argon2i, Balloon, and Catena with Blake2b as the under-
+lying cryptographic hash function.
+If we assume that an authentication server must perform 100 hashes per
+second per four-core machine, Figure 5 shows that it would be possible to use one-
+round Balloon hashing with a 2 MiB buffer or eight-round Balloon hashing with
+a 256 KiB buffer. At the same authentication rate, Argon2i (instantiated with
+Blake2b as the underlying cryptographic hash function) requires the attacker
+to use a smaller buffer—roughly 1.5 MiB for the one-pass variant. Thus, with
+Balloon hashing we simultaneously get better performance than Argon2i and
+stronger memory-hardness guarantees.
+19
+[page 19]
+Blake2b
+ECHO
+SHA-3
+26
+2
+SHA-512
+Bytes written/sec
+25
+2
+16 KiB 256 KiB 4 MiB
+Buffer size (bytes)
+Fig. 6: Throughput for the Balloon algorithm when instantiated with different
+compression functions. The dotted lines indicate the sizes of the L1, L2, and L3
+caches on our test machine.
+6.3 Compression Function
+Finally, Figure 6 shows the result of instantiating the Balloon algorithm con-
+struction with four different standard cryptographic hash functions: SHA-3 [18],
+Blake2b [10], SHA-512, and ECHO (a SHA-3 candidate that exploits the AES-NI
+instructions) [15]. The SHA-3 function (with rate = 1344) operates on 1344-bit
+blocks, and we configure the other hash functions to use 512-bit blocks.
+On the x-axis, we plot the buffer size used in the Balloon function and on the
+y-axis, we plot the rate at which the Balloon function fills memory, in bytes of
+written per second. As Figure 6 demonstrates, Blake2b and ECHO outperform
+the SHA functions by a bit less than a factor of two.
+7 Related Work
+Password Hashing. The problem of how to securely store passwords on shared
+computer systems is nearly as old as the systems themselves. In a 1974 article,
+Evans et al. described the principle of storing passwords under a hard-to-invert
+function [40]. A few years later, Robert Morris and Ken Thompson presented
+the now-standard notion of password salts and explained how to store passwords
+under a moderately hard-to-compute one-way function to increase the cost of
+dictionary attacks [59]. Their DES-based “crypt” design became the standard
+for password storage for over a decade [55] and even has a formal analysis by
+Wagner and Goldberg [90].
+In 1989, Feldmeier and Karn found that hardware improvements had driven
+the cost of brute-force password guessing attacks against DES crypt down by
+five orders of magnitude since 1979 [41, 52]. Poul-Henning Kamp introduced the
+20
+[page 20]
+costlier md5crypt to replace crypt, but hardware improvements also rendered
+that design outmoded [31].
+Provos and Mazières saw that, in the face of ever-increasing processor speeds,
+any fixed password hashing algorithm would eventually become easy to compute
+and thus ineffective protection against dictionary attacks. Their solution, bcrypt,
+is a password hashing scheme with a variable “hardness” parameter [75]. By pe-
+riodically ratcheting up the hardness, a system administrator can keep the time
+needed to compute a single hash roughly constant, even as hardware improves.
+A remaining weakness of bcrypt is that it exercises only a small fraction of
+the CPU’s resources—it barely touches the L2 and L3 caches during its execu-
+tion [56]. To increase the cost of custom password-cracking hardware, Reinhold’s
+HEKS hash [76] and Percival’s popular scrypt routine consume an adjustable
+amount of storage space [68], in addition to time, as they compute a hash. Bal-
+loon, like scrypt, aims to be hard to compute in little space. Unlike scrypt,
+however, we require that our functions’ data access pattern be independent of
+the password to avoid leaking information via cache-timing attacks [25, 62, 87]
+(see also the attack in Appendix G.2). The Dogecoin and Litecoin [24] crypto-
+currencies have incorporated scrypt as an ASIC-resistant proof-of-work function.
+The recent Password Hashing Competition motivated the search for memory-
+hard password-hashing functions that use data-independent memory access pat-
+terns [64]. The Argon2 family of functions, which have excellent performance and
+an appealingly simple design, won the competition [19]. The Argon2 functions
+lack a theoretical analysis of the feasible time-space trade-offs against them; us-
+ing the same ideas we have used to analyze the Balloon function, we provide the
+first such result in Appendix F.
+The Catena hash functions [42], which became finalists in the Password
+Hashing Competition, are memory-hard functions whose analysis applies peb-
+bling arguments to classic graph-theoretic results of Lengauer and Tarjan [54].
+The Balloon analysis we provide gives a tighter time-space lower bounds than
+Catena’s analysis can provide in many cases, and the Balloon algorithm outper-
+forms the more robust of the two Catena algorithms (see Section 6). Biryokov
+and Khovratovich demonstrated a serious flaw in the security analysis of one
+of the Catena variants, and they provide a corresponding attack against that
+Catena variant [22].
+The other competition finalists included a number of interesting designs that
+differ from ours in important ways. Makwa [73] supports offloading the work of
+password hashing to an untrusted server but is not memory-hard. Lyra [2] is a
+memory-hard function but lacks proven space-time lower bounds. Yescrypt [69]
+is an extension of scrypt and uses a password-dependent data access pattern.
+Ren and Devadas [77] give an analysis of the Balloon algorithm using bi-
+partite expanders, following the pebbling techniques of Paul and Tarjan [66].
+Their results imply that an adversary that computes the n-block r-round Bal-
+r
+loon function in n/8 space, must use at least 2 n/c time to compute the func-
+tion (for some constant c), with high probability in the random-oracle model.
+We prove the stronger statement that an adversary’s space-time product must
+21
+[page 21]
+2
+satisfy: S · T ∈ Ω(n ) for almost all values of S. Ren and Devadas also prove
+statements showing that algorithms computing the Balloon functions efficiently
+must use a certain amount of space at many points during their computation.
+Our time-space lower bounds only show that the adversary must use a certain
+amount of space a some point during the Balloon computation.
+Other Studies of Password Protection. Concurrently with the design of hashing
+schemes, there has been theoretical work from Bellare et al. on new security
+definitions for password-based cryptography [13] and from Di Crescenzo et al.
+on an analysis of passwords storage systems secure against adversaries that can
+steal only a bounded number of bits of the password file [33]. Other ideas for
+modifying password hashes include the key stretching schemes of Kelsey et al. [50]
+(variants on iterated hashes), a proposal by Boyen to keep the hash iteration
+count (e.g., time parameter in bcrypt) secret [26], a technique of Canetti et al.
+for using CAPTCHAs in concert with hashes [28], and a proposal by Dürmuth
+to use password hashing to do meaningful computation [34].
+Parallel Memory-Hardness. In a recent line of work [3, 4, 5, 6, 8] has analyzed
+memory-hard functions from a number of angles in the parallel random-oracle
+model, introduced by Alwen and Serbinenko [8]. We discuss these very relevant
+results at length in Section 5.1.
+Memory-Bound Functions. Abadi et al. [1] introduced memory-bound functions
+as more effective alternatives to traditional proofs-of-work in heterogeneous com-
+puting environments [11, 36]. These functions require many cache misses to com-
+pute and, under the assumption that memory latencies are consistent across
+computing platforms, they are roughly as hard to compute on a computation-
+ally powerful device as on a computationally weak one. The theoretical analysis
+of memory-bound functions represented one of the first applications of pebbling
+arguments to cryptography [35, 37].
+Proofs of Space. Dziembowski et al. [38] and Ateniese et al. [9] study proofs-of-
+space. In these protocols, the prover and verifier agree on a large bitstring that
+the prover is supposed to store. Later on, the prover can convince the verifier that
+the prover has stored some large string on disk, even if the verifier does not store
+the string herself. Spacemint proposes building a cryptocurrency based upon a
+proof-of-space rather than a proof-of-work [63]. Ren and Devadas propose using
+the problem of pebbling a Balloon graph as the basis for a proof of space [77].
+Time-Space Trade-Offs. The techniques we use to analyze Balloon draws on
+extensive prior work on computational time-space trade-offs. We use pebbling
+arguments, which have seen application to register allocation problems [81], to
+the analysis of the relationships between complexity classes [16, 29, 48, 85], and
+to prior cryptographic constructions [37, 38, 39, 42]. Pebbling has also been a
+topic of study in its own right [54, 67]. Savage’s text gives a clear introduction
+to graph pebbling [80] and Nordström surveys the vast body of pebbling results
+in depth [61].
+22
+[page 22]
+8 Conclusion
+We have introduced the Balloon password hashing algorithm. The Balloon algo-
+rithm is provably memory-hard (in the random-oracle model against sequential
+adversaries), exhibits a password-independent memory access pattern, and meets
+or exceeds the performance of the fastest heuristically secure schemes. Using a
+novel combinatorial pebbling argument, we have demonstrated that password-
+hashing algorithms can have memory-hardness proofs without sacrificing prac-
+ticality.
+This work raises a number of open questions:
+– Are there efficient methods to defend against cache attacks on scrypt (Ap-
+pendix G.2)? Could a special-purpose ORAM scheme help [44]?
+– Are there practical memory-hard functions with password-independent ac-
+cess patterns that retain their memory-hardness properties under parallel
+attacks [8]? The recent work of Alwen et al. [4] is promising, though it is still
+unclear whether the pROM-secure constructions will be competitive with
+Balloon for concrete settings of the parameters.
+– Is it possible to build hardware that effectively implements the pROM at-
+tacks [3, 4, 5] against Argon2i and Balloon at realistic parameter sizes? What
+efficiency gain would this pROM hardware have over a sequential ASIC at
+attacking these constructions? Are these parallel attacks still practical in
+hardware when the function’s memory-access pattern depends on the salt
+(as Balloon’s access pattern does)?
+Acknowledgements. Ling Ren pointed out a critical error in the proceedings
+version of Lemma 7 and spent an extraordinary amount of time helping us find
+a way to fix it. We would like to our anonymous reviewers for their helpful
+comments. We also thank Josh Benaloh, Joe Bonneau, Greg Hill, Ali Mash-
+tizadeh, David Mazières, Yan Michalevsky, Bryan Parno, Greg Valiant, Riad
+Wahby, Keith Winstein, David Wu, Sergey Yekhanin, and Greg Zaverucha for
+comments on early versions of this work. This work was funded in part by an
+NDSEG Fellowship, NSF, DARPA, a grant from ONR, and the Simons Founda-
+tion. Opinions, findings and conclusions or recommendations expressed in this
+material are those of the authors and do not necessarily reflect the views of
+DARPA.
+23
+[page 23]
+Bibliography
+[1] Abadi, M., Burrows, M., Manasse, M., Wobber, T.: Moderately hard,
+memory-bound functions. ACM Transactions on Internet Technology 5(2),
+299–327 (2005)
+[2] Almeida, L.C., Andrade, E.R., Barreto, P.S.L.M., Simplicio Jr., M.A.: Lyra:
+Password-based key derivation with tunable memory and processing costs.
+Journal of Cryptographic Engineering 4(2), 75–89 (2014)
+[3] Alwen, J., Blocki, J.: Efficiently computing data-independent memory-hard
+functions. In: CRYPTO (2016)
+[4] Alwen, J., Blocki, J.: Towards practical attacks on Argon2i and Bal-
+loon Hashing. Cryptology ePrint Archive, Report 2016/759 (2016), http:
+//eprint.iacr.org/2016/759
+[5] Alwen, J., Blocki, J., Pietrzak, K.: The pebbling complexity of depth-robust
+graphs. Manuscript (Personal Communication) (2016)
+[6] Alwen, J., Chen, B., Kamath, C., Kolmogorov, V., Pietrzak, K., Tessaro,
+S.: On the complexity of scrypt and proofs of space in the parallel random
+oracle model. In: EUROCRYPT 2016, pp. 358–387. Springer (2016)
+[7] Alwen, J., Chen, B., Kamath, C., Kolmogorov, V., Pietrzak, K., Tessaro,
+S.: On the complexity of scrypt and proofs of space in the parallel random
+oracle model. Cryptology ePrint Archive, Report 2016/100 (2016), http:
+//eprint.iacr.org/
+[8] Alwen, J., Serbinenko, V.: High parallel complexity graphs and memory-
+hard functions. In: STOC. pp. 595–603 (2015)
+[9] Ateniese, G., Bonacina, I., Faonio, A., Galesi, N.: Proofs of space: When
+space is of the essence. In: Security and Cryptography for Networks, pp.
+538–557. Springer (2014)
+[10] Aumasson, J.P., Neves, S., Wilcox-O’Hearn, Z., Winnerlein, C.: BLAKE2:
+simpler, smaller, fast as MD5. In: Applied Cryptography and Network Se-
+curity. pp. 119–135. Springer (2013)
+[11] Back, A.: Hashcash–a denial of service counter-measure. http://www.
+cypherspace.org/hashcash/ (May 1997), accessed 9 November 2015
+[12] Bellare, M., Boldyreva, A., Palacio, A.: An uninstantiable random-oracle-
+model scheme for a hybrid-encryption problem. In: EUROCRYPT 2004. pp.
+171–188. Springer (2004)
+[13] Bellare, M., Ristenpart, T., Tessaro, S.: Multi-instance security and its
+application to password-based cryptography. In: CRYPTO, pp. 312–329.
+Springer (2012)
+[14] Bellare, M., Rogaway, P.: Random oracles are practical: A paradigm for
+designing efficient protocols. In: CCS. pp. 62–73. ACM (1993)
+[15] Benadjila, R., Billet, O., Gilbert, H., Macario-Rat, G., Peyrin, T., Robshaw,
+M., Seurin, Y.: SHA-3 proposal: ECHO. Submission to NIST (updated)
+(2009)
+[page 24]
+[16] Bennett, C.H.: Time/space trade-offs for reversible computation. SIAM
+Journal on Computing 18(4), 766–776 (1989)
+[17] Bernstein, D.J., Lange, T.: Non-uniform cracks in the concrete: the power
+of free precomputation. In: ASIACRYPT, pp. 321–340. Springer (2013)
+[18] Bertoni, G., Daemen, J., Peeters, M., Van Assche, G.: Keccak sponge func-
+tion family. Submission to NIST (Round 2) (2009)
+[19] Biryukov, A., Dinu, D., Khovratovich, D.: Argon2 design document (version
+1.2.1) (Oct 2015)
+[20] Biryukov, A., Dinu, D., Khovratovich, D.: Fast and tradeoff-resilient
+memory-hard functions for cryptocurrencies and password hashing. Cryp-
+tology ePrint Archive, Report 2015/430 (2015), http://eprint.iacr.org/
+[21] Biryukov, A., Dinu, D., Khovratovich, D.: Argon2 design document (version
+1.3) (Feb 2016)
+[22] Biryukov, A., Khovratovich, D.: Tradeoff cryptanalysis of memory-hard
+functions. In: ASIACRYPT. pp. 633–657. Springer (2015)
+[23] Bitcoin wiki - mining comparison. https://en.bitcoin.it/wiki/Mining_
+hardware_comparison
+[24] Bonneau, J., Miller, A., Clark, J., Narayanan, A., Kroll, J.A., Felten, E.W.:
+SoK: Research perspectives and challenges for Bitcoin and cryptocurrencies.
+In: Symposium on Security and Privacy. IEEE (May 2015)
+[25] Bonneau, J., Mironov, I.: Cache-collision timing attacks against AES. In:
+CHES 2006, pp. 201–215. Springer (2006)
+[26] Boyen, X.: Halting password puzzles. In: USENIX Security (2007)
+[27] Canetti, R., Goldreich, O., Halevi, S.: The Random Oracle Methodology,
+revisited. Journal of the ACM 51(4), 557–594 (2004)
+[28] Canetti, R., Halevi, S., Steiner, M.: Mitigating dictionary attacks on
+password-protected local storage. In: CRYPTO 2006, pp. 160–179. Springer
+(2006)
+[29] Chan, S.M.: Just a pebble game. In: IEEE Conference on Computational
+Complexity. pp. 133–143. IEEE (2013)
+[30] Coron, J., Dodis, Y., Malinaud, C., Puniya, P.: Merkle-damgård revisited:
+How to construct a hash function. In: CRYPTO. pp. 430–448 (2005)
+[31] CVE-2012-3287: md5crypt has insufficient algorithmic complexity.
+http://cve.mitre.org/cgi-bin/cvename.cgi?name=CVE-2012-3287 (2012),
+accessed 9 November 2015
+[32] Damgård, I.B.: A design principle for hash functions. In: CRYPTO. pp.
+416–427 (1989)
+[33] Di Crescenzo, G., Lipton, R., Walfish, S.: Perfectly secure password pro-
+tocols in the bounded retrieval model. In: Theory of Cryptography, pp.
+225–244. Springer (2006)
+[34] Dürmuth, M.: Useful password hashing: how to waste computing cycles with
+style. In: New Security Paradigms Workshop. pp. 31–40. ACM (2013)
+[35] Dwork, C., Goldberg, A., Naor, M.: On memory-bound functions for fighting
+spam. In: CRYPTO, pp. 426–444. Springer (2003)
+[36] Dwork, C., Naor, M.: Pricing via processing or combatting junk mail. In:
+CRYPTO 1992. pp. 139–147. Springer (1993)
+25
+[page 25]
+[37] Dwork, C., Naor, M., Wee, H.: Pebbling and proofs of work. In: CRYPTO.
+pp. 37–54 (2005)
+[38] Dziembowski, S., Faust, S., Kolmogorov, V., Pietrzak, K.: Proofs of space.
+In: CRYPTO (2015)
+[39] Dziembowski, S., Kazana, T., Wichs, D.: One-time computable self-erasing
+functions. In: Theory of Cryptography, pp. 125–143. Springer (2011)
+[40] Evans Jr, A., Kantrowitz, W., Weiss, E.: A user authentication scheme not
+requiring secrecy in the computer. Communications of the ACM 17(8), 437–
+442 (1974)
+[41] Feldmeier, D.C., Karn, P.R.: UNIX password security–ten years later. In:
+CRYPTO 1989. pp. 44–63. Springer (1990)
+[42] Forler, C., Lucks, S., Wenzel, J.: Memory-demanding password scrambling.
+In: ASIACRYPT, pp. 289–305. Springer (2014)
+[43] Garay, J., Johnson, D., Kiayias, A., Yung, M.: Resource-based corruptions
+and the combinatorics of hidden diversity. In: ITCS. pp. 415–428. ACM
+(2013)
+[44] Goldreich, O., Ostrovsky, R.: Software protection and simulation on obliv-
+ious RAMs. Journal of the ACM 43(3), 431–473 (1996)
+[45] Goldwasser, S., Kalai, Y.T.: On the (in)security of the Fiat-Shamir
+paradigm. In: FOCS. pp. 102–113. IEEE (2003)
+[46] Groza, B., Warinschi, B.: Revisiting difficulty notions for client puzzles and
+DoS resilience. In: Information Security, pp. 39–54. Springer (2012)
+[47] Ho, S.: Costco, Sam’s Club, others halt photo sites over possi-
+ble breach. http://www.reuters.com/article/2015/07/21/us-cyberattack-
+retail-idUSKCN0PV00520150721 (Jul 2015), accessed 9 November 2015
+[48] Hopcroft, J., Paul, W., Valiant, L.: On time versus space. Journal of the
+ACM (JACM) 24(2), 332–337 (1977)
+[49] Kaliski, B.: PKCS #5: Password-based cryptography specification, version
+2.0. IETF Network Working Group, RFC 2898 (Sep 2000)
+[50] Kelsey, J., Schneier, B., Hall, C., Wagner, D.: Secure applications of low-
+entropy keys. In: Information Security, pp. 121–134. Springer (1998)
+[51] Kirk, J.: Internet address overseer ICANN resets passwords after
+website breach. http://www.pcworld.com/article/2960592/security/icann-
+resets-passwords-after-website-breach.html (Aug 2015), accessed 9 Novem-
+ber 2015
+[52] Klein, D.V.: Foiling the cracker: A survey of, and improvements to, password
+security. In: Proceedings of the 2nd USENIX Security Workshop. pp. 5–14
+(1990)
+[53] Krantz, L.: Harvard says data breach occurred in June. http:
+//www.bostonglobe.com/metro/2015/07/01/harvard-announces-data-
+breach/pqzk9IPWLMiCKBl3IijMUJ/story.html (Jul 2015), accessed 9
+November 2015
+[54] Lengauer, T., Tarjan, R.E.: Asymptotically tight bounds on time-space
+trade-offs in a pebble game. Journal of the ACM 29(4), 1087–1130 (1982)
+[55] Leong, P., Tham, C.: UNIX password encryption considered insecure. In:
+USENIX Winter. pp. 269–280 (1991)
+26
+[page 26]
+[56] Malvoni, K., Designer, S., Knezovic, J.: Are your passwords safe: Energy-
+efficient bcrypt cracking with low-cost parallel hardware. In: USENIX Work-
+shop on Offensive Technologies (2014)
+[57] Menezes, A.J., Van Oorschot, P.C., Vanstone, S.A.: Handbook of Applied
+Cryptography. CRC press (1996)
+[58] Merkle, R.C.: One way hash functions and DES. In: CRYPTO. pp. 428–446
+(1989)
+[59] Morris, R., Thompson, K.: Password security: A case history. Communica-
+tions of the ACM 22(11), 594–597 (1979)
+[60] Nielsen, J.B.: Separating random oracle proofs from complexity theoretic
+proofs: The non-committing encryption case. In: CRYPTO 2002, pp. 111–
+126. Springer (2002)
+[61] Nordström, J.: New wine into old wineskins: A survey of some pebbling clas-
+sics with supplemental results. http://www.csc.kth.se/~jakobn/research/
+PebblingSurveyTMP.pdf (Mar 2015), accessed 9 November 2015
+[62] Osvik, D.A., Shamir, A., Tromer, E.: Cache attacks and countermeasures:
+the case of AES. In: CT-RSA 2006, pp. 1–20. Springer (2006)
+[63] Park, S., Pietrzak, K., Alwen, J., Fuchsbauer, G., Gazi, P.: Spacemint:
+a cryptocurrency based on proofs of space. Tech. rep., Cryptology ePrint
+Archive, Report 2015/528 (2015)
+[64] Password hashing competition. https://password-hashing.net/
+[65] Paterson, M.S., Hewitt, C.E.: Comparative schematology. In: Record of the
+Project MAC conference on concurrent systems and parallel computation.
+pp. 119–127. ACM (1970)
+[66] Paul, W.J., Tarjan, R.E.: Time-space trade-offs in a pebble game. Acta
+Informatica 10(2), 111–115 (1978)
+[67] Paul, W.J., Tarjan, R.E., Celoni, J.R.: Space bounds for a game on graphs.
+Mathematical Systems Theory 10(1), 239–251 (1976)
+[68] Percival, C.: Stronger key derivation via sequential memory-hard functions.
+In: BSDCan (May 2009)
+[69] Peslyak, A.: yescrypt. https://password-hashing.net/submissions/specs/
+yescrypt-v2.pdf (Oct 2015), accessed 13 November 2015
+[70] Peterson, A.: E-Trade notifies 31,000 customers that their contact info may
+have been breached in 2013 hack. https://www.washingtonpost.com/news/
+the-switch/wp/2015/10/09/e-trade-notifies-31000-customers-that-their-
+contact-info-may-have-been-breached-in-2013-hack/ (Oct 2015), accessed
+9 November 2015
+[71] Pippenger, N.: A time-space trade-off. Journal of the ACM (JACM) 25(3),
+509–515 (1978)
+[72] Pippenger, N., Fischer, M.J.: Relations among complexity measures. Jour-
+nal of the ACM 26(2), 361–381 (1979)
+[73] Pornin, T.: The Makwa password hashing function. http://www.bolet.org/
+makwa/ (Apr 2015), accessed 13 November 2015
+[74] Privacy Rights Clearinghouse: Chronology of data breaches. http://www.
+privacyrights.org/data-breach, accessed 9 November 2015
+27
+[page 27]
+[75] Provos, N., Mazières, D.: A future-adaptable password scheme. In: USENIX
+Annual Technical Conference. pp. 81–91 (1999)
+[76] Reinhold, A.: HEKS: A family of key stretching algorithms (Draft G).
+http://world.std.com/~reinhold/HEKSproposal.html (Jul 2001), accessed
+13 November 2015
+[77] Ren, L., Devadas, S.: Proof of space from stacked expanders. Cryptology
+ePrint Archive, Report 2016/333 (2016), http://eprint.iacr.org/
+[78] Ristenpart, T., Tromer, E., Shacham, H., Savage, S.: Hey, you, get off of
+my cloud: exploring information leakage in third-party compute clouds. In:
+CCS. pp. 199–212. ACM (2009)
+[79] Rogaway, P.: Formalizing human ignorance. In: VIETCRYPT, pp. 211–228.
+Springer (2006)
+[80] Savage, J.E.: Models of computation: Exploring the Power of Computing.
+Addison-Wesley (1998)
+[81] Sethi, R.: Complete register allocation problems. SIAM journal on Com-
+puting 4(3), 226–248 (1975)
+[82] Smith, A., Zhang, Y.: Near-linear time, leakage-resilient key evolution
+schemes from expander graphs. IACR Cryptology ePrint Archive, Report
+2013/864 (2013)
+[83] Stebila, D., Kuppusamy, L., Rangasamy, J., Boyd, C., Nieto, J.G.: Stronger
+difficulty notions for client puzzles and denial-of-service-resistant protocols.
+In: CT-RSA, pp. 284–301. Springer (2011)
+[84] Takala, R.: UVA site back online after chinese hack. http:
+//www.washingtonexaminer.com/uva-site-back-online-after-chinese-
+hack/article/2570383 (Aug 2015), accessed 9 November 2015
+[85] Tompa, M.: Time-space tradeoffs for computing functions, using connectiv-
+ity properties of their circuits. In: STOC. pp. 196–204. ACM (1978)
+[86] Tracy, A.: In wake of T-Mobile and Experian data breach, John Legere
+did what all CEOs should do after a hack. http://www.forbes.com/sites/
+abigailtracy/2015/10/02/in-wake-of-t-mobile-and-experian-data-breach-
+john-legere-did-what-all-ceos-should-do-after-a-hack/ (Oct 2015), accessed
+9 November 2015
+[87] Tromer, E., Osvik, D.A., Shamir, A.: Efficient cache attacks on AES, and
+countermeasures. Journal of Cryptology 23(1), 37–71 (2010)
+[88] Valiant, L.G.: Graph-theoretic arguments in low-level complexity. In:
+Gruska, J. (ed.) Mathematical Foundations of Computer Science, Lecture
+Notes in Computer Science, vol. 53, pp. 162–176. Springer Berlin Heidelberg
+(1977)
+[89] Vaughan-Nichols, S.J.: Password site LastPass warns of data breach.
+http://www.zdnet.com/article/lastpass-password-security-site-hacked/
+(Jun 2015), accessed 9 November 2015
+[90] Wagner, D., Goldberg, I.: Proofs of security for the Unix password hashing
+algorithm. In: ASIACRYPT 2000, pp. 560–572. Springer (2000)
+28
+[page 28]
+A Details of the Attack on Argon2
+In this section, we provide a detailed analysis of the attack on Argon2i that we
+introduced in Section 4.
+The goal of the attack algorithm is to compute Argon2i in the same number
+of time steps as the naïve algorithm uses to compute the function, while using a
+constant factor less space than the naïve algorithm does. In this way, an attacker
+mounting a dictionary attack against a list of passwords hashed with Argon2i
+can do so at less cost (in terms of the space-time product) than the Argon2i
+specification claimed possible.
+Argon2i has one-pass and many-pass variants and our attack applies to both;
+the many-pass variant is recommended in the specification. We first analyze the
+attack on the one-pass variant and then analyze the attack on the many-pass
+variant.
+We are interested in the attack algorithm’s expected space usage at time step
+14
+t—call this function S(t).
+Analysis of One-Pass Argon2i. At each step of the one-pass Argon2i algo-
+rithm, the expected space usage S(t) is equal to the number of memory blocks
+generated so far minus the expected number of blocks in memory that will never
+be used after time t. Let A be the event that block i is never needed after
+i,t
+∑
+t
+time step t in the computation. Then S(t) = t − Pr[A ].
+i=1 i,t
+To find S(t) explicitly, we need to compute the probability that block i is
+never used after time t. We know that the probability that block i is never used
+after time t is equal to the probability that block i is not used at time t + 1 and
+is not used at time t + 2 and [. . . ] and is not used at time n. Let U denote the
+i,t
+event that block i is unused at time t. Then:
+[ ]
+n n
+⋂ ∏
+Pr [A ] = Pr U ′ = Pr[U ′ ] (1)
+i,t i,t i,t
+′ ′
+t =t+1 t =t+1
+The equality on the right-hand side comes from the fact that U ′ and U ′′ are
+i,t i,t
+′ ′′
+independent events for t 6= t .
+′
+To compute the probability that block i is not used at time t , consider
+′ ′
+that there are t − 1 blocks to choose from and t − 2 of them are not block i:
+′
+t −2
+Pr[U ′ ] = . Plugging this back into Equation 1, we get:
+i,t ′
+t −1
+( )
+n
+′
+∏
+t − 2 t − 1
+Pr [A ] = =
+i,t
+′
+t − 1 n − 1
+′
+t =t+1
+14
+As described in Section 4.2, the contents of block i in Argon2i are derived from the
+R
+contents of block i − 1 and a block chosen at random from the set ri ← {1, . . . , i − 1}.
+Throughout our analysis, all probabilities are taken over the random choices of the
+r values.
+i
+29
+[page 29]
+Now we substitute this back into our original expression for S(t):
+( )
+t
+∑
+t − 1 t(t − 1)
+S(t) = t − = t −
+n − 1 n − 1
+i=1
+′
+Taking the derivative S (t) and setting it to zero allows us to compute the value
+t for which the expected storage is maximized. The maximum is at t = n/2 and
+the expected number of blocks required is S(n/2) ≈ n/4.
+Larger in-degree. A straightforward extension of this analysis handles the
+case in which δ random blocks—instead of one—are hashed together with the
+prior block at each step of the algorithm. Our analysis demonstrates that, even
+with this strategy, single-pass Argon2i is vulnerable to pre-computation attacks.
+∗ 1/δ
+The maximum space usage comes at t = n/(δ + 1) , and the expected space
+usage over time S(t) is:
+δ+1
+t δ
+∗
+S(t) ≈ t − so S(t ) ≈ n .
+δ 1+1/δ
+n (δ + 1)
+Analysis of Many-Pass Argon2i. One idea for increasing the minimum
+memory consumption of Argon2i is to increase the number of passes that the
+algorithm takes over the memory. For example, the Argon2 specification pro-
+poses taking three passes over the memory to protect against certain time-space
+tradeoffs. Unfortunately, even after many passes over the memory, the Argon2i
+algorithm sketched above still uses many fewer than n blocks of memory, in
+expectation, at each time step.
+To investigate the space usage of the many-pass Argon2i algorithm, first
+consider that the space usage will be maximized at some point in the middle
+of its computation—not in the first or last passes. At some time step t in the
+middle of its computation the algorithm will have at most n memory blocks in
+storage, but the algorithm can delete any of these n blocks that it will never
+need after time t.
+At each time step, the algorithm adds a new block to the end of the buffer
+and deletes the first block. At any one point in the algorithm’s execution, there
+will be at most n blocks of memory in storage. If we freeze the execution of the
+Argon2i algorithm in the middle of its execution, we can inspect the n blocks it
+has stored in memory. Call the first block “stored block 1” and the last block
+“stored block n.”
+Let Bi,t denote the event that stored block i is never needed after time t.
+n−1 i
+Then we claim Pr[Bi,t] = ( ) . To see the logic behind this calculation: notice
+n
+that, at time t, the first stored block in the buffer can be accessed at time t + 1
+but by time t + 2, the first stored block will have been deleted from the buffer.
+Similarly, the second stored block in the buffer at time t can be accessed at time
+t + 1 or t + 2, but not t + 3 (since by then stored block 2 will have been deleted
+from the buffer). Similarly, stored block i can be accessed at time steps (t + 1),
+(t + 2), . . . , (t + i) but not at time step (t + i + 1).
+30
+[page 30]
+The total storage required is then:
+( ) ( )
+n n i
+∑ ∑
+n − 1 1
+S(t) = n − E[B ] = n − ≈ n − n 1 − .
+i,t
+n e
+i=1 i=1
+Thus, even after many passes over the memory, Argon2i can still be computed
+in roughly n/e space with no time penalty.
+B Pebble Games
+In this section, we introduce pebble games and explain how to use them to
+analyze the Balloon algorithm.
+B.1 Rules of the Game
+The pebble game is a one-player game that takes place on a directed acyclic graph
+G = (V, E). If there is an edge (u, v) ∈ E, we say that v is a successor of u in
+the directed graph and that u is a predecessor of v. As usual, we refer to nodes
+of the graph with in-degree zero as source nodes and nodes with out-degree zero
+as sink nodes—edges point from sources to sinks.
+A pebbling game, defined next, represents a computation. The pebbles rep-
+resent intermediate values stored in memory.
+Definition 2 (Pebbling game). A pebbling game on a directed acyclic graph
+G = (V, E) consists of a sequence of player moves, where each move is one of
+the following:
+– place a pebble on a source vertex,
+– remove a pebble from any pebbled vertex, or
+– place a pebble on a non-source vertex if and only if all of its predecessor
+vertices are pebbled.
+The game ends when a pebble is placed on a designated sink vertex. A sequence
+of pebbling moves is legal if each move in the sequence obeys the rules of the
+game.
+The pebble game typically begins with no pebbles on the graph, but in our
+analysis we will occasionally define partial pebblings that begin in a particular
+configuration C, in which some some vertices are already pebbled.
+The pebble game is a useful model of oblivious computation, in which the
+data-access pattern is independent of the value being computed [72]. Edges in
+the graph correspond to data dependencies, while vertices correspond to inter-
+mediate values needed in the computation. Source nodes represent input values
+(which have no dependencies) and sink nodes represent output values. The peb-
+bles on the graph correspond to values stored in the computer’s memory at a
+point in the computation. The three possible moves in the pebble game then
+correspond to: (1) loading an input value into memory, (2) deleting a value
+stored in memory, and (3) computing an intermediate value from the values of
+its dependencies.
+31
+[page 31]
+B.2 Pebbling in the Random-Oracle Model
+Dwork, Naor, and Wee [37] demonstrated that there is a close relationship be-
+tween the pebbling problem on a graph G and the problem of computing a
+certain function f in the random-oracle model [14]. This observation became
+G
+the basis for the design of the Catena memory-hard hash function family [42]
+and is useful for our analysis as well.
+Since the relationship between G and f will be important for our construc-
+G
+tion and security proofs, we will summarize here the transformation of Dwork
+et al. [37], as modified by Alwen and Serbinenko [8]. The transformation from
+directed acyclic graph G = (V, E) to function f works by assigning a label to
+G
+each vertex v ∈ V , with the aid of a cryptographic hash function H. We write
+the vertex set of G topologically {v , . . . v } such that v is a source and v
+1 |V | 1 |V |
+is a sink and, to simplify the discussion, we assume that G has a unique sink
+node.
+Definition 3 (Labeling). Let G = (V, E) be a directed graph with maximum
+k
+in-degree δ and a unique sink vertex, let x ∈ {0, 1} be a string, and let H :
+( )
+δ
+k k
+Z × {0, 1} ∪ {⊥} → {0, 1} be a function, modeled as a random oracle.
+|V |
+We define the labeling of G relative to H and x as:
+{
+H(i, x, ⊥, . . . , ⊥) if vi is a source
+label (v ) =
+x i
+H(i, label (z ), . . . , label (z )) o.w.
+x 1 x δ
+where z , . . . , z are the predecessors of v in the graph G. If v has fewer than
+1 δ i i
+δ predecessors, a special “empty” label (⊥) is used as placeholder input to H.
+The labeling of the graph G proceeds from the sources to the unique sink
+node: first, the sources of G receive labels, then their successors receive labels,
+and so on until finally the unique sink node receives a label. To convert a graph
+k k
+G into a function f : {0, 1} → {0, 1} , we define f (x) as the function that
+G G
+outputs the label of the unique sink vertex under the labeling of G relative to a
+hash function H and an input x.
+Dwork et al. demonstrate that any valid pebbling of the graph G with S
+pebbles and T placements immediately yields a method for computing fG with
+Sk bits of space and T queries to the random oracle. Thus, upper bounds on
+the pebbling cost of a graph G yield upper bounds on the computation cost of
+the function fG. In the other direction, they show that with high probability, an
+algorithm for computing fG with space Sk and T random oracle queries yields a
+pebbling strategy for G using roughly S pebbles and T placements [37, Lemma
+15
+1]. Thus, lower bounds on the pebbling cost of the graph G yield lower bounds
+on the space and time complexity of the function fG.
+15
+This piece of the argument is subtle, since an adversarial algorithm for comput-
+ing f could store parts of labels, might try to guess labels, or might use some
+G
+other arbitrary strategy to compute the labeling. Showing that every algorithm that
+computing fG with high probability yields a pebbling requires handling all of these
+possible cases.
+32
+[page 32]
+We use a version of their result due to Dziembowski et al. [39]. The proba-
+bilities in the following theorems are over the choice of the random oracle and
+the randomness of the adversary.
+Theorem 4 (Adapted from Theorem 4.2 of Dziembowski et al. [39]) Let
+G, H, and k be as in Definition 3. Let A be an adversary making at most T
+random-oracle queries during its computation of f (x). Then, given the sequence
+G
+of A’s random oracle queries, it is possible to construct a pebbling strategy for
+G with the following properties:
+k
+1. The pebbling is legal with probability 1 − T /2 .
+2. If A uses at most Sk bits of storage then, for any λ > 0, the number of
+Sk+λ −λ
+pebbles used is at most with probability 1 − 2 .
+k−log T
+2
+3. The number of pebble placements (i.e., moves in the pebbling) is at most T .
+Proof. The first two parts are a special case of Theorem 4.2 of Dziembowski et
+al. [39]. To apply their theorem, consider the running time and space usage of
+the algorithm A they define, setting c = 0. The third part of the theorem
+small
+follows immediately from the pebbling they construct in the proof: there is at
+most one pebble placement per oracle call. There are at most T oracle calls, so
+the total number of placements is bounded by T .
+Informally, the lemma states that an algorithm using Sk bits of space will
+rarely be able to generate a sequence of random oracle queries whose corre-
+sponding pebbling places more than S pebbles on the graph or makes an invalid
+pebbling move.
+The essential point, as captured in the following theorem, is that if we can
+construct a graph G that takes a lot of time to pebble when using few pebbles,
+then we can construct a function f that requires a lot of time to compute with
+G
+high probability when using small space, in the random oracle model.
+Theorem 5 Let G and k be as in Definition 3 with the additional restriction
+∗ ∗
+that there is no pebbling strategy for G using S pebbles and T pebble placements,
+∗ k
+where T is less than 2 − 1. Let A be an algorithm that makes T random oracle
+queries and uses σ bits of storage space. If
+∗ ∗ ∗
+T < T and σ < S (k − log T ) − k,
+2
+T +1
+then A correctly computes f (·) with probability at most .
+G k
+2
+Proof. Fix an algorithm A as in the statement of the theorem. By Theorem 4,
+from a trace of A’s execution we can extract a pebbling of G that:
+k
+– is legal with probability at least 1 − T /2 ,
+σ+k ∗ −k
+– uses at most ∗ < S pebbles with probability at least 1 − 2 , and
+k−log T
+2
+– makes at most T pebble placements.
+33
+[page 33]
+∗
+By construction of G, there does not exist a pebbling of G using S pebbles
+∗
+and T pebble placements. Thus, whenever A succeeds at computing f (·)
+G
+it must be that either (1) the pebbling we extract from A is invalid, (2) the
+∗
+pebbling we extract from A uses more than S pebbles, or (3) the pebbling we
+∗
+extract from A uses more than T moves. From Theorem 4, the probability of
+k
+the first event is at most T /2 , the probability of the second event is at most
+k
+1/2 , and the probability of the third event is zero.
+By the Union Bound, we find that:
+Pr[A succeeds] ≤ Pr[pebbling is illegal]
+∗
++ Pr[pebbling uses > S pebbles]
+∗
++ Pr[pebbling uses > T time steps].
+Substituting in the probabilities of each of these events derived from Theo-
+rem 4, we find
+T 1 T + 1
+Pr[A succeeds] ≤ + = .
+k k k
+2 2 2
+B.3 Dangers of the Pebbling Paradigm
+The beauty of the pebbling paradigm is that it allows us to reason about the
+memory-hardness of certain functions by simply reasoning about the properties
+of graphs. That said, applying the pebbling model requires some care. For
+. . .
+. . .
+. . .
+Fig. 7: A graph requiring n + 1 pebbles to pebble in the random-oracle model
+(left) requires O(1) storage to compute when using a Merkle-Damgård hash
+function (right).
+example, it is common practice to model an infinite-domain hash function H :
+∗ k
+{0, 1} → {0, 1} as a random oracle and then to instantiate H with a concrete
+hash function (e.g., SHA-256) in the actual construction.
+When using a random oracle with an infinitely large domain in this way, the
+pebbling analysis can give misleading results. The reason is that Theorem 4 relies
+on the fact that when H is a random oracle, computing the value H(x , . . . , x )
+1 n
+34
+[page 34]
+requires that the entire string (x , . . . , x ) be written onto the oracle tape (i.e.,
+1 n
+be in memory) at the moment when the machine queries the oracle.
+In practice, the hash function H used to construct the labeling of the pebble
+graph is not a random oracle, but is often a Merkle-Damgård-style hash func-
+2k k
+tion [32, 58] built from a two-to-one compression function C : {0, 1} → {0, 1}
+as
+H(x , . . . , x ) = C(x , C(x , . . . , C(x , ⊥) . . . )).
+1 n n n−1 1
+If H is one such hash function, then the computation of H(x , . . . , x ) requires
+1 n
+at most a constant number of blocks of storage on the work and oracle tapes at
+any moment, since the Merkle-Damgård hash can be computed incrementally.
+The bottom line is that pebbling lower bounds suggest that the labeling of
+certain graphs, like the one depicted in Figure 7, require Θ(n) blocks of storage
+to compute with high probability in the random oracle model. However, when
+˜
+H is a real Merkle-Damgård hash function, these functions actually take O(1)
+space to compute. The use of incrementally computable compression functions
+has led to actual security weaknesses in candidate memory-hard functions in the
+past [20, Section 4.2], so these theoretical weaknesses have bearing on practice.
+This failure of the random oracle model is one of the very few instances
+in which a practical scheme that is proven secure in the random-oracle model
+becomes insecure after replacing the random oracle with a concrete hash function
+(other examples include [12, 27, 45, 60]). While prior works study variants of the
+Merkle-Damgård construction that are indifferentiable from a random oracle [30],
+they do not factor these space usage issues into their designs.
+To sidestep this issue entirely, we use the random oracle only to model com-
+pression functions with a fixed finite domain (i.e., two-to-one compression func-
+tions) whose internal state size is as large as their output size. For example,
+we model the compression function of SHA-512 as a random oracle, but do not
+model the entire [infinite-domain] SHA-512 function as a random oracle. When
+we use a sponge function, like SHA-3 [18], we use it as a two-to-one compression
+function, in which we extract only as many bits of output as the capacity of the
+sponge.
+C A Combinatorial Lemma on “Well-Spreadedness”
+In this section, we prove a combinatorial lemma that we will need for the anal-
+ysis of the Balloon functions. Throughout, we refer to an ordered multiset of
+elements—which may contain duplicates—as a “list,” and an unordered set of
+elements—which does not contain duplicates, as a “set.”
+Let X = {X , X , . . . , X } be a list of integers written in non-decreasing
+1 2 m
+order, such that 1 ≤ X ≤ n for all X ∈ X. The elements of X partition the
+i i
+integers from 0 to n into a collection of segments
+(0, X ], (X , X ], (X , X ], . . . , (X , X ].
+1 1 2 2 3 m−1 m
+If we remove some subset of the segments, we can ask: what is the total
+length of the remaining segments? More formally, fix some set S ⊆ X. Then,
+35
+[page 35]
+define the spread of the list X after removing S as the sum of the lengths of the
+segments defined by X whose rightmost endpoints are not in S. Symbolically,
+we can let X = 0 and define the spread as:
+0
+∑
+spread (X) = (Xi − Xi−1).
+S
+Xi∈X\S
+For example, if X = (2, 2, 4, 7), we have that:
+spread (X) = (2 − 0) + (2 − 2) + (4 − 2) + (7 − 4) = 7
+{}
+spread (X) = (2 − 0) + (2 − 2) + (4 − 2) = 4
+{7}
+spread (X) = (4 − 2) = 2
+{2,7}
+spread (X) = 0
+{2,4,7}
+In computing spread (·), we remove all segments whose right endpoint falls
+S
+into the set S. If there are many such segments (i.e., as when we compute
+spread ((2, 2, 4, 7)) = 5), we remove all of them.
+{2}
+We say that a list of integers is well-spread if the spread of the list is larger
+than a certain threshold, even after removing any subset of segments of a par-
+ticular size.
+Definition 6 (Well-Spread List). Let X be a list of integers X ⊆ {1, . . . , n}
+and let σ be an integer such that σ ≤ |X|. Then X is (σ, ρ)-well-spread if for all
+subsets S ⊆ X of size σ, spread (X) ≥ ρ.
+S
+So, for example, a list X of integers is (n/8, n/4)-well-spread if, for all sets S ⊆ X
+of size n/8, we have that spread (X) ≥ n/4.
+S
+The following lemma demonstrates that a list of random integers is well-
+spread with all but negligible probability.
+Lemma 7 (Big Spread Lemma) For all positive integers δ ≥ 3, ω ≥ 2, and
+2ω
+ω (2−ω+ ) n
+δ
+n, and for all positive integers m such that 2 < m < 2 , a list of δm
+δe
+elements sampled independently and uniformly at random from {1, . . . , n} is an
+δ
+ω ω+2 [(1−ω) +ω]m
+(m, n/2 )-well-spread set with probability at least 1 − 2 · 2 2
+Lemma 7 states (very roughly) that if you divide the integers (1, . . . , n) into
+δm segments at random, and then remove the the m longest segments, the
+ω
+remaining segments have length at least n/2 , with very high probability.
+To prove Lemma 7, we need one related lemma. In the hypothesis of the
+following lemma, we choose d distinct integers from {1, . . . , n} at random without
+replacement, and we use these integers to break the range (1, . . . , n) into d + 1
+segments. The lemma states that if f is an arbitrary function of the lengths of
+the segments, then the probability that f takes on value 1 is invariant under a
+reordering of the segments.
+Lemma 8 Let (R1, . . . , Rd) be random variables representing integers sampled
+uniformly, but without replacement, from {1, . . . , n}. Write the Rs in ascend-
+ing order as (Y , . . . , Y ), and let Y = 0 and Y = n. Next, define L =
+1 d 0 d+1
+36
+[page 36]
+d+1
+(L , . . . , L ), where L = Y − Y . Then, for all functions f : Z → {0, 1},
+1 d+1 i i i−1
+and for all permutations π on d + 1 elements,
+[ ] [ ]
+Pr f (L1, . . . , Ld+1) = 1 = Pr f (Lπ(1), . . . , Lπ(d+1)) = 1 .
+Proof. For convenience, write L = (L1, . . . , Ld+1). For a permutation π on d + 1
+elements, let π(L) = (L , . . . , L ). The random variable L can take on
+π(1) π(d+1)
+∑
+d+1
+any value ` ∈ Z for any ` such that ` = n and L > 0 for i ∈ {1, . . . , d}.
+i i
+i
+We can rewrite the probability Pr[f (L) = 1] by summing over the possible values
+of `:
+∑
+Pr[ f (L) = 1 ] = Pr[ f (L) = 1 | L = ` ] · Pr[L = `],
+`
+∑
+= Pr[ f (π(L)) = 1 | π(L) = ` ] · Pr[L = `]. (2)
+`
+In the second step, we just renamed the variables on the right-hand side.
+Now, we claim that Pr[L = `] = Pr[π(L) = `]. To see this, we first compute
+the probability Pr[L = `]. This is just the probability of choosing a particular
+set of Rs that corresponds to the lengths in ` (up to reordering), so
+ 
+(R1 = `1) ∧
+ 
+Pr[L = `] = d! · Pr (R2 = `1 + `2) ∧ .
+(R ,...,R )
+1 d
+(R3 = `1 + `2 + `3) ∧ . . .
+Since ` > 0 for all i ∈ {1, . . . , d}, we are asking for the probability that
+i
+(R , . . . , R ) take on a particular set of d distinct values. This probability is
+1 d
+1 1 1 (n − d)!
+· · · · = ,
+n n − 1 n − d + 1 n!
+so
+( )
+−1
+d!(n − d)! n
+Pr[L = `] = = .
+n! d
+Note that this probability is independent of `, so we also have that Pr[π(L) =
+( )
+−1
+n
+`] = . Finally, we substitute this last equation into (2) to get:
+d
+∑
+Pr[ f (L) = 1 ] = Pr[ f (π(L)) = 1 | π(L) = ` ] · Pr[π(L) = `]
+`
+= Pr[ f (π(L)) = 1 ].
+Having proved Lemma 8, we can return to prove Lemma 7.
+37
+[page 37]
+Proof of Lemma 7. Let R = (R , . . . , R ) be integers sampled independently
+1 δm
+and uniformly at random from {1, . . . , n}. We want to show that for all subsets
+ω
+S ⊆ R of size at most m, spread (R) ≥ n/2 . To do so, we first define a bad
+S
+event B, then show that bounding Pr[B] is enough to prove the lemma, and
+finally we bound Pr[B].
+The Bad Event B. Write the integers in R in non-decreasing order as (X1, . . . ,
+Xδm), then define X0 = 0, Xδm+1 = n. Let the bad event B be the event that
+′
+there exists a set S ⊆ {X1, . . . , Xδm+1} of size at most (m + 1), such that
+∑
+−ω
+′ (Xi − Xi−1) ≥ (1 − 2 )n.
+X ∈S
+i
+We claim that whenever there exists a set S ⊆ R of size at most m that
+ω
+causes spread (R) < n/2 , then bad event B must occur. To see this, assume
+S
+′
+that such a “bad” set S exists. Then construct a set S = S ∪ {Xδm+1} of size
+at most m + 1. Then we compute
+∑ ∑ ∑
+(X − X ) = n − X + (X − X ) = n − (X − X ).
+i i−1 δm i i−1 i i−1
+′
+Xi∈S Xi∈S Xi∈R\S
+∑ ∑
+δm
+The last equality holds because (X − X ) = (X − X ) = X .
+i i−1 i i−1 δm
+Xi∈R∑ i=1
+But, by definition of S, spread (R) = (X − X ), and we know that
+S i i−1
+Xi∈R\S
+ω
+spread (R) < n/2 , so we have that
+S
+∑
+−ω
+(X − X ) ≥ (1 − 2 )n.
+i i−1
+′
+Xi∈S
+This establishes that bounding the probability of the bad event B is enough to
+prove the lemma.
+Strategy to Bound Pr[B]. We now bound the probability of the bad event
+B. To execute this analysis, let D be a random variable denoting the num-
+ber of distinct integers in the list of random integers R. For any fixed integer
+∗
+d ∈ {1, . . . , δm}, we can write:
+∗ ∗ ∗ ∗
+Pr[B] = Pr[B|D < d ] · Pr[D < d ] + Pr[B|D ≥ d ] · Pr[D ≥ d ]
+∗ ∗
+≤ Pr[D < d ] + Pr[B|D ≥ d ]. (3)
+∗
+To bound Pr[B], we take d = δm/2 and then bound the two probabilities on
+the right-hand side.
+∗ ∗
+Bounding Pr[D < d ]. We now compute Pr[D < d ]. The probability of this
+event is at most the probability that we throw δm balls into n bins, and all δm
+∗
+balls fall into a set of d = δm/2 bins.
+∗
+( ) ( ) ( ) ( )
+δm ( ) ∗ δm δm−d
+∗ d ∗ ∗
+n d n · e d d ∗
+∗ d
+Pr[D < d ] ≤ ≤ = e . (4)
+∗ ∗
+d n d n n
+38
+[page 38]
+2ω
+∗ (1−ω+ ) 2n
+δ
+Recall that d = δm/2. By the hypothesis of the lemma, m < 2 .
+δe
+2ω
+(1−ω+ )
+δ
+Therefore, δme/(2n) < 2 . Then from (4), we have:
+( )
+δm/2 ( )
+δm/2
+δme 2ω δ
+∗ (1−ω+ ) [(1−ω) +ω]m
+δ 2
+Pr[D < d ] ≤ ≤ 2 ≤ 2 . (5)
+2n
+Bounding Pr[B|D = d]. We now bound the probability of the bad event B,
+conditioned on there being exactly d distinct integers in the list R, for some
+∗
+d ≥ d .
+Step 1: Consider sets of distinct elements. Recall that the bad event B occurs
+′
+if there is a subset S ⊆ X = (X , . . . , X ) of size at most (m + 1), such that
+1 δm+1
+∑
+−ω
+(X − X ) ≥ (1 − 2 )n.
+′ i i−1
+Xi∈S
+′
+Whenever bad event B occurs, there is also a subset S of distinct integers
+dist
+′
+in X such that S (a) also has this “bad” property and (b) has size at most
+dist
+′
+(m+1). Furthermore, if there exists one such set S with size less than (m+1),
+dist
+there also exists a “bad” set of distinct elements with size exactly (m+1), as long
+∗
+aslong as m + 1 ≤ d. (Since d ≥ d = δm/2, it always holds that m + 1 ≤ d.)
+′
+So, we need only to bound the probability that there exists a bad subset S
+dist
+of distinct integers of size exactly (m + 1).
+Step 2: Apply Lemma 8 to simplify the calculation. Write the d distinct integers
+in R in ascending order as Y = (Y , . . . , Y ). We must bound the probability
+1 d
+′
+that a size-(m + 1) subset S ⊆ Y is bad. Fix a set of indices I ⊆ {1, . . . , d + 1}
+dist
+′
+of size (m + 1). We bound the probability that the subset S = {Y | i ∈ I} is
+i
+dist
+bad.
+d+1
+Let f : Z → {0, 1} be a function that returns 1 if its first (m + 1) argu-
+−ω
+ments sum to at least (1 − 2 )n, and that outputs 0 otherwise. Use the Y s to
+define lengths (L , . . . , L ) as in Lemma 8. Let π be a permutation on d + 1
+0 d+1
+elements such that if i ∈ I, then L appears as one of the first m + 1 elements
+i
+of (L , . . . , L ).
+π(1) π(d+1)
+∗
+Then, for all d ∈ {d , . . . , δm+1}, we can calculate the probability that there
+′
+exists a bad subset S ⊆ Y of size (m + 1) as:
+[ ]
+∑
+∣
+−ω
+∣
+Pr L ≥ (1 − 2 )n | D = d = Pr[ f (L , . . . , L ) = 1 D = d ]
+i π(1) π(d+1)
+i∈I
+∣
+∣
+= Pr[ f (L , . . . , L ) = 1 D = d ]
+1 d+1
+∣
+−ω
+∣
+= Pr[ (L + · · · + L ) ≥ (1 − 2 )n D = d ].
+1 m+1
+We applied Lemma 8 to derive the second equality above.
+Step 3: Complete the calculation using a balls-into-bins argument. The last
+probability on the right-hand side is relatively easy to compute. To compute
+Pr[B|D = d], we must compute
+∣
+−ω
+∣
+Pr[ (L + · · · + L ) ≥ (1 − 2 )n D = d ],
+1 m+1
+39
+[page 39]
+which is the probability that a single set is bad. We then apply the Union Bound
+over all possible sets to bound Pr[B|D = d].
+−ω
+The event L +L +...+L ≥ (1−2 )n can only happen when d−(m+1)
+1 2 m+1
+−ω
+of the integers are greater than 2 n. (Otherwise the first m+1 segments would
+−ω
+have length less than (1 − 2 )n.)
+The probability of this event is no greater than the probability that d−(m+1)
+balls thrown independently at random into n bins all end up in the rightmost
+−ω −ω (d−m−1)
+2 n bins. This probability is at most (2 ) , so
+( )
+ω(d−m−1)
+1
+−ω
+Pr[ (L1 + L2 + ... + Lm+1) ≥ (1 − 2 )n | D = d ] ≤ .
+2
+( )
+d+1
+Then we apply the Union Bound over all possible size-(m + 1) subsets
+m+1
+′
+S of segments that could be large to get:
+( ) ( )
+ω(d−m−1)
+d + 1 1
+Pr[ B | D = d ] ≤
+m + 1 2
+d+1 −ω(d−m−1) (1−ω)d+ωm+ω+1
+≤ 2 2 = 2 . (6)
+∗
+Bounding Pr[B|D ≥ d ]. We can write
+δm+1
+∑
+∗
+Pr[B|D ≥ d ] = Pr[B|D = d] · Pr[D = d]. (7)
+∗
+d=d
+The upper bound on Pr[B|D = d] given by (6) is non-increasing in d when
+ω ≥ 1. Since ω is a positive integer, we can apply the bound of (6) to bound (7)
+as:
+δm+1
+∑
+∗
+∗ (1−ω)d +ωm+ω+1
+Pr[B|D ≥ d ] ≤ 2 · Pr[D = d]
+∗
+d=d
+∗
+(1−ω)d +ωm+ω+1
+≤ 2
+(1−ω)(δm/2)+ωm+ω+1
+≤ 2
+δ
+ω+1 [(1−ω) +ω]m
+2
+≤ 2 2 . (8)
+Completing the Proof. By (3), we have
+∗ ∗
+Pr[B] = Pr[D < d ] + Pr[B|D ≥ d ].
+Applying (5) and (8), yields the bound:
+δ δ
+[(1−ω) +ω]m ω+1 [(1−ω) +ω]m
+2 2
+Pr[B] ≤ 2 + 2 2
+δ
+ω+1 [(1−ω) +ω]m
+2
+= (2 + 1)2
+δ
+ω+2 [(1−ω) +ω]m
+2
+≤ 2 · 2 .
+40
+[page 40]
+D Sandwich Graphs
+In this section we recall the definition of sandwich graphs [8], and introduce a
+few transformations on sandwich graphs that are useful for our analysis of the
+Balloon functions.
+D.1 Definitions
+Definition 9 (Sandwich Graph [8]). A sandwich graph is a directed acyclic
+graph G = (U ∪ V, E) on 2n vertices, which we label as U = {u , . . . , u } and
+1 n
+V = {v , . . . , v }. The edges of G are such that
+1 n
+– there is a (u , u ) edge for i = 1, . . . , n − 1,
+i i+1
+– there is a (u , v ) edge,
+n 1
+– there is a (v , v ) edge for i = 1, . . . , n − 1, and
+i i+1
+– all other edges cross from U to V .
+Figure 9 (left) depicts a sandwich graph. If G = (U ∪ V, E) is a sandwich
+graph, we refer to the vertices in U as the “top” vertices and vertices in V as the
+“bottom” vertices.
+Definition 10 (Well-Spread Predecessors). Let G = (U ∪ V, E) be a sand-
+′
+wich graph and fix a subset of vertices V ⊂ V . Write the immediate predecessors
+′
+of V in U as P = {u , u , . . . , u }. Then we say that the predecessors of
+i i i
+1 2 |P |
+′
+V are (σ, ρ)-well spread if the corresponding set of integers {i , i , . . . , i } is
+1 2 |P |
+(σ, ρ)-well spread, in the sense of Definition 6.
+Definition 11 (Avoiding Set). Let G = (U ∪V, E) be a directed acyclic graph.
+′
+We say that the subset V ⊂ V is a (σ, ρ)-avoiding set if, after placing σ pebbles
+′
+anywhere on the graph, except on V , there are at least ρ distinct vertices in U
+′ 16
+on unpebbled paths to V .
+Figure 8 gives an example of an avoiding set.
+′
+Lemma 12 Let G = (U ∪ V, E) be a sandwich graph and let V ⊂ V . If the
+′ ′
+predecessors of V are (σ, ρ)-well spread, then V is a (σ, ρ)-avoiding set.
+′
+Proof. We can think of the p predecessors of vertices in V as dividing the chain of
+vertices in U (the “top half of the sandwich”) into p smaller sub-chains of vertices.
+′
+If the predecessors of V are (σ, ρ)-well spread then, after removing any σ of these
+sub-chains, the remaining chains collectively contain ρ vertices. We know that
+there can be at most σ pebbles on vertices in U , so at most σ sub-chains contain
+a pebbled vertex. The remaining sub-chains, collectively containing ρ vertices,
+contain no pebbled vertices. The ρ vertices in these unpebbled sub-chains all
+′
+are on unpebbled paths to V , which proves the lemma.
+16
+More formally: for all possible placements of σ vertices on the graph G except on
+′ ′ ′
+V , there exists a size-ρ set of vertices U ⊆ U such that for all vertices u ∈ U , there
+′
+exists a vertex v ∈ V and a u-to-v path p in G such that no vertex in the path p
+contains a pebble.
+41
+[page 41]
+U
+V
+′
+V
+′
+Fig. 8: The set V is a (1, 4)-avoiding set: after placing any single pebble on the
+′
+graph (except on vertices in V ), there will still be at least four vertices in U on
+′
+unpebbled paths to V .
+Definition 13 (Everywhere-Avoiding Graph). Let G = (U ∪ V, E) be a
+directed acyclic graph. The graph G is a (σ, ρ)-everywhere avoiding graph if for
+′ ′ ′
+every subset V ⊂ V such that |V | = σ, the subset V is a (σ, ρ)-avoiding set.
+Definition 14 (Consecutively-Avoiding Graph). Let G = (U ∪ V, E) be
+a directed acyclic graph, with vertices in V labeled v1 to vn. The graph G is
+′
+a (κ, σ, ρ)-consecutively avoiding graph if every subset V ⊂ V of consecutive
+vertices of size κ is (σ, ρ)-avoiding.
+D.2 Transformations on Sandwich Graphs
+Sandwich graphs are useful in part because they maintain certain connectivity
+properties under a “localizing” transformation. Let G be a sandwich graph. Let
+(a , . . . , a ) be the top vertices of the graph G and let (a , . . . , a ) be the bot-
+1 n n+1 2n
+tom vertices. The localized graph L(G) on vertices (a , . . . , a ) has the property
+1 2n
+that every predecessor of a vertex a falls into the set {a , . . . , a }. (In
+i max{1,i−n} i−1
+the unlocalized graph, a ’s predecessors fell into the larger set {a , a }.)
+i max{1,i−2n} i−1
+If we think of the set {a , . . . , a } as the vertices “nearby” to vertex
+max{1,i−n} i−1
+a , then the localizing transformation ensures that the predecessors of every
+i
+vertex a all fall into this set of nearby vertices. Figure 9 demonstrates this
+i
+transformation.
+We use this localizing transformation to make more efficient use of buffer
+space in the Balloon algorithm. It is possible to pebble a localized sandwich
+graph in linear time with n + O(1) pebbles, whereas a non-localized sandwich
+graph can require as many as 2n pebbles in the worst case. This transformation
+makes computing the Balloon function easier for anyone using n space, while
+maintaining the property that the function is hard to compute in much less
+space. (Smith and Zhang find a similar locality property useful in the context
+of leakage-resilient cryptography [82].)
+Definition 15. Let G = (U ∪ V, E) be a sandwich graph with U = (u1, . . . , un),
+V = (v , . . . , v ). The localized graph L(G) = (L(V ) ∪ L(U ), L(E)) has top and
+1 n
+bottom vertex sets L(U ) = {u˜ , . . . , u˜ } and L(V ) = {v˜ , . . . , v˜ }, and an edge
+1 n 1 n
+42
+[page 42]
+set
+{(˜ui, v˜i) | i ∈ {1, . . . , n}} ∪
+{(˜ui, u˜i+1) | i ∈ {1, . . . , n − 1}} ∪
+{(˜vi, v˜i+1) | i ∈ {1, . . . , n − 1}} ∪
+L(E) =
+{(˜un, v˜1)} ∪
+{(˜vi, v˜j ) | (ui, vj ) ∈ E and i ≤ j} ∪
+{(˜ui, v˜j ) | (ui, vj ) ∈ E and i > j}.
+u u u u
+U 1 2 3 4 ˜ u˜1 u˜2 u˜3 u˜4
+U
+v1 v2 v3 v4 ˜ v˜1 v˜2 v˜3 v˜4
+V V
+Fig. 9: A sandwich graph G (left) and the corresponding localized graph L(G)
+(right).
+′
+Claim 16 Let G = (U ∪ V, E) be a sandwich graph and let V ⊂ V be a subset
+′
+whose predecessors are (σ, ρ)-well spread. Let L(V ) be the vertices corresponding
+′ ′
+to V in the localized graph L(G). Then L(V ) is a (σ, ρ)-avoiding set.
+′
+Proof. Fix a pebbling of L(G) using σ pebbles with no pebbles on V . For every
+edge (ui, vj ) ∈ U × V in G, there is either (a) a corresponding edge in L(G), or
+(b) a pair of edges (u , v ) and (v , v ) in L(G). If the vertex v does not contain
+i i i j i
+a pebble, then for analyzing the avoiding-set property, we can consider there
+′
+to exist a (u , v ) edge. There are now at most σ pebbled U -to-V edges. By
+i j
+Lemma 12, the (σ, ρ)-avoiding set property follows.
+Corollary 17 If G is a sandwich graph such that every subset of σ vertices
+′
+V ⊂ V is (σ, ρ)-well-spread, then L(G) is a (σ, ρ)-everywhere avoiding graph.
+Corollary 18 If G is a sandwich graph such that every subset of κ vertices
+′
+V ⊂ V is (σ, ρ)-well-spread, then then L(G) is a (κ, σ, ρ)-consecutively avoiding
+graph.
+The next set of graph transformations we use allows us to reduce the in-degree
+of the graph from δ down to 2 without affecting the key structural properties
+of the graph. Reducing the degree of the graph allows us to instantiate our
+construction with a standard two-to-one compression function and avoids the
+issues raised in Appendix B.3. The strategy we use follows the technique of Paul
+and Tarjan [66].
+43
+[page 43]
+Definition 19. Let G = (U ∪ V, E) be a (possibly localized) sandwich graph.
+We say that the degree-reduced graph D(G) is the graph in which each vertex
+v ∈ V in G of in-degree δ+1 is replaced with a path “gadget” whose vertices have
+i
+in-degree at most 2. The original predecessor vertex v is at the beginning of
+i−1
+the path, there are δ − 1 internal vertices on the path, and the original vertex
+v is at the end of the path. The δ other predecessors of v are connected to the
+i i
+vertices of the path (see Figure 10).
+By construction, vertices in D(G) have in-degree at most two. If G is a sand-
+wich graph on 2n vertices, then D(G) still has n “top” vertices and n “bottom”
+vertices. If the graph G had out-degree at most δ, then the vertex and edge sets
+of D(G) are at most a factor of (δ − 1) larger than in G, since each gadget has
+at most (δ − 1) vertices. The degree-reduced graph D(G) has extra “middle”
+vertices (non-top non-bottom vertices) consisting of the internal vertices of the
+degree-reduction gadgets (Figure 10).
+D(U ) D(U )
+U
+. . . . . . . . . . . .
+D(V ) D(V )
+V
+Fig. 10: A portion of a sandwich graph G (left) and the same portion of the
+corresponding degree-reduced graph D(G) (right). The shaded vertices are part
+of the degree-reduction gadget.
+Claim 20 Let G = (U ∪ V, E) be a (possibly localized) sandwich graph and let
+′
+D(G) be the corresponding degree-reduced graph. Let V ⊂ V be a (σ, ρ)-avoiding
+′ ′
+set in G, let D(V ) be the vertices corresponding to V and the degree-reduction
+′ ′
+gadgets attached to vertices in V . Then D(V ) is a (σ, ρ)-avoiding set.
+Proof. For every pebbling of vertices in D(G) that violates the avoiding property
+′
+of D(V ), there is a corresponding pebbling in G that violates the avoiding
+′
+property of V . To convert a pebbling of D(G) into a pebbling of G, just place
+a pebble on every vertex in G whose corresponding degree-reduction gadget in
+D(G) has a pebble. The claim follows.
+Corollary 21 If G is a (σ, ρ)-everywhere avoiding sandwich graph, then D(G)
+is “almost” a (σ, ρ)-everywhere avoiding graph, in the sense that every subset of
+σ degree-reduction gadgets is a (σ, ρ)-avoiding set.
+Corollary 22 If G is a (κ, σ, ρ)-consecutively avoiding sandwich graph, then
+D(G) is “almost” (κ, σ, ρ)-consecutively avoiding graph, in the sense that every
+subset of σ degree-reduction gadgets is a (σ, ρ)-avoiding set.
+44
+[page 44]
+D.3 Pebbling Sandwich Graphs
+Lemma 23 Let G = (U ∪ V, E) be a (κ, σ, ρ)-consecutively-avoiding sandwich
+graph on 2n vertices. Let M be a legal sequence of pebbling moves that begins with
+no pebbles on the bottom half of the graph and that pebbles the topologically last
+vertex in G at some point. Then we can divide M into L = n/(2κ) subsequences
+of legal pebbling moves M , . . . , M such that each subsequence M pebbles at
+1 L i
+least ρ unpebbled vertices in U .
+The proof follows the idea of Lengauer and Tarjan’s analysis of pebbling
+strategies for the “bit-reversal” graph [54].
+Proof. Label the vertices in V in topological order as (v1, . . . , vn). Divide these
+vertices into bn/κc intervals of size κ. The last vertex in each of the intervals is
+then: vκ, v2κ, v3κ, . . . , v .
+bn/κcκ
+Consider any legal sequence of pebbling moves M of the last vertex in G.
+Let t0 = 0 and let ti be the time step at which vertex viκ (the last vertex in the
+ith interval) first receives a pebble. We know that at ti−1, there are no pebbles
+on the ith interval—this is because, by the structure of a sandwich graph, all of
+the pebbles in V must be pebbled in order. Thus, between ti−1 and ti, every
+dependency of the vertices in interval i must receive a pebble.
+These are κ consecutive vertices. Since G is (κ, σ, ρ)-consecutively avoiding,
+the vertices in interval i are a (σ, ρ)-avoiding set. By the definition of an avoiding
+set, at time t there must be at least ρ unpebbled dependencies in U of the
+i−1
+vertices in the ith interval. All of these vertices must receive pebbles by time t .
+i
+Thus, in each time interval, the M must pebble a set of ρ unpebbled vertices
+in U .
+We have that κ ≤ n, so bn/κc ≥ n/(2κ), so there are at least n/(2κ) sets of
+ρ unpebbled vertices in U that receive pebbles during the pebbling.
+We now let the subsequence M defined in the lemma be the sequence of
+i
+pebbling moves between t and t , and the lemma follows.
+i−1 i
+Corollary 24 Pebbling a (κ, σ, ρ)-consecutively avoiding (possibly localized) sand-
+wich graph with σ pebbles, starting with no pebbles on the bottom half of the graph
+ρn
+requires at least pebbling moves.
+2κ
+Proof. By Lemma 23, the pebbling pebbles at least ρ unpebbled vertices at least
+ρn
+n/(2κ) times, so the total time required must be at least .
+2κ
+A key piece of our analysis involves “stacks” of everywhere-avoiding sandwich
+graphs. Given a sandwich graph with n top vertices and n bottom vertices, we
+can stack the graphs by making the bottom nodes of the zero-th copy of the
+graph, the top nodes of the first copy of the graph (see Figure 11).
+Lemma 25 Let G be a depth-d stack of (σ, 2σ)-everywhere avoiding sandwich
+′
+graphs. Let V be a set of σ level-d vertices in the graph. Fix a configuration C
+of at most σ pebbles anywhere on the graph, except that there are no pebbles on
+′
+vertices in V . Then if M is a sequence of legal pebbling moves such that
+45
+[page 45]
+L
+0
+L1
+L
+2
+L3
+Fig. 11: A stack of d = 3 sandwich graphs. The top vertices of the stack are at
+level L and the bottom vertices are at level L .
+0 3
+– M beings in configuration C,
+′
+– M at some point places a pebble on every vertex in V , and
+– M never uses more than σ pebbles,
+d
+then M must consist of at least 2 σ pebbling moves.
+Proof. By induction on the depth d.
+Base case (d = 1). By the fact that the graph G is (σ, 2σ)-everywhere avoiding,
+′
+the σ vertices in the set V must have at least 2σ unpebbled dependencies on
+′
+the top level of the graph. These unpebbled predecessors of vertices in V all
+must receive pebbles during M, so M must contain at least 2σ moves.
+Induction Step. As in the base case, we know that there are at least 2σ
+′
+unpebbled level-(d − 1) dependencies of V that must receive pebbles during M.
+Now we can divide M into two sub-sequences of consecutive pebbling moves:
+M = M ‖M . We divide the pebbling moves such that M consists of the
+1 2 1
+moves during which the first σ of the 2σ unpebbled dependencies receive pebbles,
+and M consists of the rest of the moves.
+2
+Note now that the induction hypothesis applies to both M and M :
+1 2
+– Each set of moves begins in a configuration of at most σ pebbles on the
+graph.
+– Each set of moves pebbles a set of σ initially unpebbled level-(d − 1) vertices.
+– Each set of moves never uses more than σ pebbles.
+d−1
+Thus the total number of pebbling moves required in M is at least 2 · (2 σ),
+which proves the lemma.
+Remark 26 The arguments of Lemmata 23 and 25 apply also to localized and
+degree-reduced sandwich graphs, by Corollaries 17, 18, 21, and 22.
+46
+[page 46]
+D.4 Random Sandwich Graphs
+Now we introduce two special types of sandwich graphs that we use in the
+analysis of the Balloon function. Alwen and Blocki [3] use the same type of
+sandwich graphs in their analysis (indeed, their work has inspired our use of
+sandwich graphs), though the results we prove here are new.
+Definition 27 (δ-Random Sandwich Graph). A δ-random sandwich graph
+is a sandwich graph G = (U ∪V, E) such that each vertex in V has δ predecessors
+sampled independently and uniformly at random from the set U .
+Lemma 28 Let G = (U ∪ V, E) be a 3-random sandwich graph on 2n vertices.
+Then for all positive integers 16 < n , G is an (m, m, n/16)-consecutively avoid-
+0
+ing graph for all m such that n ≤ m < n/6, except with probability at most
+0
+8 −n0/2
+2 · n · 2 .
+′
+Proof. The predecessors of a set of m = |V | vertices are δm vertices i.u.r.
+sampled from the set of n “top” vertices. By Lemma 7, with δ = 3 and ω = 4,
+the probability that a single consecutive set of m vertices induces a poorly spread
+set of predecessors is at most
+δ ′ ′
+ω+2 [(1−ω) +ω)]|V | 6 −|V |/2
+2
+2 2 = 2 2 .
+We then apply the Union Bound over all sets of m consecutive vertices to find
+the probability that there exists a bad set. For each choice of m, there are at
+′
+most n sets V of consecutive vertices, so
+n n ∞
+∑ ∑ ∑
+6 −m/2 6 −m/2
+Pr[∃ bad set] ≤ 2 2 ≤ n · 2 2
+i=1 m=1 m=n
+0
+−1/2
+This is just a geometric series with ratio r = 2 .
+n0 −n0/2
+r 2
+6 6
+Pr[∃ bad set] ≤ n · 2 · ≤ n · 2 · .
+−1/2
+1 − r 1 − 2
+−1/2
+The denominator is at least 1 − 2 ≈ 0.292 . . . ≥ 1/4, so
+8 −n0/2
+Pr[∃ bad set] ≤ 2 n · 2 ,
+which completes the proof.
+11
+Lemma 29 A 7-random sandwich graph on 2n vertices with 2 < n, is an
+−n/50
+(n/64, n/32)-everywhere avoiding graph, with probability at least 1 − 128 · 2 .
+Proof. Let δ = 7 and ω = 5. First, consider the probability that a single set
+′
+V ⊂ V in G induces a set that is not (n/64, n/32)-well spread.
+47
+[page 47]
+ω+1 2ω+1
+Let m = n/2 . Since we have 2 < n, by the hypothesis of the lemma,
+2ω
+ω ω+1 3+
+2 < n/2 = m. By the hypothesis of the lemma, δe < 2 δ , so
+2ω
+3+
+δ
+δe < 2
+2ω
+3+
+δ
+nδe < 2 n
+2ω n
+3+
+δ
+n < 2
+δe
+n 2ω n
+(2−ω+ )
+δ
+m = < 2 .
+ω+1
+2 δe
+2ω
+ω (2−ω+ ) n
+δ
+Since 2 < m < 2 , m satisfies the conditions of Lemma 7.
+δe
+′
+The probability that a single set V ⊂ V in G induces a set that is not
+δ
+ω+1 ω ω+2 [(1−ω) +ω]m
+2
+(n/2 , n/2 )-well spread is then is at most 2 · 2 . by Lemma 7.
+δ ′
+Let k = (1 − ω) + ω. We then apply the Union Bound over sets V of size
+2
+ω+1 ′
+n/2 to find the probability that there exists a bad set V :
+( )
+n
+n
+ω+2 k
+2ω+1
+Pr[∃ bad set] ≤ · 2 · (2 )
+ω+1
+n/2
+( ) n
+ω+1
+2 n
+n · e
+ω+2 k
+ω+1
+≤ · 2 · (2 ) 2
+ω+1
+n/2
+( ) n
+n
+ω+1 ω+1 ω+2 k
+2 ω+1
+≤ e · 2 · 2 · (2 ) 2
+n
+( )
+ω+2 ω+1 k 2ω+1
+≤ 2 e · 2 · 2
+( ) n
+ω+2 log e+ω+1+k ω+1
+2 2
+≤ 2 2 .
+( )
+n ne a
+Here, we used the standard inequality ≤ ( ) . Then we have that the
+a a
+probability that there exists a bad set is at most
+( )n
+δ
+(1−ω) +2ω+log e+1
+2 2
+7 ω+1 −0.02433n −n/50
+2
+2 · 2 ≈ 128 · 2 < 128 · 2 .
+This proves the lemma.
+Lemma 30 Let G be a depth-d stack of 3-random sandwich graphs with n ver-
+n,d
+tices on each level. Then, every sandwich graph in the stack is an (m, m, n/16)-
+consecutively avoiding graph, for 16 < n and all n ≤ m < n/6, except with
+0 0
+probability
+8 −n /2
+0
+p (n, d, n ) ≤ 2 · d · n · 2 .
+consec 0
+Moreover, Gn,d is a depth-d stack of 7-random sandwich graphs, then every
+11
+sandwich graph in the stack is (n/64, n/32)-everywhere avoiding when 2 < n,
+except with probability:
+−n/50
+p (n, d) ≤ 128 · d · 2 .
+every
+Proof. The probability that G does not satisfy the first property is at most
+n,d
+8 −n0/2
+p ≤ 2 · d · n · 2 by Lemma 28 and a Union Bound over the d levels
+consec
+48
+[page 48]
+of the graph. The probability that G does not satisfy the second property is
+n,d
+−n/50
+at most p ≤ 128 · d · 2 by Lemma 29 and an application of the Union
+every
+Bound over the d levels of the graph.
+Lemma 31 Let Gn,d be a depth-d stack of δ-random sandwich graphs with n
+vertices on each level. Fix n0 > 16. Then, pebbling the topologically last vertex
+of G with at most S pebbles requires time T such that:
+n,d
+2
+(a) when δ ≥ 3: S · T ≥ dn /32 for space usage n ≤ S, except with probability
+0
+p (n, d, n ) defined in Lemma 30, and
+consec 0
+d 2
+(b) when δ ≥ 7: S · T ≥ (2 − 1)n /32 for space usage n ≤ S < n/64, when
+0
+11
+2 < n, except with probability p (n, d), defined in Lemma 30.
+every
+Proof. Lemma 30 demonstrates that, except with probability pconsec defined in
+the lemma, the last sandwich graph in the stack is an (S, S, n/16)-consecutively
+avoiding graph when δ ≥ 3 for all S satisfying the first part of the lemma, except
+with small probability. (Lemma 30 only discusses graphs with δ = 3, but since a
+(δ + 1)-random sandwich graph contains a δ-random sandwich graph, the lemma
+still applies.) Additionally, when δ ≥ 7, for all S satisfying the second part of
+the lemma, every sandwich graph in the stack is additionally a (n/64, n/32)-
+everywhere avoiding, except with small probability.
+Conditioned on these failure events not happening, we can prove the theorem
+by induction on d, the depth of the stack of sandwich graphs.
+Base Case (d = 1). When d = 1, part (a) of the theorem implies part (b).
+Part (a) follows immediately by by Corollary 24: pebbling an (S, S, n/16)-
+2
+n
+consecutively avoiding graph with S pebbles requires at least pebbling
+32S
+2
+moves. Thus S · T ≥ n /32 when S satisfies the condition of the lemma.
+Induction Step. Assume the theorem holds for stacks of depth at most d − 1.
+At the start of a pebbling of G , there are no pebbles on the graph.
+n,d
+To prove Part (a): To place a pebble the first pebble on level d of the graph,
+we must first place a pebble on the last vertex of level d − 1 of the graph. By the
+2
+induction hypothesis, this requires at least (d−1)n /(32S) pebbling moves. Now
+there are no pebbles on the last level of the graph, by Corollary 24, pebbling an
+(S, S, n/16)-consecutively avoiding graph with S pebbles—for some S satisfying
+2
+n
+the hypothesis of the lemma—requires at least pebbling moves. Thus
+32S
+2 2 2
+n (d − 1)n dn
+T ≥ + = ,
+32S 32S 32S
+and Part (a) is proved.
+To prove Part (b): To place a pebble the first pebble on the last level of the
+graph, we must first place a pebble on the last vertex of level d − 1 of the graph.
+d−1 2
+By the induction hypothesis, this requires at least T ≥ (2 − 1)n /(32S)
+d−1
+pebbling moves, if S satisfies the bound of part (b) of the lemma and δ ≥ 7.
+49
+[page 49]
+(t−1) (t−1) (t−1) (t−1) (t−1) (t−1) (t−1) (t−1) (t−1) (t−1) (t−1) (t−1)
+v v v v v v v v v v v v
+1 2 3 4 1 2 3 4 1 2 3 4
+• • • • • • • • • • • •
+• • • • • • • • • • • •
+(t) (t) (t) (t) (t) (t) (t) (t) (t) (t) (t) (t)
+v v v v v v v v v v v v
+1 2 3 4 1 2 3 4 1 2 3 4
+(a) Pseudo-random edges. (b) Backwards edges. (c) In-place edges.
+Fig. 12: Components of the data-dependency graph for one Balloon mixing
+(t)
+round. Here, v represents the value stored in the ith block in the main memory
+i
+buffer at the tth mixing round.
+By Corollary 24, pebbling an (S, S, n/16)-consecutively avoiding graph that
+has no pebbles on the bottom half of the graph with S pebbles requires pebbling
+at least n/(32S) subsets of n/16 vertices on the “top half” of the sandwich graph.
+These n/16 vertices are the bottom vertices of a depth-(d − 1) stack of
+(n/64, n/32)-everywhere avoiding graphs. By Lemma 25, pebbling any n/64 un-
+pebbled vertices of a depth-(d−1) stack of such graphs with at most n/64 pebbles
+d−1
+requires at least 2 n/64 moves. Since there are (n/16)/(n/64) = 4 segments of
+d−1 d 17
+such vertices, the total time required to pebble them is (2 n/16) = 2 n/32.
+The total time to pebble each of the n/(2S) segments of such vertices is then:
+d d−1 2
+n 2 n 2 n
+Td ≥ · = .
+2S 32 32S
+So the total time to place a pebble on the last vertex of the d-th level of the
+graph is:
+d−1 2 d−1 2 d 2
+2 n (2 − 1)n (2 − 1)n
+T ≥ T + T ≥ + = ,
+d d−1
+32S 32S 32S
+and Part (b) is proved.
+E From Pebbling to Memory-Hardness
+In this section, we complete the security analysis of the Balloon function. We
+present the formal proof of the claim that the space S and time T required to
+2
+compute the r-round Balloon function satisfies (roughly) S · T ≥ rn /32. The
+other pieces of Informal Theorem 1 follow from repeated application of the same
+technique.
+17
+More formally, we can divide any sequence of pebbling moves M that pebbles all
+of these 4 segments into 4 distinct sub-sequences of consecutive pebbling moves. By
+d−1
+Lemma 25, each of these sub-sequences must contain at least 2 n/64 moves.
+50
+[page 50]
+Claim 32 The output of the n-block r-round Balloon construction is the label-
+ing, in the sense of Definition 3, of a depth-r stack of localized and degree-reduced
+δ-random sandwich graphs.
+Proof. Follows by inspection of the Balloon algorithm (Figure 1).
+Theorem 33 (Formal statement of first part of Informal Theorem 1)
+Let k denote the block size (in bits) of the underlying cryptographic hash function
+used in the Balloon constructions. Any algorithm A that computes the output of
+the n-block r-round Balloon construction (with security parameter δ = 3), makes
+T random-oracle queries, and uses fewer than σ bits of storage space, such that
+( ( ))
+2 2
+rn rn
+∗
+T < and σ < S k − log − k,
+2
+∗ ∗
+32S 32S
+∗ ∗
+for some n0 and S satisfying 16 < n0 ≤ S < n/6, then the probability that A
+succeeds is at most
+T + 1
++ p (n, r, n ),
+consec 0
+k
+2
+where p (·, ·, ·) is defined in Lemma 30.
+consec
+Proof of Theorem 33. Fix an algorithm A. By Claim 32, A outputs the labeling
+of a depth-r stack of 3-random sandwich graphs. By Lemma 31, shows that
+2
+pebbling these graphs with n ≤ S < n/6 pebbles takes time at least n /(32S),
+0
+except with some small probability. Let B denote this event that the pebbling
+bound does not hold.
+Then we have:
+Pr[A succeeds] = Pr[A succeeds|B] · Pr[B]+
+Pr[A succeeds|¬B] · Pr[¬B]
+≤ Pr[A succeeds|¬B] + Pr[B].
+From Lemma 31, Pr[B] ≤ pconsec(3, 4, n0, n, r).
+Conditioned on ¬B, we may use Lemma 31 in conjunction with Theorem 5 to
+∗
+show that Pr[A succeeds|¬B] is small. In particular, for any S ≥ n , there does
+0
+2
+∗ rn 18
+not exist a pebbling of the graph that uses than T = ∗ pebbling moves.
+32S
+k
+We then apply Theorem 5 to conclude that Pr[A succeeds|¬B] ≤ (T + 1)/2 .
+This completes the proof.
+The other parts of Informal Theorem 1 follow from a similar analysis.
+18
+The graph used in the Balloon construction is degree-reduced and localized, so it is
+not precisely a δ-random sandwich graph, but by Remark 26, the pebbling time-space
+lower bounds still apply to the degree-reduced and localized graph.
+51
+[page 51]
+F Argon2i Proof of Security
+In this section, we show that the proof techniques we introduce for the analysis of
+the Balloon algorithm can also apply to prove the first known memory-hardness
+results on the Argon2i algorithm.
+We focus here on the single-pass variant of Argon2i, described in Section 4,
+and do not attempt to generalize our results to the multi-pass variant. As in
+Section 4, we analyze an idealized version of Argon2i, in which the randomly
+chosen predecessor of a vertex is chosen using the uniform distribution over the
+topologically prior vertices.
+Theorem 34 Let A denote the single-pass Argon2i data-dependency graph on
+n
+n blocks. Fix a positive integer n > 16. Then pebbling A with S ≥ n pebbles
+0 n 0
+requires time T such that:
+2
+n
+S · T ≥ ,
+1536
+2 5−n /2
+0
+except with probability n 2 .
+Note that the memory-hardness theorem that we are able to prove here about
+single-pass Argon2i is much weaker than the corresponding theorem we can prove
+about the Balloon algorithm (Informal Theorem 1). Essentially, this theorem
+says that an attacker computing single-pass Argon2i cannot save more than a
+factor of 1536× in space without having to pay with some increase in computa-
+tion cost.
+For the purposes of the security analysis, it will be more convenient to look at
+the graph A . Take the graph A with and write its vertex set in topological
+2n 2n
+order as: (u , . . . , u , v , . . . , v ). We can now think of the u vertices as the “top”
+1 n 1 n
+vertices of the graph, and the v vertices as the “bottom” vertices in the graph.
+Then we have the following claim:
+Claim 35 Consider any set of 12m bottom vertices of the graph A2n, for m >
+16. These vertices are an (m, n/16)-avoiding set, in the sense of Definition 11,
+7−m/2
+except with probability 2 .
+Proof. Let v be some bottom vertex in A . The vertex v has one predecessor
+i 2n i
+(call it pred(v )) chosen i.u.r. from the set {u , . . . , u , v , . . . , v }. Conditioned
+i 1 n 1 i−1
+on the event that that pred(v ) ∈ {u , . . . , u }, this predecessor is chosen i.u.r.
+i 1 n
+from the set of top vertices {u , . . . , u }. Let T be an indicator random variable
+1 n i
+taking on value “1” when vertex v ’s randomly chosen predecessor is a top vertex.
+i
+Then Pr[T = 1] ≥ 1/2.
+i
+′
+Fix a set V of κm vertices on the bottom half of the graph. We want to show
+′
+that, with high probability, V has at least 3m predecessors in the top-half of
+′
+the graph. The expected number of top-half predecessors of the set V is at least
+κm/2, and we want to bound the probability that there are at most 3m top-
+half predecessors. A standard Chernoff bound gives that, for κm independent
+52
+[page 52]
+Poisson trials with success probability at least 1/2, the probability that fewer
+than 3m of them succeed is bounded by
+[ ]
+( )
+κm 6
+∑ 2
+( )(1 − )
+2 κ
+Pr T < 3m < exp − ,
+i
+2
+′
+vi∈V
+for κ > 6. Now taking κ = 12 gives:
+[ ]
+( )
+∑
+3m
+−m
+Pr T < 3m < exp − < 2 .
+i
+4
+′
+vi∈V
+Now, by Lemma 7 (with δ = 3 and ω = 4), the probability that the prede-
+′
+cessors of set V are not (m, n/16)-well-spread over the top vertices is at most
+6 −m/2 ′
+2 2 . By the Union Bound, the probability that either V has fewer than 3m
+i.u.r. top-half predecessors or that these predecessors are poorly spread is at most
+6−m/2 −m 7−m/2 ′
+2 +2 ≤ 2 . By Lemma 12, the set V is then an (m, n/16)-avoiding
+7−m/2
+set, except with probability 2 .
+Proof of Theorem 34. Fix an integer n . We show that A is a (12m, m, n/16)-
+0 2n
+consecutively avoiding graph when n ≤ m ≤ n/12, except with probability
+0
+2 7−n0/2
+n 2 . The probability that any consecutive set of 12m vertices on the bot-
+∑ ∑
+n n
+7−m/2
+tom level of the graph is not an (m, n/16)-avoiding set is at most 2 ≤
+i=1 m=n
+0
+2 7−n0/2
+n 2 , using Claim 35 and the Union Bound.
+Now, we apply Corollary 24 (with κ = 12m, σ = m, ρ = n/16) to conclude
+2
+n
+that pebbling A with at most S pebbles requires at least T ≥ pebbling
+2n
+384S
+2 7−n /2
+0
+moves, when n < S < n/12, except with probability n 2 . Alternatively,
+0
+2
+we can write: S · T ≥ n /384. Since pebbling A takes at least 2n pebbling
+2n
+moves, this bound holds for n/12 ≤ S ≤ 2n as well.
+Now, since we are interested in the complexity of pebbling A (not A ),
+n 2n
+we can divide the ns by two to find that pebbling A with at most S pebbles
+n
+2
+requires S · T ≥ n /1536 pebbling moves, when n < S, except with probability
+0
+2 5−n /2
+0
+at most n 2 .
+We can convert the pebbling lower bound into a time-space lower bound in
+the random-oracle model using the techniques of Appendix E.
+G Analysis of Scrypt
+In this section, we show that the proof techniques we have used to analyze the
+memory-hardness of the Balloon algorithm are useful for analyzing scrypt.
+G.1 Scrypt is Memory-Hard
+In particular, we give a very simple proof that a simplified version of the core
+routine in the scrypt password hashing algorithm (“ROMix”) is memory-hard
+53
+[page 53]
+in the random-oracle model [68]. Although scrypt uses a password-dependent
+access pattern, we show that even if scrypt used a password-independent access
+pattern, it would be still be a memory-hard function in the sense of Section 2.2.
+Alwen et al. [6] give a proof memory-hardness of scrypt in the stronger par-
+allel random-oracle model (Section 5.1) under combinatorial conjectures (see
+Footnote 11). Here we prove memory-hardness in the traditional sequential
+random-oracle model. Our goal is not to prove a more powerful statement about
+scrypt—just to show that our techniques are easy to apply and are broadly rel-
+evant to the analysis of memory-hard functions.
+Simplified scrypt. The simplified variant of scrypt we consider here—which op-
+erates on a buffer (x1, . . . , xn) of n memory blocks using random oracles H1, H2,
+and H3—operates as follows:
+1. Set x1 ← H1(1, passwd, salt).
+2. For i = 2, . . . , n: Set xi ← H1(i, xi−1).
+3. Set y ← xn.
+4. For i = 2, . . . , n:
+– Set r ← H2(i, salt) ∈ {1, . . . , n}.
+– Set y ← H3(i, y, xr ).
+5. Output y.
+This variant of scrypt uses a password-independent access pattern, so our time-
+space lower bound applies not only to conventional scrypt but also to this cache-
+attack-safe scrypt variant. In Step 4 above, if we selected r by also hashing in
+the value of y, then we would have a hash function with a password-dependent
+scheme that behaves more like traditional scrypt.
+Theorem 36 Fix a positive integer n0 > 16. Let Gn denote the data-dependency
+graph for the core scrypt function (ROMix) on n memory blocks. Then any strat-
+egy for pebbling Gn using at most S pebbles requires at least T pebbling moves,
+such that:
+2
+n
+S · T ≥ ,
+96
+2 6−n /2
+0
+for S > n , with probability n 2 .
+0
+Proof. By inspection of the ROMix algorithm, one sees that G is a 1-random
+n
+sandwich graph with n top and n bottom vertices.
+We now use an argument similar to that of Lemma 28 to show that G is
+n
+hard to pebble with few pebbles. Fix an integer m such that n ≤ m ≤ n/6.
+0
+Then any set of 3m vertices on the bottom half of G have 3m predecessors on
+n
+the top half of G , chosen independently and uniformly at random (using the
+n
+random oracle). By Lemma 7 (applied with δ = 3 and ω = 4), these predecessors
+6−m/2
+are (m, n/16)-well spread over the top vertices, except with probability 2 .
+Fix an integer n > 16. Using a Union Bound, the probability that any set
+0
+of 3m consecutive vertices for m ≥ n induces a poorly spread set of predeces-
+0
+∑ ∑
+n n/6
+6−m/2 2 6−n0/2
+sors is at most: 2 ≤ n 2 . So, except with probability
+i=1 m=n0
+54
+[page 54]
+2 6−n /2
+0
+n 2 , the graph G is (3m, m, n/16)-consecutively avoiding for m ≥ n .
+n 0
+Now we can apply Corollary 24 (with κ = 3S, σ = S, and ρ = n/16) to conclude
+that pebbling G with at most S pebbles, for n ≤ S ≤ n/6, requires at least
+n 0
+2
+n 2
+T ≥ pebbling moves with high probability. Thus, we have S · T ≥ n /96
+96S
+when n0 ≤ S.
+As in Appendix E, we can now turn the pebbling lower-bound into a time-
+space lower bound in the random-oracle model. We omit the details, since the
+conversion is mechanical.
+G.2 Attacking Scrypt Under Access Pattern Leakage
+We show that if an attacker can obtain just a few bits of information about the
+data-access pattern that scrypt makes when hashing a target user’s password, the
+attacker can mount a very efficient dictionary attack against that user’s scrypt-
+hashed password in constant space. To demonstrate this, we recall a folklore
+19
+attack on scrypt (described by Forler et al. [42]).
+Say that the attacker observes the memory access pattern of scrypt as it
+operates on a target user’s password and that the attacker gets ahold of the
+target user’s password hash and salt (e.g., by stealing the /etc/shadow file on a
+Linux system). Say that scrypt, when hashing on the target’s password, accesses
+the memory blocks at addresses (A , A , A , . . . ). The attacker can now mount
+1 2 3
+a dictionary attack against a stolen password file as follows:
+– Guess a candidate password p to try.
+– Run scrypt on the password p and the salt (which is in the password file), but
+discard all blocks of data generated except the most recent one. Recompute
+the values of any blocks needed later on in the computation.
+′
+– Say that scrypt on the candidate password accesses block A first. If A 6=
+1 1
+′
+A , terminate the execution and try another candidate password.
+1
+′
+– Say that scrypt on the candidate password accesses block A next. If A 6=
+2 2
+′
+A , terminate the execution and try another candidate password.
+2
+– Continue in this way until recovering the target’s password. . .
+The probability that a candidate password and the real password agree on the
+−k
+first k memory addresses is n , and the expected time required to run each
+step of the algorithm is n/2 for n-block scrypt, since recomputing each discarded
+memory block takes this much time on average. The expected time to compute
+one candidate password guess is then:
+( )
+n n ( )
+∑ ∑
+k(n/2) 1 k 1
+E[T ] = n + ≤ n 1 + ≤ n 1 + n(1/n) ∈ O(n).
+k k
+n 2 n 2
+k=1 k=1
+Since the space usage of this attack algorithm is constant, the time-space product
+2
+is only O(n) instead of Ω(n ), so scrypt essentially loses its memory-hardness
+19
+See Appendix G for a sketch of the core scrypt algorithm.
+55
+[page 55]
+completely in the face of an attacker who learns the first few bits of the memory
+20
+access pattern.
+Of course, a valid question is whether a real-world attacker could ever learn
+any bits of the access pattern of scrypt on a user’s password. It is certainly plau-
+sible that an attacker could use cache-timing channels—such as exist for certain
+block ciphers [25]—to extract memory-access pattern information, especially if
+a malicious user and an honest user are colocated on the same physical machine
+(e.g., as in a shared compute cluster). Whether or not these attacks are practical
+today, it seems prudent to design our password-hashing algorithms to withstand
+attacks by the strongest possible adversaries.
+20
+Here we have assumed that the attacker knows the entire access pattern, but a
+similarly devastating attack applies even if the attacker only knows the first few
+memory address locations.
+56
+[page 56]
