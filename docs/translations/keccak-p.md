@@ -2,7 +2,7 @@
 node: translation-keccak-p
 layer: reference
 related: [translations/README, arcs/crypto-primitives-arc, definitions/working-discipline, index]
-status: draft
+status: current
 updated: 2026-10-03
 ---
 
@@ -32,11 +32,15 @@ fixes this shape.
 | limits | `KECCAKMARGIN` | raw, 242 | run |
 | known-gaps | `KECCAKCRYPT` | raw, 961 | run |
 
-No slot is UNRUN. This run added the last three rows to
-`.planning/sources/keccak-p.gather`, because the skill's floor names
-`properties`, `limits` and `known-gaps` and the manifest named none of them.
+No slot is UNRUN. The last three rows were added to the object's gather
+manifest, because the gather floor names `properties`, `limits` and
+`known-gaps` and the manifest named none of them.
 Each points at a pin the tree already held: `KECCAKREF` was read by
 `records/findings.md` FD-58, and `KECCAKMARGIN` and `KECCAKCRYPT` by FD-54.
+The `limits` slot holds no usage bound, because a bare permutation has none.
+The bound the sponge carries belongs to a mode: its claim bounds an attack's
+success at a workload of `N` calls to the permutation, which KECCAKREF:257 "shall be smaller than or equal to that for a random" oracle.
+The slot holds the designers' margin claim in its place.
 Three more pins are quoted beside the slots: `RFC9861` (raw), `KECCAKIMPL`
 (transcribed) and `KECCAKTRAILS` (transcribed). `KECCAKIV200`, `KECCAKIV400`
 and `KECCAKIV800` sit in the manifest's note and serve no width this tree
@@ -49,12 +53,20 @@ minus signs in the lines quoted here. Its round function reads FIPS202:25 "Rnd(A
 `KECCAKREF` renders θ, ρ, π, χ and ι as `q`, `r`, `p`, `c` and `i`. Where
 `FIPS202` lost a symbol, this artifact leans on `KECCAKREF:166` for the
 composition and on the raw pseudocode of `KECCAKSUM` and `RFC9861`.
+`KECCAKSUM` disowns the role of a definition, KECCAKSUM:160 "In no way should this introductory text be considered as a formal and reference description",
+so §2 quotes none of it, and §3 reads it as the conventional shape.
 
 **Binding obligations: none in the six pins behind the seven slots.** `xlat
 obligations` reads 0 binding and 0 weaker lines in each of `FIPS202`, `KECCAKSUM`, `KECCAKCRYPT`,
 `KECCAKIV1600`, `KECCAKREF` and `KECCAKMARGIN`. The scan matches upper-case
-RFC 2119 keywords, and reading `FIPS202` by hand finds one lower-case duty,
-§9's first row. `RFC9861` carries 7 binding lines and §3 disposes them.
+RFC 2119 keywords. Reading the six by hand finds lower-case duties in two.
+`FIPS202`'s announcement holds four, two at FIPS202:5 and two at FIPS202:6,
+and the pin's tail repeats the same four at FIPS202:1681, :1686, :1737 and
+:1743. §9's first two rows carry all four. `KECCAKREF` holds two that bind the sponge, the root state
+that KECCAKREF:223 "shall never be considered as an input." and the claim at
+KECCAKREF:257, and §3 defers them with `RFC9861`'s. Every other lower-case
+`must`, `shall` or `should` in the six describes, defines notation, or
+addresses the reader. `RFC9861` carries 7 binding lines and §3 disposes them.
 
 ## 2. Object
 
@@ -82,7 +94,7 @@ The five step mappings, each its own primitive with its published definition
 |---|---|---|
 | θ | KECCAKREF:167 "q : a[x][y][z] ←a[x][y][z] +" the parities of two columns | FIPS202:21 "The effect of is to XOR each bit in the state with the parities of two columns in the array." |
 | ρ | KECCAKREF:176 "r : a[x][y][z] ←a[x][y][z −(t + 1)(t + 2)/2]," | FIPS202:22 "The effect of is to rotate the bits of each lane by a length, called the offset" |
-| π | KECCAKREF:189 "p : a[x][y] ←a[x′][y′], with" its matrix | FIPS202:23 "[x, y, z]= A[(x + 3y) mod 5, x, z]" |
+| π | KECCAKREF:189 "p : a[x][y] ←a[x′][y′], with" its matrix, in FIPS202's form FIPS202:23 "[x, y, z]= A[(x + 3y) mod 5, x, z]" | FIPS202:23 "The effect of is to rearrange the positions of the lanes" |
 | χ | KECCAKREF:200 "c : a[x] ←a[x] + (a[x + 1] +1)a[x + 2]," | FIPS202:24 "The effect of is to XOR each bit with a non-linear function of two other bits in its row" |
 | ι | KECCAKREF:201 "i : a ←a + RC[ir]." | FIPS202:25 "The effect of is to modify some of the bits of Lane (0, 0) in a manner that depends on the round index ir." |
 
@@ -91,8 +103,13 @@ The constant is KECCAKREF:205 "RC[ir][0][0][2j −1] =rc[j + 7ir] for all0 ≤j 
 A rotation moves bits toward higher `z`, KECCAKREF:347 "denote byROT(a, d) a translation ofa over d bits where bit in positionz is mapped to position" `z + d mod w`.
 
 **The property enumeration.** `KECCAKREF` chapter 2 is the designers' list of
-the permutation's properties. §§2.1 to 2.3 state the structural ones, and every
-one is below, 19 in all, counted from the pinned body:
+the permutation's properties. §§2.1 to 2.3 state the structural ones. Every
+property those sections state of the permutation and its steps is below, 41
+rows counted from the pinned body, where a row may carry several sentences of
+one paragraph. Left out are §2.1's facts about the state space under
+translation, KECCAKREF:311 to :323, which describe states rather than the
+object, and the recipes behind rows 27 to 30, KECCAKREF:387 to :422 and :429
+to :447, which are algorithms for computing them.
 
 | # | property | step | pin |
 |---|---|---|---|
@@ -115,6 +132,32 @@ one is below, 19 in all, counted from the pinned body:
 | 17 | ι's constant has `l + 1` active bits | ι | KECCAKREF:700 "in which the round constant can diﬀer from 0, isℓ + 1." |
 | 18 | ι's bits come from a maximum-length LFSR, in one lane | ι | KECCAKREF:703 "output of a maximum-length LFSR. The constants are only added in a single lane of the state." |
 | 19 | θ comes first for the sponge, and the other order is arbitrary | round | KECCAKREF:709 "The reason why the round function starts withq is due to the usage ofKђѐѐюј- f in the sponge" |
+| 20 | θ is invariant under translation in all directions | θ | KECCAKREF:463 "The q mapping is linear and aimed at diﬀusion and is translation-invariant in all direc-" |
+| 21 | θ's branch number is as low as 4, with high diffusion on average | θ | KECCAKREF:467 "has a branch number as low as 4" |
+| 22 | θ costs two XORs per bit | θ | KECCAKREF:469 "low gate count: two XORs" |
+| 23 | through θ and χ, each input bit of a round reaches 31 output bits | round | KECCAKREF:470 "each bit at the input of a round potentially aﬀects 31" |
+| 24 | θ's inverse is dense, about half its coefficients set | θ | KECCAKREF:539 "the Hamming weight of the polynomial ofq−1 is of the orderb/2." |
+| 25 | a mask crosses θ by θ's transpose | θ | KECCAKREF:552 "As q is linear, we havev = qT(u)" |
+| 26 | χ is `5w` S-boxes applied in parallel to 5-bit rows | χ | KECCAKREF:366 "It can be seen as the parallel application of5w S-boxes operating on5-" |
+| 27 | a differential over χ holds zero or a power of two of the inputs, its output differences an affine space | χ | KECCAKREF:383 "over c is either zero or a power of two." |
+| 28 | of the 31 nonzero row differences, 5 have weight 2, 15 weight 3 and 11 weight 4 | χ | KECCAKREF:407 "Among the 31 non-zero diﬀerences, 5 have weight 2, 15 weight 3" |
+| 29 | a correlation over χ has magnitude zero or `2^(-wc(u)/2)` | χ | KECCAKREF:428 "the magnitude of a correlation overc is either zero or equal to2−wc(u)/2." |
+| 30 | of the 31 nonzero row masks, 10 have weight 2 and 21 weight 4 | χ | KECCAKREF:446 "Of the 31 non-zero mask, 10 have weight 2 and 21 have weight" |
+| 31 | π transposes lanes for long-term diffusion, and without it low-weight periodic trails exist | π | KECCAKREF:608 "The mapping p is a transposition of the lanes that provides dispersion aimed at long-" and KECCAKREF:609 "would exhibit periodic trails of low weight." |
+| 32 | π's matrix permutes a slice's six axes in one cycle | π | KECCAKREF:635 "single cycle of length 6" |
+| 33 | π and ρ are bit transpositions, each one's transpose its inverse | π, ρ | KECCAKREF:638 "Moreover, we havepT = p−1" and KECCAKREF:690 "Moreover, we haverT = r−1" |
+| 34 | π can be computed by addressing alone | π | KECCAKREF:588 "Note that in an eﬃcient programp can be implemented implicitly by addressing." |
+| 35 | π and ρ cost wiring alone in hardware | π, ρ | KECCAKREF:636 "requires no gates but results in wiring." and KECCAKREF:688 "In hardware its computational cost corresponds to wiring." |
+| 36 | ρ translates within lanes to disperse bits between slices | ρ | KECCAKREF:673 "translations within the lanes aimed at providing inter-slice" |
+| 37 | ρ's nonzero offsets go to the 24 lanes of π's cycle, starting from (1, 0) | ρ | KECCAKREF:686 "translation constants are allocated to the lanes in the cycle, starting from(1, 0)." |
+| 38 | ι is there to break symmetry, and without it every round would be equal | ι | KECCAKREF:694 "is aimed at disrupting sym-" |
+| 39 | ι's disruption reaches every lane after one round | ι | KECCAKREF:704 "the disruption diﬀuses throughq and c to all lanes of the state aĞer a single" |
+| 40 | ι costs one XOR in software | ι | KECCAKREF:707 "In soĞware, it is a single bitwise XOR instruction." |
+| 41 | an injective mapping invariant along `z` preserves a state's `z`-period, which every step but ι is | round | KECCAKREF:326 "If a is injective and translation-invariant in the direction of thez axis, a preserves the" |
+
+§7's table sorts which check reaches which row, row 20 along `z` alone. Rows
+3, 7 and 19, 21 to 25, 27 to 36, and 39 to 41 are published properties no
+check of the gate tests.
 
 §§2.4 to 2.7 and chapters 3 and 4 hold the cryptanalytic properties: trails,
 CICO problems, keyed strength, symmetry, and the small member's statistics.
@@ -129,11 +172,14 @@ The designers' margin claim, on which the 12-round member rests, is that Keccak 
 ## 3. Conventional
 
 Generated from the binding obligations, and the slot pins carry none (§1).
-`RFC9861`'s 7 binding lines bind TurboSHAKE, a sponge mode on the 12-round
-member: the RFC 2119 boilerplate, the default domain byte, two incremental
-interfaces, the customization default, and two output-length floors. None is a
-duty of the permutation, and each is deferred to the row that translates a mode
-on it.
+`RFC9861`'s 7 binding lines bind two modes on the 12-round member, TurboSHAKE
+and KangarooTwelve, the tree hash built on it. One is the RFC 2119
+boilerplate. TurboSHAKE carries the default domain byte and two incremental
+interfaces, KangarooTwelve the customization default, RFC9861:369 "C MUST be the"
+empty string, and the two output-length floors bind both. None is a duty of the
+permutation, and each is deferred to the row that translates a mode on it.
+`KECCAKREF`'s two lower-case duties (§1) bind the sponge and are deferred with
+them.
 
 With no obligation to generate from, the bug classes come from the published
 reference shape, the pseudocode in `KECCAKSUM` and `RFC9861`. Each row is an
@@ -154,18 +200,19 @@ assumption that shape bakes in.
 Precedent counts from the bundle, comments excluded. Three carriers the rows
 below name are unbuilt: the `Bits n` family with its rotate and byte order
 (`records/author-calls.md:626`), the secrecy label on it (`:626`, expansion 4),
-and the grade carrier (queue row GS2). A row resting on one says so.
+and the grade carrier (queue row GS2). An erased index over a closed set is a
+fourth form with no `lib/` use. A row resting on one says so.
 
 | precondition | carrier | state | precedent |
 |---|---|---|---|
 | the state is 1600 bits, 25 lanes of 64 | a record of 25 named lanes, each `Bits 64`, the lanes typed by shape (`:626`, expansion 2) | unbuilt: `Bits n` | a named-lane record at `I64`, `lib/crypto/chacha.chiral:42-45` |
-| `nr` is a positive count, and two are in use | an erased index on the permutation's signature, quantity 0, its only type index (`docs/arcs/parts/crypto-primitives-K1.md:315`) | idiom built, module unbuilt | erased index, 33 uses. `lib/ports/pool.port:27`, `lib/memory/mem-region.chiral:23-24` |
+| `nr` is a positive count, and two are in use | an erased index on the permutation's signature, quantity 0, its only type index (`docs/arcs/parts/crypto-primitives-K1.md:315`; no width index, the session's reading at `records/author-calls.md:661`, for the author's veto). An index at `I64` admits 0 and every count, so refusing all but 12 and 24 needs the index to range over those two, as a closed sum or a refinement, which `crypto-primitives/K2`'s design chooses | `I64` idiom built; an erased index over a closed set is new, module unbuilt | erased index, 33 uses, every erased value index in `lib/` at `I64`. `lib/ports/pool.port:27`, `lib/memory/mem-region.chiral:23-24`. Closed sum, 155 uses, and refinement, 7 uses, never as an erased index's type |
 | the rounds run are the last `nr` of 24 | the first round index derived from `nr` at build, with no runtime start argument | `crypto-primitives/K2`'s design | none in the tree |
 | each step is its own primitive (`:621`) | five functions, each with its own signature, and any fused step a composition owing a proof of equality | ruled, unbuilt | none in the tree |
 | a lane rotates by a fixed offset toward higher `z` | rotate as a primitive at the width, per `:626` "rotate is a primitive at it" | unbuilt: `Bits n` | the 32-bit rotate from shifts, `lib/crypto/chacha.chiral:24-25` |
 | a lane's bytes load least significant first | byte order as a named, typed operation at every load and store of `Bits n` (`:626`, expansion 3) | unbuilt: `Bits n` | none in the tree |
 | the permutation reads no clock, no RNG and no state outside its input | `(cat A)`, an empty effect row by derivation | built | category A module, 15 uses. `lib/crypto/chacha.chiral:15` |
-| a secret state drives no branch, index or variable-time operation | the secrecy label on `Bits n` and a grade in and out | unbuilt: label and grade carrier. `records/author-calls.md:660` is open | none |
+| a secret state drives no branch, index or variable-time operation | the secrecy label on `Bits n` and a grade in and out | unbuilt: label and grade carrier. `records/author-calls.md:660` is open | none for a label. The opaque `Secret` of `lib/capability/secret.chiral:21` holds custody of bytes and refuses no branch on what it reveals |
 | the object is a bijection | no carrier. The gate's check 7 samples it | the session's reading at `records/author-calls.md:661`, for the author's veto | `records/lenses/limits.md` LIM-24 |
 
 **What the steps are made of, settling nothing.** The steps are XOR, AND, NOT
@@ -175,7 +222,7 @@ artifact takes no position on it.
 
 **Requirement 9's placements** (`docs/arcs/crypto-primitives-arc.md:1150-1195`)
 are the design's at `docs/arcs/parts/crypto-primitives-K1.md:311-318`: the round
-count is the only type index; grades in and out are owed, since the secrecy
+count is the only type index, on the session's reading below; grades in and out are owed, since the secrecy
 label and the grade carrier are unbuilt; the permutation returns no witness; and
 it has no effects. The carriers above are those placements' forms.
 
@@ -200,8 +247,8 @@ right column says which.
 | no longer constructible | by | today |
 |---|---|---|
 | a 12-round call running rounds 0 to 11 | the first round derived from `nr` | owed, `crypto-primitives/K2` |
-| a round count outside the admitted set, 0 among them | the erased index | owed, `crypto-primitives/K2` |
-| a state of another width, or a lane of another width than 64 | lanes of `Bits 64` | owed, `Bits n` unbuilt |
+| a round count outside the admitted set, 0 among them | the erased index over a closed set of the two counts; at `I64` it refuses nothing | owed, `crypto-primitives/K2` |
+| a state of another width, or a lane of another width than 64 | lanes of `Bits 64`, on the session's reading at `records/author-calls.md:661`, for the author's veto | owed, `Bits n` unbuilt |
 | a lane read at the wrong position | lanes typed by shape | owed, `Bits n` unbuilt |
 | a load or store with no byte order named | the typed byte-order operation | owed, `Bits n` unbuilt |
 | a step that reads a clock, an RNG or outside state | `(cat A)` | refused today, by derivation |
@@ -218,17 +265,23 @@ The arithmetic does not move. Every form of this object computes the same
 byte-identical across all of them:
 
 - the 200-byte input and output strings, under FIPS202:17's map and FIPS202:18's concatenation, with bits in a byte as FIPS202:35 orders them;
-- the lane's bytes, least significant first, which the designers chose so that input bytes need no shuffle when the state is KECCAKIMPL:1381 "an array of lanes on a lile-endian processor. Similarly, the bytes consisting an output block". The published dump shows it: round 23's lane (0, 0) is the word KECCAKIV1600:1660 "2D5C954DF96ECB3C 6A332CD07057B56D" and the output's first bytes are KECCAKIV1600:1666 "3C CB 6E F9 4D 95 5C 2D";
+- bit `z` of a lane is the coefficient of `2^z` when the lane is a 64-bit word, under the convention KECCAKIMPL:1327 "The bits within a byte or within a CPU word are numbered from zero onwards, with the" bit `i` the coefficient of `2^i`, which FIPS202:17's map and FIPS202:35's byte order give together;
+- the lane's bytes, least significant first, KECCAKIMPL:1346 "The bytes within a CPU word are numbered from zero onwards, with the byte at oﬀset" `i` the coefficient of `256^i`, with the consequence KECCAKIMPL:1379 "The consequence of the two conventions jointly is that the bytes consisting an input block" need no shuffle when the state is KECCAKIMPL:1381 "an array of lanes on a lile-endian processor. Similarly, the bytes consisting an output block". The published dump shows it: round 23 leaves lane (0, 0) as the first word of KECCAKIV1600:1660 "2D5C954DF96ECB3C 6A332CD07057B56D" and the output's first bytes are KECCAKIV1600:1666 "3C CB 6E F9 4D 95 5C 2D";
+- a rotation moves bit `z` to `z + d mod 64` (§2), which on that word KECCAKIMPL:1376 "becomes a rotation “to the le” by" `d` positions;
 - the 24 round constants, from KECCAKIV1600:3 "RC[00][0][0] = 0000000000000001" to KECCAKIV1600:26 "RC[23][0][0] = 8000000080008008";
 - the 25 offsets, from KECCAKIV1600:28 "+++ The rho offsets +++" to KECCAKIV1600:54 "RhoOffset[4][4] = 14";
-- the step order of KECCAKREF:166, and the rule that `nr` rounds are the last `nr` of 24.
+- the step order of KECCAKREF:166, and the round window of FIPS202:26 "2. For ir from 12 + 2l nr to 12 + 2l 1, let A = Rnd(A, ir).", rounds `24 − nr` to 23 at this width, so 12 rounds are rounds 12 to 23;
+- the state after each step of each round, read through FIPS202:17's map, which the 240 dumps pin. A form whose state is not the plain one, interleaved, byte-wide or updated in place, converts back to the plain state and meets every dump at each step boundary it keeps, which is check 9 (`docs/arcs/crypto-primitives-arc.md:1066-1070`). A fused step meets the dumps at its own boundaries and owes its proof of equality (`records/author-calls.md:621`).
 
 **The published vectors apply unmodified**, which is what makes this a
 translation. The dumps pin the instance at 24 rounds on two chained inputs,
 KECCAKIV1600:56 "+++ Example with the all-zero input +++" and KECCAKIV1600:862 "+++ Example taking the previous output as input +++", and from the state after round 11's ι they pin the 12-round member.
-`RFC9861`'s TurboSHAKE vectors run that member inside a sponge. No other count
-has a vector here, so Keccak-p at an `nr` outside 12 and 24 is defined by the
-standard and pinned by nothing.
+`RFC9861`'s TurboSHAKE vectors run that member inside a sponge. The same
+reading pins every count from 1 to 24 on the same two inputs, from the state
+after round `23 − nr`'s ι, the input itself at 24. A count above 24 runs rounds before round 0, as in
+FIPS202:26 "in this case, the preceding rounds for KECCAK-p[1600, 30] are indexed by the integers from 6 to 1."
+with both minus signs lost, and no vector here reaches one. Only 12 and 24 are
+in use (§2).
 
 The forms themselves are other rows' work: the 32-bit bit-interleaved form under
 `crypto-primitives/K14`, the byte-wide form `K51`, the state updated in place
@@ -244,13 +297,13 @@ named mutant. This section sorts them by instrument and invents none.
 | check | instrument | reaches | arc |
 |---|---|---|---|
 | 1, each step of each round | pin: the 240 dumps | the whole object on two inputs, naming the step and round of any disagreement | `:1018` |
-| 2, χ over a row | law, exhaustive at the row | properties 4 to 6 | `:1024` |
+| 2, χ over a row | law, exhaustive at the row | properties 4 to 6, and 26 | `:1024` |
 | 3, π over 25 positions | law, exhaustive at the positions | properties 11 to 13 | `:1030` |
-| 4, ρ's offsets | law on the 1600 unit states, and a pin on the 25 offsets | properties 14 to 16 | `:1036` |
+| 4, ρ's offsets | law on the 1600 unit states, and a pin on the 25 offsets | properties 14 to 16, and 37 | `:1036` |
 | 5, ι's constants | pin on the 24 constants, and a law on the LFSR that derives them | properties 17 and 18 | `:1042` |
 | 6, θ | law on unit states, sampled linearity, the kernel identity | properties 8 to 10 | `:1048` |
 | 7, inverse round trip | law on samples, at 24 and 12 rounds | property 1, on samples alone | `:1054` |
-| 8, symmetry without ι | law | property 2 | `:1060` |
+| 8, symmetry without ι | law | properties 2 and 38, and 20 along `z` alone | `:1060` |
 | 9, each representation against the plain form | law on the inputs of checks 1 and 7 | §6's invariant core, form by form | `:1066` |
 | 10, the 12-round member | pin: the last twelve rounds of each dump, the 12 constants, TurboSHAKE's vectors | the member as the last rounds of the full count | `:1072` |
 
@@ -258,7 +311,7 @@ named mutant. This section sorts them by instrument and invents none.
 them.** The 24 constants and the 25 offsets are pinned by `KECCAKIV1600`, and
 checks 4 and 5 also derive them from their generators, KECCAKREF:205 and KECCAKREF:677, so a build-time derivation and the published table must agree.
 
-**Published evidence, no check.** The trail bounds at this width are KECCAKTRAILS:120 "2 8 [BDPV11] 8 [BDPV11] 8 [BDPV11] 8 [BDPV11]" and KECCAKTRAILS:121 "3 20 [BDPV11] 24 [this work] 32 [this work] 32 [DV12]", the last column being 1600.
+**Published evidence, no check.** The table is of minimum weights KECCAKTRAILS:111 "for diﬀerential trails inKeccak-f as summarized in Table 1.", a range `[x,y]` a lower bound and the lightest trail known. At this width, its last column, two and three rounds are exact, KECCAKTRAILS:120 "2 8 [BDPV11] 8 [BDPV11] 8 [BDPV11] 8 [BDPV11]" and KECCAKTRAILS:121 "3 20 [BDPV11] 24 [this work] 32 [this work] 32 [DV12]", and four to six rounds are ranges, KECCAKTRAILS:122 "4 46 [BDPV11] [48,63] [this work] [48,104] [this work] [48,134] [this work]", KECCAKTRAILS:123 "5 [50,89] [this work] [50,147] [this work] [50,247] [this work] [50,372] [this work]" and KECCAKTRAILS:124 "6 [92,142] [this work] [92,278] [this work] [92,556] [this work] [92,1112] [this work]".
 For 12 rounds, KECCAKTRAILS:1140 "From the lower bound on6 rounds we can also infer a lower bound of184 for 12 rounds," KECCAKTRAILS:1141 "which is the number of iterations used in Keyak."
 
 What the gate does not prove is at `docs/arcs/crypto-primitives-arc.md:1080-1090`,
@@ -271,7 +324,7 @@ available.
 
 **What the object lacks.** The known-gaps slot finds a structural property the
 designers' stance asks the permutation not to have: a KECCAKCRYPT:813 "propose a new zero-sum distinguisher of full 24-round" Keccak-f.
-The designers state it plainly, KECCAKREF:2329 "The zero-sum partitions distinguish the 24 rounds ofKђѐѐюј- f [1600] from a randomly-" KECCAKREF:2330 "chosen permutation, although without implying a distinguisher onKђѐѐюј itself", and KECCAKREF:2331 "Not increasing the number of rounds, strictly speaking, contradicts the hermetic sponge" strategy.
+The designers state it plainly, KECCAKREF:2329 "The zero-sum partitions distinguish the 24 rounds ofKђѐѐюј- f [1600] from a randomly-" KECCAKREF:2330 "chosen permutation, although without implying a distinguisher onKђѐѐюј itself", and KECCAKREF:2331 "Not increasing the number of rounds, strictly speaking, contradicts the hermetic sponge" strategy. They kept 24 rounds because KECCAKREF:2333 "these distinguishers can in no way be used to aĴackKђѐѐюј for many reasons".
 **No carrier reaches it.** A type changes which calls can be written, and a
 property of the permutation's algebra is the object's.
 
@@ -284,7 +337,8 @@ window as a step of an algorithm, FIPS202:26, and a caller can still run the
 wrong one. With the first round derived from the index, the wrong member is
 unwritable. The standard states byte order in prose; a typed byte-order
 operation makes an unnamed one a type error. The standard indexes lanes by
-coordinates; lanes typed by shape make a lane mix-up a type error. Each rests on
+coordinates; lanes typed by shape make a lane mix-up a type error. The first
+rests on `crypto-primitives/K2`'s derived round window and the other two on
 `Bits n`, and none of the three is built.
 
 **A push this object does not own.** The two counts serve different uses under
@@ -297,10 +351,11 @@ so tying a count to its use belongs to the mode rows, `K4` and `K19`.
 
 | limit | why no carrier reaches it | owner |
 |---|---|---|
-| the one duty in the construction pin, FIPS202:5 "Federal departments and agencies shall only use implementations of the KECCAK-p permutations within FIPS-approved or NIST-recommended modes of operation" | it binds federal agencies, and the pins name no FIPS-approved or NIST-recommended mode at 12 rounds; whether one exists is unpinned. FIPS202:5 "The six SHA-3 functions can be considered as modes of operation (modes) of the KECCAK-p[1600,24] permutation." names the 24-round modes alone | outside this tree's scope as written |
+| the construction pin's duty on the permutation's use, FIPS202:5 "Federal departments and agencies shall only use implementations of the KECCAK-p permutations within FIPS-approved or NIST-recommended modes of operation" | it binds federal agencies, and the pins name no FIPS-approved or NIST-recommended mode at 12 rounds; whether one exists is unpinned. FIPS202:5 "The six SHA-3 functions can be considered as modes of operation (modes) of the KECCAK-p[1600,24] permutation." names the 24-round modes alone | outside this tree's scope as written |
+| the three other duties in the construction pin's announcement: that this standard or FIPS 180 FIPS202:5 "must be implemented wherever a secure hash algorithm is required for Federal applications, including as a component within other cryptographic algorithms and protocols. This Standard may be adopted and used by non-Federal Government organizations. 7. Specifications", that cryptographic devices and FIPS202:6 "technical data regarding them are subject to Federal export controls. Exports of cryptographic modules implementing this Standard and technical data regarding them must comply with these Federal regulations", and that the responsible authority in each agency or department FIPS202:6 "shall assure that an overall implementation provides an acceptable level of security. This Standard will be reviewed every five years in order to assess its adequacy." | each binds a federal application, an exporter or an agency's authority, and no form in this tree reaches a person's legal duty | outside this tree's scope as written, as the first row |
 | bijectivity over every state | the gate shows each step a bijection and the whole on samples, `docs/arcs/crypto-primitives-arc.md:1080-1090`. The session's second reading at `records/author-calls.md:661`, for the author's veto | `records/lenses/limits.md` LIM-24 |
 | a shift by the full width at the origin's zero offset | whether it is defined is unmeasured, and §3's fifth row shows the reference shape reaching it | `crypto-primitives/K2`, question 8 of `docs/arcs/parts/crypto-primitives-K1.md:249` |
 | constant time on a secret state | the label and the grade carrier are unbuilt, and the tree has no timing model | `records/author-calls.md:660`, open |
 | the bit-interleaved intermediate values | KECCAKIMPL:2161 "KeccakPermutationIntermediateValues32BI.txt" sits in no pin, so check 9 compares against the plain form alone | `crypto-primitives/K14` |
 | a vector for the 12-round duplex as Keyak arranges it | the ladder cites none (`docs/arcs/crypto-primitives-arc.md:1072-1078`) | `K24`, before `K19` is gated |
-| spans absent from a transcription | `FIPS202` and `KECCAKREF` are transcribed, and a duty or property missing from either may be in its source | a raw pin of each |
+| spans absent from a transcription | `FIPS202` and `KECCAKREF` are transcribed, and a duty or property missing from either may be in its source. `KECCAKIMPL`, which §6's bit and byte conventions quote, and `KECCAKTRAILS`, which §7 quotes, are transcribed too | a raw pin of each |
