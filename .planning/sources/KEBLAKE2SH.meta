@@ -1,0 +1,7 @@
+id: KEBLAKE2SH
+url: https://raw.githubusercontent.com/torvalds/linux/v6.11/include/crypto/blake2s.h
+origin: raw
+pinned: 2026-10-04
+sha256: 30553fa8e5a20b79c5fb926df446e3b24e1301df29b4f6f8b4160f766ea1b500
+lines: 104
+bytes: 2681
