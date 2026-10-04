@@ -180,3 +180,12 @@ row, so the file is created by the run that needed it. The precedent is
 - evidence: records/author-calls.md:673; docs/translations/keccak-sponge.md:122-123, :133, :237, :260, :266, :315, :335-336, :341-347, :363, :386, :417-421, :431; docs/arcs/parts/crypto-primitives-K23.md:254
 - checked:  2026-10-03
 - element:  the sponge translation, [[translations/keccak-sponge]], read by `K4`, `K23` and `K50`, amended in place; status stays `current`, no roster cell touched. `docs/arcs/parts/crypto-primitives-K3.md:332`, question 6, carries the same question as `DEFERRED, K23` and is outside this run.
+
+### CP-19 the K3 design held open whether each use keeps FIPS 202's published suffix, and the author's ruling that the commitment is exactly SHAKE256 with the use label inside the message settles it
+
+- state:    FIXED
+- claim:    `docs/arcs/parts/crypto-primitives-K3.md:332`, question 6, read "DEFERRED, `K23`" on whether each use keeps FIPS 202's published suffix, and `:316` listed whether the published suffix stays among what `K23` keeps its own.
+- measured: **The verdict is AMEND, and the design side moved.** The shape stands: Shape B, the two artifacts, the capacities of questions 2 and 3. The author ruled the commitment exactly SHAKE256 read to 64 bytes, suffix included, with a use label inside the message, and `K23` separating uses by a prefix (`records/author-calls.md:673`). Two lines are edited in place under ⚑ marks, the file at 401 lines: `:316` leaves `K23` the prefix's encoding alone, and `:332` reads RESOLVED with the published vectors pinning the bytes each use ships. Lines the ruling reaches that hold and stand: `:79` and `:369`, FIPS 202's suffixes as transcribed; `:173`, the SHAKE256 quote; `:262`, the tree's domain bytes as `K23`'s; `:297`, the use label whose encoding is `K23`'s.
+- evidence: records/author-calls.md:673; docs/arcs/parts/crypto-primitives-K3.md:79, :173, :262, :297, :316, :332, :369; docs/arcs/parts/crypto-primitives-K23.md:254; records/crypto-primitives.md CP-18
+- checked:  2026-10-03
+- element:  `crypto-primitives/K3`'s design, amended in place; no roster cell touched. With CP-18 and `K23`'s question 1, no artifact the trigger names still holds the suffix open.
