@@ -1,0 +1,7 @@
+id: DMCRYPT
+url: https://raw.githubusercontent.com/torvalds/linux/master/Documentation/admin-guide/device-mapper/dm-crypt.rst
+origin: raw
+pinned: 2026-10-04
+sha256: 31d61c55fae026bc95c7f4e9e08d8eaceeba64c1fb44e0efdba492f27d6a774d
+lines: 212
+bytes: 7860

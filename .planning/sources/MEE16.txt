@@ -1,0 +1,1263 @@
+A Memory Encryption Engine Suitable for General Purpose Processors
+Shay Gueron
+1
+Intel Corporation, Intel Development Center, Israel
+2
+University of Haifa, Israel
+Version: February 25, 2016-08:10:42
+Abstract
+Cryptographic protection of memory is an essential in-
+gredient for any technology that allows a closed comput-
+ing system to run software in a trustworthy manner and
+handle secrets, while its external memory is susceptible
+to eavesdropping and tampering. An example for such
+a technology is Intel’s emerging Software Guard Exten-
+sions technology (Intel SGX) that appears in the latest
+processor generation, Architecture Codename Skylake.
+This technology operates under the assumption that the
+security perimeter includes only the internals of the CPU
+package, and in particular, leaves the DRAM untrusted.
+It is supported by an autonomous hardware unit called
+the Memory Encryption Engine (MEE), whose role is to
+protect the confidentiality, integrity, and freshness of the
+CPU-DRAM traffic over some memory range. To suc-
+ceed in adding this unit to the micro architecture of a
+general purpose processor product, it must be designed
+under very strict engineering constraints. This requires
+a careful combination of cryptographic primitives operat-
+ing over a customized integrity tree that mostly resides on
+the DRAM while relying only on a small internally stored
+root. The purpose of this paper is to explain how this hard-
+ware component of SGX works, and the rationale behind
+some of its design choices. To this end, we formalize the
+MEE threat model and security objectives, describe the
+MEE design, cryptographic properties, security margins,
+and report some concrete performance results.
+1,2
+1 Introduction
+Attacks on the system memory (DRAM) of a computing
+device are a serious threat. It has been shown that an at-
+tacker with physical access to a platform and the right
+tools, can read and/or modify memory contents. Such
+capabilities can be used for reading secrets that reside
+in memory, or for circumventing the platform’s security
+or policies. These threats led to an intensive study of
+the memory protection problem, for which various ele-
+gant solutions have been proposed in the literature (e.g.,
+[6, 8, 13, 14, 22, 17, 20, 21, 24, 25, 26, 10]).
+In general, the goals of memory protection include data
+confidentiality, data integrity, and data replay prevention,
+but in some scenarios a subset of these goals suffices. For
+example, a “cold boot attack” is a passive attack that har-
+vests a (single) snapshot of the DRAM contents from a
+locked device. It can be mitigated by encrypting the mem-
+ory (for confidentiality). On the other hand, active attacks
+that use memory modifications, may require a higher bar
+protection of at least adding integrity checks. Intel’s new
+1
+Software Guard Extensions (SGX hereafter) [3] is a
+technology that requires full DRAM protection for con-
+fidentiality, integrity, and anti-replay.
+SGX is designed to allow a general purpose computer
+platform to run software in a trustworthy manner and to
+handle secrets. The assumed adversary has full control of
+the system, and the software running on it at any privilege
+level, and can read or modify the contents of the DRAM
+R
+1 ©
+Formally: Intel Software Guard Extensions,
+1
+[page 1]
+(including copy-and-replay). The only components that
+SGX trusts are the CPU internals. To illustrate why SGX
+needs full protection for (part of) the DRAM, we provide
+a brief outline of this technology (see [3], [4], [16], [12]
+for details).
+SGX consists of a set of CPU instructions, supported
+by a hardware-based access control mechanism. They
+provide a way to load application code and data from
+memory, while incrementally locking it in a dedicated
+DRAM region, and generating its cryptographic measure-
+ment (SHA-256 digest). After the code is loaded, it can
+run in a special mode as a secure “enclave”, remaining
+isolated from all other processes on the system (isolation
+is governed by the access control mechanism). Note that
+any application code is merely a binary file (written in
+some special format). As such, it cannot be shipped with
+secrets that are already embedded in the file’s text. To this
+end, SGX offers a mechanism for a secret owner to pro-
+vision a secret to a trustworthy enclave. Its instructions
+provide tools with which, together with an attestation pro-
+tocol, an enclave can prove to an off-platform entity (or to
+another enclave on the same platform) that:
+a. It is running on a genuine processor under the SGX
+restrictions.
+b. The value it reports for its cryptographically mea-
+sured identity is trustworthy.
+A secret owner can therefore establish a trusted channel
+with an identified enclave, and provision a secret. For
+handling provisioned secrets, SGX offers instructions that
+allow an enclave to encrypt any information with a se-
+cret key that is unique to the platform and to its identity.
+Thus, an enclave can safely store (and retrieve) secrets
+on untrusted locations (e.g., a disk). Clearly, SGX re-
+quires memory protection. Handling secrets requires that
+the confidentiality of CPU-DRAM traffic (within the rel-
+evant regions) is protected. In addition, in order to trust
+an enclave’s cryptographic identity, its intended execution
+flow, and the attestation protocol, the DRAM (at least part
+of) must be tamper resistant, and replay protected. We
+point out that replay prevention is critical. Otherwise,
+an attacker can select a chunk of code (plus the integrity
+tags) of a properly loaded enclave, and replace it with a
+recorded image from a previously loaded forged enclave.
+The forged enclave can therefore run while the CPU re-
+ports the identity of the legitimate enclave.
+This paper describes the hardware component of SGX,
+called the Memory Encryption Engine (MEE), which de-
+livers the required protection for the DRAM. Like similar
+memory encryption technologies, its design is based on
+the following pillars: an integrity tree, the cryptographic
+primitives that realize the encryption, the Message Au-
+thentication Code (MAC), and the anti-replay mechanism.
+An integrity tree is necessary because internal (on-die)
+storage is limited and expensive. This requires that the
+system seizes a dedicated DRAM region where the tree
+can be stored and maintained. Different integrity trees
+use various combinations of counters and MAC tags (or
+hashes), offering tradeoffs between the size of the inter-
+nal storage and the “seized” DRAM region, the cost/com-
+plexity of the “tree verify” and “tree update” flows, and
+the resulting performance (good reviews comparing sev-
+eral integrity trees are given in [7] and [11]). The choice
+of the cryptographic primitives is critical for achieving the
+adequate level of security while satisfying the engineer-
+ing constraints. These call for a parallelizable encryption
+mode, and a MAC algorithm that produces short MAC
+tags with a cheap hardware implementation. The ability
+to share hardware elements between the encryption and
+the MAC generation is, of course, also desirable.
+Addressing the lean resources of real systems, and the
+high complexity of integrating a fully autonomous hard-
+ware unit in the processor, mandates aggressive optimiza-
+tion of these design pillars. In this paper, we detail the
+MEE design that turned out to be sufficiently practical to
+be part of Intel’s latest processor generation, Architecture
+2
+Codename Skylake . The paper is organized as follows.
+Section 2 details the security model, objectives, and the
+adversary model. Section 3 describes the rationale and the
+design of the MEE integrity tree. Section 4 discusses the
+cryptographic functions and their properties. Some notes
+on the implementation and optimizations techniques, are
+brought in Section 5. We challenge the security margins
+of the MEE design in Section 6, and report some perfor-
+R
+2 th © TM
+The 6 Generation Intel Core processor.
+2
+[page 2]
+mance results in Section 7.
+2 The MEE security model and objectives
+MEE system overview. A modern processor has an in-
+ternal cache that accommodates a small amount of mem-
+ory, and can be accessed much faster than the system
+memory. During normal operation, memory transac-
+tions are continuously issued by the processor’s Core,
+and transactions that miss the cache are handled by the
+Memory Controller (MC). The MEE operates as an exten-
+sion of the MC, taking over the cache-DRAM traffic that
+points to what is called the “Protected” data region. An
+additional portion of the memory, called the “seized” re-
+gion, accommodates the MEE’s integrity tree. The union
+of these regions is called the “MEE region”. It forms a
+range of physical addresses that is fixed to some size at
+boot time (the default size is 128MB), in a trustworthy
+way.
+Read/write requests to the protected region are routed
+by the MC to the MEE that encrypts (decrypts) the data
+before sending (fetching) it to (from) the DRAM. The
+MEE initiates autonomously additional transactions to
+verify (update) the integrity tree, based on a construction
+of counters and MAC tags. The self-initiated transactions
+access the seized region on the DRAM, and also some on-
+die SRAM array that serves as the root of the tree. Figure
+1 shows a schematic illustration of the MEE operations.
+Figure 1: A schematic illustration of the MEE operation.
+Capturing the DRAM changes over time. In our ar-
+chitecture, the MC (and MEE) read and write transac-
+tions are at the granularity of 512-bit blocks, called Cache
+Lines (CL hereafter). If the DRAM is viewed (logi-
+cally) as an array of CL’s indexed by a per-CL address,
+we can describe its changes over time by a discrete se-
+quence of snapshots, where only one CL is modified be-
+tween two consecutive snapshots, as follows. Suppose
+that the DRAM has N CL’s at addresses x , . . . , x . For
+1 N
+time steps y = 0, 1, . . ., we use the notation CL(x, y) for
+the contents of the CL at address x, at time y. A snap-
+shot is a full DRAM contents at time y: Snapshot(y) =
+{CL(x , y), k = 1, . . . , N}. The information on the DRAM
+k
+contents over time can be captured by a sequence of snap-
+shots Snapshot(y), y = 0, 1, . . ., where Snapshot(y + 1)
+differs from Snapshot(y) in only one location (address).
+2.1 The MEE adversarial model
+The MEE has two security objectives:
+Objective 1. Providing confidentiality for the data that is
+written to the Protected region (on the DRAM).
+Objective 2. Data integrity with replay prevention, as-
+suring that data which is read back from the DRAM’s Pro-
+tected region to the CPU, is the same data that was most
+recently written from the CPU to the DRAM.
+Remark 1. The MEE is not designed to be an Oblivi-
+ous RAM. An adversary with the assumed ability to track
+DRAM changes over time, can, by definition, carry out
+traffic analysis. He can learn when CL’s are written, and
+to which CL addresses (though the contents of this traffic
+remains confidential). Preventing such analysis is not an
+objective of the MEE.
+The MEE encrypts and computes authentication tags
+with the following properties.
+Property 1. The MEE keys are generated uniformly at
+random at boot time, and never leave the die.
+Property 2. The encryption keys and the authentication
+keys are separate.
+Property 3 (Drop-and-lock policy). Tree verifications
+(and updates) enforce the following “drop-and-lock” pol-
+icy. The MEE computes the MAC tags of data that it reads,
+3
+[page 3]
+and compares them to expected values, fetched from the
+integrity tree on the DRAM. If all comparisons match, the
+operation continues. However, as soon as any mismatch is
+detected, the MEE emits a failure signal, drops the trans-
+action (i.e., no unverified data ever reaches the cache)
+and immediately locks the MC (i.e., no further transac-
+tions are serviced). This causes the system to hang, and it
+needs to be re-booted. After re-boot, the MEE starts over
+with newly generated keys.
+The MEE adversaries. The MEE faces two types of
+adversaries: a passive eavesdropping adversary, and an
+active forging adversary. Both adversaries start from
+observing DRAM snapshots over some period of time,
+and recording a DRAM trace T = Snapshot(y), y =
+0, . . . , τ for some time τ (τ = 0 means that the
+end end end
+adversary chooses to collect no such information). T is
+produced by either: a) enclaves that write their (known or
+secret) data; b) a crafted attack enclave code that writes
+chosen plaintext/messages to the Protected region; c) self
+initiated MEE transactions. An astute adversary tries to
+manipulate the system in order to generate the most fa-
+vorable trace for his intended attack.
+′ ′
+The passive adversary uses T to extract a list, T of q
+plaintext-ciphertext (and associated nonces from the in-
+tegrity tree) samples. Subsequently, he can apply any al-
+′
+gorithm to T , to obtain information on a targeted secret.
+Here, a secret is ciphertext from an unknown plaintex, that
+was written to the DRAM, at least once, by a “victim” en-
+clave.
+′′
+The active adversary uses T to extract a list, T of
+′′ ′′
+q message-tag (and nonce) samples. He can use T
+with any algorithm. Subsequently, he modifies the current
+DRAM snapshot (on the Protected region) in any way he
+chooses. The attack succeeds if the modified data passes
+the integrity check when it is read back. From Property
+3 it follows that the adversary has only one chance to try
+a (failing) forgery against the MEE with the same set of
+keys. A particular form of forgery is a replay attack. A re-
+play is carried out by overwriting (part of) a current snap-
+shot Snapshot(τ2) with (part of) a previous (recorded)
+Snapshot(τ ), for some τ < τ . In the presence of a valid
+1 1 2
+integrity tree with a trusted root, a replay attack is not dif-
+ferent from any other DRAM modification, unless some
+values (counters) at time τ repeat their values at time τ .
+2 1
+This scenario needs to be prevented by the MEE design.
+We can now translate the adversarial model to a cryp-
+tographic scenario: the passive adversary views the MEE
+as an encryption oracle, and the active adversary views it
+as a tagging oracle (and a verification oracle when actu-
+ally attempting the forgery). By Property 2, the oracles
+are independent. We assess the MEE’s strength against its
+adversaries by combining two criteria.
+Criterion 1: Cryptographic bounds on:
+1. The adversary’s advantage in distinguishing the out-
+puts of the encryption oracle from a random output,
+′
+using information from q chosen oracle queries.
+2. The adversary’s probability to succeed in the first
+′′
+forgery attempt, using information gathered from q
+chosen queries to a tagging oracle.
+Criterion 2: Lower bounds on the time required for
+′ ′′
+1. Collecting q (q ) samples.
+2. The rate that successive “boot and forgery” attempts
+can be executed (i.e., repeating forgery attempts until
+(hopefully) the first success).
+3. Exhausting the integrity tree by executing enough
+tree writes and updates that propagate the counters,
+until one of them repeats a value.
+Our goal is to analyze the MEE properties even against
+an idealized MEE adversary who is limited only by the
+physical capacity of the hardware. Therefore, we inten-
+tionally grant the adversary much more power than prac-
+tically feasible. For example, Criterion 1 allows chosen
+input queries (although self initiated transactions are con-
+trolled by the MEE). Criterion 2 ignores the overhead of
+′ ′′
+extracting the relevant information T / T from observ-
+ing T (not every system operation translates directly to
+a useful oracle query). It also ignores the time/cost/com-
+′ ′′
+plexity of storing at least T and T (if not the full T )
+to facilitate offline analysis.
+3 The MEE integrity tree
+An integrity tree is a standard method for using a small
+amount of internal storage to protect a larger amount of
+4
+[page 4]
+data (see [7] for an overview). The classical method is the
+Merkle Tree (MT): a binary tree where each node holds a
+hash digest of its two children, and the lowest leaves hold
+digests of the protected data units. Its obvious generaliza-
+tion is the k-ary MT with k children for each node. For
+a memory encryption technology that can use an internal
+integrity key, using MAC tags is typically more efficient
+than using hashes. Suppose that a stateful MAC algorithm
+is used, where the nonce is the state, and the MAC covers
+the nonce and the data units. In such cases, it suffices to
+protect (only) the nonces by the integrity tree. Making the
+tree tamper resistant is achieved by storing (only) its root
+on-die.
+The MEE integrity tree uses a stateful MAC with
+nonces (see also [19]), and its construction is tailored to
+optimally fit the architecture. We describe the concept by
+a simplified model in Section 3.1, and the details of the
+real implementation are given in Section 3.2.
+Figure 2: A simplified two levels integrity tree with a 4-
+ary layout.
+3.1 A simplified tree model
+Figure 2 shows a simplified integrity tree with two lev-
+els (Level 0, Level 1) and a 4-ary layout. The region that
+is “covered” by the tree consists of data blocks D0, D1,
+D2, D3 which are stored in data units U0, U1, U2, U3,
+together with their respective authentication tags Tag0,
+Tag1, Tag2, Tag3. Tagj (j=0, 1, 2, 3) is computed by some
+MAC algorithm, over Dj and the nonce n0j. At Level 0,
+the data unit L00 includes the nonces n00, n01, n02, n03
+and the associated authentication tag Tag00 that is com-
+puted over (n00, n01, n02, n03) and the nonce n10. The
+nonce n10 is part of the data unit L10 at Level 1, which is
+the root of the tree.
+In general, the data units are not necessarily of the same
+size or internal layout, and the MAC algorithm(s) can be
+applied in different ways. The nonces (not necessarily
+with the same lengths) are stored as bit strings, viewed
+as a realization of some counter, where each specific im-
+plementation defines how a counter is incremented. Note
+that the MAC tags are embedded in their respective data
+unit. We use the following examples to illustrate the “read
+and verify” and the ”write and update” flows.
+Read and verify example. Consider reading data block
+D0, and verifying that it was not modified from its value
+since the last time it was written and the tree was updated.
+This requires fetching the data units U0, L00, and L10,
+and extracting D0, Tag0, n00 and n10 from them. By def-
+inition, n10 is trusted. The nonces (n00, n01, n02, n03)
+are verified (together, as one entity) by applying the MAC
+algorithm over (n00, n01, n02, n03) and n10, and com-
+paring to Tag00. Specifically, this verifies n00 (i.e., that
+n00 was not changed since it was written with the proper
+the tree update). D0 is verified by applying the MAC al-
+gorithm over D0 and n00, and comparing it to Tag0. Note
+that the implementation can choose the order by which
+U0, L00 and L10 are fetched, the order by which D0,
+Tag0, n00 and n10 are extracted, and the order by which
+the expected tags are computed and compared. The only
+requirement is that D0 is “approved” only if (and after) all
+the tag comparisons pass.
+Remark 2. Trusting only the internally stored root of the
+tree, that cannot be modified by an adversary, is sufficient.
+For example, an adversary can modify D0, Tag0 and n00
+by replaying previous values, so that MAC over D0 and
+n00 passes a comparison to Tag0. However, the forgery
+would succeed only if the tag over the modified L00 with
+the unmodified nonce n10 equals Tag00. This means that
+successful forgery needs to pass the MAC tag check with
+an unmodified nonce for at least one location on the tree.
+5
+[page 5]
+Write and update example. Suppose that D2 needs to
+be written, with the proper update of the integrity tree.
+The procedure must start with a preemptive verification
+of D2 (using n02 and comparing to Tag2). This requires
+the preemptive verification of n02 (using (n00, n01, n02,
+n03) and n10, and comparing to Tag00). Then, D2, is
+modified to D2’, n02 is incremented to n02’ and n10 to
+n10’. Tag2 and Tag00 are recomputed by applying the
+MAC algorithm to D2’ and n02’, and to (n00, n01, n02’,
+n03) and n10’. Finally, the tree is updated with their new
+values Tag2’ and Tag00’.
+Remark 3. . The preemptive check is crucial. Without
+it, n03 can be modified to n03’, D3 to D3’, and Tag3 to
+Tag3’, while D2 is modified to D2’. Then, Tag00’ will
+be computed over (n00, n01, n02’, n03’). This allows a
+successful replay of previous D3, Tag3, n03 values.
+Self initialization. The preemptive checks cause an in-
+evitable MAC mismatch in the first time that a data unit
+is written. An exception is therefore needed. This is done
+by: a) assigning a special nonce value (n init) as an indi-
+cator to the fact that a data unit has not been written yet;
+b) actively setting (only) the internal Level 1 nonces to
+the value n init, at system initialization, in a trustworthy
+way; c) configuring the integrity checker logic to ignore
+a MAC mismatch when encountering n init at some un-
+initialized data unit, and to assign the value n init to the
+other nonces of its “children”. In our example, n10 is set
+to n init at start time. When D2 is written for the fist time,
+the failing preemptive check is ignored, a “regular” value
+is assigned to n02, and n init is assigned to n00, n01, n03.
+Non-repeating compound nonces. The tree updating
+must assure that nonces do not repeat. One way to gener-
+ate non-repeating nonces is to maintain one internal “cen-
+tral” counter. When a fresh nonce is needed for some
+data unit, the system uses the available counter value, and
+immediately increments it. The MEE uses an alternative
+“compound nonce” construction. It includes: a) a unique
+“spatial coordinate” (address) of the data unit; b) a per-
+unit counter which is a “temporal coordinate”. When a
+data unit is written, the system uses the available tempo-
+ral counter value, and then increments it. Here, the tem-
+poral counters may repeat, but on different addresses, and
+this guarantees that the compound nonces remain non-
+repeating.
+Exhausting the tree. A w-bit nonce can be incre-
+w
+mented (from n init) at most 2 − 1 times without repeat-
+ing a value. Thus, the integrity tree can remain “valid”
+(i.e., providing protection) only up to the first time that a
+counter will rollover by incrementing one more time. At
+that point, we say that the tree is exhausted, and the sys-
+tem should drop-and-lock in order to start over with new
+keys.
+Generalizing the construction to a larger number of
+data units, levels, and different k-ary layouts is straight-
+forward.
+3.2 The MEE data structure
+Version counters and PD Tags. Since an adversary
+should not gain information on unknown plaintexts by ob-
+serving ciphertext samples on the DRAM, equal plaintext
+blocks that are encrypted to different addresses and/or at
+different points in time, should not translate to equal ci-
+phertext blocks. This requires the encryption scheme to
+use a non repeating location-time tweak. The MEE uses
+a compound nonce where the spatial coordinate of a unit
+is its address, and its temporal coordinate is a dedicated
+per-unit counter. These counters are called “versions” (to
+distinguish from the counters of the integrity tree).
+The integrity tree covers the versions. Each data unit
+in the “Protected data” region has a MAC tag (PD Tag)
+that is computed over the ciphertext and its tweak. The
+PD Tags and the versions are stored in a DRAM region
+called “Metadata”. It is enough to have the integrity tree
+“cover” either the PD Tag’s or the versions. We chose to
+cover the versions.
+The MEE data structure. The specific instantiation of
+the MEE data structure is defined by setting equal size
+data units of 512 bits (CL’s), counters/versions with w
+bits, and tags with t bits. Since the Protected data CL’s
+have no architecturally visible redundancy, their PD Tags
+and versions are accommodated in the dedicated Metadata
+6
+[page 6]
+region. By contrast, we can leverage some redundancy for
+the CL’s that hold the versions and the counters: a t-bit
+tag can be embedded in a CL that accommodates n w-bit
+c
+counters, if t +nc ·w ≤ 512. The parameters choice nc = 8,
+w = 56, t = 56 leads to a convenient implementation (Sec-
+tion 6 explains why its security bounds are sufficient).
+An 8-ary tree can be built over the version CL’s. With
+n · t < 512, the PD-Tags can also be placed in an 8-ary
+c
+layout. The parametrized design supports 32, 64, 128, 256
+MB, for the MEE region, 4 or 6 levels, and an 8-ary in-
+tegrity tree layout. The specific instantiation we report
+here uses 4 levels, with a root (Level 3) stored on-die (in-
+ternal SRAM array). Fig. 3 illustrates this construction.
+The top panel outlines the layout of the MEE region, and
+the chain of dependencies. The bottom panel zooms into
+a CL, showing how a 56-bit tag is embedded alongside
+with 8 counters.
+The CL’s in the MEE region are stacked in groups of
+8, to leverage the 8-ary layout. To read and verify a CL
+at address Addrs, the MEE derives sub-address (point-
+ers) to the CL’s that hold the corresponding PD Tag, ver-
+sion, and counters, and also pointers to the specific field
+in these CL’s. For simplicity, the base address of the re-
+gion is naturally aligned (to its total size). In addition,
+“Reserved”gaps are introduced in order to naturally align
+the sub-regions. This alignment leads to simple bit-level
+expressions for the derived sub-addresses and sub-fields,
+which are easily implemented in hardware. Table 1 shows
+a detailed example of a 128 MB region, and the bit-level
+expression for the derived pointers (from a 40 bits ad-
+dress). This layout offers 96MB of user-available Pro-
+tected data, supported with (only) 4KB of internal stor-
+age. In general, our construction has ∼ 3/4 of the MEE
+region available to the user, with a root (internally stored)
+15
+of size ∼ 1/2 the size of the user-available region.
+Counters definition. Counters (and versions) are 56-bit
+56 56
+strings that we view as elements of F 56 = F(2 )/(x +
+2
+55 35 34
+x + x + x + 1). We define n init to be the the field’s
+55
+multiplicative unit (0 1). The root (Level 3 in Figure 3)
+is initialized to n init by the hardware, as part of the MEE
+initialization. Incrementing A ∈ F 56 is the field operation
+2
+INCREMENT (A) = A × x (where x is represented by the
+54
+string 0 10). Since x is a primitive element in F 56 , n init
+2
+56
+can be incremented successively 2 − 2 times without re-
+peating a value (i.e., exhausting the counter).
+Property 4. Let T be a DRAM trace where no counter
+or version is exhausted, and consider the collection of all
+address-version and address-counter pairs in T . Then,
+all of these pairs are unique.
+Figure 3: Top panel: the MEE data structure. Bottom
+panel: embedding a 56-bit tag in a CL that accommodates
+8 56-bit counters. The tag is split to 8 7-bit chunks that are
+distributed (together with one unused bit) in 8 positions
+adjacent to the counters, across the CL.
+4 The MEE cryptographic functions and
+properties
+4.1 Preliminaries
+Approximating AES as a random permutation. Let
+AES (P) denote the ciphertext that AES128 generates by
+K
+encrypting P with the key K. For an integer q, let ε (q)
+AES
+denote the chance of an adversary to distinguish AES ci-
+phertexts from the outputs of a random permutation, af-
+ter observing q samples from chosen plaintexts (with the
+7
+[page 7]
+Table 1: Top table: the detailed layout of a 128MB MEE
+region. Bottom table: The bit-level addressing scheme for
+the sub-regions and field in a CL.
+Start End
+Region size
+offset offset
+Protected data 000 0000 5ff ffff 96MB
+600 0000 77f ffff 24MB
+Version + PD Tag
+Reserved 780 0000 7df ffff 6MB
+L0 7e0 0000 7f7 ffff 1.5MB
+Reserved 7f8 0000 7fb ffff 256KB
+L1 7fc 0000 7fe ffff 192K
+Reserved 7ff 0000 7ff 7fff 32KB
+L2 7ff 8000 7ff dfff 24K
+Reserved 7ff e000 7ff efff 4KB
+L3 (On-die root) 7ff f000 7ff ffff 4KB
+Total MEE region 128MB
+Region Address Format and Mapping Field in CL
+Data Addrs[39:6]
+PD Tag Addrs[39:27] & ’11 & Addrs[26:9] & ‘0 !Addrs[8:6]
+Version Addrs[39:27] & ’11 & Addrs[26:9] & ‘1 Addrs[8:6]
+L0 Addrs[39:27] & ’111111 & Addrs[26:12] Addrs[11:9]
+L1 Addrs[39:27] & ’111111111 & Addrs[26:15] Addrs[14:12]
+L2 Addrs[39:27] & ’111111111111 & Addrs[26:18] Addrs[17:15]
+L3 Addrs[39:27] & ’111111111111111 & Addrs[26:21] Addrs[20:18]
+secret key selected uniformly at random). A standard as-
+sumption (AES design goals and analysis [15] [18]) is that
+64
+ε (q) is very small, even for q = 2 (i.e., beyond the
+AES
+birthday bound). We adopt this assumption in order to
+approximate AES as a random permutation.
+The MEE keys. The MEE initialization generates 768
+uniform random bits which are distributed to three (inde-
+pendent) keys:
+1. A 128-bit confidentiality key, K (used for data
+ENC
+encryption).
+2. A 128-bit masking key, K (used for a the MAC
+MAC
+algorithm).
+3. A 512-bit hash key, viewed as the concatenation
+K , K , . . . , K , of 8 64-bit strings (used for selecting
+7 6 0
+a function from a universal family of hash functions).
+4.2 Carter-Wegman MAC’s in the context
+of the MEE attack scenario
+d t s
+1 1
+Denote D = {0, 1} , R = {0, 1} (d > t), K = {0, 1} ,
+1 1 1
+d s
+2 2
+D = {0, 1} , K = {0, 1} . Let H = {h : D →
+2 2 k 1
+1
+R, k ∈ K } be a family of functions indexed by a key
+1 1
+k ∈ K . H is called ε Almost XOR Universal (ε-AXU)
+1 1
+( )
+if Pr h (μ) ⊕ h (ν) = ξ ≤ ε for every ξ ∈ R and
+k ←K k k
+1 1 1 1
+μ 6= ν ∈ D1, where k1 is selected uniformly at random
+−t
+from the key domain K1. In case ε = 2 , H is called
+XOR-universal. Let f : D → R be a secure PRF se-
+k2 2
+lected with a secret key k ∈ K . The maximum q-
+2 2
+interpolation probability of f is the maximum probabil-
+k
+2
+ity that ( f (b ), f (b ), . . ., f (b )) = (a , a , . . . , a ),
+k 1 k 2 k q 1 2 q
+2 2 2
+for all a1, a2, . . . aq ∈ R and distinct b1, b2, . . . bq ∈ D2,
+where k2 is selected uniformly at random from K2.
+The Carter-Wegman MAC [23] uses an ε-AXU family
+H and a PRF f with maximum q-interpolation probabil-
+k2
+ity less or equal δ . It is instantiated by selecting uniform
+random secret keys k ∈ K and k ∈ K , and operates on
+1 1 2 2
+a message M ∈ D and a nonce b ∈ D . The MAC tag is
+1 2
+T = h (M) ⊕ f (b) (T ∈ R). (1)
+k k
+1 2
+t
+An adversary submits to a tagging oracle, q ≤ 2 − 2
+queries, each one with a message M with nonce b , such
+i i
+that all the nonces are distinct. The oracle replies with the
+respective tags T , i = 1, . . . , q. In the MEE context, the
+i
+adversary attempts a forgery of the following form:
+Choosing some location 1 ≤ j ≤ q, and guessing a
+message-tag pair pair M , T such that (M , T ) 6=
+∗ ∗ ∗ ∗
+(M , T ). The forgery attempt is considered success-
+j j
+ful if h (M ) ⊕ f (b ) = T .
+k ∗ k j ∗
+1 2
+Using a result from [5], it follows that the adversary’s suc-
+tq
+cess probability is at most 2 εδ .
+Remark 4. Note that the forgerer is allowed to choose
+the message and the tag (M , T ) but not to change the
+∗ ∗
+nonce (b ). This corresponds to the forgery that the MEE
+j
+adversary is required to carry out at some level of the
+tq
+integrity tree (see Remark 2). The bound 2 εδ follows
+from adapting the proof of the main theorem of [5] to the
+limited forgery case. This is why we do not use here the
+maximum (q + 1)-interpolation probability of f , as in
+k2
+[5] (where the forgery can also modify the nonce).
+8
+[page 8]
+4.3 The MEE encryption scheme and its
+confidentiality bound
+The MEE encryption scheme is a “tweaked” AES Counter
+512
+Mode, operating on the message space Ω = {0, 1} ×
+α β
+{0, 1} × {0, 1} , for parameters α, β > 0 that satisfy
+α + β ≤ 126. A CL in the Protected data region is viewed
+512
+as a triplets (M, x, y) ∈ Ω, where M ∈ {0, 1} is the
+α β
+plaintext/ciphertex and x ∈ {0, 1} and y ∈ {0, 1} are its
+spatial and temporal coordinates, respectively.
+Definition 1 (MEE encryption scheme). Let (M, x, y) ∈ Ω
+be a triplet. View M = M[511 : 0] as the concatenation
+U ‖U ‖U ‖U of 4 128-bit blocks U = M[128 · j + 127 :
+3 2 1 0 j
+128 · j], j = 0, 1, 2, 3. For j = 0, 1, 2, 3, write j in base
+2
+2 as a 2-bit string j ∈ {0, 1} . Define the 4 compound
+[2]
+128
+nonces CT R ∈ {0, 1} by
+j
+126−α−β
+CT R j = 0 ‖x ‖ j ‖y (2)
+[2]
+and let
+Vj = Uj ⊕ AESK (CT R j) (3)
+ENC
+The encryption of (M, x, y) is E(M, x, y) = V3‖V2‖V1‖V0 ∈
+512
+{0, 1} .
+Decryption is analogous. In our implementation, x =
+Addrs >> 6, where Addrs is the address of the first byte
+of the CL. The architecture has a 40 bits address space,
+implying α = 34. The temporal coordinate y is the asso-
+ciated version and we choose β = 56. These parameters
+Figure 4: The MEE cryptographic primitives, imple-
+satisfy α + β ≤ 126. An illustration is shown in Figure 4
+mented with the choice α = 34, β = 56, t = 56. Left
+(left panel).
+panel: the encryption. Right panel: the MAC algorithm.
+′
+Suppose that an adversary submits q queries to col-
+′ ′
+lect a valid trace T of ciphertexts E(M , x , y ), i = 1, . . . q ,
+i i i
+′ 56
+from chosen triplets (M , x , y ). Suppose that q ≤ 2 − 2
+i i i
+′
+(by Property 4, the pairs (x , y ) in T are distinct). Then,
+i i
+we have the following confidentiality bound.
+′
+Proof. With distinct pairs (x , y ) i = 1, . . . , q , the CT R
+i i j
+Proposition 1 (Confidentiality bound). Let Adv be the values in Eq. (2) are also distinct. A CL includes 4
+advantage of a probabilistic polynomial time algorithm in blocks, so each query translates to observing 4 ciphertext
+′
+distinguishing the ciphertexts in T from a set of random blocks. The bound in (4) follows from the standard birth-
+′ 2
+(4q )
+strings. Then,
+day bound ( in our case) for distinguishing a random
+129
+2
+permutation from a random function, and from the defini-
+′ 2
+(q )
+′
+′
+Adv ≤ ε (q ) + (4)
+AES tion of ε (q ).
+125 AES
+2
+9
+[page 9]
+4.4 The MAC algorithm and its integrity
+bound
+The MEE Carter-Wegman MAC instantiation. Figure
+4 (right panel) shows a schematic illustration of the MAC
+algorithm. We choose the parameters d = s = 512, t =
+1 1
+56, and d = s = 128, and specify H and f as follows.
+2 2
+f (b) = Truncate (AES(k , b)) (5)
+k t 2
+2
+with k = K , and where “Truncate ” denotes trunca-
+2 MAC t
+tion of a sting to its t least significant bits. The MAC
+algorithm takes an input triplet (M, x, y) and defines b as
+the compound nonce
+128−α−β
+b = 0 ‖x ‖y (6)
+(recall that α = 34, β = 56; α + β ≤ 128). To define the
+8
+family H for X ∈ D , we view D as (F ) , and set
+1 1 64
+2
+(
+h (X) = Truncate
+k1 t
+)
+7
+X[64 · j + 63 : 64 · j] ⊗ k [64 · j + 63 : 64 · j] (7)
+∑ 1
+j=0
+64 64
+Here, ⊗ is the multiplication in F = F(2 )/(x +
+64
+2
+4 3
+x + x + x + 1), and X = X[511 : 0] is viewed as the con-
+catenation X ‖X ‖X ‖X ‖X ‖X ‖X ‖X of the 8 field el-
+7 6 5 4 3 2 1 0
+ements X[64 · j + 63 : 64 · j] ∈ F 64 , j = 0, . . . , 7. The
+2
+hash key k is (K , K , . . . , K ). This (truncated) multilin-
+1 7 6 0
+−t −56
+ear hash function is XOR-universal (i.e., ε = 2 = 2 ).
+Applying the MAC algorithm function to different
+CL types. The MEE uses (M, x, y) in different ways,
+according to the type of the CL. For Protected data
+CL’s, x is its address, y is its version, and Eq. (7)
+is applied to M[511 : 0]. For a CL that holds ver-
+sions or counters, x is the address and y is the asso-
+ciated counter on the integrity tree. To capture only
+the 8 versions/counters and skip the embedded MAC
+tags of such CL’s (Section 3.2), Eq. (7) is applied to
+( )
+X[511 : 0] = M[511 : 0]& Q‖Q‖Q‖Q‖Q‖Q‖Q‖Q where
+8 56 64
+Q = 0 ||1 ∈ {0, 1} . Note that with this definition, the
+compound nonces (Eq. (6)) do not repeat in an adversary-
+56
+collected trace that has at most 2 − 2 samples.
+The forgery resistance of the MAC algorithm. To
+bound the maximum interpolation probability of f , de-
+fined in Eq. (5), we approximate AES as a random per-
+128
+mutation (of {0, 1} ) and find a bound on the maximum
+q-interpolation probability, denoted MaxIntProbt (q), of
+a truncated permutation to t bits. For any choice of
+64 t
+q (≤ 2 ) values a ∈ {0, 1} , j = 1, 2, . . . , q (not neces-
+j
+128
+sarily distinct), the number of permutations P of {0, 1}
+such that the condition P(b )[t − 1 : 0] = a , j = 1, 2, . . . , q
+j j
+(128−t)q 128
+(for some distinct b j), is at most 2 · (2 − q)!
+(equality holds only if all the a j are distinct). It follows
+that
+(128−t)q 128
+2 · (2 − q)!
+MaxIntProbt (q) ≤ =
+128
+(2 )!
+128q
+2
+−tq
+= 2 · =
+128 128 128 128
+(2 ) · (2 − 1) · (2 − 2) · . . . · (2 − q + 1)
+1
+−tq
+= 2 ·
+1 2 q−1
+(1) · (1 − ) · (1 − ) · . . . · (1 − )
+128 128 128
+2 2 2
+(8)
+We use the Bernoulli inequality
+(1 − a1) · (1 − a2) · . . . · (1 − ak) ≥ 1 − (a1 + a2 + . . . + ak)
+(9)
+k
+for any a ≥ 0, j = 1, 2, . . . , k such that ∑ a ≤ 1. Apply
+j k=1 j
+j−1 1 1
+(9) to a = . Note that ≤ 1 + 2w for 0 < w ≤ ,
+j 128
+2 1−w 2
+t 64
+and recall that q ≤ 2 − 2 < 2 by assumption. This gives
+1
+−tq
+MaxIntProb(q) ≤ 2 · ≤
+(q−1)q
+1 −
+129
+2
+( )
+2
+1 q
+−tq −tq
+≤ 2 · ≤ 2 · 1 + (10)
+2 128
+q
+2
+1 −
+129
+2
+We can now apply the result of [5], and conclude the
+following.
+Proposition 2 (The MEE forgery resistance). An active
+56
+adversary who collects a trace of q ≤ 2 − 2 message-tag
+samples that the MEE produces, and attempts a forgery,
+has success probability at most
+( )
+2
+q
+P (q) = ε (q) + ε · 1 + ≤
+success AES
+128
+2
+( )
+1 1
+56
+≤ ε (2 ) + · 1 + (11)
+AES
+56 16
+2 2
+10
+[page 10]
+Remark 5. The bound in (11) shows that the forgery suc-
+cess probability can be (theoretically) improved by only
+a marginal amount even if the adversary is able to col-
+lect the longest allowed trace. From the viewpoint of an
+attack strategy, it turns out that the trace collection time
+invested to increase the forgery success probability, has
+insignificant contribution. Therefore, a repeated “blind
+1
+guessing”, with success probability , is the more effi-
+56
+2
+cient attack strategy in our context.
+5 Notes on MEE implementation and opti-
+mizations
+Incrementing the counters. The hardware cost of im-
+plementing INCREMENT (A) is lower than the cost of
+implementing a 56-bit adder (or counter). It requires
+only a 56-bit Galois Shift Register with taps in posi-
+tions 34, 35, 55, where INCREMENT (A) = (A << 1) ⊕
+(0x180000C00000001&(−A[55])) (A[55] is bit 55 of the
+string A).
+The MAC tag computations in F : Implementing
+64
+2
+64 64 4 3
+the F = F(2 )/(x + x + x + x + 1) multiplication
+64
+2
+requires only one 64-bit (binary) polynomial multiplier.
+To compute the hash of a CL, the hardware accumulates
+(XOR’s) 8 polynomial products into a 128-bit container,
+64 4 3
+and then reduces modulo (x + x + x + x + 1). The
+reduction re-uses (twice) the same polynomial multiplier
+circuitry.
+Truncating the MAC to 56 bits. It is possible to choose
+tags with t = 64 bit without changing the layout of the
+MEE data structure (i.e., a CL with 8 56-bit counters can
+embed a 64-bit tag). However, by truncating to t = 56 bits,
+the hardware can use the same data bus for counters, ver-
+sions, and tags. This presents a useful area optimization.
+It is possible to view a CL as the concatenation of 10 el-
+ements in F 56 and apply a multilinear hash function over
+2
+F 56 without truncation. Our study showed that the area
+2
+saving from this implementation is marginal, and does not
+justify the added complication that is involved is such de-
+sign.
+Efficient AES hardware implementation. A high-
+bandwidth low latency AES hardware unit is a critical
+component for supporting the multiple AES computations
+that are carried out during the MEE operations. On the
+other hand, integrating hardware units into the micropro-
+cessor die, where resources are very scarce, requires a low
+area solution. To address these conflicting requirements,
+the MEE uses an optimized AES design that is based on
+8 4 2
+the most efficient representation of GF(2 ) as GF(2 )
+[9].
+The MEE cache A full walk over the MEE integrity
+tree involves multiple memory accesses. For example
+(see Figure 3), reading and verifying a CL requires the
+MEE to access six CL’s from the DRAM (plus one ac-
+cess to the SRAM array). Writing (with tree update) re-
+quires more accesses. To alleviate the resulting perfor-
+mance loss, the MEE is equipped with an internal dedi-
+cated “MEE cache” that stores versions and counters from
+the tree (not data CL’s or PD TAG’s). The hardware is
+configured to stop the tree walk when an access to such
+a value hits the internal cache. For example, a read op-
+eration with an MEE cache hit at the (Metadata) version
+level, requires the MEE to access only two CL’s (the data
+and the PD Tag) on the DRAM.
+6 Real world analysis: challenging the
+cryptographic bounds
+We challenge the cryptographic bounds of the 56-bit
+MAC tags and 56-bit counters, under an idealized ad-
+versary assumption (see Section 2). This adversary can
+harvest chosen input memory traces at absolute accuracy,
+with no time spent on copying and storing them for anal-
+ysis. He is limited only by the throughput of the underly-
+ing hardware. For this adversary, we calculate whether (or
+not) it is practical to a) gain information on the plaintext
+from observing enough ciphertext samples; b) rollover a
+counter; c) make a successful forgery attempt.
+Data collection and counter propagation rates. Col-
+lecting a trace T’ (of ciphertexts) or T” (of message-tag
+pairs) with q samples, requires the MEE to write q Pro-
+tected data CL’s and update the integrity tree accordingly.
+In the fastest scenario, where all these writes enjoy a full
+11
+[page 11]
+MEE cache hit, producing one sample involves writing ∼ 8 years of continuous processing on a dedicated
+two CL’s (the data and the MAC tag CL’s). Similarly, platform.
+propagating a counter (version) requires the MEE to write
+2. The expected time to make a successful forgery is
+two CL’s. For each “write + tag computation”, we have
+∼ 2M years on a customized platform (note that this
+the following operations count: 5 AES operations (4 for
+task can be distributed over multiple platforms).
+encrypting the CL, and 1 for the MAC tag) and 10 polyno-
+We conclude that the cryptographic security margins
+mial multiplications (8 for the multilinear hash function
+of the MEE design are sufficient even under adversarial
+and 2 for the reduction). Consequently, trace collection
+and counter propagation rates are bounded by the mini- assumptions that are way beyond what can be considered
+1
+practical capabilities.
+mum between: a) the throughput of the AES engine; b)
+5
+1
+the throughput of the polynomial multiplier hardware;
+10
+1
+c) the throughput of the MC.
+7 Performance study
+2
+Bounding the rate of active attacks. Recall (Per Re-
+Estimating the performance cost of the MEE is a delicate
+mark 5) that collecting information from a trace has such
+task, because the results depend heavily on the application
+a marginal contribution that there is no benefit in investing
+that is measured, and on isolating the MEE effect from
+the data collection time. Therefore, we assume that adver-
+other SGX overheads. We report here some preliminary
+sary’s strategy is “blind guessing”: resetting the system,
+performance results from a repeatable experiment that we
+loading the “victim” enclave, and attempting some (ar-
+carried out.
+bitrary) memory modification on a targeted memory lo-
+The experiment used the 445.gobmk component of
+cation. A failure forces a reset with new keys and the
+1
+SPECINT2006 v01 [2], selecting 10 input files (namely:
+attempt is repeated. With success probability p = =
+0 t
+2
+−56 arb.tst, arend.tst, blunder.tst, trevorc.tst, nicklas4.tst, nick-
+2 , the expected number of attempts until the first suc-
+∞ k−1 1 56 las2.tst, nngs.tst, buzco.tst, atari atari.tst, score2.tst). We
+cess is ∑ k(1 − p ) = = 2 . Let us assume that
+k=0 0 p
+0
+compiled the 445.gobmk test with Graphene (library OS
+the attack is performed on a custom OS that bypasses all
+[1]), after adapting it to run inside an Intel SGX enclave.
+the BIOS overheads, and ignore the time to setup SGX,
+This test was subsequently measured with the 10 input
+load (and run) the attacked code. Suppose also that the
+files, under two conditions: a) without SGX (and hence
+attack is automated, and some hardware unit physically
+no MEE involved); b) inside an enclave (i.e., while the
+resets the system when a MAC mismatch is identified,
+MEE is active).
+and leads to immediate power-off without waiting for the
+Our goal was to try to isolate, as much as possible, the
+system to hang due to the drop-and-lock chain of events.
+effect of the MEE. To this end, we selected a test/enclave
+Ignoring all these (and more), we estimate that pure setup
+that would incur almost no other SGX overhead, aside
+time is still bounded by, say, 1ms.
+from the MEE overhead itself. The enclave was entirely
+System capabilities. The throughput of the AES unit
+loaded into the MEE memory region, had no page swap-
+in the MEE is 1 AES block per cycle, and the through-
+ping across the protected region and the general purpose
+put of the polynomial multiplier is 1 multiplication per
+30 DRAM, had only a few transition to/from enclave mode,
+cycle. The throughput of the MC is 32 · 2 bytes/sec
+and no I/O. We believe that the results of this experiment
+(32GB/sec). All these units operate at a frequency that
+provide a good approximation of the MEE overhead. The
+is limited to 3.2GHz (under overclocking).
+measurements were taken on an engineering sample of
+Translating to lower bounds on the attack time.
+the processor (Architecture Codename Skylake). The re-
+56
+1. Collecting 2 ciphertext samples (to get distinguish- sults are shown in Figure 5. We see that the MEE imposes
+−13
+ing advantage at most 2 ), or, equivalently, rolling performance degradation that varies from 2.2% to 14%,
+over a counter, is a serial process that takes at least with an average of 5.5%.
+12
+[page 12]
+Note that we expect to see variations in the performance
+results, that depend on the intensiveness of the memory
+usage of an application. Indeed, in our test, the differ-
+ent input files induce different memory utilization patterns
+that change the number of CPU cache misses (thus also
+the internal MEE cache misses when running from an en-
+clave). To illustrate, we give one extreme example. Our
+profiling shows that gobmk test with score2.tst input has
+979M cache misses, whereas the same test with nngs.tst
+has only 549M cache misses. Indeed (See Fig. 5), the
+overall performance reflects this different behavior. We
+also point out that different input files (e.g., blunder.tst)
+may trigger different code flows of the test.
+Figure 5: Performance comparison of the 445.gobmk
+component of SPECINT 2006, with 10 input files (see
+explanations in the text). The bars show that the perfor-
+mance degradation (in %) incurred by enabling the MEE,
+varies from 2.2% to 14%, with an average of 5.5%.
+8 Conclusion
+This paper detailed the design of an MEE instantiation
+that is implementable under the strict engineering con-
+strains of a general purpose microprocessor. It enjoys
+proven cryptographic properties which we analyzed un-
+der an idealized adversarial model, and challenged in a
+real-world context.
+The efficiency of this design is demonstrated by its be-
+th 3
+ing part of the latest 6 Generation Intel Core processor
+as a critical hardware component that supports the SGX
+technology.
+The design is flexible and can be tweaked to accom-
+modate different targets. We give two possible tradeoff
+examples: a) The data units of the Protected data re-
+gion can be extended to cover several CL’s, thus asso-
+ciating a PR Tag to more than 512 bits. This will trade
+a smaller seized region on the DRAM with some perfor-
+mance degradation; b) The MEE can be built to use mul-
+tiple encryption (and MAC) keys in order to extend the
+effective length of the counters.
+Acknowledgments
+We thank Ittai Anati, Ilya Alexandrovich, Ernie Brickell,
+Dan Boneh, Jack Doweck, Kevin Gotze, Rafael Misoczki,
+Benny Pinkas, Ronny Ronen, and Jesse Walker, for useful
+comments. S. Gueron was partly supported by the Blavat-
+nik Interdisciplinary Cyber Research Center (ICRC) at the
+Tel Aviv University.
+References
+[1] −. Graphene. http://graphene.cs.stonybrook.edu/. Ac-
+cessed: 2015-09-30.
+[2] −. Specint. https://www.spec.org/cpu2006/CINT2006/.
+Accessed: 2015-09-30.
+©R
+[3] −. Intel 64 and IA-32 architectures software developer’s man-
+ual. Volume 3a: System Programming Guide (September 2015).
+[4] ANATI, I., GUERON, S., JOHNSON, S., AND SCARLATA, V. In-
+novative technology for cpu based attestation and sealing. In Pro-
+ceedings of the 2nd International Workshop on Hardware and Ar-
+chitectural Support for Security and Privacy (2013), vol. 13 of
+HASP ’13.
+[5] BERNSTEIN, D. J. Stronger security bounds for Wegman-Carter-
+Shoup authenticators. In Advances in Cryptology - EUROCRYPT
+2005, 24th Annual International Conference on the Theory and
+Applications of Cryptographic Techniques, Aarhus, Denmark,
+May 22-26, 2005, Proceedings (2005), pp. 164–180.
+[6] DUC, G., AND KERYELL, R. Cryptopage: An efficient secure
+architecture with memory encryption, integrity and information
+leakage protection. In Computer Security Applications Confer-
+ence, 2006. ACSAC ’06. 22nd Annual (Dec 2006), pp. 483–492.
+R
+3 th © TM
+Formally, 6 Generation Intel Core processor
+13
+[page 13]
+[7] ELBAZ, R., CHAMPAGNE, D., GEBOTYS, C., LEE, R. B., POT-
+LAPALLY, N., AND TORRES, L. Hardware mechanisms for mem-
+ory authentication: A survey of existing techniques and engines.
+Transactions on Computational Science IV, Lecture Notes in Com-
+puter Science (LNCS) (March 2009 2009), 1–22.
+[8] GASSEND, B., SUH, G. E., CLARKE, D., VAN DIJK, M., AND
+DEVADAS, S. Caches and merkle trees for efficient memory au-
+thentication, 2002.
+[9] GUERON, S., AND MATHEW, S. Hardware implementation of
+AES using area-optimal polynomials for composite-field represen-
+4 2 8
+tation GF(2 ) of GF(2 ). Manuscript, 2016.
+[10] HENSON, M., AND TAYLOR, S. Beyond full disk encryp-
+tion: Protection on security-enhanced commodity processors. In
+Proceedings of the 11th International Conference on Applied
+Cryptography and Network Security (Berlin, Heidelberg, 2013),
+ACNS’13, Springer-Verlag, pp. 307–321.
+[11] HENSON, M., AND TAYLOR, S. Memory encryption: A survey
+of existing techniques. ACM Comput. Surv. 46, 4 (Mar. 2014),
+53:1–53:26.
+[12] HOEKSTRA, M., LAL, R., PAPPACHAN, P., PHEGADE, V., AND
+DEL CUVILLO, J. Using innovative instructions to create trust-
+worthy software solutions. In Proceedings of the 2Nd Interna-
+tional Workshop on Hardware and Architectural Support for Secu-
+rity and Privacy (New York, NY, USA, 2013), HASP ’13, ACM,
+pp. 11:1–11:1.
+[13] HOU, F., HE, H., XIAO, N., LIU, F., AND ZHONG, G. Efficient
+encryption-authentication of shared bus-memory in SMP system.
+In 10th IEEE International Conference on Computer and Infor-
+mation Technology, CIT 2010, Bradford, West Yorkshire, UK, June
+29-July 1, 2010 (2010), pp. 871–876.
+[14] HU, Y., HAMMOURI, G., AND SUNAR, B. A fast real-time mem-
+ory authentication protocol. In Proceedings of the 3rd ACM Work-
+shop on Scalable Trusted Computing (New York, NY, USA, 2008),
+STC ’08, ACM, pp. 31–40.
+[15] INSTITUTE˜OF˜STANDARDS˜AND TECHNOLOGY, N. Announc-
+ing request for candidate algorithm nominations for a new cryp-
+tographic hash algorithm (SHA-3) Family. Tech. rep., DEPART-
+MENT OF COMMERCE, Nov. 2007.
+[16] MCKEEN, F., ALEXANDROVICH, I., BERENZON, A., ROZAS,
+C. V., SHAFI, H., SHANBHOGUE, V., AND SAVAGAONKAR,
+U. R. Innovative instructions and software model for isolated
+execution. In Proceedings of the 2Nd International Workshop
+on Hardware and Architectural Support for Security and Privacy
+(New York, NY, USA, 2013), HASP ’13, ACM, pp. 10:1–10:1.
+[17] NAGARAJAN, V., GUPTA, R., AND KRISHNASWAMY, A.
+Compiler-assisted memory encryption for embedded processors.
+In Proceedings of the 2Nd International Conference on High Per-
+formance Embedded Architectures and Compilers (Berlin, Heidel-
+berg, 2007), HiPEAC’07, Springer-Verlag, pp. 7–22.
+[18] NECHVATAL, J., BARKER, E., BASSHAM, L., BURR,
+W., DWORKIN, M., FOTI, J., AND ROBACK, E. Re-
+port on the development of the Advanced Encryption
+Standard (AES). Journal of Research of the National In-
+stitute of Standards and Technology 106 (2001). URL:
+http://nvl.nist.gov/pub/nistpubs/jres/106/3/cnt106-3.htm.
+[19] ROGERS, B., CHHABRA, S., PRVULOVIC, M., AND SOLIHIN,
+Y. Using address independent seed encryption and bonsai merkle
+trees to make secure processors os- and performance-friendly. In
+Proceedings of the 40th Annual IEEE/ACM International Sympo-
+sium on Microarchitecture (Washington, DC, USA, 2007), MI-
+CRO 40, IEEE Computer Society, pp. 183–196.
+[20] SUH, G. E., CLARKE, D., GASSEND, B., VAN DIJK, M., AND
+DEVADAS, S. Aegis: Architecture for tamper-evident and tamper-
+resistant processing. In Proceedings of the 17th Annual Inter-
+national Conference on Supercomputing (New York, NY, USA,
+2003), ICS ’03, ACM, pp. 160–171.
+[21] SUH, G. E., CLARKE, D., GASSEND, B., VAN DIJK, M., AND
+DEVADAS, S. Aegis: Architecture for tamper-evident and tamper-
+resistant processing. In Proceedings of the 17th Annual Inter-
+national Conference on Supercomputing (New York, NY, USA,
+2003), ICS ’03, ACM, pp. 160–171.
+[22] THEKKATH, D. L. C., MITCHELL, M., LINCOLN, P., BONEH,
+D., MITCHELL, J., AND HOROWITZ, M. Architectural support
+for copy and tamper resistant software. SIGARCH Comput. Archit.
+News 28, 5 (Nov. 2000), 168–177.
+[23] WEGMAN, M. N., AND CARTER, L. New hash functions and
+their use in authentication and set equality. J. Comput. Syst. Sci.
+22, 3 (1981), 265–279.
+[24] WILLIAMS, D., AND SIRER, E. G. Optimal parameter selec-
+tion for efficient memory integrity verification using merkle hash
+trees. In Network Computing and Applications, 2004. (NCA 2004).
+Proceedings. Third IEEE International Symposium on (Aug 2004),
+pp. 383–388.
+[25] YAN, C., ENGLENDER, D., PRVULOVIC, M., ROGERS, B., AND
+SOLIHIN, Y. Improving cost, performance, and security of mem-
+ory encryption and authentication. SIGARCH Comput. Archit.
+News 34, 2 (May 2006), 179–190.
+[26] ZHUANG, X., ZHANG, T., AND PANDE, S. Hide: An infrastruc-
+ture for efficiently protecting information leakage on the address
+bus. SIGOPS Oper. Syst. Rev. 38, 5 (Oct. 2004), 72–84.
+14
+[page 14]

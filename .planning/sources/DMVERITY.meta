@@ -1,0 +1,7 @@
+id: DMVERITY
+url: https://raw.githubusercontent.com/torvalds/linux/master/Documentation/admin-guide/device-mapper/verity.rst
+origin: raw
+pinned: 2026-10-04
+sha256: e3b8855669604f1e90aed5dbe70850318d2fb01dee95a3f007ccf83096b879c3
+lines: 349
+bytes: 15015

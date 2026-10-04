@@ -1,0 +1,2085 @@
+Adiantum: length-preserving encryption for
+entry-level processors
+Paul Crowley and Eric Biggers
+Google LLC
+{paulcrowley,ebiggers}@google.com
+Abstract. We present HBSH, a simple construction for tweakable length-preserving
+encryption which supports the fastest options for hashing and stream encryption
+for processors without AES or other crypto instructions, with a provable quadratic
+advantage bound. Our composition Adiantum uses NH, Poly1305, XChaCha12, and
+a single AES invocation. On an ARM Cortex-A7 processor, Adiantum decrypts
+4096-byte messages at 10.6 cycles per byte, over five times faster than AES-256-XTS,
+with a constant-time implementation. We also define HPolyC which is simpler and
+has excellent key agility at 13.6 cycles per byte.
+Keywords: super-pseudorandom permutation · variable input length · tweakable
+encryption · disk encryption
+1 Introduction
+Two aspects of disk encryption make it a challenge for cryptography. First, performance
+is critical; every extra cycle is a worse user experience, and on a mobile device a reduced
+battery life. Second, the ciphertext can be no larger than the plaintext: a sector-sized read
+or write to the filesystem must mean a sector-sized read or write to the underlying device,
+or performance will again suffer greatly (as well as, in the case of writes to flash memory,
+the life of the device). Nonce reuse is inevitable as there is nowhere to store a varying nonce,
+and there is no space for a MAC; thus standard constructions like AES-GCM are not an
+option and standard notions of semantic security are unachievable. The best that can
+be done under the circumstances is a “tweakable super-pseudorandom permutation”: an
+adversary with access to both encryption and decryption functions who can choose tweak
+and plaintext/ciphertext freely is unable to distinguish it from a family of independent
+random permutations.
+1.1 History
+Hasty Pudding Cipher [Sch98] was a variable-input-length (VIL) primitive presented to
+the AES contest. A key innovation was the idea of a “spice”, which was later formalized
+as a “tweak” in [LRW02]. Mercy [Cro01] was a tweakable length-preserving primitive
+designed for sector encryption and cryptanalyzed in [Flu02].
+[LR88] (see also [Mau93; Pat91]) shows how to construct a pseudorandom permutation
+using a three-round Feistel network of pseudorandom functions; proves that this is not a
+secure super-pseudorandom permutation (where the adversary has access to decryption
+as well as encryption) and that four rounds suffice for this aim. BEAR and LION [AB96]
+apply this result to an unbalanced Feistel network to build a VIL cipher from a hash
+function and a stream cipher (see also BEAST [Luc96a]).
+[page 1]
+2 Adiantum: length-preserving encryption for entry-level processors
+[Luc96b] shows that a universal function suffices for the first round, which [NR99]
+extends to a four-round function to build a super-pseudorandom permutation.
+More recently, proposals in this space have focused on the use of block ciphers. VIL
+mode [BR99] is a CBC-MAC based two-pass variable-input-length construction which is
+a PRP but not an SPRP. SPC mode [BD99] extends this to an SPRP. [HR03] gives the
+concrete security definition for a tweakable, variable-length, length-preserving SPRP, and
+defines CMC mode, a two-pass mode with a quadratic security bound. EME mode [HR04]
+is similar but parallelizable, while EME* mode [Hal05] extends EME mode to handle
+messages that are not a multiple of the block cipher size. PEP [CS06], TET [Hal07], and
+HEH [Sar07] have a mixing layer on either side of an ECB layer.
+XCB [MF07] is a block-cipher based unbalanced three-round Feistel network with an
+ϵ-almost-XOR-universal hash function for the first and third rounds (“hash-XOR-hash”),
+which uses block cipher invocations on the narrow side of the network to ensure that
+the network is an SPRP, rather than just a PRP. HCTR [WFW05; CN08; Kum18],
+HCH [CS08], HSE [MM07], and HMC [Nan08] reduce this to a single block cipher
+invocation within the Feistel network. These proposals require either two AES invocations,
+128
+or an AES invocation and two GF(2 ) multiplications, per 128 bits of input.
+1.2 Our contribution
+On the ARM architecture, the ARMv8 Cryptography Extensions include instructions
+128
+that make AES and GF(2 ) multiplications much more efficient. However, smartphones
+designed for developing markets often use lower-end processors which don’t support
+these extensions, and as a result there is no existing SPRP construction which performs
+acceptably on them.
+On such platforms stream ciphers such as ChaCha12 [Ber08a] significantly outperform
+block ciphers in cycles per byte, especially with constant-time implementations. Similarly,
+absent specific processor support, hash functions such as NH [Kro00] and Poly1305
+128
+hash [Ber05b] will be much faster than a GF(2 ) polynomial hash. Since these
+are the operations that act on the bulk of the data in a disk-sector-sized message,
+a hash-XOR-hash mode of operation relying on them should achieve much improved
+performance on such platforms.
+To this end, we present the HBSH (hash, block cipher, stream cipher, hash)
+construction, which generalizes over constructions such as HCTR and HCH by taking an
+ϵ-almost-∆-universal hash function and a nonce-accepting stream cipher as components.
+Based on this construction, our main proposal is Adiantum, which uses a combination of
+NH and Poly1305 for the hashing, XChaCha12 for the stream cipher, and AES for the
+single block cipher application. Adiantum:
+• is a tweakable, variable-input-length, super-pseudorandom permutation
+• has a security bound quadratic in the number of queries and linear in message length
+• is highly parallelizable
+• needs only three passes over the bulk of the data, or two if the XOR is combined
+with the second hash.
+Without special cases or extra setup, Adiantum handles:
+• any message and tweak lengths within the allowed range,
+• varying message and tweak lengths for the same keys.
+We also describe HPolyC, which does not use NH. HPolyC is 30% slower on large
+messages, but simpler and much more key agile.
+[page 2]
+Paul Crowley and Eric Biggers
+PL PR
+HK
+H
+P
+M
+E
+KE
+T
+S
+K
+S C
+M
+HK
+H
+C C
+L R
+Figure 1: HBSH
+2 Specification
+Notation: Partial application is implicit; if we define
+−1 −1
+f : B → C, and if f exists then f (f (b
+a a a a
+∗
+• |X|: length of X ∈ {0, 1} in bits
+• λ: the empty string |λ| = 0
+• ∥: bitstring concatenation
+• Y [a; l]: the subsequence of Y of length
+v
+• pad (X) = X∥0 where v is the least integer
+l
+∗
+• int : {0, 1} → Z: the standard little-endian map such that
+2 int(X), int(1∥X) = 1 + 2 int(X)
+• bin (y) = X: the unique l-bit sequence such that
+l
+• n, l : parameters which depend on the primitives from which HBSH is built; for
+S
+Adiantum and HPolyC, n = 128 and l
+• T : the space of tweaks, which depends on the hash function used
+∪
+lS +n
+i
+• M = {0, 1} : the space of plaintexts and ciphertexts
+i=n
+∪
+lS
+i n
+• L = {0, 1} , R = {0, 1} : messages are processed in two parts,
+i=0
+• H : K × T × L → R: two-argument hash function with keyspace
+H
+• ⊞, ⊟ : R × R → R: group operations
+• E : K × R → R: n-bit block cipher with key space
+E
+3
+procedure HBSHEncrypt(T, P )
+P ∥P ← P
+L R
+P ← P ⊞ H (T, P )
+M R KH L
+C ← E (P )
+M KE M
+C ← P ⊕ S (C )[0; |P |]
+L L KS M L
+CR ← CM ⊟ HK (T, CL)
+H
+C ← CL∥CR
+return C
+end procedure
+procedure HBSHDecrypt(T, C)
+CL∥CR ← C
+CM ← CR ⊞ HK (T, CL)
+H
+PL ← CL ⊕ SK (CM )[0; |CL|]
+S
+−1
+PM ← E (CM )
+K
+E
+PR ← PM ⊟ HK (T, PL)
+H
+P ← PL∥PR
+return P
+end procedure
+Figure 2: Pseudocode for HBSH; PR, PM ,
+CM , CR are n bits long
+f : A × B → C and a ∈ A then
+)) = b.
+l starting at the 0-based index a.
+≥ 0 such that l divides |X| + v
+int(λ) = 0, int(0∥X) =
+l
+int(X) ≡ y (mod 2 )
+73
+= 2
+S
+L × R
+K
+H
+K
+E
+[page 3]
+4 Adiantum: length-preserving encryption for entry-level processors
+lS
+• S : KS × N → {0, 1} : stream cipher with key space
+• HBSH : KS × T × M → M: the HBSH construction takes a key, a tweak, and a
+plaintext, and returns a ciphertext such that
+We map bytes to bitstrings with bin8. Where we have eg
+PL, PR is the unique pair of elements in L × R
+HBSH: The HBSH construction is shown in Figure 1 and Figure 2. From plaintext
+P of at least n bits and a tweak T , it generates a ciphertext
+HBSH divides the plaintext into a right-hand part of
+remainder of the input, and applies an unbalanced Feistel network.
+Hash: H is an ϵ-almost-∆-universal (ϵ
+yielding a group element represented as an
+which depends on the hash function, and ⊟
+Adiantum and HPolyC differ only in their choice of hash function. HPolyC is based
+on Poly1305, while Adiantum uses both Poly1305 and NH; specifically little-endian
+T
+NH [256, 32, 4] with a stride of 2 for fast vectorization. In both cases, the group used for
+128
+⊞ and ⊟ is Z/2 Z. The value of ϵ depends on bounds on the input lengths. We defer
+full details to Section 6.
+Block cipher: The block cipher E is only invoked once no matter the size of the
+input, so for disk-sector-sized inputs its performance isn’t critical. Adiantum and HPolyC
+use AES-256 [NIS01], so n = 128 and K =
+E
+Stream cipher: S is a stream cipher which takes a key and a nonce and produces a
+long random stream. In normal use the nonce is an
+we use the empty string λ, which is distinct from all
+Adiantum and HPolyC use the XChaCha12 stream cipher.
+stream ciphers take a 64-bit nonce, and RFC7539 [NL15] proposes a ChaCha20 variant
+with a 96-bit nonce, but we need a 128-bit nonce.
+proposed for Salsa20 [Ber08b; Ber06] extends
+straightforwardly to ChaCha [Arc18; Vai18; Den18]. We then construct a function that
+takes a variable-length nonce of up to 191 bits by padding with a 1 followed by zeroes:
+S (C ) = XChaCha12 (pad (C ∥1))
+KS M KS 192 M
+73 256
+length l = 2 , and keyspace K = {0, 1}
+S S
+Key derivation: HBSH derives K and
+E
+K ∥K ∥ . . . = S (λ). An earlier version of this paper used
+E H KS
+HPolyC.
+A second, functional definition of HBSH is given in Subsection 5.1.
+3 Design
+Three-pass structure: Any secure PRP must have a pass that reads all of the plaintext,
+followed by a pass that modifies it all. A secure SPRP must have the same property
+in the reverse direction; a three-pass structure therefore seems natural.
+are the fastest options for reading the plaintext in a cryptographically useful way, and
+stream ciphers are the fastest options for modifying it.
+than stream ciphers, and so the hash-XOR-hash structure emerges as the best option for
+performance. This structure also has the advantage that it naturally handles messages
+in non-round sizes; many VIL modes need extra wrinkles akin to ciphertext stealing to
+handle the case where the message is not a multiple of the block size of the underlying
+block cipher.
+Block cipher: [LR88] observes that a three-round Feistel network cannot by itself
+be a secure SPRP; a simple attack with two plaintexts and one ciphertext distinguishes
+it. A single block cipher call in the narrow part of the unbalanced network suffices to
+KS and nonce space N
+|HBSHK (T, M )| = |M |
+S
+PL∥PR ← P with P ∈ M,
+such that PL∥PR = P .
+C of the same length as P .
+n bits and a left-hand part with the
+-∆U) function (as defined in Subsection 5.2)
+n-bit string. ⊞ represents addition in a group
+subtraction.
+256
+{0, 1} .
+n-bit string, but for key derivation
+n-bit strings; thus {λ} ∪ R ⊆ N .
+The ChaCha [Ber08a]
+The XSalsa20 construction [Ber11]
+the nonce to 192 bits, and applies
+∪
+191 i
+and N = {0, 1} . The maximum output
+i=0
+.
+K from K using a zero-length nonce:
+H S
+K ∥K ∥ . . . = S (λ) for
+H E KS
+ϵ-∆U functions
+ϵ-∆Us are typically much faster
+[page 4]
+Paul Crowley and Eric Biggers 5
+frustrate this attack; the larger the message, the smaller the relative cost of this call. If the
+plaintext is exactly n bits long, the stream cipher is not used, and the construction becomes
+C = EK (P ⊞ HK (T, λ)) ⊟ HK (T, λ) as per Subsection 3.1 of [LRW02]. Compared to
+E H H
+HCTR [WFW05] or HCH [CS08], we sacrifice symmetry of encryption with decryption in
+return for the ability to run the block cipher and stream cipher in parallel when decrypting.
+For disk encryption, decryption performance matters most: reads are more frequent than
+writes, and reads generally affect user-perceived latency, while operating systems can
+usually perform writes asynchronously in the background.
+Components: It’s unusual for a construction to require more than two distinct
+primitive components. More commonly, a hash-XOR-hash mode uses the block cipher
+to build a stream cipher (eg using CTR mode [LWR00]) and also uses it directly on
+the narrow side of the message. Using XChaCha12 in place of a block cipher affords a
+significant increase in performance; however it cannot easily be substituted in the narrow
+side of the cipher. [Sar09; Sar11; CMS13; Cha+17] use only an ϵ-∆U function and a stream
+cipher, and build a hash-XOR-hash SPRP with a construction that uses a four-round
+Feistel network over the non-bulk side of the data broken into two halves. However if
+we were to build this using XChaCha12, such a construction would require four extra
+invocations of ChaCha per message, which would be a much greater cost than one block
+cipher invocation.
+KDM security: We do not consider an attack model in which derived keys are
+presented as input. Length-preserving encryption which is KDM-secure in the sense
+of [BRS03] is impossible, since it is trivial for the adversary to submit a query with a
+g-function that constructs a plaintext whose ciphertext is all zeroes. Whether there is a
+notion of KDM-security that can be applied in this domain is an open problem. Users
+must take care to protect the keys from being included in the input.
+Stream cipher: Users are highly sensitive to the performance of disk encryption;
+an extra microsecond decrypting the contents of a sector can mean many users forgoing
+encryption altogether. eBACS [BL18] tests a wide variety of stream ciphers on a wide
+variety of architectures; ChaCha12 is consistently one of the fastest options for the
+“armeabi” (32-bit ARM) architecture. ChaCha and its predecessor Salsa20 have seen
+intense cryptanalysis in the decade or so since publication [Cro06; Fis+06; Tsu+07;
+Aum+08; IKM11; Ish12; Shi+13; MPM15; Mai16; CM16; DS17; CM17; DS18]; the best
+attack breaks 7 rounds, a landmark reached with [Aum+08] in 2008. Each round greatly
+increases the difficulty of attack. We therefore feel confident selecting the 12-round variant
+as giving good confidence in security while minimizing the cost to users.
+Hash function: Since the ϵ-∆U is run twice over the bulk of the message, its speed is
+especially crucial for large messages. One of the fastest such functions in software is NH,
+and it’s also appealingly simple; however as discussed in Subsection 6.3 it generally has to
+be combined with a second hashing stage, and for this purpose we use Poly1305. The 1KiB
+input size we specify for NH means that a simple, portable implementation of Poly1305
+can be used without a great cost in speed; in contrast, for HPolyC a vectorized Poly1305
+implementation is important. We considered using UHASH (as defined for UMAC [Kro06])
+rather than our custom combination of NH and Poly1305; however, available UHASH
+implementations are not constant-time, and a constant-time implementation would be
+significantly slower.
+Key agility: For the 4KiB messages of disk encryption, the 1KiB NH key size has
+only a small impact on key agility. Applications that need high key agility even on small
+messages may instead use HPolyC, which uses Poly1305 directly. The main cost of a new
+HPolyC key is a single XChaCha12 invocation to generate subkeys. ChaCha12 has no key
+schedule and makes no use of precomputation; XChaCha12 requires one extra call to the
+ChaCha permutation for each new nonce. No extra work is required for differing message
+or tweak lengths for either Adiantum or HPolyC.
+[page 5]
+6 Adiantum: length-preserving encryption for entry-level processors
+Table 1: Performance on ARM Cortex-A7
+Algorithm
+(4096-byte sectors)
+NH
+Poly1305
+ChaCha8
+ChaCha12
+Adiantum-XChaCha8-AES
+Adiantum-XChaCha12-AES
+ChaCha20
+HPolyC-XChaCha8-AES
+HPolyC-XChaCha12-AES
+Adiantum-XChaCha20-AES
+Speck128/128-XTS
+Speck128/256-XTS
+HPolyC-XChaCha20-AES
+NOEKEON-XTS
+XTEA-XTS
+AES-128-XTS (encryption)
+AES-128-XTS (decryption)
+AES-256-XTS (encryption)
+AES-256-XTS (decryption)
+Constant-time: NH, Poly1305 and ChaCha12 are designed such that the most
+natural fast implementations are constant-time and free from data-dependent lookups. So
+long as the block cipher implementation also has these properties, Adiantum and HPolyC
+will inherit security against this class of side-channel attacks.
+Parallelizability: NH, Poly1305 and ChaCha12 are highly parallelizable. The stream
+cipher and second hash stages can also be run in combination for a total of two passes
+over the bulk of the data, unlike a mode such as HEH [Sar07] which requires at least three.
+We put the “special” part on the right so that in typical uses the bulk encryption has the
+best alignment for fast operations.
+Naming: “Adiantum” is the genus of the maidenhair fern, which in the language of
+flowers (floriography) signifies sincerity and discretion. [Tou19]
+4 Performance
+Efficient implementations of NH, Poly1305 and ChaCha are available for many platforms,
+as these algorithms are well-suited for implementation with either general-purpose scalar
+instructions or with general-purpose vector instructions such as NEON or AVX2.
+Table 1 we show performance on an ARM Cortex-A7 processor in the Snapdragon 400
+chipset running at 1.19 GHz. This processor supports the NEON vector instruction
+set, but not the ARM cryptographic extensions; it is used in many smartphones and
+smartwatches, especially low-end devices, and is representative of the kind of platform
+we mean to target. Where the figures are within 2%, a single row is shown for both
+encryption and decryption.
+We have prioritized performance on 4096-byte messages, but we also tested 512-byte
+messages. 512-byte disk sectors were the standard until the introduction of Advanced
+Format in 2010; modern large hard drives and flash drives now use 4096-byte sectors.
+On Linux, 4096 bytes is the standard page size, the standard allocation unit size for
+Cycles per byte Cycles per byte
+(512-byte sectors)
+1.3 1.4
+2.9 3.3
+5.1 5.2
+7.1 7.2
+8.5 13.2
+10.6 15.8
+11.2 11.3
+11.5 16.5
+13.6 18.7
+14.7 20.2
+15.0 16.1
+15.8 16.9
+17.8 23.4
+26.9 27.9
+28.7 29.7
+36.1 37.2
+42.7 43.9
+48.9 50.5
+58.6 60.1
+In
+[page 6]
+Paul Crowley and Eric Biggers 7
+Table 2: Implementations
+Algorithm Source Notes
+ChaCha Linux v4.20-rc1 chacha20-neon-core.S, modified to support
+ChaCha8 and ChaCha12
+Poly1305 OpenSSL 1.1.0h poly1305-armv4.S, modified to precompute
+key powers just once per key
+AES Linux v4.17 aes-cipher-core.S, modified to prefetch
+lookup tables
+AES-XTS Linux v4.17 aes-neonbs-core.S (bit-sliced)
+Speck128/256-XTS Linux v4.17 speck-neon-core.S
+NOEKEON-XTS ours
+XTEA-XTS ours
+filesystems, and the granularity of fscrypt file-based encryption, while dm-crypt full-disk
+encryption has recently been updated to support this size.
+For comparison we evaluate against various block ciphers in XTS mode [IEE08]: AES
+[NIS01], Speck [Bea+13; Bea+15; Bea+17], NOEKEON [Dae+00], and XTEA [NW97].
+We also include the performance of ChaCha, NH, and Poly1305 by themselves for
+reference.
+We used the fastest constant-time implementation of each algorithm we were able to
+find or write for the platform; see Table 2. As an exception, given the high difficulty
+of writing truly constant-time AES software [Ber05a], for single-block AES we tolerate
+an implementation that merely prefetches the lookup tables as a hardening measure. In
+every case the performance-critical parts were written in assembly language, usually using
+NEON instructions. Our tests complete processing of each message before starting the
+next, so latency of a single message in cycles is the product of message size and cpb.
+Adiantum and HPolyC are the only algorithms in Table 1 that are tweakable
+super-pseudorandom permutations over the entire sector. We expect any AES-based
+construction to that end to be significantly slower than AES-XTS.
+We conclude that for 4096-byte sectors, Adiantum (aka Adiantum-XChaCha12-AES)
+can perform significantly better than an aggressively designed block cipher (Speck128/256)
+in XTS mode.
+5 Security of HBSH
+Assuming the security of the underlying block and stream ciphers, we show here that
+HBSH has an advantage bound that grows quadratically with the number of queries.
+5.1 Definition of HBSH
+We provide here an equivalent definition of HBSH in functional form. Where a parameter
+is given as L∥R we have that L ∈ L, R ∈ R, L∥R ∈ M.
+ξ : K × T × M → R
+H
+def
+ξ (T, L∥R) = R ⊞ H (T, L)
+KH KH
+[page 7]
+8 Adiantum: length-preserving encryption for entry-level processors
+ϕ : KH × T × M → M
+def
+ϕ (L∥R) = L∥ξ (T, L∥R)
+KH ,T KH
+= L∥(R ⊞ HK (T, L
+H
+−1
+ϕ (L∥R) = L∥(R ⊟ H (T, L
+K ,T KH
+H
+θ : Perm(R) × (N → {
+def
+θ (L∥R) = (L ⊕ F (π(R))[0;
+π,F
+−1
+θ (L∥R) = (L ⊕ F (R)[0; |L
+π,F
+η : K × Perm(R)
+H
+def
+−1
+η = ϕ ◦ θ ◦ ϕ
+K ,π,F,T π,F
+H KH ,T
+lS
+η¯ : (N → {0, 1} )
+def
+η¯F = ηK ,E ,F where
+H K
+E
+HBSH : K × T × M → M
+S
+def
+HBSH = ¯η
+KS SK
+S
+5.2 Security definitions
+Hash function: The hash function H must be
+ϵ [Sti95]: for any g ∈ R and any two distinct messages
+PrK ←$ K [HK (T, L)
+H
+Given bounds on the lengths of T and L, the value of
+HPolyC is given in Subsection 6.2, and for Adiantum in Subsection 6.4.
+Block cipher: The block cipher E must be a super-pseudorandom permutation [Bel+97]:
+∣
+def
+±prp ∣
+Adv (A) = Pr
+∣ K ←
+E
+− Pr
+π
+def
+±prp
+Adv (q, t) = max
+E
+A∈A(q,t
+where A is an adversary, Perm(S) denotes the set of all permutations on a set
+A(q, t) is the set of all adversaries that make at most
+Stream cipher: Our definition is related to the definition of a PRF in [Bel+97],
+but because we model the stream cipher S
+output, we bound the adversary not only in how many queries they make, but also in
+how many bits they read in total. Thus, a query consists of a pair
+0 < l ≤ l , and the response is S (N )[0; l
+q S K
+))
+))
+l
+S
+0, 1} ) × M → M
+|L|])∥π(R)
+−1
+|])∥π (R)
+lS
+× (N → {0, 1} ) × T × M → M
+K ,T
+H
+× T × M → M
+KE ∥KH ∥ . . . = F (λ)
+ϵ-almost-∆-universal (ϵ-∆U) for some
+′ ′
+(T, L) ̸= (T , L ):
+′ ′
+⊟ HK (T , L ) = g ] ≤ ϵ
+ϵ for the hash function used in
+[ ]
+−1
+E ,E
+K
+A K ⇒ 1
+$ K
+E
+[ ]∣
+−1
+π,π ∣
+A ⇒ 1
+←$ Perm(R) ∣
+±prp
+Adv (A)
+E
+)
+S, and
+q queries and take at most t time.
+as a pseudorandom function with a very long
+(N, l ) ∈ N × N where
+q
+] or F (N )[0; l ]; we cap the sum of l values
+q q q
+[page 8]
+Paul Crowley and Eric Biggers
+across queries.
+∣
+sc def ∣
+Adv (A) = ∣PrK ←$ K
+S S
+− Pr
+F ←$ (
+sc def
+Adv (q, l, t) = max Adv
+S
+A∈A(q,l,t)
+l
+S
+where A is an adversary, N → {0, 1} denotes the set of all functions from
+and A(q, l, t) is the set of all adversaries that make at most
+and which take at most t time.
+T
+Tweakable SPRP: Let LP (M) denote the set of all tweakable length-preserving
+functions f : T × M → M such that for all
+T T
+Perm (M) denote the set of π ∈ LP (M)
+−1
+an abuse of notation we use π to refer to the function such that
+−1 −1
+ie (π )T = (πT ) .
+Per [HR03], for a tweakable, variable-input-length, super-pseudorandom permutation
+E : K × T × M → M the distinguishing advantage of an adversary
+∣
+def ∣
+± prp˜
+Adv (A) = ∣Pr
+E K
+− Pr
+and
+def
+±prp ˜
+Adv (q, l , l , t) =
+T M
+E
+A∈A
+where A(q, lT , lM , t) is the set of all adversaries that make at most
+of length at most lT and message of length at most
+5.3 Primary claim
+Theorem 1. Where HBSH mode is instantiated with hash function
+and stream cipher S, and where H is ϵ-almost-
+|L| ≤ lM − n, then:
+± prp˜ −
+Adv (q, l , l , t) ≤ (ϵ + 2(2
+T M
+HBSH
+sc
++ Adv (
+S
+±prp
++ Adv
+E
+′
+where t = t + O (q(lT + lM )).
+This is proven in what follows. First we use the H-coefficient technique to establish
+Lemma 4, a closely related bound; then in Subsection 5.7 we bridge the gap between this
+bound and the desired bound.
+5.4 H-coefficient technique
+The H-coefficient technique was introduced by Patarin in 1991 [Pat91;
+what follows we rely on the highly recommended exposition of [CS14] Section 3, “The
+9
+[ ]
+SK (.)[0;.]
+A ⇒ 1
+[ ]∣
+∣
+F (.)[0;.]
+lS A ⇒ 1 ∣
+N →{0,1} )
+sc
+(A)
+S
+l
+S
+N to {0, 1} ,
+∑
+q queries such that l ≤ l,
+q
+T, M ∈ T × M, |f (T, M )| = |M |. Let
+such that for all T ∈ T , πT is a bijection. In
+−1
+π (T, π(T, M )) = M
+A is:
+[ ]
+−1
+EK ,E
+K
+A ⇒ 1
+←$ K
+[ ]∣
+−1
+∣
+π,π
+T A ⇒ 1 ∣
+π ←$ Perm (M)
+± prp˜
+max Adv (A)
+E
+(q,lT ,lM ,t)
+q queries, with tweak
+lM , and take at most t time.
+H, block cipher E
+∆-universal for inputs such that |T | ≤ lT ,
+( )
+q
+n
+))
+2
+′
+q + 1, |K | + |K | + q(l − n), t )
+E H M
+′
+(q, t )
+Pat09]. In
+[page 9]
+10 Adiantum: length-preserving encryption for entry-level processors
+H-coefficient Technique in a Nutshell”, though we vary slightly by introducing a new
+symbol Υ so we can distinguish between what is sampled and the adversary oracles.
+We wish to bound the adversary’s ability to distinguish between two “worlds”, world
+X (the “real world”) and world Y (the “ideal world”). Associated with world X we have
+• Ω : a set of instances we sample fairly from.
+X
+Pr .
+ω ←$ ΩX
+• Υ : a map from an instance ω ∈ Ω
+X
+present to the adversary.
+[ ]
+def
+ΥX (ω)
+• ρ = Pr A ⇒ 1 where the adversary
+X ΩX
+adversary interacts with the oracles, a transcript
+generated.
+• X: a random variable representing a transcript for
+τ ←$ X to indicate that τ is sampled from this distribution.
+• comp : We write ω ∈ comp (τ ) if a transcript
+X X
+ω ∈ Ω , ie if given an adversary A
+X
+Υ (ω
+X
+make those responses and thus A
+We have the same for world Y throughout.
+We assume a deterministic adversary. This is without loss of generality; if we assume a
+distribution of adversaries A ←$ A then an advantage bound on each of the deterministic
+adversaries A bounds the advantage of the ensemble
+Once ω is sampled, the oracles ΥX (ω) are then deterministic; the transcript produced
+ΥX (ω)
+by A is thus the unique transcript compatible both with adversary
+ω. Where a transcript is not compatible with
+either of these is not zero, the transcript is compatible with
+Pr [ω ∈ comp (τ )] and similarly for Y.
+Ω
+X X
+The adversary always returns the same result for the same transcript, so its advantage
+is maximized if it returns 1 exactly when Pr[
+Y
+Adv (A) = |ρX − ρY |
+X
+∑
+≤ (Pr[
+τ :Pr[Y =τ ]>Pr[X=τ ]
+∑
+= Pr[
+τ :Pr[Y =τ ]>Pr[X=τ ]
+∑
+= Pr[Y =
+τ :Pr[Y =τ ]>0
+[ (
+= E 1 − min
+τ ←$ Y
+[ (
+= 1 − E min
+τ ←$ Y
+where E is the expected value. With this rearrangement, the only probability distribution
+we sum over is that of Y , which can be more convenient to work with.
+5.5 Preliminaries
+World X: World X is an idealized form of HBSH which uses a random function and
+def
+permutation: Ω = K × Perm(R) × (N
+X H
+def
+−1
+Υ (K , π, F ) = (η , η ).
+X H K ,π,F
+H KH ,π,F
+We write Pr as shorthand for
+ΩX
+to a tuple of deterministic oracles we can
+X
+A is clear from context. As the
+τ of queries and responses is
+Υ (ω)
+X
+A given ω ←$ Ω ; we write
+X
+τ is “compatible” with an instance
+that makes those queries, the oracles Υ (ω)
+X
+)
+produces that transcript.
+A.
+A and instance
+A, Pr [X = τ ] = Pr [Y = τ ] = 0. If
+A, and Pr [X = τ ] =
+Y = τ ] > Pr[X = τ ]. Therefore:
+Y = τ ] − Pr[X = τ ])
+( )
+Pr[X = τ ]
+Y = τ ] 1 −
+Pr[Y = τ ]
+( ( ))
+Pr[X = τ ]
+τ ] 1 − min 1,
+Pr[Y = τ ]
+)]
+Pr[X = τ ]
+1,
+Pr[Y = τ ]
+)]
+Pr [ω ∈ comp (τ )]
+ΩX X
+1,
+PrΩ [ω ∈ comp (τ )]
+Y Y
+l
+S
+→ {0, 1} ), and given (K , π, F ) ∈ Ω ,
+H X
+[page 10]
+Paul Crowley and Eric Biggers
+World Y: World Y samples fairly
+def
+T
+length-preserving functions: Ω = LP
+Y
+def
+Υ (E, D) = (E, D).
+Y
+Transcript: Our transcript τ is a sequence of tuples
+M × M for i ∈ [0 . . . q − 1]. For the ith sequential query
+i i i
+if d = + then a plaintext query T , P is made and the result is
+i i
+a ciphertext query T , C is made and the result is
+Pointless queries: We consider adversaries contained in
+of the bounds q, lT , lM , t. Without loss of generality, we consider only adversaries who
+do not make “pointless” queries as defined in [HR03].
+i i j j j
+(T , P ) ̸= (T , P ), and similarly if d = −
+Bad events: We define various classes of “bad event”:
+• (K , τ ) ∈ badQ if there exists i < j such that either
+H
+j i i
+– d = + and ξK (T , P ) = ξK (T
+H H
+j i i
+– d = − and ξ (T , C ) = ξ (T
+KH KH
+• (K , τ ) ∈ badR if there exists i < j such that either
+H
+j i i
+– d = + and ξ (T , C ) = ξ (T
+KH KH
+j i i
+– d = − and ξ (T , P ) = ξ (T
+KH KH
+def
+Finally we define the disjunction bad =
+5.6 Lemmas
+Lemma 1. For any τ such that Pr[Y = τ ]
+PrK ←$ K [(KH , τ
+H H
+j
+Proof. Assume d = + for some pair i, j, and let
+∣ ∣ ∣
+∣ i∣ ∣
+From Pr[Y = τ ] > 0 we know that T , T
+∣ ∣ ∣ ∣
+i j
+∣ ∣ ∣ ∣
+that L , L ≤ l − n. Because pointless queries are forbidden we also know that
+M
+i i j j
+(T , P ) ̸= (T , P ).
+i i i
+ξ (T , L ∥R ) =
+KH
+i i i
+⇔ R ⊞ H (T , L ) =
+KH
+i i
+⇔ H (T , L ) ⊟ H
+K
+H
+i i j j i j
+If (T , L ) = (T , L ) then R ̸= R and equality cannot occur. Otherwise by the
+property of H this occurs with probability at most
+the parameters l , l − n).
+T M
+j
+Where d = −, a similar argument applies for
+( )
+q
+across all pairs i, j.
+2
+Lemma 2. For any K ←$ K ,
+H H
+Pr [(K , τ ) ∈
+τ ←$ Y H
+11
+from all possible pairs of tweakable
+T
+(M) × LP (M), so given (E, D) ∈ Ω ,
+Y
+i i i i
+(d , T , P , C ) in {+, −} × T ×
+i
+d is the direction of the query:
+i i
+C , while if d = − then
+i
+P .
+A(q, lT , lM , t) for some value
+j
+Thus for i < j, if d = + then
+i i j j
+then (T , C ) ̸= (T , C ).
+j j
+, P ), or
+j j
+, C ).
+j j
+, C ), or
+j j
+, P ).
+badQ ∪ badR.
+> 0,
+( )
+q
+) ∈ badQ] ≤ ϵ
+2
+i i i j
+L ∥R = P and similarly for P .
+∣ ∣ ∣ ∣ ∣
+j ∣ ∣ i∣ ∣ j ∣
+≤ l and P , P ≤ l , and therefore
+T M
+j j j
+ξ (T , L ∥R )
+KH
+j j j
+R ⊞ H (T , L )
+KH
+j j j i
+(T , L ) = R ⊟ R
+K
+H
+ϵ-∆U
+ϵ (where ϵ depends on the bounds on
+i j
+C , C . For an upper bound, we sum
+( )
+q
+−n
+badR ] ≤ 2
+2
+[page 11]
+12 Adiantum: length-preserving encryption for entry-level processors
+j
+Proof. Assume d = + for some pair i, j, and let
+Because pointless queries are forbidden, in world Y, conditioning on all prior queries
+j
+and responses, all possible values of C such that
+j
+particular, even after conditioning on L , all values of
+[ ]
+j i i i j j
+Pr R = R ⊞ HK (T , L ) ⊟ HK (T , L )
+H H
+j
+Where d = −, a similar argument applies for
+( )
+q
+across all pairs i, j.
+2
+Lemma 3. For any K ∈ K and transcript
+H H
+bad,
+Pr [ω ∈ comp (τ ) | ω = (K
+Ω
+X X
+Proof. In world Y, for any transcript such that
+the responses are independent fair random draws of binary strings of the appropriate
+length, and therefore Pr [ω ∈ comp (τ )] =
+Ω
+Y Y
+i i i i
+For world X, let P ∥P = P , P = ξ
+K
+L R M H
+i j i j
+bad we have that P ̸= P and C ̸= C
+M M M M
+if, for each i:
+i i
+η i (P ) = C
+K ,π,F,T
+H
+−1
+⇔ ϕ (θ (ϕ i (
+i π,F K ,T
+KH ,T H
+i i i
+⇔ θ (P ∥P ) = C ∥
+π,F L M L
+∣ ∣
+i i i
+∣ ∣
+⇔ P ⊕ F (C )[0; P ] =
+L M L
+∣ ∣
+i i
+∣ ∣
+⇔ F (C )[0; P − n] =
+M
+Since π and F are drawn independently, we can consider these conditions on them
+i
+separately. For F , since all C are distinct, these are once again independent fair random
+M
+draws of binary strings of the appropriate length:
+∣
+[
+i ∣
+Pr lS ∀i : F (C )[0; P
+F ←$ (N →{0,1} ) M
+i
+For π, again given that all P are distinct and all
+M
+[
+∣
+j j
+∣
+Pr π(P ) = C ∀
+π ←$ Perm(R) M M
+(we number queries in the range i ∈ [0 . . . q
+[
+Pr ∀i : π(P
+π ←$ Perm(R)
+Therefore:
+Pr [ω ∈ comp (τ ) | ω = (
+ΩX X
+= Pr
+π ←$ Perm(R),F ←$ (N →{0,1
+∏
+i
+1
+−(|P |−n)
+= 2
+n
+2 − i
+i
+∏
+i
+−|P |
+≥ 2 = Pr [ω ∈ comp
+ΩY
+i
+i i i j
+L ∥R = C and similarly for C .
+∣ ∣ ∣ ∣
+∣ j ∣ ∣ j ∣
+C = P will be equally likely. In
+j
+R are equally likely. Therefore
+−n
+= 2 .
+i j
+P , P . For an upper bound, we sum
+τ such that Pr[Y = τ ] > 0 and (K , τ ) ∈/
+H
+, ., .) ] ≥ Pr [ω ∈ comp (τ )]
+H Ω
+Y Y
+Pr[Y = τ ] > 0, since all queries are distinct,
+∏ i
+− P
+| |
+2 .
+i
+i i
+i (P ) and similarly for C . Since (K , τ ) ∈/
+,T H
+for all i ̸= j. (K , π, F ) ∈ comp (τ ) exactly
+H X
+i i
+P ))) = C
+i
+C
+M
+i i i
+C ∧ π(P ) = C
+L M M
+i i i i
+P ⊕ C ∧ π(P ) = C
+L L M M
+∣ ∏
+] i
+−( P −n)
+i∣ i i | |
+− n] = P ⊕ C = 2
+L L
+i
+i
+C are distinct, we have that
+M
+]
+1
+i i
+: π(P ) = C =
+0≤i<j M M
+n
+2 − j
+− 1]) and therefore that:
+∏
+] 1
+i i
+) = C =
+M M
+n
+2 − i
+i
+K , ., .) ]
+H
+[ ]
+i i
+l ∀ : η i (P ) = C
+S i K ,π,F,T
+} ) H
+(τ )]
+Y
+[page 12]
+Paul Crowley and Eric Biggers
+Lemma 4.
+|ρ − ρ | ≤
+X Y
+Proof. For any transcript τ such that Pr[Y
+(
+Pr [ω ∈ comp (τ
+ΩX X
+min 1,
+Pr [ω ∈ comp (τ
+ΩY Y
+(
+E [Pr [ω
+KH ←$ KH ΩX
+= min 1,
+Pr
+ΩY
+min (1, E[U ]) ≥ E[min (1, U )] for any real random variable
+[ (
+Pr [ω
+ΩX
+≥ E min 1,
+K ←$ K
+H H
+[
+Pr [ω ∈ comp
+ΩX
+≥ Pr
+K ←$ K
+H H
+Pr [ω
+ΩY
+by Lemma 3
+≥ Pr [(K , τ ) ∈/ bad]
+KH ←$ KH H
+Using the H-coefficient technique:
+|ρ − ρ |
+X Y
+[ (
+PrΩ [ω ∈ comp
+X
+≤ 1 − E min 1,
+τ ←$ Y
+Pr [ω ∈ comp
+Ω
+Y
+≤ 1 − E [Pr [(K , τ ) ∈/ bad
+τ ←$ Y K ←$ K H
+H H
+= Pr [(K , τ ) ∈ bad]
+τ ←$ Y,KH ←$ KH H
+≤ Pr [(K , τ ) ∈ badQ
+τ ←$ Y,K ←$ K H
+H H
+by Lemma 1 and Lemma 2
+( )
+q
+−n
+≤ (ϵ + 2 )
+2
+5.7 Proof of primary claim
+Proof of Theorem 1. Copying the definitions of
+[
+def
+HBSH
+ρ = Pr A
+V K ←$ K
+S S
+def
+ρ = Pr
+W
+F ←$ (N →{0,1}
+[
+def
+Υ (ω)
+X
+ρ = Pr A
+X Ω
+X
+= PrK ,π,F ←$ Ω
+H X
+[
+def Υ (ω)
+Y
+ρY = PrΩ A ⇒
+Y
+= Pr T
+E,D ←$ LP (M
+def
+ρ = Pr T
+Z π ←$ Perm (M
+13
+( )
+q
+−n
+(ϵ + 2 )
+2
+= τ ] > 0:
+)
+)]
+)]
+)
+∈ comp (τ ) | ω = (K , ., .) ]]
+X H
+[ω ∈ comp (τ )]
+Y
+U , therefore
+)]
+∈ comp (τ ) | ω = (K , ., .) ]
+X H
+Pr [ω ∈ comp (τ )]
+ΩY Y
+]
+(τ ) | ω = (K , ., .) ]
+X H
+≥ 1
+∈ comp (τ )]
+Y
+)]
+(τ )]
+X
+(τ )]
+Y
+]]
+] + Pr [(K , τ ) ∈ badR ]
+τ ←$ Y,K ←$ K H
+H H
+ρ , ρ from Subsection 5.4, we define
+X Y
+]
+−1
+K ,HBSH
+S K
+S ⇒ 1
+[ ]
+−1
+η¯ ,η¯
+F
+l A F ⇒ 1
+S
+)
+]
+⇒ 1
+[ ]
+−1
+ηK ,π,F ,η
+H K ,π,F
+H
+A ⇒ 1
+]
+1
+[ ]
+E,D
+T A ⇒ 1
+)×LP (M)
+[ ]
+−1
+π,π
+A ⇒ 1
+)
+[page 13]
+14 Adiantum: length-preserving encryption for entry-level processors
+Distinguishing ρV and ρW is distinguishing the substitution of a stream cipher for a
+random function. Including the key schedule, the adversary distinguishing
+makes at most q + 1 queries to the stream cipher or random function respectively, and
+uses at most |KE | + |KH | + q(lM − n) bits of the output; by a standard substitution
+argument per [BKR94; Bel+97], |ρV − ρW | ≤
+′
+where t = t + O (q(lT + lM )).
+The differences between ρW and ρX are the use of a block cipher in place of a random
+permutation, and the use of F (λ) to determine
+and F (λ) is used only here, this is equivalent to choosing them at random; again by a
+substitution argument we have that |ρ − ρ
+W
+( )
+q
+−n
+|ρ − ρ | ≤ (ϵ + 2 ) by Lemma 4. Since we forbid pointless queries,
+X Y
+2
+( )
+−n q
+2 by Halevi and Rogaway’s PRP-RND lemma ([HR03], Appendix C, Lemma 6).
+2
+Theorem 1 follows by summing these bounds:
+|ρ − ρ | + |ρ − ρ |.
+X Y Y Z
+6 ϵ-∆U functions for HBSH
+Adiantum and HPolyC are identical except
+H (T, L). In each case the value of ϵ depends on bounds on
+KH
+to HBSH are bounded to a maximum tweak and plaintext/ciphertext length of
+|P | , |C| ≤ l then the bounds on queries to
+M
+6.1 Poly1305
+Both Adiantum and HPolyC make use of the polynomial hash function
+PolyP : Z × {0, 1}
+def
+PolyP(k, λ) = 0
+def
+PolyP(k, M ∥M ) = k(PolyP(k, M
+1 2
+where 128
+def
+28 6 26
+PolyMask = 1 ∥0 ∥1
+128
+Poly1305 : {0, 1} × {
+def
+Poly1305 (M ) = bin128(PolyP(int(
+K
+where ∧ denotes bitwise AND. The output group for which the
+128
+Z/2 Z, so we define
+def
+x ⊞ y = bin
+128
+def
+x ⊟ y = bin128
+[Ber05b] proves in Theorem 3.3 that this function is
+′
+any distinct messages M, M where |M | , |M
+Pr 128 [Poly1305 (M ) ⊟ Poly1305
+K ←$ {0,1}
+K
+In that paper this function is used to build a MAC based on AES, while in RFC
+7539 [NL15] it’s used to build an AEAD mode based on ChaCha20.
+the 128-bit key are zeroed before use, every key is equivalent to
+106
+the effective keyspace is 2 .
+ρV and ρW
+sc
+′
+Adv (q + 1, |KE | + |KH | + q(lM − n), t )
+S
+K and K . Since F is a random function
+E H
+±prp
+′
+| ≤ Adv (q, t ).
+X
+E
+|ρ − ρ | ≤
+Y Z
+|ρ − ρ | ≤ |ρ − ρ | + |ρ − ρ | +
+V Z V W W X
+for the choice of ϵ-∆U hash function
+|T | and |L|. If queries
+|T | ≤ l ,
+T
+H will be |T | ≤ l , |L| ≤ l = l − n.
+T L M
+Poly1305:
+∗
+→ Z
+130
+) + int(M ∥1)) mod 2 − 5
+1 2
+divides |M | , 0 < |M | ≤ 128
+1 2
+6 26 6 26 4
+∥0 ∥1 ∥0 ∥1 ∥0
+∗ 128
+0, 1} → {0, 1}
+K ∧ PolyMask), M ))
+ϵ-∆U property applies is
+(int(x) + int(y))
+(int(x) − int(y))
+128
+ϵ-∆U; for any g ∈ {0, 1} and
+′
+| ≤ l:
+′ −103
+(M ) = g ] ≤ 2 ⌈l/128⌉
+K
+Since 22 bits of
+22
+2 − 1 other keys and
+[page 14]
+Paul Crowley and Eric Biggers 15
+6.2 HPolyC hashing
+HPolyC is the HBSH construction that the first revision of this paper presented, which
+used Poly1305 together with an injective encoding function. It is simple, fast, and key
+agile.
+32
+2 −1
+∪
+i
+T = {0, 1}
+i=0
+H (T, L) = Poly1305 (pad (int (|T |)∥T )∥L)
+K K 128 32
+H H
+Thus if for all queries |T | ≤ l and |L| ≤ l then:
+T L
+−103
+ϵ = 2 (⌈(32 + l )/128⌉ + ⌈l /128⌉)
+T L
+6.3 NH
+We define a word size w = 32, a stride s = 2, a number of rounds r = 4 and an input size
+u = 8192 such that 2sw divides u.
+NH [Bla+99; Kro00; Kro06] is then defined over message lengths divisible by 2sw = 128
+and takes a u + 2sw(r − 1) = 8576-bit key, processing the message in u-bit chunks to
+produce an output of size 2rw ⌈|M | /u⌉; we call this ratio u/2rw = 32 the “compression
+ratio”.
+procedure NH(K, M )
+h ← λ
+while M ̸= λ do
+l ← min (|M | , u)
+for i ← 0, 2sw, . . . , 2sw(r − 1) do
+p ← 0
+for j ← 0, 2sw, . . . , l − 2sw do
+for k ← 0, w, . . . , w(s − 1) do
+a ← int(K[i + j + k; w])
+0
+a ← int(K[i + j + k + sw; w])
+1
+b ← int(M [j + k; w])
+0
+b1 ← int(M [j + k + sw; w])
+w w
+p ← p + ((a0 + b0) mod 2 )((a1 + b1) mod 2 )
+end for
+end for
+h ← h∥ bin2w(p)
+end for
+M ← M [l; |M | − l]
+end while
+return h
+end procedure
+This is the largest w where common vector instruction sets (NEON on ARM; SSE2
+w w 2w
+and AVX2 on x86) natively support the needed {0, 1} × {0, 1} → {0, 1} multiply
+operation. The stride s = 2 improves vectorization on ARM32 NEON; larger strides
+were slower or no faster on every platform we tested on. We choose r = 4 since we want
+−rw −103
+ϵ = 2 ≤ 2 to match HPolyC, and a large u for a high compression ratio which
+reduces the work for the next hashing stage.
+NH’s speed comes with several inconvenient properties:
+[page 15]
+16 Adiantum: length-preserving encryption for entry-level processors
+• [Kro00] shows that this function is ϵ-almost-
+equal-length inputs
+−rw
+• ϵ = 2 , but the smallest nonempty output is
+for this ϵ value
+• The output size varies with the input size.
+A second hashing stage is used to handle these issues.
+6.4 Adiantum hashing
+For Adiantum we use NH followed by Poly1305 to hash the message. Our theorems assume
+T is finite, so we somewhat arbitrarily set T
+padding issues, we hash the message length and tweak with a separate Poly1305 key. In
+all this takes a 128 + 128 + 8576 = 8832-bit key.
+procedure H(K , T, L)
+H
+KT ← KH [0; 128]
+KL ← KH [128; 128]
+KN ← KH [256; 8576]
+HT ← Poly1305 (bin128(|L|)∥T )
+KT
+HL ← Poly1305 (NHK (pad (L)))
+KL N 128
+return HT ⊞ HL
+end procedure
+′ ′
+For distinct pairs (T, L) ̸= (T , L ), we have that if
+128 + |T |-bit input to Poly1305 with key K
+per [Kro00] the probability NH will compress these to the same value is at most
+If they do not collide, the 256 ⌈|L| /8192⌉-bit input to Poly1305 with key
+Since the sum of two ϵ-∆U functions with independent keys is also
+|T | ≤ l and |L| ≤ l then this composition is
+T L
+−128 −103
+ϵ = 2 + 2 ⌈max(128 +
+−128 −103
+= 2 + 2 max(1 +
+6.5 Usage limits
+If we limit our Adiantum adversary to at most
+length at at most lT and a plaintext/ciphertext of length at most
+their distinguishing advantage is therefore at most:
+−128 −103
+(3(2 ) + 2 max(1 + ⌈l
+T
+sc
++Adv (q + 1, 256 + 8832 + q(
+SK
+S
+±prp ′
++Adv (q, t )
+EK
+E
+Assuming that the block and stream ciphers are strong, the advantage is dominated
+−103
+by the term for internal collisions: 2 max(1+
+many messages can be safely encrypted with the mode will therefore vary with message
+∆-universal, but this holds only over
+2rw bits, twice as large as necessary
+∪
+l
+S i
+= L = {0, 1} . To avoid encoding and
+i=0
+′ ′
+|L|̸ = |L | or T ̸= T , then the
+′ ′
+T will differ. Otherwise |L| = |L | but L ̸= L ;
+−128
+2 .
+KL will differ.
+ϵ-∆U, if for all queries
+ϵ-∆U, with:
+l , 256 ⌈l /8192⌉)/128⌉
+T L
+⌈lT /128⌉ , 2 ⌈lL/8192⌉)
+q queries each of which uses a tweak of
+lM , then by Theorem 1
+( )
+q
+/128⌉ , 2 ⌈(l − 128)/8192⌉))
+M
+2
+′
+l − 128), t )
+M
+( )
+q
+⌈l /128⌉ , 2 ⌈(l − 128)/8192⌉) . How
+T M
+2
+[page 16]
+Paul Crowley and Eric Biggers 17
+and tweak length. For example, if Adiantum is used to encrypt 4KiB sectors with 32 byte
+−101 2
+tweaks, then Poly1305 processes 8 blocks, and the above is approximately 2 q .
+KL
+55
+With these message and tweak lengths we would recommend encrypting no more than 2
+bytes with a single key. Generating the ciphertext to mount such an attack could be very
+time-consuming, and this is work that can only be done on the device that has the key;
+extrapolating from performance figures in Section 4:
+Bytes of ciphertext Advantage Time on device (single-threaded)
+−47
+512GiB 2 80 minutes
+55 −15
+2 2 11 years
+59
+2 0.8% 175 years
+Acknowledgements
+The authors would like to thank Yu Long Chen and our anonymous reviewers for helpful
+comments, and for encouraging us to use the H-coefficient technique, which has led to a
+much simpler proof.
+References
+[AB96] Ross Anderson and Eli Biham. “Two practical and provably secure block
+ciphers: BEAR and LION”. In: Fast Software Encryption: Third International
+Workshop, Cambridge, UK, February 21–23 1996 Proceedings. Ed. by Dieter
+Gollmann. Berlin, Heidelberg: Springer Berlin Heidelberg, 1996, pp. 113–120.
+isbn: 978-3-540-49652-6. doi: 10.1007/3- 540- 60865- 6_48. url: https:
+//www.cl.cam.ac.uk/~rja14/Papers/bear-lion.pdf.
+[Arc18] Scott Arciszewski. XChaCha: eXtended-nonce ChaCha and AEAD-XChaCha20-Poly1305.
+Internet-Draft draft-arciszewski-xchacha-02. IETF Secretariat, 2018-10. url:
+http://www.ietf.org/internet-drafts/draft-arciszewski-xchacha-
+02.txt.
+[Aum+08] Jean-Philippe Aumasson et al. “New Features of Latin Dances: Analysis of
+Salsa, ChaCha, and Rumba”. In: Fast Software Encryption. Ed. by Kaisa
+Nyberg. Berlin, Heidelberg: Springer Berlin Heidelberg, 2008, pp. 470–488.
+isbn: 978-3-540-71039-4. doi: 10 . 1007 / 978 - 3 - 540 - 71039 - 4 _ 30. url:
+https://eprint.iacr.org/2007/472.
+[BD99] Daniel Bleichenbacher and Anand Desai. “A construction of a super-pseudorandom
+cipher”. Manuscript. 1999-02.
+[Bea+13] Ray Beaulieu et al. The SIMON and SPECK Families of Lightweight Block
+Ciphers. Cryptology ePrint Archive, Report 2013/404. 2013. url: https://
+ia.cr/2013/404.
+[Bea+15] Ray Beaulieu et al. SIMON and SPECK: Block Ciphers for the Internet of
+Things. Cryptology ePrint Archive, Report 2015/585. 2015. url: https://
+ia.cr/2015/585.
+[Bea+17] Ray Beaulieu et al. Notes on the design and analysis of SIMON and SPECK.
+Cryptology ePrint Archive, Report 2017/560. 2017. url: https://ia.cr/
+2017/560.
+[page 17]
+18 Adiantum: length-preserving encryption for entry-level processors
+[Bel+97] Mihir Bellare et al. “A Concrete
+Encryption”. In: 38th Annual
+Science, FOCS ’97 , Miami Beach, Florida, USA, October 19-22, 1997
+Computer Society, 1997, pp. 394–403.
+SFCS.1997.646128. url: http://web.cs.ucdavis.edu/~rogaway/papers/
+sym-enc.pdf.
+[Ber05a] Daniel J. Bernstein. Cache-timing attacks on AES
+yp.to/antiforgery/cachetiming-20050414.pdf
+[Ber05b] Daniel J. Bernstein. “The Poly1305-AES message-authentication code”. In:
+Fast Software Encryption: 12th International Workshop, FSE 2005, Paris,
+France, February 21–23, 2005, revised selected papers
+and Helena Handschuh. Vol.
+Springer, 2005, pp. 32–49. isbn
+papers.html#poly1305.
+[Ber06] Daniel J. Bernstein. Salsa20/8 and Salsa20/12
+to/snuffle/812.pdf (visited on 2018-05-21).
+[Ber08a] Daniel J. Bernstein. “ChaCha, a variant of Salsa20”. In:
+Stream Ciphers Workshop, SASC 2008, Lausanne, Switzerland
+https://cr.yp.to/papers.html#chacha
+[Ber08b] Daniel J. Bernstein. “The Salsa20 Family of Stream Ciphers”. In:
+Cipher Designs: The eSTREAM Finalists
+Olivier Billet. Berlin, Heidelberg: Springer Berlin Heidelberg, 2008, pp. 84–97.
+isbn: 978-3-540-68351-3. doi: 10.1007/978-3-540-68351-3_8
+//cr.yp.to/papers.html#salsafamily
+[Ber11] Daniel J. Bernstein. “Extending the Salsa20 nonce”. In:
+Symmetric Key Encryption Workshop 2011
+papers.html#xsalsa.
+[BKR94] Mihir Bellare, Joe Kilian, and Phillip Rogaway. “The Security of Cipher
+Block Chaining”. In: Advances
+Yvo G. Desmedt. Berlin, Heidelberg:
+pp. 341–358. isbn: 978-3-540-48658-9.
+https://cseweb.ucsd.edu/~mihir/papers/cbc.pdf
+[BL18] Daniel J. Bernstein and Tanja Lange, eds.
+of Cryptographic Systems. 2018.
+2018-11-25).
+[Bla+99] John Black et al. “UMAC:
+In: Advances in Cryptology —
+Berlin, Heidelberg: Springer Berlin Heidelberg, 1999, pp. 216–233.
+978-3-540-48405-9. doi: 10 . 1007 / 3 - 540 - 48405 - 1 _ 14
+fastcrypto.org/umac/umac_proc.pdf
+[BR99] Mihir Bellare and Phillip Rogaway. “On the Construction of Variable-Input-Length
+Ciphers”. In: Fast Software
+Rome, Italy, March 24–26,
+Berlin, Heidelberg: Springer Berlin Heidelberg, 1999, pp. 231–244.
+978-3-540-48519-3. doi: 10 . 1007 / 3 - 540 - 48519 - 8 _ 17
+cseweb.ucsd.edu/~mihir/papers/lpe.pdf
+Security Treatment of Symmetric
+Symposium on Foundations of Computer
+. IEEE
+isbn: 0-8186-8197-7. doi: 10.1109/
+. 2005. url: https://cr.
+(visited on 2018-10-17).
+. Ed. by Henri Gilbert
+3557. Lecture Notes in Computer Science.
+: 3–540–26541–4. url: https://cr.yp.to/
+. 2006. url: https://cr.yp.
+State of the Art of
+. 2008-01. url:
+.
+New Stream
+. Ed. by Matthew Robshaw and
+. url: https:
+.
+Workshop Record of
+. 2011. url: https://cr.yp.to/
+in Cryptology — CRYPTO ’94. Ed. by
+Springer Berlin Heidelberg, 1994,
+doi: 10.1006/jcss.1999.1694. url:
+.
+eBACS: ECRYPT Benchmarking
+url: https://bench.cr.yp.to/ (visited on
+Fast and Secure Message Authentication”.
+CRYPTO’ 99. Ed. by Michael Wiener.
+isbn:
+. url: https : / /
+.
+Encryption: 6th International Workshop,
+1999 Proceedings. Ed. by Lars Knudsen.
+isbn:
+. url: https : / /
+.
+[page 18]
+Paul Crowley and Eric Biggers
+[BRS03] John Black, Phillip Rogaway, and Thomas Shrimpton. “Encryption-Scheme
+Security in the Presence of Key-Dependent Messages”. In:
+Cryptography. Ed. by Kaisa Nyberg and Howard Heys. Berlin, Heidelberg:
+Springer Berlin Heidelberg, 2003, pp. 62–75.
+10.1007/3-540-36492-7_6. url
+pdf.
+[Cha+17] Debrup Chakraborty et al. FAST: Disk Encryption and Beyond
+ePrint Archive, Report 2017/849. 2017.
+[CM16] Arka Rai Choudhuri and Subhamoy Maitra.
+Salsa and ChaCha – An Evaluation with a Hybrid Model
+Archive, Report 2016/377. 2016.
+[CM17] Arka Choudhuri and Subhamoy Maitra. “Significantly Improved Multi-bit
+Differentials for Reduced Round Salsa and ChaCha”. In:
+on Symmetric Cryptology 2016.2 (2017-02), pp. 261–287.
+tosc.v2016.i2.261-287. url:
+article/view/574.
+[CMS13] Debrup Chakraborty, Cuauhtemoc
+“STES: A Stream Cipher Based Low Cost Scheme for Securing Stored Data”.
+In: IEEE Transactions on Computers
+1109/TC.2014.2366739.
+[CN08] Debrup Chakraborty and Mridul Nandi. “An Improved Security Bound
+for HCTR”. In: Fast Software
+Berlin, Heidelberg: Springer Berlin Heidelberg, 2008, pp. 289–302.
+978-3-540-71039-4. doi: 10 . 1007 / 978 - 3 - 540 - 71039 - 4 _ 18
+//www.iacr.org/cryptodb/archive/2008/FSE/paper/15611.pdf
+[Cro01] Paul Crowley. “Mercy: A Fast
+Encryption”. In: Fast Software
+New York, NY, USA, April 10–12, 2000 Proceedings
+et al. Berlin, Heidelberg: Springer Berlin Heidelberg, 2001, pp. 49–63.
+978-3-540-44706-1. doi: 10 . 1007 / 3 - 540 - 44706 - 7 _ 4
+ciphergoth.org/crypto/mercy/
+[Cro06] Paul Crowley. “Truncated differential cryptanalysis of five rounds of Salsa20”.
+In: The State of the Art of Stream Ciphers
+2006-02. url: https://ia.cr/2005/375
+[CS06] Debrup Chakraborty and Palash
+Providing a Tweakable Strong
+Software Encryption: 13th International Workshop, Graz, Austria, March
+15–17, 2006, Revised Selected
+Berlin, Heidelberg: Springer Berlin Heidelberg, 2006, pp. 293–309.
+978-3-540-36598-3. doi: 10 . 1007 / 11799313 _ 19
+2006/275.
+[CS08] Debrup Chakraborty and Palash
+Enciphering Scheme Using the Hash-Counter-Hash Approach”. In:
+Transactions on Information Theory
+0018-9448. doi: 10.1109/TIT.2008.917623
+028.
+19
+Selected Areas in
+isbn: 978-3-540-36492-4. doi:
+: https://cise.ufl.edu/~teshrim/kdm.
+. Cryptology
+url: https://ia.cr/2017/849.
+Differential Cryptanalysis of
+. Cryptology ePrint
+url: https://ia.cr/2016/377.
+IACR Transactions
+doi: 10 . 13154 /
+https://tosc.iacr.org/index.php/ToSC/
+Mancillas-López, and Palash Sarkar.
+64 (2013), pp. 2691–2707. doi: 10 .
+Encryption. Ed. by Kaisa Nyberg.
+isbn:
+. url: https :
+.
+Large Block Cipher for Disk Sector
+Encryption: 7th International Workshop,
+. Ed. by Gerhard Goos
+isbn:
+. url: http : / / www .
+.
+. ECRYPT Network of Excellence.
+.
+Sarkar. “A New Mode of Encryption
+Pseudo-random Permutation”. In: Fast
+Papers. Ed. by Matthew Robshaw.
+isbn:
+. url: https : / / ia . cr /
+Sarkar. “HCH: A New Tweakable
+IEEE
+54.4 (2008-04), pp. 1683–1699. issn:
+. url: https://ia.cr/2007/
+[page 19]
+20 Adiantum: length-preserving encryption for entry-level processors
+[CS14] Shan Chen and John Steinberger. “Tight Security Bounds for Key-Alternating
+Ciphers”. In: Advances in Cryptology
+Phong Q. Nguyen and Elisabeth Oswald. Berlin, Heidelberg: Springer Berlin
+Heidelberg, 2014, pp. 327–350.
+3-642-55220-5_19. url: https://ia.cr/2013/222
+[Dae+00] Joan Daemen et al. Nessie Proposal: the block cipher
+submission. 2000. url: http://gro.noekeon.org/
+[Den18] Frank Denis. XChaCha20. libsodium.
+libsodium . org / doc / advanced / stream _ ciphers / xchacha20
+2018-11-23).
+[DS17] Sabyasachi Dey and Santanu Sarkar. “Improved analysis for reduced round
+Salsa and ChaCha”. In: Discrete Applied Mathematics
+issn: 0166-218X. doi: 10.1016/j.dam.2017.04.034
+[DS18] Kakumani K. C. Deepthi and Kunwar Singh. “Cryptanalysis of Salsa and
+ChaCha: Revisited”. In: Mobile Networks and Management
+Hu et al. Cham: Springer International Publishing, 2018, pp. 324–338.
+978-3-319-90775-8. doi: 10.1007/978-3-319-90775-8_26
+[Fis+06] Simon Fischer et al. “Non-randomness in eSTREAM Candidates Salsa20 and
+TSC-4”. In: Progress in Cryptology - INDOCRYPT 2006
+and Tanja Lange. Berlin, Heidelberg:
+pp. 2–16. isbn: 978-3-540-49769-1.
+//www.lix.polytechnique.fr/~biasse/papers/INDOCRYPT2006.pdf
+[Flu02] Scott R. Fluhrer. “Cryptanalysis of the Mercy Block Cipher”. In:
+Software Encryption 2001, LNCS 2355
+https://citeseer.ist.psu.edu/viewdoc/summary?doi=10.1.1.5.6494
+[Hal05] Shai Halevi. “EME*: Extending EME to Handle Arbitrary-Length Messages
+with Associated Data”. In:
+2004: 5th International Conference
+India, December 20-22, 2004.
+Kapaleeswaran Viswanathan. Berlin, Heidelberg: Springer Berlin Heidelberg,
+2005, pp. 315–327. isbn: 978-3-540-30556-9.
+30556-9_25. url: https://ia.cr/2004/125
+[Hal07] Shai Halevi. “Invertible Universal Hashing and the TET Encryption Mode”.
+In: Advances in Cryptology - CRYPTO 2007: 27th Annual International
+Cryptology Conference, Santa
+Proceedings. Ed. by Alfred Menezes. Berlin, Heidelberg: Springer Berlin
+Heidelberg, 2007, pp. 412–429.
+3-540-74143-5_23. url: https://ia.cr/2007/014
+[HR03] Shai Halevi and Phillip Rogaway.
+In: Advances in Cryptology - CRYPTO 2003: 23rd Annual International
+Cryptology Conference, Santa
+2003. Proceedings. Ed. by Dan Boneh. Berlin, Heidelberg: Springer Berlin
+Heidelberg, 2003, pp. 482–499.
+3-540-45146-4_28. url: https://ia.cr/2003/148
+[HR04] Shai Halevi and Phillip Rogaway. “A Parallelizable Enciphering Mode”. In:
+Topics in Cryptology – CT-RSA 2004: The Cryptographers’ Track at the
+RSA Conference 2004, San Francisco, CA, USA, February 23-27, 2004,
+Proceedings. Ed. by Tatsuaki Okamoto. Berlin, Heidelberg: Springer Berlin
+Heidelberg, 2004, pp. 292–304.
+3-540-24660-2_23. url: https://ia.cr/2003/147
+– EUROCRYPT 2014. Ed. by
+isbn: 978-3-642-55220-5. doi: 10.1007/978-
+.
+Noekeon. Nessie
+.
+2018. url: https : / / download .
+(visited on
+227 (2017), pp. 58–69.
+.
+. Ed. by Jiankun
+isbn:
+.
+. Ed. by Rana Barua
+Springer Berlin Heidelberg, 2006,
+doi: 10.1007/11941378_2. url: http:
+.
+Proc. Fast
+. Springer-Verlag, 2002, pp. 28–36. url:
+.
+Progress in Cryptology - INDOCRYPT
+on Cryptology in India, Chennai,
+Proceedings. Ed. by Anne Canteaut and
+doi: 10 . 1007 / 978 - 3 - 540 -
+.
+Barbara, CA, USA, August 19-23, 2007.
+isbn: 978-3-540-74143-5. doi: 10.1007/978-
+.
+“A Tweakable Enciphering Mode”.
+Barbara, California, USA, August 17-21,
+isbn: 978-3-540-45146-4. doi: 10.1007/978-
+.
+isbn: 978-3-540-24660-2. doi: 10.1007/978-
+.
+[page 20]
+Paul Crowley and Eric Biggers
+[IEE08] Institute of Electrical and Electronics Engineers.
+- IEEE Standard for Cryptographic Protection of Data on Block-Oriented
+Storage Devices. Tech. rep. 2008.
+findstds/standard/1619-2007.html
+[IKM11] Tsukasa Ishiguro, Shinsaku Kiyomoto, and Yutaka Miyake. “Latin Dances
+Revisited: New Analytic Results of Salsa20 and ChaCha”. In:
+and Communications Security. Ed. by Sihan Qing et al. Berlin, Heidelberg:
+Springer Berlin Heidelberg, 2011, pp. 255–266.
+10.1007/978-3-642-25243-3_21
+[Ish12] Tsukasa Ishiguro. Modified version of Latin Dances Revisited: New Analytic
+Results of Salsa20 and ChaCha. Cryptology ePrint Archive, Report 2012/065.
+2012. url: https://ia.cr/2012/065
+[Kro00] Theodore Dennis Krovetz. “Software-optimized
+Message Authentication”. PhD thesis. 2000.
+//fastcrypto.org/umac/.
+[Kro06] Ted Krovetz. UMAC: Message Authentication Code using Universal Hashing
+RFC 4418. RFC Editor, 2006-03.
+rfc4418.txt.
+[Kum18] Manish Kumar. “Security of XCB and HCTR”. MA thesis. Indian Statistical
+Institute, 2018-07. url: http : / / library . isical . ac . in : 8080 / jspui /
+bitstream/123456789/6953/1/Diss-387.pdf
+[LR88] Michael Luby and Charles Rackoff.
+Permutations from Pseudorandom Functions”. In:
+(1988-04), pp. 373–386. issn: 0097-5397.
+/ / github . com / emintham / Papers / blob / master / Luby % 2CRackoff -
+%20How % 20to % 20Construct % 20Pseudorandom % 20Permutations % 20from %
+20Pseudorandom%20Functions.pdf
+[LRW02] Moses Liskov, Ronald L. Rivest, and David Wagner. “Tweakable Block
+Ciphers”. In: Advances in Cryptology—CRYPTO
+International Cryptology Conference Santa Barbara, California, USA, August
+18–22, 2002 Proceedings. Ed. by Moti Yung. Berlin, Heidelberg: Springer
+Berlin Heidelberg, 2002, pp. 31–46.
+540- 45708- 9_3. url: https://people.csail.mit.edu/rivest/pubs/
+LRW02.pdf.
+[Luc96a] Stefan Lucks. “BEAST: A fast
+In: Communications and Multimedia
+IFIP TC6/TC11 International
+Multimedia Security at Essen,
+Ed. by Patrick Horster. Boston,
+isbn: 978-0-387-35083-7. doi
+7 _ 13. url: https : / / pdfs . semanticscholar . org / 18fd /
+ac6eddb22687450c22e1135dc2d9c38c40d1.pdf
+[Luc96b] Stefan Lucks. “Faster Luby-Rackoff ciphers”. In:
+Ed. by Dieter Gollmann. Berlin, Heidelberg: Springer Berlin Heidelberg, 1996,
+pp. 189–203. isbn: 978-3-540-49652-6.
+url: https://citeseerx.ist.psu.edu/viewdoc/summary?doi=10.1.1.
+35.7485.
+21
+ANSI/IEEE 1619-2007
+url: https : / / standards . ieee . org /
+.
+Information
+isbn: 978-3-642-25243-3. doi:
+.
+.
+Universal Hashing and
+isbn: 0-599-94329-7. url: https:
+.
+url: https://www.rfc-editor.org/rfc/
+.
+“How to Construct Pseudorandom
+SIAM J. Comput. 17.2
+doi: 10.1137/0217022. url: https:
+.
+2002: 22nd Annual
+isbn: 978-3-540-45708-4. doi: 10.1007/3-
+block cipher for arbitrary blocksizes”.
+Security II: Proceedings of the
+Conference on Communications and
+Germany, 23rd–24th September 1996.
+MA: Springer US, 1996, pp. 144–153.
+: 10 . 1007 / 978 - 0 - 387 - 35083 -
+.
+Fast Software Encryption.
+doi: 10.1007/3- 540- 60865- 6_53.
+[page 21]
+22 Adiantum: length-preserving encryption for entry-level processors
+[LWR00] Helger Lipmaa, David Wagner, and Phillip Rogaway.
+concerning AES modes of operation:
+https://citeseerx.ist.psu.edu/viewdoc/summary?doi=10.1.1.79.
+1353.
+[Mai16] Subhamoy Maitra. “Chosen IV cryptanalysis on reduced round ChaCha
+and Salsa”. In: Discrete Applied Mathematics
+0166-218X. doi: 10.1016/j.dam.2016.02.020
+ist.psu.edu/viewdoc/summary?doi=10.1.1.732.5014
+[Mau93] Ueli M. Maurer. “A Simplified and Generalized Treatment of Luby-Rackoff
+Pseudorandom Permutation Generators”. In:
+International Conference on
+Techniques. EUROCRYPT’92. Balatonfüred, Hungary: Springer-Verlag, 1993,
+pp. 239–255. isbn: 3-540-56413-6.
+viewdoc/summary?doi=10.1.1.53.6117
+[MF07] David A. McGrew and Scott R. Fluhrer. “The Security of the Extended
+Codebook (XCB) Mode of Operation”. In:
+14th International Workshop, SAC 2007, Ottawa, Canada, August 16-17,
+2007, Revised Selected Papers
+Michael Wiener. Berlin, Heidelberg:
+pp. 311–327. isbn: 978-3-540-77360-3.
+3_20. url: https://ia.cr/2007/298
+[MM07] Kazuhiko Minematsu and Toshiyasu Matsushima. “Tweakable Enciphering
+Schemes from Hash-Sum-Expansion”.
+INDOCRYPT 2007. Ed. by K. Srinathan, C. Pandu Rangan, and Moti Yung.
+Berlin, Heidelberg: Springer Berlin Heidelberg, 2007, pp. 252–267.
+978-3-540-77026-8. doi: 10.1007/978-3-540-77026-8_19
+[MPM15] Subhamoy Maitra, Goutam Paul, and Willi Meier.
+New Moves and Revisiting Old Styles
+2015/217. 2015. url: https://ia.cr/2015/217
+[Nan08] Mridul Nandi. Improving upon HCTR and matching attacks for Hash-Counter-Hash
+approach. Cryptology ePrint Archive, Report 2008/090. 2008.
+//ia.cr/2008/090.
+[NIS01] National Institute of Standards
+Standard (AES). FIPS Publication 197, 2001-11.
+gov/csrc/media/publications/fips/197/final/documents/fips- 197.
+pdf.
+[NL15] Yoav Nir and Adam Langley.
+RFC 7539. RFC Editor, 2015-05.
+rfc7539.txt.
+[NR99] Moni Naor and Omer Reingold. “On the Construction of Pseudorandom
+Permutations: Luby–Rackoff
+(1999-01), pp. 29–66. issn: 1432-1378.
+https://omereingold.files.wordpress.com/2014/10/lr.pdf
+[NW97] Roger M. Needham and David J. Wheeler.
+//www.cix.co.uk/~klockstone/xtea.pdf
+Comments to NIST
+CTR-mode encryption. 2000. url:
+208 (2016), pp. 88–97. issn:
+. url: http://citeseerx.
+.
+Proceedings of the 11th Annual
+Theory and Application of Cryptographic
+url: https://citeseerx.ist.psu.edu/
+.
+Selected Areas in Cryptography:
+. Ed. by Carlisle Adams, Ali Miri, and
+Springer Berlin Heidelberg, 2007,
+doi: 10 . 1007 / 978 - 3 - 540 - 77360 -
+.
+In: Progress in Cryptology –
+isbn:
+.
+Salsa20 Cryptanalysis:
+. Cryptology ePrint Archive, Report
+.
+url: https :
+and Technology. Advanced Encryption
+url: https://csrc.nist.
+ChaCha20 and Poly1305 for IETF Protocols.
+url: https://www.rfc-editor.org/rfc/
+Revisited”. In: Journal of Cryptology 12.1
+doi: 10 . 1007 / PL00003817. url:
+.
+Tea extensions. 1997. url: http:
+.
+[page 22]
+Paul Crowley and Eric Biggers
+[Pat09] Jacques Patarin. “The “Coefficients
+in Cryptography. Ed. by Roberto
+Francesco Sica. Berlin, Heidelberg:
+pp. 328–345. isbn: 978-3-642-04159-4.
+4_21. url: http://citeseerx.ist.psu.edu/viewdoc/summary?doi=10.1.
+1.702.3488.
+[Pat91] Jacques Patarin. “Pseudorandom permutations based on the D.E.S. scheme”.
+In: EUROCODE ’90. Ed.
+Berlin, Heidelberg: Springer Berlin Heidelberg, 1991, pp. 193–204.
+978-3-540-47546-0. doi: 10.1007/3-540-54303-1_131
+[Sar07] Palash Sarkar. “Improving Upon
+Information Security and Cryptology—ICISC
+Conference, Seoul, Korea, November
+Kil-Hyun Nam and Gwangsoo Rhee. Berlin, Heidelberg: Springer Berlin
+Heidelberg, 2007, pp. 180–192.
+3-540-76788-6_15. url: https://ia.cr/2007/317
+[Sar09] Palash Sarkar. Tweakable Enciphering Schemes From Stream Ciphers With
+IV. Cryptology ePrint Archive, Report 2009/321. 2009.
+cr/2009/321.
+[Sar11] Palash Sarkar. “Tweakable enciphering schemes using only the encryption
+function of a block cipher”. In:
+pp. 945–955. issn: 0020-0190.
+https://ia.cr/2009/216.
+[Sch98] Rich Schroeppel. Hasty Pudding Cipher Specification
+richard.schroeppel.name/hpc/hpc-spec
+[Shi+13] Zhenqing Shi et al. “Improved Key Recovery Attacks on Reduced-Round
+Salsa20 and ChaCha”. In: Information Security and Cryptology – ICISC
+2012. Ed. by Taekyoung Kwon,
+Berlin, Heidelberg: Springer Berlin Heidelberg, 2013, pp. 337–351.
+978-3-642-37682-5. doi: 10.1007/978-3-642-37682-5_24
+[Sti95] Douglas R. Stinson. “On the
+Combinatorial Designs and
+Colloquium on Computational Complexity (ECCC)
+//eccc.hpi-web.de/eccc-reports/1995/TR95-052/index.html
+[Tou19] Charlotte de la Tour. Le langage des fleurs
+[Tsu+07] Yukiyasu Tsunoo et al. “Truncated differential cryptanalysis of five rounds of
+Salsa20”. In: The State of the Art of Stream Ciphers
+Excellence. 2007-02. url: http://www.ecrypt.eu.org/stream/papersdir/
+2007/010.pdf.
+[Vai18] Loup Vaillant. monocypher.c.
+LoupVaillant / Monocypher / blob / 2174e60e / src / monocypher . c
+on 2018-11-23).
+[WFW05] Peng Wang, Dengguo Feng, and Wenling Wu. “HCTR: A Variable-Input-Length
+Enciphering Mode”. In: Information Security and Cryptology: First SKLOIS
+Conference, CISC 2005, Beijing, China, December 15-17, 2005. Proceedings
+Ed. by Dengguo Feng, Dongdai Lin, and Moti Yung. Berlin, Heidelberg:
+Springer Berlin Heidelberg, 2005, pp. 175–188.
+10.1007/11599548_15. url: https://citeseerx.ist.psu.edu/viewdoc/
+summary?doi=10.1.1.470.5288
+23
+H” Technique”. In: Selected Areas
+Maria Avanzi, Liam Keliher, and
+Springer Berlin Heidelberg, 2009,
+doi: 10 . 1007 / 978 - 3 - 642 - 04159 -
+by Gérard Cohen and Pascale Charpin.
+isbn:
+.
+the TET Mode of Operation”. In:
+2007: 10th International
+29–30, 2007. Proceedings. Ed. by
+isbn: 978-3-540-76788-6. doi: 10.1007/978-
+.
+url: https://ia.
+Information Processing Letters 111.19 (2011),
+doi: 10 . 1016 / j . ipl . 2011 . 06 . 014. url:
+. 1998. url: http : / /
+(visited on 2018-05-21).
+Mun-Kyu Lee, and Daesung Kwon.
+isbn:
+.
+Connections Between Universal Hashing,
+Error-Correcting Codes”. In: Electronic
+2.52 (1995). url: http:
+.
+. Garnier Frères, 1819.
+. ECRYPT Network of
+2018. url: https : / / github . com /
+(visited
+.
+isbn: 978-3-540-32424-9. doi:
+.
+[page 23]
+24 Adiantum: length-preserving encryption for entry-level processors
+A Implementation and test vectors
+Implementations in Python, C, and ARMv7 assembly, as well as thousands of test vectors
+A
+and the LTEX source for this paper, are available from our source code repository at
+https://github.com/google/adiantum.
+Version: b93c31520b380c406a49499756ca60b2c5144f78+
+[page 24]

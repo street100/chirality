@@ -1,0 +1,7 @@
+id: DMINTEGRITY
+url: https://raw.githubusercontent.com/torvalds/linux/master/Documentation/admin-guide/device-mapper/dm-integrity.rst
+origin: raw
+pinned: 2026-10-04
+sha256: 53371c9d1d151e13c884ceb494f84164055f99fbba7dc47528b130ade7f22e8a
+lines: 321
+bytes: 13124

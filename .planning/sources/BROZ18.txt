@@ -1,0 +1,1116 @@
+Practical Cryptographic Data Integrity
+Protection with Full Disk Encryption
+Extended Version
+1,2 1 2
+Milan Broˇz , Mikul´aˇs Patoˇcka , and Vashek Maty´aˇs
+1
+Red Hat Czech, {mbroz,mpatocka}@redhat.com
+2
+Masaryk University, Faculty of Informatics, Czech Republic,
+{xbroz,matyas}@fi.muni.cz
+Abstract
+Full Disk Encryption (FDE) has become a widely used security fea-
+ture. Although FDE can provide confidentiality, it generally does not pro-
+vide cryptographic data integrity protection. We introduce an algorithm-
+agnostic solution that provides both data integrity and confidentiality
+protection at the disk sector layer. Our open-source solution is intended
+for drives without any special hardware extensions and is based on per-
+sector metadata fields implemented in software. Our implementation has
+been included in the Linux kernel since the version 4.12. This is extended
+version of our article that appears in IFIP SEC 2018 conference proceed-
+ings [1].
+1 Introduction
+Storage encryption has found its way into all types of data processing systems –
+from mobiles up to big data warehouses. Full Disk Encryption (FDE) is a way
+to not only provide data confidentiality but also provide an easy data disposal
+procedure (by shredding the used cryptographic key). FDE and the underlying
+block device work with the disk sector as an atomic and independent encryption
+unit, which means that FDE can be transparently placed inside the disk sector
+processing chain.
+A major shortcoming of current FDE implementations is the absence of
+arXiv:1807.00309v1 [cs.CR] 1 Jul 2018
+data integrity protection. Confidentiality is guaranteed by symmetric encryption
+algorithms, but the nature of length-preserving encryption (a plaintext sector
+has the same size as the encrypted one) does not allow for any metadata that
+can store integrity protection information.
+Cryptographic data integrity protection is useful not only for detecting ran-
+dom data corruption [2] (where a CRC-like solution may suffice) but also for
+providing a countermeasure to targeted data modification attacks [3]. Currently
+deployed FDE systems provide no means for proving that data were written by
+the actual user. An attacker can place arbitrary data on the storage media to
+later harm the user. FDE systems such dm-crypt [4, 5] or BitLocker [6] simply
+1
+[page 1]
+ignore the data integrity problem, and the only way to detect an integrity failure
+is the so-called poor man’s authentication (user can recognize data from garbage
+produced by the decryption of a corrupted ciphertext).
+The aim of our work is to demonstrate that we can build practical cryp-
+tographic data integrity and confidentiality protection on the disk sector layer
+with acceptable performance and without the need for any special hardware.
+Our solution is an open-source extension of existing tools; we do not invent any
+new cryptographic or storage concepts. To achieve this goal, we implemented
+a per-sector metadata store over commercial off-the-shelf (COTS) devices. We
+provide an open-source implementation as a part of the mainline Linux kernel,
+where it is crucial to avoid proprietary and patented technology.
+We focus on the security of authenticated encryption and the algorithm-
+agnostic implementation. Our main contributions are as follows:
+• separation of storage and cryptographic parts that allow changing the
+underlying per-sector metadata store implementation without modifying
+the encryption layer,
+• the concept and implementation of emulated per-sector metadata,
+• algorithm-agnostic implementation of sector authenticated encryption in
+the Linux kernel and
+• use of random initialization vector for FDE.
+Storage security has often been perceived as an additional function that can
+easily be added later. The history of length-preserving FDE is a demonstration
+of this false idea. Although it is a simple application of cryptography concepts,
+some vendors deployed FDE not only with known vulnerabilities but also with
+incorrectly applied cryptography algorithms [7, 8].
+The remainder of this paper is organized as follows. Section 2 discusses the
+threat model and introduces the data corruption problem. Section 3 describes
+proposed algorithms for encryption and integrity protection. Section 4 discusses
+how to store additional integrity data and extends the proposed metadata store
+concept to construct a reliable virtual device that handles both data and meta-
+data. Sections 5 and 6 describe our practical implementation and performance
+evaluation. Section 7 concludes our paper and identifies future work.
+2 Threat Model and Use Cases
+Use cases for of FDE can be categorized to several situations, like
+• stolen hardware (mobile device, laptop),
+• devices in repair,
+• resold improperly wiped devices,
+• virtual device in a multi-tenant environment, or
+• a mobile device storage.
+In all of these scenarios, confidential data can leak out of the control of the
+owner. A recent analysis of the content of used drives [9] shows that encryption
+is often still not used despite the importance of storage data encryption being
+recognized for a long time [10].
+Our threat model adds to all these scenarios the detection of data tampering
+on leaked (not-wiped) devices and expects that an attacker has limited ability
+to record device changes with access snapshots of the device in time. The model
+recognizes the Focused Opportunistic attacker defined in Table 1. It does not
+2
+[page 2]
+protect data in situations where a device is in active (unlocked) state or an
+attacker can get the unlocking passphrase (and thus encryption key) directly.
+As mentioned in Section 1, our model expects COTS devices, it cannot rely
+on use of any of tamper-proof cryptographic devices like Hardware Security
+Modules (HSMs).
+2.1 Attackers
+We define three simplified types of attackers, as summarized in Table 1. The
+most common type of attacker for FDE is a random attacker. We define a
+focused opportunistic attacker type for sophisticated attacks that focus on the
+situation where the stolen device is returned to the user. In the targeted attacker
+case, FDE will not provide sufficient protection without additional countermea-
+sures.
+Type Description
+Random An attacker with user skills, can investigate disk content. Fo-
+cuses on hardware, to steal and sell it. Valuable data are sim-
+ply a bonus. A typical representative for this category is a
+random thief.
+Focused
+An attacker can run advanced forensic tools and can use doc-
+Opportunistic
+umented attacks (such as a brute-force password search). The
+goal is to obtain data, analyze them, and use them to make a
+profit. The attack is not targeted to a specific user, but if the
+recovered data allow such an attack, the attacker can switch
+to this type of attack. A typical representative is a computer
+technician with access to devices for repair. In some cases,
+the attacker can access the device repeatedly, but only in lim-
+ited opportunistic occasions.
+Targeted A top skilled attacker that uses the best possible attack vec-
+tors, typically to focus on a specific user with exactly defined
+goals in advance. The user system is generally under full at-
+tacker control.
+Table 1: Attackers.
+2.2 FDE Protection Types
+For the description of our model, we define three basic levels of protection,
+as summarized in Table 2. Here, FDE protection (of any type) means that
+the data confidentiality is enforced. A simple case of a device theft means
+that only hardware is lost. Data remain encrypted and not accessible to the
+attacker. This scenario is covered by the Pure FDE protection. The importance
+of authenticated FDE comes into play when the stolen or seized device returns
+to the user (and this often occurs in reality; and example can be mandatory
+border checks).
+This situation is generally enforced by a security policy and compliance of
+users. The reality is different – experiments show that people plug-in foreign
+3
+[page 3]
+Type Description
+Pure FDE Length-preserving encryption that provides confidentiality
+only.
+Authenticated
+Encryption that provides both confidentiality and integrity
+FDE
+protection, but limited by COTS devices (no hardware for
+authentication).
+HW-trusted
+The ideal solution with confidentiality and integrity pro-
+tection. It stores some additional information to external
+trusted storage in such a way that the system can detect
+data replay.
+Table 2: Discussed types of FDE protection.
+FDE type: None
+Confidentiality ×
+Integrity ×
+COTS hardware X
+Detect silent corruption ×
+Detect data tampering ×
+Detect data replay ×
+Whole sector change ×
+Table 3: Overview of FDE features.
+devices, even if such devices are obtained under suspicious circumstances [11].
+Authenticated encryption enforces that a user cannot read tampered data
+but will see an authentication error.
+tampered data on higher layers, but also helps a user to realize that the device
+is no longer trustworthy. An overview of the features among FDE types is
+summarized in Table 3.
+2.3 Data Corruption and Forgery
+So-called silent data corruption [12] is a common problem in persistent storage.
+This problem occurs when data are unintentionally and randomly corrupted
+while traversing through the storage stack. It is generally caused by flaky hard-
+ware (unstable memory bits and loose cables), triggered by an external influence
+(ionizing radiation) or by misplacement of data (correct data are written to an
+incorrect place). Data are then stored and used in a corrupted form.
+A solution is to detect data corruption by checksums such as CRC32 [13].
+This solution is not adequate if we want to detect an intentional unauthorized
+change (an attacker will simply fix a checksum).
+An active attacker can not only cause undetected data corruption by simulat-
+ing silent data corruption but can also attempt to forge the data by corrupting
+a specific disk area. A more sophisticated attacker can store additional data
+using steganographic techniques (conceal other data) to unused areas of a disk.
+We have to use a cryptographic integrity protection to detect such a situation.
+Pure Auth. HW
+FDE FDE trusted
+X X X
+× X X
+X X ×
+× X X
+× X X
+× × X
+(X) (X) (X)
+It not only stops any attempts to use
+4
+[page 4]
+2.4 Replay Attacks
+In the strong view of cryptographic integrity protection, we should also detect
+data replacement using old content (revert to snapshots, also called replay at-
+tack [14]). Such a requirement cannot be fulfilled without an additional trusted
+metadata store independent of the storage itself. If we have such a storage, it
+can be used to store a Tamper Evident Counter (TEC).
+The content of the entire storage can always be completely replaced with
+an older snapshot. Without additional and trusted information, users cannot
+recognize such a situation. An attacker can also revert only a partial part of the
+storage (in our case, selected sectors). From the cryptographic perspective, this
+situation cannot be completely prevented or detected (it would require breaking
+the independence of sectors).
+In this text, we present algorithms that do not protect from the replay attack.
+This decision is based on the fact that our work is focused on utilizing standard
+disk drives without any additional hardware requirements.
+3 Encryption and Data Integrity
+Data encryption and integrity protection can be performed on different layers.
+An efficiency advantage comes with implementation on higher layers (only used
+areas are processed). However, integrity protection on the FDE layer provides
+at least some integrity protection of storage space, even in situations when a
+higher layer does not provide such guarantees (unfortunately, this is still quite
+common).
+3.1 Length-preserving Encryption
+Length-preserving encryption algorithms are used in current FDE solutions.
+These algorithms transform original data (plaintext) to its encrypted form (ci-
+phertext), and confidentiality is based on the use of secret keys. Storage data
+are (for performance reasons) always encrypted with symmetric block ciphers.
+The block sizes of these symmetric ciphers are typically 16 bytes. The device
+sector size is considerably larger (at least 512 bytes); thus, to apply encryption
+per sector, we have to utilize a block encryption mode inside a sector. Current
+FDE systems use CBC [6] or XTS [15] modes. The CBC mode has many known
+problems [4] and specific requirements (see the note in Section 3.3).
+The XTS mode, due to the internal parallel processing of blocks, can leak
+more information about a change in the plaintext than other modes. If only a
+single byte changes in a sector, then we can localize the change with the internal
+cipher block granularity. An ideal FDE system should produce a pseudo-random
+change of the entire sector data. Also, these modes produces the same plain-
+text data encrypted to the same sector always produce the same ciphertext. In
+cryptography, this means that such a system does not fully provide indistin-
+guishability under chosen plaintext attack (IND-CPA) [16, 17].
+3.2 Authenticated Encryption
+We have two options for integrity protection combined with device encryption:
+either to use Authenticated Encryption with Additional Data (AEAD) [18, 19]
+5
+[page 5]
+or to combine length-preserving encryption with an additional cryptographic
+integrity operation. The major difference is that for the combined mode, we
+can ignore integrity tags and decrypt the data without such tags. In the AEAD
+mode, the authentication is an integral part of decryption. Additionally, for
+the combined mode, we need to provide two separate keys (encryption and
+authentication), whereas the AEAD mode generally derives the authentication
+key internally. Both mentioned integrity methods calculate an authentication
+tag from the final ciphertext (encrypt-then-MAC).
+Mode Description
+AES-CBC AES [20] non-authenticated mode used in legacy FDE
+systems. [4]
+AES-XTS AES [20] non-authenticated mode used in recent FDE
+systems. [15]
+AES-GCM
+AES [20] in the Galois/Counter authenticated
+mode. [21] Due to only 96-bit nonce, it can be prob-
+lematic in the FDE context. [22]
+ChaCha20-Poly1305 Authenticated mode based on the ChaCha20 [23, 24]
+cipher and the Poly1305 authenticator.
+AEGIS128 / 256 AEAD ciphers based on AES round function (CAE-
+SAR [25] finalist) [26].
+MORUS640 / 1280
+AEAD ciphers designed for modern hardware optimiza-
+tions (CAESAR [25] finalist) [27].
+Table 4: Examples of encryption algorithms.
+The encryption operation output consists of the encrypted data and the au-
+thentication tag. Authentication mode with additional data (AEAD) calculates
+the authentication tag not only from the input data but also from additional
+metadata, called additional authentication data (AAD). Table 4 summarizes
+examples of the encryption modes mentioned in this text.
+3.3 Initialization Vectors
+The Initialization Vector (IV) is a value for an encryption mode that impacts
+encryption. In FDE, the IV must always be derived from a sector number (offset
+from the device start) to prevent malicious sector relocation. The sector number
+guarantees that the same data written to different sectors produce different
+ciphertexts. The proper use of IVs and nonces depends on the exact encryption
+mode and is critical for the security of the entire solution. Table 5 briefly
+describes the IV types used in our work. For the CBC mode, we must use an
+IV that an adversary cannot predict; otherwise, the IV value can be used (in
+combination with a specially formatted plaintext) to create special patterns in
+the ciphertext (watermarks) [4, 8]. Some encryption modes (such as XTS) solve
+this problem by encrypting the IV such that they can use a predictable sector
+number directly.
+6
+[page 6]
+The IV must always be unique per sector. In some cases, the IV must be a
+nonce (a public value that is never reused). Repeating an IV for different sectors
+not only opens a possibility to malicious sector relocation but can also violate
+a security restriction (in the GCM mode repeating a nonce value is fatal [28]).
+IV Description
+plain64 Sector as a 64-bit number (device offset). Used for the XTS
+mode [5].
+ESSIV Encrypted Salt-Sector IV. The sector number is encrypted using a
+salt as the key. The salt is derived from the device key with a hash
+function. Used for the CBC mode [5].
+random IV generated on every sector write from a Random Number Gener-
+ator (RNG). Used for AEAD modes (see section 5.4).
+Table 5: Initialization vectors (IV generators).
+3.4 Error Propagation in Encrypted Sector
+Random bit-flip
+in ciphertext
+} ciphertext
+⇓ to plaintext ⇓
+} CBC decryption
+} XTS decryption
+Figure 1: Error propagation in encrypted sector.
+With the symmetric encryption in the processing stack, error propagation is
+amplified. One bit flip causes a random corruption in at least one cipher block
+(typically 16 bytes) up to the entire sector. This is illustrated in Figure 1.
+Such a “random corruption” means that decrypted data are a product of the
+decryption of a modified ciphertext. By definition, modern ciphers [29] must
+produce a random-looking output. In other words, a user will see a block full
+of data garbage after decrypting corrupted data.
+For encryption, the change propagation is, in fact, a desirable effect. The
+ideal situation is that any change in the sector data is propagated to a pseudo-
+random change to the whole encrypted sector as illustrated in Figure 2.
+Intentional change
+in plaintext
+} plaintext
+⇓ to ciphertext ⇓
+} CBC
+} XTS-plain64
+} XTS-random
+Figure 2: Change propagation to encrypted sector.
+7
+[page 7]
+4 Metadata Storage Placement
+The absence of per-sector metadata (to store integrity protection data) is a
+well-known problem. Integrity protection requires a length expansion of the
+processed data and thus needs additional storage [30]. Common sector sizes are
+512 and 4096 bytes, and we need an independent metadata per-sector.
+4.1 Metadata in Hardware Sector
+A reliable way to handle integrity metadata is to do so directly in the device
+hardware sector. An in-sector integrity data approach appeared in 2003 as the
+T10 Data Integrity Field (DIF) extension for SCSI devices [31]. This idea was
+implemented by vendors as T10 Protection Information (T10-PI) where a sector
+is expanded by 8 bytes (the sector size is 520 bytes) [32]. For COTS devices,
+the DIF extension is quite rare, expensive and requires a special controller.
+The fixed provided metadata space is not large enough for cryptographic data
+integrity protection that requires storing an Initialization Vector to metadata.
+4.2 Metadata Stored Separately
+Per-sector metadata can be stored in a separate storage space on the same disk
+or an external fast storage [30]. We can also join several smaller hardware sectors
+and metadata into one large virtual sector presented to the upper layer. This
+approach is used in authenticated modes in the FreeBSD GEOM encryption
+system [33, 34]. The initial GEOM Based Disk Encryption (GBDE) [33] tried
+to use additional metadata for generated per-sector keys. This design does not
+provide safe atomic sector updates and also significantly decreases performance
+(throughput is only 20-25% of an underlying device) [35]. Some of these prob-
+lems were fixed by the GELI disk encryption [34]. Here, the upper layer uses
+a 4096-byte sector, while internally, it splits data into 512-byte native sectors
+(each contains its own data and metadata). In this case, for every presented
+sector, 8+1 native sectors are used. This concept ensures that integrity data
+are handled on the atomic hardware sectors. Although the above filesystem sees
+the 4096-byte sector as an atomic unit, the device operates with 512-byte units
+and can possibly interleave multiple writes. Another problem with this design
+is that the virtual sector is always larger than the native device sector. If the
+native sector is 4096 bytes, then the presented virtual sector can be larger than
+the optimal block size for the filesystem above (for some filesystems, the optimal
+size can be a page size, and thus, it is 4096 bytes in most situations).
+Enterprise storage vendors also implement a multiple-sector schema, gener-
+ally with 8 data sectors + 1 common metadata sector [12].
+4.3 Interleaved Metadata Sectors
+Our solution combines the use of a device integrity profile with a metadata
+per-sector stored independently in dedicated sectors. The presented sector size
+is configurable. We can use the same size as a native device, but we can also
+increase the presented sector size (atomicity is then ensured by journaling, as de-
+scribed in Section 4.4). The combined data and metadata are then presented to
+8
+[page 8]
+Metadata Space
+[bytes] 512B sector
+4 (32 bits)
+16 (128 bits)
+28 (224 bits)
+32 (256 bits)
+48 (284 bits)
+64 (512 bits)
+80 (640 bits)
+Table 6: Space for per-sector metadata.
+the block layer as a new virtual device with a specific integrity profile (software-
+emulated DIF-enabled device).
+Metadata Metadata
+Data Data
+Figure 3: Interleaved metadata sectors.
+The metadata are stored in special sectors that are interleaved with data
+sectors. According to the required metadata size, one sector contains a metadata
+store for several consecutive sectors. An illustration of this layout is provided in
+Figure 3. Required space examples are illustrated in Table 6. The intereleaving
+format easily allows to resize block device later (in specific steps according to
+interleaving parameters).
+The required size of additional sectors is calculated as follows:
+T agsP erSector
+T ags =
+sectors
+The use of storage is optimal (no wasted space) when the sector size is a
+multiple of the tag size. Additional metadata space (part of a device used for
+metadata) is calculated as
+T ags
+100
+Datasectors
+4.4 Recovery on Write Failure
+A device must provide atomic updating of both data and metadata. A situation
+in which one part is written to media while another part failed must not occur.
+Furthermore, metadata sectors are packed with tags for multiple sectors; thus,
+a write failure must not cause an integrity validation failure for other sectors.
+A metadata-enabled device must implement a data journal that provides a
+reliable recovery in the case of a power failure. The journal can be switched off
+if an upper layer provides its own protection of data.
+In some specific situations, a journal could provide unintended additional
+information about the encrypted device (such as last written data offsets or old
+data content of unfinished sector writes). A journal requires additional storage
+and decreases performance on write (data are written twice). The journal size
+is generally just a fraction of the device capacity.
+[%] Space [%]
+4096B sector
+0.78 0.10
+3.03 0.39
+5.26 0.68
+5.88 0.78
+9.09 1.16
+11.11 1.54
+14.29 1.92
+... ... ...
+SectorSize
+= b c
+T agSize
+Data
+sectors
+d e
+T agsP erSector
+sectors
+%.
++T agssectors
+9
+[page 9]
+5 Linux Kernel Implementation
+We split the solution into storage and cryptographic parts. The former provides
+an area for per-sector metadata for commercial off-the-shelf (COTS) storage
+devices. The latter extends disk encryption by cryptographically sound integrity
+protection. For key management, we extended the LUKS encryption system [36]
+to provide support for our integrity protection.
+Our approach is based on the existing block layer integrity profile infras-
+tructure [32] and is fully contained in the device-mapper kernel subsystem. The
+only condition is that the Linux kernel must be compiled with support for the
+block integrity profile infrastructure (CONFIG BLK DEV INTEGRITY option).
+The implementation is fully contained in the device-mapper kernel subsys-
+tem and consists of a new dm-integrity target that provides a virtual device
+with a configurable integrity profile and an extension of dm-crypt for using au-
+thenticated encryption. Our implementation has been available in the mainline
+Linux kernel since version 4.12 [37].
+The principle of the device-mapper architecture is that separate functions are
+combined by stacking several devices, each with a specific target that implements
+the needed function.
+For active integrity-enabled encryption, there are three stacked devices:
+• dm-crypt device (encrypts and authenticates data),
+• dm-integrity device (provides per-sector metadata) and
+• an underlying block device (disk or partition).
+The top-level device is available to a user and can be used directly by an
+application or an arbitrary filesystem. The dm-integrity device can also operate
+in a standalone mode (as described in Section 5.1); in this case, the dm-crypt
+device is omitted.
+5.1 The dm-integrity Module
+The implemented dm-integrity device-mapper target creates a virtual device
+with arbitrary-sized per-sector metadata over the standard block device and
+presents it to the system as a device with a specific integrity profile. The driver
+implements an optional data journal.
+The dm-integrity target can operate in two modes:
+• as a provider of per-sector metadata for the upper device (as a dm-crypt
+target) or
+• in standalone mode, where it calculates and maintains basic data integrity
+checksums itself.
+At the device initialization step, the integrity target takes the underlying
+device and tag size and then writes the superblock to the device. The following
+activations then just read data from the superblock. An activated device creates
+a new integrity profile named DM-DIF-EXT-TAG.
+The additional metadata are produced by the driver on top of the integrity
+module (integrity module only processes metadata, it does not allocate them).
+For reads, it combines the data and metadata sectors and submits them to
+the upper layer. For writes, it splits data and metadata and submits new I/O
+requests to the underlying device.
+10
+[page 10]
+5.2 The dm-crypt Extension
+The dm-crypt module is a Linux in-kernel implementation of FDE. To support
+authenticated encryption, we implemented the following parts:
+• new parameter and configuration table format for integrity protection
+AEAD specification,
+• interface to the underlying I/O integrity profile
+(provided by dm-integrity),
+• processing of requests specified in Section 5.3,
+• new random-IV generator and
+• configurable encryption sector size.
+All cryptographic primitives are provided by the kernel cryptographic API.
+This provides us with all the hardware support and acceleration available on a
+particular hardware platform. The composed AEAD mode requires an indepen-
+dent key for integrity; thus, the activation requires that the userspace provides
+a key that is internally split into encryption and integrity parts.
+When an integrity check fails, the entire I/O request is marked as failed with
+the specific error code (EILSEQ) and returned to the block layer. To achieve
+availability of data, a user can then stack redundant storage mapping (usually
+RAID) above such an integrity protected device; this layer then should react to
+a detected error by redirecting the operation to another redundant device.
+The reality in current Linux RAID implementation is that it quietly amplifies
+silent data corruption, as experiment with stacking dm-integrity device below
+RAID shows [38]. Here the adidtional authenticated layer actually stopped
+RAID mechanism from working with corrupted data.
+5.3 Sector Authenticated Encryption
+To perform an authenticated encryption operation over a sector, we define the
+format of a sector authentication request (Table 7). The additional data (AAD)
+for our request contain the sector number and the IV.
+Such a request detects a sector misplacement and a corrupted IV. The re-
+quest definition is compatible with the IEEE 1619 storage standard [21, 39].
+AAD DATA AUTH
+authenticated authenticated + encrypted TAG
+sector IV data in/out tag
+Table 7: AEAD sector authentication request.
+5.4 Random IV
+We store persistent IV data with the additional per-sector metadata. With
+the available extra metadata space, we define a new random-IV. The random-
+IV regenerates its value on every write operation by reading it from a system
+Random Number Generator (RNG). The random-IV length should be at least
+128 bits to avoid collision (expecting that an attacker has the capability to
+record all previous Initialization Vectors and sectors).
+Since stored values are visible to an adversary, the random-IV cannot be
+used for modes that require unpredictable IVs.
+11
+[page 11]
+Some systems could be slow if the RNG is not able to produce this amount
+of random data. However, our tests in Section 6 with a recent kernel show that
+the performance of the system RNG does not cause any noticeable problems.
+The only limitation of the random-IV is that during the early boot (before
+the RNG is initialized), the system must avoid writes to the device.
+typically boot from a read-only device, and the RNG is properly seeded during
+this phase and becomes fully operational; thus, it is not an issue.
+For the XTS mode and additional authentication tag with a random IV, we
+can improve change propagation as the entire sector is always pseudo-randomly
+changed on each write, independently of the plaintext data content (as illus-
+trated in Figure 2). The random IV must not be used with length-preserving
+XTS mode (without authentication tag) because in this mode decryption no
+longer depends on sector position (sector relocation attacks are possible).
+5.5 Formatting the Device
+The integrity tag is calculated for all sectors, including sectors that are not in
+use. On the initial activation, the device has to recalculate all integrity tags;
+otherwise, all reads fail with an integrity error. Such an integrity error can occur
+even on the initial device scan (newly appeared device is automatically scanned
+for known signatures).
+The initial device formatting is quite time consuming, but fortunately, it
+must be done only once during the disk initialization phase.
+tools should perform this step automatically. We implemented such a function
+in the LUKS [36] cryptsetup tool.
+Encryption
+and
+Integrity Mode
+NULL cipher: no encryption, no integrity
+no encryption, CRC32 integrity
+AES256-XTS-plain64, no integrity
+AES256-XTS-random, no integrity
+AES256-GCM-random, AEAD integrity
+AES256-XTS-random, integrity HMAC-SHA256
+ChaCha20-random, integrity Poly1305
+AEGIS128-random, AEAD integrity
+AEGIS256-random, AEAD integrity
+MORUS640-random, AEAD integrity
+MORUS1280-random, AEAD integrity
+Table 8: Tested encryption modes and metadata size.
+12
+Systems
+Disk encryption
+Metadata
+IV TAG
+[bytes] [bytes]
+- -
+- 4
+- -
+16 -
+12 16
+16 32
+16 32
+16 16
+16 32
+16 16
+16 16
+[page 12]
+6 Performance
+We present three simple performance benchmarks to investigate the usability of
+our solution. The first benchmark is a simple benchmark for linear access to the
+device (read or write), the second is a synthetic I/O benchmark with interleaved
+reads and writes, and the third is a C-code compilation time benchmark with
+the underlying filesystem backed by our integrity protected device.
+We used the mainline kernel 4.17 [37] with additional AEAD modules for
+AEGIS and MORUS [40] and cryptsetup tool [36].
+installation of the Fedora Linux, were repeated five times, and the arithmetic
+mean with the standard deviation (in the format
+All cryptographic hardware acceleration modules were loaded.
+The hardware configuration represents a typical desktop configuration that
+we expect our solution would be used and is described in Table 9.
+Tests on more older hardware (Lenovo laptop, see Table 10) was part of the
+abridged publication [1]. These tests used kernel 4.12 and do not include new
+AEAD modes implementations (not available at that time).
+Hardware Configuration #1
+Intel Core i7-4790 3.60 GHz CPU (4 cores)
+CPU has AES-NI, SSE3 and AVX2 instructions
+32 GB RAM DDR3 1600 MHz
+Samsung SSD 850 Pro 512 GB, 2
+Table 9: Hardware configuration for desktop test.
+Hardware Configuration #2
+Lenovo x240 laptop
+Intel Core i7-4600U 2.10 GHz CPU (4 cores)
+CPU has AES-NI and SSE3 instructions
+8 GB RAM Micron DDR3 1600 MHz
+Toshiba THNSFJ256GCSU 256 GB SSD, 2
+Table 10: Hardware configuration for older laptop test.
+6.1 Linear Access
+We ran tests that measured the speed of reads and writes to the entire device.
+The I/O block size was fixed to 4 kB (presenting a page cache I/O that always
+produces a page-sized I/O as the minimum).
+We ran the tests both with the dm-integrity
+journal (this simulates a situation when a journaling is already present on an
+upper layer). The measured data are presented in Figure 4 and Figure 5.
+13
+The tests ran on a basic
+value ±SD) is then presented.
+′′
+.5 Drive
+′′
+.5 Drive
+data journal and without the
+[page 13]
+WRITE
+4k blocks
+NO JOURNAL
+251
+READ
+4k blocks
+NO JOURNAL
+190
+190
+184
+191
+180
+WRITE
+189
+4k blocks 190
+196
+199
+252
+READ
+4k blocks
+0 100 200 300 400
+Throughput [MB/s]
+Figure 4: Device throughput on a solid-state disk (desktop).
+14
+Morus1280
+446
+Morus640
+446
+439 Aegis256
+445
+Aegis128
+434
+446 AES-XTS,HMAC-SHA256
+446
+ChaCha20,Poly1305
+453
+466
+AES-GCM
+466
+448 AES-XTS-random (no integrity)
+466
+AES-XTS (no integrity)
+NULL cipher
+494
+CRC32 (no encryption)
+494
+492
+underlying device
+494
+494
+494
+497
+509
+509
+393
+510
+466
+466
+466
+495
+495
+492
+495
+495
+495
+497
+509
+509
+494
+510
+500 600
+[page 14]
+118,3 ±1,4
+128,1 ±3,0
+WRITE
+125,5 ±3,2
+4k blocks 129,1 ±3,2
+141,2 ±2,4
+NO JOURNAL
+131,1 ±4,3
+143,1 ±3,7
+READ
+4k blocks
+NO JOURNAL
+94,3 ±1,1
+109,5 ±1,5
+110,8 ±0,7
+WRITE
+113,2 ±0,7
+4k blocks
+140,1 ±2,2
+115,3 ±1,4
+143,1 ±3,7
+READ
+4k blocks
+0 50 100 150 200
+Throughput [MB/s]
+Figure 5: Device throughput on a laptop solid-state disk.
+The measured data show that the overhead of the length-preserving encryp-
+tion in this scenario is almost negligible.
+write operation.
+Disabling the data journal has an effect only for write operations. The most
+visible output is the overhead of additional metadata processing. The overhead
+of cryptographic data integrity processing is visible for all authenticated modes.
+6.2 Random I/O Throughput
+We simulated workload with the fio [41] (Flexible I/O Tester) utility. We used
+a fio profile simulating mixed reads (70%) and writes (30%) that generates
+random data access offsets with I/O operations of the 8k block in size. The test
+uses 16 parallel jobs, asynchronous I/Os and runs for at least 100 seconds.
+The exact parameters of the fio command were as follows:
+fio -- filename = < DEVICE >
+-- direct =0 -- bs =8 k -- rw randrw :16
+-- refill_buffers -- norandommap
+-- randrepeat =0 -- ioengine = libaio
+-- rwmixread =70 -- iodepth =16
+-- numjobs =16 -- runtime =100
+15
+AES-XTS,HMAC-SHA256
+ChaCha20,Poly1305
+AES-GCM
+AES-XTS-random (no integrity)
+AES-XTS (no integrity)
+CRC32 (no encryption)
+underlying device
+224,1 ±0,6
+453,1 ±3,4
+471,1 ±1,1
+480,9 ±1,9
+487,3 ±0,2
+474,3 ±2,6
+486,0 ±1,3
+223,7 ±0,7
+453,1 ±2,3
+471,0 ±0,1
+481,3 ±0,1
+487,2 ±0,4
+472,7 ±1,9
+486,0 ±1,3
+250 300 350 400 450 500
+The only visible overhead is for the
+[page 15]
+445
+439
+439
+438
+Random
+372
+WRITE (30%)
+448
+447
+8k blocks
+471
+NO JOURNAL
+465
+465
+537
+561
+Random
+READ (70%)
+8k blocks
+NO JOURNAL
+176
+173
+184
+177
+171
+Random
+177
+WRITE (30%)
+183
+8k blocks
+180
+465
+465
+185
+561
+410
+403
+429
+413
+400
+Random
+414
+READ (70%)
+427
+8k blocks
+420
+431
+0 200 400 600 800
+Throughput [MB/s]
+Figure 6: fio simulated load on a solid-state disk (desktop).
+16
+Morus1280
+Morus640
+Aegis256
+Aegis128
+AES-XTS,HMAC-SHA256
+ChaCha20,Poly1305
+AES-GCM
+AES-XTS-random (no integrity)
+AES-XTS (no integrity)
+NULL cipher
+1037
+CRC32 (no encryption)
+1024
+1025
+underlying device
+1022
+868
+1044
+1042
+1098
+1084
+1085
+1253
+1309
+1084
+1085
+1309
+1000 1200 1400
+[page 16]
+61,6 ±2,1
+82,7 ±
+Random
+85,4
+WRITE (30%)
+92,3
+8k blocks
+NO JOURNAL
+95,0
+Random
+READ (70%)
+8k blocks
+NO JOURNAL
+44,6 ±0,6
+51,5 ±2,0
+Random
+54,0 ±6,8
+WRITE (30%) 56,9 ±7,3
+96,5
+8k blocks
+55,9 ±1,5
+Random
+READ (70%)
+8k blocks
+0 50 100
+Throughput [MB/s]
+Figure 7: fio simulated load on a laptop solid-state disk.
+This test should represent the worst case scenario in our comparison. The
+measured results are presented in Figures 6 and 7. We can see that a journal has
+a small effect in this scenario; the major visible slowdown is in the additional
+metadata processing.
+6.3 Compilation Time Test
+This test simulates a very simple application workload and measures the over-
+head of an integrity-protected storage in a loaded system (common laptop use).
+The test unpacks mainline Linux kernel sources, flushes memory caches and
+measures the compilation time of a specific kernel configuration (compilation
+uses all available CPU cores in parallel). We used the
+parameters over our device in this scenario.
+The measured times are presented in Table 11. We also measured the same
+encryption mode with the dm-integrity
+From the measured numbers, we can see that the slowdown varies in all
+cases under 10%. Neither data journal nor authenticated encryption presents a
+significant slowdown with this type of workload.
+17
+AES-XTS,HMAC-SHA256
+ChaCha20,Poly1305
+3,3
+AES-GCM
+±3,2
+±2,7 AES-XTS-random (no integrity)
+96,7 ±3,6
+AES-XTS (no integrity)
+±3,3
+99,8 ±2,9 CRC32 (no encryption)
+underlying device
+143,3 ±5,2
+192,7 ±7,8
+199,5 ±7,7
+215,3 ±6,3
+225,4 ±8,4
+221,8 ±8,2
+232,8 ±6,4
+±2,8
+99,8 ±2,9
+104,2 ±1,6
+120,3 ±4,8
+126,1 ±15,7
+132,6 ±17,0
+225,1 ±6,7
+130,6 ±3,3
+232,8 ±6,4
+150 200 250
+xfs filesystem with default
+journal switched off.
+[page 17]
+Encryption mode
+and
+Authentication mode
+underlying device
+CRC32 checksum
+NULL cipher
+AES-XTS-plain64
+AES-XTS-random
+AES-GCM-random
+integrity AEAD
+AES-XTS-random
+integrity HMAC-SHA256
+ChaCha20-random
+integrity Poly1305
+AEGIS128-random
+integrity AEAD
+AEGIS256-random
+integrity AEAD
+MORUS640-random
+integrity AEAD
+MORUS1280-random
+integrity AEAD
+Table 11: Compilation time test for desktop test.
+7 Conclusions
+Our goal was not only to show that the combination of confidentiality and cryp-
+tographic data integrity protection is possible at the FDE layer, but also to
+highlight the need for proper cryptographic data integrity protection in general.
+We focused on existing COTS devices without any specific hardware require-
+ments. Almost all laptops are currently delivered with an SSD. In this scenario,
+the performance evaluation shows that our data integrity protection is usable
+for these systems.
+Our solution is based on existing concepts only, even though the proposed
+authenticated encryption request format is designed to be compliant with the
+IEEE 1619.1 standard [39]. This helps the deployment of our integrity protection
+to systems that require security certifications.
+The dm-integrity module provides a generic solution for additional metadata
+per sector by emulating HW-based DIF profiles with a software-defined function.
+The price to pay is decreased storage performance and storage capacity, but we
+18
+SSD
+SSD
+(no journal)
+[seconds]
+[seconds]
+1356,2 ±40,9
+1343,4 ±13,9 1346,6 ±31,7
+1365,5 ±39,9
+1341,6 ±11,4
+1352,9 ±26,8 1335,1 ±24,1
+1347,8 ±26,4 1358,2 ±55,8
+1343,8 ±7,3 1330,0 ±19,2
+1364,5 ±38,0 1370,5 ±39,2
+1353,5 ±59,6 1339,7 ±47,2
+1342,7 ±35,4 1363,7 ±36,3
+1355,4 ±16,9 1361,1 ±15,8
+1344,5 ±18,7 1340,6 ±21,5
+[page 18]
+believe this is balanced by a zero-cost investment in required hardware (our
+solution just uses existing COTS devices).
+Our practical implementation has shown that the performance is in many
+situations already acceptable for recent systems with SSDs and could be in a
+limited scope also for devices with rotational drives.
+The optimization of the dm-crypt FDE implementation in Linux took several
+years until it achieved today’s performance; thus, we expect that the combina-
+tion with the dm-integrity will follow a similar path.
+The extension to dm-crypt FDE is also, as it was a major design goal,
+algorithm-agnostic. The configuration of another encryption mode is just a
+configuration option.
+As a parallel effort [40] to our work, an implementation of new AEAGIS [26]
+and MORUS [27] authenticated modes for Linux kernel was finished, and we can
+say that the authentication encryption algorithm of choice today is one of these
+CAESAR [25] finalists. Even if there is a better AEAD mode introduced later
+(like a new GCM-SIV [28, 42]), it can be easily used with our solution once
+it becomes available. Both configurable metadata per-sector and encryption
+upgrades of algorithms are the major advantages to hardware-based encryption
+solutions, where any reconfiguration during their lifetime is almost impossible.
+All code presented in this work is released under the open-source GPL2
+license and has been included in the Linux mainline kernel since the version 4.12
+(new AEAD modes since the version 4.18) and userspace cryptsetup tool [36]
+since the version 2.0.0.
+7.1 Future Work
+Integrity protection is generally used on a higher layer than device sectors [43].
+The dm-integrity feature could be used later even for another task such as an
+application-level integrity protection (application could send its own data to be
+stored on per-sector level) of storing additional Forward Error Correction codes
+(the storage could then not only detect integrity problems but also fix basic
+random data corruptions).
+Additionally, the same principle can be applied to new storage device types,
+such as persistent memory (or any byte-addressable persistent storage), where
+we can easily increase the size of the additional authentication tag (in principle,
+we can use virtual sector of any size). In this case, the dm-integrity layer can be
+omitted (the atomicity of data and metadata writes is provided by the storage
+itself), while the dm-crypt cryptographic part of the solution remains the same.
+Acknowledgments.
+The authors thank Arno Wagner, John Strunk, Ondrej Mosn´aˇcek, Virgil Gligor
+and Ric Wheeler for valuable comments.
+References
+[1] Milan Broˇz et al. Practical Cryptographic Data Integrity Protection with Full Disk
+Encryption. In SEC 2018: ICT Systems Security and Privacy Protection. Springer
+International Publishing, 2018.
+[2] Andrew Krioukov et al. Parity Lost and Parity Regained. In Proceedings of the 6th
+USENIX Conference on File and Storage Technologies. USENIX Association, 2008.
+19
+[page 19]
+[3] Sven T¨urpe et al. Attacking the BitLocker Boot Process. In Proceedings of the 2nd
+International Conference on Trusted Computing, Trust ’09, Berlin, Heidelberg, 2009.
+Springer-Verlag.
+[4] Clemens Fruhwirth. New methods in hard disk encryption. PhD thesis, Institute for
+Computer Languages Theory and Logic Group, Vienna University of Technology, 2005.
+[5] dm-crypt: Linux device-mapper crypto target, 2018. https://gitlab.com/cryptsetup/
+cryptsetup/wikis/DMCrypt.
+[6] Niels Ferguson. AES-CBC + Elephant diffuser: A disk encryption algorithm for Windows
+Vista, 2006. Microsoft Corporation.
+[7] Gunnar Alendal et al. got HW crypto? On the (in)security of a Self-Encrypting Drive
+series. IACR Cryptology ePrint Archive, 2015.
+[8] Markku-Juhani O. Saarinen. Encrypted Watermarks and Linux Laptop Security. In
+Workshop on Information Security Applications, Revised Selected Papers, 2005.
+[9] Thomas Martin et al. The 2016 Analysis of Information Remaining on Computer Hard
+Disks Offered for Sale on the Second Hand Market in the UAE. Journal of Digital
+Forensics, Security and Law, 4(4), 2016.
+[10] Erik Riedel et al. A Framework for Evaluating Storage System Security. In Proceedings
+of the 1st USENIX Conference on File and Storage Technologies, volume 2. USENIX
+Association, 2002.
+[11] M. Tischer et al. Users Really Do Plug in USB Drives They Find. In 2016 IEEE
+Symposium on Security and Privacy (SP), 2016.
+[12] Lakshmi N. Bairavasundaram et al. An analysis of data corruption in the storage stack.
+ACM Transactions on Storage, 4(3), 2008.
+[13] Julian Satran et al. Internet Protocol Small Computer System Interface (iSCSI) Cyclic
+Redundancy Check (CRC)/Checksum Considerations. RFC 7539, 2015.
+[14] Marten van Dijk et al. Offline Untrusted Storage with Immediate Detection of Forking
+and Replay Attacks. In Proceedings of the 2007 ACM Workshop on Scalable Trusted
+Computing, STC ’07. ACM, 2007.
+[15] Morris J. Dworkin. SP 800-38E. Recommendation for Block Cipher Modes of Operation:
+The XTS-AES Mode for Confidentiality on Storage Devices, 2010. NIST.
+[16] Kristian Gjøsteen. Security Notions for Disk Encryption. In ESORICS 2005: 10th
+European Symposium on Research in Computer Security. Springer Berlin Heidelberg,
+2005.
+[17] Louiza Khati et al. Full Disk Encryption: Bridging Theory and Practice. Springer
+International Publishing, 2017.
+[18] Mihir Bellare et al. Authenticated encryption: Relations among notions and analysis of
+the generic composition paradigm. J. Cryptol., 21(4), 2008.
+[19] Phillip Rogaway. Authenticated-encryption with associated-data. In Proceedings of the
+9th ACM Conference on Computer and Communications Security, 2002.
+[20] FIPS Publication 197, The Advanced Encryption Standard (AES), 2001. U.S.
+DoC/NIST.
+[21] Morris J. Dworkin. SP 800-38D. Recommendation for Block Cipher Modes of Operation:
+Galois/Counter Mode (GCM) and GMAC, 2007. NIST.
+[22] Hanno B¨ock et al. Nonce-Disrespecting Adversaries: Practical Forgery Attacks on GCM
+in TLS. IACR Cryptology ePrint Archive, 2016.
+[23] Daniel J. Bernstein. ChaCha, a variant of Salsa20, 2008. https://cr.yp.to/chacha/
+chacha-20080120.pdf.
+[24] Yoav Nir et al. ChaCha20 and Poly1305 for IETF Protocols. RFC 7539, 2015.
+[25] CAESAR: Competition for Authenticated Encryption: Security, Applicability, and Ro-
+bustness, 2016. https://competitions.cr.yp.to/caesar.html.
+[26] Hongjun Wu and Bart Preneel. AEGIS, A Fast Authenticated Encryption Algorithm
+(v1.1). Technical report, 2016. https://competitions.cr.yp.to/round3/aegisv11.pdf.
+[27] Hongjun Wu and Tao Huang. The Authenticated Cipher MORUS (v2). Technical report,
+2016. https://competitions.cr.yp.to/round3/morusv2.pdf.
+20
+[page 20]
+[28] Shay Gueron et al. GCM-SIV: Full Nonce Misuse-Resistant Authenticated Encryption
+at Under One Cycle per Byte. Cryptology ePrint Archive, 2015.
+[29] Niels Ferguson et al. Cryptography Engineering: Design Principles and Practical Appli-
+cations. Wiley Publishing, 2010.
+[30] Gopalan Sivathanu et al. Ensuring data integrity in storage: Techniques and applications.
+In ACM Workshop on Storage Security and Survivability, 2005.
+[31] Keith Holt. End-to-End Data Protection Justification, 2003. T10 Technical Committee
+proposal letter,http://www.t10.org/ftp/t10/document.03/03-224r0.pdf.
+[32] Martin K. Petersen. T10 Data Integrity Feature (Logical Block Guarding), 2007. Linux
+Storage & Filesystem Workshop.
+[33] Poul-Henning Kamp. GBDE: GEOM Based Disk Encryption. In Proceedings of the BSD
+Conference 2003 on BSD Conference. USENIX, 2003.
+[34] Pawel Jakub Dawidek. FreeBSD GELI encryption system, 2011. https://github.com/
+freebsd/freebsd/blob/master/sys/geom/eli/g_eli_integrity.c.
+[35] Roland C. Dowdeswell. Initial Analysis of GBDE, 2003. http://www.imrryr.org/~elric/
+cgd/gbde-analysis2.pdf.
+[36] LUKS: Linux Unified Key Setup, 2018. https://gitlab.com/cryptsetup/cryptsetup.
+[37] Linux mainline kernel archive, 2018. https://kernel.org.
+[38] Hubert Kario. RAID doesn’t work!, 2018. https://securitypitfalls.wordpress.com/
+2018/05/08/raid-doesnt-work.
+[39] IEEE Standard for Authenticated Encryption With Length Expansion for Storage De-
+vices. IEEE Std 1619.1-2007, 2008.
+[40] Ondrej Mosn´aˇcek. Optimizing authenticated encryption algorithms. Master’s thesis,
+Masaryk University, Faculty of Informatics, Brno, 2018. https://is.muni.cz/th/qvh3t/.
+[41] Jens Axboe. Flexible I/O Tester, 2018. https://github.com/axboe/fio.
+[42] Yehuda Lindell et al. AES-GCM-SIV: Nonce Misuse-Resistant Authenticated Encryption.
+Internet-Draft draft-irtf-cfrg-gcmsiv-03, 2017.
+[43] Yupu Zhang et al. End-to-end Data Integrity for File Systems: A ZFS Case Study. In
+Proceedings of the 8th USENIX Conference on File and Storage Technologies. USENIX
+Association, 2010.
+21
+[page 21]
