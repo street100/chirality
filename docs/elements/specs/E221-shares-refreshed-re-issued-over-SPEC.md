@@ -3,7 +3,7 @@ element: E221
 slug: shares-refreshed-re-issued-over
 title: "**Shares refreshed and re-issued over E220: refresh consumes k shares of one split, rebuilds inside the ceremony, and splits the same …"
 design: arcs/parts/crypto-primitives-K62.md
-status: draft
+status: audited
 updated: 2026-10-04
 ---
 
