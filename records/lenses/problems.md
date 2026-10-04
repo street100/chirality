@@ -1584,3 +1584,17 @@
 - checked:  2026-10-03
 - owner:    none. Suggested [[arcs/enforcement-arc]]: a load-time refusal of a name its module neither defines nor imports, beside `enforcement/N46`'s `(end-module "<key>" <kind>)` marker, which gives the loader each extent's module.
 - from:     none
+
+### PRB-113 a record with a quantity-1 field is not linear, because `linear-ty` is never called and only `porttype` registers a linear data type
+
+- state:    OPEN
+- author:   unreviewed
+- note:     none
+- level:    arc
+- about:    lib/surface/data.chiral linear-kind, lib/typing/kernel.chiral is-linear
+- claim:    `lib/surface/data.chiral:325-330` says any quantity-1 field, or any field of linear type, makes a data type linear, and `lib/typing/kernel.chiral:323` calls the recursive `linear-ty` the loader's hook that populates `ldatas`. `docs/definitions/status-ledger.md:189` reads `is-linear` off the `latoms` and `ldatas` registries the loader populates. The E206 design rated its sponge state's linearity ENFORCED on that rule (`docs/arcs/parts/crypto-primitives-K4.md`, carrier row 1), and the arc leans on it for keyed state (`docs/arcs/crypto-primitives-arc.md:700`, `K44`).
+- measured: **2026-10-03.** `is-linear` at `lib/typing/kernel.chiral:325-330` answers true for a data type only when its name is in `sig-ldatas`. The one site that adds a name is `sig-add-linear-data` on the `porttype` path at `lib/surface/parse.chiral:705-707`. `linear-ty` at `lib/surface/data.chiral:360-383` has no caller outside its own recursion. The E206 SPEC run's probes (`docs/elements/specs/E206-keccak-sponge-SPEC.md` §2, `0911f65`): a record holding a state in a quantity-1 field, squeezed twice by a caller binding it at ω, compiles and prints the same value twice; the double use is refused only when the caller writes its own binder at quantity 1, with the field at 1 or at ω.
+- evidence: re-runnable: the P1 and P2 probes as the SPEC's §2 states them. `lib/typing/kernel.chiral:323-330`; `lib/surface/parse.chiral:705-707`; `lib/surface/data.chiral:325-383`.
+- checked:  2026-10-03
+- owner:    none. Suggested: the language lane, a load-time call of `linear-ty` on every `data` declaration that registers a linear result in `ldatas`. Blocks E206 (`crypto-primitives/K4`) as designed, and probably reaches the precedent at `lib/protocol/grid.chiral:28-30`, unprobed.
+- from:     none
