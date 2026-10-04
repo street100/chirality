@@ -33,9 +33,9 @@ The row is `kind: law` and `origin: new`. Both come from the roster cell at
 `docs/arcs/crypto-primitives-arc.md:202`, which also fixes `req` at 1 and 2. ⚑ The cell sat at `:124` when this was written, and its ⚑ of 2026-10-03 is the one this part answers, CP-13.
 
 **This row was dispatched into `element-design` by an author ruling.** The arc's
-own dispatch note at `docs/arcs/crypto-primitives-arc.md:184-190` routes the six
+own dispatch note at `docs/arcs/crypto-primitives-arc.md:373-380` routes the
 translation rows into the `translate` skill and states that dispatching one here
-"would produce a design for an object nobody has read". That objection is
+"would produce a design for an object nobody has read". ⚑ Audit 2026-10-03: the note sat at `:184-190` and named six rows when this was written. It names seven now, `K1`, `K3`, `K7`, `K8`, `K11`, `K12` and `K34`. That objection is
 discharged for K1 and for no other translation row: [[records/findings]] FD-13
 read the object against three pins on 2026-09-07, so the object is read and the
 design that follows is the scoping decision the `translate` run would otherwise
@@ -67,21 +67,21 @@ conformance map.
 | one artifact, 141 lines, `status: draft` | `docs/translations/aead-chacha20-poly1305.md:5` | IMPLEMENTED and unaudited | check AL |
 | its citations: **13**, all resolving, 0 moved, 0 unresolved | `tools/xlat/xlat.sh check`, run 2026-09-07 and re-run 2026-09-23 | measured | check AL |
 | ⚑ **the 12 was a blind spot, not a count.** `xlat check` read one citation per line until 2026-09-23, and this file's thirteenth was a span hard-wrapped across two lines, which the old tool matched nothing on and skipped in silence. The re-wrap and the rebuilt checker are the same day's work | `tools/xlat/xlat.sh:224-354` | measured | check AL |
-| the resolver: quote uniqueness, line agreement, nine stage headings | `tools/xlat/xlat.sh:229-274` | ENFORCED | `ledger-lint` check AL |
-| the gate that makes running it mandatory | `tools/ledger-lint/ledger-lint.py:2303` | ENFORCED | the suite |
-| the gate for a quotation outside the tier | `tools/ledger-lint/ledger-lint.py:2348` | ENFORCED | `xlat unpinned` |
+| the resolver: quote uniqueness, line agreement, nine stage headings | `tools/xlat/xlat.sh:244-354` ⚑ was `:229-274` before the 2026-09-23 rebuild | ENFORCED | `ledger-lint` check AL |
+| the gate that makes running it mandatory | `tools/ledger-lint/ledger-lint.py:2630`, `check_al` ⚑ was `:2303` | ENFORCED | the suite |
+| the gate for a quotation outside the tier | `tools/ledger-lint/ledger-lint.py:2692`, `check_am` ⚑ was `:2348` | ENFORCED | `xlat unpinned` |
 | the gather manifest form: slot, source id, state, note | `.planning/sources/aead-chacha20-poly1305.gather` | IMPLEMENTED | `xlat gather`, `xlat bundle` |
 
 **Six pins now sit in `.planning/sources/`**, three of them Keccak's. `FIPS202`
 is 1,871 lines and `origin: transcribed`. `KECCAKSUM` is 481 lines and
 `origin: raw`. `ASCONSPEC` is 219 lines and `origin: raw`. The arc's blocker at
-`docs/arcs/crypto-primitives-arc.md:192-195` says K1 holds neither a manifest nor
+`docs/arcs/crypto-primitives-arc.md:382-385` says K1 holds neither a manifest nor
 pins. Half of that is now stale: the pins landed with FD-13. The manifest is
-still absent, and `xlat bundle` needs it before it can run.
+still absent, and `xlat bundle` needs it before it can run. ⚑ Audit 2026-10-03: the blocker sat at `:192-195` when this was written. The manifest landed 2026-09-24 in `9a46243`, so the whole blocker is stale, and §6's ⚑ records what it holds.
 
 ### The object, already read
 
-[[records/findings]] FD-13 (`records/findings.md:156`) is the measurement this
+[[records/findings]] FD-13 (`records/findings.md:225`) is the measurement this
 design rests on. What it established, against the three pins:
 
 | the claim | the pin | verdict |
@@ -107,7 +107,7 @@ between the two levels at `:122-127` rather than a cell in an instance table.
 |---|---|---|---|
 | a named-lane state record with no array, sixteen lanes | `lib/crypto/chacha.chiral:42-46` | ENFORCED | `qround`, `dround`, `st-add` |
 | a rotate built from shift, shift, or, fixed at 32 bits | `lib/crypto/chacha.chiral:24-25` | ENFORCED | every quarter round |
-| the closed `Op` sum, fifteen constructors and no rotate | `lib/prelude/prelude.chiral:36-39` | ENFORCED | the tal emitter, exhaustively |
+| the closed `Op` sum, fifteen constructors and no rotate. ⚑ Sixteen measured 2026-10-03, and still no rotate | `lib/prelude/prelude.chiral:36-39` | ENFORCED | the tal emitter, exhaustively |
 | the round count as a runtime `I64` argument | `lib/crypto/chacha.chiral:76-80` | ENFORCED | `chacha-block` |
 | the erased index idiom: a type index at quantity 0 with a runtime witness beside it | `lib/memory/mem-region.chiral:23-24` | ENFORCED | `region-open`, `mem-alloc` |
 | the crypto gate, 403 lines of shell | `tools/test/crypto.sh`, dispatched at `tools/test/run-tests.sh:367` | ENFORCED | phase 31 |
@@ -126,7 +126,7 @@ Measured by a tree-wide grep over `lib/`, `prog/` and `tools/test/` on
 2026-09-07: one hit, in a fixture comment about argument order at
 `tools/test/samples/e188_apply_spine.prog:31`. `docs/definitions/status-ledger.md`
 carries no rung for a digest, and its one crypto line at `:37` is about the
-unregistered gate phase.
+unregistered gate phase. ⚑ Audit 2026-10-03: `:39-40` records `crypto.sh` registered as Phase 31, measured 2026-10-01, which is the dispatch at `tools/test/run-tests.sh:367` the word-layer table cites.
 
 ## 3. The delta
 
@@ -135,7 +135,7 @@ Four things are missing, and one of them is a decision rather than a document.
 **1. The gather manifest.** `.planning/sources/` holds one `.gather` file and it
 is the AEAD's. `xlat bundle` reads the manifest and refuses without it, so the
 `translate` run for this object cannot start. The manifest is four tab-separated
-slots and the honest ones are named in §6.
+slots and the honest ones are named in §6. ⚑ Audit 2026-10-03: built. `.planning/sources/keccak-p.gather` landed 2026-09-24 in `9a46243` with all four slots run, so this item is no longer delta, and §6's ⚑ records it.
 
 **2. The artifact.** `docs/translations/` holds one file and it renders the
 AEAD. Nine sections, each with the tier's own obligation: §6 has to state what
@@ -168,7 +168,7 @@ whether Keccak-f[25] exists as a real module, which decides whether the
 artifact's law section can promise an exhaustive check at the smallest member. ⚑ **2026-10-03, CP-13:** `b = 1600`, the one width (`records/author-calls.md:78`), gives `w = 64`, so the first hole binds on the width the tree builds. The table's travel to `w = 32` lapses with that width. The second hole is closed: `records/author-calls.md:661` rules that Keccak-f[25], f[50] and f[100] do not exist, as modules or as test instances, and the law section promises no exhaustive check at a small member.
 
 **Verdict:** a real delta. Nothing in the tree renders this object, and the
-scoping decision in item 3 is unmade.
+scoping decision in item 3 is unmade. ⚑ Audit 2026-10-03: item 1 is built and item 4 closed, item 3 is made by §5 at `b = 1600`, and the delta left is item 2, the artifact. `docs/translations/` still holds only `README.md` and the AEAD.
 
 ## 4. The shapes
 
@@ -201,7 +201,7 @@ publishes two families and the roster row's own words name both halves. ⚑ **20
 - **Costs:** one more layer in §2, and a §6 that has to say which level the
   published vectors pin. They pin `f`, so `p` at an arbitrary `nr` has no vector
   and the artifact must say so. §7 gains one law: that the module's derivation of
-  the round count from `w` agrees with `12 + 2l` at all seven widths. ⚑ **2026-10-03, CP-13:** with no width index there is no derivation from `w` to check. The law at the one width is check 10 at `docs/arcs/crypto-primitives-arc.md:1072`: the 12-round member is rounds 12 to 23 of the full count, the rounds FIPS202:26 "match the last rounds of KECCAK-f [b], or vice versa", and the published dumps cover it from the state after round 11's ι to the output.
+  the round count from `w` agrees with `12 + 2l` at all seven widths. ⚑ **2026-10-03, CP-13:** with no width index, the session's reading at `records/author-calls.md:661` for the author to veto, there is no derivation from `w` to check. The law at the one width is check 10 at `docs/arcs/crypto-primitives-arc.md:1072`: the 12-round member is rounds 12 to 23 of the full count, the rounds FIPS202:26 "match the last rounds of KECCAK-f [b], or vice versa", and the published dumps cover it from the state after round 11's ι to the output.
 - **Forbids:** reading a free round index as a defect on its own. It also forbids
   a module that offers both levels as one type with no derivation between them,
   because §6 could then not name what the vectors cover.
@@ -242,7 +242,7 @@ at Keccak-p[800, nr]. ⚑ **2026-10-03, CP-13:** the 800-bit width lapsed under 
 | 1 | Which family is the translated object | RESOLVED | Shape B, on the three reasons above and FIPS202:14. ⚑ Read at `b = 1600` alone, `records/author-calls.md:78`, CP-13 |
 | 2 | Does a translation row mint an element | RESOLVED | No. `docs/elements/catalog.md:16` scopes the catalog to "Every element chirality needs its own implementation of", and `docs/translations/README.md:18` puts a translation upstream of the row that builds. §6 mints nothing and the artifact is the row's product |
 | 3 | Does the concept owe a bank | RESOLVED | No. [[banks/INDEX]] refracts chirality concepts and this object is external. §2 names the four banks that own the carriers |
-| 4 | Whether Ascon-p is a second instance, and so owes a second translation row | DEFERRED | `crypto-primitives/K2`. The question is `C2` at `.planning/CRYPTO-MODEL.md:508` and it does not change what Keccak is. K2 is the row that must show the module carries no parameter its families lack, and it is the row that discovers how many families there are ⚑ `records/author-calls.md:639` rules one permutation for the stack, which bears on this question, and the question stays with K2, CP-13 | ⚑ **RESOLVED 2026-10-03 by `records/author-calls.md:667`:** Ascon-p is no second permutation.
+| 4 | Whether Ascon-p is a second instance, and so owes a second translation row | ⚑ **RESOLVED** 2026-10-03, having been DEFERRED | `records/author-calls.md:667` rules Ascon-p no second permutation, beside Keccak-f[1600] or anywhere, so no second translation row is owed. It was deferred to `crypto-primitives/K2` as `C2` at `.planning/CRYPTO-MODEL.md:508`, and `records/author-calls.md:639` had ruled one permutation for the stack, CP-13 |
 | 5 | Repairing `.planning/CRYPTO-MODEL.md` §4's four slots, its `rows`-derived π, its θ-and-Σ pairing and its 24-round table | ⚑ **RESOLVED**, having been DEFERRED to `crypto-primitives/K2` | The `T1` ruling rewrote §4 on 2026-09-07 and `.planning/CRYPTO-MODEL.md:109-115` records the six FD-13 defects as the earlier draft's. ρ has a row at `:138`, π is `A[(x + 3y) mod 5, x, z]` at `:139` with no row-count term, Ascon's linear step sits at ρ's position at `:145-151`, and the instance table carries 22 at Keccak-p[800, nr] at `:167`. §3 item 4 carries the same correction |
 | 6 | The fidelity target: faithful to the specification's algorithm, or to the mathematics the algorithm computes | ⚑ **RESOLVED**, having been NEEDS-AUTHOR and the blocker on this row | `T1` was ruled on 2026-09-07, twenty minutes after this design was written. `.planning/CRYPTO-TRANSLATION.md:582` reads "**RULED 2026-09-07: the mathematics, realized as separated primitives.** The five step mappings are each their own primitive with its own signature. The family is the layer above them, and any fusion is a composition there that owes a proof of equality". So §2 of the artifact carries the five steps in their published order, each as its own mapping with its own signature, and any fused step is a composition at the family layer owing a proof of equality. The ruling reads the fork as a factoring: "separated steps reproduce the published order for free, and they are what gives requirement 3's differential gate two representations to compare", which is why the two §4 carrier tables the question weighed collapse to one |
 | 7 | Whether Keccak-f[25] is a real module or a test-only instance | ⚑ **RESOLVED** 2026-10-03, having been DEFERRED | `crypto-primitives/K16`, the law gate row, which owns "run exhaustively at the smallest member of each family". The open decision is `T7` at `.planning/CRYPTO-TRANSLATION.md:588` ⚑ `records/author-calls.md:661` rules that Keccak-f[25], f[50] and f[100] do not exist, as modules or as test instances, and `K16` is restated at `b = 1600` (`docs/arcs/crypto-primitives-arc.md:217`), CP-13 |
@@ -251,7 +251,7 @@ at Keccak-p[800, nr]. ⚑ **2026-10-03, CP-13:** the 800-bit width lapsed under 
 ⚑ **Question 6 set `status: blocked` and its ruling discharged it.** No question
 here is NEEDS-AUTHOR, the frontmatter reads `draft`, and no row is owed in
 [[records/author-calls]]. Questions 4 and 8 stay deferred to the rows named
-beside them. ⚑ Question 7 stood with them until `records/author-calls.md:661` resolved it, 2026-10-03, CP-13.
+beside them. ⚑ Question 8 alone stays deferred: `records/author-calls.md:667` resolved question 4, 2026-10-03. ⚑ Question 7 stood with them until `records/author-calls.md:661` resolved it, 2026-10-03, CP-13.
 
 ## 6. The mint packet
 
@@ -285,7 +285,7 @@ beside them. ⚑ Question 7 stood with them until `records/author-calls.md:661` 
   is 141 lines carrying 12 resolving citations over three pins. This object has
   three pins, one more open decision, and a step-by-step §2, so the estimate is
   the same order and no figure is claimed beyond it. No `lib/` or `prog/` file is
-  touched by this row.
+  touched by this row. ⚑ Audit 2026-10-03: the comparable artifact carries 13 resolving citations, §2's ⚑, and is 142 lines. This object's manifest names four pins with four more beside its `margin` slot, and §One width quotes `KECCAKREF` and `RFC9861`, so the estimate's basis of three pins is stale. No figure is claimed beyond the same order.
 - **Related:** [[arcs/crypto-primitives-arc]], [[goals/own-web]],
   [[translations/README]], [[records/findings]], [[banks/erasure]],
   [[banks/memory]], [[banks/verification]], [[decisions/decision-design-before-mint]],
@@ -306,13 +306,13 @@ The step formulas stay as published (`records/author-calls.md:621`).
 
 **The session's readings this design relies on, for the author's veto.** Two of the three at `records/author-calls.md:661`: the permutation module carries no width index and a lane is 64 bits; and bijectivity over every state is shown by no check, the round trip on samples with the per-step checks standing in its place as a limit (`docs/arcs/crypto-primitives-arc.md:1080-1090`).
 
-**What the artifact's laws and limits read against.** Its laws section states the ten checks at `docs/arcs/crypto-primitives-arc.md:1016-1078`, each of which cites the KECCAKREF lines that define its step. Its limits section carries the bijectivity limit above and the full-width shift of question 8.
+**What the artifact's laws and limits read against.** Its laws section states the ten checks at `docs/arcs/crypto-primitives-arc.md:1016-1078`. Checks 2 to 8 each cite the KECCAKREF lines that define their step; check 1 reads against the `KECCAKIV1600` dumps, check 9 against the plain form and `KECCAKIMPL`, and check 10 against `KECCAKIV1600` and `RFC9861`. Its limits section carries the bijectivity limit above and the full-width shift of question 8.
 
 **Requirement 9's four placements** (`docs/arcs/crypto-primitives-arc.md:1150-1195`), for the permutation this translation renders and `crypto-primitives/K2` builds. The carriers are unbuilt (`docs/arcs/crypto-primitives-arc.md:1186-1189`), so a placement with no carrier is stated as owed.
 
 | placement | the permutation |
 |---|---|
 | type indices | the round count `nr`, at 12 and 24 (`records/author-calls.md:639`). No width index, on the session's reading at `:661`. No key, context, use label, peer or channel: the published permutation takes FIPS202:26 "Input: string S of length b; number of rounds nr." and nothing more |
-| grades in and out | owed. The grade carrier (queue row GS2) and the secrecy label on `Bits n` (`records/author-calls.md:626`) are unbuilt. The constant-time judgment is `records/author-calls.md:660`, open. The steps are XOR, AND, NOT and rotation by public amounts (`records/author-calls.md:78`) |
+| grades in and out | owed. The grade carrier (queue row GS2) and the secrecy label on `Bits n` (`records/author-calls.md:626`) are unbuilt. The constant-time judgment is `records/author-calls.md:660`, open. The steps are XOR, AND, NOT and rotation (`records/author-calls.md:78`), each rotation by an offset fixed by the lane's coordinates, §2's ρ row |
 | witness | none. The permutation maps a state to a state and makes no check |
 | effects | none in the published definition, which returns FIPS202:26 "Output: string S of length b." The state updated in place that `records/author-calls.md:78` owes is `K4`'s and `K19`'s to place |
