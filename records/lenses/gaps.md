@@ -435,3 +435,17 @@ One row per entry. The schema, the states and the two axes are in `README.md`.
 - checked:  2026-10-04
 - owner:    none. Suggested: `key-custody/KC17`.
 - from:     none
+
+### GAP-32 a callback generic in `(type 0)` and applied at a concrete type does not lower, so a type held abstract by a callback is enforced at load and never runs
+
+- state:    open
+- author:   unreviewed
+- note:     none
+- level:    arc
+- about:    lib/lowering/upper/lower.chiral, type-generic callbacks
+- claim:    The keyed snapshot's second carrier (`docs/arcs/parts/crypto-primitives-K44.md`, `records/author-calls.md:687` option (b)) holds a type abstract by handing it to a callback generic in it, at quantity 1, so a caller can neither copy, drop, read nor leak it.
+- measured: **2026-10-04, K44 probes P1 to P8 (`b31f420`).** The checker refuses a copy (P2), a drop (P3), reading the lanes (P4, `case scrutinee has a non-data type`) and an escape into a copyable record (P5) at load. A callback generic in `(type 0)` applied at a concrete type fails `call target not lowered` (P1, P6, P8), while E214's callback generic over a `KeyIx` index lowers; a continuation that captures its context fails `lambda stays upper` (P7). Neighbour of GAP-29, which covers a concrete data-term index.
+- evidence: `docs/arcs/parts/crypto-primitives-K44.md` §2 probes P1 to P8; `lib/lowering/upper/lower.chiral:45-49`; `records/lenses/gaps.md` GAP-29.
+- checked:  2026-10-04
+- owner:    none. Suggested: the lowering arc, beside GAP-29.
+- from:     none
