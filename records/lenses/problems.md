@@ -1598,3 +1598,17 @@
 - checked:  2026-10-03
 - owner:    none. Suggested: the language lane, a load-time call of `linear-ty` on every `data` declaration that registers a linear result in `ldatas`. Blocks E206 (`crypto-primitives/K4`) as designed (CP-16 reopened its design). It reaches the precedent at `lib/protocol/grid.chiral:28-30`, measured by the CP-16 run: `(porttype Cap)`, `(extern burn (=> (1 c Cap) Unit))` and `(data Box () (box (1 c Cap)))`, a def taking the `Box` at ω cases it twice and burns the field each time, and it checks with exit 0, while a bare `Cap` at ω is refused at load. That probe is the fix's refusal row.
 - from:     none
+
+### PRB-114 a branch guarded by two comparisons joined with `and` learns neither bound, while the same guards nested as two cases prove
+
+- state:    OPEN
+- author:   unreviewed
+- note:     none
+- level:    source
+- about:    docs/definitions/status-ledger.md:208, refinement path-sensitivity
+- claim:    `docs/definitions/status-ledger.md:208`, the **Refinement types** row, claims path-sensitivity: a comparison-guarded branch learns the bound it proves, over a constant or a bare in-scope variable.
+- measured: **2026-10-03, by the E205 step 1 build (`82f6ce0`).** A loop guarded `(and (<=i 0 ir) (<i ir 24))` is refused `cannot prove refinement` at a call into `(refine I64 (>= 0) (< 24))`; the same two comparisons written as nested `case` forms prove, and an off-by-one guard in the nested form is refused as the negative control. A second finding beside it, outside the row's claim: `(rc-bit (+ j (* 7 ir)))` into a `(< 168)` refinement is refused under guards on both `j` and `ir`, which is why `rc-bit` at `lib/crypto/keccak-p.chiral:60` takes the round and the position as two arguments.
+- evidence: `lib/crypto/keccak-p.chiral:60`; the build's report on the E205 SPEC's step 1; re-runnable with any def guarding a refined call by `and` against the nested form.
+- checked:  2026-10-03
+- owner:    none. E205's step 4 round loop carries both guards and nests them until this closes. Per `docs/definitions/working-discipline.md:112`, a requirement this substrate's first permutation discovered.
+- from:     none
