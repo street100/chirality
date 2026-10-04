@@ -2,7 +2,7 @@
 node: decision-child-run-deadline
 layer: decision
 related: [records/author-calls, arcs/enforcement-arc, arcs/concurrency-arc, arcs/tool-authority-arc, arcs/zero-python-arc, arcs/sys-face-arc, decisions/decision-primitive-with-consumer, decisions/decision-lane-split, decisions/decision-work-ids, records/findings, working-discipline, index]
-status: draft
+status: narrowed
 updated: 2026-10-04
 ---
 
