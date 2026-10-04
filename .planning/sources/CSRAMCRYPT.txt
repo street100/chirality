@@ -1,0 +1,428 @@
+           RamCrypt: Kernel-based Address Space Encryption
+                      for User-mode Processes
+
+              Johannes Götzfried                                                      Tilo Müller                           Gabor Drescher
+            FAU Erlangen-Nuremberg                                         FAU Erlangen-Nuremberg                       FAU Erlangen-Nuremberg
+              johannes.goetzfried       tilo.mueller@cs.fau.de      gabor.drescher@cs.fau.de
+                  @cs.fau.de
+                           Stefan Nürnberger                Michael Backes
+                                        CISPA, Saarland University                                            MPI-SWS
+                                         nuernberger@cs.uni-                                          backes@mpi-sws.org
+                                             saarland.de
+
+ABSTRACT                                                                                        disclose process memory in plain. Once a swap file or core
+We present RamCrypt, a solution that allows unmodified                                          dump file exists on disk, it is only protected by logical means
+Linux processes to transparently work on encrypted data.                                        against illegal access; hence, it is susceptible to improper
+RamCrypt can be deployed and enabled on a per-process                                           configuration of access control or to starting a secondary
+basis without recompiling user-mode applications. In every                                      OS that is not constrained to adhere to the original access
+enabled process, data is only stored in cleartext for the                                       control restrictions. Similarly, kernel drivers, including those
+moment it is processed, and otherwise stays encrypted in                                        provided by third parties, are prone to error and can give
+RAM. In particular, the required encryption keys do not                                         attackers full access to the physical memory space. For exam-
+reside in RAM, but are stored in CPU registers only. Hence,                                     ple, Samsung’s official firmware for the Exynos chipset used
+RamCrypt effectively thwarts memory disclosure attacks,                                         in Android phones of the Galaxy series disclosed memory to
+which grant unauthorized access to process memory, as well                                      attackers by accidentally offering an unprotected /dev/mem
+as physical attacks such as cold boot and DMA attacks. In                                       device [1].
+its default configuration, RamCrypt exposes only up to 4                                        In addition to software-based attacks, an attacker can read
+memory pages in cleartext at the same time. For the nginx                                       the memory contents of the physical RAM, knowing that
+web server serving encrypted HTTPS pages under heavy                                            sensitive data of a process resides there at any given time.
+load, the necessary TLS secret key is hidden for 97% of its                                     Such attacks range from exploitable Firewire devices that
+time.                                                                                           have direct memory access [3, 5, 28] to cold boot attacks which
+                                                                                                physically transplant RAM modules into another machine [14,
+                                                                                                27, 13]. In either case, an attacker can completely recover
+Keywords                                                                                        arbitrary kernel and process memory.
+RAM Encryption, Memory Disclosure Attacks, Data Protec-                                         Moreover, since RAM constitutes a shared resource and,
+tion, Data Lifetime, Physical Attacks                                                           hence, portions of RAM are frequently re-used, improper
+                                                                                                de-classification or insufficient deletion may cause the inad-
+                                                                                                vertent disclosure of sensitive information [26]. To reduce the
+1.      INTRODUCTION                                                                            data lifetime of sensitive information used only briefly inside
+Process isolation and access control have proven to be concep-                                  a process, traditional approaches that wipe this data are
+tually elegant and widely deployed principles for preventing                                    conceptually hard to implement in a transparent manner [18].
+one process from accessing another process’ memory [19].                                        With transparent data encryption, however, all information
+In practice, however, the improper deployment of access                                         a process contains is always encrypted, and automatically
+control and side effects of memory optimizations and fre-                                       decrypted when accessed. With this approach, sensitive in-
+quently debugging undermine the principle of isolation, lead-                                   formation that is used seldom can be safely hidden without
+ing to unexpected disclosure of otherwise isolated memory [6].                                  requiring lifetime knowledge about it.
+Prominent examples of such inadvertent memory disclosures
+rely on established operating system design principles such
+as swap files and crash reports (so-called core dumps) that
+                                                                                                1.1    Our Contribution
+intentionally write process contents to disk, and thereby                                       In this paper, we propose RamCrypt, a kernel-assisted en-
+                                                                                                cryption of the entire address space for user-mode processes.
+Permission to make digital or hard copies of all or part of this work for personal or
+classroom use is granted without fee provided that copies are not made or distributed
+                                                                                                In detail, our contributions are:
+for profit or commercial advantage and that copies bear this notice and the full citation          • Sensitive data within the address space of a process
+on the first page. Copyrights for components of this work owned by others than the                    is encrypted on a per-page basis inside the OS page
+author(s) must be honored. Abstracting with credit is permitted. To copy otherwise, or
+republish, to post on servers or to redistribute to lists, requires prior specific permission
+                                                                                                      fault handler. Sensitive data within core dumps and
+and/or a fee. Request permissions from permissions@acm.org.                                           memory that get accessed by debuggers, for example,
+ASIA CCS ’16, May 30-June 03, 2016, Xi’an, China                                                      are therefore protected.
+ c 2016 Copyright held by the owner/author(s). Publication rights licensed to ACM.                 • Only a small working set of pages, also called the sliding
+ISBN 978-1-4503-4233-9/16/05. . . $15.00                                                              window, remains unencrypted at any given time. By
+DOI: http://dx.doi.org/10.1145/2897845.2897924
+     default, the size of this sliding window is four pages.     built upon the Linux kernel patch TRESOR [21], which is an
+   • The prototype implementation of RamCrypt leads to a         implementation of the AES algorithm for the Linux crypto
+     performance drawback of 25% for single-threaded tests       API. It only uses CPU registers to store the encryption key
+     of the sysbench benchmark suite. For multi-threaded         as well as any intermediate information like the AES key
+     tests, the performance drawback is generally higher         schedule. In fact, no cache or RAM is used to store any part
+     and heavily depends on the chosen sliding window size.      of the key or any intermediate state of the AES computation.
+     For non-protected programs, RamCrypt imposes no             To prevent intermediate states of AES entering RAM due
+     performance overhead.                                       to context switching, TRESOR is executed inside an atomic
+   • By using CPU-bound encryption, cryptographic keys           section in kernel mode. Inside those atomic section, inter-
+     are never stored in RAM, but solely inside CPU regis-       rupts are disabled. According to the authors of TRESOR,
+     ters over the entire uptime of a system. All user-mode      however, the interbench test suite has shown that interrupts
+     processes are protected with the same key, which is         are disabled only briefly such that system interactivity and
+     only visible in kernel mode.                                reaction times are not affected.
+   • RamCrypt can be enabled on a per-application basis by       To bootstrap TRESOR, the user has to type a password
+     setting a flag inside the ELF program header, without       during system start-up and after wake-up from suspend
+     the need for binary rewriting or recompilation.             mode, which is then used to derive the key stored in the
+RamCrypt is free software that is published under the GPL        debug registers. We patched TRESOR in a way that also a
+v2 and is available at https://www1.cs.fau.de/ramcrypt.          random key can be generated during start-up. This key is
+                                                                 protected against physical attacks like cold boot [14] because
+1.2    Related Work                                              debug registers are cleared after a CPU reset. An attacker
+CPU-bound encryption is somewhat related to our work but         would require logical access to a machine and must be able
+only protects a small fraction of sensitive data and not, for    to execute kernel code in order to read out the key.
+example, a whole process address space. Symmetric CPU-
+bound encryption schemes rage from register-based schemes        2.2    Linux Virtual Memory Management
+as operating system patch [21, 11] to hypervisor-based solu-     On a modern CPU, process isolation is realized by simulating
+tions [22, 10] and cache-based schemes [17]. There are even      pristine address spaces to each process, which cannot inter-
+CPU-bound encryption schemes for asymmetric encryption           fere with each other. Every process starts with an empty
+algorithms such as CPU-bound RSA implementations that            address space that is divided into so-called pages. While
+either are register based [9] or based on hardware transac-      executing code and accessing data, the necessary pages are
+tional memory [12]. All these solutions, however, just keep      loaded into the address space on demand by catching the first
+the encryption key and intermediate data out of memory           attempt to access them. Contiguous virtual pages do not
+but no other sensitive information because the secure storage    necessarily have to be backed by contiguous physical pages.
+area these solutions make use of is limited.                     Each access to a page is first handled in hardware by the
+Full memory encryption solutions are most related to our         Memory Management Unit (MMU), which translates access
+work. There are theoretical approaches [7] but also practical    to a virtual page into an actual physical page. Whenever
+implementations to encrypt, for example, swap space [25].        such a translation fails, the OS page fault handler is invoked
+Furthermore, a solution for embedded hardware [16] exists.       and determines whether missing pages need to be loaded or
+The only solution, however, that also targets the Linux ker-     if an access to invalid memory occurred. Since every access
+nel [24] is not publicly available and does not store the        to code and data has to go through the page fault handler at
+encryption key outside RAM. Thus, it does not protect effec-     least once, this is a suitable part to incorporate RamCrypt.
+tively against memory disclosure attacks.                        RamCrypt modifies the page fault handler such that not
+We are fully aware of Intel’s recently announced Software        only first accesses are caught, but it additionally ensures to
+Guard Extensions (SGX) [20] which amongst others also            catch the next access to that page again by manipulating
+encrypt the memory of software running within so-called          flags within the corresponding page table entry.
+enclaves. Currently, however, enclaves are restricted to a       An important concept of Linux’ memory management is
+static size and cannot dynamically grow after they have been     Copy-on-Write (COW): A new process under Linux is created
+initialized. Furthermore, existing programs cannot simply        with the help of the fork() system call, which might be
+be run within enclaves without modifications to either the       followed by a call to execve() to execute a new binary.
+program itself or at least the libraries, because the enclave    To make fork() an efficient system call, the entire address
+environment is restricted and syscalls are forbidden. Con-       space is not copied but only its virtual mappings point to the
+sequently, Intel’s SGX cannot provide binary compatibility       same physical pages. In order to avoid interference with the
+which is one of the design principles behind RamCrypt.           parent process, the cloned mappings are marked read-only,
+                                                                 regardless of their original access rights. This ensures that
+2.    BACKGROUND                                                 read access can occur normally, while write attempts will
+                                                                 be caught resulting in a transparent writable copy of the
+This sections describes the necessary building blocks on which
+                                                                 affected page.
+RamCrypt is based on. Readers familiar with CPU-bound
+encryption (Sect. 2.1) and virtual memory management in
+Linux (Sect. 2.2) may safely skip this section.                  3.    DESIGN AND IMPLEMENTATION
+                                                                 In this Section, we describe the design and implementation
+2.1    CPU-bound Encryption                                      of our RamCrypt Linux kernel patch. RamCrypt encrypts
+We use CPU-bound encryption/decryption to prevent the            physical pages of a given process during its runtime and
+cryptographic key and any intermediate state from ever being     automatically only decrypts exactly those pages, which are
+stored in RAM [21, 4, 23, 11]. In particular, RamCrypt is        currently accessed by the process. To this end, we leverage
+                                                                                          MMU                      y
+            Sliding Window
+                 Size 2                                                                               Access                   n
+                                                                                          MemOp                   Present?              Type?           Continue
+
+               0x1000                              movl 0x3000, %eax       X
+               0x3000                              movl 0x4000, %ebx       E   PF
+                                                                                        RamCrypt               Demand Paging           Swapping       Access Error
+
+
+
+   clear      encrypted       clear    encrypted     encrypted   encrypted
+                                                                                                      n                        n
+  present                    present                                                      Crypted?                 OK?                   Kill           Return
+
+                                                                                           y                       y
+  0x1000       0x2000        0x3000     0x4000        0x5000      0x6000
+
+
+
+
+                                                                                                                                                                     RC Core Logic
+                                                                                                                                                  n
+                                                                                       Decrypt Page              SW Insert              >MAX
+Figure 1: Sliding window. Next access will cause a                                                                                       y
+                                                                                      RamCrypt Handler
+page fault (PF) for page 0x4000.
+                                                                                                                                   y              n
+                                                                                                                 Copy Page             MAP>1          Encrypt Page
+
+
+the existing Linux page fault mechanism, which already
+provides logic to transparently map not-yet-existing pages
+gradually into the address space. We augmented the binary                           Figure 2: Flow diagram of how the MMU and the
+present/non-present understanding of the kernel by another                          Linux kernel with RamCrypt interact.
+dimension: encrypted/cleartext data. This allows us to build
+upon the existing techniques that trap code, which tries to
+access non-present data – but with the additional distinction                       size of the sliding window, which is illustrated in Figure 1, can
+that this data might already exist, just in encrypted form.                         be configured as a kernel boot parameter and is a trade-off
+If so, it is automatically decrypted by the kernel such that                        between performance and security.
+access to that data seems to be in clear to the program.
+RamCrypt can be activated for each process separately and,                          3.2        RamCrypt Workflow
+if activated, encrypts all pages associated with anonymous                          From a high level perspective, RamCrypt consists of two
+private memory. Anonymous private memory is the opposite                            parts: (1) a modified page fault handler that handles ac-
+of shared process memory in Linux. In other words, pri-                             cesses to encrypted pages, and (2) the RamCrypt core logic.
+vate memory is anything created by a process and includes                           Basically, the RamCrypt page fault handler decrypts the
+the BSS segment, heap and other allocated memory, the                               page for which a page fault occurred while the RamCrypt
+stack, and private data of all loaded shared libraries. Shared                      core logic determines which page needs to be encrypted again
+memory mappings between processes and mappings that are                             in order not to exceed the maximum number of n cleartext
+backed by a file (e.g. code) are intentionally not encrypted                        pages at a time. In detail, the new page fault handler de-
+by RamCrypt as these can intuitively be considered ’pub-                            crypts a page and then makes it accessible by changing its
+lic’ anyway. In most practical scenarios, binary code is not                        corresponding page table entry. The RamCrypt core logic
+worthwhile to be protected against memory disclosure at-                            in turn checks whether the executed page fault handler has
+tacks because virtually all programs in use today are widely                        succeeded, then appends the new page to the sliding window
+available. Consequently, all sections of a program that can                         and checks if and which page to remove from the window. Re-
+contain sensitive information are protected by RamCrypt and                         moval includes encrypting the page and clearing the present
+only code sections mapped as executable are left unmodified.                        flag to ensure a page fault will be triggered the next time
+                                                                                    the page is accessed.
+3.1    Sliding Window                                                               Note, that due to Linux’ demand paging, it is sufficient to
+The memory pages that have been encrypted by RamCrypt                               hook RamCrypt into the page fault handler as access to all
+need to be decrypted when data stored inside them is about                          new mappings always triggers a page fault. This also registers
+to be accessed. Due to limitations of the x86 architecture, one                     them in the sliding window mechanism. The overall process
+can only detect memory access on a page (4 kB) granularity.                         of how RamCrypt interacts with the remaining parts of the
+Therefore, RamCrypt decrypts an entire page whenever a                              Linux kernel down to the hardware is shown in Figure 2.
+process tries to access data stored within a still encrypted
+page. As long as data residing within that page is accessed,                        3.3        Topping off RamCrypt
+no measures need to be taken by RamCrypt since data is                              In order to address all eventualities of a program, the whole
+temporarily available in clear inside that page. As soon as                         lifecycle of its data must be considered. This foremost in-
+data residing in another page is accessed, RamCrypt can                             cludes the controlled deletion of data. To this end, RamCrypt
+decrypt that other page after encrypting the last accessed                          scrubs de-allocated pages with zeros. This happens either if
+page again. This way, only one page at a time is available in                       a memory region is deliberately freed by the programmer, or
+clear. However, this strict encryption/decryption pattern is                        when a process is terminated. This security measure ensures
+not practical for workloads that heavily access data residing                       no clear pages are leaked once memory pages became inac-
+in two or more different pages. To overcome this performance                        cessible to the program. Additionally, it makes decryption
+bottleneck, we introduce a sliding window per process (i.e.,                        impossible should the key ever be retrieved.
+per virtual address space), which represents the last n pages                       While the overall concept of RamCrypt may sound simple,
+that were accessed and are hence kept in clear. Every other                         a lot of challenges had to be addressed in order to handle
+page is always only kept in encrypted form. RamCrypt                                the inner peculiarities of memory management in a modern
+always ensures that accessing an encrypted page triggers a                          operating system. In particular, copy-on-write (COW), mul-
+page fault and the sliding window is calculated anew. The                           tithreading and multiprocessing make the abstracted sliding
+window approach that we presented so far more complex in                              16
+                                                                                              Plain
+reality. To meet the goal of backward compatibility with un-                          14
+                                                                                              XOR
+                                                                                           TRESOR
+modified binaries, a lot of corner cases had to be added to the
+                                                                                      12
+RamCrypt logic to support multiple threads within a single
+
+
+
+
+                                                                    Slowdown Factor
+address space and all flavors of forking, which involves the cre-                     10
+ation of a new address space with temporarily shared COW
+                                                                                       8
+pages. A naive implementation would destroy common COW
+semantics for newly fork’ed processes, as child and parent                             6
+
+process share the same physical memory pages. Encryption                               4
+in one process would lead to encryption in another process,
+                                                                                       2
+of which the other process must be aware. To address this
+unwanted behavior, the COW semantics had to be made                                    0
+                                                                                           1          2   3   4             5   6   7   8
+aware of the additional encryption dimension to copy data
+                                                                                                                  Threads
+on encryption. Another challenge that arises is that fork’ed
+and execve’d processes might request RamCrypt encryption,
+while their parent was unencrypted. Here, COW cannot be             Figure 3: RamCrypt performance with sliding win-
+used at all. Our implementation fully supports transitions          dow size 4 and different encryption methods.
+from encrypted processes to non-encrypted processes and
+vice versa.
+We use a variant of the TRESOR cipher (see Sect. 2.1) which         4.1                        Runtime Performance
+is configured to operate like AES-128 in the XEX mode of            To evaluate the runtime performance of RamCrypt, we used
+operation. The initialization vector (IV), which is fed into        the sysbench benchmarking utility that is shipped with most
+the encryption routine to get the tweak for XEX, is the             Linux distributions. The performance overhead is calculated
+virtual address of the page that is about to be encrypted,          as the relative run-time difference of the RamCrypt-enabled
+concatenated with the PID of the currently running process.         version of the benchmark compared to the unmodified version
+The reason we use virtual addresses instead of physical ad-         that ships with Debian. The unmodified version serves as
+dresses for the IVs is that physical addresses may change           ground truth to which the flagged executable is compared.
+over time when the kernel relocates pages. As a consequence         To this end, a flag inside the ELF program header is set by
+of using virtual addresses, a single page cannot be mapped          means of a provided script.
+to two different virtual addresses within the same address
+space (because otherwise the decryption of both mappings            Cipher Performance Impact.
+would lead to different plaintext data). As shared memory           In Figure 3, different encryption methods for RamCrypt are
+regions are out of scope for our implementation, and since          evaluated with the default sliding window size of four to show
+temporarily shared pages due to COW semantics are always            how big the overhead of the TRESOR cipher alone is and the
+mapped to the same virtual location, using virtual addresses        slowdown factor compared to the ground truth is depicted.
+as initialization vectors does not limit RamCrypt.                  To this end, we ran RamCrypt with the TRESOR cipher
+Using PIDs as part of the IVs prevents attackers, who have          enabled, with the identity function that outputs its input and
+access to a physical memory disclosure vulnerability, to guess      with XOR encryption. The ”encryption“ using the identity
+the content of an encrypted page by creating a malicious            function basically measures the overhead of the paging and
+process that maps pages to the same virtual addresses. After        RamCrypt logic but has almost no overhead due to the lack
+reading out an encrypted page, both ciphertexts could be            of CPU-bound encryption. Hence the name in the graph
+compared to conclude whether the plaintext data has been            is ’plain’ encryption. All measurements with RamCrypt en-
+guessed correctly.                                                  abled have in common that the sliding window size of four
+If a process forks, the child process uses the PID of the parent    becomes a bottleneck for more than four threads as their
+process instead of its own PID as part of the IV such that          concurrent execution competes for the next available win-
+temporarily shared pages between the parent and the child           dow. The RamCrypt implementation that uses CPU-bound
+process can be decrypted. When the child process executes           TRESOR encryption shows a slowdown of approximately
+another RamCrypt-enabled binary by calling execve, the              25% for the singlethreaded test. As expected, when the num-
+child’s own PID is used as part of the IV as no temporarily         ber of concurrent threads increases, the slowdown is larger
+shared mappings between the parent and the child process            due to the fixed-size sliding window. Note that RamCrypt is
+are used anymore. The combination of a virtual address and          always enabled for the whole process, meaning for the main
+the PID as IV ensures that no patterns of encrypted data            executable and all loaded libraries, and thus includes data of
+can be extracted when using RamCrypt.                               libraries, as well. The overhead would be significantly lower
+                                                                    if only the main executable were protected. So this number
+                                                                    constitutes a worst case scenario.
+4.   EVALUATION
+In this Section, we evaluate RamCrypt regarding runtime             Sliding Window Performance Impact.
+performance and security (Sect. 4.2). All evaluations have          In figure 4, RamCrypt is evaluated with different sliding
+been performed on a standard desktop computer with an               window sizes. For a sliding window size of 16, i.e., sixteen
+Intel Quadcore CPU (Intel Core i5-2400) running at 3.1GHz           clear pages are available for up to eight threads, our im-
+and eight gigabytes of RAM. From the software side, we used         plementation scales almost with the distribution version of
+an unmodified installation of Debian Wheezy with a base             sysbench. With eight threads, a slowdown of approximately
+system installed and a RamCrypt patched kernel.                     12% is reached. However, in a multithreaded process, the
+                  16                                                                               Temporal Exposure per Page (%)
+                           SW 16                                                                             n=4      n=8    n=16
+                            SW 8
+                  14
+                            SW 4                                               Secret Key Pages               3.07    14.37    21.68
+                            SW 2
+                  12
+                                                                                                     Min   0.0000    0.0005   0.0017
+Slowdown Factor
+
+
+
+
+                  10
+                                                                                                     Avg     7.63     12.66    17.95
+                                                                               All Pages
+                                                                                                     Max    99.83     99.76    99.99
+                   8                                                                              StdDev    19.77     21.82    25.43
+
+                   6
+                                                                         Table 1: Temporal exposure of unencrypted pages
+                   4                                                     (in %) for different sliding window sizes n. Measured
+                   2
+                                                                         nginx process served 1500 SSL requests.
+                   0
+                       1           2   3   4             5   6   7   8
+                                               Threads
+                                                                         attacks, the bar for attackers is raised since precise timing
+                                                                         becomes necessary. Furthermore, attacks like cold boot might
+                                                                         entirely be prevented if the remaining 3% of cleartext data
+Figure 4: RamCrypt performance with TRESOR
+                                                                         only resides in CPU caches but never enters RAM.
+cipher and different SW sizes.
+
+                                                                         5.   DISCUSSION
+threads compete for the same amount of decrypted and read-               Although RamCrypt is able to encrypt the data of whole
+ily accessible pages at the same time. For a sliding window              process address spaces based on the user’s choice, process-
+size of two, sysbench is not able to launch more than one                related data outside the virtual address space of a given
+thread because it requires an additional control thread as               process might still be accessible in clear. In particular, kernel
+well. In the singlethreaded run with a sliding window size of            or driver buffers and the buffers of peripheral components
+two, the slowdown factor is as high as 170%, while size four             might contain sensitive data which cannot be protected by
+of the sliding window pushes the slowdown to acceptable                  RamCrypt. Recently, it has been shown that the frame
+25%. With sizes of eight and sixteen, there was no slowdown              buffers of the VRAM can be recovered even after a reboot [2].
+measurable.                                                              One approach to at least partially mitigate the issue of
+4.2                        Practical Security Analysis                   sensitive data stored in buffers outside the process’ virtual
+                                                                         memory is the use of ephemeral channels [8]. The downside,
+Due to the nature of RamCrypt, pages that are currently                  however, is that this approach requires modified peripheral
+listed within the sliding window have to reside unencrypted              devices and explicit use in source code.
+in the RAM and thus might leak sensitive data over a lim-                Attacks such as the popular OpenSSL Heartbleed vulnerabil-
+ited time span. We therefore measured the relative time                  ity (CVE-2014-0160) or other memory disclosure attacks [15]
+of unencrypted pages residing in memory for a real world                 that are able to read out RAM with privileges of the attacked
+application and specifically evaluated how long secrets are              process cannot be prevented as RamCrypt transparently de-
+exposed in clear. We flagged the nginx web server to use                 crypts RAM when accessed by the owning process. There
+RamCrypt and measured how long each page is accessible in                is no direct fix to this limitation as RamCrypt needs to act
+clear, i.e., how long it was listed within the sliding window.           transparently to any process that is RamCrypt-enabled. To
+To make nginx contain actual secrets, we set it up such that             address this issue, source code needs to be changed, e.g., to
+it delivers SSL-encrypted HTML pages under maximum load.                 protect itself against inadvertent access when the data is not
+The HTML document we transferred was a standard wel-                     needed by using CPU-bound encryption schemes [12, 9] that
+come site of nginx with a size of 151 bytes. Furthermore, we             do not store keys in the address space of a process.
+identified the memory pages in which the private exponent                Although RamCrypt with a sliding window size of four im-
+of the RSA key resides. We then observed how long these                  poses a performance overhead of only 25%, performance must
+pages have been exposed to RAM in clear.                                 still be improved for multithreaded applications. As shown
+Table 1 shows the minimum, average and maximum relative                  in Sect. 4.1, the performance is strongly influenced by the
+time as part of the overall runtime of a page being exposed in           cipher that is used. Consequently, speeding up the TRESOR
+clear for different sliding window sizes. Since nginx was used           cipher would also give a performance boost to RamCrypt. To
+under maximum load, these numbers represent worst case                   speed up TRESOR, hardware transactional memory could
+exposure times for the key material, which under less load is            be exploited as it has been done for a CPU-bound RSA im-
+consequently exposed shorter. From the minimum, maximum                  plementation [12]. Another possibility is to compute the key
+and standard deviation, we can conclude that some pages                  schedule for a certain number of blocks at once (similar to
+are used over the entire lifetime of a process while others              ARMORED [11]) to avoid re-computations for every block.
+are used only rarely, for example, during startup. The first
+row of table 1 shows how long the pages containing secret
+key material are exposed in clear over a process’ lifetime.              6.   CONCLUSION
+With increasing sliding window size, the average time of                 We presented the design, implementation and evaluation
+pages accessible in clear increases because more pages are               of RamCrypt, a Linux kernel patch that transparently en-
+stored in clear in parallel. For our default sliding window              crypts the address spaces of user mode process under Linux.
+size of four, however, we consider a relative time frame of              RamCrypt effectively protects against memory disclosure
+only 3% (where the secret is being exposed in clear) a good              attacks that give an attacker access to the physical memory
+result. Although RamCrypt is not able to entirely prevent                and a variety of physical attacks on RAM such as cold boot
+accessing the secret with the help of memory disclosure                  and DMA attacks. RamCrypt can be easily enabled on a
+per-process basis without the need for binary rewriting or             In International Conference on Availability, Reliability
+recompilation, and it is fully compatible to existing systems.         and Security ARES (2013), pp. 161–168.
+If enabled for a single-threaded process with a sliding window    [12] Guan, L., Lin, J., Luo, B., Jing, J., and Wang, J.
+size of four, which is a reasonable choice regarding the trade-        Protecting private keys against memory disclosure
+off between security and performance, it slows processes of            attacks using hardware transactional memory. In 36th
+the sysbench benchmarking suite down by 25%.                           IEEE Symposium on Security and Privacy (2015).
+To the best of our knowledge, RamCrypt is the first solution      [13] Gutmann, P. Data remanence in semiconductor
+that transparently encrypts the address space of user pro-             devices. In 10th USENIX Security Symposium, August
+cesses within the Linux kernel while being fully compatible            13-17, 2001, Washington, D.C., USA (2001).
+to existing applications and storing the key outside RAM.         [14] Halderman, J. A., Schoen, S. D., Heninger, N.,
+                                                                       Clarkson, W., Paul, W., Calandrino, J. A.,
+Acknowledgments                                                        Feldman, A. J., Appelbaum, J., and Felten, E. W.
+This work was supported by the German Research Foun-                   Lest We Remember: Cold Boot Attacks on Encryptions
+dation (DFG) as part of the Transregional Collaborative                Keys. In 17th USENIX Security Symposium (2008).
+Research Centre “Invasive Computing” (SFB/TR 89) and by           [15] Harrison, K., and Xu, S. Protecting cryptographic
+the German Ministry for Education and Research (BMBF)                  keys from memory disclosure attacks. In The 37th
+through funding for the Center for IT-Security, Privacy and            Annual IEEE/IFIP International Conference on
+Accountability (CISPA).                                                Dependable Systems and Networks, DSN 2007 (2007).
+                                                                  [16] Henson, M., and Taylor, S. Beyond full disk
+                                                                       encryption: Protection on security-enhanced
+7.   REFERENCES                                                        commodity processors. In Applied Cryptography and
+ [1] Root exploit on Exynos. http://forum.xda-                         Network Security ACNS (2013), pp. 307–321.
+     developers.com/showthread.php?t=2048511.                     [17] Jürgen Pabel. Frozen Cache.
+ [2] Bastian Reitemeier. Palinopsia: Reconstruction of                 http://frozenchache.blogspot.com/, Jan. 2009.
+     FrameBuffers from VRAM.                                      [18] Kannan, J., and Chun, B. Making programs forget:
+     https://hsmr.cc/palinopsia/, Mar. 2015.                           Enforcing lifetime for sensitive data. In 13th Workshop
+ [3] Becher, M., Dornseif, M., and Klein, C. N.                        on Hot Topics in Operating Systems, HotOS XIII,
+     FireWire - All Your Memory Are Belong To Us. In                   Napa, California, USA, May 9-11, 2011 (2011).
+     Proceedings of the Annual CanSecWest Applied                 [19] Latham, D. C. Department of Defense trusted
+     Security Conference (2005).                                       computer system evaluation criteria. 1985.
+ [4] Blass, E., and Robertson, W. TRESOR-HUNT:                    [20] McKeen, F., Alexandrovich, I., Berenzon, A.,
+     attacking cpu-bound encryption. In 28th Annual                    Rozas, C. V., Shafi, H., Shanbhogue, V., and
+     Computer Security Applications Conference, ACSAC,                 Savagaonkar, U. R. Innovative instructions and
+     Orlando, FL, USA (2012), pp. 71–78.                               software model for isolated execution. In Workshop on
+ [5] Boileau, A. Hit by a Bus: Physical Access Attacks                 Hardware and Architectural Support for Security and
+     with Firewire. In Proceedings of Ruxcon ’06 (Sydney,              Privacy HASP (2013).
+     Australia, Sept. 2006).                                      [21] Müller, T., Freiling, F., and Dewald, A.
+ [6] Chow, J., Pfaff, B., Garfinkel, T., Christopher,                  TRESOR Runs Encryption Securely Outside RAM. In
+     K., and Rosenblum, M. Understanding data lifetime                 20th USENIX Security Symposium (Aug. 2011).
+     via whole system simulation. In Proceedings of the 13th      [22] Müller, T., Taubmann, B., and Freiling, F. C.
+     USENIX Security Symposium (2004), pp. 321–336.                    Trevisor - os-independent software-based full disk
+ [7] Duc, G., and Keryell, R. Cryptopage: An efficient                 encryption secure against main memory attacks. In
+     secure architecture with memory encryption, integrity             Applied Cryptography and Network Security ACNS,
+     and information leakage protection. In 22nd Annual                Singapore (2012), pp. 66–83.
+     Computer Security Applications Conference ACSAC              [23] Patrick Simmons. Security Through Amnesia: A
+     2006), Miami, Florida, USA (2006), pp. 483–492.                   Software-Based Solution to the Cold Boot Attack on
+ [8] Dunn, A. M., Lee, M. Z., Jana, S., Kim, S.,                       Disk Encryption. CoRR abs/1104.4843 (2011).
+     Silberstein, M., Xu, Y., Shmatikov, V., and                  [24] Peterson, P. Cryptkeeper: Improving security with
+     Witchel, E. Eternal sunshine of the spotless machine:             encrypted RAM. In Technologies for Homeland
+     Protecting privacy with ephemeral channels. In 10th               Security (HST) (Nov 2010), pp. 120–126.
+     USENIX Symposium on Operating Systems Design and             [25] Provos, N. Encrypting virtual memory. In 9th
+     Implementation, OSDI (2012), pp. 61–75.                           USENIX Security Symposium (2000).
+ [9] Garmany, B., and Müller, T. PRIME: private RSA              [26] Reardon, J., Basin, D. A., and Capkun, S. On
+     infrastructure for memory-less encryption. In Annual              secure data deletion. IEEE Security & Privacy
+     Computer Security Applications Conference, ACSAC                  (Oakland) 12, 3 (2014), 37–44.
+    ’13, New Orleans, LA, USA (2013), pp. 149–158.                [27] Skorobogatov, S. P. Data remanence in flash
+[10] Götzfried, J., and Müller, T. Mutual                            memory devices. In Cryptographic Hardware and
+     Authentication and Trust Bootstrapping towards                    Embedded Systems CHES (2005), pp. 339–353.
+     Secure Disk Encryption. In Transactions on                   [28] Stewin, P., and Bystrov, I. Understanding DMA
+     Information and System Security (TISSEC), vol. 17.                malware. In Detection of Intrusions and Malware, and
+[11] Götzfried, J., and Müller, T. ARMORED:                          Vulnerability Assessment DIMVA (2012), pp. 21–41.
+     cpu-bound encryption for android-driven ARM devices.
+

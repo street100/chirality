@@ -1,0 +1,1436 @@
+           GoFetch: Breaking Constant-Time Cryptographic Implementations
+                     Using Data Memory-Dependent Prefetchers
+
+          Boru Chen             Yingchen Wang               Pradyumna Shome              Christopher W. Fletcher
+            UIUC                  UT Austin                   Georgia Tech                    UC Berkeley
+                 David Kohlbrenner                       Riccardo Paccagnella                    Daniel Genkin
+               University of Washington                Carnegie Mellon University                Georgia Tech
+
+
+                         Abstract                                  the program’s instruction memory access pattern. This has led
+                                                                   to the development of a wide range of defenses—including
+Microarchitectural side-channel attacks have shaken the foun-
+                                                                   the ubiquitous constant-time programming model [52, 61],
+dations of modern processor design. The cornerstone defense
+                                                                   information flow-based tracking [41, 79, 94], and more—all
+against these attacks has been to ensure that security-critical
+                                                                   of which seek to prevent secret data from being used as an
+programs do not use secret-dependent data as addresses. Put
+                                                                   address to memory/control-flow instructions.
+simply: do not pass secrets as addresses to, e.g., data memory
+                                                                      Recently, however, Augury [83] demonstrated that Apple
+instructions. Yet, the discovery of data memory-dependent
+                                                                   m-series CPUs undermine this programming model by intro-
+prefetchers (DMPs)—which turn program data into addresses
+                                                                   ducing a Data Memory-dependent Prefetcher (DMP) that will
+directly from within the memory system—calls into question
+                                                                   attempt to prefetch addresses found in the contents of pro-
+whether this approach will continue to remain secure.
+                                                                   gram memory. Thus, in theory, Apple’s DMP leaks memory
+   This paper shows that the security threat from DMPs is
+                                                                   contents via cache side channels, even if that memory is never
+significantly worse than previously thought and demonstrates
+                                                                   passed as an address to a memory/control-flow instruction.
+the first end-to-end attacks on security-critical software using
+                                                                      Despite the Apple DMP’s novel leakage capabilities, its
+the Apple m-series DMP. Undergirding our attacks is a new
+                                                                   restrictive behavior has prevented it from being used in attacks.
+understanding of how DMPs behave which shows, among
+                                                                   In particular, Augury reported that the DMP only activates
+other things, that the Apple DMP will activate on behalf of
+                                                                   in the presence of a rather idiosyncratic program memory
+any victim program and attempt to “leak” any cached data
+                                                                   access pattern (where the program streams through an array
+that resembles a pointer. From this understanding, we de-
+                                                                   of pointers and architecturally dereferences those pointers).
+sign a new type of chosen-input attack that uses the DMP to
+                                                                   This access pattern is not typically found in security critical
+perform end-to-end key extraction on popular constant-time
+                                                                   software such as side-channel hardened constant-time code—
+implementations of classical (OpenSSL Diffie-Hellman Key
+                                                                   hence making that code impervious to leakage through the
+Exchange, Go RSA decryption) and post-quantum cryptogra-
+                                                                   DMP. With the DMP’s full security implications unclear, in
+phy (CRYSTALS-Kyber and CRYSTALS-Dilithium).
+                                                                   this paper we address the following questions:
+                                                                     Do DMPs create a critical security threat to high-value
+1   Introduction                                                   software? Can attacks use DMPs to bypass side-channel
+                                                                   countermeasures such as constant-time programming?
+For over a decade, modern processors have faced a myriad
+of microarchitectural side-channel attacks, e.g., through the
+                                                                   1.1    Our Contribution
+caches [63, 91], TLBs [42, 78, 82], branch predictors [6, 35],
+on-chip interconnects [31, 64, 85], memory management              This paper answers the above questions in the affirmative,
+units [43, 50, 81], speculative execution [51, 54], voltage-       showing how Apple’s DMP implementation poses severe
+frequency scaling [77, 87, 88] and more.                           risks to the constant-time coding paradigm. In particular, we
+   The most prominent class of these attacks occurs when           demonstrate end-to-end key extraction attacks against four
+the program’s memory access pattern becomes dependent on           state-of-the-art cryptographic implementations, all deploying
+secret data. For example, cache and TLB side-channel attacks       constant-time programming.
+arise when the program’s data memory access pattern be-            Analyzing DMP Activation Patterns.           We start by re-
+comes secret dependent. Other attacks, e.g., those monitoring      examining the findings in Augury [83], here we find that
+on-chip interconnects, can be viewed similarly with respect to     Augury’s analysis of the DMP activation model was overly
+restrictive and missed several DMP activation scenarios.          their threat model. The Go Crypto team considers this attack
+Through new reverse engineering, we find that the DMP ac-         to be low severity. The CRYSTALS team agreed that pinning
+tivates on behalf of potentially any program, and attempts        to the Icestorm cores without DMP could be the short-term
+to dereference any data brought into cache that resembles a       solution and hardware fixes are needed in the long term.
+pointer. This behavior places a significant amount of program
+data at risk, and eliminates the restrictions reported by prior
+work. Finally, going beyond Apple we confirm the existence        2   Background
+of a similar DMP on Intel’s latest 13th generation (Raptor
+Lake) architecture with more restrictive activation criteria.     Cache Architecture. Modern processors use a hierarchy
+Breaking Constant-Time Cryptography. Next, we show                of caches to reduce memory access latency. Typically, higher-
+how to exploit the DMP to break security-critical software.       level caches are smaller and faster to access, while lower-level
+We demonstrate the widespread presence of code vulnerable         caches are larger but slower to access. For example, the Apple
+to DMP-aided attacks in state-of-the-art constant-time cryp-      processors we study in this paper have two cache levels, a core-
+tographic software, spanning classical to post-quantum key        private L1 and a shared L2. These caches are set-associative,
+exchange and signing algorithms. Our key insight is that while    meaning that they contain a fixed number of cache sets, each
+the DMP only dereferences pointers, an attacker can craft pro-    of which can fit a fixed number of cache lines. Cache lines
+gram inputs so that when those inputs mix with cryptographic      are the basic unit for cache transactions. Multi-level caches
+secrets, the resulting intermediate state can be engineered       have an inclusion policy that determines how the presence of
+to look like a pointer if and only if the secret satisfies an     a cache line in one level affects its presence in other levels.
+attacker-chosen predicate. For example, imagine that a pro-       Most of our experiments were conducted on the Apple M1’s
+gram has secret s, takes x as input and computes and then         4 Firestorm (performance) cores, which are the only ones to
+stores y = s ⊕ x to its program memory. The attacker can craft    have a DMP. Each Firestorm core has a 128 KByte, 8 way set-
+different x and infer partial (or even complete) information      associative L1 data cache with 64 Byte cache lines and these
+about s by observing whether the DMP is able to dereference       4 Firestorm cores share a 12 MByte, 12 way set-associative
+y. We first use this observation to break the guarantees of a     L2 data cache with 128 Byte cache lines. The shared L2 cache
+standard constant-time swap primitive [53] recommended for        is inclusive of the L1 caches, i.e. every cache line present in
+use in cryptographic implementations. We then show how to         the L1 is also present in the L2 [93].
+break complete cryptographic implementations designed to          Cache Side-Channel Attacks. In a cache side-channel at-
+be secure against chosen-input attacks.                           tack, an attacker infers a victim program’s secret by observing
+Summary of Contribution. We contribute the following.             the side effects of the victim program’s secret-dependent ac-
+1. Reverse Engineering Apple and Intel DMPs.               We     cesses to the processor cache. These attacks typically consist
+    reverse engineer the DMP found on Apple CPUs and dis-         of three steps, during which the attacker (i) brings the cache
+    cover new activation criteria (Section 4).                    into a known state, (ii) lets the victim execute, and (iii) checks
+2. Developing DMP Exploitation Techniques. Using our              the state of the cache to learn information about the victim’s
+    new understanding of the DMP, we develop a new type of        execution during step (ii). Two techniques commonly used to
+   victim-agnostic chosen-input attack and associated attack      mount cache side-channel attacks are Flush+Reload [91] and
+    primitives (e.g., eviction set construction) that does not    Prime+Probe [63]. In Flush+Reload, an attacker that shares
+    require the attacker and victim to share memory. We use       memory with a victim flushes individual shared cache lines
+    these primitives to mount a proof-of-concept attack on        and later reloads them to figure out if the victim accessed
+    constant-time swap operations (Section 5).                    them. In Prime+Probe, the attacker builds an eviction set of
+3. Breaking Constant-Time Cryptography. Undergirded               addresses that map to the same cache set as the victim’s target
+    by our chosen-input attack framework, in Sections 6 and 7     cache line, primes the cache set with the eviction set, and later
+   we develop end-to-end key-extraction attacks on constant-      probes it to figure out whether the victim accessed the target
+    time implementations of classical cryptography (OpenSSL       line / displaced a line in the eviction set.
+    Diffie-Hellman Key Exchange and Go RSA decryption)            Classical Prefetchers. Prefetchers are a hardware opti-
+    and post-quantum cryptography (CRYSTALS-Kyber and             mization used to hide memory access latency. Prefetchers live
+    CRYSTALS-Dilithium).                                          in the memory system, typically between the L1 and L2 or
+                                                                  between the L2 and DRAM, and work by pre-loading data
+                                                                  into the cache before it is requested by the core. In particular,
+1.2    Disclosure                                                 given a program memory access pattern, classical prefetchers
+We disclosed to Apple, OpenSSL, Go Crypto, and the CRYS-          try to predict the next addresses the program will access based
+TALS team. Apple is investigating our PoC. OpenSSL re-            on its access pattern (an address trace) thus far.
+ported that local side-channel attacks (i.e., ones where an       Classical Prefetcher Security Implications. Several prior
+attacker process runs on the same machine) fall outside of        works have analyzed the security implications of classical
+                                                                            Dereferenced by code
+prefetchers [17, 25, 26, 30, 75, 90, 97]. These works demon-                Dereferenced by DMP
+                                                                                                                                     Prefetched by stream
+                                                                                                                                     prefetcher
+strate that, through unintended interactions with prefetchers,
+victim programs can create cache state changes that can be               Augury     ptr[0]   ptr[1]    ptr[2]         …   ptr[N-1]    ptr[N]   …     ptr[M-1]
+
+measured by the attacker to leak information. Fortunately,                             *           *       *                  *         *                *
+leakage through these attacks is limited to the victim’s access
+pattern and can be mitigated through constant-time program-           This Work    dummy     dummy     dummy          …   dummy       ptr[N]   …     ptr[M-1]
+ming practices that ensure the program memory access pattern
+does not depend on secrets.                                                                                                              *               *
+
+Data Memory-Dependent Prefetchers (DMPs). DMPs are                                                                    …
+                                                                     This Work      ptr[0]   ptr[1]    ptr[2]             ptr[M-1]
+a class of prefetchers designed to prefetch irregular memory
+access patterns. In contrast to classical prefetchers, which only                      *           *       *                  *
+take the memory access pattern as an input, DMPs also take
+into account the contents of data memory directly to determine        This Work     ptr[0]   ptr[1]    …        ptr[7]    Loaded alongside
+                                                                                                                          (within same cache line)
+what to prefetch. The computer architecture literature and                             *           *              *
+industry patents proposed several types of DMPs [7, 8, 16, 24,       Figure 1: We compare memory access patterns and subse-
+28, 49, 83, 95, 96], which differ in the irregular access patterns   quent prefetches. The first row represents the activation pat-
+that they are designed to speed up (e.g., linked-list traversals,    tern reported by Augury [83]: a streaming dereference access
+sparse matrix traversals).                                           pattern causes the DMP to dereference out-of-bounds pointers.
+DMP Security Implications. Vicarte et al. were the first to          In the second row, we show that architectural/program-level
+perform an analysis of the security implications of DMPs [71].       dereferences are unnecessary; we see DMP activations even
+In the worst case, they found that proposed (but not known           when the training array contains non-pointer values. In the
+to be implemented) indirect memory prefetchers could be              third row, we show that the DMP even dereferences the in-
+used to build universal read gadgets that leak a program’s           bounds pointers that are architecturally accessed (but, again,
+entire memory, similar to Spectre [51, 59]. More recently,           not dereferenced). Finally, the last row shows that a single
+Augury demonstrated that modern Apple processors employ              access to a memory location results in all pointers stored in
+a type of DMP referred to as an Array-of-Pointers (AoP)              the incident cache line being dereferenced.
+DMP [83]. We describe this DMP’s behavior in more detail
+in Section 4.1.
+                                                                     4     Microarchitectural Characterization
+3   Threat Model and Setup
+                                                                     4.1      Revisiting DMP Data Access Patterns
+In this paper we assume a typical microarchitectural attack
+scenario, where the victim and attacker have two different           In this section, we investigate the access patterns required
+processes co-located on the same machine.                            to activate the M1 DMP. We show that the M1 DMP deref-
+Software. For our cryptographic attacks, we assume the               erences more pointers and with fewer program assumptions
+attacker runs unprivileged code and is able to interact with         than was claimed by Augury [83]. Figure 1 summarizes the
+the victim via nominal software interfaces, triggering it to         subsection’s findings.
+perform private key operations. Next, we assume that the             Augury. We begin by reviewing the M1 DMP activation
+victim is constant-time software that does not exhibit any           pattern and methodology described in Augury. Augury’s code,
+(known) microarchitectural side-channel leakage. Finally, we         summarized in Listing 1 (left), first allocates an array (aop)
+assume that the attacker and the victim do not share memory,         of length M and fills aop with pointers to memory addresses
+but that the attacker can monitor any microarchitectural side        that correspond to unique L2 cache lines. Next, it evicts these
+channels available to it, e.g., cache latency. As we test unpriv-    cache lines from the L2 via cache thrashing (by loading an ar-
+ileged code, we only consider memory addresses commonly              ray eight times the size of the cache). The code then accesses
+allocated to userspace (EL0) programs by macOS.                      (loads) and dereferences the first N elements of the aop, where
+Hardware. Unless otherwise specified, we focus on Apple              N ≤ M. We call aop[0], . . . , aop[N-1] the in-bounds point-
+hardware. The M1-based experiments of Section 4 are run              ers and aop[N], . . . , aop[M-1] the out-of-bounds pointers.
+on a Mac Mini with an Apple M1 running macOS 13.5. For                  Augury inferred the DMP’s activity by adding code after
+our investigation into the M2/M3 microarchitecture, we used          the loop to time how long it would take to dereference pointers
+a Mac Mini with an Apple M2 (running macOS 14.2.1) and               in the aop. We call these test accesses. The main finding was
+a MacBook Pro with an Apple M3 (running macOS 14.2).                 that the latency of test accesses for out-of-bounds pointers in
+Finally, when investigating Intel’s DMP implementation, we           some index range [N, N + δ) corresponded to L2 cache hits.
+used an Intel Core i9-13900K (Raptor Lake) CPU, running              This is noteworthy because the code itself never dereferenced
+Ubuntu 23.04 with kernel version 6.2.0.                              pointers located after aop[N]. Augury attributed this behavior
+to a new form of prefetcher, with prefetch distance δ.                                                       No Pointer          Contain Pointer                                    No Pointer          Contain Pointer
+
+
+
+
+                                                                            Access Latency (cycles)
+
+
+
+
+                                                                                                                                                   Access Latency (cycles)
+                                                                                                      800                                                                    800
+                                                                                                      700                                                                    700
+uint64_t* aop[M];                      uint64_t* aop[M];                                              600                                                                    600
+                                                                                                      500                                                                    500
+// Fill aop with pointers              // Fill aop with pointers                                      400                                                                    400
+// to unique addresses                 // to unique addresses                                         300                                                                    300
+                                                                                                      200                                                                    200
+// or random values                    // or random values                                            100                                                                    100
+                                                                                                        0                                                                      0
+                                                                                                            256 257 258 259 260 261 262 263                                        256 257 258 259 260 261 262 263
+for (i=0; i<N; i++) {                  for (i=0; i<N; i++) {                                                           Test Index                                                             Test Index
+
+   *aop[i%N];                             aop[i%N];                         (a) Row 1: Traversing the AoP (b) Row 2: Traversing the AoP
+}                                      }                                    with dereferences; out-of-bounds without dereferences; out-of-
+                                                                            pointers are prefetched          bounds pointers are prefetched
+// Measure latency to                  // Measure latency to
+// set of test addresses               // set of test addresses                                              No Pointer          Contain Pointer                                    No Pointer          Contain Pointer
+
+
+
+
+                                                                            Access Latency (cycles)
+
+
+
+
+                                                                                                                                                   Access Latency (cycles)
+                                                                                                      800                                                                    800
+                                                                                                      700                                                                    700
+Listing 1: Left: The DMP activation code pattern studied by                                           600                                                                    600
+                                                                                                      500                                                                    500
+Augury [83]. Right: The DMP activation pattern studied in                                             400                                                                    400
+                                                                                                      300                                                                    300
+this work. For both, assume N ≤ M. Both code patterns fill                                            200                                                                    200
+                                                                                                      100                                                                    100
+the aop before the loop begins and use a mod operation to                                               0                                                                      0
+                                                                                                             0   1   2     3 4 5      6   7                                         0   1   2     3 4 5      6   7
+inhibit speculative execution.                                                                                           Test Index                                                             Test Index
+
+                                                                            (c) Row 3: Traversing the AoP (d) Row 4: One load to AoP;
+Observing DMP Activations. We reproduce Augury’s ex-                        without dereferences; in-bounds pointers within the incident cache
+periments by setting N = 256 and M = 264, choosing a set of                 pointers are prefetched         line are prefetched
+test pointers, and then either filling the out-of-bounds region
+                                                                            Figure 2: Median, minimum, and maximum test access laten-
+with those pointers or random values. When the pointers are
+                                                                            cies (over 32 samples for each bar) using the access patterns
+present, a test access (dereference) to one takes ∼ 250 cycles,1
+                                                                            of Figure 1. The x axis corresponds to the test access latency
+as shown in Figure 2a. When the pointers are not present, the
+                                                                            for the pointer at the corresponding index in the aop in case it
+same test accesses take significantly longer. A cutoff of 300
+                                                                            contains the pointer. Blue bars (No Pointer) are for when the
+cycles (red dash line) cleanly differentiates between the two
+                                                                            test pointer is not in the aop array, while red bars (Contain
+cases and thus DMP activations. This corresponds to the L2
+                                                                            Pointer) are for when the pointer is in the array.
+hit time and matches Augury’s findings, consistent with δ ≥ 8.
+Avoiding Architectural Pointer Dereferencing. To deter-
+mine if the architectural pointer dereferences are required to              load and no architectural dereference, as shown in Figure 1
+trigger DMP activations we use the code in Listing 1 (right),               (fourth row). Even though the program only loads one aop
+where the in-bounds region does not contain pointers nor                    index, other pointers in the same cache line are also brought
+does the aop traversal loop perform any pointer dereferences.               into the cache. Figure 2d shows that with a single load,2 we
+Again, we either fill the out-of-bounds region with test point-             observe similar results to traversing the entire (N = 8) aop
+ers or random values. See Figure 1 (second row).                            in Figure 2c. We further repeat the experiment but vary the
+   As seen in Figure 2b, when the out-of-bounds region con-                 number of pointers in the cache line from 1 to 8. In all cases,
+tains pointers, test accesses are < 300 cycles despite no ar-               we observe DMP activations/dereferences for all pointers in
+chitectural dereferences occurring to the in-bounds pointers.               aop, indicating that even a single pointer can trigger the DMP.
+From this, we deduce that architectural dereferences are not re-
+quired for the DMP to activate, i.e., that the DMP will prefetch
+out-of-bounds pointers without them.                                        4.2                              DMP Activation Criteria
+In-bounds DMP Dereferencing. We then further check if                       Having established what memory access patterns activate
+the in-bounds pointers are also dereferenced by the DMP as                  the DMP, this section investigates where data must reside in
+they are no longer architecturally dereferenced in Listing 1                the memory hierarchy to be DMP-searched for pointers. We
+(right). This is the memory access pattern outlined in Figure 1             show that the DMP dereferences pointers specifically on L1
+(third row), where we iterate over an array containing valid                cache fills and features two mechanisms to prevent redundant
+pointers without performing any dereferences.                               prefetches: a history filter and a do-not-scan hint. In this
+   Figure 2c shows that for N = 8, we can still consistently                section, we make use of standard eviction sets, i.e., eviction
+differentiate between the two cases. This indicates that if the             sets for individual cache sets. We generate these eviction sets
+aop contains data which can be interpreted as valid pointers,               using standard techniques from prior work [84].3
+merely iterating over it is sufficient to activate the DMP.                 History Filter. We start by rerunning the experiments from
+One Load, Single Pointer. Finally, we consider how general
+                                                                                2 Replacing the load with the store instruction, we find that none of point-
+the memory access pattern can be by performing a single data
+                                                                            ers in the accessed cache line are dereferenced.
+   1We collect timing measurements by configuring and reading performance       3 This is in contrast with Augury, which, as we mentioned in Section 4.1,
+
+counters (PMC2-PMC7) for cycle counting via kperf.                          relied on cache thrashing to precondition the cache.
+Section 4.1 using standard L2 eviction sets to evict both the            array eight times the size of the cache) had a side effect of
+aop array and the L2 cache lines that are pointed to by pointers         also flushing the history filter.
+in the aop array. We call these L2 lines the target lines.                   We further find that the history filter is a per-core structure
+   We observe that the DMP only reliably dereferences each               and is reset if a core remains idle for an extended period of
+pointer once, on the first access to its aop entry. That is, even if     time. Specifically, the DMP reliably re-activates even when
+the previously prefetched target line is evicted from the cache,         S = 0 if we (i) reschedule our experiment to a different core
+along with its aop entry, the DMP no longer activates when               between the first and the second aop access or (ii) run the
+seeing that pointer in the future. This observation suggests             experiment on one core but leave the core idle for 100µs or
+that the decision to dereference a pointer is made based on not          more between the first and the second aop access.
+only the program’s access pattern but also some additional               L1 and L2 Cache Fills. The above observations indicate
+mechanism. An Apple patent suggests that this mechanism                  that the DMP activates when an aop entry is accessed from
+might be a history filter that “attempts to identify whether             DRAM and the record of its target is not present in the history
+a given memory pointer candidate likely corresponds to a                 filter. Next, we investigate at which stage of a DRAM fetch
+candidate that has been recently prefetched, in which case the           the DMP scans the data for pointers. Recall that the M1 has
+given candidate may be discarded as a likely duplicate” [46].            an L2 line size of 128 Bytes and an L1 line size of 64 Bytes.
+The same patent suggests that this filter may be organized as            With each pointer containing 8 Bytes, L2 lines can thus be
+a direct-mapped 128-entry or 256-entry structure.                        split into “lower” and “upper” halves, each of which is an
+History Filter Reverse Engineering. To corroborate the                   independent L1 line that can store 64/8 = 8 pointers. When a
+history filter hypothesis, we design a new experiment where              program accesses either the lower or upper half, the accessed
+aop only contains a single pointer ptr. First, we access aop,            L1 line will be filled into both the L1 and L2 caches, while
+causing the DMP to dereference ptr. We then evict aop                    the other half will only be filled into the L2 cache.4 In order
+and the target line for ptr from the cache using standard                to differentiate between L1 and L2 fills, we populate a L2
+eviction sets. Next, we read S unique pointers stored in a               line size-aligned aop with 16 unique pointers and run the
+different array, causing the DMP to inspect and dereference              experiment from Listing 1 (right) in Section 4.1 with N = 1
+S additional pointers. Finally, we re-access aop and check if            and M = 16. Before each repetition, we use cache thrashing
+this second access causes the DMP to dereference ptr. We                 (as in Section 4.1) to evict the aop and its target lines from
+run the experiment 100 times for each value of S and report              both the cache and the history filter.
+the success rate (i.e., the percentage of times that the DMP                 Figure 4 (top) summarizes our findings, repeating each ex-
+activated on the second aop access) in Figure 3.                         periment 100 times and using the 300 cycle threshold from
+                                                                         Section 4.1 for L2 cache hits. Here, we observe that when
+                                                                         the program accesses aop[0], the DMP only dereferences
+                                 80
+                                 70
+                                                                         aop[0], · · · , aop[7]. We run 7 more variants of this experi-
+              Success Rate (%)
+
+
+
+
+                                 60                                      ment, varying the single aop[i] access from i = 1, · · · , 7 and
+                                 50                                      observe the same behavior for each choice of i. Next, we run
+                                 40                                      8 more variants of the same experiment, this time making a
+                                 30
+                                                                         single access to aop[i] for i = 8, · · · , 15. In this case, we ob-
+                                 20
+                                 10
+                                                                         serve that aop[8], · · · , aop[15] are all dereferenced for each
+                                  0                                      choice of i, as shown in Figure 4 (bottom). We conclude that
+                                      1   2   4   8   16 32 64 128 256
+                                          Number of different ptrs       when filling an L2 cache line from DRAM, the DMP derefer-
+                                                                         ences all pointers in the specific L1 line that is accessed, and
+Figure 3: The percentage of experiments where the DMP                    not those in the other half of the L2 line.
+re-activates when ptr is re-accessed (Success Rate, y-axis),                 We run 8 more variants of the above experiment. For these,
+as a function of the number of unique pointers accessed in               before making an access to aop[i] for i = 0, · · · , 7, we first
+between the first and second access to ptr (x-axis). Observe             make an access to aop[8]. We then repeat this setup while ex-
+that Success Rate increases with the number of unique inter-             ploring the opposite case: before making an access to aop[i]
+mediate pointer accesses.                                                for i = 8, · · · , 15, we first make an access to aop[0]. As dis-
+                                                                         cussed above, the first access brings aop[i] from DRAM
+   We observe that the DMP only reliably re-activates on                 to the L2 cache and aop[i] further moves to the L1 cache
+ptr when S ≥ 128. This behavior is likely due to the lim-                with the second access. We observe that the DMP reliably
+ited capacity of the history filter. That is, accessing S unique         dereferences the contents of the L1 line containing aop[i].
+pointers results in the record of ptr’s target getting evicted           This means that L2 to L1 fills can also activate the DMP.
+from the filter when S ≥ 128. We hypothesize that Augury’s               Do-not-scan Hint. The above experiments suggest that
+methodology was not affected by the history filter because                  4We empirically verify this by subsequently timing an access to the other
+
+its aggressive cache thrashing technique (i.e., accessing an             half and observing that its access latency corresponds to the that of an L2 hit.
+                    100                                                          and rely on cache thrashing to ensure that the aop is uncached.
+ Success Rate (%)
+
+
+
+                                                                                 We then try testing different pointer values in the aop, and
+                     50                                                          checking for DMP activations.
+                                                                                 4GByte Prefetch Region. We begin by investigating if
+                      0
+                                                                                 the DMP requires there to be a relationship between the ad-
+                    100
+                                                                                 dress of the aop entry and the value of the aop entry (i.e.,
+ Success Rate (%)
+
+
+
+
+                                                                                 the pointer). We call the address of the aop entry the en-
+                                                                                 try’s/pointer’s position. To understand what the requirements
+                     50
+                                                                                 are for one pointer to be dereferenced, we carry out a series of
+                                                                                 experiments that vary a pointer’s position and value. See one
+                      0
+                            0   1   2   3   4   5    6 7 8 9 10 11 12 13 14 15   such experiment in Figure 5 which shows that the pointer’s
+                                                    Position Offset              position and value must be related for DMP activation to oc-
+Figure 4: Which pointers in an L2 line are dereferenced when                     cur. Overall, we discover that the DMP only dereferences a
+an access is made to data in that line? Top: the code accesses                   pointer if the aop entry and target line are in the same 4 GByte-
+aop[0]. Bottom: the code accesses aop[8]. We conclude that                       aligned region (Figure 6). In other words, that the upper 32
+the DMP dereferences pointers in the specific L1 line (either                    bits of their addresses match. Apple’s patent [46] mentions
+the upper or lower half of the L2 line) the code accessed.                       similar pointer detection heuristic.
+
+                                                                                                 0x47
+the DMP searches for pointers in L1 cache lines during L1
+                                                                                                 0x46
+fills, regardless of whether the L1 line is fetched from DRAM
+                                                                                                 0x45
+or the L2. To corroborate this hypothesis, we design another
+                                                                                                 0x44
+variant of the single-pointer experiment from Section 4.1.
+                                                                                                 0x43
+The experiment starts by loading the aop into the L1 and
+                                                                                                                                                                                                                        100
+                                                                                                 0x42
+subsequently using eviction sets to either (i) evict the aop
+from the L1 or (ii) evict the aop from both the L1 and L2.                                       0x41
+                                                                                 Pointer value
+
+
+
+
+                                                                                                                                                                                                                        80
+
+
+
+
+                                                                                                                                                                                                                              Success Rate (%)
+In both cases, the experiment also evicts the target line from                                   0x40
+                                                                                                                                                                                                                        60
+the cache and accesses a separate set of 256 pointers to evict                                   0x3f
+
+the record of the target line from the history filter. Finally,                                  0x3e                                                                                                                   40
+the experiment re-accesses aop and tests if this second aop                                      0x3d
+access causes the DMP to re-dereference ptr.                                                     0x3c
+                                                                                                                                                                                                                        20
+
+
+    Interestingly, we observe that the DMP does not re-                                          0x3b                                                                                                                   0
+dereference ptr when the experiment re-accesses aop and                                          0x3a
+aop was only evicted from the L1. However, when the aop is                                       0x39
+also evicted from the L2, the DMP re-dereferences it. This
+                                                                                                 0x38
+means that even if the previously prefetched target line is
+                                                                                                        0x38
+                                                                                                               0x39
+                                                                                                                      0x3a
+                                                                                                                             0x3b
+                                                                                                                                    0x3c
+                                                                                                                                           0x3d
+                                                                                                                                                  0x3e
+                                                                                                                                                         0x3f
+                                                                                                                                                                0x40
+                                                                                                                                                                       0x41
+                                                                                                                                                                              0x42
+                                                                                                                                                                                     0x43
+                                                                                                                                                                                            0x44
+                                                                                                                                                                                                   0x45
+                                                                                                                                                                                                          0x46
+                                                                                                                                                                                                                 0x47
+evicted from both the cache and the history filter, the DMP
+does not dereference that pointer again unless its aop entry is                                                                               Pointer Position
+
+also evicted from both the L1 and L2. This behavior matches                      Figure 5: For various combinations of pointer position and
+a mechanism also described in the previously referenced Ap-                      value, when does the DMP dereference the pointer? Here,
+ple patent [46], where the L2 sets a “do-not-scan” hint on                       we sweep within the region between 0x380000000 and
+L1 cache fills to prevent a previously scanned L1 cache line                     0x480000000. The white diagonal shows the degenerate case
+from being redundantly re-scanned. Fortunately, in our ex-                       when the pointer’s value equals its position, which is invalid.
+periments, evicting the aop from both the L1 and the L2 is                       The lower 28 bits of the addresses are omitted for brevity.
+sufficient to clear the “do-not-scan” hint on the aop.
+                                                                                 Top Byte Ignore. The address space standards in ARMv8
+4.3                       Restrictions on Dereferenced Pointers                  direct the processor to ignore the top byte of the virtual ad-
+                                                                                 dress [2]. To learn whether the DMP follows this specification,
+In the previous section, we learned that the DMP activates                       we perform a series of experiments flipping different upper
+on L1 fills and dereferences the pointers inside it if and only                  bits in a valid pointer. We then perform a test access to check
+if those pointers’ targets are not in the history filter and the                 whether, after these bit flips, the DMP still dereferences the
+filled line is not marked with the "do-not-scan" hint. We now                    original pointer. Figure 7 shows the results. We perform 16
+investigate what pointers can be dereferenced by the DMP.                        experiments, where each flips a bit in the address starting at
+For this, we again use Listing 1 (right) with N = 1 and M = 1                    bit 48 and ending at bit 63. We observe that the DMP does not
+                                             *                                               Further, per Section 4.3, the cache line that stores the pointer
+                                                                                             (its position) must be in the same 4 GByte (log2 4 GByte =
+                           aop          target                     …              aop
+                                                                                             32 bits)-aligned region as the cache line that the pointer points
+                                        *                         4GByte Bound               to (its target). In other words, the DMP checks whether bits
+Figure 6: Outline of the placement of the target line and the                                [55:32] of the candidate pointer match the corresponding
+aop entry. Following the observation from Figure 5, if the aop                               bits of the address of the target cache line. Finally, the DMP
+entry and target line straddle a 4GByte boundary, the DMP                                    checks if the candidate pointer is present in the history filter
+won’t dereference the pointer.                                                               (Section 4.2). If bits [55:32] match and the pointer is not in
+                                                                                             the history filter, the DMP attempts to prefetch two L2 lines.
+                                                                                             Specifically, it first prefetches the cache line targeted by the
+dereference the original pointer if a bit in the range [48, 55] is                           64-bit chunk, ignoring the top byte value. Next, it triggers
+flipped. However, if a bit in the range [56, 63] is flipped, the                             the CPU’s next line prefetcher and fetches the neighboring
+original pointer gets dereferenced. We conclude that the DMP                                 cache line also into the CPU’s L2 cache (Section 4.3). Both
+ignores the upper 8 bits of a pointer when dereferencing it,                                 prefetched addresses are then inserted to the history filter.
+which matches the “Top-Byte-Ignore” in ARMv8.                                                   As part of the prefetching process, the DMP looks up the
+                                                                                             translation lookaside buffer (TLB) and triggers page table
+                   100                                                                       walks to obtain the physical address corresponding to each
+Success Rate (%)
+
+
+
+
+                    80                                                                       candidate pointer (which is a virtual address [32]). On a TLB
+                    60                                                                       miss, the DMP inserts the missing translations into the TLB.6
+                    40
+                    20
+                     0                                                                       4.5                             Other Microarchitectures
+                          48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63
+                                             Flip Bit Index
+                                                                                             We investigated the DMP behavior on other microarchitec-
+Figure 7: Activation success rate for a pointer when it is                                   tures including the Apple M2/M3 and Intel’s 13th Generation
+accessed by the program, after having one bit flipped between                                (Raptor Lake) CPUs, and display results in Figures 8a and 8b.
+bit 48 to 63.                                                                                As the Apple M3 behaves similarly to the M2, we omit its
+                                                                                             figure. In these two figures, the x-axis refers to the four access
+Auxiliary next-line prefetch. Finally, we investigate the                                    patterns shown as the rows in Figure 1, while the y-axis is
+amount of data prefetched when the DMP dereferences a                                        the access latency for test accesses. For simplicity, we only
+pointer. We test this by performing a test access to not only a                              show latencies for test accesses to the first pointer in each
+pointer’s target line, but also to nearby lines. Apart from the                              pattern. The Intel i9-13900K (Raptor Lake) shows a distin-
+target line, we also observe L2 hits to cache lines immediately                              guishable timing difference only for the first access pattern
+next to the target line. We hypothesize that this is due to                                  from Figure 1, whereas the M2/M3 activates on all the pat-
+a next-line prefetcher being triggered alongside the DMP,                                    terns discussed previously. We conclude that while DMPs are
+which matches the adjacent-line prefetch behavior described                                  present on Raptor Lake machines, they require different acti-
+in Apple’s patent [46].                                                                      vation patterns. Finally, we leave the systematic investigation
+                                                                                             and exploration of Intel’s DMPs to future work.
+4.4                      A Model for the DMP’s Behavior
+                                                                                                                             No Pointer    Contain Pointer                                    No Pointer   Contain Pointer
+We now summarize the previous two subsections and make                                                                 800
+                                                                                             Access Latency (cycles)
+
+
+
+
+                                                                                                                                                             Access Latency (cycles)
+
+
+
+
+                                                                                                                                                                                       800
+                                                                                                                       700                                                             700
+several new observations.                                                                                              600                                                             600
+                                                                                                                       500                                                             500
+Step 1: Observing Cache Line Data. The DMP scans                                                                       400                                                             400
+                                                                                                                       300                                                             300
+the data in an L1 line when that line is filled to the L1, if                                                          200                                                             200
+                                                                                                                       100                                                             100
+the line is not marked with the “do-not-scan” hint (i.e., the                                                            0                                                               0
+                                                                                                                             Row 1 Row 2 Row 3 Row 4                                         Row 1 Row 2 Row 3 Row 4
+line has not been scanned since it was brought into the cache;
+                                                                                                                                (a) Apple M2                                                 (b) Intel Raptor Lake
+Section 4.2). The DMP performs the scan by checking each
+pointer size-aligned chunk (the first 64 bits, second 64 bits,                               Figure 8: We test four access patterns shown in Figure 1 on
+etc.) in the cache line.5                                                                    Apple M2 (left) and Intel 13th generation Raptor Lake (right).
+Step 2: Address Check. Next, the DMP applies additional
+checks and filters to each chunk (candidate pointer) to see if it
+should be dereferenced. Bits [63:56] are ignored (Section 4.3).
+                                                                                                                       6 Prior work [83] also observes that the M1 DMP fills TLB entries for
+              5 Pointers in aop should be 64-bit aligned, which is also discussed in [83].   pointers in the aop.
+     5     Attacking Constant-Time Conditional Swap                     investigating the victim’s program in advance. The attacker
+                                                                        process’ goal is to extract the value of secret from the victim,
+     To mitigate microarchitectural side channels, cryptographic        using microarchitectural side channels and the DMP.
+     code follows the constant-time programming principle: A            Chosen-Input Attack. We now overview how the attacker
+     secret should not determine which instructions to execute,         uses the DMP to extract secret. At a high level, the attacker
+     which memory to access, or be used as input for variable-time      populates one of ct-swap’s arrays (a or b—let us assume
+     instructions [11, 13, 14, 21–23, 61].                              it chooses b) with a pointer ptr of its choosing, and then
+        We now show how the DMP can break cryptographic secu-           arranges for the DMP to dereference the contents of the other
+     rity even when code is written to follow the constant-time prin-   array (a) during the conditional swap computation. Then,
+     ciple. To introduce ideas and attacker tools, this section show-   the attacker uses conventional cache side-channel analysis to
+     cases a Proof-of-Concept (PoC) attack on a core constant-time      observe whether ptr was dereferenced by the DMP due to
+     cryptographic primitive [53] called ct-swap which condi-           ct-swap’s computation over a, which in turn reveals whether
+     tionally swaps the contents of two arrays a and b based on         the swap occurred and therefore the value of secret.
+     a secret bit secret. We start with ct-swap to simplify the         Overcoming DMP Activation Criteria. To correctly at-
+     presentation. Later sections will reuse the ideas and processes    tribute the DMP’s activation to ptr being moved from b to
+     described here to break real cryptographic code.                   a, the attacker must ensure that the DMP’s activation criteria
+     Constant Time Swap Overview.              Listing 2 swaps the      are only satisfied when accessing a (and not b). Based on
+     contents of array a and b based on the value of secret             Section 4.2, one necessary prerequisite to activate the DMP
+     in a constant-time manner. The underlying swap opera-              on an aop load is to evict the aop from the L2 cache. Thus,
+     tion for each 64-bit entry is borrowed from OpenSSL.7              we need a means to evict a8 (but not b).
+     To achieve constant-time behavior, Line 4 in Listing 2             Overcoming Address Space Separation. Yet, since the
+     first extends secret to be a machine-sized word; i.e.,             attacker runs in a separate process from the victim and without
+     0x0000000000000000 or 0xFFFFFFFFFFFFFFFF based on                  any shared memory, we must replace the Flush+Reload in
+     the value of secret. Next, for each loop iteration, Line 6         Section 4 with Prime+Probe. In particular, we must build an
+     of Listing 2 computes a masked delta between the contents          eviction set to detect whether ptr was dereferenced by the
+     of the current elements of a and b. Finally, Lines 7 and 8         DMP inside the victim process. However, it is not clear how
+     actually conditionally swap the contents of the two elements,      to build eviction sets for ptr’s target line (or a mentioned
+     based on the value of secret.                                      above),9 as we cannot time accesses to these since they are
+1    void ct-swap(uint64_t secret, uint64_t *a, uint64_t *b,            located inside the victim’s address space.
+2           size_t len) {
+3       uint64_t delta;
+4       uint64_t mask = ~(secret-1);                                    5.2      Compound Eviction Set Construction
+5       for (size_t i = 0; i < len; i++) {
+6           delta = (a[i] ^ b[i]) & mask;                               We now present a novel technique—compound eviction
+7           a[i] = a[i] ^ delta;
+8           b[i] = b[i] ^ delta;                                        set generation—which solves the above problem by using
+9       }                                                               ct-swap’s access to a as well as DMP dereferences to ptr to
+10   }                                                                  simultaneously build eviction sets for both elements.
+     Listing 2: Code snippet of constant-time swap. The contents        Establishing a Timing Source. To start, we need to distin-
+     of a and b is conditionally swapped based on secret.               guish between L2 hits and misses. However, as the attacker
+                                                                        is running without elevated privileges, it is unable to access
+                                                                        nanosecond-accurate timers on Apple CPUs, instead being
+                                                                        limited to the system’s 42 ns timer. Unfortunately, we empir-
+     5.1    Attack Overview and Challenges                              ically find that this timer is not sufficient to reliably mount
+     Emulating realistic attack scenarios, we assume that ct-swap       Prime+Probe attacks. We sidestep this issue by using the
+     runs in a victim process, separate from the attacker’s address     multi-thread timer approach of [45, 68, 72]. Here, the main
+     space. We assume a simple but common protocol between              idea is to use a dedicated counting thread, which constantly in-
+     victim and attacker, where the victim takes input from the         crements a shared variable with the attacker process in a tight
+     attacker to populate the ct-swap’s a and b arrays and then         loop. By loading the value of the shared variable, the attacker
+     executes ct-swap. The outcome of the swap is never directly           8 Triggering the DMP also requires that a is refilled after it is evicted. We
+     revealed, nor is the value of secret. The attacker can learn       rely on the victim to perform this refill. For example, ct-swap reads a in a
+     page offsets (not randomized by ASLR) of array a and b by          loop, which will cause each cache line making up a to be accessed (refilled)
+                                                                        multiple times (len > 1).
+        7 constant_time_cond_swap_64:  https://github.com/openssl/          9We assume that the base addresses of a and b have different page-offset
+
+     openssl/blob/1751185154ab1f1a796e0f39567fe51c8e24b78d/             bits, so that the eviction set for a would not evict b, which also holds for later
+     include/internal/constant_time.h.                                  attacks.
+process is thus able to obtain high resolution timestamps,                        tack on ct-swap to learn the secret secret. For all proof-
+allowing us to distinguish L2 hits from misses.                                   of-concept attacks, we use three attacker processes. The
+Generating Standard Eviction Sets. Next, we need to gen-                          first process establishes a TCP connection with the victim
+erate a large number of standard L2 eviction sets, i.e., eviction                 process and transmits the value of ptr to the victim. The
+sets targeted to individual L2 sets. The M1 has 8192 (213 ) L2                    victim process upon receiving ptr subsequently executes
+cache sets, indexed with 6 (upper) bits from the physical page                    ct-swap(a,b,secret) where a is some dummy value, b is
+frame and 7 (lower) bits from the page offset. We generate                        full of multiple copies of ptr, and secret is a hardcoded
+standard eviction sets for all these L2 sets by extending the                     value. In parallel, we use the second attacker process to con-
+technique used in Section 4.2 (detailed in Appendix A).                           tinuously traverse EVa , evicting a from the CPU’s L2 cache
+Generating Compound Eviction Sets. With all standard                              during the execution of Line 7 of Listing 2. Finally, the third
+L2 eviction sets in hand, we now need to test which of these                      attacker process provides a high-resolution timing source via
+are capable of evicting the target of ptr. As described in Sec-                   a counting thread that constantly increments a shared variable.
+tion 5.1, this is non-trivial because observing the dereference                      After transmitting the value of ptr to the victim, our first at-
+of ptr via DMP activations requires an eviction set for a                         tacker process uses the Prime+Probe channel built on EVptr to
+which we cannot create with standard techniques.                                  monitor the DMP activation. We perform 3200 attack trials,11
+   To solve this problem, we will build and test what we call                     for both values of secret. Figure 9 summarizes our findings,
+compound eviction sets, which simultaneously evict both the                       with the timing distributions for secret=1 and secret=0
+target of ptr and a. We build candidate compound eviction                         being clearly distinguishable.
+sets as pairs (EVa , EVptr ) of standard L2 eviction sets, where
+                                                                                                              300
+EVa (respectively EVptr ) is an eviction set whose page-offset                                                         secret=1
+bits are compatible with a (respectively ptr).                                                                250      secret=0
+
+   We proceed as follows. First, the attacker will place ptr                                                  200
+
+
+
+
+                                                                                                  Frequency
+in both a and b. This is so that dereferences to a can occur                                                  150
+regardless of the secret value. Next, the attacker tests whether
+                                                                                                              100
+each candidate compound set, denoted (EVa , EVptr ), can evict
+                                                                                                               50
+both a and ptr’s target by priming all lines in EVptr and
+continuously traversing EVa , and then probing/timing EVptr .                                                   0
+                                                                                                                    600 625 650 675 700 725 750 775 800
+If the probe results in an L2 miss, the target of ptr filled                                                           Prime+Probe Latency (ticks)
+
+the cache and displaced a line in EVptr . This simultaneously                     Figure 9: Prime+Probe latency of constant-time swap subrou-
+implies that EVa evicted a because evicting a is the only                         tine. If ptr shows up in a (secret=1), the attacker observes a
+way that the DMP would have dereferenced ptr. If the probe                        high latency; otherwise (secret=0) it observes a low latency.
+results in all L2 hits, either EVa or EVptr were not eviction
+sets for a or ptr, respectively.
+   The complexity of compound eviction set finding is propor-
+tional to the number of possible candidates. With the knowl-                      6     Attacking Classical Cryptography
+edge of page offsets of a and ptr, the attacker can reduce
+                                                                                  We demonstrate that Go’s RSA implementation and
+the number of potential L2 sets each of them maps to from
+                                                                                  OpenSSL’s Diffie-Hellman Key Exchange (DHKE) imple-
+8192 to 64. Meanwhile, EVa only needs to be a superset of
+                                                                                  mentation, despite being constant-time, can leak secrets via
+the standard eviction. We group 810 standard eviction sets as
+                                                                                  the DMP side-channel. Both systems are otherwise secure
+one EVa in our PoCs, which leads to 512 candidates overall.
+                                                                                  against malicious inputs, but feature subroutines that activate
+We run our compound eviction sets construction algorithm 10
+                                                                                  the DMP based on the secret key. We draw inspiration from
+times and the mean time for all L2 eviction set generation is
+                                                                                  prior chosen-ciphertext side-channel attacks [4, 5, 9, 19, 20,
+263.9 seconds, while 113.6 seconds for finding the compound
+                                                                                  38, 39, 47, 52, 60, 89, 92], and adapt those techniques for the
+eviction set. Overall, we find that we are able to reliably con-
+                                                                                  specific implementations considered in this section.
+struct these compound eviction sets using the above-described
+technique, allowing us to proceed to using the DMP in order
+to recover secret from within ct-swap’s address space.                            6.1      Go’s RSA Encryption
+                                                                                  Our targeted RSA implementation uses Montgomery multi-
+5.3     Proof-of-Concept Results                                                  plication, which implicitly blinds the RSA secret key except
+With the compound eviction set (EVa , EVptr ) for a and ptr’s                        11 Based on Section 4.2, the attacker has to reset the history filter to achieve
+
+target in hand, we now demonstrate a proof-of-concept at-                         re-dereferences to the same ptr. In our PoC, while the methods discussed
+                                                                                  in Section 4.2 could help, we experimentally find that the TCP socket code
+  10 The group size is not “the bigger the better”, since EV
+                                                               a needs to evict   used in the victim process to receive inputs from the attacker generates a
+array a before the victim loads a.                                                sufficient amount of traffic to reset the history filter.
+                                                                                     // m = c ^ Dp mod P
+during a single, necessary modular operation.12 We find that                     1
+                                                                                 2   m = bigmod.NewNat().Exp(t0.Mod(c, P), // t0 = c mod P
+an attacker can craft ciphertexts to exploit this modular opera-                 3   priv.Precomputed.Dp.Bytes(), P)
+tion and extract a partial RSA secret key by observing DMP                       4   // m2 = c ^ Dq mod Q
+activations.13 They can then use the standard Coppersmith                        5   m2 = bigmod.NewNat().Exp(t0.Mod(c, Q), // t0 = c mod Q
+                                                                                 6   priv.Precomputed.Dq.Bytes(), Q)
+method to recover the entire RSA secret key [29, 70].
+Go’s RSA (1.20+) encryption overview. RSA is a public-                               Listing 3: DMP-vulnerable subroutine in Go’s RSA (1.20)
+key cryptosystem. Go (1.20+) RSA implementation follows                              Decrypt. c is the attacker’s challenge ciphertext that contains
+the specification in RFC 8017 [62]. RSA has a public ex-                             a ptr. t0 functions as the AoP a in Section 5 because t0 =
+ponent e (65537 in Go’s RSA). An RSA secret key con-                                 c mod p would activate the DMP if and only if c < p. Attacker
+sists of two primes p and q, and an integer d such that ed ≡                         can then extract p adaptively by observing DMP activations.
+1 mod (p − 1)(q − 1). An RSA public key is (N = p ∗ q, e).
+Without loss of generality we assume p > q. Go’s RSA uses
+the Chinese remainder theorem (CRT) to accelerate decryp-                            be 1. Then, the attacker sets the remaining bits of c to be all
+tion.                                                                                0, except the lower 448 bits that are filled with 7 64-bit ptrs.
+PoC overview.          In our PoC, we target Go’s RSA-2048                           The 16 bits immediately before the ptrs are always set to 0
+(1.20). Similarly to [92], our threat model assumes that the                         and unused.
+victim (server) generates a pair of static public and secret keys.
+                                                                                                        recovered
+The attacker sends a ciphertext to the victim, and the victim                               0···0                    1     0···0    0···0       ptrs
+                                                                                                          prefix
+decrypts the ciphertext using its secret key.14 The public N                                1024           n-1             560-n     16         448
+                                                                                                                    n-th
+is 2048 bits long, and the secret p and q are about 1024 bits
+long. Factoring N into p and q breaks RSA-2048. In our PoC,                          Figure 10: Challenge ciphertext construction to leak the n-th
+the attacker extracts the 560 most significant bits of p by                          most significant bit of the p in Go’s RSA-2048.
+observing DMP activations, and then uses the Coppersmith
+method to break RSA-2048.                                                               Assuming p > q, if the attacker observes no DMP activation
+DMP-vulnerable subroutine in Go’s RSA.                  Listing 3                    from t0 = c mod p, they can conclude that c ≥ p and the n-th
+                                                                                                                 1
+shows the DMP-vulnerable subroutine in Go’s RSA Decrypt.                             bit of p is 0 with 1 − 2576−n   ≈ 1 probability. On the other
+Decrypt takes in an RSA secret key and a ciphertext c, and                           hand, if the attacker observes the DMP activation, they can
+outputs a plaintext m = cd mod N. Due to CRT, Decrypt                                conclude that c < p and the n-th bit of p must be 1. Since
+                                                                                        1
+breaks this exponentiation into two: m = cD p mod p and m =                          2576−n
+                                                                                            becomes non-negligible as n approaches 576, we stop
+cDq mod q, where D p and Dq are CRT-related parameters.                              the attack at n = 560.
+   The first step of m = cD p mod p is to compute t0 = c mod p.                      Experimental result. We now use the previous ciphertext
+A key observation is that if c < p, t0 remains as c. On the other                    construction strategy and the Coppersmith method to extract
+hand, if c ≥ p, t0 becomes c − l ∗ p, which is unpredictable                         the full RSA secret key.16 When targeting each of the 560 top
+because l is an unknown integer. Suppose c contains a ptr:                           bits of p, we collect 32 Prime+Probe latency data points to
+    • If c < p, t0 = c contains the ptr and activates the DMP.                       mitigate background noise. The median of the collected data
+    • If c ≥ p, t0 ̸= c is random and does not activate the DMP.                     is then compared to a profiled threshold: 742 ± 38 ticks when
+In this case, we can extract p bit by bit by observing DMP                           c triggers the DMP activation versus 664 ± 124 ticks when c
+activations resulting from loading t0 . This allows us to treat                      does not trigger. We repeat the experiment targeting bit n if
+t0 as the AoP a in Section 5.15                                                      the collected data are outliers due to system noise. The end-to-
+Challenge ciphertext construction. Next, we show how                                 end attack takes 49 minutes on average to finish. More details
+to construct c to extract the 560 most significant bits of p                         about compound eviction set generation and noise tolerance
+(one at a time). In Figure 10, assume the attacker has already                       for Go’s RSA are in Appendix F.
+recovered the n − 1 most significant bits of p and targets the
+n-th bit. Since p is 1024-bit, the attacker sets the leading 1024                    6.2    OpenSSL Diffie-Hellman Key Exchange
+bits of the 2048-bit c to be 0. They set the next n − 1 bits of
+c to be the recovered n − 1 bits of p, and the n-th bit of c to                      Our targeted OpenSSL DHKE implementation utilizes a
+                                                                                     window-based exponentiation algorithm. This creates a vul-
+   12 Updates to Go 1.20 cryptography: https://words.filippo.io/disp
+                                                                                     nerability given DMP: if an attacker crafts a malicious public
+atches/go-1-20-cryptography/
+   13 In Sections 6 and 7, DMP activation particularly refers to DMP derefer-        key and correctly guesses the target window of the secret key,
+ences to the attacker-chosen ptr.                                                    a multiplication subroutine will generate a ptr value. The at-
+   14 The attack does not apply to the RSA signature scheme because signa-           tacker can then exploit DMP activations to adaptively extract
+tures are calculated as s = hd mod N, where h is the message hash. Since             the DH secret key.
+hash is a one-way function, the attacker does not have precise control of h.
+   15 t is a Go bigmod.Nat whose internal representation is an array of 64-bit         16 The implementation of the Coppersmith method used by our paper:
+       0
+integers (on 64-bit machine).                                                        https://github.com/mimoo/RSA-and-LLL-attacks
+ Cryptography      Online Time (minutes)    Offline Time (minutes)          bn_mul_mont_fixed_top is DMP-vulnerable, and tmp is the
+                   ➊    ➋        ➌                                          AoP a in Section 5.
+   RSA-2048        5    18        26                 ∼0
+                                                                        1   // tmp = c^(s0)
+    DH-2048        5     6        127                ∼0
+                                                                        2   while (bits > 0) {
+   Kyber-512       6    10        43                 286
+                                                                        3     for (i = 0; i < w; i++)
+   Dilithium-2     5    13        577                274
+                                                                        4       if (!bn_mul_mont_fixed_top(&tmp, &tmp, &tmp, mont, ctx))
+                                                                        5         goto err;
+Table 1: Experimental results of four cryptographic attack              6     // bits -= w;
+PoCs. We show the mean of three runs of each PoC. On-                   7     // tmp = tmp * c^(si)
+line time refers to the required time for a co-located attacker         8   }
+process, which includes ➊ standard eviction sets generation;                Listing 4: bn_mul_mont_fixed_top is our DMP-vulnerable
+➋ compound eviction set finding; ➌ DMP leakage. Offline                     subroutine in OpenSSL DHKE (1.1.1q). The secret key s is
+time is the post-processing (e.g. lattice reduction) time to                broken into k windows s0 ∥s1 ∥...∥sk−1 with a window size
+complete secret key recovery. We do not include the time for                w. An attack who knows s0 ∥s1 ∥...∥si−2 can guess si−1 and
+the offline signature collection phase of Dilithium-2.                      construct c such that if the guess is correct, tmp contains ptr
+                                                                            after Line 5. The attacker can then extract s adaptively.
+
+OpenSSL DHKE (1.1.1q) overview. DHKE allows two                             Challenge public key construction. Next, we show how to
+parties, Alice and Bob, to agree on a shared secret over an                 construct the challenge public key c. All multiplication is in
+insecure channel [33]. The public parameters are a prime p                  Montgomery form, so every operand is pre-multiplied with
+and a generator g that generates a cyclic order-q subgroup of               a public constant R. Assume the attacker already recovered
+Z∗p . DHKE requires p to be a safe prime such that q = p−1     2 .
+                                                                   17
+                                                                            s0 ∥s1 ∥...∥si−2 . To target si−1 , the attacker makes a guess of
+Alice and Bob generate their own secret keys x ∈ Zq and                     its value and constructs c by solving the equation
+y ∈ Zq . Alice sends her public key gx mod p to Bob and Bob
+                                                                                                          w
+sends his gy mod p to Alice. They both compute the shared                                 (cs0 ∥s1 ∥...∥si−1 )2 · R ≡ tmp mod p           (1)
+secret (gx )y mod p = (gy )x mod p. The security of DHKE re-
+lies on the computational Diffie–Hellman (CDH) assumption                   where the 2048-bit attacker-controlled output buffer tmp con-
+that given gx mod p, gy mod p, and g, it is computationally                 tains a ptr.
+difficult to compute gxy mod p.                                                Let E denote the exponent (s0 ∥s1 ∥...∥si−1 ) ∗ (2w ). We start
+PoC overview. Following [40,60], our threat model assumes                   by assuming that the exponent E is an odd number.
+that the victim (server) and attacker (client) do a DH key                     If E is an odd number, we first move R to the right-hand
+exchange. The victim (server) generates a random 2048-bit                   side of the equation by doing an inverse:
+DH public parameter p and shares it with the attacker (client).
+                                                                                                cE ≡ R−1 · tmp mod p                      (2)
+The victim generates its own static secret key s. The attacker
+sends a challenge public key c to the victim, who computes                  Since p is a safe prime, gcd(p − 1, E) = 1 (E is odd),
+cs mod p using the OpenSSL window-based exponentiation.                     the modular inverse E −1 (E −1 · E ≡ 1 mod (p − 1)) ex-
+The window size w is 6. The attacker extracts s window after                ists due to Fermat’s little theorem, and c can be solved as
+                                                                                         −1
+window by observing DMP activations.                                        (tmp · R−1 )E mod p [38].
+DMP-vulnerable subroutine in OpenSSL DHKE. The                                 However, E = (s0 ∥s1 ∥...∥si−1 ) ∗ (2w ) is an even number.
+victim breaks s into k windows s0 ∥s1 ∥...∥sk−1 with each                   An even number can be factorized as an odd number multi-
+window of size w. Listing 4 shows a simplified version of                   plied by 2n . In order to convert an even number to an odd
+the algorithm that computes cs mod p window by window,                      number, we need to eliminate the 2n . Tonelli-Shanks algo-
+where we replace most of the code with descriptive com-                     rithm explains how to calculate the modular square root for
+ments and only highlight the DMP-vulnerable subroutine                      n times, but only half of the elements in Z∗p are quadratic
+bn_mul_mont_fixed_top. To start with, a variable tmp is                     residues, which means that a given number might not have
+initialized to cs0 . At the end of each while loop iteration i (i           recursive modular square roots of depth-n [73,80] . This prob-
+starts from 1), tmp = cs0 ∥...∥si .                                         lem can be overcome because tmp has 32 64-bit elements
+   During iteration i, an invariant holds after Line 5: tmp =               and only one needs to be the ptr. We can adjust any of the
+                     w
+(cs0 ∥s1 ∥...∥si−1 )2 . If the attacker already recovered the prefix        other 31 64-bit elements to ensure that tmp · R−1 mod p has
+s0 ∥s1 ∥...∥si−2 , they can guess si−1 and construct c strategi-            recursive modular square roots of depth-n. Once the 2n factor
+cally. If their guess is correct, tmp will contain a ptr after              is eliminated, we can apply the odd-E case outlined above.
+Line 5, triggering the DMP. Consequently, the subroutine                    Experimental result. For a target window i, there are only
+  17Why Diffie-Hellman prefers safe primes: https://www.johndcook.c         2w (64) possible values of si . For each guess of si , we collect
+om/blog/2017/01/12/safe-primes-sylow-theorems-and-cryptog                   32 Prime+Probe latency data points to mitigate background
+raphy/                                                                      noise. We repeat an experiment if the collected data contains
+outliers due to system noise. We compare the median of our               upon a PKE scheme called Kyber.CPAPKE, which is chosen-
+collected data with a profiled threshold to determine if our             plaintext secure (CPA-secure). Kyber is a Fujisaki-Okamoto
+guess of si is correct. After testing all 64 values, we expect to        (FO) transformation of the underlying Kyber.CPAPKE, which
+observe 1 high Prime+Probe latency (correct guess) and 63                turns a CPA-secure PKE into a IND-CCA2-secure KEM [37].
+low Prime+Probe latencies (incorrect guesses). If the number                Kyber.CPAPKE key generation samples the secret key s, e ∈
+of positive and negative measurements deviates from this, we             Rkq from Bη1 , with η1 being a small integer. The public key
+redo the experiment for this window. When the challenge                  consists of t ∈ Rkq and a random A ∈ Rk×k   q , where t = As + e.
+                                                                                                                                            19
+public key c triggers the DMP, the Prime+Probe latency is                Leaking either s or e breaks Kyber.
+701 ± 65 ticks, compared to 641 ± 10 when it does not. The                  Kyber.CPAPKE encryption takes in the public key (t, A), a
+experiment takes 2.3 hours to complete, and we extract the               256-bit message M, and a seed r as the source of randomness.
+victim secret key s. Appendix F provides further details about           M = M0 M1 ...M255 is converted to a polynomial m p ∈ Rq ,
+compound eviction set generation and noise tolerance for                 where m p (x) = ∑255             q      i                           k
+                                                                                               i=0 Mi ∗ ⌈ 2 ⌋ ∗ x . Then, it samples r ∈ Rq
+OpenSSL DHKE.                                                                                k
+                                                                         from Bη1 , e1 ∈ Rq from Bη2 , and e2 ∈ Rq from Bη2 , with η1
+                                                                         and η2 being small integers. It computes u = AT r + e1 , and
+7     Attacking Post-Quantum Cryptography                                v = tT r + e2 + m p . The ciphertext is (u, v).
+                                                                            Kyber.CPAPKE decryption takes in the ciphertext (u, v),
+We demonstrate that the implementation of two CRYSTALS                   and the secret key (s, e). It computes v − sT u = m p + eT r +
+cryptographic primitives, Kyber and Dilithium, though de-                e2 − sT e1 . Coefficients in m p are either 0 or ⌈ q2 ⌋. Coefficients
+signed to be constant-time, can leak secrets via the DMP side            in eT r + e2 − sT e1 are small integers. Decryption recovers the
+channel.18 Kyber is an IND-CCA2-secure (secure against                   plaintext M by rounding each coefficient of v − sT u to 1 if the
+adaptive chosen-ciphertext attack) NIST-selected key encap-              coefficient is closer to ⌈ q2 ⌋ than to 0; and to 0 otherwise.
+sulation mechanism (KEM) [12]. Dilithium is a NIST-selected                 Decryption failure occurs with negligible probability when
+digital signature scheme [56]. Both Kyber and Dilithium rely             processing normal ciphertexts. Let M ′ denote the decrypted
+on the hardness of Module-LWE (MLWE).                                    plaintext. If decryption fails, resulting in Mi′ ̸= Mi (the i-th bit
+Notation: R denotes the ring (Z[x]/xn + 1). Rq denotes                   is flipped), this happens only if the i-th coefficient of the error
+the ring (Zq [x]/xn + 1). Rkq denotes the space of length-k              vector (eT r + e2 − sT e1 )[i] ≥ ⌈ q4 ⌋.
+vectors whose elements are in Rq . Rk×l                                  PoC overview. We target the Kyber-512 reference implemen-
+                                      q denotes the space of
+k × l matrices whose elements are in Rq . For a polynomial               tation, where n = 256, q = 3329, k = 2, η1 = 3, and η2 = 2.
+p, p[i] denotes the i-th coefficient of p. For a vector v, v[i]          Our threat model assumes that the victim (server) and attacker
+denotes the i-th polynomial of v, and v[i][ j] denotes the j-th          (client) want to derive a shared secret using Kyber. The vic-
+coefficient of v[i]. For a vector v ∈ Rkq (or matrix A ∈ Rk×l            tim (server) generates a pair of static Kyber secret and public
+                                                          q ),
+vT (or AT ) denotes its transpose. ⌈x⌋ denotes rounding x                keys. The secret s has two (k = 2) polynomials, each with 256
+to the closest integer, rounding up in the case of ties. Bη              coefficients. The attacker guesses a value for s[i][ j] and then
+and Sη denote the centered binomial and uniform random                   crafts a plaintext M containing a ptr. They encrypt M using
+distribution respectively. A number sampled from Bη or Sη is             the victim’s public key and send the ciphertext to the victim
+within the range [−η, η]. When we say that v ∈ Rkq is sampled            for decryption.
+from Bη (Sη ), we mean that each coefficient of polynomials              DMP-vulnerable subroutine in Kyber. Kyber’s DMP-
+in v is sampled from Bη (Sη ). Bτ denotes the set of sparse              vulnerable subroutine is indcpa_dec, the CPAPKE decryp-
+polynomials in R where τ coefficients are either −1 or 1 and             tion function. It decrypts the challenge ciphertext that en-
+the rest are 0.                                                          crypts a plaintext M containing a ptr, and stores the decrypted
+                                                                         M ′ into a buffer buf. If the decryption is successful, M ′ = M
+                                                                         and buf contains ptr. Otherwise, M ′ ̸= M and buf does not
+7.1      Kyber                                                           contain ptr.
+                                                                            Kyber is CCA secure. Decapsulation would reject a mal-
+Kyber decapsulation relies on a decryption subroutine. De-               formed ciphertext without exposing M ′ = M or M ′ ̸= M to
+cryption failure leaks the Kyber secret key [34, 65–67, 74].             the attacker. However, the attacker can learn decryption fail-
+While Kyber does not expose decryption failures to the at-               ure or success by observing whether ptr is dereferenced by
+tacker, the attacker can use the DMP side channel to construct           the DMP. This behavior is not an implementation issue but
+a decryption failure oracle and then extract the secret key.             fundamental to the FO transform. As a result, subroutine
+Kyber overview. A KEM uses a public key encryption                       indcpa_dec is DMP-vulnerable and buf is the AoP a in Sec-
+(PKE) scheme to secure symmetric key material. Kyber builds              tion 5.
+    18 CRYSTALS: Cryptographic Suite for Algebraic Lattices https://pq     19 The security level of Kyber scales with k. A MLWE matrix from Rk×k is
+                                                                                                                                             q
+-crystals.org/index.shtml                                                analogous to a nk × nk matrix in LWE.
+Challenge ciphertext construction. We demonstrate how                   Experimental result. In our PoC, there are 392 recoverable
+to construct a ciphertext (u, v) that allows the attacker to build      secret coefficients. We construct 8 challenge ciphertexts to
+a decryption failure oracle using DMP activations. Recall:              adaptively learn each coefficient, as its potential value ranges
+                                                                        from -3 to 3. See Appendix B for why we need 8 ciphertexts.
+                       u = AT r + e1                                    For each ciphertext, we collect 32 Prime+Probe latency data
+                        v = tT r + e2 + m p                      (3)    points to mitigate background noise. We repeat the experiment
+                                                                        if the data we collect contains outliers due to system noise.
+Suppose the attacker attempts to learn the first coefficient of         We compare the median of our collected data with a profiled
+the first polynomial in s: s[0][0]. They prepare a plaintext M          threshold to determine the activation status of the DMP. When
+with a ptr in M0...63 and fill the rest with 0s: M = ptr||00...00.      the ciphertext triggers the DMP (decryption succeeds), the
+They manipulate other variables to ensure the following: if             Prime+Probe latency is 713 ± 22 ticks, compared to 616 ± 14
+0 < s[0][0], (u, v) decrypts to M; otherwise, it decrypts to M ′        ticks when it does not (decryption fails). The experiment
+with the first bit flipped (M0′ = M0 ⊕ 1). To achieve this, they        takes 59 minutes to complete. After that, we spend another
+can set r = (0, 0) (a length-2 vector of degree-0 polynomials),         5 hours on lattice reduction to extract the entire secret key.
+e2 = ⌈ q4 ⌋ (a degree-0 polynomial), and e1 = (1, 0). This results      More details about compound eviction set generation and
+in a ciphertext of u = (1, 0), v = m p + e2 .                           noise tolerance for Kyber are in Appendix F.
+   Decryption computes v − sT u:
+
+            v − sT u = m p + e2 − sT e1                                 7.2    Dilithium
+                                                T
+                     = m p + e2 − (s[0], s[1]) (1, 0)                   Dilithium relies on the "Fiat-Shamir with Aborts" [56], and
+                              q                                         its security depends on the privacy of its nonce y [55].
+                     = m p + ⌈ ⌋ − s[0]                          (4)
+                              4                                         Dilithium is secure against chosen-message attacks, meaning
+  The first entry of v − sT u is m p [0] + ⌈ q4 ⌋ − s[0][0], contain-   a polynomial-time attacker cannot learn secret information
+ing a deliberately introduced large error ⌈ q4 ⌋ − s[0][0]. De-         by observing signatures. However, Dilithium might gener-
+cryption would fail if ⌈ q4 ⌋ − s[0][0] ≥ ⌈ q4 ⌋. The ciphertext        ate data in y that resembles a pointer. By monitoring DMP
+construction ensures that decryption failure depends on the             activations, an attacker could obtain knowledge of y, derive
+value of s[0][0]:                                                       linear equations involving the secret key, and ultimately ex-
+                                                                        tract the entire secret key. Prior research has explored similar
+   • If ⌈ q4 ⌋ − s[0][0] < ⌈ q4 ⌋ (0 < s[0][0]), M ′ = M =              attacks that exploit side channels to learn intermediate val-
+     ptr||00...00, and buf activates the DMP.                           ues during Dilithium signing, allowing secret key reconstruc-
+                                                                        tion [15, 27, 48, 57, 76, 86].
+   • If ⌈ q4 ⌋ − s[0][0] ≥ ⌈ q4 ⌋ (0 ≥ s[0][0]), M ′ ̸= M because the   Dilithium overview. Dilithium key generation samples
+     first bit is flipped (M0′ = M0 ⊕1), and buf cannot activate        the secret key s1 ∈ Rlq from Sη and s2 ∈ Rkq from Sη , with
+     the DMP.
+                                                                        η being a small integer. The public key consists of t ∈ Rkq
+   The attacker can learn the exact value of s[0][0] by tuning          and a random A ∈ Rk×l  q , where t = As1 + s2 . Leaking either
+e2 and observing DMP activations. To trigger DMP activation             s1 or s2 breaks Dilithium. Dilithium also has a public key
+on buf (e.g., eviction set construction), we employ the same            compression, which we discuss in Appendix D.
+method as the chosen-input attack from Section 5.1.                        Dilithium signature generation uses rejection sampling to
+   We now present a simplified version of our attack. Kyber             generate digital signatures [55]. In Algorithm 1 we present
+includes an extra compression and decompression step. In Ap-            a simplified version that focuses on the part relevant to our
+pendix B, we detail how to overcome the compression when                attack. The algorithm generates a signature (z, c) of a message
+constructing the challenge ciphertext.                                  M using the secret key s1 . z is initialized to ⊥ (Line 2). In a
+   The secret key has 256 × 2 = 512 coefficients. Ideally, the          while loop, the algorithm samples a private nonce y, which is
+attacker should be able to apply the same process above to              a length-l vector of polynomials with coefficients randomly
+target any coefficient of s. However, due to findings in Sec-           sampled from [−γ1 , γ1 ] (Line 4). Then, the algorithm samples
+tion Section 4.3, the DMP cannot leak every coefficient of s: If        a random c from Bτ , and c depends on M (Line 5). c is a
+we break s into chunks of 64, the leading 8 and trailing 7 bits         sparse polynomial with exactly τ number of 1 or -1, and the
+are not recoverable via the DMP. As a result, 392 out of 512            non-zero entries have randomized positions. The algorithm
+coefficients can be recovered by observing DMP activations.             computes z = y + cs1 (Line 6), but will only accept (z, c) if it
+We feed the recovered 392 coefficients as 392 hints into the            leaks no secrets, and reject (z, c) otherwise. Note that y must
+lattice reduction tool from May et al., to recover the entire           be kept private. Leaking y leaks s1 = z−y   c . Leaking partial
+secret key [58]. In Appendix C, we provide more details about           information of y might also compromise s1 [18].
+why certain coefficients are not recoverable, and how we use            PoC overview. The victim (a Dilithium signing server)
+the lattice reduction tool.                                             generates a pair of Dilithium secret and public keys. Our threat
+1 Sign(s1 ,M)                                                             y[0][1]) and z (z[0][0], z[0][1]) as an example. Assume that
+2 z := ⊥                                                                  z[0][1] ∥ z[0][0] forms a valid 64-bit ptr, pointing to the same
+3 while z = ⊥ do                                                          4GByte region where y lives. If we break ptr into two 32-bit
+4     y ← Sγℓ1 // A length-l vector of random                             halves (ptr1 ∥ ptr0 ), then z[0][1] = ptr1 and z[0][0] = ptr0 .
+          and small polynomials                                           We can derive the range of (y[0][0], y[0][1]):
+5     c ∈ Bτ // A sparse polynomial (depending
+          on M) with τ number of 1 or -1                                     y[0][1] = z[0][1] − cs1 [0][1] ∈ [ptr1 − 78, ptr1 + 78]
+6     z := y + cs1                                                           y[0][0] = z[0][0] − cs1 [0][0] ∈ [ptr0 − 78, ptr0 + 78]                 (5)
+      // Reject z (set z to ⊥) if z leaks
+          information about the secret key
+7     return (z, c)                                                       The takeaway from Equation (5) is that if z[0][1] ∥ z[0][0] is a
+                                                                          ptr, y[0][1] ∥ y[0][0] might also be a ptr!
+8 end
+                                                                             To elaborate, we know z[0][1] ∥ z[0][0] forms a ptr. If
+ Algorithm 1: The main body of the Dilithium sign al-                     we want y[0][1] ∥ y[0][0] to also form a ptr, we only need
+ gorithm is a while loop that creates a signature (z, c) of               y[0][1] = z[0][1] or cs1 [0][1] = 0. The value of y[0][0] is less
+ message M under the secret key s1 . The algorithm returns                important because cs1 [0][0] is small, variations in which will
+ (z, c) if it does not leak any secret information.                       only cause y[0][1] ∥ y[0][0] to map to the same or an adjacent
+                                                                          cache line as ptr. As a result, z = y + cs1 is DMP-vulnerable.
+                                                                          If the attacker sets y as the AoP a from Section 5, they can
+model assumes that the victim is a signing server. The attacker           learn cs1 [0][1] = 0 by observing DMP activations. The same
+can choose arbitrary messages and request digital signatures              idea applies to all other coefficients of y and z.
+from the victim. The attacker can parse the signatures offline
+and replay certain messages later.                                        Offline and Online signature collection In the offline phase,
+   We target CIRCL’s implementation of deterministic                      the attacker sends m random messages for signatures. Recall
+Dilithium-2 (written in Go), where n = 256, q = 8380417,                  that z is a length-4 vector of 256-degree polynomials. The
+k = l = 4, γ1 = 217 , η = 2, and τ = 39 [36].20 Dilithium is              attacker collects m′ pairs of {(z, c), M} where for an i ∈ [0, 3]
+deterministic when the private nonce y in Algorithm 1 is                  and an even j ∈ [0, 255], z[i][ j +1] ∥ z[i][ j] forms a ptr, which
+generated with deterministic randomness. Our attack is moti-              lives in the same 4GByte region as y.21
+vated by the observation: the server might naturally produce                 In the online phase, the attacker re-submits the m′ messages
+data that resembles a ptr in y. While the exact value of y                collected offline. If the attacker observes a DMP activation,
+should remain secret, the underlying MLWE structure allows                the attacker can deduce that y[i][ j + 1] = z[i][ j + 1], and derive
+an attacker to approximate y through z. If a ptr appears in z,            one linear equation of s1 : cs1 [i][ j + 1] = 0. After gathering at
+the attacker infers its presence within y and confirms this by            least 876 linear equations, the attacker uses the lattice reduc-
+observing DMP activations. Successful confirmation reveals                tion tool to recover s1 [58].
+partial knowledge of s1 .                                                   In Appendix E, we discuss more details about our PoC
+   Our PoC consists of an offline and online signature col-               including a theoretical bound of m and m′ , and how to loose
+lection phase. During the offline phase, the attacker sends m             some conditions above for the practicality of the PoC.
+message to the server requesting signatures and collects m′
+pairs of {(z, c), M}, where z contains a ptr. During the online           Experimental result. In our PoC, we request m = 4 × 109
+phase, the attacker re-submits the collected m′ messages to               messages during the offline collection phase. We parse the
+the server for signatures. The attacker can distinguish which             signatures and collect m′ = 3 × 105 ones with the property
+pair {(z, c), M} causes the ptr to show up in y via DMP acti-             that z[i][ j + 1] ∥ z[i][ j] forms a ptr. In the online phase, resub-
+vations, and then derive a linear equation of s1 . The attacker           mitting the m′ messages, we observe a Prime+Probe latency
+further uses the lattice reduction tool to recover s1 [58].               of 772 ± 152 ticks when the message triggers the DMP, com-
+DMP-vulnerable subroutine in CIRCL Dilithium. The                         pared to 657 ± 106 ticks when it does not. To minimize false
+DMP-vulnerable subroutine is the z = y + cs1 in Algorithm 1               positives, we accept a message as triggering the DMP only
+Sign. CIRCL uses an array of unsigned 32-bit integers to rep-             after observing 10 consecutive positive signals. The entire
+resent a polynomial. Every coefficient of y and z is stored as            experiment takes 10 hours. An additional 5 hours are spent
+an unsigned 32-bit integer. We pick y as the AoP a from Sec-              on lattice reduction to extract the full secret key. More details
+tion 5. The range of coefficients in y is [−217 , 217 ], and that         about compound eviction set generation and noise tolerance
+of coefficients in cs1 is [−78, 78].                                      for CIRCL Dilithium are in Appendix F.
+   Let’s take the first two 32-bit coefficients of y (y[0][0],
+    20 CIRCL: Cloudflare’s Interoperable Reusable Cryptographic Library     21 Both base addresses of z and y are 64-bit aligned, so that entries at even
+
+https://github.com/cloudflare/circl/                                      indexes are 64-bit aligned as well.
+8      Countermeasures                                                             if the attacker has the ability to secret-dependently write a
+                                                                                   pointer to memory, the DMP enables it to learn partial or com-
+This paper demonstrates that information disclosure through                        plete information about that secret. While we demonstrate
+the Apple m-series DMP is significantly greater than previ-                        end-to-end attacks on four cryptographic implementations,
+ously believed, and puts constant-time cryptography at risk.                       more programs are likely at risk given similar attack strategies.
+A drastic solution would be to completely disable the DMP.                         Given our findings that DMPs also exist on the Apple M2/M3
+However, as doing so will incur heavy performance penal-                           and Intel 13th Generation CPUs, the problem seemingly tran-
+ties and is likely not possible on M1 and M2 CPUs,22 in this                       scends specific processors and hardware vendors and thus
+section we discuss alternative defensive approaches.                               requires dedicated hardware countermeasures.
+Using Efficiency Cores. As pointed out by Augury [83],
+the DMP does not activate on code running on Icestorm cores.
+Thus, a sensible short-term security posture is to run all cryp-                   Acknowledgments
+tographic code on Icestorm cores. This strategy is simple,
+general, and does not require user code changes. Yet, it is                        This work was partially supported by the Air Force Office of
+brittle because any future Apple part could silently enable                        Scientific Research (AFOSR) under award number FA9550-
+the DMP on Icestorm cores. Finally, restricting cryptogra-                         20-1-0425; the Defense Advanced Research Projects Agency
+phy to run on Icestorm cores will likely incur a significant                       (DARPA) under contract numbers W912CG-23-C-0022 and
+performance penalty.                                                               HR00112390029; the National Science Foundation (NSF)
+                                                                                   under grant numbers 1954712, 1954521, 2154183, 2153388,
+Blinding. An alternative solution is to apply cryptographic
+                                                                                   and 1942888; the Alfred P. Sloan Research Fellowship; and
+blinding-like techniques. For example, by instrumenting the
+                                                                                   gifts from Intel, Qualcomm, and Cisco.
+code to add/remove masks to sensitive values before/after be-
+ing stored/loaded from memory. These ideas could be applied
+in different ways depending on the sensitive program. For                          References
+instance, in our attack on Diffie-Hellman Key Exchange, one
+                                                                                    [1] Arm Armv8-A Architecture Registers. https://developer.arm.c
+can generate a random number to mask the secret key for ev-                             om/documentation/ddi0595/2021-12/.
+ery key exchange [44]. The major downside of this approach
+                                                                                    [2] ARM Cortex-A Series Programmer’s Guide for ARMv8-A. https://
+is that it requires potentially DMP-bespoke code changes to                             developer.arm.com/documentation/den0024/a.
+every cryptographic implementation, as well as heavy perfor-
+                                                                                    [3] Data Operand Independent Timing Instruction Set Architecture (ISA)
+mance penalties for some cryptographic schemes.                                         Guidance.    https://www.intel.com/content/www/us/en/deve
+Ad-Hoc Defenses. Finally, one can imagine point defenses                                loper/articles/technical/software-security-guidance/
+that interfere with specific steps in the attack. For example,                          best-practices/data-operand-independent-timing-isa-g
+                                                                                        uidance.html.
+changing victims to better validate inputs or scheduling poli-
+cies to forbid co-location [69]. The downside of these ap-                          [4] Onur Aciiçmez. Yet another microarchitectural attack: exploiting i-
+                                                                                        cache. In CSAW, 2007.
+proaches is that they are ad-hoc and leave the root cause (the
+DMP) unaddressed.                                                                   [5] Onur Acıiçmez, Çetin Kaya Koç, and Jean-Pierre Seifert. Predicting
+                                                                                        secret keys via branch prediction. In CT-RSA, 2006.
+Hardware Support. Longer term, we view the right so-
+                                                                                    [6] Onur Aciicmez, Jean-Pierre Seifert, and Cetin Kaya Koc. Predicting
+lution to be to broaden the hardware-software contract to                               Secret Keys via Branch Prediction. IACR, 2006.
+account for the DMP. At a minimum, hardware should expose
+                                                                                    [7] Sam Ainsworth and Timothy M. Jones. Graph Prefetching Using Data
+to software a way to selectively disable the DMP when run-                              Structure Knowledge. In ICS, 2016.
+ning security-critical applications. This already has nascent
+                                                                                    [8] Sam Ainsworth and Timothy M. Jones. An Event-Triggered Pro-
+industry precedent. For example, Intel’s DOIT extensions                                grammable Prefetcher for Irregular Workloads. In ASPLOS, 2018.
+specifically mention disabling their DMP through an ISA ex-
+                                                                                    [9] Monjur Alam, Haider Adnan Khan, Moumita Dey, Nishith Sinha,
+tension [3]. Longer term, one would ideally like finer-grain                            Robert Callan, Alenka Zajic, and Milos Prvulovic. One&Done: A
+control, e.g., to constrain the DMP to only prefetch from                               Single-Decryption EM-Based attack on OpenSSL’s Constant-Time
+specific buffers or designated non-sensitive memory regions.                            blinded RSA. In USENIX Security, 2018.
+                                                                                   [10] Thomas Allan, Billy Bob Brumley, Katrina Falkner, Joop Van de Pol,
+                                                                                        and Yuval Yarom. Amplifying side channels through performance
+9      Conclusions                                                                      degradation. In ACSAC, 2016.
+                                                                                   [11] José Bacelar Almeida, Manuel Barbosa, Gilles Barthe, François Dupres-
+In this paper we showed that DMPs pose a significant security                           soir, and Michael Emmi. Verifying Constant-Time implementations.
+threat to modern software, breaking a wide variety of state-                            In USENIX Security, 2016.
+of-the-art cryptographic implementations. At a high level,                         [12] Roberto Avanzi, Joppe Bos, Léo Ducas, Eike Kiltz, Tancrède Lepoint,
+                                                                                        Vadim Lyubashevsky, John M Schanck, Peter Schwabe, Gregor Seiler,
+    22We observe that setting the data independent timing (DIT) [1] bit disables        and Damien Stehlé. Crystals-kyber algorithm specifications and sup-
+the DMP behavior on M3, which is not the case with M1 and M2.                           porting documentation (version 3.02). NIST submissions, 2021.
+[13] Gilles Barthe, Gustavo Betarte, Juan Campo, Carlos Luna, and David         [35] Dmitry Evtyushkin, Ryan Riley, Nael Abu-Ghazaleh, and Dmitry Pono-
+     Pichardie. System-level non-interference for constant-time cryptogra-           marev. BranchScope: A New Side-Channel Attack on Directional
+     phy. In CCS, 2014.                                                              Branch Predictor. In ASPLOS, 2018.
+[14] Gilles Barthe, Benjamin Grégoire, and Vincent Laporte. Secure com-         [36] Armando Faz-Hernández and Kris Kwiatkowski. Introducing CIRCL:
+     pilation of side-channel countermeasures: The case of cryptographic             An Advanced Cryptographic Library. Cloudflare, June 2019. Available
+     “constant-time”. In CSF, 2018.                                                  at https://github.com/cloudflare/circl. v1.3.3 Accessed May,
+                                                                                     2023.
+[15] Alexandre Berzati, Andersson Calle Viera, Maya Chartouny, Steven
+     Madec, Damien Vergnaud, and David Vigilant. Exploiting intermediate        [37] Eiichiro Fujisaki and Tatsuaki Okamoto. Secure integration of asym-
+     value leakage in dilithium: a template-based approach. In CHES, 2023.           metric and symmetric encryption schemes. In CRYPTO, 1999.
+[16] Abhishek Bhattacharjee. Breaking the Address Translation Wall by           [38] Daniel Genkin, Lev Pachmanov, Itamar Pipman, and Eran Tromer.
+     Accelerating Memory Replays. IEEE Micro, 2018.                                  Stealing keys from PCs using a radio: Cheap electromagnetic attacks
+                                                                                     on windowed exponentiation. In CHES, 2015.
+[17] Sarani Bhattacharya, Chester Rebeiro, and Debdeep Mukhopadhyay.
+     Hardware Prefetchers Leak: A Revisit of SVF for Cache-Timing At-           [39] Daniel Genkin, Adi Shamir, and Eran Tromer. Rsa key extraction via
+     tacks. In MICROW, 2012.                                                         low-bandwidth acoustic cryptanalysis. In CRYPTO, 2014.
+                                                                                [40] Daniel Genkin, Luke Valenta, and Yuval Yarom. May the Fourth Be
+[18] Leon Groot Bruinderink and Peter Pessl. Differential fault attacks on
+                                                                                     With You: A Microarchitectural Side Channel Attack on Several Real-
+     deterministic lattice signatures. CHES, 2018.
+                                                                                     World Applications of Curve25519. In CCS, 2017.
+[19] David Brumley and Dan Boneh. Remote timing attacks are practical.
+                                                                                [41] Google/LLVM. Speculative Load Hardening. https://llvm.org/
+     In USENIX Security, 2005.
+                                                                                     docs/SpeculativeLoadHardening.html, 2018.
+[20] Elad Carmon, Jean-Pierre Seifert, and Avishai Wool. Photonic side          [42] Ben Gras, Kaveh Razavi, Herbert Bos, and Cristiano Giuffrida. Trans-
+     channel attacks against rsa. In HOST, 2017.                                     lation leak-aside buffer: Defeating cache side-channel protections with
+[21] Sunjay Cauligi, Craig Disselkoen, Klaus v Gleissenthall, Dean Tullsen,          TLB attacks. In USENIX Security, 2018.
+     Deian Stefan, Tamara Rezk, and Gilles Barthe. Constant-time founda-        [43] Ben Gras, Kaveh Razavi, Erik Bosman, Herbert Bos, and Cristiano
+     tions for the new spectre era. In PLDI, 2020.                                   Giuffrida. Aslr on the line: Practical cache attacks on the mmu. In
+[22] Sunjay Cauligi, Gary Soeller, Fraser Brown, Brian Johannesmeyer,                NDSS, 2017.
+     Yunlu Huang, Ranjit Jhala, and Deian Stefan. Fact: A flexible, constant-   [44] Da Harkins. Dragonfly key exchange. RFC 7664, November 2015.
+     time programming language. SecDev, 2017.
+                                                                                [45] Lorenz Hetterich and Michael Schwarz. Branch different-spectre at-
+[23] Sunjay Cauligi, Gary Soeller, Brian Johannesmeyer, Fraser Brown,                tacks on apple silicon. In DIMVA, 2022.
+     Riad S Wahby, John Renner, Benjamin Grégoire, Gilles Barthe, Ranjit        [46] Tyler J Huberty, Stephan G Meier, and Mridul Agarwal. Content-
+     Jhala, and Deian Stefan. Fact: a dsl for timing-sensitive computation.          directed prefetch circuit with quality filtering, February 6 2018. US
+     In PLDI, 2019.                                                                  Patent 9,886,385.
+[24] Mustafa Cavus, Resit Sendag, and Joshua J. Yi. Informed Prefetching        [47] Mehmet Sinan Inci, Berk Gulmezoglu, Gorka Irazoqui, Thomas Eisen-
+     for Indirect Memory Accesses. ACM Trans. Archit. Code Optim., 2020.             barth, and Berk Sunar. Seriously, get off my cloud! cross-vm rsa key
+[25] Yun Chen, Ali Hajiabadi, Lingfeng Pei, and Trevor E. Carlson. New               recovery in a public cloud. IACR, 2015.
+     Cross-Core Cache-Agnostic and Prefetcher-based Side-Channels and           [48] Emre Karabulut, Erdem Alkim, and Aydin Aysu. Single-trace side-
+     Covert-Channels. In ArXiV, 2023.                                                channel attacks on ω-small polynomial sampling: With applications to
+[26] Yun Chen, Lingfeng Pei, and Trevor E. Carlson. AfterImage: Leaking              ntru, ntru prime, and crystals-dilithium. In HOST, 2021.
+     Control Flow Data and Tracking Load Operations via the Hardware            [49] Anirudh Mohan Kaushik, Gennady Pekhimenko, and Hiren Patel.
+     Prefetcher. In ASPLOS, 2023.                                                    Gretch: A Hardware Prefetcher for Graph Analytics. ACM Trans.
+[27] Zhaohui Chen, Emre Karabulut, Aydin Aysu, Yuan Ma, and Jiwu Jing.               Archit. Code Optim., 2021.
+     An efficient non-profiled side-channel attack on the crystals-dilithium    [50] Taehun Kim, Hyeongjin Park, Seokmin Lee, Seunghee Shin, Junbeom
+     post-quantum signature. In ICCD, 2021.                                          Hur, and Youngjoo Shin. Devious: Device-driven side-channel attacks
+                                                                                     on the iommu. In S&P, 2023.
+[28] Robert Cooksey, Stephan Jourdan, and Dirk Grunwald. A stateless,
+     content-directed data prefetching mechanism. ACM SIGPLAN Notices,          [51] Paul Kocher, Daniel Genkin, Daniel Gruss, Werner Haas, Mike
+     2002.                                                                           Hamburg, Moritz Lipp, Stefan Mangard, Thomas Prescher, Michael
+                                                                                     Schwarz, and Yuval Yarom. Spectre attacks: Exploiting speculative
+[29] Don Coppersmith. Finding a small root of a bivariate integer equation;
+                                                                                     execution. In S&P, 2019.
+     factoring with high bits known. In EUROCRYPT, 1996.
+                                                                                [52] Paul C. Kocher. Timing Attacks on Implementations of Diffie-Hellman,
+[30] Patrick Cronin and Chengmo Yang. A fetching tale: Covert communi-               RSA, DSS, and Other Systems. In CRYPTO, 1996.
+     cation with the hardware prefetcher. In HOST, 2019.
+                                                                                [53] Adam Langley, Mike Hamburg, and Sean Turner. Rfc 7748: Elliptic
+[31] Miles Dai, Riccardo Paccagnella, Miguel Gomez-Garcia, John Mc-                  curves for security, Jan 2016.
+     Calpin, and Mengjia Yan. Don’t mesh around:Side-Channel attacks
+     and mitigations on mesh interconnects. In USENIX Security, 2022.           [54] Moritz Lipp, Michael Schwarz, Daniel Gruss, Thomas Prescher, Werner
+                                                                                     Haas, Stefan Mangard, Paul Kocher, Daniel Genkin, Yuval Yarom, and
+[32] Peter J Denning. Virtual memory. ACM Computing Surveys (CSUR),                  Mike Hamburg. Meltdown: Reading Kernel Memory from User Space.
+     2(3):153–189, 1970.                                                             In USENIX Security, 2018.
+[33] Whitfield Diffie and Martin E Hellman. New directions in cryptography.     [55] Vadim Lyubashevsky. Fiat-shamir with aborts: Applications to lattice
+     In Democratizing Cryptography: The Work of Whitfield Diffie and                 and factoring-based signatures. In ASIACRYPT, 2009.
+     Martin Hellman. 2022.
+                                                                                [56] Vadim Lyubashevsky, Léo Ducas, Eike Kiltz, Tancrède Lepoint, Peter
+[34] Jintai Ding, Scott Fluhrer, and Saraswathy Rv. Complete attack on               Schwabe, Gregor Seiler, Damien Stehlé, and Shi Bai. Crystals-dilithium
+     rlwe key exchange with reused keys, without signal leakage. In ACISP,           algorithm specifications and supporting documentation (version 3.1).
+     2018.                                                                           NIST submission, 2021.
+[57] Soundes Marzougui, Vincent Ulitzsch, Mehdi Tibouchi, and Jean-Pierre         [77] Hritvik Taneja, Jason Kim, Jie Jeff Xu, Stephan van Schaik, Daniel
+     Seifert. Profiling side-channel attacks on dilithium: A small bit-fiddling        Genkin, and Yuval Yarom. Hot Pixels: Frequency, Power, and Temper-
+     leak breaks it all. In SAC, 2022.                                                 ature Attacks on GPUs and ARM SoCs. In USENIX Security, 2023.
+[58] Alexander May and Julian Nowakowski. Too Many Hints - When LLL               [78] Andrei Tatar, Daniël Trujillo, Cristiano Giuffrida, and Herbert Bos.
+     Breaks LWE. In ASIACRYPT, 2023.                                                   TLB; DR: Enhancing TLB-based attacks with TLB desynchronized
+                                                                                       reverse engineering. In USENIX Security, 2022.
+[59] Ross Mcilroy, Jaroslav Sevcik, Tobias Tebbi, Ben L. Titzer, and Toon
+                                                                                  [79] Mohit Tiwari, Hassan M.G. Wassel, Bita Mazloom, Shashidhar Mysore,
+     Verwaest. Spectre is here to stay: An analysis of side-channels and
+                                                                                       Frederic T. Chong, and Timothy Sherwood. Complete Information
+     speculative execution. In ArXiV, 2019.
+                                                                                       Flow Tracking from the Gates Up. In ASPLOS, 2009.
+[60] Robert Merget, Marcus Brinkmann, Nimrod Aviram, Juraj Somorovsky,            [80] Alberto Tonelli. Bemerkung über die auflösung quadratischer congruen-
+     Johannes Mittmann, and Jörg Schwenk. Raccoon attack: Finding and                  zen. Nachrichten von der Königl. Gesellschaft der Wissenschaften und
+     exploiting Most-Significant-Bit-Oracles in TLS-DH (E). In USENIX                  der Georg-Augusts-Universität zu Göttingen, 1891.
+     Security, 2021.
+                                                                                  [81] Stephan Van Schaik, Cristiano Giuffrida, Herbert Bos, and Kaveh
+[61] David Molnar, Matt Piotrowski, David Schultz, and David Wagner. The               Razavi. Malicious management unit: Why stopping cache attacks
+     Program Counter Security Model: Automatic Detection and Removal                   in software is harder than you think. In USENIX Security, 2018.
+     of Control-Flow Side Channel Attacks. In ICISC, 2005.                        [82] Stephan Van Schaik, Kaveh Razavi, Ben Gras, Herbert Bos, and Cris-
+[62] Kathleen Moriarty, Burt Kaliski, Jakob Jonsson, and Andreas Rusch.                tiano Giuffrida. Revanc: A framework for reverse engineering hardware
+     Pkcs# 1: Rsa cryptography specifications version 2.2. RFC 8017,                   page table caches. In EuroSec, 2017.
+     November 2016.                                                               [83] Jose Rodrigo Sanchez Vicarte, Michael Flanders, Riccardo Paccagnella,
+[63] Dag Arne Osvik, Adi Shamir, and Eran Tromer. Cache Attacks and                    Grant Garrett-Grossman, Adam Morrison, Christopher W Fletcher, and
+     Countermeasures: The Case of AES. In CT-RSA, 2006.                                David Kohlbrenner. Augury: Using data memory-dependent prefetch-
+                                                                                       ers to leak data at rest. In S&P, 2022.
+[64] Riccardo Paccagnella, Licheng Luo, and Christopher W Fletcher. Lord
+                                                                                  [84] Pepe Vila, Boris Köpf, and José F Morales. Theory and practice of
+     of the ring (s): Side channel attacks on the CPU On-Chip ring intercon-
+                                                                                       finding eviction sets. In S&P, 2019.
+     nect are practical. In USENIX Security, 2021.
+                                                                                  [85] Junpeng Wan, Yanxiang Bi, Zhe Zhou, and Zhou Li. Meshup: Stateless
+[65] Yue Qin, Chi Cheng, and Jintai Ding. An efficient key mismatch attack             cache side-channel attack on cpu mesh. In S&P, 2022.
+     on the nist second round candidate kyber. Cryptology ePrint Archive,
+                                                                                  [86] Ruize Wang, Kalle Ngo, Joel Gärtner, and Elena Dubrova. Single-trace
+     2019.
+                                                                                       side-channel attacks on crystals-dilithium: Myth or reality? IACR,
+[66] Yue Qin, Chi Cheng, Xiaohan Zhang, Yanbin Pan, Lei Hu, and Jintai                 2023.
+     Ding. A systematic approach and analysis of key mismatch attacks on          [87] Yingchen Wang, Riccardo Paccagnella, Elizabeth Tang He, Hovav
+     lattice-based nist candidate kems. In ASIACRYPT, 2021.                            Shacham, Christopher W Fletcher, and David Kohlbrenner. Hertzbleed:
+[67] Gokulnath Rajendran, Prasanna Ravi, Jan-Pieter D’Anvers, Shivam                   Turning Power Side-Channel Attacks Into Remote Timing Attacks on
+     Bhasin, and Anupam Chattopadhyay. Pushing the limits of generic                   x86. In USENIX Security, 2022.
+     side-channel attacks on lwe-based kems-parallel pc oracle attacks on         [88] Yingchen Wang, Riccardo Paccagnella, Alan Wandke, Zhao Gang,
+     kyber kem and beyond. In CHES, 2023.                                              Grant Garrett-Grossman, Christopher W. Fletcher, David Kohlbrenner,
+                                                                                       and Hovav Shacham. DVFS frequently leaks secrets: Hertzbleed attacks
+[68] Joseph Ravichandran, Weon Taek Na, Jay Lang, and Mengjia Yan. Pac-
+                                                                                       beyond SIKE, cryptography, and CPU-only data. In S&P, 2023.
+     man: Attacking arm pointer authentication with speculative execution.
+     In ISCA, 2022.                                                               [89] Zixuan Wang, Mohammadkazem Taram, Daniel Moghimi, Steven
+                                                                                       Swanson, Dean Tullsen, and Jishen Zhao. Nvleak: Off-chip side-
+[69] Thomas Ristenpart, Eran Tromer, Hovav Shacham, and Stefan Savage.                 channel attacks via non-volatile memory systems. In USENIX Security,
+     Hey, You, Get off of My Cloud: Exploring Information Leakage in                   2023.
+     Third-Party Compute Clouds. In CCS, 2009.
+                                                                                  [90] Chong Xiao, Ming Tang, and Sylvain Guilley. Exploiting the microar-
+[70] Keegan Ryan and Nadia Heninger. Fast practical lattice reduction                  chitectural leakage of prefetching activities for side-channel attacks.
+     through iterated compression. In CRYPTO, 2023.                                    Journal of Systems Architecture, 2023.
+[71] Jose Rodrigo Sanchez Vicarte, Pradyumna Shome, Nandeeka Nayak,               [91] Yuval Yarom and Katrina Falkner. Flush+Reload: A high resolution,
+     Caroline Trippel, Adam Morrison, David Kohlbrenner, and Christo-                  low noise, L3 cache side-channel attack. In USENIX Security, 2014.
+     pher W. Fletcher. Opening Pandora’s Box: A Systematic Study of New           [92] Yuval Yarom, Daniel Genkin, and Nadia Heninger. CacheBleed: A
+     Ways Microarchitecture Can Leak Private Data. In ISCA, 2021.                      Timing Attack on OpenSSL Constant Time RSA. IACR, 2016.
+[72] Michael Schwarz, Clémentine Maurice, Daniel Gruss, and Stefan Man-           [93] Jiyong Yu, Aishani Dutta, Trent Jaeger, David Kohlbrenner, and Christo-
+     gard. Fantastic timers and where to find them: High-resolution microar-           pher W. Fletcher. Synchronization storage channels (S2C): Timer-less
+     chitectural attacks in javascript. In FC, 2017.                                   cache Side-Channel attacks on the apple m1 via hardware synchroniza-
+                                                                                       tion instructions. In USENIX Security, 2023.
+[73] Daniel Shanks. Five number-theoretic algorithms. In Proceedings of the
+     Second Manitoba Conference on Numerical Mathematics (Winnipeg),              [94] Jiyong Yu, Mengjia Yan, Artem Khyzha, Adam Morrison, Josep Torrel-
+     1973.                                                                             las, and Christopher W. Fletcher. Speculative Taint Tracking (STT): A
+                                                                                       Comprehensive Protection for Speculatively Accessed Data. In MICRO,
+[74] Muyan Shen, Chi Cheng, Xiaohan Zhang, Qian Guo, and Tao Jiang.                    2019.
+     Find the bad apples: An efficient method for perfect key recovery under
+                                                                                  [95] Xiangyao Yu, Christopher J. Hughes, Nadathur Satish, and Srinivas
+     imperfect sca oracles–a case study of kyber. In CHES, 2023.
+                                                                                       Devadas. IMP: Indirect Memory Prefetcher. In MICRO, 2015.
+[75] Youngjoo Shin, Hyung Chan Kim, Dokeun Kwon, Ji Hoon Jeong, and               [96] Xiangyao Yu, Christopher J. Hughes, and Nadathur Rajagopalan
+     Junbeom Hur. Unveiling hardware-based data prefetcher, a hidden                   Satish. Hardware prefetcher for indirect access patterns, February
+     source of information leakage. In CCS, 2018.                                      2017. US9582422B2.
+[76] Hauke Steffen, Georg Land, Lucie Kogelheide, and Tim Güneysu.                [97] Zhiyuan Zhang, Mingtian Tao, Sioli O’Connell, Chitchanok Chuengsa-
+     Breaking and protecting the crystal: Side-channel analysis of dilithium           tiansup, Daniel Genkin, and Yuval Yarom. BunnyHop: Exploiting the
+     in hardware. In PQCrypto, 2023.                                                   Instruction Prefetcher. In USENIX Security, 2023.
+A    Standard eviction sets generation algorithm                       In our PoC, we target Kyber-512. Given a (u, v), the fi-
+                                                                    nal ciphertext is u′ = Compq (u, du ) and v′ = Compq (v, dv ),
+Algorithm 2 briefly presents the method to generate eviction        with du = 10, dv = 4. Upon receiving (u′ , v′ ), the server
+sets covering all L2 sets. We start with generating eviction        decompresses them as: u′′ = Decompq (u′ , du ) and v′′ =
+sets with a fixed page offset, which map to L2 sets differed by     Decompq (v′ , dv ). Check out the Kyber specification for more
+upper 6 bits. To this end, we sweep a pool of pages to identify     details [12].
+new evict targets, and test if the fixed offset into one of them    Challenge ciphertext construction. We follow the example
+has conflicts with the current eviction set group. If there is no   in Section 7.1 to show how an attacker can learn s[0][0] even
+conflict, it means that this evict target maps to a new L2 set      with the extra layer of compression and decrompression. To
+whose eviction set is not included in the current group. With       recap, the plaintext M contains a ptr in M0...63 with the rest
+this evict target, we use the techniques from Vila et al. [84]      being 0: M = ptr||00...00. We set r = (0, 0), e2 = 0, and
+to generate a matching eviction set and add it into the group.               q
+                                                                    e1 = (⌈ 16 ⌋, 0). Now the ciphertext u = e1 , v = m p .
+Finally, for each of the 64 (26 ) eviction sets, we fix the upper      Both u and v are compressed to u′ = Compq (u, du ), v′ =
+6 bits, and generate eviction sets for every combination of the     Compq (v, dv ). Just before the attacker sends out (u′ , v′ ) to
+lower 7 bits for a total of 8192 eviction sets.                     the server for decapsulation, the first coefficient of v′ , v′ [0],
+                                                                                           q
+                                                                    is replaced with ⌈ 16    g⌋ with g ranging from 1 to 8.23 The
+1   victim_pool ← {pool of consecutive pages};                      server receives (u , v ), decompresses them to (u′′ , v′′ ), and
+                                                                                         ′   ′
+2   cur_evset_group ← {};                                           then decrypts (u′′ , v′′ ) to M ′ .
+ 3 num_valid_evset ← 0;                                                In Equation (8), we show the relationship between s[0][0]
+ 4 victim_addr ← victim_pool.next();                                and the first bit of the decrypted M ′ (M0′ ) [66]. In Table 2, we
+ 5 while num_valid_evset < 64 do                                    tabulate M0′ while iterating through all possible combinations
+ 6      if cur_evset_group.len() ̸= 0 then                          of g and s[0][0], with g ranges from 1 to 8, and s[0][0] ranges
+ 7           f lag ← true;                                          from -3 to 3. As we increment g from 1 to 8, the specific value
+ 8          while f lag is true do                                  of s[0][0] determines the point where M0′ transitions from ’0’
+ 9               victim_addr ← victim_pool.next();                  to ’1’. As a result, crafting 8 such ciphertexts is sufficient
+10                f lag ←                                           to recover s[0][0] even with compression and decompression.
+                   cur_evset_group.test(victim_addr);               The same idea applies to all other coefficients in s.
+11          end
+                                                                                         2 q               q
+12      end                                                                       M0′ = ⌈ (⌈ g⌋ − s[0][0]⌈ ⌋)⌋ mod 2                       (8)
+13      evset ← evset_gen(victim_addr);                                                  q 16             16
+14      cur_evset_group.append(evset);
+15      num_valid_evset ← num_valid_evset + 1;                                           s[0][0]
+                                                                                                   -3   -2    -1    0    1    2    3
+                                                                              g
+16 end
+                                                                                     1             0    0     0     0    0    0    0
+   Algorithm 2: Generating eviction sets for all L2 sets.                            2             1    0     0     0    0    0    0
+                                                                                     3             1    1     0     0    0    0    0
+                                                                                     4             1    1     1     0    0    0    0
+                                                                                     5             1    1     1     1    0    0    0
+                                                                                     6             1    1     1     1    1    0    0
+B Kyber challenge ciphertext construction                                            7             1    1     1     1    1    1    0
+  with compression                                                                   8             1    1     1     1    1    1    1
+
+Compression and decompression.        Kyber.CPAPKE                  Table 2: Value of M0′ with all possible combinations of g and
+uses compression (Compq (x, d)) and decompression                   s[0][0].
+(Decompq (x, d)) to reduce transmission overhead.
+Compq (x, d) and Decompq (x, d) are defined in Equa-
+tions (6) and (7).                                                  C     Difficulties in Kyber secret key recovery
+                                  2d
+               Compq (x, d) = ⌈      · x⌋ mod 2d             (6)    DMP ignores certain bit flips. Our ciphertext construction
+                                  q                                 technique relies on whether the decrypted M ′ contains ptr or
+                                     q                              a version of ptr with one flipped bit. However, our reverse
+                  Decompq (x, d) = ⌈ d · x⌋                  (7)    engineering results in Section 4.3 reveal limitations on DMP
+                                    2
+                                                                      23 More information about why we set these parameters with these specific
+   When the input to Compq (x, d) or Decompq (x, d) is x ∈ Rq
+                                                                    values can be found here: https://github.com/AHaQY/Key-Mismatc
+or x ∈ Rkq , the function is applied to each coefficient of x (x)   h-Attack-on-NIST-KEMs/blob/1a28e14164fc065f2ddb176bf390e5b
+individually.                                                       e99184c46/kyber_key_mismatch_attack/kyber512-3/indcpa.c.
+sensitivity. First, the upper 8-bits of ptr is ignored by the                                                                                    20.0
+                                                                                   30
+DMP. Second, the lower 7 bits is the L2 cache line offset,                                                                                       17.5
+
+
+
+
+                                                                                                                      Time Consumption (hours)
+                                                                                   25                                                            15.0
+which means that any bit flip in this area won’t influence
+which cache line to be brought by the DMP. As a result, for a                      20                                                            12.5
+
+
+
+
+                                                                      Block Size
+64-bit ptr, bit flips in upper 8 and lower 7 bits will be ignored                                                                                10.0
+                                                                                   15
+by the DMP.                                                                                                                                       7.5
+   Additionally, if the 7th bit of ptr is ’1’, flipping it to ’0’                  10                                                             5.0
+creates a new pointer ptr’. While the DMP won’t dereference                         5                                                             2.5
+ptr, the next-line prefetcher would bring in the target line of                                                                                   0.0
+                                                                                    380 388 396 404 412 420 428 436                                 380 388 396 404 412 420 428 436
+ptr as a side effect of dereferencing ptr’, which delivers a                                 # Modular Hints                                                 # Modular Hints
+false DMP activation signal. To prevent this, we ensure the
+7th bit of ptr is always ’0’.                                         Figure 11: The block size and time consumption reported by
+                                                                      the lattice reduction tool from May and Nowakowski with
+Lattice reduction for Kyber.           From previous analysis,
+                                                                      increasing number of mod-q hints [58].
+DMP is only able to extract 392 ((64 − 15) ∗ 8) coefficients
+from Kyber-512 secret key. Latest LWE lattice reduction
+work [58] shows that, to reconstruct Kyber-512 secret key,            the attacker. However, with public key compression, t0 , the
+449 mod-q hints are sufficient to do the lattice reduction. A         lower part of t, is hidden in the secret key sk.
+mod-q hint consists of a vector v (v ∈ Zn∗k
+                                          q ), a scalar l (l ∈ Z)        However, the security proof of Dilithium does not rely on
+and modulus q, where ⟨v, s⟩ ≡ l mod q. Applying a stronger            t0 being a secret [56]. Even more, prior work indicated that
+lattice reduction technique like BKZ would reduce the number          t0 is leaked for every signatures, which means that t0 can be
+of hints needed, but result in an exponentially larger block          recovered by simply collecting signatures.
+size and increased time consumption.
+   Suppose the DMP has recovered the i-th bit of s[0]: s[0][i].
+We construct v as a basis vector such as v[0][i] = 1, and all         E                 Offline signature collection for Dilithium
+other entries are 0. We can convert this leakage into a mod-q
+                                                                      In Section 7.2, we collect many pairs of {(z, c), M} during the
+hint: ⟨v, s⟩ ≡ s[0][i] mod q.
+                                                                      offline phase. We select pairs {(z, c), M} from the collected
+   However, we only have 392 mod-q hints instead of the
+                                                                      data where, for a specific index i ∈ [0, 3] and an even index
+449 reported by May and Nowakowski as necessary for their
+                                                                       j ∈ [0, 255], the adjacent coefficients z[i][ j + 1] ∥ z[i][ j] form
+lattice reduction tool to successfully reconstruct the secret
+                                                                      a ptr = ptr1 ∥ ptr0 that points to the same 4GB memory
+key [58]. To determine if the increased block size resulting
+                                                                      region where y resides. We re-submit the M of the selected
+from fewer mod-q hints is manageable on modern computers,
+                                                                      pairs to the server during the online phase. If y[i][ j + 1] =
+we replicated the exact setting of [58] while varying the num-
+                                                                      z[i][ j + 1], then y[i][ j + 1] ∥ y[i][ j] will match the upper 32 bits
+ber of mod-q hints. Specifically, we tested increments from
+                                                                      of the base address of y and would trigger the DMP. While
+380 to 440 mod-q hints with a stride of 4, using 4 Kyber-512
+                                                                      the lower 32 bits are not strictly necessary for the attack, we
+instances for each setting. All experiments were conducted
+                                                                      can practically reduce overhead in the compound eviction
+on an Intel Xeon Platinum 8352Y with 128 logical cores and
+                                                                      set generation process by ensuring a constraint: all selected
+1.48 TB of RAM.
+                                                                      z[i][ j + 1] ∥ z[i][ j] should map to the same page. This aligns
+   Fig. 11 illustrates how block size and time consumption de-        with the ease of generating EVptr with divergence in the lower
+crease with more mod-q hints. On our experimental platform,           7 bits of the L2 set number.
+we could successfully reconstruct the secret key with as few          Notations.         We define Zg as the set of pairs {(z, c), M}
+as 384 mod-q hints. With 392 hints, the average block size is         where, for indices i ∈ [0, 3] and even indices j ∈ [0, 255], the
+21, and the average time cost is 7.5 hours.                           following conditions hold: z[i][ j + 1] = ptr1 and z[i][ j][31 :
+                                                                      14] = const.24
+                                                                         We further define Yg as the set of pairs {(z, c), M} ∈ Zg
+D    Dilithium with public key compression
+                                                                      that also has cs1 [i][ j + 1] = 0. {(z, c), M} ∈ Yg means that the
+                                                                      underlying y[i][ j + 1] ∥ y[i][ j] forms a ptr.
+In Section 7.2, we choose to use a simplified version of
+                                                                         Next, we give a theoretical bound on m, the number of
+Dilithium without public key compression. In the real im-
+                                                                      signature requests we need to make offline. To this end, first,
+plementation, the public key pair is more complicated: pk =
+                                                                      we compute the probability of randomly collecting signa-
+(ρ, t1 ) and sk = (ρ, K,tr, s1 , s2 , t0 ). ρ is the compression of
+                                                                      tures and finding a pair {(z, c), M} ∈ Zg . Then, we compute
+A. tr is derived from ρ and t1 . K is used to generate y. t is
+                                                                      the probability of a random {(z, c), M} ∈ Yg condition on
+partitioned into t0 and t1
+                                                                      {(z, c), M} ∈ Zg .
+   The partition of t affects our attack. In order to apply the
+lattice reduction technique from [58], t should be known by                   24 const = 0b000000000000000100.
+Probability of {(z, c), M} ∈ Zg .           There are in total 512         the victim25 , among which 354161 pairs {(z, c), M} ∈ Zg .
+pairs of z[i][ j + 1] ∥ z[i][ j] in z, and z[i][ j + 1] and z[i][ j] are   In our experimental results (Table 1), across three exper-
+independent from each other. The coefficients of z fall into               iments, we consume 154875 messages in the worst case,
+the range [−217 , 217 ]. Given a random message M and its                  while 36560 messages in the best case. Reflect the result
+signature (z, c), the probability that {(z, c), M} ∈ Zg equals             back to the offline collection phase side. In the worst case,
+                                                                           154875          9             9
+to the probability that there exists one z[i][ j + 1] ∥ z[i][ j] such      354161 × 4 × 10 ≈ 1.75 × 10 requests are required. In the
+                                                                                      36560
+that z[i][ j + 1] = ptr1 and z[i][ j][31 : 14] = const:                    best case, 354161 × 4 × 10 ≈ 4.13 × 108 requests are suffi-
+                                                                                                      9
+
+                                                                           cient.
+   Pr[(z[i][ j + 1] ∥ z[i][ j]) ∈ Zg ]
+=512 × Pr[z[i][ j + 1] = ptr1 ] ∗ Pr[z[i][ j][31 : 14] = const]            F     Compound eviction sets generation and
+    512 214   1                                                                  noise tolerance tips
+=      ×    = 13                                                    (9)
+    218 218  2
+                                                                           Compound eviction sets generation. To generate a com-
+Probability of {(z, c), M} ∈ Yg . Assuming there exists one                pound eviction set (EVa , EVptr ), the attacker must solve two
+pair {(z, c), M} ∈ Zg . Given {(z, c), M} ∈ Zg , the probability           problems. First, they must identify the address of a as well as
+of {(z, c), M} ∈ Yg (the underlying y[i][ j + 1] ∥ y[i][ j] forms a        valid (and quiet) pages to search for ptr. Second, they must
+ptr) equals to the probability of cs1 [i][ j + 1] = 0. According           confirm ptr injection to a.
+to Central Limit Theorem, the distribution of coefficients    √               For the first problem, both DHKE-2048 (OpenSSL) and
+of cs1 converges to normal distribution (µ = 0,σ = 78).                    Kyber-512 (reference implementation) allocate a in the same
+The probability of cs1 [i][ j + 1] = 0 is 0.045. As a result, the          4GByte region as the dyld cache, which is an ideal target for
+probability of {(z, c), M} ∈ Yg is 2113 ∗ 0.045.                           ptr. The virtual address of the dyld shared library is only
+Bounding m. We define a random variable D, representing                    randomized by macOS at boot time and the attacker can re-
+the number of pairs {(z, c), M} ∈ Yg among m requests in                   cover it with another unprivileged process by running vmmap.
+the offline collection phase. Equation (10) shows the prob-                RSA-2048 (Go) and deterministic Dilithium-2 (CIRCL) allo-
+ability of D = x among m requested messages. Each pair                     cate a in a stable address region beyond 0x14000000000.26
+{(z, c), M} ∈ Yg corresponds to one modular-q hint, which                  Pages in this region are always valid even with ASLR, which
+can be integrated into the LWE lattice reduction tool [58].                makes it an ideal target for ptr.
+Prior work shows that 876 modular-q hints are enough to                       For the second problem, in RSA-2048 (Go), as long as the
+break Dilithium-2. Therefore, we need to collect m signatures              ciphertext c is smaller than p and q, ptr will be preserved in
+such that Pr[D < 876] is negligible. Let P1 denote 2113 ∗ 0.045.           a. In DHKE-2048 (OpenSSL), the first window of secret, s0 ,
+                                                                       is always 1. Hence, the attacker can inject the ptr to a for the
+                      m x           m                                      first iteration by solving Equation (2) with E = 1. In Kyber-
+      Pr[D = x] =         P1 ×             (1 − P1 )m−x        (10)
+                       x           m−x                                     512 (reference), ptr can be injected by correctly encrypting
+   Since m is large, the binomial distribution of D can be                 message m with ptr. Dilithium-2 (CIRCL) is tricky as the
+approximated with a normal distribution with µ = mP1 , σ =                 attacker cannot confirm ptr injection to y (a in Dilithium),
+mP1 (1 − P1 ). Assigning m to be 2 × 108 , the probability of              but has a pool of messages from which a subset correctly
+failure Pr[D < 876] turns out to be negligible, which means                injects ptr. Moreover, the so-called semi-confirmation in
+that theoretically the upper bound of m, the number of mes-                Dilithium significantly increases the compound eviction set
+sages requested by the attacker in the offline collection phase            search space. To address this, the attacker can decouple EVa
+is ∼ 200 millions.                                                         and EVptr by first targeting sig.z, where the attacker can
+   In practice, there are pairs {(z, c), M} ∈ Yg that are not rec-         confirm ptr injection. Note that the compound eviction set
+ognized by the DMP. On the one hand, pointers introduced by                to sig.z shares the same EVptr with that of y, thus having
+M such that {(z, c), M} ∈ Yg can map to a hot set and through              the right EVptr makes generating EVa for y efficient.
+Prime+Probe channel, the attacker cannot tell if the high la-              Noise tolerance. We observed several sources of noise or
+tency is caused by DMP or other traffics. On the other hand,               failure when checking for the existence of ptr in a.
+to eliminate false positives, the decision boundary is strict,                First, the background noise of the Prime+Probe channel
+i.e. not regarded as a valid linear equation unless observing              could result in false positives. To address this, we take 32 la-
+consecutive 10 times positive signals. This strategy would                 tency observations (Sections 6 and 7) and apply the following
+increase the false negative. Moreover, mod-q hints created                 strategies for our cryptography targets. To start off, during
+by pairs {(z, c), M} ∈ Yg are not confirmed to be indepen-                 the attack process, the attacker also performs the background
+dent, which cut off several collections noticed by the DMP.                   25 To speed up the message collection, we did the trick creating 100 threads
+To have an idea how many requested messages the attacker                   of victim instances with the same secret key to do the collection.
+need in the real world, we request 4 × 109 messages from                      26 This specific address is a function of the target program.
+test accesses by sending random messages. Having these re-
+dundant measurements interleaved with normal test accesses
+establishes confidence that it is the DMP causing high laten-
+cies in the normal test accesses. Second, an attacker can detect
+errors in RSA-2048 (Go) and DHKE-2048 (OpenSSL), and
+is able to roll back and redo the experiment in such cases. In
+RSA (Go), if one bit is wrong 0/1, the ciphertext c will always
+be smaller/larger than p, resulting in the attacker recovering
+consecutive 1/0 bits, an unlikely pattern in practice. In DHKE-
+2048 (OpenSSL), if an erroneous si−1 is chosen at the i-th
+window, the attacker will not observe any DMP signal for the
+next window, because the challenge c for subsequent windows
+is based on correctness of si−1 . This method is not applicable
+for Kyber-512 (reference) and Dilithium-2 (CIRCL), because
+the recovery of each coefficient in Kyber/Dilithium is inde-
+pendent of the others. An attacker can always repeat the attack
+several times and take a majority vote.
+   Second, a may change its virtual address at runtime, render-
+ing EVa ineffective and causing false negatives. To detect this,
+the attacker must check known-good ptr injection to infer
+the validity of the current compound eviction set. As long as
+this happens infrequently, the attacker can then re-generate
+the compound eviction set.
+   Third, the interval between each load to a may be shorter
+than traversing EVa . One solution is to decrease the size of
+EVa until it matches that of a standard eviction set. If travers-
+ing a standard eviction set is too expensive, a possible solution
+is to degrade the performance of the victim program [10].
+

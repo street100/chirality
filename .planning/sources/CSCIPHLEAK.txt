@@ -1,0 +1,1057 @@
+CipherLeaks: Breaking Constant-time Cryptography
+   on AMD SEV via the Ciphertext Side Channel
+ Mengyuan Li, The Ohio State University; Yinqian Zhang, Southern University
+   of Science and Technology; Huibo Wang and Kang Li, Baidu Security;
+                 Yueqiang Cheng, NIO Security Research
+   https://www.usenix.org/conference/usenixsecurity21/presentation/li-mengyuan
+
+
+
+
+      This paper is included in the Proceedings of the
+             30th USENIX Security Symposium.
+                             August 11–13, 2021
+                               978-1-939133-24-3
+
+
+
+
+                                       Open access to the Proceedings of the
+                                         30th USENIX Security Symposium
+                                             is sponsored by USENIX.
+            C IPHER L EAKS: Breaking Constant-time Cryptography on AMD SEV
+                              via the Ciphertext Side Channel
+
+          Mengyuan Li∗                                            Yinqian Zhang† B                                    Huibo Wang
+     The Ohio State University                       Southern University of Science and Technology                   Baidu Security
+                                               Kang Li                        Yueqiang Cheng‡
+                                            Baidu Security                  NIO Security Research
+
+
+                               Abstract                                      of SEV that encrypts the sensitive portion of VMCB and
+                                                                             stores them into the VM Save Area (VMSA) during the world
+   AMD’s Secure Encrypted Virtualization (SEV) is a hard-
+                                                                             switch. Therefore, these attacks can be mitigated.
+ware extension available in AMD’s EPYC server processors
+to support confidential cloud computing. While various prior                    However, other vulnerabilities of SEV, including unauthen-
+studies have demonstrated attacks against SEV by exploiting                  ticated encryption [9, 11, 36], unprotected nested page table
+its lack of encryption in the VM control block or the lack of                (NPT) [15, 26, 27], unprotected I/O [23] and unauthorized Ad-
+integrity protection of the encrypted memory and nested page                 dress Space identifier (ASID) [22], have been demonstrated to
+tables, these issues have been addressed in the subsequent                   threaten the security of SEV-ES. To perform these attacks, the
+releases of SEV-Encrypted State (SEV-ES) and SEV-Secure                      hypervisor must alter the encrypted memory or the physical
+Nested Paging (SEV-SNP).                                                     address mapping of the victim VM. This is possible because
+   In this paper, we study a previously unexplored vulner-                   SEV does not have sufficient protection for memory integrity.
+ability of SEV, including both SEV-ES and SEV-SNP. The                       To tackle these issues, AMD has announced to release SEV
+vulnerability is dubbed ciphertext side channels, which allows               Secure Nested Paging (SEV-SNP) in the next generation of
+the privileged adversary to infer the guest VM’s execution                   SEV processors [4]. SEV-SNP protects the integrity of the
+states or recover certain plaintext. To demonstrate the sever-               guest VM by introducing a Reverse Map Table (RMP) to
+ity of the vulnerability, we present the C IPHER L EAKS attack,              record and check the ownership of the guest VM’s memory
+which exploits the ciphertext side channel to steal private keys             pages [2, 4]. Therefore, although not yet available to be tested
+from the constant-time implementation of the RSA and the                     by security researchers, SEV-SNP is expected to be immune
+ECDSA in the latest OpenSSL library.                                         to all previously known attacks.
+                                                                                Unlike all prior work on SEV attacks, this paper presents a
+                                                                             new side channel on SEV (including SEV-ES and SEV-SNP)
+1     Introduction                                                           processors. We call it the ciphertext side channel. It allows
+                                                                             the privileged hypervisor to monitor the changes of the cipher-
+AMD’s Secure Encrypted Virtualization (SEV) is an exten-                     text blocks on the guest VM’s memory pages and exfiltrate
+sion of the AMD Virtualization (AMD-V) technology. It pro-                   secrets from the guest. The root cause of the ciphertext side
+vides security features, such as memory encryption and isola-                channel are two-fold: First, SEV’s memory encryption en-
+tion to virtual machines (VM), in order to support scenarios                 gine uses an XOR-Encrypt-XOR (XEX) mode of operation,
+like confidential cloud computing where hypervisors are not                  which encrypts each 16-byte memory block independently
+trusted to respect the security of the VMs [2].                              and preserves the one-to-one mapping between the plaintext
+   However, with the assumption of a malicious hypervisor,                   and ciphertext pairs for each physical address. Second, the
+SEV faces numerous attacks. One vulnerability of the SEV                     design of SEV does not prevent the hypervisor from reading
+is that the VM Control Block (VMCB) is not encrypted dur-                    the ciphertext of the encrypted guest memory, thus allowing
+ing the world switch between the guest VM and the hypervi-                   its monitoring of the ciphertext changes during the execution
+sor [15,31,35], which enables the hypervisor to inspect and/or               of the guest VM.
+alter the control flow of the victim VM. AMD thus released                      To demonstrate the severity of leakage due to the ciphertext
+SEV Encrypted States (SEV-ES) [17], the second generation                    side channel, we construct the C IPHER L EAKS attack, which
+    ∗ A portion of this work done during an internship at Baidu Research.    exploits the ciphertext side channel on the encrypted VMSA
+    † Corresponding author. B yinqianz@acm.org                               page of the guest VM. Specifically, the C IPHER L EAKS attack
+    ‡ This work was mainly done at Baidu Research.                           monitors the ciphertext of the VMSA area during VMEXITs,
+
+
+
+USENIX Association                                                                               30th USENIX Security Symposium         717
+then (1) by comparing the ciphertext blocks with the ones               We have also reported the vulnerable OpenSSL algorithms
+observed during previous VMEXITs, the adversary is able              (see Section 4) to OpenSSL in January 2021. The OpenSSL
+to learn that the corresponding register values have changed         community has acknowledged our notification, but OpenSSL
+and thereby infer the execution state of the guest VM; and           will not be patched, because to properly mitigate such an at-
+(2) by looking up a dictionary of plaintext-ciphertext pairs         tack within OpenSSL, it would require significant changes to
+collected during the VM bootup period, the adversary is able         the whole software stack. We will describe software counter-
+to recover some selected values of the registers. With these         measures in Section 6.
+two attack primitives, we show that the malicious hypervisor         Paper outline. The rest of the paper is outlined as follows.
+may leverage the ciphertext side channel to steal the private        Section 2 describes some background knowledge of this paper.
+keys from the constant-time implementation of the RSA and            Section 3 presents an overview of the ciphertext side channel,
+ECDSA algorithms in the latest OpenSSL library, which are            their root causes, and two attack primitives. Section 4 sketches
+believed to be immune to side channels.                              two end-to-end attacks against constant-time cryptography
+   We discuss countermeasures of the ciphertext side channel         implementations in the latest OpenSSL library. Section 6 dis-
+and the specific C IPHER L EAKS attack. While there are some         cusses the potential countermeasures. Section 7 presents the
+seemingly feasible software countermeasures, we show they            related work and Section 8 concludes the paper.
+become fragile when the C IPHER L EAKS attack is performed
+using Advanced Programmable Interrupt Controller (APIC).
+Therefore, we conjecture that the ciphertext side-channel vul-       2     Background
+nerability is difficult to eradicate from the software. Therefore,
+alternative hardware solutions must be adopted in the future         2.1    Secure Encrypted Virtualization
+SEV hardware.
+                                                                     Secure Encrypted Virtualization (SEV) is a new feature in
+Contributions. This paper contributes to the security of             AMD processors [19]. AMD introduces SEV for protecting
+AMD SEV and confidential computing technology in general             virtual machines (VMs) from the untrusted hypervisor. Us-
+in the following aspects:                                            ing the memory encryption technology, each VM will be
+• It presents a novel ciphertext side channel on SEV pro-            encrypted with a unique AES encryption key, which is not
+ cessors. This discovery identifies a fundamental flaw in the        accessible from the hypervisor or the VMs. The encryption
+ SEV’s use of XEX mode memory encryption.                            is transparent to both hypervisor and VMs and happens in-
+• It presents a new C IPHER L EAKS attack that exploits the ci-      side dedicated hardware in the on-die memory controller.
+ phertext side channel to infer register values from encrypted       The in-use data in each VM will be encrypted by their corre-
+ VMSA. Two primitives were constructed for inferring the             sponding key automatically, and thus no additional software
+ execution states of the guest VM and recovering specific            modifications are needed to run programs containing sen-
+ values of the registers.                                            sitive secrets in the SEV platform. Open Virtual Machine
+• It presents successful attacks against the constant-time RSA       Firmware (OVMF), the UEFI for x86 VM, and Quick Emula-
+ and ECDSA implementation of the latest OpenSSL library,             tor (QEMU), the device simulator, are the other two critical
+ which has been considered secure against side channels.             components for the SEV-enabled VM.
+• It discusses the applicability of the C IPHER L EAKS attack        Encrypted Memory. SEV hardware encrypts the VM’s mem-
+ on SEV-SNP. To the best of our knowledge, the C IPHER -             ory using 128-bit AES symmetric encryption. The AES en-
+ L EAKS attack is the only working attack against SEV-SNP            gine integrated into the AMD System-on-Chip (SOC) auto-
+ that breaches the memory encryption of the guest VM.                matically encrypts the data when it is written to the memory
+                                                                     and automatically decrypts the data when it is read from
+• It discusses potential software and hardware countermea-
+                                                                     memory. For SEV, the AES encryption uses the XOR-and-
+ sures for the ciphertext side channel and the demonstrated
+                                                                     Encrypt encryption mode [12], which is later changed to an
+ C IPHER L EAKS attack.
+                                                                     XEX mode encryption. Thus, each aligned 16-byte mem-
+Responsible disclosure. We disclosed the vulnerability of            ory block is encrypted independently. SEV utilizes a physi-
+the ciphertext side channel and the C IPHER L EAKS attack            cal address-based tweak function T () to prevent the attacker
+to AMD via emails in December 2020. We also distributed              from directly inferring plaintext by comparing 16-byte cipher-
+the first draft of this paper with AMD engineers in January          text [19]. It adopts a basic Xor-and-Encrypt (XE) mode on
+2021. AMD engineers have acknowledged the vulnerability              the first generation of EPYC processors (e.g., EPYC 7251).
+on SEV, SEV-ES, and SEV-SNP, and filed an embargo that               The ciphertext c is calculated by XORing the plaintext m
+is effective until August 10, 2021. As of the time of writing,       with the tweak function for system physical address Pm using
+CVE number, CVE-2020-12966, has been reserved for the                c = ENC(m ⊕ T (Pm )), where the encryption key is called VM
+vulnerability. AMD will announce a security bulletin together        encryption key (Kvek ). This basic XE encryption mode can
+with a hardware patch for SEV-SNP in August 2021.                    be easily reverse-engineered by the adversary as the tweak
+
+
+
+718   30th USENIX Security Symposium                                                                          USENIX Association
+function vectors ti s are fixed. AMD then replaces the XE          those states from the GHCB, handles the VMEXIT, writes the
+mode encryption with the XOR-Encrypt-XOR (XEX) mode                return registers’ states into GHCB if needed, and executes a
+in EPYC 7401P processors where the ciphertext is calculated        VMRUN. After the VMRUN, the guest VM’s execution will
+by c = ENC(m ⊕ T (Pm )) ⊕ T (Pm ). The tweak function vec-         resume after the VMGEXIT instruction inside the VC handler,
+tors ti s are proved to have only 32-bit entropy by Wilke et       which copies the return values from GHCB to the correspond-
+al. [36] at first, which allows an adversary to reverse engineer   ing registers, and then exits the VC handler. For example, to
+the tweak function vectors. AMD adopted a 128-bit entropy          handle CPUID instructions, the VC handler stores the states of
+tweak function vectors in their Zen 2 architecture EPYC pro-       RAX and RCX and the VM EXITCODE (0x72 for CPUID)
+cessors from July 2019 [33] and thus fixed all existing vulner-    into GHCB and executes a VMGEXIT. The hypervisor then
+abilities in SEV AES encryption. However, the same plaintext       emulates the CPUID instruction and updates the values of
+always has the same ciphertext in system physical address Pm       RAX, RBX, RCX, and RDX in GHCB. After VMRUN, the
+during the lifetime of a guest VM.                                 VC handler checks if those return registers’ states are valid
+                                                                   and copies those states to its internal registers.
+SEV, SEV-ES, and SEV-SNP. The first version of SEV [19]
+was released in April, 2016. AMD later released the second         IOIO_PROT. During the Pre-Extensible Firmware Interface
+generation SEV-ES [17] in February, 2017 and the whitepa-          (PEI) initialization phase of SEV VM, IOIO port is used in-
+per of the third generation SEV-SNP [18] in January, 2020.         stead of DMA. The reason is that DMA inside SEV VM
+SEV-ES is designed to protect the register states during the       requires a shared bounce buffer between VM and the hyper-
+world switch and introduces the VMSA to store the register         visor [23]. The guest VM needs to copy DMA data from
+states encrypted by Kvek . SEV-SNP is designed to protect the      the bounce buffer to its private memory for input data and
+integrity of the VM’s memory and introduces the RMP to             copy data from its private memory to bounce buffer for output
+store the ownership of each memory pages. Although SEV,            data. Implementing bounce buffer requires allocating dynamic
+SEV-ES, and SEV-SNP use the same AES encryption engine,            memory and additional memory copy operations, which is a
+some additional memory access restrictions are included in         challenge in the PEI initialization phase.
+SEV-SNP for integrity protection. In SEV and SEV-ES, the              IOIO_PROT event is one of the NAE events that need to ex-
+hypervisor has read/write access to the VM’s memory regions,       pose register states to the hypervisor. In an IOIO_PROT event,
+which means the hypervisor can directly read or replace the        several pieces of information are returned to the hypervisor in
+ciphertext of the guest VM. In SEV-SNP, the RMP checks pre-        GHCB. SW_EXITCODE contains the error code (i.e., 0x7b)
+vent the hypervisor from altering the ciphertext in the guest      of IOIO_PROT events. SW_EXITINFO1 contains the inter-
+VM’s memory by adding the ownership check before memory            cepted I/O port (bit 31:16), address length (bit 9:7), operand
+accesses. However, the hypervisor still has read accesses to       size (bit 6:4), repeated port access (bit 3), and access type
+the ciphertext of the guest VM’s memory [4].                       (i.e., IN, OUT, INS, OUTS) (bit 2,0). The SW_EXITINFO2
+                                                                   is used to save the next RIP in non-SEV VM and SEV VM,
+Non-Automatic VM Exits. VMEXITs in SEV-ES and SEV-                 masked to 0 in SEV-ES and SEV-SNP. For IN instructions, the
+SNP are classified as either Automatic VM Exits (AE) or            hypervisor puts the RAX value into the RAX field of GHCB
+Non-Automatic VM Exits (NAE). AE VMEXITs are events                before VMRUN; for OUT instructions, the VC handler places
+that do not need to expose any register state to the hypervisor.   the RAX register value into the RAX field of GHCB before
+These events include machine check exception, physical inter-      the VMGEXIT.
+rupt, physical Non-Maskable-Interrupt, physical Init, virtual
+interrupt, pause instruction, hlt instruction, shutdown, write
+trap of CR[0-15], Nested page fault, invalid guest state, busy     2.2    Cryptographic Side-Channel Attacks
+bit, and VMGEXIT [2]. All other VMEXITs are classified as
+NAE VMEXITs, which require exposing some register values           Timing attack. Timing attacks against cryptographic imple-
+to the hypervisor.                                                 mentations are a subset of side-channel attacks, where the
+   Instead of being trapped directly by the hypervisor, NAE        attacker exploits the time difference in the execution of a
+events first result in a VC exception, which is handled by a VC    specific cryptographic function to steal the secret informa-
+handler inside the guest VM. The VC handler then inspects          tion. Any functions that have secret-dependent execution time
+the NAE event’s error code and decides which registers need        variation is vulnerable to timing attacks. However, whether se-
+to be exposed to the hypervisor. The VC handler copies those       crets can be stolen in practice depends on many other factors,
+registers’ states to a special structure called Guest-Hypervisor   such as the implementation of the cryptographic function,
+Communication Block (GHCB), which is a shared memory               the hardware supporting the program, the accuracy of the
+region between the guest and the hypervisor. After copying         timing measurements, etc.. In 1996, Paul Kocher published
+those necessary registers’ states to GHCB, the VC handler          the first timing attack on RSA implementation [20]. Boneh
+executes a VMGEXIT instruction to trigger an AE VMEXIT.            and Brumley demonstrated a practical timing attack against
+The hypervisor then traps the VMGEXIT VMEXIT, reads                SSL-enabled network servers in 2003, where they recovered
+
+
+
+USENIX Association                                                                     30th USENIX Security Symposium        719
+a server’s private key based on the RSA execution time differ-       space APIC interrupt handler to intercept every APIC timer
+ence [8]. In fact, timing attacks are not only practical against     interrupt. Meanwhile, SGX-Step sets a one-shot APIC timer
+RSA, but to other crypto algorithms, including ElGamal and           with a fixed value right before ERESUME. The fixed timer
+the Digital Signature Algorithm [29].                                value is configured so that an APIC timer interrupt is gener-
+Architecture side channel attack. Micro-architecture side            ated after a single instruction is executed inside the enclave.
+channels are side channels that use shared CPU architec-             These steps are repeated to a single step every instruction
+ture resources to infer a victim program’s behaviors. Most           inside the enclave. SGX-Step can achieve a single-step ratio
+micro-architecture side channels exploit timing differences to       of around 98% under a machine-specific fixed counter value.
+infer the victim program’s behaviors. Some commonly used             However, as far as we know, no research has studied the APIC
+shared resources in micro-architecture side channels include         timer on the SEV platform to single-step SEV VMs.
+Branch Target Buffer (BTB), Cache (L1, L2, L3 cache), Trans-
+lation Look-aside Buffer (TLB) and the CPU internal load-            3     The C IPHER L EAKS Attack
+/store buffers, etc.. Some representative micro-architecture
+side-channel techniques include Flush+Reload attacks [38],           This section explores the side-channel leakage caused by
+Prime+Probe attack [28], utag attacks [24] and Flush+Flush           SEV’s XEX mode encryption and demonstrates its conse-
+attacks [14]. Those existing works show that architecture side       quences when applied on the encrypted VMSA page. We
+channels can be exploited and used to break confidentiality in       particularly construct two attack primitives: execution state
+a local or cloud setting.                                            inference and plaintext recovery.
+Constant-time Cryptography. Constant-time cryptography
+implementations [7] are widely used in mainstream cryptogra-
+phy library to mitigate timing attacks, the design of constant-      3.1     The Ciphertext Side Channel
+time functions is used to reduce or eliminate data-dependent         We consider a scenario where the victim VM is a SEV-SNP
+timing information. Specifically, Constant-time implementa-          protected VM hosted by a malicious hypervisor. We assume
+tions are making the execution time independent of the secret        SEV properly protects the integrity of the encrypted VM
+variables, therefore, do not leak any secret information to tim-     memory as well as the VMSA pages. As such, all prior known
+ing analysis. To achieve constant execution time, there are          attacks against SEV and SEV-ES (such as [15, 22, 23, 26,
+three rules to follow. First, the control-flow paths cannot de-      27, 35]) are not applicable in our setting. The goal of the
+pend on the secret information. Second, the accessed memory          C IPHER L EAKS attack is to steal secrets from the victim VM.
+addresses can not depend on the secret information. Third, the       Denial-of-service attacks and speculative execution attacks
+inputs to variable-time instructions such as division and mod-       are out-of-scope.
+ulus cannot depend on the secret information. There are a few
+tools developed assessing the constant-time implementations,
+including ImperialViolet [21], dudect [30], ct-verif [1].            3.1.1   Root Cause Analysis
+
+                                                                     Because SEV’s memory encryption engine uses 128-bit XEX-
+2.3    Advanced Programmable Interrupt Con-                          mode AES encryption, each 16-byte aligned memory blocks
+       troller                                                       in the VMSA is independently encrypted with the same
+                                                                     AES key. Since each 16-byte plaintext is first XORed with
+AMD processors provide an Advanced Programmable Inter-               a physical-address-specific 16-byte value (a.k.a., the output
+rupt Controller (APIC) for software to trigger interrupts [2].       of the tweak function) before encryption, the same plaintext
+Each CPU core is associated with one APIC, and several               may yield different ciphertext when placed in a different phys-
+interrupt resources are supported, including APIC timer, per-        ical address. However, the same 16-byte plaintext is always
+formance monitor counter, and I/O interrupts. In the APIC            encrypted into the same ciphertext when placed in the same
+timer mode, a programmable 32-bit APIC-timer counter can             physical address. Most importantly, SEV (including SEV-ES
+be used by software to generate APIC interrupts. Two modes           and SEV-SNP) does not prevent the hypervisor from read
+(periodic and one-shot mode) are supported. In the one-shot          accessing the ciphertext of the encrypted memory (which is
+mode, the counter can be set to a software-defined initial value     different from SGX).
+and decrease with a clock rate. Once the counter reaches zero,          This observation forms the foundation of our ciphertext
+an APIC interrupt is generated on this CPU core. In the pe-          side channel: By monitoring the changes in the ciphertext of
+riod mode, the counter is automatically initialized to the initial   the victim VM, the adversary is able to infer the changes of
+value after reaching zero; an interrupt is generated every time      the corresponding plaintext. This ciphertext side channel may
+the counter reaches zero.                                            seem innocuous at first glance, but when applied to certain
+   The APIC is used in SGX-Step [34] to single-step the              encrypted memory regions, it may be exploited to infer the
+enclave program on Intel SGX [10]. SGX-Step builds a user-           execution of the victim VM.
+
+
+
+720   30th USENIX Security Symposium                                                                          USENIX Association
+3.1.2   C IPHER L EAKS: VMSA Inferences                            Table 1: Ciphertext of registers collected in the VMSA. If the
+                                                                   content at a specific offset is 8 bytes, it means the remaining
+The C IPHER L EAKS attack is a category of attacks that exploit    8 bytes are reserved.
+the ciphertext side channel by making inferences on the ci-
+phertext of the VMSA. We first explain in more details the                          Offset    Size        Content
+VMSA structure and then outline an overview of attack.                              150h     16 bytes    CR3 & CR0
+                                                                                    170h     16 bytes   RFLAGS & RIP
+VMSA structure. Before SEV-ES, the register states were di-                         1D8h      8 bytes        RSP
+rectly saved into VMCB during the VMEXITs without hiding                            1F8h      8 bytes       RAX
+                                                                                    240h      8 bytes       CR2
+their states from the hypervisor, which gives the hypervisor                        308h      8 bytes       RCX
+a chance to inspect the internal states of the VM’s execu-                          310h     16 bytes    RDX & RBX
+                                                                                    320h      8 bytes       RBP
+tion or change the control flow of software inside the VM [].                       330h     16 bytes     RSI & RDI
+AMD fixes this unencrypted-register-state vulnerability by                          340h     16 bytes      R8 & R9
+                                                                                    350h     16 bytes     R10 & R11
+encrypting the registers during VMEXITs. In SEV-ES and                              360h     16 bytes     R12 & R13
+SEV-SNP, the register states are encrypted and then saved                           370h     16 bytes     R14 & R15
+into VMSA during VMEXITs. SEV-ES and SEV-SNP add
+additional confidentiality and integrity protection of the saved
+register values in VMSA.                                           binary code between the two VMEXITs.
+                                                                      Some 16-byte memory blocks only store values for a single
+• Confidentiality. The VMSA is a 4KB page-aligned memory
+                                                                   8-byte register (e.g., RAX and RCX), and the remaining 8
+ region specified by the VMSA pointer in VMCB’s offset
+                                                                   bytes are reserved. Reserved fields are all 0s, so they never
+ 108h [2]. All register states saved in the VMSA are also
+                                                                   change. Therefore, from Table 1, we can see that it is possible
+ encrypted with the VM encryption key Kvek .
+                                                                   to construct one-to-one mappings from the ciphertext to the
+• Integrity. To prevent the hypervisor from tampering VMSA,        plaintext for the values of RAX, RCX, RSP, RBP, and CR2.
+ SEV-ES calculates the hash of the VMSA region before
+ VMEXITs and stores the measurement into a protected mem-
+ ory region. Upon VMRUN, the hardware checks the integrity         3.2     Execution State Inference
+ of the VMSA to prevent any modification of the VMSA data.
+ Instead of performing such integrity checks, SEV-SNP pre-         We next describe two attack primitives of C IPHER L EAKS, one
+ vents the hypervisor from writing to the guest VM’s memory        in Section 3.2 and the other in Section 3.3.1. First, we show
+ (including VMSA pages) via RMP permission checks.                 the use of the ciphertext side channel to infer the execution
+                                                                   states of processes inside the guest VM, which helps locate the
+Overview of C IPHER L EAKS. Our C IPHER L EAKS attack ex-          physical address of targeted functions and infer the executing
+ploits the ciphertext side channel on the encrypted VMSA           function of a process.
+during VMEXITs. During an AE VMEXIT, all guest register
+values are stored in the VMSA, which is an encrypted memory
+                                                                   3.2.1   Attack Primitives
+page [2]. The encryption of the VMSA page also follows the
+same rule as other encrypted memory pages. Moreover, as the        To infer the execution states of the encrypted VM, one could
+physical address of the VMSA page is chosen by the hyper-          follow the steps below:
+visor and remains the same during the guest VM’s life cycle,
+                                                                   • À At time t0 , the hypervisor clears the present bits (P bits)
+the hypervisor can monitor specific offsets of the VMSA to
+                                                                    of all memory pages in the victim VM’s NPT. The next
+infer changes of any 16-byte plaintext. Some saved registers
+                                                                    memory access from the victim VM will trigger a VMEXIT
+and their offset in the VMSA are listed in Table 1.
+                                                                    caused by a nested page fault (NPF).
+   Some 16-byte memory blocks store two 8-byte register val-
+ues. For instance, CR3 and CR0 are stored at offset 0x150. If      • Á During VMEXITs, the hypervisor reads and records the
+either of the two registers changes its value, the corresponding    ciphertext blocks in the victim VM’s VMSA, as well as
+ciphertext will change. Because CR0 does not change very            the timestamp and VMEXIT’s EXITCODE. Before VM-
+frequently, in most cases, the ciphertext of this block differs     RUN, The hypervisor needs to reset the P bit of the faulting
+because the CR3 value changes, which can infer a context            page so that the victim VM may continue execution. How-
+switch has taken place inside the victim VM. Thus, the cipher-      ever, she may choose to clear the P bit again later to trigger
+text pair of (CR0, CR3) can be used as identifiers of processes     more VMEXITs. This step is similar to controlled channel
+inside the victim VM. For other cases, like the (RBX, RDX)          attacks [32, 37].
+and (R10, R11) pairs, as both registers are subject to frequent    • Â The hypervisor collects a sequence of ciphertext blocks
+changes, it is only possible to learn that the value of one (or     and timestamps. By comparing the ciphertext of the CR3 and
+both) of the two registers has changed. The adversary may           CR0 fields, the hypervisor may associate each observation
+learn which register has changed if she knows the executed          to a particular process in the victim VM. Therefore, changes
+
+
+
+USENIX Association                                                                      30th USENIX Security Symposium        721
+      Table 2: Information revealed from NPF error code.                   Caller function
+                                                                           int main( ) {                    ❶
+                                                                                                              mov $0xa,%edi           NPF0
+                                                                                     …                      ❷ callq 13dd <sum>                Exitcode: 100000004
+                                                                             int a = sum(10);                 mov %eax,-                [CR3, RIP, RSP, RAX, RBP, RDI, …]
+        Bit                             Description                          int b = expand(10);
+                                                                                                              0x8(%rbp)                         [0, 0, 0, 0, 0, 0, …]
+                                                                                     …
+        Bit 0 (P)     Cleared to 0 if the nested page was non-present.     }                                  mov $0xa,%edi
+        Bit 1 (RW)              Set to 1 if it was a write access.                                          ❸ callq 5fa <expand>
+                                                                           Callee functions
+        Bit 2 (US)              Set to 1 if it was a user access.
+                                                                           int sum(int n){                      push %rbp
+                                                                                                                                      NPF1
+        Bit 3 (RSV)            Set to 1 if reserved bits were set.           int result = 0;
+                                                                                                                                              Exitcode: 100000014
+                                                                                                                mov %rsp,%rbp
+        Bit 4 (ID)               Set to 1 if it was a code fetch.            for (int i = 0; i < n; i++){                               [CR3, RIP, RSP, RAX, RBP, RDI, …]
+                                                                                                                …
+        Bit 6 (SS)         Set to 1 if it was a shadow stack access.            result = result + i;                                            [0, 1, 1, 0, 1, 1, …]
+                                                                                                                mov -0x8(%rbp),%eax
+        Bit 32            Set to 1 if it was a final physical address.       }
+                                                                                                                pop %rbp
+        Bit 33                   Set to 1 if it was a page table.            return result;
+                                                                           }                                    retq
+        Bit 37        Set to 1 if it was a supervisor shadow stack page.
+                                                                           int expand(int i){                   push %rbp             NPF2
+                                                                                                                mov %rsp,%rbp                 Exitcode: 100000014
+                                                                             return i+10;
+                                                                           }                                    mov %edi,-0x4(%rbp)     [CR3, RIP, RSP, RAX, RBP, RDI, …]
+                                                                                                                …                               [0, 2, 1, 2, 1, 1, …]
+ in the ciphertext blocks belonging to the same process can                                                     retq
+
+ be collected to infer its execution states.                               (a) C source code with assembly code.                       (b) Ciphertext blocks.
+   The NPF’s error code passed to the hypervisor via VMCB’s
+                                                                             Figure 1: Example about the ciphertext changes in NPFs.
+EXITINFO2 field reveals valuable information for the side-
+channel analysis. For example, as shown in Figure 1b, error
+code 0x100000014 always means the NPF is caused by an
+                                                                           3.3         Plaintext Recovery
+instruction fetch. The NPF error code is specified in Table 2.             The ciphertext side channel can also be exploited to recover
+   The ciphertext itself is meaningless, but the fact that it              the plaintext from some of the ciphertext blocks. To recover
+changes matters. We use a vector whose size is the same as                 plaintext from the ciphertext, the adversary first needs to build
+the number of registers we monitor to represent value changes              a dictionary of plaintext-ciphertext pairs for the targeted reg-
+in the ciphertext. A value +1 in the vector indicates that                 isters, and then make use of the dictionary to recover the
+the corresponding register has changed since the last NPF.                 plaintext value of the registers of interest during the execution
+Therefore, a sequence of such vectors can be collected.                    of a sensitive application.
+   With the information described above, the hypervisor is
+able to profile the applications through a training process.
+                                                                           3.3.1        Attack Primitive
+
+3.2.2    Examples                                                          During some NAE events, the guest kernel may exchange
+                                                                           register states with the hypervisor through GHCB. Thus, the
+One example of such attack primitives is locating the physical             plaintext value of specific registers can be learned when these
+address of targeted functions in the victim. Next, we illustrate           register states are stored in the GHCB. The hypervisor can
+such attacks using the example shown in Figure 1. We target                thus collect plaintext-ciphertext pairs for those registers. Be-
+at two callq instructions (· and ¸) in the caller function.                cause different registers have different offset in the VMSA
+We assume the hypervisor has some pre-knowledge of the                     and different physical addresses, we need to build the dictio-
+application code running in the guest VM and the hypervisor                nary of plaintext-ciphertext pairs for each register separately.
+begins to monitor the application, by clearing the P bits, before             There are two ways to collect such pairs, depending on
+the two call instructions (e.g., before ¶). In handling each               who stores the register values to GHCB. First, for those NAE
+NPFs, the hypervisor collects the ciphertext of those saved                events where the hypervisor returns emulated registers to the
+registers listed in Table 1 as well as the NPF’s error code.               guest VM, the hypervisor may clear the P bit of the instruc-
+   The hypervisor then collects a sequence of ciphertext                   tion page that triggers the NAE events before VMRUN. Thus,
+blocks as shown in Figure 1b. The callq instruction at ·                   after the VC handler use IRET to return to the original in-
+touches a new instruction page that contains the code of                   struction page, an NPF will occur, and the hypervisor can
+sum(). Therefore it triggers an NPF. Compared to the pre-                  obtain the ciphertext of corresponding registers while han-
+vious snapshot, the changes of the ciphertext of RIP, RSP,                 dling this NPF. Figure 2a shows an example about collecting
+RBP, and RDI are observed; the ciphertext of CR3 and RAX                   plaintext-ciphertext pairs of RAX from IOIO_PROT events
+remains unchanged. When sum() returns, the return value is                 (ioread). The hypervisor records the plaintext of RAX when
+stored in RAX. The ciphertext changes of the RAX register                  emulating the VMEXIT and obtains the ciphertext of RAX
+will be observed in the next NPF (at ¸), where RIP will also               when handling the NPF caused by IRET.
+change. In this way, the hypervisor can locate the physical                   Second, for those NAE events where the VM exposes reg-
+address of the functions and trace the control flow of the                 isters to the hypervisor, the hypervisor may periodically clear
+target application. In particular, NPF1 reveals the physical               the P bit of the VC handler code and record the ciphertext of
+address of function sum(), NPF2 reveals the physical address               all registers in VMSA whenever there is an NPF triggered
+of expand().                                                               by the VC handler code. At the next NAE, the plaintext of
+
+
+
+722     30th USENIX Security Symposium                                                                                                   USENIX Association
+          VM          CPU        KVM                VM           CPU         KVM       the RAX state from GHCB to RAX register after VMGEXIT.
+                     NAE                                       NAE
+Next    ioread                              Next    iowrite
+          …                                 Ins
+                                                      …               NPF              In the iowrite cases, the RAX state after the VC handler
+Ins
+    NPF               #VC                       NPF             #VC
+       VC handler                                 VC handler                           finishing handling an iowrite exception and before returning
+        Write port                                Write RAX                            to the sequential instruction, should be the same as the RAX
+          info                  VMEXIT            to GHCB
+      VMGEXIT AE
+                                 handler
+                                                  Write port                           state passed to the hypervisor in the VMGEXIT.
+                                Read port           info                    VMEXIT
+                     Save VM                                                              In our case of DebugDumpCmos in PlatformPei PEIM,
+                                                  VMGEXIT AE
+                                  info                                       handler
+                       states
+                                 Emulate
+                                                                Save VM
+                                                                          Read RAX     the hypervisor can observe 128 IOIO_PROT events with
+                                Write RAX                                from GHCB
+                                                                  states               SW_EXITINFO1 being 0x700210 (indicating that the guest
+                                 to GHCB                                  Read port
+
+      VC handler
+                                VMRUN                                        info      VM is accessing CMOS/RTC information) and increasing
+                                                                           Emulate
+       Read RAX
+                     Load VM                                                           RAX values from 0x00 to 0x7f. The hypervisor can also trap
+                       states                                               VMRUN
+      from GHCB                                   VC handler                           the sequential instruction by clearing the P bit of the physical
+     Restore Regs                                Restore Regs Load VM
+                                                                states                 address of the PlatformPei PEIM’s EntryPoint, which will
+          IRET                                      IRET
+                                                                                       be accessed after the guest VM exiting the VC handler. The
+          (a) ioread event.                         (b) iowrite event                  guest physical address of EntryPoint is always 0x83a000 in
+                                                                                       our setting. Note that the hypervisor can also easily locate
+Figure 2: Workflow of how VC handler handles IOIO_PROT                                 the physical address of the PlatformPei PEIM because the
+events.                                                                                plaintext of the OVMF file is known by both the guest VM
+                                                                                       owner and the hypervisor [3] for in-place encryption during
+some registers will be written to the GHCB, and their corre-                           the remote attestation.
+sponding ciphertext can be found from the last VC handler                                 Each IOIO_PROT event in DebugDumpCmos helps the hy-
+triggered NPF. Figure 2b shows an example about collecting                             pervisor record the ciphertext of a known RAX plaintext value
+plaintext-ciphertext pairs of RAX from IOIO_PROT events                                in VMSA when handling the NPF caused by returns to the
+(iowrite). The hypervisor obtains the ciphertext of RAX                                PlatformPei PEIM. After the DebugDumpCmos, the hypervi-
+either when handling the VC-exception-triggered NPF after                              sor can build a dictionary with 128 plaintext-ciphertext pairs
+the NAE event or when handling the NPF caused by IRET                                  in total, where the plaintext are from 0x00 to 0x7F. Some other
+and learns the plaintext of RAX when handling the VMEXIT.                              IOIO_PROT events with the same SW_EXITINFO1 can also
+                                                                                       occur during the execution of DebugDumpCmos. The hypervi-
+3.3.2      Examples                                                                    sor can distinguish those events by looking at the ciphertext of
+                                                                                       RFLAG/RIP field in VMSA since all target iowrites inside
+The adversary could use the NAE VMEXITs to collect a                                   DebugDumpCmos have the same RFLAG/RIP value.
+dictionary of plaintext-ciphertext pairs for certain registers
+stored in VMSA. Here we present a method that leverages the                            3.3.3   Other Plaintext-ciphertext Pairs
+IOIO_PROT (error code = 0x7b) NAE VMEXIT events to
+collect the ciphertext of the RAX register when its plaintext                          In this section, we show other plaintext-ciphertext pairs the ad-
+values are 0 to 127.                                                                   versary may collect during the boot period of a SEV-enabled
+                                                                                       VM. We also analyze plaintext recovery under different
+Building the dictionary of plaintext-ciphertext pairs. Dur-
+                                                                                       OVMF versions and different build configurations.
+ing the PEI phase, the guest VM needs to access the mem-
+ory region that stores the information about the Nonvolatile                              All data shown in this section were collected on a
+BIOS settings (CMOS) and the Real-Time Clock (RTC)                                     workstation with 8-Core AMD EPYC 7251 Processor.
+through IO ports 0x70 and 0x71. The OVMF code ensures                                  The OVMF version used to boot the SEV-ES-enabled
+the correctness of the CMOS/RTC by calling a function                                  VMs may vary according to different settings that we
+named DebugDumpCmos when loading the PlatformPei PEI                                   will illustrate later. The victim VMs were configured
+Module (PEIM) during the initialization of the guest VM.                               as SEV-ES-enabled VMs with one virtual CPU, 4 GB
+DebugDumpCmos checks the CMOS/RTC by writing the off-                                  DRAM, and 30 GB disk storage. The host and guest
+set of CMOS/RTC to port 0x70 and then reading one byte                                 OS kernel were forked from branch sev-es-v3, and the
+of data from port 0x71. DebugDumpCmos enumerates offset                                QEMU version was QEMU sev-es-v12. All code is directly
+0x00-0x7f (i.e., 0-127) during the PEI phase to access the                             downloaded from AMD’s Github repository [5] (com-
+CMOS/RTC information.                                                                  mit:96f2b75aaa9801646b410568d12b928cc9f06e0c,
+   In both SEV-ES and SEV-SNP, every iowrite and ioread                                Nov, 25th, 2020). We only performed the attacks on SEV-ES
+in IOIO_PROT are first trapped and handled by the VC han-                              machines, as SEV-SNP machines were not available to us at
+dler. The VC handler and the hypervisor then cooperate to                              the time of writing. But SEV-SNP is equally vulnerable (see
+emulate iowrite and ioread as shown in Figure 2. For                                   Section 6).
+iowrite, the VC handler copies the RAX value to GHCB                                   Plaintext Range. To show the potential plaintext range the
+before calling VMGEXIT. For ioread, the VC handler copies                              hypervisor can collect, we monitored all NAE events which
+
+
+
+USENIX Association                                                                                         30th USENIX Security Symposium          723
+Table 3: Number of NAE events observed during boot period and registers state range maybe exposed. Num: the number of NAE
+event being observed. *: state to hypervisor. **: state from hypervisor, N/A: not observed. -: this register is not supposed to be
+used during this NAE event. Range R1: numbers of different exposed register states lying in [0,1], Range R2: [0,15], Range R3:
+[0,127], Range R4: [0,264 -1].
+
+                                            RAX                        RBX                      RCX                       RDX
+ NAE Event      Code     Num
+                                 R1     R2    R3       R4    R1     R2 R3        R4   R1    R2     R3     R4    R1     R2    R3      R4
+ DR7 Read*      0x27       0     N/A    N/A N/A       N/A     -      -     -      -    -      -     -      -     -      -     -        -
+ DR7 Write*     0x37       1      0       0     0        1    -      -     -      -    -      -     -      -     -      -     -        -
+ RDTSC*         0x6e       0     N/A    N/A N/A       N/A     -      -     -      -    -      -     -      -    N/A    N/A N/A       N/A
+ RDPMC*         0x6f       0      -       -     -        -    -      -     -      -   N/A   N/A N/A      N/A     -      -     -        -
+ RDPMC**        0x6f       0     N/A    N/A N/A       N/A     -      -     -      -    -      -     -      -    N/A    N/A N/A       N/A
+ CPUID*         0x72     35328    2       6     6      276    -      -     -      -    2     11    18    1467    -      -     -        -
+ CPUID**        0x72     35328    1       5     6       18    2     2     3      15    1     2      3     17     2      3     4       10
+ IOIO_PROT*     0x7b    260648    2      16   128     8717    -      -     -      -    -      -     -      -     -      -     -        -
+ IOIO_PROT**    0x7b    246527    2      15    82     9033    -      -     -      -    -      -     -      -     -      -     -        -
+ RDMSR*         0x7c     1261     -       -     -        -    -      -     -      -    0     0      1    104     -      -     -        -
+ RDMSR**        0x7c     1261     2      4     4       51     -      -     -      -    -      -     -      -     1      1     2       6
+ WRMSR*         0x7c    12532     1      4     6     10363    -      -     -      -    0     0      1     71     1      1     2       8
+ RDTSCP**       0x87       0     N/A    N/A N/A       N/A     -      -     -      -   N/A   N/A N/A      N/A    N/A    N/A N/A       N/A
+
+
+have register state interactions with the hypervisor during the        uration options. The default debug configuration is to write
+boot period of a SEV-ES-enabled VM. The OVMF version                   debug messages to IO port 0x402. OVMF also supports orig-
+used was downloaded from branch sev-es-v27 with the default            inal debug behavior where the debug messages are written
+setting. As shown in Table 3, the collected register states are        to the emulated serial port if the DEBUG_ON_SERIAL_PORT
+divided into 4 intervals. Range 1 (R1) is field [0,1] with only        option is set. AMD adopts the DEBUG_ON_SERIAL_PORT op-
+two numbers and is the most important interval since a return          tion according to their Github repository [5]. In both these
+of true or false is very common in function implementation.            two settings, the hypervisor is able to collect all the 7-bits
+Most observed NAE events can help the hypervisor to collect            plaintext-ciphertext pairs by monitoring CMOS/RTC activi-
+both two values in R1 while frequent IOIO_PROT (260648                 ties in I/O PORT 0x70. The DebugDumpCmos can be disabled
+for IO out and 246527 for IO in) events during the boot period         if the developer chooses to ignore all debug information by
+can help the hypervisor to fill Range 2 (R2) which is [0,15]           setting the -b RELEASE option. However, the hypervisor can
+and Range 3 (R3) which is [0,127]. Range 4 (R4) contains all           still collect 19 out of the 7-bits plaintext-ciphertext pairs (with
+264 for an 8-byte register. Some NAE events are not observed           2 numbers lying in R1, 13 numbers in R2, and 19 numbers
+during the boot period like RDPMC and RDTSC. However, these            in R3) by monitoring CMOS/RTC activities in I/O PORT
+NAE events are still considered exploitable as long as some            0x70. When targets at all IOIO_PROT OUT events, the hy-
+programs use these instructions during VM’s lifetime. In the           pervisor shows the potential ability to collect 115 out of the
+table, we separate RBX and RDX to present different register           7bits plaintext-ciphertext pairs (with 2 numbers lying in R1,
+values the hypervisor can observe during the boot period.              16 numbers in R2, and 115 numbers in R3), even disabling
+However, the adversary is only able to observe the ciphertext          all debug activities.
+of the (RBX, RDX) pair, as these two registers are in an the
+same aligned 16-byte encryption block.
+                                                                       4       Case Studies
+Different Versions. We have tested three latest (as of Nov.,
+25th, 2020) OVMF git branches provided by AMD [5] for                  In this section, we present two case studies to illustrate the
+SEV-ES (“sev-es-v27”1 ) and SEV-SNP (“sev-es-v21+snp”2 )               C IPHER L EAKS attack. In the first attack, we show that the
+as well as the official OVMF repository used by SEV                    constant-time RSA implementation in OpenSSL can be bro-
+(“https://github.com/tianocore/edk2.git”3 ). All these three ver-      ken with known ciphertext for the plaintext values of 0 to 31.
+sions adopt the same CMOS/RTC design flow we mentioned                 In the second attack, we show that the constant-time ECDSA
+in this section under the default configuration provided by            signature can be compromised with known ciphertext of the
+AMD [5], and the hypervisor is able to collect all the 7-bits          plaintext values of 0 and 1.
+(plaintext from 0 to 0x7F) plaintext-ciphertext pairs in all
+these three versions.                                                  4.1      Breaking Constant-Time RSA
+Different Settings. We have also tested OVMF debug config-
+                                                                       RSA is asymmetric cryptography, which is widely used in
+   1 commit:834f296d3e1864b676fac9db53bc7dbb83c6eee7                   various crypto systems. In the RSA algorithm, the plaintext
+   2 commit:e7bf4dfeaba60089f427af518936f29db79dd159                   message m can be recovered from the ciphertext c via m =
+   3 commit:21f984cedec1c613218480bc3eb5e92349a7a812                   cd mod n, where d is the private key and n is the modulus
+
+
+
+724   30th USENIX Security Symposium                                                                              USENIX Association
+    of the RSA public key system. As such, we show how the            7         and \$31 ,% eax
+    C IPHER L EAKS attack steals the private key d.                   8         ret
+                                                                      9         ......
+    Targeted RSA implementation. Our demonstrated attack
+                                                                                  Listing 2: Code segment of bn_get_bits5().
+    targets at the modular exponentiation used in RSA opera-
+    tions from the latest OpenSSL implementation (as of Nov,
+    4th, 2020)4 . OpenSSL implements the modular exponentia-
+    tion using a fixed-length sliding window method in function           4.2    Breaking Constant-time ECDSA
+    BN_mod_exp_mont_consttime(). We target at a while loop                Elliptic Curve Digital Signature Algorithm ECDSA) is a cryp-
+    inside this function, which iteratively calculates the exponen-       tographical digital signature based on the elliptic-curve cryp-
+    tiation in a 5-bit windows. The while loop is shown in Listing        tography (ECC). ECDSA follows the steps below to generate
+    1. For a 2048-bit private key, the while loop has about 2048/5        a signature:
+    = 410 iterations. In each iteration, bn_get_bits5 is called to
+    retrieve the 5-bit of the private key d.                                1. Randomly generate a 256-bit nonce k.
+1 /*                                                                        2. Calculate r = (k × G)x mod n
+2   * Scan the exponent one window at a time starting                       3. Calculate s = k−1 (h(m) + rda ) mod n
+        from the most significant bits .
+3   */
+4 while ( bits > 0) {
+                                                                          where G is a base point of prime order on the curve, n is the
+5      bn_power5 ( tmp .d , tmp .d , powerbuf , np , n0 , top ,           multiplicative order of the point G, da is the private key, h(m)
+6                  bn_get_bits5 (p ->d , bits -= 5) );                    is the hash of the message m, and (r, s) form the signature.
+7 }
+                                                                          With a known nonce k, the private key da can be calculated
+    Listing 1: Code snippet of BN_mod_exp_mont_consttime.                 directly:
+
+       The attacker can steal the 2048-bit private key d in the                         da = r−1 × ((ks) − h(m)) mod n
+    following steps:
+                                                                          As such, a side-channel attack against ECDSA aims to steal
+    À Infer the physical address of the target function. The
+                                                                          the nonce k. The secret private key can be inferred thereafter.
+    attacker first uses the method introduced in Section 3.2 to
+    obtain the physical address of the target function. We use            Targeted ECDSA implementation. Our demonstrated at-
+    gPAt0 and gPAt1 to denote the guest physical addresses of the         tack targets the secp256k1 curve, which is also used in
+    target functions bn_power5 and bn_get_bits5, respectively.            Bitcoin wallets. In the latest OpenSSL’s implementation
+                                                                          (as of Nov, 4th, 2020) , when ECDSA_do_sign is called to
+    Á Monitor NPFs. The attacker clears the P bit of the two tar-
+                                                                          generate a signature, ecdsa_sign_setup is first called to
+    geted physical pages. Once a NPF of gPAt0 is intercepted, she
+                                                                          generate a random 256-bit nonce k per NIST SP 800-90A
+    clears the P bit of gPAt1 ; when a NPF of gPAt1 is intercepted,
+                                                                          standard. To do so, EC_POINT_mul, ec_wNAF_mul, and then
+    she clears the P bit of gPAt0 . For a 2048-bit RSA encryption,
+                                                                          ec_scalar_mul_ladder are called to compute r, which is
+    410 iterations can be observed, the attacker will observe 820
+                                                                          the x-coordinate of nonce k. ec_scalar_mul_ladder is used
+    NPFs of gPAt0 and gPAt1 in total.
+                                                                          regardless of the value of the BN_FLG_CONSTTIME flag.
+    Â Extract the private key d. As shown in Listing 2,                      As shown in Listing 3, the core component of
+    bn_get_bits5 obtains 5 bits of d in each iteration, stores            ec_scalar_mul_ladder uses conditional swaps (a.k.a.,
+    the value in RAX, and returns. Since the hypervisor clears            EC_POINT_CSWAP) to compute point multiplication without
+    the P bit of gPAt0 , returns to bn_power5 will trigger a NPF          branches. Specifically, in each iteration, BN_is_bit_set(k,
+    of gPAt0 . When the hypervisor handles this NPF, it reads and         i) is called to get the ith bit of the nonce k. The conditional
+    records the ciphertext of RAX in the VMSA. The RAX now                swaps are determined by kbit, which is the XOR result of
+    stores 5 bits of the private key d, and its value range is 0 to       the ith bit of the nonce k and pbit.
+    31. The hypervisor can infer the plaintext by searching the
+                                                                      1  for (i = cardinality_bits - 1; i >= 0; i - -) {
+    plaintext-ciphertext pairs collected during the boot period as    2      kbit = BN_is_bit_set (k , i) ^ pbit ;
+    described in Section 3.3.2. The hypervisor can recover the         3     EC_POINT_CSWAP ( kbit ,r ,s , group_top , Z_is_one );
+    whole 2048-bit private key d after a total of 410 iterations.      4 // Perform a single step of the Montgomery ladder
+                                                                       5     if (! ec_point_ladder_step ( group , r , s , p , ctx )
+1 . globl bn_get_bits5                                                       ){
+2      ......                                                          6         ERR_raise ( ERR_LIB_EC ,
+3      cmova %r11 ,% r10                                               7         EC_R_LADDER_STEP_FAILURE );
+4      cmova %eax ,% ecx                                               8         goto err ;
+5      movzw (% r10 , $num ,2) ,% eax                                  9     }
+6      shrl %cl ,% eax                                                10 // pbit logic merges this cswap with that of the
+                                                                             next iteration
+       4 Github commit: 8016faf156287d9ef69cb7b6a0012ae0af631ce6      11     pbit ^= kbit ;
+
+
+
+
+    USENIX Association                                                                        30th USENIX Security Symposium         725
+12   }                                                                   Section 3.2), as well as the ground truth (guest physical ad-
+         Listing 3: Code snippet of ec_scalar_mul_ladder().              dress) for the target functions. In our experiments, the pattern
+                                                                         of ciphertext changes is very stable, especially for a func-
+         The attacker can steal the nonce k in the following steps:      tion call without many branches (e.g., ECDSA_do_sign() for
+     À Infer the functions’ physical addresses. The attacker first       ECDSA). As such, simple string comparison is sufficient
+     obtains the guest physical addresses of the target functions        for pattern matching and no sophisticated machine learning
+     ec_scalar_mul_ladder gPAt0 and BN_is_bit_set gPAt1                  techniques are required.
+     using the execution inference method we introduced.                     In the attack phase, the victim VM performs an RSA
+     Á Monitor NPFs. The attacker clears the P bit of the two            encryption or an ECDSA signature using the OpenSSL
+     targeted physical pages. Once a NPF of gPAt0 is intercepted,        library, which can be triggered by the attacker remotely but
+     she clears the P bit of gPAt1 ; when a NPF of gPAt1 is inter-       it is not a necessary condition for a successful attack. As the
+     cepted, she clears the P bit of gPAt0 . In this way, the control    attacker does not know the start time of the targeted program,
+     flow internal to the ec_scalar_mul_ladder function can be           she must consider every newly observed CR3 ciphertext as
+     learned by the attacker.                                            the beginning of the targeted crypto code. It clears all P bits
+                                                                         and starts monitoring the pattern of ciphertext changes. If the
+     Â Learn the value of k. In the 256-iteration while loop, the        expected ciphertext change pattern is observed, the attacker
+     attacker will observes 256*5 = 1280 NPFs of gPAt0 and 1280          can continue to steal the secret from the victim VM.
+     NPFs of gPAt1 . In each iteration of the while loop, the first
+                                                                             In both of the two cases we presented, we repeated the ex-
+     NPFs of gPAt0 is triggered when BN_is_bit_set returns. As
+                                                                         periment 10 times and each time the attacker was able to iden-
+     shown in Listing 4, the ith bit of the nonce k is returned in
+                                                                         tify the trained ciphertext pattern and recover the private key d
+     RAX. Thus, the ith bit of the nonce k is stored in the RAX
+                                                                         and the secret nonce k with 100% accuracy. We measured the
+     field of the VMSA for the first NPFs of gPAt0 in each iteration.
+                                                                         time needed to steal the 2048-bit private key d and the secret
+     The attacker then compares the ciphertext of the RAX field
+                                                                         nonce k 10 times after the ciphertext change pattern is iden-
+     to recover the nonce k.
+                                                                         tified. The average time needed to obtain the private key d is
+ 1 000 f8e20 < BN_is_bit_set >:                                          0.40490 seconds with a standard deviation of 0.08920 seconds.
+ 2               ......
+ 3 f8e38 :  48 8b 04 d0    mov    (% rax ,% rdx ,8) ,% rax
+                                                                         The average time needed to steal the secret nonce k is 0.10226
+ 4 f8e3c :  48 d3 e8       shr    %cl ,% rax                             seconds with a standard deviation of 0.00330 seconds.
+ 5 f8e3f :  83 e0 01       and    $0x1 ,% eax
+ 6 f8e42 :  f3 c3          repz retq
+ 7               ......
+                                                                         5     Countermeasures
+         Listing 4: Assembly code snippet of BN_is_bit_set().
+                                                                         In this section, we first discuss several potential software-level
+                                                                         countermeasures for the C IPHER L EAKS attack. We then show
+     4.3     Evaluation                                                  the C IPHER L EAKS attack can still work by exploiting the Ad-
+     All end-to-end attacks shown in this section were evaluated         vanced Programmable Interrupt Controller (APIC) to collect
+     on a workstation with 8-Core AMD EPYC 7251 Processor.               the function’s internal state. Thus, none of that software may
+     The victim VM was configured as SEV-ES-enabled VMs                  work properly. We also discuss hardware-level countermea-
+     with one virtual CPU, 4 GB DRAM, and 30 GB disk                     sures in Section 5.3.
+     storage. The versions of the guest and host OS, QEMU, and
+     OVMF are the same as described in Section 3.3.3. The latest
+     OpenSSL from Github was used in the evaluation (com-                5.1    Software Mitigation
+     mit:8016faf156287d9ef69cb7b6a0012ae0af631ce6,
+                                                                         Solutions to the ciphertext side channel can be categorized
+     Nov, 4th, 2020). These attacks can also be applied to VMs
+                                                                         into two kinds: preventing the collection of the plaintext-
+     with multiple vCPUs as well, but the adversary needs to
+                                                                         ciphertext dictionary and preventing exploitation by modify-
+     collect ciphertext-plaintext dictionaries for each vCPU
+                                                                         ing targeted functions.
+     independently, since each vCPU has its own VMSA.
+        To locate the physical address of the target function, the at-   Preventing dictionary collection. One potential solution is
+     tacker must train the pattern of ciphertext changes in a training   to remove unnecessary IOIO_PROT events. However, other
+     VM (a different VM from the victim VM). In the training VM,         NAE event may still serve the same purposes as IOIO_PROT.
+     the attacker first repeats the RSA encryption and the ECDSA         More importantly, as we have shown in Section 4.2, the hyper-
+     signing several times by calling APIs from the OpenSSL li-          visor can steal the nonce k with only two plaintext-ciphertext
+     brary (with the same version as the targeted OpenSSL library        pairs. Complete removal of all such leak sources is required
+     in the victim VM). The attacker also collects the NPF se-           to make the solution effective, almost impossible in SEV’s
+     quence, the corresponding VMSA ciphertext changes (see              current design.
+
+
+
+     726     30th USENIX Security Symposium                                                                         USENIX Association
+Preventing exploitation. To fix the target functions, changes      as much as possible. The hypervisor then checks the VMSA
+to the whole software stack may be necessary. We list three        field to see if the ciphertext in VMSA has changed; if so, it
+potential solutions below, but unfortunately, these approaches     means that one or several registers’ value have changed and
+can be bypassed using the method we outline in Section 5.2.        the guest VM executes one or several instructions before in-
+• Masking the return value in RAX. If the return value             terrupted by APIC. The algorithm to choose the proper APIC
+ only needs a few bits to represent, compilers can intro-          time interval is specified in Algorithm 1.
+ duce randomness into the higher bits of the return value.
+ For example, if the return is 1, then a random number              Algorithm 1: Dynamic Timer Interval Prediction
+ can be added to mask the RAX, e.g., by returning RAX                int apic_time_interval; //APIC interrupts the VM after the interval
+ = 0x183af6b800000001, where the higher 4-byte are gen-              int roll_back ; //roll back to a small interval after any movement
+                                                                     apic_time_interval = 20 ;
+ erated randomly. The caller of the function can ignore the
+                                                                     roll_back = 10; // initialize the setting, may vary in different CPU
+ higher bits. In this way, the ciphertext of RAX will be new         while true do
+ and thus unknown to the adversary.                                        apic_timer_oneshot(apic_time_interval);
+                                                                          __svm_sev_es_vcpu_run(svm->vmcb_pa);
+• Passing return values through memory or other regis-                     svm_handle_exit(vcpu, physical interrupt VMEXIT) ;
+ ters. The return value can be passed to the caller via stack.             if not observe VMSA changes then
+ As the physical address of the stack frame is hard to predict                  apic_time_interval ++;
+ and collect beforehand, attacks can be prevented. Similarly,              else
+                                                                                apic_time_interval = apic_time_interval - roll_back ;
+ the software can also write the return value to other registers           end
+ (e.g., R10), which can avoid using the RAX register.                end
+• Using inline functions or keep the callee code on the
+ same page. If the code of the caller and the callee are on the
+ same page, for instance, by using inline functions, no NPFs       Â Collect the target function’s internal states. The hyper-
+ will be triggered during function return.                         visor can collect the internal states of the target function after
+   These three potential solutions require significant rewriting   a WBINVD instruction which is used to flush VMSA’s cache
+of sensitive functions, which may require compiler-assisted        back to the memory. With a known binary, the hypervisor
+tools to perform. However, the success of all these solutions      may also determine the number of the instructions that have
+relies on the assumption that the hypervisor cannot infer the      been executed by comparing the ciphertext blocks changes
+internal states of a function call, which, as we will show in      with the assembly code.
+Section 5.2 shortly, is not true.                                  Evaluation. To evaluate the effectiveness of single-stepping
+                                                                   the guest VM’s execution, we perform experiments on a work-
+                                                                   station with 8-Core AMD EPYC 7251 Processor. The victim
+5.2    Function’s Internal States Intercept                        VM was configured as SEV-ES-enabled VMs with two virtual
+We present an APIC-based method to allow the hypervisor to         CPUs, 4 GB DRAM, and 30 GB disk storage. The versions
+single-step the functions in order to intercept the function’s     of the guest and host OS, QEMU, and OVMF are the same
+internal states. Therefore, the adversary can learn the internal   as described in Section 3.3.3. Unlike the previous settings,
+states of a targeted function. Our method, though conceptu-        we enable SEV-ES’s debug option in the guest policy, which
+ally similar to SGX-Step [34], requires integrating the APIC       allows the hypervisor to use SEV_CMD_DBG_DECRYPT com-
+handling code into the VMEXIT handler of KVM. Moreover,            mand to decrypt the guest VM’s VMSA. This configuration
+unlike SGX-Step that uses a static APIC interval to interrupt      is only to collect ground truth of the experiments, which will
+the controller, we need to select APIC intervals as the execu-     not influence the guest VM’s execution and is not a required
+tion time of VMRUN is not constant. More specifically, the         step in practical attacks.
+following steps are taken to interrupt VMRUN:                         To make the experiments representative, we randomly se-
+                                                                   lect the starting point during the VM’s execution to initi-
+À Infer the functions’ physical addresses. The attacker first      ate our tests. In each test, we follow Algorithm 1 to col-
+obtains the guest’s physical addresses of the target function,     lect 100 trials. Each trial is collected only when the hy-
+namely gPAt , using the execution state inference method we        pervisor observes changes in the register’s ciphertext in the
+introduced.                                                        VMSA. Meanwhile, we collected ground truth by using the
+Á Dynamically determine APIC timer intervals. The at-              SEV_CMD_DBG_DECRYPT command from the hypervisor to de-
+tacker follows a “0 steps is better than several steps" princi-    crypt the RIP filed in VMSA. We use ∆ to represent the
+ples to single step or intercept a small advancement of the        number of bytes that the RIP has advanced between two con-
+execution of the target function. Because the time used for        secutive VMEXITs. Note that the SEV_CMD_DBG_DECRYPT
+VMRUN instruction is not fixed, the hypervisor always starts       command will not affect the execution of the guest VM. We
+with a small APIC interval to single step into the guest VM        repeat the test 60 times. In total, 6000 trials are collected.
+
+
+
+USENIX Association                                                                        30th USENIX Security Symposium                    727
+       800
+                                                         1600                                          SEV-SNP.
+       700
+                                                         1400
+       600
+                                                         1200
+       500                                               1000
+Nu m
+
+
+
+
+                                                  Nu m
+       400                                                800
+       300                                                600                                          6     Applicability to SEV-SNP
+       200                                                400
+       100                                                200
+
+         0                                                  0
+                                                                1 2 3 4 5 6 7 8 9 101112131415161718
+                                                                                                       To mitigate memory integrity attacks against SEV and SEV-
+             50   60            70      80   90
+                       In t e r v a l                                       D e l t a Ri p             ES [23,27,35,36], AMD introduced another extension of SEV,
+(a) Interval when VMSA changes.                          (b) ∆ when VMSA changes.                      named SEV Secure Nested Paging (SEV-SNP) [18]. AMD
+                                                                                                       released the whitepaper describing in January, 2020 [4] and a
+Figure 3: Performance of stepping VM execution using APIC.                                             hardware API document in August, 2020 [6]. Nevertheless,
+                                                                                                       commercial processors supporting SEV-SNP have not been
+Among the 6000 trials, 454 lead to ∆ greater than 20 because                                           released yet. According to the technical details revealed in
+of a jmp instruction (thus can be filtered out). For the remain-                                       SEV-SNP’s whitepaper, all prior attacks listed in Section 7
+ing 5546 trials, the APIC-timer intervals used to trigger APIC                                         can be mitigated by SEV-SNP.
+interrupts range from 40 to 90 (with a divide value of 2, this                                            In this section, we discuss some of the new features intro-
+translates from 80 to 180 CPU cycles). The distribute is shown                                         duced by SEV-SNP and discuss C IPHER L EAKS’s applicabil-
+in Figure 3a. These results suggest that the runtime of the                                            ity on SEV-SNP.
+VMRUN instruction is not constant (on SEV-ES VM), which
+may be caused by the presence of VMCB cache states and
+the non-constant time VMSA integrity checks. Even though                                               6.1    Overview of SEV-SNP
+VMRUN is not constant-time, as shown in Figure 3b, 78.7%
+trials lead to ∆ smaller than 3 bytes. 90.1% trials lead to ∆                                          SEV-SNP protects guest VM’s memory integrity by introduc-
+smaller than 5 bytes. Note that a typical x86 instruction has                                          ing a new structure called Reverse Map Table (RMP). Each
+2 to 4 bytes [16]. These results show that the APIC-based                                              RMP entry is indexed by the system page frame numbers; it
+method can successfully interrupt the execution of the guest                                           contains the page states (e.g., page’s ownership, guest-valid,
+VM with very small steps.                                                                              guest-invalid, and guest physical address) of this system page
+                                                                                                       frame. The SEV-SNP VM must interact with the hypervisor
+                                                                                                       to validate each RMP entry. Specifically, the guest VM needs
+5.3          Hardware Countermeasures                                                                  to issue a new instruction PVALIDATE, a new instruction for
+The root cause of the ciphertext side channel is the mode of                                           guest VMs, to validate a guest physical address before the first
+encryption adopted in the memory encryption. AMD uses                                                  access to that guest physical address. Any memory access to
+the XEX encryption mode in all SEV versions (e.g., SEV,                                                an invalid guest physical address will result in an NPF. More
+SEV-ES, and SEV-SNP) and all CPU generation (e.g., Zen,                                                importantly, once a guest page is validated, the hypervisor
+Zen 2, and Zen 3). This results from a well-known dilemma in                                           cannot modify the RMP entry. Therefore, the guest VM itself
+the design of memory encryption: On one hand, if the cipher-                                           can guarantee that its memory page is only validated once,
+text of each 16 blocks is chained together (like in the CBC                                            and a one-to-one mapping between the guest physical address
+mode encryption), the static mapping between ciphertext and                                            and system physical address mapping can be maintained.
+plaintext can be broken. However, changing one bit in the                                                 As shown in Figure 4, RMP limits the hypervisor’s capabil-
+plaintext will lead to changes in a large number of ciphertext                                         ities of managing NPT. The RMP check is performed before
+blocks. On the other hand, if freshness is introduced to each                                          the NPT walk is finished. Without RMP check, the hypervisor
+block (like the CTR mode encryption used in Intel SGX), a                                              can easily remap guest physical address (gPA) to an arbitrary
+large amount of memory needs to be reserved for storing the                                            memory page by manipulating the page table entry in the NPT.
+counter values. However, this idea may be applied to only                                              With RMP check, if the hypervisor remaps the guest physical
+selected memory regions, such as VMSA. In this way, the                                                address to a memory page not belonging to the current guest
+C IPHER L EAKS attack against VMSA can be prevented. To                                                VM or a memory page mapped to the current guest VM’s
+our knowledge, the hardware patch that will be integrated in                                           other guest physical address, an invalid NPF or a mismatch
+SEV-SNP takes a similar idea for protecting VMSA. How-                                                 NPF will be triggered, which can prevent attacks that require
+ever, the ciphertext side channel still exists in other memory                                         modification of the NPT [15, 26, 27].
+regions.                                                                                                  Another protection enabled by RMP is that the ownership
+   Alternatively, a plausible hardware solution is to prevent                                          included in the RMP entry restricts the hypervisor’s write
+the hypervisor’s read accesses to the guest VM’s memory.                                               permission towards the guest VM’s private memory, which
+This idea could be implemented with the RMP table (see                                                 can prevent attacks that require directly modifying the cipher-
+Section 6), by restricting the read access from the hypervisor                                         text [11, 23, 36]. More details about existing attacks and how
+on guest pages. However, this feature is not yet available in                                          RMP can mitigate these attacks are introduced in Section 7.
+
+
+
+728          30th USENIX Security Symposium                                                                                                     USENIX Association
+                                                                               gPA        extract guest VM’s memory [35]. However, SEV-ES and SEV-
+        Guest Virtual address                                                             SNP fix the unencrypted VMCB problem by encrypting most
+                                                                                          registers in the VMSA page during VMEXIT.
+                                   Check gPA
+                                    & Owner                                               Unauthenticated encryption. The hypervisor can read and
+ gCR3                                  Guest Physical address                             write the SEV/SEV-ES VM’s memory because there is no au-
+                                                                                RMP
+                                                                                          thentication in these two modes. Previous research [9, 11, 36]
+        Guest Page Table
+                                                                                          showed by reverse-engineering the physical address-based
+                                nCR3
+                                                                                          tweak function, the adversary is able to generate useful cipher-
+                                                                System Physical address
+                                                                                          text when there are enough known plaintext-ciphertext pairs.
+                                        Nested Page Table
+                                                                                          However, EPYC processor after the EPYC 3xx1 series fixed
+              Figure 4: The RMP Check in AMD-SNP.                                         this problem by increasing the entropy of the tweak functions,
+                                                                                          which makes it impossible to reverse engineer the physical
+6.2       The C IPHER L EAKS attack on SEV-SNP                                            address-based tweak function. SEV-SNP further fixed this
+                                                                                          problem by removing hypervisor’s write permission in guest
+There are two key requirements of the C IPHER L EAKS attack:
+                                                                                          VM’s memory.
+• Mapping of plaintext-ciphertext pairs of the same ad-
+                                                                                          Unprotected NPT. Hetzelt and Buhren [15] first demon-
+ dress does not change. When applying the C IPHER L EAKS
+                                                                                          strated address translation redirection attacks in SEV and
+ attack on SEV-SNP, the memory encryption mode in SEV-
+                                                                                          discussed changing guest VM’s control flow by remapping
+ SNP needs to preserve the mapping between the plaintext
+                                                                                          guest pages in the nPT. This method is later explored by other
+ and the ciphertext throughout the lifetime of the VM. Ac-
+                                                                                          research works [26, 27]. In the SEVered attack [27], the adver-
+ cording to [2], SEV-SNP still adopts the XEX mode of en-
+                                                                                          sary extracts guest VM’s memory by changing the memory
+ cryption, which satisfies this requirement.
+                                                                                          mapping in some network-facing applications. The adversary
+• The hypervisor must have read access to the ciphertext.                                 first triggers some network requests and then changes the
+ When applying the C IPHER L EAKS attack on SEV-SNP, the                                  mapping of the guest physical address, which is supposed
+ adversary needs to have read access to the ciphertext of                                 to contain network data before guest VM responding to the
+ guest VM’s memory. According to [4], even though RMP                                     request. Thus, some wrong memory pages will be sent back,
+ limits the hypervisor’s write access towards VM’s private                                which leaks secrets to the adversary. SEV-SNP fixed this
+ memory, the hypervisor still has read access to the guest                                problem by restricting unauthorized NPT remapping.
+ VM’s memory, including the VMSA area.
+                                                                                          Unprotected I/O. Li et al. [23] exploited unprotected I/O in
+   AMD has confirmed that SEV-SNP is also vulnerable to the                               SEV and SEV-ES. More specifically, they showed that SEV
+C IPHER L EAKS attack. A CVE number will be assigned the                                  and SEV-ES rely on a shared region within a guest VM called
+discovered vulnerability for SEV-SNP and a hardware patch                                 Software I/O Translation Lookaside Buffer (SWIOTLB) to
+will be available to protect the VMSA during VMEXITs.                                     perform I/O behaviors. This design allows the hypervisor to
+                                                                                          alter parts of I/O traffic, which helps to construct encryption
+7       Related Work                                                                      and decryption oracles that can encrypt and decrypt arbitrary
+                                                                                          memory with the victim’s VEK. Even SEV-SNP did not fix
+7.1       Known Attacks against SEV                                                       the unprotected I/O problem, the restriction of the hypervi-
+                                                                                          sor’s write permission in SEV-SNP mitigates this attack.
+With the assumption of an untrustworthy hypervisor, SEV has                               ASID abuses. Li et al. [22] studied SEV’s “Security-by-
+faced numerous attacks caused by unencrypted VMCB [15,                                    Crash” principle and Address Space Identify (ASID) man-
+31, 35], unauthenticated encryption [9, 11, 36], unprotected                              agement problem. They presented a series of attacks named
+NPT [15, 26, 27], unprotected I/O [23] and unauthorized key                               CROSSLINE attacks by exploiting these problems. ASID is
+use [22]. These attacks successfully break the confidentiality                            used as an index of encryption keys in AMD firmware as
+and/or the integrity of SEV design. AMD patched SEV with                                  well as TLB tags and cache tags. While the hypervisor is not
+additional features SEV-ES.                                                               considered trusted, SEV still leaves the ASID management to
+Unencrypted VMCB. The VMCB is not encrypted during                                        the hypervisor and relies on a “Security-by-Crash” principle
+VMEXIT in SEV mode, which exposes SEV VM’s registers                                      where incorrect ASIDs always cause VM crashes to protect
+state to the hypervisor. Hetzelt and Buhren [15] first showed                             guest VM’s integrity and confidentiality. In CROSSLINE at-
+that the untrusted hypervisor could manipulate guest VM’s                                 tacks, the authors showed that the adversary is able to extract
+register during VMEXIT to perform return-oriented program-                                the guest VM’s memory blocks, which conforms to the PTE
+ming (ROP) attacks [31]. Werner et al. also showed by con-                                format in a stealthy way. The CROSSLINE attack can work
+tinuously monitoring unencrypted VMCB, the adversary is                                   as long as the target VM’s memory encryption key is not deac-
+able to fingerprint applications inside guest VM and partially                            tivated by the hypervisor, even if the victim VM is terminated.
+
+
+
+USENIX Association                                                                                            30th USENIX Security Symposium         729
+SEV-SNP did not change its ASID management design, but               [2] AMD. AMD64 architecture programmer’s manual vol-
+the ownership check restricts other software components from             ume 2: System programming, 2019.
+accessing the target VM’s memory pages. Thus, CROSSLINE
+attacks cannot work in SEV-SNP.                                      [3] AMD. SEV API version 0.22, 2019.
+Side-channel attacks. Architectural side channels like cache         [4] AMD. AMD SEV-SNP: Strengthening VM isolation
+side channels [25, 38–41], performance counter tracking or               with integrity protection and more. White paper, 2020.
+TLB side channels [13] are common attacks in cloud. SEV’s
+design increases the difficulty of performing some kinds of          [5] AMD. AMDSEV/SEV-ES branch. https://github.
+architectural side channels. For example, it is rather hard to           com/AMDESE/AMDSEV/tree/sev-es, 2020.
+perform a Flush+Reload attack when SEV is enabled [38].
+This is because cache lines are tagged with the VM’s ASID,           [6] AMD. SEV secure nested paging firmware API specifi-
+indicating to which VM this data belongs, thus preventing                cation. API Document, 2020.
+the data from being misused by entities other than its owner.
+Since the cache is now tagged with ASID, cache coherence of          [7] BearSSL. Why constant-time crypto? https://www.
+the same physical address is not maintained if the two virtual           bearssl.org/constanttime.html, 2021.
+memory pages do not have the same ASID and C-bit. So
+although the malicious hypervisor can access the guest VM’s          [8] David Brumley and Dan Boneh. Remote timing at-
+arbitrary physical address, she cannot directly tell whether the         tacks are practical. Computer Networks, 48(5):701–716,
+guest VM has accessed particular memory by measuring the                 2005.
+time using the Flush+Reload method.
+   While resistant to some architectural side channels, SEV is       [9] Robert Buhren, Shay Gueron, Jan Nordholz, Jean-Pierre
+still vulnerable to page-fault side-channel attacks, in which the        Seifert, and Julian Vetter. Fault attacks on encrypted
+adversary monitors the page faults of the SEV-enabled VM                 general purpose compute platforms. In 7th ACM
+to track its execution. In SEV mode, although the mapping                on Conference on Data and Application Security and
+between the guest VM’s guest virtual address (gVA) to gPA                Privacy. ACM, 2017.
+is maintained by the guest VM’s page table and encrypted by
+the VM Encryption Key, the hypervisor could still manipulate        [10] Victor Costan and Srinivas Devadas. Intel SGX ex-
+the NPT by clearing the P bit to trap the translation from gPAs          plained. IACR Cryptol. ePrint Arch., 2016(86):1–118,
+to system physical address (sPAs). Hetzelt et al. [15] relies on         2016.
+this NPF side channel to identify memory pages containing
+                                                                    [11] Zhao-Hui Du, Zhiwei Ying, Zhenke Ma, Yufei Mai,
+web data. Li et al. use the page fault side channels to locate
+                                                                         Phoebe Wang, Jesse Liu, and Jesse Fang. Secure
+network buffer pages [23].
+                                                                         encrypted virtualization is unsecure. arXiv preprint
+                                                                         arXiv:1712.05090, 2017.
+8     Conclusion
+                                                                    [12] Zhao-Hui Du, Zhiwei Ying, Zhenke Ma, Yufei Mai,
+This paper describes the ciphertext side channel on SEV (in-             Phoebe Wang, Jesse Liu, and Jesse Fang. Secure
+cluding SEV-ES and SEV-SNP) processors. The root causes                  encrypted virtualization is unsecure. arXiv preprint
+of the side channel are two-fold: First, SEV uses XEX mode               arXiv:1712.05090, 2017.
+of encryption with a tweak function of the physical addresses,
+so that the one-to-one mapping between the ciphertext and           [13] Ben Gras, Kaveh Razavi, Herbert Bos, and Cristiano
+plaintext of the same address is preserved. Second, the VM               Giuffrida. Translation leak-aside buffer: Defeating
+memory is readable by the hypervisor, allowing it to monitor             cache side-channel protections with TLB attacks. In
+the changes of the ciphertext blocks. The paper demonstrates             27th USENIX Security Symposium, pages 955–972,
+the C IPHER L EAKS attack that exploits the ciphertext side-             2018.
+channel vulnerability to completely break the constant-time
+cryptography of OpenSSL when executed in SEV-ES VMs.                [14] Daniel Gruss, Clémentine Maurice, Klaus Wagner, and
+                                                                         Stefan Mangard. Flush+ Flush: a fast and stealthy cache
+                                                                         attack. In International Conference on Detection of
+References                                                               Intrusions and Malware, and Vulnerability Assessment,
+                                                                         pages 279–299. Springer, 2016.
+ [1] José Bacelar Almeida, Manuel Barbosa, Gilles Barthe,
+     François Dupressoir, and Michael Emmi. Verifying               [15] Felicitas Hetzelt and Robert Buhren. Security analy-
+     constant-time implementations. In 25th USENIX                       sis of encrypted virtual machines. In ACM SIGPLAN
+     Security Symposium, pages 53–70, 2016.                              Notices. ACM, 2017.
+
+
+
+730    30th USENIX Security Symposium                                                                      USENIX Association
+[16] Amr Hussam Ibrahim, Mohamed Bakr Abdelhalim,              [28] Dag Arne Osvik, Adi Shamir, and Eran Tromer. Cache
+     Hanadi Hussein, and Ahmed Fahmy. An analysis of                attacks and countermeasures: the case of AES. In
+     x86-64 instruction set for optimization of system soft-        Cryptographers’ track at the RSA conference, pages 1–
+     wares. Planning perspectives, page 152, 2011.                  20. Springer, 2006.
+
+[17] David Kaplan. Protecting VM register state with SEV-      [29] Cesar Pereida García, Billy Bob Brumley, and Yu-
+     ES. White paper, 2017.                                         val Yarom. Make sure DSA signing exponentia-
+                                                                    tions really are constant-time. In Proceedings of the
+[18] David Kaplan.      Upcoming x86 technologies                   2016 ACM SIGSAC Conference on Computer and
+     for malicious hypervisor protection.  https:                   Communications Security, pages 1639–1650, 2016.
+     //static.sched.com/hosted_files/lsseu2019/
+     65/SEV-SNP%20Slides%20Nov%201%202019.pdf,                 [30] Oscar Reparaz, Josep Balasch, and Ingrid Verbauwhede.
+     2020.                                                          Dude, is my code constant time? In Design, Automation
+                                                                    & Test in Europe Conference & Exhibition (DATE),
+[19] David Kaplan, Jeremy Powell, and Tom Woller. AMD               2017, pages 1697–1702. IEEE, 2017.
+     memory encryption. White paper, 2016.
+                                                               [31] Hovav Shacham. The geometry of innocent flesh on
+[20] Paul C Kocher.       Timing attacks on implementa-             the bone: Return-into-libc without function calls (on
+     tions of Diffie-Hellman, RSA, DSS, and other systems.          the x86). In 14th ACM Conference on Computer and
+     In Annual International Cryptology Conference, pages           Communications Security. ACM, 2007.
+     104–113. Springer, 1996.
+                                                               [32] Shweta Shinde, Zheng Leong Chua, Viswesh Narayanan,
+[21] Adam Langley. Checking that functions are constant
+                                                                    and Prateek Saxena. Preventing page faults from telling
+     time with valgrind. https://www.imperialviolet.
+                                                                    your secrets. In Proceedings of the 11th ACM on
+     org/2010/04/01/ctgrind.html, 2010.
+                                                                    Asia Conference on Computer and Communications
+[22] Mengyuan Li, Yinqian Zhang, and Zhiqiang Lin.                  Security, pages 317–328, 2016.
+     CROSSLINE:        Breaking”security-by-crash”based
+                                                               [33] David Suggs, Mahesh Subramony, and Dan Bouvier.
+     memory isolation in amd sev.        arXiv preprint
+                                                                    The AMD “Zen 2” processor. IEEE Micro, 40(2):45–
+     arXiv:2008.00146, 2020.
+                                                                    52, 2020.
+[23] Mengyuan Li, Yinqian Zhang, Zhiqiang Lin, and Yan
+     Solihin. Exploiting unprotected i/o operations in amd’s   [34] Jo Van Bulck, Frank Piessens, and Raoul Strackx. SGX-
+     secure encrypted virtualization. In 28th USENIX                Step: A practical attack framework for precise enclave
+     Security Symposium, pages 1257–1272, 2019.                     execution control. In Proceedings of the 2nd Workshop
+                                                                    on System Software for Trusted Execution, pages 1–6,
+[24] Moritz Lipp, Vedad Hadžić, Michael Schwarz, Arthur            2017.
+     Perais, Clémentine Maurice, and Daniel Gruss. Take
+     a way: Exploring the security implications of AMD’s       [35] Jan Werner, Joshua Mason, Manos Antonakakis,
+     cache way predictors. In 15th ACM ASIA Conference              Michalis Polychronakis, and Fabian Monrose. The
+     on Computer and Communications Security (ACM                   SEVerESt of them all: Inference attacks against se-
+     ASIACCS 2020), 2020.                                           cure virtual enclaves. In ACM Asia Conference on
+                                                                    Computer and Communications Security, pages 73–85.
+[25] Fangfei Liu, Yuval Yarom, Qian Ge, Gernot Heiser, and          ACM, 2019.
+     Ruby B Lee. Last-level cache side-channel attacks are
+     practical. In 2015 IEEE symposium on security and         [36] Luca Wilke, Jan Wichelmann, Mathias Morbitzer, and
+     privacy, pages 605–622. IEEE, 2015.                            Thomas Eisenbarth. SEVurity: No security without
+                                                                    integrity: Breaking integrity-free memory encryption
+[26] Mathias Morbitzer, Manuel Huber, and Julian Horsch.            with minimal assumptions. In 2020 IEEE Symposium
+     Extracting secrets from encrypted virtual machines. In         on Security and Privacy (SP), pages 1483–1496. IEEE,
+     9th ACM Conference on Data and Application Security            2020.
+     and Privacy. ACM, 2019.
+                                                               [37] Yuanzhong Xu, Weidong Cui, and Marcus Peinado.
+[27] Mathias Morbitzer, Manuel Huber, Julian Horsch, and            Controlled-channel attacks: Deterministic side chan-
+     Sascha Wessel. SEVered: Subverting AMD’s virtual               nels for untrusted operating systems. In 2015 IEEE
+     machine encryption. In 11th European Workshop on               Symposium on Security and Privacy, pages 640–656.
+     Systems Security. ACM, 2018.                                   IEEE, 2015.
+
+
+
+USENIX Association                                                                30th USENIX Security Symposium      731
+[38] Yuval Yarom and Katrina Falkner. FLUSH+ RELOAD:
+     a high resolution, low noise, l3 cache side-channel attack.
+     In 23rd USENIX Security Symposium, pages 719–732,
+     2014.
+[39] Yinqian Zhang. Cache side channels: State of the
+     art and research opportunities. In Proceedings of
+     the 2017 ACM SIGSAC conference on Computer and
+     Communications Security, pages 2617–2619, 2017.
+[40] Yinqian Zhang, Ari Juels, Michael K Reiter, and
+     Thomas Ristenpart. Cross-VM side channels and
+     their use to extract private keys. In Proceedings of
+     the 2012 ACM SIGSAC conference on Computer and
+     Communications Security, pages 305–316, 2012.
+[41] Yinqian Zhang, Ari Juels, Michael K Reiter, and
+     Thomas Ristenpart. Cross-tenant side-channel at-
+     tacks in Paas clouds.      In Proceedings of the
+     2014 ACM SIGSAC Conference on Computer and
+     Communications Security, pages 990–1003, 2014.
+
+
+
+
+732   30th USENIX Security Symposium                               USENIX Association
+

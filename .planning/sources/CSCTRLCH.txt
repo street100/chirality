@@ -1,0 +1,1088 @@
+                                               2015 IEEE Symposium on Security and Privacy
+
+
+
+
+           Controlled-Channel Attacks: Deterministic Side
+             Channels for Untrusted Operating Systems
+                         Yuanzhong Xu                             Weidong Cui                            Marcus Peinado
+                 The University of Texas at Austin              Microsoft Research                     Microsoft Research
+                       yxu@cs.utexas.edu                       wdcui@microsoft.com                   marcuspe@microsoft.com
+
+
+
+     Abstract—The presence of large numbers of security vulner-            avoid breaking implicit security assumptions in the legacy
+  abilities in popular feature-rich commodity operating systems            code, the shielding systems has to completely insulate the
+  has inspired a long line of work on excluding these operating
+                                                                           application from all types of adversarial action by the untrusted
+  systems from the trusted computing base of applications, while
+  retaining many of their beneﬁts. Legacy applications continue to         operating system. This is hard, given the operating system’s
+  run on the untrusted operating system, while a small hypervisor          role in resource management and providing services to the
+  or trusted hardware prevents the operating system from accessing         application.
+  the applications’ memory.                                                   Checkoway and Shacham [17] observe that an adversarial
+     In this paper, we introduce controlled-channel attacks, a new         operating system can carefully craft the return values of
+  type of side-channel attack that allows an untrusted operating
+  system to extract large amounts of sensitive information from            system calls to exploit applications. However, recent work
+  protected applications on systems like Overshadow, InkTag or             on shielding systems [10] shows that even very complex
+  Haven. We implement the attacks on Haven and InkTag and                  legacy applications can be protected from such Iago attacks by
+  demonstrate their power by extracting complete text documents            drastically reducing the system call interface and by carefully
+  and outlines of JPEG images from widely deployed application             checking the results of system calls before returning them to
+  libraries.
+     Given these attacks, it is unclear if Overshadow’s vision of          application code.
+  protecting unmodiﬁed legacy applications from legacy operating              In this paper, we introduce controlled-channel attacks – a
+  systems running on off-the-shelf hardware is still tenable.              new type of side-channel attack on shielding systems. The
+                                                                           untrusted operating system uses its control over the platform
+                          I. I NTRODUCTION                                 to construct powerful side channels. Shielding systems cannot
+                                                                           rely on applications, off-the-shelf hypervisors or isolation
+     The past years have seen a signiﬁcant effort in the design            hardware to eliminate these channels, as those components
+  of systems that shield applications from the operating sys-              were designed for different environments. This makes it the
+  tem [19], [18], [49], [42], [27], [20], [22], [35], [10]. Such           task of the shielding system to keep side channels under
+  shielding systems typically use trusted hardware or a hyper-             control. However, existing shielding system designs ignore
+  visor to prevent the operating system from reading or writing            side channels.
+  to an application’s memory and from directly tampering with                 In a traditional side-channel setting [47], [12], [40], [7],
+  its execution. The goal is to protect applications even if the           [8], [14], [46], [44], [52], the attacker has no control over
+  operating system is adversarial.                                         system events such as context switches, memory accesses by
+     This proposition is compelling. The never-ending stream               other code, TLB ﬂushes, exceptions, interrupts, page faults,
+  of vulnerabilities found in large, feature-rich legacy operating         and changes in mappings. Such events typically introduce high
+  systems draws into question their ability to truly protect them-         levels of noise into the channel. The attacker can eliminate the
+  selves or their applications. Shielding systems promise to ﬁll           noise by averaging over many runs of the victim’s code. But
+  this gap by using a small, defensible trusted computing base to          this has conﬁned such attacks to a narrow set of domains, such
+  protect applications. In cloud hosting, shielding systems have           as extracting cryptographic keys, in which the victim can be
+  the potential of protecting customer applications and their data         made to execute the same code over the same secret data a
+  from the cloud provider [39], [10].                                      large number of times.
+     The untrusted operating system continues to provide critical             More recently, work on the Flush-Reload technique [24],
+  functionality, such as resource management and exposing                  [50] has shown that the amount of noise in the cache side
+  standard interfaces. This supports important features, including         channel can be signiﬁcantly reduced if the victim and the
+  multi-tasking, paging and the ability to run legacy applications         attacker share memory. Flush-Reload has enabled several new
+  with few or no modiﬁcations. Such functionality is critical for          and improved attacks [50], [30], [11], [51], [48].
+  platform adoption.                                                          The operating system’s high degree of control over system
+     However, running legacy code on an untrusted operating                events allows us to go signiﬁcantly beyond existing side-
+  system is dangerous, as such code was written under the                  channel attacks. We present a no-noise channel that permits
+  assumption that the operating system is trusted. In order to             simultaneous monitoring of large numbers of virtual addresses
+
+© 2015, Yuanzhong Xu. Under license to IEEE.                         640
+DOI 10.1109/SP.2015.45
+and observation of high-frequency events at high time resolu-              avoid memory access patterns that depend on the application’s
+tion. We use this channel to construct attacks that extract large          secret information. But this may impact performance and
+amounts of data (hundreds of kilobytes) from a single run of               negate the goal of allowing legacy applications to run on
+applications which have, until now, been beyond the reach of               untrusted operating systems.
+side-channel attacks.                                                         Alternatively, the shielding system could try to prevent the
+   Our no-noise channel uses page faults due to memory                     attacks by restricting the operating system’s control over page-
+accesses by the application. We use it to extract text documents           access permissions. It could also try to detect attacks by
+from widely used word processing tools (the FreeType font                  monitoring execution time, page faults, and activity by the
+rendering engine [1] and the Hunspell spell checker [2]), to               operating system. The challenges are to retain the operating
+obtain outlines of JPEG images decompressed by libjpeg [3]                 system’s ability to effectively manage resources and to avoid
+and to undo Windows-style ASLR. In each case, a single run                 false positives. We discuss these options in more detail at the
+of the victim’s code is sufﬁcient to leak the data from the                end of the paper.
+protected application. We have implemented and successfully                   In summary, this paper makes the following contributions:
+executed these attacks on two of the most recent and sophis-                 • We introduce controlled-channel attacks as a serious
+ticated shielding systems: Haven [10] and InkTag [27].                         threat to shielding systems, which system designers
+   Even though existing shielding systems typically do not in-                 should take into account.
+clude secure physical input and output, our target applications              • We design several concrete controlled-channel attacks
+are realistic, as users can communicate securely with their                    against widely used libraries.
+applications through a cryptographically secured network con-                • We implement these attacks efﬁciently on Haven and
+nection (ssh, remote desktop). This is particularly compelling                 InkTag.
+in the cloud scenario [10].
+   As we target legacy code, our attack model assumes that                           II. BACKGROUND AND ATTACK M ODEL
+the application binaries are public. Our attacks are based on
+a detailed off-line analysis of the memory access patterns of                 Rather than limiting our analysis to one concrete system, we
+these binaries. The ﬁrst step of each attack is to infer the base          describe our attacks for a broader class of shielding systems.
+address at which each binary is loaded. The attacker can then              The goal of a shielding system is to allow legacy applications
+restrict access to particular code or data pages either by editing         to run on legacy operating systems, but without having to trust
+the page tables directly or through an interface of the shielding          the latter. A highly privileged monitor component constrains
+system. When the application tries to access one of these                  the operating system and prevents it from interfering with the
+pages, a page fault will occur and the operating system will be            application. The monitor is typically a hypervisor [19], [27],
+invoked to resolve it. At this point, the operating system can             [20], but it can also be secure hardware [10].
+record that the page was accessed, update the page restrictions               The monitor protects applications even if the operating
+based on the application’s page-access history and resume the              system is adversarial and actively trying to attack them. For
+application. Thus, as the application executes, the operating              this purpose, the monitor needs to provide a secure mechanism
+system collects a trace of page accesses by the application.               to initialize applications. It also needs to provide isolated
+The last step of the attacks is an off-line analysis of this trace         execution environments for protected application execution.
+to recover the application’s secret data.                                  The former often involves cryptographically protected disk
+   One signiﬁcant obstacle to our attacks lies in the fact that            storage for application ﬁles. For the latter, the monitor has to
+we can observe memory accesses only at the granularity                     provide memory to the application that the operating system
+of 4 KB pages. While x86 processors (and some shielding                    cannot access. Hypervisor-based systems implement this by
+systems [27]) provide page-fault handlers with the full address            interposing on page table updates for the application by the
+at which the page fault occurred, we follow Haven [10], [29]               operating system, and preventing the operating system from
+and provide the operating system only with the page number                 accessing memory allocated for the application. This technique
+(which it needs to handle the fault), but not with the 12-bit              is also used to safeguard the integrity of the layout of the
+offset within the page. We design several techniques that allow            application’s virtual address space. The monitor also has to
+the attacks to succeed in spite of being restricted by page                interpose on all context switches (e.g., interrupts) between the
+granularity.                                                               application and the operating system to prevent application
+   A second challenge lies in limiting the overhead introduced             state from leaking to the operating system.
+by the attacks. Page faults are expensive operations, and naı̈ve              Reﬁnements of these techniques allow the operating system
+versions of the attacks may easily increase the running time of            to continue performing tasks such as demand paging and
+the applications by several orders of magnitude. We describe               scheduling in spite of the restrictions. Furthermore, the op-
+optimization techniques that allow us to execute the attacks at            erating system provides (untrusted) services such as memory
+modest overheads.                                                          allocation or access to storage and the network to the appli-
+   Many of the mitigations that have been designed for cache               cation. As shown in [17] such interactions with the operating
+side-channel attacks [21], [32], [53] could, in principle, be              system may give rise to Iago attacks unless they are carefully
+adapted for our attacks. Application code could be rewritten to            validated.
+
+
+
+
+                                                                     641
+A. Attack Model                                                            system can recognize the control transfer or data access based
+   We assume that an attacker controls the operating system.               on the page-fault address. The operating system can steal an
+However, we leave the monitor components and any code                      application’s secrets by repeatedly observing input-dependent
+running in the application’s protected environment untouched.              control transfers and data accesses.
+The class of shielding systems targeted by our attacks has the                The main challenge in designing our attacks is that the op-
+following properties:                                                      erating system cannot observe the exact byte-granular address
+      a) Memory resource management by the operating sys-                  of a page fault but only the page’s 4 KB-granular base address
+tem: The system uses virtual memory. The operating system                  because a secure hypervisor or hardware can always zero
+can use demand paging to assign physical memory to a variety               out the lowest 12 bits in a page-fault address before passing
+of applications. Thus, the operating system controls virtual to            it to the operating system. In fact, Intel SGX [29] already
+physical memory mappings in accordance with its resource                   does this. When not knowing actual page-fault addresses, the
+management task. The shielding system may constrain the                    operating system cannot directly detect a control transfer or a
+operating system in order to prevent it from reading and                   data access.
+writing application memory and to ensure the integrity of                     In the rest of this section, we ﬁrst describe how our attacks
+the application’s address space. For example, the operating                can be launched in an ideal environment where full page-
+system must not be allowed to map a particular page at an                  fault addresses are given. Then we describe our solutions for
+address where the application does not expect it. However,                 identifying control transfers and data accesses when page-fault
+the operating system has the ability to reclaim physical pages             addresses are only given at page-level granularity. Finally, we
+and, thus, to remove virtual-to-physical page mappings. It must            describe how we handle page faults in detail. We assume the
+also be able to restore page mappings to handle page faults. To            base addresses of loaded modules are known and present our
+do so, the operating system must be able to obtain the virtual             attack against ASLR in Section IV-D.
+base address of the page at which the page fault occurred. We
+do not assume knowledge of the offset within the page.                     A. Basic Attack
+      b) Applications: The system supports largely unmodiﬁed
+legacy applications. Such applications typically do not take               char* WelcomeMessage( GENDER s ) {
+special measures to obscure their memory access patterns                       char *mesg;
+(with the exception of crypto code that has been hardened
+                                                                                  // GENDER is an enum of MALE and FEMALE
+against cache side-channel attacks). We assume the legacy                         if ( s == MALE ) {
+applications are public, and the attacker knows the exact                             mesg = WelcomeMessageForMale();
+versions of application binaries being targeted. In our attacks,                  } else { // FEMALE
+                                                                                      mesg = WelcomeMessageForFemale();
+we performed manual analysis on the source code of the                            }
+applications. This is not a problem for open source software.                     return mesg;
+Manual analysis on binary code is also possible, albeit more               }
+tedious.
+                                                                               Fig. 1: Example function with input-dependent control transfer.
+   Most of the shielding systems cited in the introduction
+meet these two conditions. This includes Haven and InkTag
+for which we have implemented our attacks. In contrast,
+systems like Flicker [38] or TrustVisor [37] are not included              void CountLogin( GENDER s ) {
+in this class, as they require signiﬁcant modiﬁcations to legacy               if ( s == MALE ) {
+                                                                                   gMaleCount ++;
+applications and, in the case of Flicker, support only a single                } else {
+protected region with static resources.                                            gFemaleCount ++;
+                                                                               }
+                          III. D ESIGN                                     }
+   In this section, we present the design of our attacks. The
+                                                                                Fig. 2: Example function with input-dependent data access.
+key intuition is to exploit the fact that a regular application
+usually shows different patterns in control transfers or data
+accesses when the sensitive data it is processing are different.              Our attacks exploit input-dependent control transfers or data
+We refer to them as input-dependent control transfers or input-            accesses to steal secrets from an application. Here we use two
+dependent data accesses. A malicious operating system can                  simple examples to explain the basic idea. This subsection
+observe input-dependent control transfers or data accesses to              explains how an attacker with access to the complete (byte-
+infer the sensitive data.                                                  granular) page-fault address could proceed.
+   To observe input-dependent control transfers or data ac-                   In Figure 1, we show an example function with an
+cesses, the operating system can induce page-fault traps by                input-dependent control transfer. The WelcomeMessage func-
+restricting access to particular code or data pages. When a                tion calls the WelcomeMessageForMale function if a
+function on a code page is called or when a data object on a               user is male. It calls the WelcomeMessageForFemale
+data page is accessed, a page fault will result, and the operating         function if a user is female. We assume the function
+
+
+
+
+                                                                     642
+WelcomeMessage and the other two functions are on dif-                                                
+                                                                                                                             
+ferent code pages. To launch an attack, we restrict ac-                                                                            
+                                                                                                     
+cess to the code pages of WelcomeMessageForMale and                                                                                 
+                                                                                                                        
+WelcomeMessageForFemale. When one of them is called,                                                                         
+                                                                                                                                   
+a page fault will be triggered. We can tell the user’s gender                                      
+                                                                                                  
+based on which function was called.                                                                                                
+                                                                                                                                    
+   In Figure 2, we show an example function with input-                                                     
+                                                                                                                        
+dependent data access. The CountLogin function counts
+                                                                                                         
+the number of male and female user logins by using two
+global variables gMaleCount and gFemaleCount. The func-                    Fig. 3: The attacker can only observe page-level control transfers.
+tion CountLogin and the two global variables are usually                   However, functions sharing the same page can often be distinguished
+on different memory pages since the former is executable                   by different page-fault sequences.
+and the latter is writable. To launch an attack, we restrict
+access to the data page or pages containing gMaleCount and
+gFemaleCount. When one of the variables is accessed, a page                described in Section III-C. This gives us a trace of byte-
+fault will occur and the page-fault address will reveal the user’s         granular page-fault addresses.
+gender. Furthermore, we can infer the total number of male                    We associate two addresses with each page fault: We call
+and female users by counting the number of page faults at                  the address whose access triggered the page fault the page-
+gMaleCount and gFemaleCount.                                               fault address. We call the address of the instruction that was
+   The key to a successful attack is to recognize the input-               being executed when the page fault occurred the instruction
+dependent control transfers (e.g., WelcomeMessageForMale                   address of the page fault. For a code page fault, these two
+or WelcomeMessageForFemale) or the input-dependent data                    addresses are identical (except for instructions that cover two
+accesses (e.g., gMaleCount or gFemaleCount). When actual                   memory pages and the page-fault address lies on the second
+page-fault addresses are given, this can be done straightfor-              page).
+wardly. However, when page faults are reported at page-level                  Control transfers: To infer a speciﬁc control transfer, we
+granularity, this becomes a challenge. Next, we present our                only record page faults of code pages. Let us assume we
+approach to solving this problem.                                          collect a set of page-fault traces {Pi = {pji }}, where Pi
+                                                                           represents the i-th trace, and pji represents the page-fault
+B. Inferring Input-Dependent Memory Accesses                               address of the j-th page fault in the i-th trace. We collect
+                                                                           multiple page-fault traces to have a better coverage of an
+   The ﬁrst stage in our attacks is an ofﬂine analysis of an               application’s execution paths. Since executables may be loaded
+application’s code to identify what control transfers and data             at different addresses in different runs, we convert page-fault
+accesses are input dependent and how we can use them to                    addresses to be module offsets.
+reveal the application’s secrets. Currently, we do this manually              For each trace Pi we generate a new trace Qi = {qij }
+and on a per-application basis. Here, we assume this ofﬂine                where qij is the page base address of the j-th page fault in
+analysis has identiﬁed input-dependent control transfers or                the i-th trace. The Qi are of the types of traces our attacks
+data accesses and focus on how we can infer them when                      would obtain. Let f be the target address of the control
+page faults are reported at page-level granularity. In other               transfer we want to identify. Then for each s, t such that
+words, this section explains how we deduce that a function at              pts = f , we search for the minimum k ≥ 1 such that, for
+a particular address has been called or a variable at a particular         any sequence (qij−k+1 , qij−k+2 , ..., qij ) that matches with the
+address has been accessed, given only a trace of page numbers,             sequence (qst−k+1 , qst−k+2 , ..., qst ), pji equals to f . That is, for
+but not complete addresses.                                                each occurrence of f in any of the Pi traces, we search
+   It is quite common for a function (or data object) to share a           for the shortest sequence of its preceding pages for which
+memory page with other functions (or data objects). When a                 the corresponding sequence in Qi leads only to f for all its
+page fault happens on such a memory page, we cannot directly               occurrences. In general, we may ﬁnd more than one such
+tell if the function (or data) of interest is being accessed. The          sequence for f , since different appearances of f in the traces
+key idea for inferring a particular function invocation or data            may be preceded by different page sequences. For example, a
+access is to identify page-fault sequences that are unique to              function f may be called from several places.
+the function (or data) access.                                                Finally, we use the set of unique sequences
+   To identify unique page-fault sequences for a speciﬁc                   {(qst−k+1 , ..., qst )} to identify the control transfer. In the
+memory access, we run the application outside the protected                attacks we will present in Section IV, there is usually a
+environment (without the shielding system) and record page-                single page-fault sequence and the length is usually 2 or 3
+fault traces by restricting access to all pages. Upon a page               for inferring a speciﬁc control transfer.
+fault, we record the faulting address and remove the restriction              Figure 3 shows how two functions sharing the same page
+for the faulting page in order to allow application execution              can be distinguished by different page-fault sequences.
+to proceed. Subsequently, we add the restriction again, as                    Data accesses: To infer a data access at a speciﬁc memory
+
+
+
+                                                                     643
+address, we record full byte-granular page-fault traces of both           (pa , pc ) be such a sequence. The sequence of page accesses
+code and data pages without the shielding system. We ﬁrst                 (pa , pb , pc ) does not match this sequence. However, if we do
+identify all the data page faults due to accesses to the speciﬁc          not track page pb , we will observe (incorrectly) an access
+memory address. Then, for each of these data page faults,                 sequence (pa , pc ). To avoid such false positives, we reduce
+we search for a minimum sequence of code page faults (right               a full page fault trace to a trace that we would have observed
+before the data page fault) that can be used to uniquely infer            when tracking the set of selected pages. This reduction is
+the data access. We combine all the identiﬁed sequences to                done by ﬁrst removing unmonitored pages and then merging
+derive a set of page-fault sequences for inferring the given              consecutive identical pages in the trace. Then we search for
+data access. As before, there is usually a single page fault              false positive sequences in the reduced trace. For every false
+sequence and the length is usually 2 or 3 for inferring a data            positive sequence like (pa , pb , ..., pc ), we add the page pb into
+access of interest.                                                       the set of tracking pages.
+   We might not necessarily know the addresses of some data                  An instruction may cross two consecutive code pages. If
+before the application runs; they can be dynamically allocated.           both pages are in the set of tracking pages, the application
+But we do know the instructions that access them (from our                will hang when we use the basic approach to handle this
+manual ofﬂine analysis), and thus can still identify accesses             instruction since we will see alternating page faults on these
+to them using the same technique as above. This often leaks               pages. To deal with this problem, we ﬁrst identify if we have
+enough information for us to extract ﬁne-grained application              an instruction cross two contiguous tracking pages. If so, when
+data.                                                                     we see consecutive page faults on these two pages, we make
+   Discussion: The algorithm described so far assumes there               both accessible. When the next page fault occurs, we remove
+is a single thread. For multi-threaded applications, we simply            access to both pages.
+record a thread identiﬁer with each page fault and regroup                   Data pages: For some attacks, we need to track data page
+the traces based on thread ids. This allows us to treat the page          faults. We often do not need to track them throughout the
+faults for each thread as a separate trace and to apply the same          entire attack but during a particular function’s execution. In
+algorithm.                                                                such a case, we start the tracking of data pages when detecting
+   In practice, to ﬁnd a short page-fault sequence, we may need           a function’s invocation (based on a particular code page-fault
+to do multiple iterations between the manual ofﬂine analysis              sequence) and stop it when the function ﬁnishes (based on
+for identifying useful memory accesses and the programmatic               another code page-fault sequence).
+analysis for identifying page-fault sequences.                               When a data page fault happens, we do not always remove
+   The quality of the identiﬁed page-fault sequences depends              access to previous data pages. For instance, we do not need
+on the execution coverage of an application. We can improve               to do it if we only care about whether a speciﬁc data access
+their quality and the analysis accuracy by using different inputs         occurs in a function. If we also care about the number of data
+to drive the application’s execution for better code coverage.            accesses in a function, we need to remove access to previous
+How exactly this can be done and how much improvement                     data pages in order to incur repeated data page faults. In the
+can be achieved is beyond the scope of this paper. Our focus              latter case, we need to handle data page faults in a way similar
+is to demonstrate the feasibility of controlled-channel attacks.          to code page faults to allow the application to make progress.
+C. Handling Page Faults                                                      An x86-64 instruction may access up to two memory lo-
+                                                                          cations. For example, the instruction call [funcptr] reads
+   We just described how we can identify a set of page-fault              the function target from the funcptr and writes the return
+sequences for inferring a control transfer or data access. In             address to the stack. Another example is the instruction movs
+this section, we describe how we handle page faults in detail.            which copies data from one memory location to another. In the
+   Code pages: While tracking all code pages of the target                worst cases, if both memory accesses are cross two memory
+process would give us the most information, it would also                 pages, we may need to handle four data page faults and enable
+make the attack slow. Instead, we only track a small set of               access to all of them to let the instruction execute. Our solution
+relevant pages, which we refer to as tracking pages. The basic            for this problem has two parts. First, for consecutive data page
+approach works as follows. First, we include all pages in                 faults on contiguous pages, we make both accessible. Second,
+the page-fault sequences identiﬁed in the ofﬂine analysis as              if we observe alternating page faults of two data pages, we
+the set of tracking pages, and restrict access to them when               make both accessible. When identifying alternating patterns,
+an application starts. Second, when a page fault happens,                 we conceptually consider two contiguous pages as a single
+we log the page-fault event, enable access to the page, and               page.
+remove access to the previous page. This basic approach is
+straightforward and works in general. But we need to improve                                        IV. ATTACKS
+it to handle the following issues.
+   When we only track a subset of the pages, we may see                     In this section, we ﬁrst demonstrate how we can launch
+false positives for the unique page-fault sequences described             our attacks to extract ﬁne-grained data from three widely
+in Section III-B. Recall that we computed these sequences                 used applications, FreeType [1], Hunspell [2], and libjpeg [3].
+from traces in which we tracked all pages. For example, let               Then we describe how we attack Address Space Layout
+
+
+
+
+                                                                    644
+Randomization (ASLR) [13] to reveal the base addresses of                                     
+loaded modules.                                                                                    
+                                                                                                                      
+                                                                                            
+A. FreeType                                                                                                                  
+                                                                                                                               $$ 
+                                                                                            
+   FreeType is a user-level font library that renders text onto                                                       
+                                                                                                                                    
+                                                                                                                      
+bitmaps. It is widely used in a variety of software products,                                                                       #
+                                                                               
+including Linux distributions, the Android and iOS platforms,                                                         !           #
+                                                                                                                
+Ghostscript, and OpenJDK. It supports different font formats,                                                                  !     #
+including TrueType, the most common format for fonts on                                                             "     "     ##
+                                                                                                                      
+Microsoft Windows and Mac OS. We describe an attack is on
+TrueType. Other font formats are subject to similar attacks.                                        
+
+   In TrueType fonts, a glyph for a character is represented as a                         Fig. 4: The hash table in Hunspell.
+collection of line and curve commands as well as a collection
+of hints. FreeType executes the commands and processes the
+hints to draw a glyph onto a bitmap. Since different glyphs               to the linked list and the pages of the nodes on the linked
+have different commands and hints, the control ﬂows for                   list. Similarly, when looking up a word from the hash table,
+rendering them are different. Therefore, these control ﬂows are           Hunspell accesses the same data pages in the same order as
+dependent on the character that is being rendered. We exploit             accessed during insertion. If we know which sequence of data
+this to infer the rendered text. We do not need to induce data            pages is being accessed when a word is being inserted, we can
+page faults in this attack.                                               tell when it is being checked by observing the same sequence
+   The render function for TrueType is TT_Load_Glyph. This                of data pages accessed during lookup. We assume knowledge
+function is invoked for rendering every character with its                of the dictionary used by Hunspell. Since Hunspell inserts
+glyph. We ﬁrst identify two sets of page-fault sequences for              dictionary words sequentially, we know the order of insertion
+inferring the start and end of this function. After that, a naive         as well.
+approach would be to track all accesses to all code pages                    In Hunspell, the function HashMgr::add_word does in-
+during each invocation of this function and to use them to                sertion and the function HashMgr::lookup does lookup.
+infer each character. This would work but impose a signiﬁcant             We identify four sets of page fault sequences for infer-
+performance overhead. Instead, we identify a small subset                 ring the start and the end of HashMgr::add_word and
+of code pages subject to the constraint that the number of                HashMgr::lookup.
+page faults over an invocation of TT_Load_Glyph uniquely                     During the online attack, we use the four sets of page-fault
+identiﬁes the character being rendered.                                   sequences to infer the invocations of HashMgr::add_word
+   Our attack starts with an ofﬂine analysis in which we render           and HashMgr::lookup. During each invocation, we trap all
+all distinct characters (i.e., letters and punctuation marks) and         data-page accesses. Given the recorded page-fault sequence,
+ﬁnd the page-fault counts for the selected set of code pages              we ﬁrst identify the sequence of data pages accessed for each
+that can uniquely identify each character. During the online              word in the dictionary. Then we use these sequences to infer
+attack, we use the two sets of page-fault sequences to identify           the words looked up by Hunspell. This can be done either
+the start and the end of TT_Load_Glyph and log the page-                  online or ofﬂine. Note that at any data page fault, we do not
+fault counts of the selected code pages for each invocation of            make other pages inaccessible; removing access to pages is
+TT_Load_Glyph. Finally, we deterministically identify each                only done at code page faults.
+rendered character by comparing these counts with the counts                 It is possible that Hunspell accesses the same sequence of
+we obtained from the ofﬂine analysis. The last stage can be               data pages when inserting two different words into the hash
+done either online or ofﬂine.                                             table. When this happens, there is more than one choice for the
+                                                                          word being checked, resulting in an ambiguity. Fortunately,
+B. Hunspell
+                                                                          our experiments show that the degree of ambiguity is low,
+   Hunspell is a popular spell checking tool widely used in               even though we only have page-level access traces. This is
+many software packages, including Mac OS X and Google                     due to the low correlation between a word’s hash value and
+Chrome. Hunspell loads words in a dictionary into a hash table            its location in the input dictionary. Since words are inserted
+in memory and checks if a word is in the hash table to decide             sequentially according to their order in the dictionary, the list
+the correctness of its spelling. The hash table uses separate             nodes of words adjacent in the dictionary are likely to reside
+chaining with linked lists to handle hash collisions. In other            on the same page or contiguous pages; on the other hand,
+words, the hash table starts with an array of pointers to linked          adjacent words in the dictionary typically have very different
+lists. The indices to the array are hash values. Each linked list         hash values such that the pointers to their linked lists are on
+contains all words with the same hash value. Figure 4 shows               different pages. As a result, the possibility that multiple words
+an example of the hash table.                                             share exactly the same sequence of data pages is relatively low.
+   When inserting a word into the hash table, Hunspell ac-                To mitigate the ambiguity, we leverage a language model to
+cesses multiple data pages, including the page of the pointer             identify which word is more likely to appear than others. This
+
+
+
+                                                                    645
+helps us eliminate most ambiguities.                                      GLOBAL(void) jpeg_idct_islow (j_decompress_ptr cinfo,
+   In most cases, we can detect if a word does not appear in                jpeg_component_info * compptr, JCOEFPTR coef_block,
+                                                                            JSAMPARRAY output_buf, JDIMENSION output_col)
+the dictionary by observing a data-page access in the hash                {
+table that is not followed by accesses to data pages storing                ...
+                                                                            /* Pass 1: process columns from input... */
+list nodes. However, if the word has the same hash as one or                inptr = coef_block;
+more words that are in the dictionary, we will see the same                 quantptr = (ISLOW_MULT_TYPE *) compptr->dct_table;
+                                                                            wsptr = workspace;
+page-fault sequence as for the word corresponding to the last               for (ctr = DCTSIZE; ctr > 0; ctr--) {
+node in the linked list for that hash value. In these rare cases,             /* Due to quantization, we will usually find that
+                                                                                * many of the input coefficients are zero,
+our attack will return that word.                                               * especially the AC terms. We can exploit this
+   Hunspell supports afﬁxes. It tries to remove an afﬁx from                    * by short-circuiting the IDCT calculation for any
+                                                                                * column in which all the AC terms are zero. In
+a word and look it up again if the original word is not found.                  * that case each output is equal to the DC
+This means that we may see multiple lookups for a single                        * coefficient (with scale factor as needed). With
+                                                                                * typical images and quantization tables, half or
+word in an input document. To avoid showing multiple words                      * more of the column DCT calculations can be
+with different afﬁxes for a single input word, we also track the                * simplified this way.
+                                                                                */
+invocations of the function Hunspell::spell in our attack,                    if (inptr[DCTSIZE*1]==0 && inptr[DCTSIZE*2]==0 &&
+which is invoked exactly once for each word in the document.                         inptr[DCTSIZE*3]==0 && inptr[DCTSIZE*4]==0 &&
+                                                                                     inptr[DCTSIZE*5]==0 && inptr[DCTSIZE*6]==0 &&
+Multiple invocations to HashMgr::lookup during a single                              inptr[DCTSIZE*7]==0) {
+Hunspell::spell invocation indicate different trials for the                     /* AC terms all zero */
+                                                                                 ... SIMPLE COMPUTATION ...
+same input word, and we only show the word in the last lookup                    inptr++; quantptr++; wsptr++;
+because previous ones might have failed.                                         continue;
+                                                                              }
+                                                                              ... COMPLEX COMPUTATION ...
+C. JPEG                                                                       inptr++; quantptr++; wsptr++;
+                                                                            }
+   JPEG is a commonly used lossy image compression stan-                    /* Pass 2: process rows from work array... */
+dard. Libjpeg is a JPEG codec implemented by the Indepen-                   wsptr = workspace;
+                                                                            for (ctr = 0; ctr < DCTSIZE; ctr++) {
+dent JPEG Group. The library itself or a direct derivative of                 if (wsptr[1]==0 && wsptr[2]==0 && wsptr[3]==0
+it is used in countless applications for JPEG encoding and                         && wsptr[4]==0 && wsptr[5]==0 && wsptr[6]==0
+                                                                                   && wsptr[7]==0) {
+decoding.                                                                        /* AC terms all zero */
+   Given an original bitmap image, the JPEG encoder ﬁrst                         ... SIMPLE COMPUTATION ...
+                                                                                 wsptr += DCTSIZE;
+divides it into blocks of 8×8 pixels. It then performs a                         continue;
+discrete cosine transform for each block. The output of the                   }
+                                                                              ... COMPLEX COMPUTATION ...
+transform is a coefﬁcient matrix sized 8×8, which is passed to                wsptr += DCTSIZE;
+quantization and ﬁnally compression. Quantization is the only               }
+                                                                          }
+lossy operation in the whole process. To decode a JPEG image,
+the decoder decompresses and dequantizes the encoded blocks                               Fig. 5: IDCT function in libjpeg.
+to get the recovered coefﬁcient matrices for them. Then, for
+each coefﬁcient matrix, it performs an inverse cosine transform
+(IDCT), which outputs the 8×8 bitmap block. By combining                  or column, the number of data-page accesses in the standard
+all decoded blocks, the decoder can generate the entire bitmap            (complex) version of the computation is much larger than for
+image.                                                                    the simpliﬁed version. If we actively restrict access to data
+   Libjpeg has several IDCT implementations. All of them                  pages during execution of the IDCT function, we observe a
+have the same basic structure. They have two for loops, iterat-           signiﬁcant difference in the data page fault counts for the two
+ing over the 8 columns and the 8 rows in the coefﬁcient matrix            code paths. We try to keep only a single data page accessible at
+respectively, as IDCT is a two-dimensional operation. The de-             a time, by removing access to other data pages when handling
+fault IDCT function used in libjpeg is jpeg_idct_islow. A                 a data page fault, unless an alternating pattern is detected
+code snippet of it is shown in Figure 5. Our attack focuses on            indicating that an instruction needs to access two data pages.
+jpeg_idct_islow and is applicable to other IDCT functions.                   The number of page faults during an IDCT invocation
+   The IDCT function is small enough to ﬁt on a single code               reveals the number of constant rows and columns in the block,
+page, and it does not invoke other functions. Thus, there are no          which corresponds to the relative complexity of the block. Our
+input-dependent control transfers we can leverage. Instead, we            attack exploits this fact to recover an image in which each
+exploit input-dependent data accesses caused by a performance             pixel corresponds to a block in the original image. For a gray
+optimization in the IDCT functions. The normal processing for             scale image, each pixel has one color component. We compute
+a row/column in IDCT requires heavy computation. However,                 the value for a pixel in the recovered image by normalizing
+if all but the ﬁrst element in a row/column are zeroes, the               the number of data page faults in jpeg_idct_islow for its
+row/column is constant and the computation is fairly simple.              corresponding block in the original image. Our normalization
+The IDCT functions in libjpeg ﬁrst check if this condition                is done based on the maximum/minimum number of data page
+is true and, if so, do the simpliﬁed computation. For a row               faults in jpeg_idct_islow for all blocks. The recovered
+
+
+
+
+                                                                    646
+image is often similar to the result of edge detection, because         in ntdll.dll), which is also the very ﬁrst code executed in
+edge blocks tend to be more complex than others.                        user mode for a process.
+   In color images, a pixel has multiple color components. The             To launch our ASLR attack, we ﬁrst perform an ofﬂine
+meaning of each color component is deﬁned by the format of              analysis to identify the very ﬁrst few page faults for each
+the image, which is also called a color space. These color              executable that can be used to distinguish it from other exe-
+components are encoded separately; the IDCT function is                 cutables loaded in an application. During the online attack, we
+invoked multiple times for each block to decode all color               assume all the executables are scattered in a large contiguous
+components in a ﬁxed order. Assuming the color space is                 memory range. This is a weaker assumption than assuming
+known, we can compute the value of each component sepa-                 the knowledge of individual memory ranges for loaded exe-
+rately for a pixel in the recovered image, based on the number          cutables since we could leverage the sizes of memory ranges
+of page faults during the corresponding jpeg_idct_islow.                in the latter case. When a process starts, we restrict access to
+Our normalization is done separately for each color component           all mapped memory ranges. Then the ﬁrst code page fault in
+over all blocks.                                                        the process is on the loader. We use it to identify the base
+   However, we do not know what color space is used in the              address of the loader and enable access to all its pages. Then
+JPEG image. But fortunately, there are only a few commonly              the next code page fault will be on a different executable. We
+used ones. For example, the most common color space used in             use the next few consecutive code page faults to identify the
+JPEG is YCbCr, which has three color components: luminance              executable and enable access to all its pages. We repeat this
+(Y), chromatic blue (Cb) and chromatic red (Cr); another                process until we identify all loaded executables. We do not
+common color space is RGB, used in high-quality JPEG                    necessarily need to identify all but the relevant executables in
+images, which also has three components (red, green, blue).             our ASLR attack.
+We simply try to recover the image multiple times assuming                 An executable of interest may be loaded by delayed loading.
+different color spaces, and manually select the one with the            To identify the location of a dynamically loaded executable,
+best visual effects.                                                    we restrict access to newly mapped memory regions and track
+   To count the number of data page faults in                           initial code page faults on them. Then we use the ﬁrst few
+jpeg_idct_islow, we identify two sets of page-fault                     consecutive code page faults on the new memory regions to
+sequences for inferring the start and the end of this                   identify the dynamically loaded executable.
+function. By counting the number of invocations of
+                                                                                            V. I MPLEMENTATION
+jpeg_idct_islow, we know the total number of blocks.
+To recognize the dimension of an image, we need to know                    In this section, we ﬁrst present our implementation
+the number of rows or columns. To do so, we identify one                of controlled-channel attacks on two shielding systems,
+set of page-fault sequences for inferring the start of the              Haven [10] and InkTag [27]. We have implemented our attacks
+function decompress_onepass since it is invoked for each                on prototypes of InkTag and Haven which the authors of
+row of blocks in the image. The number of invocations of                these systems have kindly made available to us. After that, we
+decompress_onepass tells us the number of rows of blocks                describe how we realize attacks against FreeType, Hunspell,
+in the image.                                                           and libjpeg on both Haven and InkTag. Finally, we present the
+                                                                        implementation of our ASLR attack on Windows since Haven
+D. ASLR                                                                 and InkTag do not support ASLR.
+
+   So far we have assumed we know the base addresses                    A. Implementation of controlled-channel attacks on Haven
+of loaded executables (e.g., .exe and .dll ﬁles) in the                    Haven relies on trusted hardware (SGX [29]) rather than
+description of our attacks. However, this will not be the               a hypervisor to constrain the operating system and provide
+case if a shielding system implements Address Space Layout              isolated execution environments (enclaves) for applications.
+Randomization (ASLR) to randomize the bases of executables              The only Haven software running outside an enclave is an
+in memory. Existing shielding systems like Haven and InkTag             untrusted driver – concerned primarily with memory manage-
+have not implemented ASLR for protecting applications. But              ment and with interacting with SGX – and an untrusted user-
+we anticipate the support of ASLR in future shielding systems           mode runtime that provides an interface between the trusted
+due to the concern of return-oriented programming (ROP)                 code and the operating system.
+attacks. Next we describe our attack against ASLR.                         The code inside a Haven enclave consists of a Windows
+   The key idea for our ASLR attack is that we can leverage             application, the Drawbridge library operating system [41] and
+the very ﬁrst few page faults on each executable to distinguish         a Shield module. Drawbridge, which consists of Windows
+them. In modern OSes like Windows and Linux, the execution              user-mode libraries and a user-mode kernel, provides the
+of an executable always starts from a predeﬁned entry point.            application with a full Windows interface, but has only a very
+The exception is the loader itself (e.g., ntdll.dll on Win-             narrow set of dependencies on the underlying system. This set
+dows). The loader does not have an entry point like regular             of dependencies is signiﬁcantly smaller and simpler than the
+executables. But the execution of a loader always starts from           system call interface of Windows or Linux. The Shield module
+a deterministic location as well (e.g., LdrInitializeThunk              protects the remaining dependencies from adversarial actions
+
+
+
+
+                                                                  647
+by the host operating system. For example, the Shield module             above to detect the loading of any of the modules targeted by
+implements an encrypted and integrity-protected ﬁle system,              our attacks on FreeType, Hunspell and libjpeg. When one of
+limiting storage interactions with the untrusted host operating          the modules is detected, we execute the corresponding attack
+system to reading and writing of crypto-protected disk blocks.           as described in Section IV.
+    SGX includes side-channel protections that keep the CPU                 For efﬁciency reasons, we implement access restrictions by
+performance counters from being used to construct side chan-             directly editing the page tables, rather than calling Windows
+nels against enclaves [29]. These protections appear adequate            functions. Setting a reserved bit (e.g., bit 51) in the x86-64
+for the small-TCB security applications for which SGX was                page table entries causes all accesses to the corresponding
+designed [26], as the developers of security applications can            pages to result in a page fault that can be easily recognized
+be expected to mitigate higher-level side channels in software.          by our page-fault handler. This method is preferable to using
+Our attack succeeds in the context of Haven because most                 the present bit, as it minimizes interference with the Windows
+legacy software is not hardened against side channels.                   memory manager.
+    Our attack relies on the following aspects of the Haven pro-            We avoid page table shootdowns by afﬁnitizing the pro-
+totype: First, SGX leaves all page tables under the control of           cesses of the target applications to a single core. This has no
+the host operating system and implements a new, independent              noticeable effect on performance for our three single threaded
+memory protection mechanism. A memory access will fail if                target applications. For multithreaded applications, one can
+it is disallowed under either of the two mechanisms. Thus, our           envision adversarial operating systems whose schedulers can
+attack code has unrestricted access to the page tables, and, by          choose different tradeoffs between parallelism, the cost of
+editing them appropriately, it can force code running inside             frequent page faults and the completeness of the page-fault
+enclaves to cause page faults.                                           trace.
+    Second, a page fault during enclave execution results in                We install our page-fault handler by overwriting the corre-
+SGX transferring control to the regular operating-system page-           sponding address in the IDT. This ensures that we can resolve
+fault handler speciﬁed in the interrupt descriptor table (IDT)           the page faults triggered by our attacks without unnecessarily
+(after saving and scrubbing the CPU register context). SGX               executing a large amount of operating system code. This
+also zeros out the bottom twelve bits of the faulting address,           implementation is critical to minimizing our overhead, as our
+revealing only the page number of the faulting address to the            attacks trigger a large number of page faults. After determining
+operating system, but not the offset within the page.                    that the fault was due to our attacks, the page-fault handler
+    Third, the Shield module has to call the operating system to         invokes an attack-speciﬁc procedure that resolves and logs the
+map and unmap memory regions in the enclave and to change                page fault and adjusts the access restrictions as described in
+their page-access permissions. This provides the attacker with           Section IV. All three attacks against FreeType, Hunspell and
+a precise and up-to-date map of the enclave’s memory lay-                libjpeg added 1972 lines of C code and 156 lines of assembly
+out. Individual Windows binaries (e.g., FreeType) are easily             code to the Haven driver.
+recognized as a sequence of consecutive regions of speciﬁc                  We also implemented the attacks for the variant of Haven
+length with speciﬁc read, write and execute permissions—                 used in the performance evaluation of [10]. This version of the
+corresponding to the different sections of the binary. Other             prototype does not use the Haven driver and relies on Windows
+mapped regions such as the heap can be identiﬁed by sim-                 system calls for memory management. For this version, we
+ilar heuristics. When adding knowledge about the (highly                 compiled the attack code we had added to the Haven driver
+deterministic) order in which Drawbridge loads binaries and              into a separate stand-alone driver. We also added 144 lines of C
+allocates memory, these heuristics become quite reliable.                code to the untrusted Haven runtime to notify our driver every
+    The calls to map memory regions inform us not only about             time trusted code requests a memory management operation
+the loading addresses of binaries, but also about the moment at          (allocation, freeing, change of page permissions) from the
+which they are loaded. We can use this as a trigger for starting         operating system. Our evaluation in the next section is based
+the attack. That is, we can let Drawbridge boot unencumbered,            on this version of the implementation. Lacking information
+monitoring only requests to map and unmap enclave memory                 about the performance characteristics of a potential future
+at next to no overhead. When we observe that a binary of                 implementation of SGX, we did not attempt to model the
+interest (e.g., FreeType) has been loaded, we activate the               impact of SGX on the performance of our attacks.
+tracing of page accesses.
+    The Shield module’s memory mapping calls are not easily              B. Implementation of controlled-channel attacks on InkTag
+avoided. SGX limits enclave code to run in user mode, while                 InkTag uses a trusted hypervisor to protect applications
+the instructions to modify enclave memory permissions can                running on an untrusted operating system. A protected ap-
+only be executed in kernel mode.                                         plication runs inside a high-assurance process (HAP). The
+    We have implemented the attack by modifying the Haven                hypervisor protects the secrecy and integrity of a HAP’s
+driver, leaving the trusted components of Haven (Shield mod-             memory page contents by encryption and hashing. Memory
+ule and Drawbridge) unchanged. We inserted our code in the               management is still performed by the untrusted operating
+driver’s handler functions for memory mapping calls by the               system. To ensure that every memory page is mapped at the
+Shield module. The code implements the heuristics described              virtual address requested by the application, InkTag does not
+
+
+
+
+                                                                   648
+allow the untrusted operating system to directly modify the                    Figure 6 shows the versions of the three open source
+page tables of a HAP. Instead, to update the page tables,                   applications we targeted in our attacks. We used the same
+the untrusted operating system must make a hypercall into                   versions for our attacks on Haven and InkTag. For Haven,
+the hypervisor via the paravirtualized function set_pte. The                we compiled the open source code by using Microsoft Visual
+hypervisor then veriﬁes the request and updates the page tables             Studio’s C/C++ compiler (version 18.00.30501) [4] and used
+for the untrusted operating system.                                         the system binaries shipped with Windows (e.g., ntdll.dll
+   The implementation of our attacks on InkTag relies on                    and kernel32.dll). For InkTag, we used the GCC compiler
+the following. First, InkTag allows the untrusted operating                 (version 4.4.5) in the uClibc tool chain [6].
+system to map and unmap memory pages to perform paging.                        Our attacks are sensitive to code optimization because it
+We exploit this fact to restrict access to a memory page by                 may eliminate some control transfers that we could otherwise
+pretending to page it out (i.e., clearing the present bit in its            leverage for inference. For instance, a function call disappears
+page table entry while keeping it in memory).                               if the callee is inlined into the caller. We may not be able
+   Second, InkTag lets the untrusted operating system handle                to track a function call if the caller and the callee are on
+page faults for a HAP. Currently the hypervisor clears all                  the same memory page, which a compiler frequently does for
+general-purpose CPU registers before passing control to the                 performance optimization. To make our attacks as realistic as
+operating system during a page-fault interrupt. Unlike SGX,                 possible, we used the same compiler options as other binaries
+the hypervisor provides the operating system with the full                  on Windows and Linux. For Windows binaries running on
+faulting address. To make our attacks more robust, we only                  Haven, we used the full optimization (i.e., /Ox) and inlining
+consume the page base address of a page fault.                              (i.e., /Ob2) options of the Microsoft Visual Studio C/C++
+   Third, InkTag requires all the code used by a HAP to be                  compiler. For Linux binaries running on InkTag, we used
+compiled into a static binary. It also loads the static binary at           the level-2 optimization (i.e., -O2) in the GCC compiler,
+a ﬁxed virtual address. This makes our attack easier since we               where possible targets for inlining include speciﬁed inline
+do not need to deal with ASLR.                                              functions, static functions that are only called once (i.e.,
+   We implemented our controlled-channel attacks on InkTag                  -finline-functions-called-once), and small functions
+by modifying the x86-64 page-fault handler in Linux. To                     (i.e., -finline-small-functions).
+restrict access to a memory page, we simply clear the present                  We built simple console applications to drive the libraries.
+bit in its page table entry without actually swapping the page              The FreeType source package does not have a command-line
+out of memory. We track the set of pages manipulated by our                 application. We wrote a simple command-line application that
+attack. When a page fault happens, we ﬁrst check if it is a                 calls into the FreeType library for each letter in an input ﬁle
+manipulated page. If so, we handle it based on the algorithm                to render it onto a bitmap buffer with the Times New Roman
+presented in Section III-C. If not, we pass it to the existing              font, a popular one in the TrueType font format. The Hunspell
+page-fault handler.                                                         source package includes a command-line application that does
+   All three attacks against FreeType, Hunspell, and libjpeg                spell checking on an input ﬁle. We used it together with the
+added 799 lines of C code to the Linux kernel running on                    en US dictionary in the source package. For libjpeg, we wrote
+InkTag.                                                                     a simple command-line application that calls into the libjpeg
+                                                                            library to decode a JPEG image and saves the result into a
+C. Implementation of Attacks against Applications                           BMP ﬁle.
+   We realized controlled-channel attacks against FreeType,
+Hunspell, and libjpeg on Haven and InkTag. For several
+reasons, we could not use the off-the-shelf binaries. In the                D. Implementation of the ASLR attack on Windows
+case of Haven, we did not ﬁnd ofﬁcial Windows binaries for                     For evaluation purposes, we implemented our ASLR
+the latest versions of the three open source libraries and had              attack on Windows since Haven and InkTag do not
+to compile the source code ourselves. InkTag only supports                  support ASLR. We use Windows kernel APIs (e.g.,
+Linux console applications and requires an application to be                PsSetCreateProcessNotifyRoutineEx) to track pro-
+compiled into a single static binary. That made it impossible               cess creation and identify the target process when it
+to run ofﬁcial Linux binaries of the three libraries on InkTag.             is created. Then we use Windows kernel APIs (e.g.,
+Instead, we again had to build our own binaries from source                 PsSetLoadImageNotifyRoutine) to track memory regions
+code.                                                                       allocated for executables in the target process. We use the same
+                                                                            approach as described in Section V-A to directly manipulate
+                     Application     Version
+                                                                            page tables. We restrict access to memory pages by setting
+                     FreeType         2.5.3
+                                                                            the Non-Executable bit (bit 63). This allows us to avoid
+                     Hunspell         1.3.3
+                                                                            unnecessary page faults on data pages. The prototype of our
+                     libjpeg           9a
+                                                                            ASLR attack was implemented as a kernel driver. It has 1644
+Fig. 6: Application versions used in the controlled-channel attacks         lines of C code and 156 lines of assembly code. Part of the
+on both InkTag and Haven.                                                   code is shared with our implementation on Haven.
+
+
+
+
+                                                                      649
+            group         Haven            InkTag                                                              Haven      InkTag
+                                                                                     accuracy of recovery
+            size      words       %     words      %                                                        words    % words     %
+            1         46864 75.16       48864 78.37                                           no ambiguity 25320 63.75 27179 68.43
+            2          9964 15.98        9372 15.03                              recovered    rec. 2-group   6042 15.21 5751 14.48
+            3          3546     5.69     2880    4.62                            original     rec. 3-group   1985 5.00 2554 6.43
+            4          1100     1.76      852    1.37                            word         rec. ≥4-group 2869 7.22    890 2.24
+            5           485     0.78      275    0.44                                         no ambiguity   1974 4.97 2291 5.77
+            6           222     0.36       60    0.10                            recovered    rec. 2-group    602 1.52   460 1.16
+            7            49     0.08       14    0.02                            without      rec. 3-group    213 0.54   145 0.37
+            8            48     0.08       16    0.03                            afﬁx         rec. ≥4-group   291 0.73   186 0.47
+            9            45     0.07        0    0.00                                   not recovered         423 1.06   263 0.66
+            10           30     0.05       20    0.03
+                                                                             Fig. 8: Accuracy of the Hunspell attack on The Wizard of Oz before
+Fig. 7: Distribution of words in the en US Hunspell dictionary: More         applying the language model: over 63% of the words were recovered
+than 75% of the words can be uniquely identiﬁed by the attack. For           exactly.
+more than 95% there are at most three choices.
+                                                                                                                      Haven       InkTag
+                                                                                                                   words    % words      %
+                       VI. E VALUATION                                          recovered exactly                  35273 88.81 35760 90.03
+   In this section, we demonstrate that our attacks are effective               recovered without afﬁx              2880 7.25 2896 7.29
+by showing that they can extract text and image data from                       not recovered or incorrectly re-
+                                                                                                                   1566   3.94   1063   2.68
+                                                                                solved ambiguity
+protected Inktag high-assurance processes and Haven enclaves,
+as well as inferring the base addresses of relevant binaries in              Fig. 9: Accuracy of the Hunspell attack on The Wizard of Oz after
+an ASLR-protected Windows process. We also show that the                     applying the language model: over 88% of the words were recovered
+                                                                             exactly.
+impact of our attacks on the applications’ execution times is
+generally moderate.
+   We ran the Haven experiments on a Lenovo IdeaCentre
+                                                                             words in the Hunspell dictionary can cause the attack output
+H530s with a quadcore Intel i5-4440 Haswell processor run-
+                                                                             to differ from the original input. Furthermore, the attack does
+ning at 3.1 GHz, 6 GB of RAM and a 256 GB Samsung
+                                                                             not recover punctuation marks and white spaces.
+840 PRO SSD. The machine was running Windows 8.1 Pro.
+Before starting the experiments we copied the application                       Figure 7 shows statistics on the effectiveness of the attack. It
+binaries and their support ﬁles as well as the test inputs for               shows how many words from the en US Hunspell dictionary
+the evaluation to Haven’s encrypted virtual hard disk.                       have a unique page-fault pattern (group size 1). These words
+   The Inktag experiments were run on a Dell OptiPlex 980                    are uniquely identiﬁed by the attack. The ﬁgure also shows
+with a quadcore Intel i7-860 processor running at 2.8 GHz,                   how many words share their page-fault pattern with n other
+8 GB of RAM and a 160 GB Western Digital WD1600HLFS                          words. For such words, the attack can only recover a group
+SSD. The machine runs Linux 2.6.36, on which InkTag is                       of n + 1 words which includes the word that is being looked
+built.                                                                       up.
+                                                                                More than three quarters of the words from the dictionary
+A. Effectiveness of the attacks                                              are uniquely identiﬁed by their page-fault pattern during the
+   1) FreeType: We used an ASCII version of the book The                     hash table lookup. More than 95% of the words are in groups
+Wonderful Wizard of Oz [9] (downloaded from [5]) as the                      of at most three words (group size ≤ 3). No word is in a
+test input to our FreeType application described in Section V.               group of more than 10 words. The small differences between
+The size of this input ﬁle is 213,087 bytes. It contains 39,719              the statistics for InkTag and Haven are due to differences in
+words.                                                                       the memory allocation code of each system.
+   During the run of the FreeType application, our attack code                  To resolve ambiguities caused by multiple dictionary words
+in the operating system produced a page-fault trace. Our post-               being mapped to the same set of pages, we used a commer-
+processing tool recovered an ASCII ﬁle from the trace. We                    cial English language model. This model contains 130,840
+repeated the experiment ten times on both Haven and InkTag                   unigrams, 1,573,498 bigrams and 1,239,511 trigrams. Given
+and compared the ten output ﬁles of the attack with the input                multiple candidates, we ﬁrst check if there is a matching
+ﬁle. All ten recovered ﬁles were identical to the input ﬁle.                 trigram and, if so, pick the one with the highest probability.
+   2) Hunspell: We ran our Hunspell application from Sec-                    If there is no matching trigram, we check the bigrams. If
+tion V over the same input ﬁle we used in the FreeType                       there is a matching bigram, we pick the one with the highest
+evaluation. Again, we collected a page-fault trace of the run                probability. Otherwise, we check the unigrams. If there is a
+and used our attack speciﬁc post-processing tool to recover an               matching unigram, we pick the one with the highest probabil-
+ASCII ﬁle from it. We repeated the experiment ten times.                     ity. Otherwise, we keep all the candidate words.
+   Unlike the FreeType attack, the Hunspell attack does not                     Figure 8 and Figure 9 show the accuracy of our Hunspell
+recover the input ﬁle exactly. Multiple dictionary words map-                attack for The Wonderful Wizard of Oz before and after
+ping to the same set of pages, removed afﬁxes and missing                    applying the English language model. More than 63% of the
+
+
+
+                                                                       650
+   Folklore, legends, myths and fairy tales                               folklore *legend* myths and fairy *tale*
+   have followed childhood through the ages,                              have *follow* childhood through the *age*
+   for every healthy youngster has a wholesome                            for every healthy youngster has a wholesome
+   and instinctive love for stories fantastic,                            and instinctive love for [store] fantastic
+   marvelous and manifestly unreal. The winged                            marvelous and *manifest* unreal the [wine]
+   fairies of Grimm and Andersen have brought                             *fairy* of [grill] and Andersen have brought
+   more happiness to childish hearts than all                             more happiness to childish *heart* than all
+   other human creations.                                                 other human *create*
+  Fig. 10: A sample output of the Hunspell attack on Haven (right) and the original input (left). Brackets ([ ]) denote words that the attack
+  could not uniquely identify and for which the language model failed to resolve the ambiguity correctly. Asterisks (*) denote words with
+  missing preﬁxes or sufﬁxes. The sample text is the ﬁrst paragraph of the Introduction in The Wonderful Wizard of Oz.
+
+
+                                          
+                                                                          the executable to recognize it. For each application, we ran
+                                                                          the experiments 10 times. In all experiments, we correctly
+                                                                       identiﬁed all loaded executables.
+                                                                          B. Performance
+                                                                              This section analyzes the overhead introduced by the at-
+                                          
+                                                                          tacks. The goal is to analyze whether the attacks cause delays
+                                                                          in the execution of the applications that are so large as to
+                                                                          draw attention to them. On normal commodity systems, events
+                                                                       such as interrupts, network and disk activity, virus scans
+                                                                          and periodic activity by different system services introduce
+                                                                          jitter into the execution time of applications. Multi-user cloud
+                                                                          hosting environments, which are the target of recent shielding
+Fig. 11: A small sample of the images we used to test the libjpeg         systems [10], [39], display an even higher level of background
+attack.                                                                   noise due to network delays, activity by other users on the
+                                                                          same physical machine or virtual machine migration. The
+                                                                          question we try to answer in this section is whether the
+words were recovered exactly without the language model. The              delays caused by the attacks could plausibly be hidden in this
+accuracy was improved to 88% after using the language model               background noise.
+to resolve ambiguities. If we include words recovered without                 1) FreeType: Figure 12 compares the baseline running time
+afﬁx, the accuracy reaches 96%. Less than 1.1 percent of the              of the FreeType application with the running time when under
+words were not recovered at all because they were either not              attack (attack time). The numbers under the whole ﬁle column
+in the dictionary (e.g., names) or skipped by Hunspell (e.g.,             are averaged over ten runs over the entire 208 KB Wizard
+numbers).                                                                 of Oz input ﬁle. The overhead is 3.74x on Haven and 32.1x
+   Overall, our Hunspell attack demonstrates signiﬁcant infor-            on InkTag, with total attack running times of 19.3 seconds
+mation leakage that permits recovery of almost the entire input           on Haven and 280.21 seconds on InkTag. These times are
+text. Even without punctuations, the output of our attack tends           not insigniﬁcant. However, the FreeType application is effec-
+to be easily comprehensible. Figure 10 shows a sample.                    tively a microbenchmark. It renders hundreds of thousands
+   3) Libjpeg: We downloaded a test set of 18 JPEG images                 of characters into a memory buffer in a tight loop. Real
+from various sites on the internet. We tried to collect a diverse         applications typically would intersperse font rendering with
+set of images, including complex high-resolution photos as                other operations such as waiting for keyboard input or, if
+well as simpler logo-style images.                                        running in the cloud, communicating screen contents over the
+   We ran the libjpeg application from Section V on these input           network to a remote terminal.
+ﬁles. For each run, our attack code collected a page-fault trace.             We consider rendering an entire screen full of characters
+Our post-processing tool extracted a BMP ﬁle from each of                 to the user as an example of an expensive font rendering
+the traces.                                                               operation a typical application might perform. To approximate
+   Figure 11 displays two examples of pairs of inputs and                 this operation, we have run the attack on chunks of 5 KB from
+images recovered by the attack. Figure 15 in the appendix                 the original input ﬁle. The 5 KB columns in Figure 12 display
+displays all other image pairs in our test sample. The quality            the averages over ten runs over the ﬁrst ten non-overlapping
+and accuracy of the extracted outputs varies depending on the             5 KB chunks from the input ﬁle. The running times are 0.52
+input image. However, in most cases, enough information was               seconds on Haven and 6.62 seconds on InkTag. The running
+leaked to easily identify important features of the image.                time on Haven appears small enough to plausibly disappear in
+   4) ASLR: We ran our ASLR attack against FreeType, Hun-                 the timing noise of cloud and even local systems.
+spell, and libjpeg on Windows. For every loaded executable,                   The page-fault count (pf count) on Haven is around half
+we need to capture only the ﬁrst two code page faults on                  the page-fault count on InkTag. This difference is the result
+
+
+
+                                                                    651
+                             whole ﬁle      5 KB                                                        whole ﬁle   last chapter
+                           Haven InkTag Haven InkTag                                                  Haven InkTag       InkTag
+       baseline time (s)    5.16    8.72 0.18    0.21                             baseline time (s)    0.12    0.12       0.051
+       attack time (s)      19.3 280.21  0.52    6.62                             attack time (s)      2.94 11.95         0.089
+       overhead            3.74x 32.1x 2.89x 31.7x                                overhead            25.2x 99.6x         1.75x
+       pf count (million)  28.90 52.97   0.69    1.27                             pf count (million)   5.84    2.41      0.0085
+       time per pf (ns)    489.5 5125.2 491.0 5054.7                              time per pf (ns)    484.2 4955.6       4517.2
+       post-proc. time (s) < 100 < 100 < 10 < 10                                  post-proc. time (s) < 20 < 10             <5
+           Fig. 12: Performance of the FreeType attack.                              Fig. 13: Performance of the Hunspell attack.
+
+                                                                                                    562 KB image 36 KB image
+of radically different binaries (due to different compiler opti-                                    Haven InkTag Haven InkTag
+                                                                                baseline time (s)     0.08   0.12  0.04 0.014
+mization strategies) and a less optimized implementation of the                 attack time (s)      16.77 42.59   0.50   2.84
+attack on InkTag. The page-fault handling time is signiﬁcantly                  overhead            209.6x 354.9x 12.5x 202.8x
+lower on Haven as a result of the highly optimized low-level                    pf count (million)    35.8   8.97  0.95   0.56
+page-fault handling code we were able to use with Haven. On                     time per pf (ns)     482.7 4735.5 466.0 5035.2
+InkTag, the restrictions of the hypervisor interface result in                  post-proc. time (s)   <5     <5    <5     <5
+longer page-fault handling times. In particular, every edit of a          Fig. 14: Performance of the attack on libjpeg on two test JPEG
+page table entry requires a separate hypercall at the cost of a           images. The ﬁrst is a 1920×1282, 562 KB, YCbCr color space image
+virtual machine exit. This causes the attack to have a higher             (Figure 11-a); the second is a 800×600, 36 KB gray scale image
+                                                                          (Figure 11-b).
+overhead on InkTag.
+   The post-processing times appear unproblematic, as the
+attacker can do all post-processing off-line on separate ma-
+                                                                          pixels; Figure 11-b is a 36 KB gray scale image with 800×600
+chines.
+                                                                          pixels.
+   2) Hunspell: We have done a similar analysis for the                      For Figure 14-a, the running time is 16.77 seconds (209.6x)
+Hunspell attack (Figure 13). Here, the running time of the                on Haven and 42.59 seconds (354.9x) on InkTag; for Fig-
+attack when spell checking the entire 208 KB input ﬁle is 2.94            ure 14-b, the running time is 0.5 seconds on Haven (12.5x)
+seconds on Haven and 11.95 seconds on InkTag, resulting in                and 2.84 seconds (202.8x) on InkTag. The overhead is due
+overheads of 25.2x on Haven and 99.6x on InkTag.                          to the fact that we are adding 50 to 300 data page faults
+   Again, the running time on InkTag is noticeable, but some-             to each invocation of one of the most performance-sensitive
+what less so on Haven. Also, the input ﬁle (an entire book)               functions in libjpeg. The high cost of handling page faults and
+appears to be signiﬁcantly larger than an average document.               editing page tables on InkTag also contributes signiﬁcantly to
+In general, reducing the document size beyond a certain point             the overhead, though it incurs fewer page faults compared to
+will have a limited effect, as a constant part of the overhead            Haven. The post-processing time is only a few seconds.
+is incurred while Hunspell reads in the dictionary.                          4) ASLR: Since we incur only two code page faults for each
+   On InkTag, we have used the following optimization to                  loaded executable, the performance overhead of our ASLR
+avoid this overhead. We have observed the malloc behavior                 attack is negligible.
+in InkTag’s C library (uClibc) to be deterministic during
+dictionary loading. As Hunspell itself is also deterministic,                        VII. D ISCUSSION AND M ITIGATIONS
+the layouts of the dictionary data structures in memory are                  This paper shows that controlled-channel attacks are a real
+identical in every run. This allows us to record them ofﬂine              threat to shielding systems that has, so far, not been taken
+and to omit tracing the insertion of the dictionary words. For            into consideration. In addition to the page-access-based attacks
+small documents, this reduces the overhead signiﬁcantly. For              demonstrated in this paper, there are several other potential
+example, checking the last chapter of the book (77 words)                 information channels controlled-channel attacks could exploit:
+only requires 0.089s.                                                     thread scheduling, patterns in the application’s system calls
+   While the attacker does not know a priori how long the                 to the operating system or low-noise cache side channels
+document is, the attack code can track the overhead incurred              constructed by the operating system. The threats posed by
+and interrupt the attack if the overhead exceeds a certain                these channels remain to be explored.
+threshold.                                                                   Like traditional cache side-channel attacks, the attacks in
+   Again, due to different binaries and different variants of the         this paper exploit memory access patterns that depend on
+attack implementation, the numbers of page faults on InkTag               application secrets. Existing mitigation strategies for cache
+and on Haven differ. As in the case of FreeType, the page-fault           side-channel attacks could, in principle, be adapted for the
+handling time for the InkTag attack is signiﬁcantly larger. The           attacks in this paper. Such mitigations can be applied at the
+post-processing time does not appear to be an obstacle.                   application level [21] or at the system level [32], [53].
+   3) Libjpeg: In Figure 14, we report the performance of                    At the application level, the main strategy is to rewrite
+decoding the two images shown in Figure 11 using libjpeg.                 the application such that its memory access pattern does not
+Figure 11-a is a 562 KB YCbCr color image with 1920×1282                  depend on sensitive data. This can be done manually [15]
+
+
+
+                                                                    652
+or with the help of a special compiler [21]. This approach                [35], [45]. The absence of legacy allows for the design of
+is bound to impact application performance and may require                simple new interfaces between the secure applications and
+a signiﬁcant development effort. The task is furthermore                  the rest of the system. At the same time, lack of support for
+complicated by the fact that, in general, sensitive application           legacy applications and a low level of system support for new
+information (e.g., JPEG images) may be larger and more                    applications are serious obstacles to platform adoption.
+distributed than the crypto key targets of typical cache side-               Thus, a second line of work seeks to leave existing applica-
+channel attacks. Even identifying the sensitive data completely           tions and platforms as intact as possible, while excluding the
+may require an exhaustive security analysis of the application.           operating system from the TCB. These shielding systems sup-
+   System-level mitigations appear to pose fewer obstacles. At            port legacy applications and most features of legacy operating
+one extreme, the shielding system could prohibit paging by                systems. Overshadow [19], [42], CHAOS [18], InkTag [27],
+the operating system. But this would also disable an important            SP3 [49] and AppShield [20], use a hypervisor to isolate
+feature of shielding systems. A less invasive solution would be           application memory and CPU state from the operating system.
+to prohibit paging only for a smaller subset of the application’s         Virtual Ghost [22] combines compiler instrumentation and
+pages. For example, keeping the operating system from paging              runtime checks on operating system code to achieve similar
+executable pages in application binaries would prevent all                isolation goals. Haven [10] relies on Intel SGX [29] CPU ex-
+attacks described in this paper. More generally, given an                 tensions to protect applications. In these systems, the operating
+analysis of its data dependent memory access patterns, the                system manages resources (e.g., memory, ﬁles) for protected
+application might choose the set of pages that has to be                  applications.
+protected and use an InkTag-style mechanism to communicate
+this set to the shielding system.                                         B. Attacks against protected applications and defenses
+   Self-paging [25] as suggested in [10] moves paging from the
+                                                                             Iago attacks [17] demonstrate that isolating memory and
+operating system into the application. The operating system
+                                                                          CPU state is not sufﬁcient to protect legacy applications on
+continues to manage how much memory each application
+                                                                          shielding systems. Applications interact with the operating
+controls. Enabling self-paging for shielding systems would
+                                                                          system via the system call interface. Legacy applications
+require new hardware (in the case of Haven) or new paging
+                                                                          generally do not check return values for possible attacks by
+interfaces in hypervisor-based shielding systems. It would also
+                                                                          the operating system. The operating system can exploit this
+require signiﬁcant changes to legacy operating systems and
+                                                                          lack of veriﬁcation and return carefully crafted values, such as
+additional self-paging code in the protected processes.
+                                                                          new memory mappings that overlap with the stack, to corrupt
+   Hiding the application’s memory access pattern through
+                                                                          application behavior.
+noise injection or ORAM techniques [36] is another direction.
+                                                                             InkTag [27] and Virtual Ghost [22] interpose a layer of
+Similarly, one could attempt to obscure the layout of the
+                                                                          trusted code between the application and the complex system
+binaries in memory through variants of ﬁne-grained ASLR
+                                                                          call interface. The code performs additional checks for a num-
+(e.g., [23]). However, the tradeoffs between the resulting
+                                                                          ber of system calls in order to defeat the known Iago attacks.
+protection and the associated overhead are unclear and would
+                                                                          Haven [10] uses a library operating system to substantially
+require further research.
+                                                                          reduce the size and complexity of the system call interface,
+   Finally, the application or the shielding system could at-
+                                                                          making protection from Iago attacks a more tractable task.
+tempt to detect artifacts of the attack. Page fault counts and
+                                                                             In contrast to Iago attacks, controlled-channel attacks ex-
+execution time could be used as signals. As analyzed in
+                                                                          tract application data through side channels without changing
+Section VI, the execution time may not be a reliable indicator
+                                                                          application behavior or returning adversarial values to system
+for an attack. The attacker could also respond by interrupting
+                                                                          calls.
+or aborting the attack once it incurs a certain overhead or page
+fault count. The trade offs between effectiveness and potential
+                                                                          C. Side-channel attacks
+for false positives of this approach remain to be explored.
+                                                                             There is a large body of work on various types of side chan-
+                    VIII. R ELATED WORK
+                                                                          nels, including power [34], timing [33], [16], process memory
+A. Removing the operating system from the TCB                             footprints [31], network packet sequence numbers [43] and
+   Feature rich commodity operating systems are complex and               resource usage statistics [54]. Cache side-channel attacks [47],
+have been plagued by a long list of security vulnerabilities.             [12], [40], [7], [8], [14], [46], [44], [52] are most closely
+This has inspired work on removing the operating system from              related to the attacks described in this paper, as both exploit
+the trusted computing base (TCB). More recently, enabling                 secret-dependent memory accesses by the victim.
+users to run applications on cloud hosting services without                  Realistic attack models involve unprivileged attackers who
+having to trust the service provider has emerged as a second              have to cope with high levels of platform noise. Typically,
+powerful motivation.                                                      the attacker gathers data over many runs and eliminates the
+   One line of work tries to minimize the software TCB and                noise by statistical techniques [16], [12]. The need to observe
+targets small, secure applications or application fragments that          the victim over many runs turns crypto code with a ﬁxed key
+are especially written for a small-TCB environment [38], [37],            into the target of most attacks. Hund et al. attack kernel-level
+
+
+
+
+                                                                    653
+ASLR [28], again using repeated observation and statistics to                   [6] uClibc. http://www.uclibc.org/.
+overcome the noise.                                                             [7] Onur Acıiçmez and Çetin Kaya Koç. Trace-driven cache attacks on
+                                                                                    AES. Cryptology ePrint Archive, Report 2006/138, 2006.
+   If physical memory is shared between the victim and the                      [8] Onur Acıiçmez, Werner Schindler, and Çetin K Koç. Cache based remote
+attacker, even an unprivileged attacker has direct control over                     timing attack on the AES. In Topics in Cryptology–CT-RSA 2007, pages
+cache lines used by the victim. Such settings enable the much                       271–286. Springer, 2007.
+                                                                                [9] L Frank Baum. The wonderful wizard of Oz. George M. Hill Company,
+more efﬁcient Flush-Reload-based cache side channels [24],                          May 1900.
+[50]. Several authors demonstrate efﬁcient crypto attacks [50],                [10] Andrew Baumann, Marcus Peinado, and Galen Hunt. Shielding Appli-
+[30], [11], [48]. Zhang et al. [51] describe three interesting                      cations from an Untrusted Cloud with Haven. In USENIX Symposium
+                                                                                    on Operating Systems Design and Implementation (OSDI), 2014.
+non-crypto attacks.                                                            [11] Naomi Benger, Joop van de Pol, Nigel Smart, and Yuval Yarom. “Ooh
+   A number of differences separate this line of work from                          aah. . . just a little bit”: A small amount of side channel can go a long
+the channel and the attacks explored in this paper. Our attack                      way. In Workshop on Cryptographic Hardware and Embedded Systems
+                                                                                    (CHES), 2014.
+targets a different class of system (shielding systems). This                  [12] Daniel J. Bernstein. Cache-timing attacks on AES. Available at: http:
+results in different adversary models (untrusted OS vs. unpriv-                     //cr.yp.to/antiforgery/cachetiming-20050414.pdf, 2005.
+ileged VM or user mode code), different channels (page faults                  [13] Sandeep Bhatkar, Daniel C. DuVarney, and R. Sekar. Address obfus-
+                                                                                    cation: an effcient approach to combat a broad range of memory error
+vs. cache misses), different challenges (page-fault granularity                     exploits. In USENIX Security Symposium, 2003.
+vs. false cache hits/misses) and different techniques (page-                   [14] Joseph Bonneau and Ilya Mironov. Cache-collision timing attacks
+fault sequences vs. precise polling). Our adversary is more                         against AES. In Workshop on Cryptographic Hardware and Embedded
+                                                                                    Systems (CHES). 2006.
+powerful, but our attack is also able to extract much richer                   [15] Ernie Brickell, Gary Graunke, Michael Neve, and Jean-Pierre Seifert.
+information (full text and images).                                                 Software mitigations to hedge AES against cache-based software side
+   The page-fault channel, which is not available to un-                            channel vulnerabilities. IACR ePrint Archive, Report 2006/052, 2006.
+                                                                               [16] David Brumley and Dan Boneh. Remote timing attacks are practical.
+privileged attackers, allows us to receive event notiﬁcations                       In USENIX Security Symposium, 2003.
+deterministically (through a page fault). This enables robust                  [17] Stephen Checkoway and Hovav Shacham. Iago attacks: Why the system
+tracking of high-frequency events even under system loads                           call API is a bad untrusted RPC interface. In International Conference
+                                                                                    on Architectural Support for Programming Languages and Operating
+that would add signiﬁcant noise into the cache channel.                             Systems (ASPLOS), 2013.
+   Going beyond the control ﬂow technique of [51], two of                      [18] Haibo Chen, Fengzhe Zhang, Cheng Chen, Ziye Yang, Rong Chen,
+our three attacks rely critically on tracking data ﬂow (e.g.,                       Binyu Zang, Pen-chung Yew, and Wenbo Mao. Tamper-resistant execu-
+                                                                                    tion in an untrusted operating system using a virtual machine monitor.
+tracking the hash table in Hunspell). It is unclear how the large                   Technical Report FDUPPITR-2007-0801, Parallel Processing Institute,
+number of virtual addresses that is required could be tracked                       Fudan University, August 2007.
+with Flush-Reload in practice. Furthermore, the required data                  [19] Xiaoxin Chen, Tal Garﬁnkel, E. Christopher Lewis, Pratap Subrah-
+                                                                                    manyam, Carl A. Waldspurger, Dan Boneh, Jeffrey Dwoskin, and Dan
+pages are unlikely to be available to the attacker of Flush-                        R. K. Ports. Overshadow: A virtualization-based approach to retroﬁtting
+Reload, as they would not be shared under standard Flush-                           protection in commodity operating systems. In International Conference
+Reload models (PaaS, memory deduplication).                                         on Architectural Support for Programming Languages and Operating
+                                                                                    Systems (ASPLOS), 2008.
+                         IX. C ONCLUSIONS                                      [20] Yueqiang Cheng, Xuhua Ding, and R Deng. AppShield: Protecting
+                                                                                    Applications Against Untrusted Operating System. Technical Report
+   This paper introduces controlled-channel attacks as a new                        SMU-SIS-13, Singapore Management University: School of Information
+type of attack against shielding systems and demonstrates                           Systems, November 2013.
+                                                                               [21] Bart Coppens, Ingrid Verbauwhede, Koen De Bosschere, and Bjorn De
+that controlled-channel attacks are a real threat that must be                      Sutter. Practical mitigations for timing-based side-channel attacks on
+addressed in the design of those systems.                                           modern x86 processors. In Proceedings of the 2009 IEEE Symposium
+   We design speciﬁc controlled-channel attacks against three                       on Security and Privacy, pages 45–60, 2009.
+                                                                               [22] John Criswell, Nathan Dautenhahn, and Vikram Adve. Virtual Ghost:
+widely used application libraries and implement and execute                         Protecting Applications from Hostile Operating Systems. In Interna-
+them on two of the most modern and sophisticated shielding                          tional Conference on Architectural Support for Programming Languages
+systems. Our attacks are able to extract entire documents                           and Operating Systems (ASPLOS), 2014.
+                                                                               [23] Cristiano Giuffrida, Anton Kuijsten, and Andrew S. Tanenbaum. En-
+and approximate versions of JPEG images from protected                              hanced operating system security through efﬁcient and ﬁne-grained
+processes on these systems. We also discuss a number of                             address space randomization. In USENIX Security Symposium, 2012.
+potential mitigations.                                                         [24] David Gullasch, Endre Bangerter, and Stephan Krenn. Cache Games –
+                                                                                    bringing access-based cache attacks on AES to practice. In Proceedings
+                       ACKNOWLEDGMENTS                                              of the 2011 IEEE Symposium on Security and Privacy, pages 490 –505,
+                                                                                    May 2011.
+   We would like to thank the anonymous reviewers for their                    [25] Steven M. Hand. Self-paging in the Nemesis operating system. In
+helpful feedback. We are very grateful to Andrew Baumann                            USENIX Symposium on Operating Systems Design and Implementation
+                                                                                    (OSDI), pages 73–86, 1999.
+for his help with Haven and to Youngjin Kwon, Michael Z.                       [26] Matthew Hoekstra, Reshma Lal, Pradeep Pappachan, Carlos Rozas,
+Lee and Emmett Witchel for their help with InkTag.                                  Vinay Phegade, and Juan del Cuvillo. Using innovative instructions
+                                                                                    to create trustworthy software solutions. In The Second Workshop on
+                             R EFERENCES                                            Hardware and Architectural Support for Security and Privacy (HASP),
+                                                                                    2013.
+ [1] Freetype. http://www.freetype.org/.                                       [27] Owen S. Hofmann, Alan M. Dunn, Sangman Kim, Michael Z. Lee,
+ [2] Hunspell. http://hunspell.sourceforge.net/.                                    and Emmett Witchel. InkTag: Secure applications on an untrusted
+ [3] libjpeg. http://libjpeg.sourceforge.net/.                                      operating system. In International Conference on Architectural Support
+ [4] Microsoft Visual Studio. http://msdn.microsoft.com/en-us/vstudio.              for Programming Languages and Operating Systems (ASPLOS), 2013.
+ [5] Project Gutenberg. http://www.gutenberg.org/.
+
+
+
+
+                                                                         654
+[28] Ralf Hund, Carsten Willems, and Thorsten Holz. Practical timing side           [43] Zhiyun Qian, Z Morley Mao, and Yinglian Xie. Collaborative TCP
+     channel attacks against kernel space ASLR. In IEEE Symposium on                     sequence number inference attack: how to crack sequence number under
+     Security and Privacy, 2013.                                                         a second. In ACM Conference on Computer and Communications
+[29] Intel Corp.     Software Guard Extensions Programming Reference,                    Security (CCS), 2012.
+     September 2013. Ref. #329298-001 http://software.intel.com/sites/              [44] Thomas Ristenpart, Eran Tromer, Hovav Shacham, and Stefan Savage.
+     default/ﬁles/329298-001.pdf.                                                        Hey, you, get off of my cloud: exploring information leakage in
+[30] Gorka Irazoqui, Mehmet Sinan Inci, Thomas Eisenbarth, and Berk                      third-party compute clouds. In ACM Conference on Computer and
+     Sunar. Wait a minute! A fast, cross-vm attack on AES. In International              Communications Security (CCS), 2009.
+     Symposium on Recent Advances in Intrusion Detection (RAID), 2014.              [45] Nuno Santos, Himanshu Raj, Stefan Saroiu, and Alec Wolman. Us-
+[31] Suman Jana and Vitaly Shmatikov. Memento: Learning secrets from                     ing ARM TrustZone to build a trusted language runtime for mobile
+     process footprints. In IEEE Symposium on Security and Privacy, 2012.                applications. In International Conference on Architectural Support for
+[32] Taesoo Kim, Marcus Peinado, and Gloria Mainar-Ruiz. STEALTH-                        Programming Languages and Operating Systems (ASPLOS), 2014.
+     MEM: System-Level Protection Against Cache-Based Side Channel                  [46] Eran Tromer, Dag Arne Osvik, and Adi Shamir. Efﬁcient cache attacks
+     Attacks in the Cloud. In USENIX Security Symposium, 2012.                           on AES, and countermeasures. Journal of Cryptology, 23(2):37–71,
+[33] Paul C. Kocher. Timing attacks on implementations of Difﬁe-Hellman,                 2010.
+     RSA, DSS, and other systems. In Advances in Cryptology, pages 104–             [47] Yukiyasu Tsunoo, Teruo Saito, Tomoyasu Suzaki, and Maki Shigeri.
+     113, 1996.                                                                          Cryptanalysis of DES implemented on computers with cache. In Pro-
+[34] Paul C. Kocher, Joshua Jaffe, and Benjamin Jun. Differential power                  ceedings of the 2003 Cryptographic Hardware and Embedded Systems,
+     analysis. In Proceedings of the 19th Annual International Cryptology                pages 62–76, 2003.
+     Conference on Advances in Cryptology, pages 388–397, 1999.                     [48] Joop van de Pol, Nigel Smart, and Yuval Yarom. Just a little bit more.
+[35] Yanlin Li, Jonathan McCune, James Newsome, Adrian Perrig, Brandon                   In CT-RSA, 2015.
+     Baker, and Will Drewry. MiniBox: A two-way sandbox for x86 native              [49] Jisoo Yang and Kang G. Shin. Using hypervisor to provide data secrecy
+     code. In USENIX Annual Technical Conference (ATC), 2014.                            for user applications on a per-page basis. In VEE, 2008.
+[36] Martin Maas, Eric Love, Emil Stefanov, Mohit Tiwari, Elaine Shi, Krste         [50] Yuval Yarom and Katrina Falkner. FLUSH+RELOAD: A high reso-
+     Asanović, John Kubiatowicz, and Dawn Song. Phantom: Practical                      lution, low noise, L3 cache side-channel attack. In USENIX Security
+     oblivious computation in a secure processor. In ACM Conference on                   Symposium, 2014.
+     Computer and Communications Security (CCS), 2013.                              [51] Yinqian Zhang, Ari Juels, Michael Reiter, and Thomas Ristenpart.
+[37] Jonathan M. McCune, Yanlin Li, Ning Qu, Zongwei Zhou, Anupam                        Cross-tenant side-channel attacks in PaaS clouds. In ACM Conference
+     Datta, Virgil Gligor, and Adrian Perrig. TrustVisor: Efﬁcient TCB                   on Computer and Communications Security (CCS), 2014.
+     reduction and attestation. In IEEE Symposium on Security and Privacy,          [52] Yinqian Zhang, Ari Juels, Michael K Reiter, and Thomas Ristenpart.
+     2010.                                                                               Cross-VM side channels and their use to extract private keys. In ACM
+[38] Jonathan M. McCune, Bryan J. Parno, Adrian Perrig, Michael K. Reiter,               Conference on Computer and Communications Security (CCS), 2012.
+     and Hiroshi Isozaki. Flicker: An Execution Infrastructure for Tcb              [53] Yinqian Zhang and Michael K Reiter. Düppel: Retroﬁtting commodity
+     Minimization. In ACM European Conference in Computer Systems                        operating systems to mitigate cache side channels in the cloud. In ACM
+     (EuroSys), 2008.                                                                    Conference on Computer and Communications Security (CCS), 2013.
+[39] Emmanuel Owusu, Jorge Guajardo, Jonathan McCune, Jim Newsome,                  [54] Xiaoyong Zhou, Soteris Demetriou, Dongjing He, Muhammad Naveed,
+     Adrian Perrig, and Amit Vasudevan. OASIS: On achieving a sanctuary                  Xiaorui Pan, XiaoFeng Wang, Carl A Gunter, and Klara Nahrstedt.
+     for integrity and secrecy on untrusted platforms. In ACM Conference                 Identity, location, disease and more: Inferring your secrets from android
+     on Computer and Communications Security (CCS), 2013.                                public resources. In ACM Conference on Computer and Communications
+[40] Colin Percival. Cache missing for fun and proﬁt. In BSDCan 2005,                    Security (CCS), 2013.
+     Ottawa, 2005.
+[41] Donald E. Porter, Silas Boyd-Wickizer, Jon Howell, Reuben Olinsky,                                             A PPENDIX
+     and Galen C. Hunt. Rethinking the library OS from the top down.
+     In International Conference on Architectural Support for Programming              We ran our libjpeg attack on a set of JPEG images, including
+     Languages and Operating Systems (ASPLOS), 2011.                                logos, animals, nature-related images and cities, downloaded
+[42] Dan RK Ports and Tal Garﬁnkel. Towards application security on                 from Bing Images and Wikipedia. The results are shown in
+     untrusted operating systems. In USENIX Workshop on Hot Topics in
+     Security (HotSec), 2008.                                                       Figure 15.
+
+
+
+
+                                                                              655
+                                                                                              
+
+
+
+
+               (a) From Bing Images                                           (b) From Wikipedia Animal page
+
+                                                                                              
+
+
+
+
+           (c) From Wikipedia Nature page                                      (d) From Wikipedia City page
+                                 Fig. 15: Test set of images for the libjpeg attack.
+
+
+
+
+                                                        656
+

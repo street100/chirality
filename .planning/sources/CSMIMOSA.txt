@@ -1,0 +1,1169 @@
+                                                  2015 IEEE Symposium on Security and Privacy
+
+
+
+
+          Protecting Private Keys against Memory Disclosure Attacks using Hardware
+                                    Transactional Memory
+
+
+                              Le Guan∗†§ , Jingqiang Lin∗† , Bo Luo‡ , Jiwu Jing∗† and Jing Wang∗†
+               ∗ Data Assurance and Communication Security Research Center, Chinese Academy of Sciences, China
+    † State Key Laboratory of Information Security, Institute of Information Engineering, Chinese Academy of Sciences, China
+                    ‡ Department of Electrical Engineering and Computer Science, the University of Kansas, USA
+                                              § University of Chinese Academy of Sciences, China
+                        Email: {guanle, linjingqiang}@iie.ac.cn, bluo@ku.edu, {jingjiwu, wangjing}@iie.ac.cn
+
+
+
+      Abstract—Cryptography plays an important role in comput-             without any privileges to steal sensitive data in memory [58].
+   er and communication security. In practical implementations of          Malicious unprivileged processes can exploit other different
+   cryptosystems, the cryptographic keys are usually loaded into           vulnerabilities [31, 50, 57, 59] to obtain unauthorized mem-
+   the memory as plaintext, and then used in the cryptographic
+   algorithms. Therefore, the private keys are subject to memory           ory data. According to the statistics of Linux vulnerabilities
+   disclosure attacks that read unauthorized data from RAM.                [24], 16.2% of the vulnerabilities can be exploited to read
+   Such attacks could be performed through software methods                unauthorized data from the memory space of operating
+   (e.g., OpenSSL Heartbleed) even when the integrity of the               system (OS) kernel or user processes. These memory dis-
+   victim system’s executable binaries is maintained. They could           closure attacks can be launched successfully, even when
+   also be performed through physical methods (e.g., cold-boot
+   attacks on RAM chips) even when the system is free of                   the integrity of the victim system’s executable binaries is
+   software vulnerabilities. In this paper, we propose Mimosa that         maintained at all times. Hence, existing solutions such as
+   protects RSA private keys against the above software-based and          buffer-overﬂow guards [22, 23, 83] and kernel integrity
+   physical memory attacks. When the Mimosa service is in idle,            protections [38, 47, 63, 70], are ineffective against these
+   private keys are encrypted and reside in memory as ciphertext.          “silent” memory attacks. Finally, attackers with physical
+   During the cryptographic computing, Mimosa uses hardware
+   transactional memory (HTM) to ensure that (a) whenever a                access to the computer are capable of bypassing all the OS
+   malicious process other than Mimosa attempts to read the                protections to directly read data from RAM chips, even when
+   plaintext private key, the transaction aborts and all sensitive         the system is free of the vulnerabilities mentioned above.
+   data are automatically cleared with hardware mechanisms, due            For example, the cold-boot attacks [32] “freeze” the RAM
+   to the strong atomicity guarantee of HTM; and (b) all sensitive         chips of a running victim computer, place them into another
+   data, including private keys and intermediate states, appear as
+   plaintext only within CPU-bound caches, and are never loaded            machine controlled by the attacker, and then read the RAM
+   to RAM chips.                                                           contents.
+      To the best of our knowledge, Mimosa is the ﬁrst solution               In this paper, we present Mimosa, which uses hardware
+   to use transactional memory to protect sensitive data against           transactional memory (HTM) to protect private keys against
+   memory disclosure attacks. We have implemented Mimosa on a              software and physical memory disclosure attacks described
+   commodity machine with Intel Core i7 Haswell CPUs. Through
+   extensive experiments, we show that Mimosa effectively pro-             above. In particular, we use Intel Transactional Synchro-
+   tects cryptographic keys against various attacks that attempt           nization eXtensions (TSX) [40], a commodity implementa-
+   to read sensitive data from memory, and it only introduces a            tion of HTM in commercial-off-the-shelf (COTS) platforms.
+   small performance overhead.                                             Transactional memory is originally proposed as a speculative
+                                                                           memory access mechanism to boost the performance of
+                           I. I NTRODUCTION                                multi-threaded applications [37]. However, we ﬁnd that the
+      Cryptosystems play an important role in computer and                 strong atomicity guarantee provided by HTM can be utilized
+   communication security, and the cryptographic keys shall                to defeat illegal concurrent accesses to the memory space
+   be protected with the highest level of security in computer             that contains sensitive data. Moreover, TSX and most HTM
+   systems. However, in signing or decryption operations, the              are physically implemented on top of CPU caches, so that
+   private keys are usually loaded into memory as plaintext, and           cryptographic computing using TSX can be constrained
+   thus become vulnerable to memory disclosure attacks that                entirely in the CPU, effectively preventing cold-boot attacks
+   read sensitive data in memory. Firstly, such attacks could be           on RAM chips.
+   launched through software exploitations. For instance, the                 In Mimosa, each private-key computation is performed as
+   OpenSSL Heartbleed vulnerability allows remote attackers                an atomic transaction. During the transaction, the encrypted
+                                                                           private key is ﬁrst decrypted into plaintext, and then used to
+     Jingqiang Lin is the corresponding author.                            decrypt or sign messages. If the transaction is interrupted due
+
+© 2015, Le Guan. Under license to IEEE.                                3
+DOI 10.1109/SP.2015.8
+to any reason (e.g., attack attempt, interrupt, exception, or                    show that Mimosa only introduces a small overhead to
+fault), a hardware-enabled abort handler clears all updated                      provide the security guarantees. Its performance is very close
+but uncommitted data in the transaction, which guarantees                        to popular RSA implementations without additional security
+that the sensitive private key (and all intermediate states)                     protections. Through extensive validations, we conﬁrm that
+cannot be accessed by concurrent malicious processes. Note                       no private key is disclosed under various memory disclosure
+that the abort processing is non-maskable, and is triggered                      attacks.
+by HTM automatically. Before committing the computation
+                                                                                 Our contributions are three-fold. (1) We are the ﬁrst in
+result, all sensitive data are carefully cleared. Hence, in
+                                                                                 the literature to utilize transactional memory to ensure the
+Mimosa, a software-based memory disclosure attack only
+                                                                                 conﬁdentiality of sensitive information, especially private
+obtains cleared data, even if it successfully reads from the
+                                                                                 keys, against software and physical memory disclosure at-
+memory addresses for the cryptographic keys or other sensi-
+                                                                                 tacks. (2) We have implemented the Mimosa prototype on
+tive data.1 Meanwhile, with the Intel TSX implementation,
+                                                                                 a commodity implementation of HTM (i.e., Intel TSX), and
+the transaction is performed entirely within CPU caches and
+                                                                                 the experimental evaluation showed that it is immune to
+the updated but uncommitted contents (i.e., the plaintext
+                                                                                 the memory disclosure attacks with a small overhead. And
+private keys) are never loaded to the RAM chips. Therefore,
+                                                                                 (3) we develop an empirical guideline to perform heavy
+Mimosa is also immune to cold-boot attacks.
+                                                                                 computations in an Intel TSX transaction, which suggests
+   When the private keys are at-rest (i.e., there is no signing
+                                                                                 the possibility to extend the applications of HTM.
+or decryption request), they always remain encrypted by an
+                                                                                    The rest of the paper is organized as follows. The back-
+AES key-encryption key. Mimosa integrates TRESOR [56],
+                                                                                 ground and preliminaries are introduced in Section II. We
+a register-based AES cryptographic engine, to protect the
+                                                                                 then present the Mimosa’s design and implementation details
+AES master key in debug registers that are only accessible
+                                                                                 in Sections III and IV, respectively. Experimental results are
+with ring 0 privileges. If Mimosa is triggered for a sign-
+                                                                                 shown in Section V, and the security analysis is in Section
+ing/decryption task, the private key is decrypted by the AES
+                                                                                 VI. We summarize related works in Section VII and ﬁnally
+master key, and then used for signing/decryption; the whole
+                                                                                 conclude the paper.
+process is implemented as a transaction as introduced above.
+   We have implemented the prototype system with Intel                                    II. BACKGROUND AND P RELIMINARIES
+TSX, but the Mimosa design is applicable to other existing
+                                                                                    This section ﬁrst summarizes the software and physical
+HTM implementations using on-chip caches [45, 82] or store
+                                                                                 attacks that steal sensitive data in memory. We then discuss
+buffers [2, 27, 33]. When the private-key computation is
+                                                                                 the CPU-bound solutions against cold-boot attacks. Finally,
+executed as a transaction protected by HTM and the private
+                                                                                 we introduce transactional memory and one of its hardware
+key is decrypted (i.e., the data are updated) on-the-ﬂy in
+                                                                                 implementations, Intel TSX, which is used in Mimosa.
+the transactional execution, any attack attempt to access the
+private key would result in data conﬂicts that would abort the                   A. Memory Disclosure Attacks on Sensitive Data
+transaction. Because these HTM solutions are CPU-bound,
+                                                                                    Memory disclosure attacks are roughly classiﬁed into two
+they are also effective in preventing cold-boot attacks.
+                                                                                 categories: software-based and hardware (or physical) at-
+   Performing the computationally expensive private-key op-
+                                                                                 tacks. Software attacks usually exploit system vulnerabilities
+eration as a transaction with Intel TSX is much more
+                                                                                 to read unauthorized addresses in the memory space, while
+challenging than it seems to be. Because transaction memory
+                                                                                 hardware-based attacks require physical access to the victim
+is originally proposed for speculatively running critical sec-
+                                                                                 machine to read from RAM chips.
+tions, a transaction with Intel TSX is typically lightweight,
+such as setting or unsetting a shared ﬂag variable. To                           Software Memory Disclosure Attack. Various software
+support RSA private-key operations, the Mimosa computing                         vulnerabilities allows adversaries to read unauthorized data
+task needs to address many problems, including unfriendly                        from the memory space of OS kernel or user processes
+instructions, data sharing intrinsic in OS functions, local                      without modifying kernel binaries. That is, even when the
+interrupts, kernel preemption, and other unexpected aborts;                      integrity of the victim system is ensured, memory disclosure
+otherwise, the transactional execution would never commit.                       attacks can be launched successfully.
+   Mimosa is implemented as a kernel module in Linux and                            These memory vulnerabilities result from unveriﬁed in-
+exported as an OpenSSL cryptographic engine. We have                             puts, isolation defects, memory dump, memory reuse or
+successfully evaluated the Mimosa prototype on an Intel                          cross-use, and uncleared buffers. For example, the OpenSSL
+Core i7 4770S Haswell CPU with TSX. Experimental results                         Heartbleed vulnerability [58] allows remote attackers to re-
+                                                                                 ceive sensitive data by manipulating abnormal SSL heartbeat
+   1 Our solution reactively clears the memory to protect sensitive data
+                                                                                 requests; or attackers can exploit the vulnerability reported
+whenever an attack attempt is detected. Hence, we name it Mimosa, as
+it is similar to the plant Mimosa pudica, which protects itself by folding       in [31] to read memory at a random location. The un-
+its leaves when touched or shaken.                                               initialization error [57] and the ALSA bug [59] leads to
+
+
+
+
+                                                                             4
+sensitive information leakage from kernel memory. As a              due to the limited size of registers. Meanwhile, Copker [30]
+result of unintended software design and implementation             employs CPU caches to perform RSA decryption/signing,
+issues, such as swap, core dump, hibernation and crash              which results in better performance. However, Copker de-
+reports, memory content could be swapped to disks [17],             pends on a trustworthy OS kernel to avoid illegal memory
+which may be accessible to attackers. For example, cryp-            read operations to keep the sensitive keys in caches. That
+tographic keys are recovered from Linux memory dump                 is, Copker is not immune to software memory disclosure
+ﬁles [65]. Some FTP and Email servers dump core ﬁles to a           attacks.
+directory accessible to adversaries [48, 74, 79, 80], leaking
+the passwords that were kept in memory. Finally, uncleared          C. Transactional Memory and Intel TSX
+data buffers in memory are subject to reuse or cross-                  Transactional memory is a memory access mechanism of
+use [77, 78]. By exploiting the Linux ext2 implementation           CPUs, originally designed to improve the performance of
+vulnerability, private keys of OpenSSH and HTTPS can be             concurrent threads and reduce programming efforts [37].
+exposed from uncleared buffers [35].                                Programmers can accomplish ﬁne-grained locking with
+                                                                    coarse-grained locks. The key idea is to run critical sections
+Cold-Boot Attack. This typical and powerful physical
+                                                                    speculatively and serialize them only in the case of data
+memory attack results from the remanence effect of semi-
+                                                                    conﬂicts, which happen when several threads concurrently
+conductor devices; that is, the contents of dynamic RAM
+                                                                    access the same memory location and at least one of them
+(DRAM) chips gradually fade away. At low temperatures the
+                                                                    attempts to update the content. If the entire transaction is
+fading speed slows down signiﬁcantly. Hence, adversaries
+                                                                    executed without any conﬂict, all modiﬁed data are commit-
+can retrieve the remained data by cold-booting the running
+                                                                    ted atomically and made visible to other threads; otherwise,
+target computer and loading a malicious OS [32]. The cold-
+                                                                    all updates are discarded and the thread is rolled back to
+boot attacks are launched by resetting the computer and
+                                                                    the automatically-saved checkpoint. Transactional memory
+loading a malicious OS from an external storage, or alter-
+                                                                    can be implemented in software [16, 34] or supported by
+natively by placing the DRAM chips into another machine
+                                                                    hardware [40, 45, 82].
+controlled by the attacker. The cold-boot attack requires no
+                                                                       Intel TSX [40], ﬁrst shipped in the 4th-generation Core
+account or credential information on the target machine, and
+                                                                    CPUs (i.e., Haswell), provides transactional memory support
+can be launched even if the victim system is free of the
+                                                                    that is completely hardware-enabled. Programmers only
+vulnerabilities that can otherwise be exploited by software
+                                                                    need to specify critical sections for transactional execution,
+memory disclosure attacks.
+                                                                    the processor transparently performs conﬂict detection, com-
+                                                                    mit and roll-back operations. To detect data conﬂicts, Intel
+B. CPU-Bound Solutions against Cold-Boot Attacks
+                                                                    TSX keeps all updated but uncommitted data in the ﬁrst-
+   While there are different solutions against software mem-        level data (L1D) cache, and tracks a read-set (addresses that
+ory disclosure attacks [14, 28, 35, 61], the countermeasure         have been read from) and a write-set (addresses that have
+against cold-boot attacks is to bound the operations in             been written to) in the transaction.
+CPUs. The idea of CPU-bound solutions is to avoid loading              Data conﬂicts are detected on top of the cache-coherence
+sensitive data (e.g., AES keys) into RAM chips, so that             protocol, at the granularity of cache lines. A data conﬂict
+cold-boot attacks would fail. Register-based cryptographic          is detected if another core either (a) reads from a memory
+engines [55, 56, 73] have implemented the AES algorithm             location that is in the transaction’s write-set, or (b) writes to a
+entirely within the processor. In particular, TRESOR [56]           location in the write-set or read-set. If no conﬂict is detected,
+stores the AES keys in debug registers and Amnesia [73]             all write operations within the transaction are committed
+uses model-speciﬁc registers. These register-based engines          and become visible to other cores atomically. Otherwise,
+also prevent software memory disclosure attacks, because            all updated data are discarded and the thread is rolled back
+the keys and sensitive intermediate states never appear in          to the saved checkpoint, as if the transaction never started.
+memory. Note that atomicity must be ensured in a block                 However, except for data conﬂicts, several other events
+encryption/decryption to avoid swapping register states to          can cause an Intel TSX transaction to abort. This includes
+memory, including general purpose registers that store in-          unfriendly instructions such as cache-control instructions
+termediate values.                                                  (e.g., CLFLUSH and WBINVD), operations on the X87 and
+   PRIME [29] and Copker [30] extends the CPU-bound                 MMX architecture states, background system activities such
+solutions to asymmetric algorithms. The AES key protected           as interrupt and exception, and executing self-modifying
+by TRESOR is used as a master key (i.e., the key-encryption         codes. There are also other micro-architectural implemen-
+key) to encrypt RSA private keys. In PRIME [29], the private        tation dependent reasons. For a detailed list of events that
+key is ﬁrst decrypted into AVX registers and the RSA com-           may abort a transaction, see the Intel TSX speciﬁcation [40].
+putations are performed within these registers. The perfor-            Intel TSX provides two programming interfaces with
+mance is only about 10% of the traditional implementations,         different abort handling mechanisms. First, Hardware Lock
+
+
+
+
+                                                                5
+Elision (HLE) is compatible with legacy instructions, and             OpenSSL Heartbleed [58]) to successfully circumvent these
+works with two new instruction preﬁxes (i.e., XACQUIRE                protections and read data from memory, Mimosa ensures
+and XRELEASE). The preﬁxes give hints to processors that              that the attacker still cannot obtain the private keys that were
+execution is about to enter or exit the critical section. On          originally stored at the memory address.
+aborts, after rolling back to the original state, the processor          Last, since Mimosa employs TRESOR [56] to protect
+automatically restarts the execution in a legacy manner; that         the AES master key, it also inherits the assumptions made
+is, locks are acquired before entering the critical section.          by TRESOR. In particular, TRESOR (and similar solutions
+   The second TSX programming interface called Restricted             [29, 30, 73]) assumes an OS without any interface or
+Transactional Memory (RTM), provides three new instruc-               vulnerability that allows attackers to access the privileged
+tions (i.e., XBEGIN, XEND and XABORT) to start, commit,               debug registers. As analyzed in [29, 30, 56, 73], the access to
+and abort transactional execution. In RTM, programmers                the privileged debug registers can be blocked by patching the
+specify a fallback function as the operand of XBEGIN.                 ptrace system call (the only interface to debug registers
+Aborted execution jumps to the speciﬁed address of the                from user space applications), disabling loadable kernel
+fallback function, so the programmers can implement cus-              modules (LKMs) and kmem, and removing JTAG ports (as
+tomized codes to handle the situation; for instance, to retry         done in COTS products).
+or explicitly acquire a lock.
+                                                                      Security Goal. Based on the above assumptions, we design
+                   III. S YSTEM D ESIGN                               Mimosa with the following goals:
+  In this section, we ﬁrst present the assumptions and                  1) During each signing/decryption computation, no pro-
+security goals of Mimosa. We then introduce the general                    cess other than the Mimosa computing task can access
+system architecture, and some important details in the design              the sensitive data in memory, including the AES mas-
+of Mimosa.                                                                 ter key, the plaintext RSA private key and intermediate
+                                                                           states.
+A. Assumptions and Security Goals                                       2) Either successfully completed or accidentally inter-
+Assumptions. We assume the correct hardware implemen-                      rupted, each Mimosa computing task is ensured to
+tation of HTM (i.e., Intel TSX in our prototype system or                  immediately clear all sensitive data, so it cannot be
+others in the future). This assumption is expected to be                   suspended to dump these sensitive data.
+guaranteed in COTS platforms. We also assume a secure                   3) The sensitive data never appear on the RAM chips.
+initialization phase during the OS boot process; that is, the            The ﬁrst goal thwarts direct software-based memory dis-
+system is clean and not attacked during this small time               closure attacks, and the second prevents the sensitive data
+window.                                                               from being propagated to other vulnerable places. The third
+   The attackers are assumed to be able to launch various             goal makes a successful cold-boot attack only get encrypted
+memory disclosure attacks on the protected system. The                copies of private keys.
+attackers can stealthily read data in memory with root
+privileges by exploiting software vulnerabilities [31, 50, 57–
+                                                                      B. The Mimosa Architecture
+59], or launch cold-boot attacks [32] on the system. They
+can also eavesdrop the communication between the CPU and                 Mimosa adopts the common key-encryption-key structure.
+RAM chips on the bus. Mimosa is designed to defend against            The AES master key is generated early during the OS boot
+the “silent” memory disclosure attacks that read sensitive            process and is stored in debug registers since then. The
+data from memory without breaking the integrity of the                RSA context is dynamically constructed, used and ﬁnally
+systems’ executable binaries. For instance, the attacks that          destroyed within a transactional execution, when Mimosa
+exploit various Linux kernel vulnerabilities [24] to access           serves signing/decryption requests. When the Mimosa ser-
+unauthorized data. We do not consider the multi-step attacks          vice is in idle, the private keys always remain encrypted by
+that compromise OS kernel – the attacks that ﬁrst write               the AES key.
+malicious binary codes into the victim machine’s kernel,                 The operation of Mimosa consists of two phases as shown
+and then access sensitive data via the injected codes. That           in Figure 1: an initialization phase and a protected com-
+is, Mimosa assumes that the integrity of OS kernel is not             puting phase. The initialization phase is executed only once
+compromised.                                                          when the system boots. It initializes the AES master key and
+   Different from the existing security mechanisms which              sets up necessary resources. The protected computing phase
+attempt to detect or prevent software attacks (e.g., kernel           is executed on each RSA private-key computation request.
+integrity protections [38, 47, 63, 70] and buffer-overﬂow             This phase performs the requested RSA computations. All
+guards [22, 23, 83]), Mimosa follows a different philosophy           memory accesses during the protected computing phase
+– it tries to “dance” with attacks. That is, even when an             are tracked and examined to achieve the security goals of
+attacker exploits memory disclosure vulnerabilities (e.g.,            Mimosa.
+
+
+
+
+                                                                  6
+                                                 Init.1
+
+
+
+
+                                                                                                                                      Initialization
+                     ALLOCATION                                                                                             Init.1
+
+
+
+
+                                                                                                                                          Phase
+                                                                                                         db0~3
+                      CONTEXT 3                                                             L1D
+                                                                                           Cache        eax,ebx
+                     ALLOCATION                                                                                             Init.2
+                                                                                                          etc.
+                      CONTEXT 2
+                                                                                                   Core 3
+                     ALLOCATION
+                      CONTEXT 1
+                                                                                                         db0~3             Prepare
+                     ALLOCATION                                                             L1D
+                      CONTEXT 0                                                            Cache        eax,ebx
+                          ĂĂ                                                                              etc.             PrCmpt.1
+                                                          Intermediate                             Core 2
+
+
+
+
+                                                                                                                                      Protected Computing
+                      Thread Stack                          Variable
+                                           PrCmpt.4                                                                        PrCmpt.2
+            Disk          ĂĂ                              RSA Context                                    db0~3
+                                                                                            L1D
+
+
+
+
+                                                                                                                                             Phase
+                      Private Key 1                                                        Cache        eax,ebx            PrCmpt.3
+                                                              Input                                       etc.
+            Init.2
+                        Key Id 1                             Output                                Core 1
+                                                                          PrCmpt.3                                         PrCmpt.4
+                      Private Key 0   PrCmpt.1            Private Key 0
+                                                                                                       db0~3
+                        Key Id 0                                                            L1D                            PrCmpt.5
+                                                          AES Context                      Cache      eax,ebx
+                                                                          PrCmpt.2                      etc.
+                          ĂĂ                                                                     Core 0                    Commit
+                                                           L1D Cache
+                          RAM                                                                  Processor
+
+                                                            Figure 1: Mimosa Overview
+
+
+Initialization Phase. This phase contains two steps. Init.1                              decryption/signing operation is performed.
+resembles TRESOR [56] and executes completely in kernel                                • PrCmpt.5: All the sensitive variables in caches and
+space when the system boots. First, a command line prompt                                registers are erased, except the result.
+is set up for the user to enter a password. Then, the AES                              • Commit: Finish the transaction and make the result
+master key is derived from the password, and copied to the                               available.
+debug registers of every CPU core. All intermediate states                              All memory accesses during the protected computing
+of this derivation are carefully erased. Moreover, the user is                       phase are strictly monitored by hardware. In particular,
+required to type in 4096 more characters to overwrite input                          we declare a transactional region. During the transactional
+buffers. We assume that there is no software or physical                             execution, all memory operations that might break Mimosa’s
+memory disclosure attack during this step, and the password                          security principles are detected by hardware: (1) any attempt
+is strong enough to resist brute-force attacks.                                      to access the modiﬁed memory locations, i.e., the plaintext
+   In Init.2, a ﬁle containing an array of ciphertext private                        private key and any intermediate states generated in the
+keys is loaded from hard disks or other non-volatile storages                        transactional execution; and (2) cache eviction or replace-
+into memory. These private keys are securely generated and                           ment that synchronizes data in caches to the RAM.
+encrypted by the AES master key into the ﬁle in a secure
+                                                                                        If no such memory exception is detected, the transaction
+environment, e.g., another off-line trustworthy machine.
+                                                                                     commits and the result is returned to users. Otherwise,
+Protected Computing Phase. When Mimosa receives a                                    the hardware-enabled abort processing handler is triggered
+private-key computation request from users, it uses the                              automatically to discard all modiﬁed data. Then, it executes
+corresponding private key to perform the computation, and                            the program-speciﬁed fallback function (not shown in Fig-
+then returns the result to users. In this phase, Mimosa pre-                         ure 1) to process the exceptional situation; in the fallback
+pares the transactional execution, performs the private-key                          function, we can choose to retry immediately or take other
+computation, erases all sensitive data, and ﬁnally terminates                        supplementary actions before retrying (see Section IV-C).
+the transaction to commit the result. In particular, it includes                        To take full advantage of multi-core processors, Mimosa is
+the following steps:                                                                 designed to support multiple private-key computation tasks
+   • Prepare: HTM starts to track memory accesses in the                             in parallel. Each core is conﬁgured with its own resources
+      read-set and the write-set in the L1D cache.                                   for Mimosa. A block of memory space is reserved for each
+   • PrCmpt.1: The ciphertext private key is loaded from                             core in the transactional region (i.e, the protected computing
+      the RAM to the cache.                                                          phase). This space is mainly used for the dynamic memory
+   • PrCmpt.2: The master key is loaded from the debug                               allocation in RSA computations. The reserved space is
+      registers to the cache.                                                        separated properly for each core to avoid data conﬂict that
+   • PrCmpt.3: With the master key and ciphertext private                            would lead to aborts (see Section IV-C for details).
+      key, the private key context is constructed.                                      Finally, we would like to emphasize that the design of the
+   • PrCmpt.4: With the plaintext private key, the requested                         Mimosa architecture is based on the general properties of
+
+
+
+
+                                                                               7
+hardware transactional memory. That is, Mimosa does not               0. With this code, we cannot determine the exact reason
+rely on any speciﬁc HTM implementation. It is expected                for aborts at runtime. In fact, Intel suggests performance
+that this architecture could be adopted with any COTS                 monitoring for deep analysis (see the remainder of this
+HTM product. In the rest of the paper, we will describe               section for details) when programming with TSX, before
+the implementation and evaluation of Mimosa with a COTS               releasing the software. In addition, Intel provides the XTEST
+HTM product, i.e., Intel TSX.                                         instruction to test whether the CPU core is in a transaction
+                                                                      region.
+                   IV. I MPLEMENTATION                                   We encapsulate the above instructions into C functions
+   Mimosa is implemented as a kernel module patched to                in kernel. At the time of Mimosa implementation, we did
+Linux kernel v3.13.1. It provides RSA private-key compu-              not ﬁnd any ofﬁcial support for RTM in the main Linux
+tation services to the user space through the ioctl system            kernel branch. Although Intel Compiler, Microsoft Visual
+call. In addition, the ioctl interface is further encapsu-            Studio, and GCC have developed supports for RTM in
+lated into an OpenSSL engine, facilitating the integration            user programming, they cannot be readily used for kernel
+of Mimosa into other applications. The Mimosa prototype               programming. Therefore, we refer to Intel Architectures
+supports 1024/2048/3072/4096-bit RSA algorithms.                      Optimization Reference Manual [39] to emulate RTM in-
+   In this section, we ﬁrstly describe the RTM interface of           trinsics using inline assembler equivalents. We show the
+Intel TSX, and then a naı̈ve implementation of Mimosa.                implementation of _xbegin() to start the transactional
+However, in this implementation, the transactional execution          execution of RTM as follows:
+rarely commits, resulting in unacceptable performance. Next,          static __attribute__((__always_inline__)) inline
+we identify the abort reasons, and eliminate them one by              int _xbegin(void){
+one. The ﬁnal implementation offers efﬁciency comparable                  int ret = _XBEGIN_STARTED;
+to conventional RSA implementations without such protec-                  asm volatile(".byte 0xC7,0xF8; .long 0" :
+tions. The performance tuning steps produce an empirical                                 "+a" (ret) :: "memory");
+                                                                          return ret;
+guideline to perform heavy cryptographic computations with            }
+Intel TSX. We also brieﬂy describe the utility issues of
+Mimosa, including private key generation and the user-space              The default return value is set to _XBEGIN_STARTED,
+API. Finally, we discuss the applicability of Mimosa design,          which denotes that the transactional execution starts success-
+i.e., how to apply the Mimosa architecture to other HTM               fully. Next, the transaction starts when XBEGIN is executed
+solutions.                                                            (“.byte 0xC7,0xF8”). The operand “.long 0” sets
+                                                                      the relative offset of the fallback function address to 0, i.e.,
+A. RTM Programming Interface                                          the next instruction “return ret”. If the transaction starts
+   In the protected computing phase, the computation is               successfully, the return value is unchanged and returned to
+constrained in a transaction. Mimosa utilizes Intel TSX as            callers. Then, the program continues transactional execution
+the underlying transactional memory primitive. In particular,         until commits successfully. If the transaction is aborted, the
+we choose RTM as the HTM programming interface. With                  program goes to the fallback address (i.e., “return ret”),
+this ﬂexible interface, we have control over the fallback path,       with the micro-architectural state restored, except that the
+in which Mimosa can deﬁne the policy to handle aborts.                execution is no longer in transaction and the return value
+   RTM consists of three new instructions (XBEGIN, XEND               (i.e. the abort status in the EAX register) is set properly.
+and XABORT) to start, commit and abort a transactional exe-           Program can decide whether to retry transactional execution
+cution. XBEGIN consists of a two-byte opcode 0xC7 0xF8                again based on the abort status returned in ret.
+and an immediate operand. The operand is a relative offset
+to the EIP register, which is used to calculate the address           B. The Naı̈ve Implementation
+of the program-speciﬁed fallback function. On aborts, TSX               We adopt PolarSSL v1.2.10 as the base of our AES
+immediately breaks the transaction and restores architectural         and RSA modules. PolarSSL is a modular and efﬁcient
+states by the hardware-enabled abort handler. Then, the               cryptographic library with a very small memory footprint,
+execution resumes at the fallback function. At the same               which is the feature we expect. A smaller work-set means
+time, the reason of abort is marked in the corresponding              adequate cache resources to complete the transaction. Mean-
+bit(s) of the EAX register. The reason code in EAX is used            while, PolarSSL speeds up the RSA algorithm by employing
+for quick decisions (in the fallback function) at runtime; for        Chinese remainder theorem (CRT), Montgomery modular
+example, the third bit indicates a data conﬂict, and the fourth       exponentiation, and sliding-window exponentiation tech-
+bit indicates that the cache is full. However, this returned          niques. It has been adopted by many projects (e.g., LinkSYS,
+code does not precisely reﬂect every event that leads to the          NGINX and OpenVPN) and governmental agencies (e.g.,
+abort [40]. For instance, aborts due to unfriendly instruction        Government of the Netherlands). The AES module is a
+or interrupt will not set any bit: the codes for them are both        conventional S-box-based implementation, but we improve
+
+
+
+
+                                                                  8
+it with the AES-NI extension [41].2 This has three beneﬁts.             state once a particular event happens. In particular, we
+First, memory footprint is reduced without S-box. Second,               use the RTM_RETIRED.ABORTED event to capture TSX
+performance is boosted with hardware acceleration. More                 aborts. This event occurs every time a RTM execution is
+importantly, timing and cache-based [1, 8, 13] side channels            aborted. Based on the dumped processor state, we are able
+of AES implementations are eliminated by running in data-               to locate the abort reason and the eventing IP that causes
+independent time.                                                       the abort. SDE is the Intel ofﬁcial software emulator for
+   In the long-integer module of PolarSSL, a piece of assem-            new instruction set extensions. It detects the instructions
+bly code uses MMX registers to accelerate the computation.              that are requested to be emulated, and then skips over those
+It is explicitly marked as unfriendly instructions with Intel           instructions and branches to the emulation routines.
+TSX [40]. Our solution is to replace MMX registers with XMM
+registers. This needs only a little modiﬁcation because both            C. Performance Tuning
+operands are supported in the SSE2 extension.
+   We implement the steps from PrCmpt.1 to PrCmpt.5                     Avoiding Data Conﬂicts. Both perf and SDE reported
+described in Section III-B, as a C-language function                    plenty of data conﬂicts at ﬁrst. We found that the modular
+mimosa_protected_compute(keyid, in, out).                               exponentiation in the naı̈ve implementation used the OS-
+It appears to be straightforward to integrate the code in               provided memory allocation library which shares maintained
+transactional region using the RTM interface: put it after              meta data (e.g., free list) for all the threads. As a result,
+_xbegin(), and commit the transaction using _xend()                     plenty of data conﬂicts happen when many threads request
+that simply invokes XEND. As aborts may occur, we invoke                for new memory simultaneously in multiple cores.
+_xbegin() in an inﬁnite loop, and the execution makes                      Our solution is that each Mimosa thread monopolizes its
+progress if and only if the transaction commits successfully.           own allocation context when in the transactional region. We
+while (1){                                                              reserve a static memory buffer as this context for each core.
+    int status;                                                         When a Mimosa thread enters the transactional region, it
+    status = _xbegin();                                                 uses the designated context for that core.
+    if (status == _XBEGIN_STARTED)                                         We deﬁne a global array of allocation contexts. A context
+        break;
+                                                                        is deﬁned for each core as follows:
+}
+mimosa_protected_compute(keyid, in, out);                               typedef struct{
+_xend();                                                                    unsigned char buffer[MAX_ALLOCATION_SIZE]
+   As mentioned in Section III-B, PrCmpt.5 erases all                                     __attribute__((aligned(64)));
+                                                                            size_t len;
+sensitive data carefully before committing the transaction,                 size_t current_alloc_size;
+i.e., in mimosa_protected_compute(). The sensitive                          memory_header *first_free;
+data appear in the following places:                                        ...
+   • Allocation buffer: The long-integer module requires                    /* other meta data */
+                                                                        } ALLOCATION_CONTEXT;
+       dynamically allocated memory.
+   • Stack of mimosa_protected_compute(): The
+                                                                           In the transaction, when the memory allocation function
+       AES round keys and decrypted private keys are stored             is called, the thread ﬁrst gets its core ID and uses it to
+       in the stack of mimosa_protected_compute().                      locate its allocation context. Then it performs actual memory
+   • Register: General purpose registers are involved in
+                                                                        allocation in this context as follows.
+       computations, and XMM registers are used in AES and
+       long-integer modules.                                            void *mimosa_malloc(size_t len){
+                                                                            ALLOCATION_CONTEXT *context;
+   When we test this naı̈ve implementation, the execution                   int id;
+never commits successfully. It is somewhat expected: there                  id = smp_processor_id();
+are so many restrictions on the execution environment for                   context = allocation_context + id;
+Intel TSX. In the following, we will demonstrate various                    ...
+causes that lead to aborts and our optimizations. We used                   /* Actual allocation in the context */
+                                                                        }
+the perf proﬁling tool [67] and Intel Software Develop-
+ment Emulator (SDE) version 6.12 [3] for the purpose of                    The ﬁrst member in ALLOCATION_CONTEXT is aligned
+discovering abort reasons and performance tuning.                       on a 64-byte boundary (cache line size), which is the gran-
+   The perf proﬁling tool works with the Intel perfor-                  ularity to track the read/write-set addresses. This prevents
+mance monitoring facility. It supports the precise-event-               false sharing between continuous contexts. False sharing
+based sampling (PEBS) function that records the processor               happens when two threads access their distinct memory
+  2 Newer versions of PolarSSL also support AES-NI. We develop it       locations in the same cache line, thus would cause data
+independently to avoid using shared memories.                           conﬂict unexpectedly.
+
+
+
+
+                                                                    9
+   With this tuning, Mimosa can work very well on SDE.3                               while(!success){
+We conﬁgured the CPU parameters in SDE so that the cache                                  int times = 0;
+size is identical to Intel Core i7 4770S (our target CPU),                                /* Disable interrupts and preemption */
+                                                                                          get_cpu();
+and 8 Mimosa threads run without abort during extensive
+                                                                                          local_irq_save(flags);
+experiments on SDE. This proves that our implementation                               #ifdef TSX_ENABLE /* Switch of Mimosa_NO_TSX */
+is fully compatible with the Intel TSX speciﬁcation and no                                while(1){
+data conﬂict is caused by Mimosa itself.                                                      int status;
+                                                                                              if(++times == MAX_TRIES)
+Disabling Interrupts and Preemption. However, SDE does                                            goto delay;
+not simulate real-time interrupts to support multi-tasking.                                   status = _xbegin();
+                                                                                              if(status == _XBEGIN_STARTED)
+The private key computation is time-consuming. Therefore,                                         break;
+it is very likely that transactional execution is interrupted by                          }
+task scheduling on real hardware, which deﬁnitely causes                              #endif
+aborts. Other interrupts may also cause aborts. To give                                   mimosa_protected_compute(keyid, in, out);
+Mimosa enough time to complete computations, interrupts                                   success = 1;
+                                                                                      #ifdef TSX_ENABLE
+and kernel preemption are temporarily disabled when in                                    _xend();
+transactional region. All CPU-bound encryptions including                             #endif
+TRESOR [56], PRIME [29] and Copker [30], require dis-                                 delay:
+abling interrupts to ensure atomicity, while Mimosa requires                              /* Enable interrupts and preemption */
+it for efﬁciency because Intel TSX itself ensures atomicity                               local_irq_restore(flags);
+                                                                                          put_cpu();
+already.                                                                                  if(!success){
+Delay after Continuous Aborts. At this point, the abort                                       /* Delay after several aborts */
+                                                                                              set_current_state(TASK_INTERRUPTIBLE);
+cycle ratio4 is relatively high, resulting in bad performance.                                schedule_timeout(10);
+The perf proﬁling tool is unable to provide obvious                                       }
+information about abort reasons. The eventing IPs recorded                            }
+by PEBS spread across the transactional region. Meanwhile,
+most of reported reason codes are ABORTED_MISC5, which                                                Figure 2: Code Snippet in Mimosa
+has a very ambiguous description by Intel. We list the abort
+reason descriptions as follows.
+   • ABORTED_MISC1: Memory events, e.g., read/write
+                                                                                     of tries before a delay is 5, which is an empirical value
+     capacity and conﬂicts.                                                          suggested in [84] and also veriﬁed in our experiments. After
+   • ABORTED_MISC2: Uncommon conditions.
+                                                                                     extensive experiments balancing the throughput under the
+   • ABORTED_MISC3: Unfriendly instructions.
+                                                                                     single-threaded and the multi-threaded scenarios, we have
+   • ABORTED_MISC4: Incompatible memory type.
+                                                                                     identiﬁed 10 clock ticks as an optimized value for this
+   • ABORTED_MISC5: Others, none of the previous four
+                                                                                     delay.6
+     categories, e.g., interrupts.                                                      After these tunings, almost all the remaining aborts occur
+   At ﬁrst, we suspect that the aborts would be caused by                            at the very beginning of the transactions. Therefore, although
+non-maskable interrupt (NMI); however, this explanation is                           we are unable to identify the exact reason(s) of the remaining
+immediately ruled out after examining the NMI counter                                aborts, or to avoid all aborts, they only waste a very small
+through the /proc/interrupts interface. We have con-                                 number of CPU cycles. The abort cycle ratio is low, as
+tacted Intel for support.5 As stated before, Intel provides                          more than 95% of the CPU cycles are used in successful
+no guarantees as to whether transactional execution will                             transactions. Figure 2 shows the ﬁnal code snippet.
+successfully commit and there are numerous implementation                               We would like to point out that the signiﬁcant perfor-
+speciﬁc reasons that may cause aborts [40].                                          mance improvement is the result of all the tuning ap-
+   We notice that Intel recommends a delay before retrying                           proaches. It might appear that the abort issue is solved by
+if the abort was caused by data conﬂict [39]. Although                               the last attempt (i.e., adding delays); however, it wouldn’t
+we encounter a different cause, we still modify Mimosa to                            be successful if we skip any of the previous steps. Our
+force a short delay after several failed transactions. As a                          perception is that we may not be able to completely avoid all
+result, the success rate is signiﬁcantly improved. The number                        the aborts eventually: (1) the simulation results have shown
+   3 Mimosa is modiﬁed slightly to conform to SDE that runs in the user              that our implementation is correct; (2) the Intel ofﬁcial tools
+space.
+   4 The number of CPU cycles in the aborted transactions divided by the               6 For the HTM feature in zEC12 systems, IBM also suggests a random
+total number of CPU cycles in all transactions.                                      delay before retrying a transaction on aborts [45]; and the optimal delay
+   5 Until the submission of this manuscript, we have not received any reply.        depends on the particular abort reason, the CPU design and conﬁguration.
+
+
+
+
+                                                                                10
+are unable to identify or provide the details of the aborts;
+and (3) Intel TSX and the speculative nature of transactional                                                            PolarSSL      Mimosa_No_TSX           Mimosa   Copker
+memory do not guarantee all correctly implemented transac-                                                     700
+
+
+
+
+                                                                                  RSA decryptions per second
+tions to commit, e.g., cache coherence trafﬁc may at times                                                     600
+appear as conﬂicting requests and may cause aborts.                                                            500
+
+                                                                                                               400
+D. Utility Issues
+                                                                                                               300
+   Based on the design described in Section III, Mimosa
+                                                                                                               200
+needs an off-line machine to securely generate an encrypted
+RSA private key ﬁle, and a to-be-protected machine that                                                        100
+
+runs the Mimosa service. The preparation utility in the off-                                                    0
+                                                                                                                     1          2                4                8       256
+line machine generates RSA key pairs and encrypts them by                                                                           Number of concurrent requests
+an AES master key derived from the same user password.
+The encrypted key ﬁle is then copied to the to-be-protected                                                              Figure 3: Local Performance
+machine.                                                                        retry or delay in Mimosa) if CC!=0. AMD has proposed
+   Mimosa provides private-key computation services to                          its own HTM extension since 2009, called Advanced Syn-
+user space through the ioctl system call. Based on the                          chronization Facility (ASF), but currently the products are
+command code and key ID, Mimosa outputs the pub-                                not ready. Based on the public speciﬁcations [2], ASF
+lic key of the corresponding key pair, or performs a                            provides similar instructions to specify a transactional region
+private-key operation on the input data and outputs the                         (i.e., SPECULATE and COMMIT) and also tracks memory
+result. In addition, the ioctl interface is encapsulated                        accesses in CPU caches. The transaction starts after the
+into an OpenSSL engine. A RSA key is selected via                               execution of SPECULATE and commits at COMMIT. An
+ENGINE_load_private_key() and then can be used                                  instruction following SPECULATE checks the status code
+in an OpenSSL-compatible way. We use this API to integrate                      and jumps to the program-speciﬁed fallback handler if it is
+Mimosa into the Apache HTTPS server in the evaluation.                          not zero. ASF has a slightly different programming interface
+                                                                                in that all the to-be-tracked memories for atomic access must
+E. Applicability
+                                                                                be explicitly speciﬁed using declarator instructions (i.e., the
+   Although the Mimosa prototype is implemented on Intel                        LOCK preﬁx).
+Haswell CPUs using the RTM interface of TSX,7 our                                  Finally, most existing HTM implementations use on-chip
+solution is applicable to other platforms. Firstly, it can                      caches or store buffers [2, 27, 33, 45, 82] for the transaction
+be implemented using the HLE interface. In particular, if                       execution, so they can also work with Mimosa to prevent
+the protected computing is executed as a transaction using                      cold-boot attacks.
+HLE, XTEST will be used to determine whether it is in
+transactional execution or not. If it is in normal execution                                                         V. P ERFORMANCE E VALUATION
+(i.e., the transaction aborts for some reasons), the protected                     This section presents the experimental results by measur-
+computing will not continue and the transactional execution                     ing the performance of Mimosa. We carried out experiments
+will be retried.                                                                on a machine with an Intel Core i7 4770S CPU (4 cores),
+   Most HTM solutions share a similar programming inter-                        running a patched Linux Kernel version 3.13.1. In these
+face. We will show that, in other HTM implementations,                          experiments, we compared Mimosa with: (1) the ofﬁcial
+the counterparts of the Intel TSX XBEGIN and XEND                               PolarSSL version 1.2.10 with default conﬁgurations, (2)
+instructions can be easily identiﬁed, and the abort process-                    Mimosa No TSX, which is the same as Mimosa but not
+ing conforms to the Mimosa design. For example, in the                          in transactional execution, by turning off the TSX_ENABLE
+HTM facility of IBM zEC12 systems [45], transactions are                        switch (see Figure 2), and (3) Copker8 [30]. We used 2048-
+deﬁned by the instructions TBEGIN and TEND. On abort,                           bit RSA keys in the ﬁrst three experiments.
+the PC register is restored to the instruction immediately
+after TBEGIN, and a condition code is set to a non-zero                         A. Local Performance
+value. Typically, a program tests the condition code after                         First, Mimosa ran as a local RSA decryption service,
+TBEGIN to either start the transaction execution if CC=0                        and we measured the maximum number of decryption op-
+or branch to the program-speciﬁed fallback function (i.e.,                      erations per second. We evaluated Mimosa’s performance
+   7 In August 2014, Intel announced a bug in the released TSX implemen-
+                                                                                at different concurrency levels, and compared it with other
+tation, and suggested disabling TSX on the affected CPUs via a microcode        approaches, as introduced above. As shown in Figure 3, all
+update [42]. During our experiments, the Mimosa prototype works well as
+described in Section V. Note that TSX is still supported in newer CPUs,           8 The authors of Copker provided us with their source code, and we
+e.g., Intel Core M-5Y71 CPU launched in Q4 2014 [43].                           revised it slightly to work for Intel Core i7 4770S CPU.
+
+
+
+
+                                                                           11
+                                  PolarSSL        Mimosa_No_TSX          Mimosa          Copker                                                   PolarSSL        Mimosa_No_TSX              Mimosa
+                                                                                                                                600
+                       600
+                                                                                                                                500
+                       500
+
+
+
+
+                                                                                                          95% Percentile (ms)
+Requests per sencond
+
+
+
+
+                                                                                                                                400
+                       400
+                                                                                                                                300
+                       300
+                                                                                                                                200
+                       200
+                                                                                                                                100
+                       100
+                                                                                                                                  0
+                        0                                                                                                             10     20   30   40    50     60    70     80     90     100    110   120
+                             1   2   4     6     8     10    12    14       16   18   20
+                                                                                                                                                       Number of concurrent HTTPS requests
+                                             Number of concurrent HTTPS requests
+
+                                      Figure 4: HTTPS Throughput                                                                           Figure 5: 95% Percentile Latencies of HTTPS
+
+
+the approaches exhibit similar performance except Copker,                                                 The total issued HTTPS request is 10,000. As shown in
+which can use only one core due to a shared L3 cache in this                                              Figure 5, the negative impact of disabling kernel preemption
+Intel Core i7 4770S processor: the Copker core works in the                                               and aborted cycles in Mimosa is acceptable under medium
+write-back cache-ﬁlling mode, and forces all other cores                                                  loads. The 95th percentile latency of Mimosa is about 1.6
+to the no-fill mode. With a shared L3 cache, only one                                                     times that of PolarSSL.
+Copker task works, while all other tasks have to wait. Under
+                                                                                                          C. Impact on Concurrent Processes
+all concurrency levels, the abort cycle ratio of Mimosa is
+always under 5%. Mimosa and Mimosa No TSX performs                                                           We used the Geekbench 3 benchmark [66] to evalu-
+even better than PolarSSL. It is probably because PolarSSL                                                ate how Mimosa inﬂuenced other concurrent applications.
+is subject to task scheduling, while kernel preemption is                                                 Running concurrently with the RSA computations by each
+disabled in Mimosa and Mimosa No TSX.                                                                     evaluated solution, Geekbench 3 measures the machine’s
+                                                                                                          integer, ﬂoating point and memory performance, i.e., the
+B. HTTPS Throughput and Latency                                                                           computation capacity remained for concurrent processes.
+   We evaluated Mimosa in a more practical setting. In                                                    The Geekbench 3 scores for both the single-core mode and
+this experiment, Mimosa, Mimosa No TSX and PolarSSL                                                       the multi-core mode are shown in Figure 6. The baseline
+served as the RSA decryption module in the Apache HTTPS                                                   score was measured in a clean environment without any
+server, respectively, and then we measured the throughput                                                 process except Geekbench 3, indicating the machine’s full
+and latency. The web page used in the experiment was 4                                                    capacity. Others were measured when the benchmark was
+KBytes in size. The server and the client were located in an                                              running concurrently with the Apache HTTPS service at the
+isolated Gigabit Ethernet.                                                                                workload of 80 requests per second. Note that we would
+   The client ran an ApacheBench process that issued 10,000                                               like to ensure that all the evaluated approaches worked at
+requests at different concurrence levels, and the number of                                               the same RSA computation workload. Since the maximum
+HTTPS requests handled per second was shown in Figure 4.                                                  throughput of Copker is around 100 HTTPS requests per
+For Mimosa, the maximum throughput loses 17.6% of its                                                     second (Figure 4), we pick 80 requests per second in this
+local capacity. Mimosa No TSX loses 13.5%, and PolarSSL                                                   experiment.
+loses 6.5%. From the results, we can estimate that the                                                       In Figure 6, the integer, floating point and
+ﬁrst 6.5% loss (for all approaches) should be attributed to                                               memory scores denote the integer instruction performance,
+the unavoidable overhead of SSL and network transmis-                                                     ﬂoating point instruction performance and memory band-
+sion. Disabling kernel preemption has a negative impact on                                                width, respectively. Overall, the single-core scores of Po-
+concurrent tasks, so Mimosa perform worse than the user-                                                  larSSL, Mimosa and Mimosa No TSX are very close,
+space PolarSSL; but Mimosa No TSX performs still a little                                                 except Copker. When Geekbench 3 occupies more cores,
+better than PolarSSL after the number of concurrent requests                                              the overhead for handling the HTTPS requests becomes
+reaches 80. The additional loss of capacity in Mimosa shall                                               nontrivial – there is a clear gap between the baseline scores
+be caused by aborted cycles.                                                                              and others. User-space approaches (i.e., PolarSSL) introduce
+   We measured the HTTPS latency using curl (one client,                                                  a little less impact on concurrent processes than kernel space
+disabling the keep-alive option). The average SSL handshake                                               approaches (i.e., Mimosa and Mimosa No TSX) where
+times were 9.98ms, 9.04ms and 10.94ms, when PolarSSL,                                                     kernel preemption is disabled. In Figure 3, we ﬁnd that
+Mimosa No TSX and Mimosa served in the HTTPS server,                                                      preemption-disabled approaches are more efﬁcient because
+respectively. We also stressed the HTTPS server with differ-                                              more resources are occupied by them. However, this also
+ent loads to measure its 95th percentile using ApacheBench.                                               means that concurrent processes cannot be served in time,
+
+
+
+                                                                                                     12
+                    BaseLine      PolarSSL       Mimosa_No_TSX       Mimosa          Copker                 Table I: Local Performance for Different Key Lengths
+        14000
+
+        12000
+                                                                                                     Key Length (bits)                         1024     2048     3072     4096
+        10000
+                                                                                                     Mimosa (decryptions/sec)                  3726     596       199      76
+                                                                                                     Mimosa No TSX (decryptions/sec)           3798     646       214      95
+        8000
+                                                                                                     #(Mimosa)/#(Mimosa No TSX)                98%      92%      93%      80%
+Score
+
+
+
+
+        6000
+
+        4000
+
+        2000                                                                                         Mimosa with other defenses against cold-boot attacks (and
+           0                                                                                         also other memory disclosure attacks) on private keys.
+                Integer   Floating Memory   Overall      Integer   Floating Memory    Overall
+                           point                                    point
+                            Single-core                            Multi-core
+                                                                                                     A. Validation
+                                                                                                        To validate that software memory disclosure attacks can-
+   Figure 6: Geekbench 3 Scores under RSA Computations                                               not obtain the sensitive information of Mimosa, we im-
+                                                                                                     plemented a privileged “attack” program (the validator),
+                                                                                                     which actively reads the memory addresses used in Mimosa
+as shown in Figure 6. Meanwhile, Mimosa No TSX intro-                                                through the /dev/mem interface. These memory locations
+duces less overhead than Mimosa, because Mimosa has to                                               are ﬁxed once Mimosa has been loaded. /dev/mem is
+waste some aborted cycles. Last, we see a signiﬁcant drop                                            a virtual device that provides an interface to access the
+in Copker for both the single-core mode and the multi-core                                           system’s physical memory, if kernel is conﬁgured with
+mode, because all other CPU cores are forced to enter the                                            CONFIG_STRICT_DEVMEM disabled. Speciﬁcally, every
+no-fill cache-ﬁlling mode when Copker is running. That                                               second, the validator read the global array that stores the
+is, the benchmark runs without caches at times.                                                      plaintext private keys in Mimosa. We kept the validator
+                                                                                                     running for more than 5 hours (approximately 20,000 reads),
+D. Scalability                                                                                       while there were 256 threads repeatedly calling the Mimosa
+   Finally, we evaluated the performance of Mimosa with                                              services at the full speed. Throughout the experiment, the
+growing RSA key lengths, to prove its potential applicability                                        validator returned cleared data only. That is, the attacks are
+to other cryptographic algorithms requiring more memory                                              unable to read any sensitive information in Mimosa. Note
+and heavier computation. In this experiment, Mimosa ran                                              that our “attack” program is much more powerful than the
+locally to accomplish the maximum performance (decryption                                            real-world software memory disclosure attacks, because this
+operations per second). We can see from Table I that as the                                          program runs with the root privilege and knows the exact
+key length grows, the performance of Mimosa decreases at                                             memory address for sensitive data. As a comparison, when
+a similar pace with Mimosa No TSX. This indicates that                                               we disabled the TSX protection (i.e., Mimosa No TSX),
+the size of L1D caches has not become the bottleneck to                                              almost every access obtained the plaintext private keys.
+support stronger keys for up to 4096-bit RSA.                                                           We also used Kdump to dump the kernel memory to
+   We measured the size of dynamically allocated memory                                              ﬁnd any suspicious occurrence of sensitive data. Kdump
+in a transaction which approximates the whole work set for                                           allows a dump-capture kernel to take a dump of the system
+4096-bit RSA computations. It turned out that the allocated                                          kernel’s physical memory and the register state of other
+memory size was about 9.3 KBytes, which is far less than                                             cores when the system crashes. Note that this mechanism
+the supported write-set size of Intel TSX evaluated in [52],                                         sends non-maskable interprocessor interrupts (IPIs) to other
+26 KBytes. This proves that there is still great potential for                                       CPU cores to halt the system.9 We ran Mimosa inten-
+supporting other memory-hungry algorithms.                                                           sively. Meanwhile, we crashed the system by writing ‘c’
+                                                                                                     to /proc/sysrq-trigger. After dumping the system
+                              VI. S ECURITY A NALYSIS                                                kernel to the disk, we searched for the RSA private key
+   The security goals presented in Section III-A are achieved                                        and the AES master key in the ﬁle. The AES key has two
+with Intel TSX as follows. Any attack that attempts to access                                        forms: the original 128-bit key and 10 rounds key schedule.
+the private keys and sensitive intermediate states during                                            First, for the AES key schedule, we used the AESKeyFinder
+the protected computing phase automatically triggers the                                             tool [36] to analyze the captured image. As a result, we
+hardware abort handler, clearing all sensitive information.                                          found no matching key schedule of the one used in Mimosa.
+If it commits successfully, the transactional execution is                                           Meanwhile, for the original AES key and the RSA private
+guaranteed to be performed within L1D caches and always                                                 9 NMIs destroy atomicity since only local interrupt is disabled. This is
+ends with clearing all sensitive data.                                                               the reason that CPU-bound solutions like Amnesia and Copker suggest
+   In this section, we introduce experimental validations to                                         modifying NMI handlers to immediately clear all sensitive keys [30, 73].
+                                                                                                     Technically, TRESOR and PRIME are subject to similar attacks. However,
+verify that Mimosa has achieved these goals. Then, the                                               in Mimosa, the private key and intermediate states are automatically cleared
+remaining attack surfaces are discussed, and we compare                                              once NMIs happen, eliminating the need to modify NMI handlers.
+
+
+
+
+                                                                                                13
+key, we used the bit string matching program bgrep to                 performance of Mimosa No TSX degraded 42.0% in the
+search for (pieces of) the known keys. The image had no               same experiment; and the degradation of original PolarSSL
+matching of both the AES and RSA keys (including p, q,                is 44.8%. Therefore, only about 30% of the performance
+d and other CRT elements). We have never found a binary               degradation was caused by the use of TSX in Mimosa and
+sequence that overlaps for more than 3 bytes with any key.            aborts due to intensive memory access, and about 40%
+On the contrary, when the same experiment was conducted               was by the resource occupation of STREAM. We also
+on Mimosa No TSX, we got a great deal of copies of both               measured the abort cycle ratio in Mimosa – it raised to
+the AES master key and the private keys. They came from               52% under the “DoS attacks”, compared with less than 5%
+three sources. First, Kdump dumped the register states of             in normal settings (see Section V-A). We have tried other
+all the cores when the system crashed. Second, interrupted            different memory-intensive programs, and all of them have
+threads left the decrypted keys uncleared. Third, the process         less performance impact. Note that, even in this under-attack
+control blocks of the threads contained the register states as        case, Mimosa has performance advantage over the existing
+a result of context switching.                                        CPU-bound solutions (PRIME and Copker, see Table II).
+   We did not launch a cold-boot attack or probe the bus                 Attackers might attempt to exploit side channels to com-
+to validate that these is no data leakage to the RAM chips.           promise private keys. Cache-based side channels [8, 13] do
+However, according to Intel Architectures Optimization Ref-           not exist in Mimosa, because AES-NI is free of timing at-
+erence Manual [39] (Section 12.1.1), when cache eviction              tacks [41] and the RSA computations are performed entirely
+in the write-set happens, transaction will abort immediately,         in caches. Other timing attacks [6, 15] against PolarSSL used
+thus modiﬁed data are discarded inside L1D caches. Note               in the current Mimosa implementation, can be prevented by
+that the plaintext private keys and other sensitive interme-          RSA-blinding [15], which will be in our future work.
+diate states are in the write-set, because they are generated            Implemented as a kernel module, Mimosa needs to as-
+only after the transaction starts. Therefore, sensitive data          sume the integrity of OS kernel, so integrity protections are
+would appear nowhere other than L1D caches. We would                  required to work complementarily. While the kernel integrity
+also like to argue that this character is a necessary require-        solutions protect the Mimosa service binaries from being
+ment to correctly implement Intel TSX. If a modiﬁed cache             modiﬁed, Mimosa prevents the memory disclosure attacks
+line is evicted to some place outside the boundary of Intel           that do not violate the integrity of executable binaries. Most
+TSX, its value will be available to other components – an             existing OS integrity solutions are based on virtualization
+obvious contradiction to the nature of transactional memory.          such as SecVisor [70], SBCFI [64], OSck [38] and Lares
+                                                                      [63], while kGuard [47] augments the kernel with inline
+B. Remaining Attack Surface                                           guards. Integrating Mimosa with these solutions will be also
+   Mimosa relies on Intel TSX to ensure the conﬁdentiality            included in our future work.
+of the protected RSA private key in the protected computing              TRESOR-HUNT [11] exhibits an advanced DMA attack
+phases. However, the CPU cache which is the base of TSX               that injects malicious codes into OS kernel (i.e., breaks
+is constrained in size and shared among all cores. This               the integrity of kernel) and then accesses the AES key in
+might lead to denial of service (DoS) attacks. Most Intel             debug registers. Fortunately, this attack can be countered by
+CPUs implement 8-way set associative L1D cache, so 9                  conﬁguring IOMMU [76], monitoring bus activities [75],
+memory addresses in the write-set mapping to the same                 or leveraging the system management mode (SMM) [85].
+cache set will abort the transaction. Moreover, Intel does            Laser scan, another physical memory disclosure attack, was
+not guarantee all cache lines of a cache set can be attributed        proposed to read information in power-on smart cards [68].
+to the transactional execution. Besides, a process with very          But this method needs to depackage the chip to remove metal
+intensive memory accesses may halt the Mimosa service too,            layers, and requires the chip be halted in the target state (i.e.,
+because there is a big chance that this process will evict            no update operation during the scan). So it is not a threaten
+the cache lines that Mimosa is occupying due to shared L3             of Mimosa.
+caches.
+   We evaluated how seriously a memory-intensive program              C. Comparison
+would impact Mimosa, by launching the memory test of                     Currently, there are three implementations of asymmetric
+the Geekbench 3 benchmark concurrently with Mimosa.                   cryptosystems that are resistant to cold-boot attacks, namely,
+In this experiment, 4 kinds of STREAM workloads were                  PRIME [29], Copker [30] and the proposed work. These
+performed on all CPU cores, resulting in 10.3 GBytes                  solutions adopt the same key-encryption-key structure, in
+memory transferred per second. The machine (clean envi-               which an AES master key is stored in privileged CPU regis-
+ronment) supports a maximum transfer rate of 13.7GB/s.                ters throughout the operation of the system. The private key
+The average performance of Mimosa fell to 137 decryptions             is decrypted on demand to perform RSA decryption or sign-
+per second. That is a degradation of 77.0%, compared with             ing. Table II summaries the properties of three approaches in
+the original result of 596 per second in Table I. Meanwhile,          terms of OS security assumption, efﬁciency and private-key
+
+
+
+
+                                                                 14
+                           Table II: Comparison of the RSA Implementations against Cold-boot Attacks
+                                OS Security Assumption                                    Efﬁciency                 Private-Key Computation
+      Solution
+                      Master Key Protection Private Key Protection                  Compared with PolarSSL          Implementation Language
+       Mimosa                 X+D                     X                                  Comparable                            C
+       PRIME                  X+D                    X+A                              Approximately 1/9†                    Assembly
+       Copker                 X+D                   X+A+R                             Approximately 1/4‡                       C
+   X: The integrity of executable binary in kernel.                                 D: No illegal access to debug registers.
+   A: Atomicity guarantee of private-key computations.                              R: No illegal memory read operation.
+   †: It is drawn directly from [29].
+   ‡: It is about the number of separate cache sets divided by that of cores [30]. Intel Core i7 has 4 cores with shared L3 caches.
+
+
+
+computation implementation. Hardware assumptions are not                        enforce this principle, ensuring that the private keys are
+shown in this Table, such as Intel TSX, cache-ﬁlling modes,                     cleared after computations and appear only in CPU caches.
+CPU privilege rings, etc.. Firstly, TRESOR [56] is used in                      More importantly, Mimosa reactively clears the sensitive
+all three solutions to protect the AES master key, the security                 data whenever an attack attempt is detected.
+of which depends on the integrity of the kernel executable                         AESSE [55], TRESOR [56] and Amnesia [73] are pro-
+without interfaces to debug registers. However, the private                     posed to prevent the cold-boot attack [32] on full-disk
+key protections are very different:                                             encryption, by storing AES keys in registers only. This
+   • PRIME uses AVX registers to store private keys, and                        CPU-bound approach is extended to the asymmetric crypto-
+      requires atomicity guarantee of private-key computa-                      graphic algorithms that require much more storages. Using
+      tions; otherwise, the unprivileged AVX registers may be                   the AES key protected by TRESOR as a key-encryption
+      accessed by attackers who interrupts the computations.                    key, PRIME [29] implemented the RSA computations in
+   • Copker depends on both process isolation from OS                           AVX registers while Copker [30] did it in caches. Mimosa
+      as well as atomicity guarantee of private-key compu-                      implements the RSA algorithm against cold-boot attacks, but
+      tations, because illegal memory read operations will                      provides much better performance than PRIME and Copker.
+      synchronize the private key to RAM chips when it is                          The register-based AES implementations such as TRE-
+      decrypting or signing messages.                                           SOR can also prevent read-only DMA attacks [7, 12, 76] that
+   • Mimosa only assumes the kernel integrity, and its                          passively read from memory. Advanced DMA attacks [11]
+      atomicity is guaranteed by hardware but not OS.                           can exploit malicious ﬁrmware to actively write injected
+                                                                                codes into the memory space of OS kernel, and then
+   Secondly, with the hardware support from Intel TSX, Mi-
+                                                                                access the keys in registers. This advanced DMA attack
+mosa signiﬁcantly outperforms PRIME and Copker. Finally,
+                                                                                can be detected or restricted by conﬁguring IOMMU [76],
+because the private-key computation is implemented in C-
+                                                                                monitoring bus activities [75], leveraging SMM [85], or the
+language, it is easier for Mimosa and Copker to support
+                                                                                timed challenge-response protocol [51].
+other asymmetric algorithms such as DSA and ECDSA.
+                                                                                   PixelVault uses GPUs as the secure container for cryp-
+                      VII. R ELATED W ORK                                       tographic computing [81]. All sensitive data and executable
+                                                                                binaries are loaded into the caches and registers of GPUs
+A. Attack and Defense on Cryptographic Keys                                     in the initialization phase, so (malicious) binaries on CPUs
+   As veriﬁed by the experiments [35], more copies of cryp-                     cannot access these data and binaries on GPUs. Therefore,
+tographic keys in memory result in a greater leakage risk.                      it does not require the integrity of OS kernel except during
+Several works have been done to minimize the occurrence                         initialization. PixelVault requires GPUs dedicated for cryp-
+of sensitive data. Secure deallocation [18] erases data either                  tographic computing; however, Mimosa dynamically builds
+on deallocation or within a short and predictable period,                       secure containers within CPUs, and releases resources when
+reducing the copies of sensitive data in unallocated memory.                    not in-use.
+Harrison et al. provide ways to keep only one copy of                              Intel Software Guard eXtensions (SGX) [44] plan to
+cryptographic keys in allocated memory [35]. In [61], a                         provide a hardware-enabled secure container that is isolated
+1024-bit RSA private key is scrambled and dispersed in                          from other processes. Conﬁdentiality and integrity of the
+memory, but re-assembled in x86 SSE XMM registers when                          protected process will be maintained even in the presence
+computations are needed, to achieve no copy of private keys                     of privileged malware. Although SGX is not commercially
+in memory. To avoid sensitive data being leaked to disks,                       ready, it shows the same tendency and potential as TSX that
+Scrash [14] removes sensitive data from crash reports in the                    secure systems can be built on top of hardware features.
+case of program failures. Mimosa follows the same spirit                           There are cryptographic methods that mitigate the attacks
+that the sensitive cryptographic keys shall appear in minimal                   on cryptographic keys. Threshold cryptography [26] splits
+locations and minimal periods, and we employ HTM to                             the key into multiple parts to withstand partial disclosure.
+
+
+
+
+                                                                           15
+Leakage-resilient cryptography [4, 5] is secure against mem-          and code functions [72], and these transaction semantics are
+ory attacks where the adversary measures a large fraction of          used to recover a system from failures.
+the bits of keys. However, these solutions become useless
+if the attackers compromise all bits of the key step by                                   VIII. C ONCLUSION
+step. In order to prevent cross-VM side-channel attacks                  We present Mimosa, an implementation of the RSA cryp-
+[86], Hermes [62] applied threshold cryptography to build             tosystem with substantially improved security guarantees on
+a cryptographic system on several virtual machines in the             the private keys. With the help of HTM, Mimosa ensures that
+cloud, each of which hold a partition of the private key. The         only Mimosa itself is able to access plaintext private keys
+key is re-shared periodically in Hermes to invalidate the             in a private-key computation transaction. Any unauthorized
+compromised partitions. White-box cryptography [19, 20]               access would automatically trigger a transaction abort, which
+plants a ﬁxed key into the algorithm implementation. Even if          immediately clears all sensitive data and terminates the
+an attacker obtains the entire memory, he or she cannot ﬁnd           cryptographic computations. This thwarts software memory
+out the key. However, white-box cryptography has efﬁciency            disclosure attacks that exploit vulnerabilities to stealthily
+limits and is not applicable to asymmetric cryptographic              read sensitive data from memory without breaking the
+algorithm so far.                                                     integrity of executable binaries. Meanwhile, the whole pro-
+                                                                      tected computing environment is constrained in CPU caches,
+B. Transactional Memory Implementation                                so Mimosa is immune to cold-boot attacks on RAM chips.
+  Various transactional memory solutions have been pro-                  We implemented the Mimosa prototype with Intel TSX.
+posed, from hardware-based solutions [2, 27, 33, 40, 45, 54,          We have simulated the most powerful software memory
+82] to software transactional memory (STM) [16, 34, 60, 71]           disclosure “attacks” and validated that unauthorized access
+and hybrid schemes [25, 49]. HTM pushes transactional                 to sensitive data could only obtain erased or encrypted copies
+memory primitives into hardware, hence minimizes perfor-              of private keys. Kernel dump when Mimosa is running fails
+mance overheads greatly.                                              to capture any sensitive content, either. Moreover, perfor-
+  HTM usually temporarily stores updated memory in CPU-               mance evaluation shows that Mimosa exhibits comparable
+bound caches or store buffers [2, 27, 33, 45, 82] before              efﬁciency with conventional RSA implementations, which
+commit, and discards the modiﬁed data on aborts. Another              do not provide the mentioned security guarantees. We also
+hardware solution, LogTM [54] updates memory directly                 demonstrate that Mimosa serves well in the real-world
+and saves the unmodiﬁed value in a per-thread memory log;             applications, e.g., HTTPS service.
+on aborts, state is restored by inspecting through the logs.
+                                                                                         ACKNOWLEDGEMENT
+C. Transactional Memory Application                                      Le Guan, Jingqiang Lin, Jiwu Jing and Jing Wang were
+   Transactional memory boosts thread-level parallelism, and          partially supported by National 973 Program of China under
+is applied in different services such as game servers [53, 87]        award No. 2013CB338001 and Strategy Pilot Project of Chi-
+and database systems [46] to improve performance.                     nese Academy of Sciences under award No. XDA06010702.
+   By maintaining security-relevant shared resources in the           Bo Luo was partially supported by NSF OIA-1028098, NSF
+read/write-sets of Haskell STM [34], TMI enforces autho-              CNS-1422206 and University of Kansas GRF-2301876. The
+rization policies whenever such a resource is accessed [9,            authors would like to thank Dr. Yuan Zhao at Institute of
+10]. TMI and Mimosa depend on transactional memory to                 Information Engineering, Chinese Academy of Sciences,
+inspect all accesses to sensitive resources. TMI enforces             Prof. Peng Liu at Pennsylvania State University and the
+authorization on every access, while Mimosa ensures con-              anonymous reviewers for their valuable comments.
+ﬁdentiality by clearing sensitive keys once any illegal read
+operation occurs.                                                                             R EFERENCES
+   TxIntro [52] is another application of Intel TSX. It lever-         [1] O. Aciicmez, W. Schindler, and C. Koc, “Cache based
+ages the strong atomicity of HTM to synchronize virtual                    remote timing attack on the AES,” in Topics in Cryp-
+machine introspection (VMI) and guest OS execution, so                     tology - CT-RSA, 2007, pp. 271–286.
+that VMI is performed more timely and consistently. TxIntro            [2] Advanced Micro Devices, “Advanced Synchroniza-
+and Mimosa use Intel TSX in very different ways. TxIntro                   tion Facility, proposed architectural speciﬁcation (revi-
+monitors the read-set to detect concurrent update operations               sion 2.1),” 2009, http://developer.amd.com/wordpress/
+that cause inconsistence, while Mimosa monitors the write-                 media/2013/02/45432-ASF Spec 2.1.pdf.
+set to detect illegal concurrent read operations.                      [3] Ady       Tal,     “Intel     Software      Development
+   Transactional memory improves the multi-thread support                  Emulator,”       http://software.intel.com/en-us/articles/
+in dynamic binary translation to guarantee correct execution               intel-software-development-emulator.
+of concurrent threads [21]. In addition, the abstraction of            [4] A. Akavia, S. Goldwasser, and V. Vaikuntanathan,
+transactional memory is extended to kernel extensions [69]                 “Simultaneous hardcore bits and cryptography against
+
+
+
+
+                                                                 16
+     memory attacks,” in 6th Theory of Cryptography Con-                 Management (DRM), 2002, pp. 1–15.
+     ference (TCC), 2009, pp. 474–495.                              [20] ——, “White-box cryptography and an AES imple-
+ [5] J. Alwen, Y. Dodis, and D. Wichs, “Survey: Leak-                    mentation,” in 9th International Workshop on Selected
+     age resilience and the bounded retrieval model,” in                 Areas in Cryptography (SAC), 2002, pp. 250–270.
+     4th International Conference on Information Theoretic          [21] J. Chung, M. Dalton, H. Kannan, and C. Kozyrakis,
+     Security (ICITS), 2010, pp. 1–18.                                   “Thread-safe dynamic binary translation using trans-
+ [6] C. Arnaud and P.-A. Fouque, “Timing attack against                  actional memory,” in 14th IEEE Symposium on High
+     protected RSA-CRT implementation used in PolarSS-                   Performance Computer Architecture (HPCA), 2008,
+     L,” in Topics in Cryptology - CT-RSA, 2013, pp. 18–33.              pp. 279–289.
+ [7] M. Becher, M. Dornseif, and C. Klein, “Firewire:               [22] C. Cowan, C. Pu, D. Maier et al., “StackGuard: Au-
+     All your memory are belong to us,” in 6th Annual                    tomatic adaptive detection and prevention of buffer-
+     CanSecWest Conference, 2005.                                        overﬂow attacks,” in 7th USENIX Security Symposium,
+ [8] D. Bernstein, “Cache-timing attacks on AES,” 2004,                  1998.
+     http://cr.yp.to/antiforgery/cachetiming-20041111.pdf.          [23] C. Cowan, S. Beattie, J. Johansen, and P. Wagle,
+ [9] A. Birgisson, M. Dhawan, U. Erlingsson et al., “En-                 “PointGuardTM: Protecting pointers from buffer over-
+     forcing authorization policies using transactional mem-             ﬂow vulnerabilities,” in 12th USENIX Security Sympo-
+     ory introspection,” in 15th ACM Conference on Com-                  sium, 2003.
+     puter and Communications Security (CCS), 2008, pp.             [24] CVE        Details,     “Linux   kernel     vulnerability
+     223–234.                                                            statistics,”       http://www.cvedetails.com/product/47/
+[10] A. Birgisson and U. Erlingsson, “An implementation                  Linux-Linux-Kernel.html, accessed in November
+     and semantics for transactional memory introspection                2014.
+     in Haskell,” in 4th ACM SIGPLAN Workshop on                    [25] P. Damron, A. Fedorova, Y. Lev et al., “Hybrid trans-
+     Programming Languages and Analysis for Security                     actional memory,” in 12th International Conference on
+     (PLAS), 2009, pp. 87–99.                                            Architectural Support for Programming Languages and
+[11] E.-O. Blass and W. Robertson, “TRESOR-HUNT:                         Operating Systems (ASPLOS), 2006, pp. 336–346.
+     Attacking CPU-bound encryption,” in 28th Annual                [26] Y. Desmedt and Y. Frankel, “Threshold cryptosystems,”
+     Computer Security Applications Conference (ACSAC),                  in Advances in Cryptology - CRYPTO, 1989, pp. 307–
+     2012, pp. 71–78.                                                    315.
+[12] B. Bock, “Firewire-based physical security attacks on          [27] D. Dice, Y. Lev, M. Moir et al., “Early experience
+     Windows 7, EFS and BitLocker,” 2009.                                with a commercial hardware transactional memory
+[13] J. Bonneau and I. Mironov, “Cache-collision timing at-              implementation,” in 14th International Conference on
+     tacks against AES,” in 8th Workshop on Cryptographic                Architectural Support for Programming Languages and
+     Hardware and Embedded Systems (CHES), 2006, pp.                     Operating Systems (ASPLOS), 2009, pp. 157–168.
+     201–215.                                                       [28] A. Dunn, M. Lee, S. Jana et al., “Eternal sunshine of
+[14] P. Broadwell, M. Harren, and N. Sastry, “Scrash: A                  the spotless machine: Protecting privacy with ephemer-
+     system for generating secure crash information,” in                 al channels,” in 10th USENIX Conference on Operating
+     12th USENIX Security Symposium, 2003.                               Systems Design and Implementation (OSDI), 2012, pp.
+[15] D. Brumley and D. Boneh, “Remote timing attacks are                 61–75.
+     practical,” Computer Networks, vol. 48, no. 5, pp. 701–        [29] B. Garmany and T. Müller, “PRIME: Private RSA
+     716, 2005.                                                          infrastructure for memory-less encryption,” in 29th
+[16] B. Carlstrom, A. McDonald, H. Chaﬁ et al., “The                     Annual Computer Security Applications Conference
+     Atomos transactional programming language,” in ACM                  (ACSAC), 2013.
+     SIGPLAN Conference on Programming Language De-                 [30] L. Guan, J. Lin, B. Luo, and J. Jing, “Copker: Com-
+     sign and Implementation (PLDI), 2006, pp. 1–13.                     puting with private keys without RAM,” in 21st ISOC
+[17] J. Chow, B. Pfaff, T. Garﬁnkel et al., “Understanding               Network and Distributed System Security Symposium
+     data lifetime via whole system simulation,” in 13th                 (NDSS), 2014.
+     USENIX Security Symposium, 2004.                               [31] G. Guninski, “Linux kernel 2.6 fun, Windoze is a
+[18] J. Chow, B. Pfaff, T. Garﬁnkel, and M. Rosen-                       joke,” 2005, http://www.guninski.com/where do you
+     blum, “Shredding your garbage: Reducing data lifetime               want billg to go today 3.html.
+     through secure deallocation,” in 14th USENIX Security          [32] J. Halderman, S. Schoen, N. Heninger et al., “Lest we
+     Symposium, 2005.                                                    remember: Cold boot attacks on encryption keys,” in
+[19] S. Chow, P. Eisen, H. Johnson, and P. van Oorschot,                 17th USENIX Security Symposium, 2008.
+     “A white-box DES implementation for DRM appli-                 [33] L. Hammond, V. Wong, M. Chen et al., “Transac-
+     cations,” in 2nd ACM Workshop on Digital Rights                     tional memory coherence and consistency,” in ACM
+
+
+
+
+                                                               17
+     SIGARCH Computer Architecture News, vol. 32, 2004,               [49] S. Kumar, M. Chu, C. Hughes et al., “Hybrid trans-
+     p. 102.                                                               actional memory,” in 11th ACM SIGPLAN Symposium
+[34] T. Harris, S. Marlow, S. Peyton-Jones, and M. Herli-                  on Principles and Practice of Parallel Programming
+     hy, “Composable memory transactions,” in 10th ACM                     (PPoPP), 2006, pp. 209–220.
+     SIGPLAN Symposium on Principles and Practice of                  [50] M. Lafon and R. Francoise, “CAN-2005-0400: Infor-
+     Parallel Programming (PPoPP), 2005, pp. 48–60.                        mation leak in the Linux kernel ext2 implementation,”
+[35] K. Harrison and S. Xu, “Protecting cryptographic keys                 2005, http://www.securiteam.com.
+     from memory disclosure attacks,” in 37th IEEE/IFIP               [51] Y. Li, J. McCune, and A. Perrig, “VIPER: Verifying
+     International Conference on Dependable Systems and                    the integrity of peripherals’ ﬁrmware,” in 18th ACM
+     Networks (DSN), 2007, pp. 137–143.                                    Conference on Computer and Communications Securi-
+[36] N. Heninger and A. Feldman, “AESKeyFinder,” https:                    ty (CCS), 2011, pp. 3–16.
+     //citp.princeton.edu/research/memory/code/.                      [52] Y. Liu, Y. Xia, H. Guan et al., “Concurrent and
+[37] M. Herlihy and J. Moss, “Transactional memory: Ar-                    consistent virtual machine introspection with hardware
+     chitectural support for lock-free data structures,” in                transactional memory,” in 20th IEEE Symposium on
+     20th International Symposium on Computer Architec-                    High Performance Computer Architecture (HPCA),
+     ture (ISCA), 1993, pp. 289–300.                                       2014, pp. 416–427.
+[38] O. Hofmann, A. Dunn, S. Kim et al., “Ensuring                    [53] D. Lupei, B. Simion, D. Pinto et al., “Transaction-
+     operating system kernel integrity with OSck,” in 16th                 al memory support for scalable and transparent par-
+     International Conference on Architectural Support for                 allelization of multiplayer games,” in 5th European
+     Programming Languages and Operating Systems (AS-                      Conference on Computer Systems (EuroSys), 2010, pp.
+     PLOS), 2011, pp. 279–290.                                             41–54.
+[39] Intel Corporation, “Intel 64 and IA-32 architectures             [54] K. Moore, J. Bobba, M. Moravan et al., “LogTM: Log-
+     optimization reference manual.”                                       based transactional memory,” in 12th IEEE Symposium
+[40] ——, “Chapter 8: Intel transactional memory synchro-                   on High Performance Computer Architecture (HPCA),
+     nization extensions,” in Intel Architecture Instruction               2006, pp. 254–265.
+     Set Extensions Programming Reference, 2012.                      [55] T. Müller, A. Dewald, and F. Freiling, “AESSE: A
+[41] ——, “Intel advanced encryption standard (AES) new                     cold-boot resistant implementation of AES,” in 3rd
+     instructions set (revision 3.01),” 2012.                              European Workshop on System Security (EuroSec),
+[42] ——, “Desktop 4th generation Intel Core processor                      2010, pp. 42–47.
+     family, speciﬁcation update,” 2014.                              [56] T. Müller, F. Freiling, and A. Dewald, “TRESOR runs
+[43] ——,         “Intel    Core       M-5Y71       processor,”             encryption securely outside RAM,” in 20th USENIX
+     2014,               http://ark.intel.com/products/84672/              Security Symposium, 2011.
+     Intel-Core-M-5Y71-Processor-4M-Cache-up-to-2                     [57] National Vulnerability Database, “CVE-2014-0069,”
+     90-GHz.                                                               http://web.nvd.nist.gov/view/vuln/detail?vulnId=
+[44] ——, “Intel Software Guard Extensions Program-                         CVE-2014-0069.
+     ming Reference,” 2014, https://software.intel.com/sites/         [58] ——, “CVE-2014-0160,” http://web.nvd.nist.gov/view/
+     default/ﬁles/managed/48/88/329298-002.pdf.                            vuln/detail?vulnId=CVE-2014-0160.
+[45] C. Jacobi, T. Slegel, and D. Greiner, “Transaction-              [59] ——, “CVE-2014-4653,” http://web.nvd.nist.gov/view/
+     al memory architecture and implementation for IBM                     vuln/detail?vulnId=CVE-2014-4653.
+     System Z,” in 45th Annual IEEE/ACM International                 [60] Y. Ni, A. Welc, A.-R. Adl-Tabatabai et al., “Design and
+     Symposium on Microarchitecture (MICRO), 2012, pp.                     implementation of transactional constructs for C/C++,”
+     25–36.                                                                in 23rd ACM SIGPLAN Conference on Object-Oriented
+[46] T. Karnagel, R. Dementiev, R. Rajwar et al., “Improv-                 Programming Systems Languages and Applications
+     ing in-memory database index performance with Intel                   (OOPSLA), 2008, pp. 195–212.
+     transactional synchronization extensions,” in 20th IEEE          [61] T. Parker and S. Xu, “A method for safekeeping
+     Symposium on High Performance Computer Architec-                      cryptographic keys from memory disclosure attacks,”
+     ture (HPCA), 2014, pp. 476–487.                                       in 1st International Conference on Trusted Systems
+[47] V. Kemerlis, G. Portokalidis, and A. Keromyti, “k-                    (INTRUST), 2010, pp. 39–59.
+     Guard: Lightweight kernel protection against return-             [62] E. Pattuk, M. Kantarcioglu, Z. Lin, and H. Ulusoy,
+     to-user attacks,” in 21st USENIX Security Symposium,                  “Preventing cryptographic key leakage in cloud virtual
+     2012.                                                                 machines,” in 23rd USENIX Security Symposium, 2014.
+[48] V. Kolontsov, “WU-FTPD core dump vulnerability (the              [63] B. Payne, M. Carbone, M. Sharif, and W. Lee, “Lares:
+     old patch doesn’t work),” 1997, http://insecure.org/                  An architecture for secure active monitoring using
+     sploits/ftpd.pasv.html.                                               virtualization,” in 29th IEEE Symposium on Security
+
+
+
+
+                                                                 18
+     and Privacy (S&P), 2008, pp. 233–247.                               before release,” 2013, https://cwe.mitre.org/data/
+[64] N. Petroni and M. Hicks, “Automated detection of                    deﬁnitions/226.html.
+     persistent kernel control-ﬂow attacks,” in 14th ACM            [79] Unknown author, “Solaris (and others) ftpd core dump
+     Conference on Computer and Communications Securi-                   bug,” 1996, http://insecure.org/sploits/ftpd.pasv.html.
+     ty (CCS), 2007, pp. 103–115.                                   [80] P. van Dijk, “Coredump hole in imapd and ipop3d in
+[65] T. Pettersson, “Cryptographic key recovery from Lin-                slackware 3.4,” 1998, http://www.insecure.org/sploits/
+     ux memory dumps,” in Chaos Communication Camp,                      slackware.ipop.imap.core.html.
+     2007.                                                          [81] G. Vasiliadis, E. Athanasopoulos, M. Polychronakis,
+[66] Primate Labs, “Geekbench 3,” http://www.primatelabs.                and S. Ioannidis, “PixelVault: Using GPUs for securing
+     com/geekbench/.                                                     cryptographic operations,” in 21st ACM Conference on
+[67] Roberto A. Vitillo, “Linux proﬁling with performance                Computer and Communications Security (CCS), 2014,
+     counters,” https://perf.wiki.kernel.org/index.php/Main              pp. 1131–1142.
+     Page.                                                          [82] A. Wang, M. Gaudet, P. Wu et al., “Evaluation of Blue
+[68] D. Samyde, S. Skorobogatov, R. Anderson, and J.-J.                  Gene/Q hardware support for transactional memories,”
+     Quisquater, “On a new way to read data from memory,”                in 21st International Conference on Parallel Architec-
+     in 1st IEEE Security in Storage Workshop, 2002, pp.                 tures and Compilation Techniques (PACT), 2012, pp.
+     65–69.                                                              127–136.
+[69] M. Seltzer, Y. Endo, C. Small, and K. Smith, “Dealing          [83] R. Wartell, V. Mohan, K. Hamlen, and Z. Lin, “Bina-
+     with disaster: Surviving misbehaved kernel extension-               ry stirring: Self-randomizing instruction addresses of
+     s,” in 2nd USENIX Symposium on Operating Systems                    legacy x86 binary code,” in 19th ACM Conference on
+     Design and Implementation (OSDI), 1996, pp. 213–                    Computer and Communications Security (CCS), 2012,
+     227.                                                                pp. 157–168.
+[70] A. Seshadri, M. Luk, N. Qu, and A. Perrig, “SecVisor:          [84] R. Yoo, C. Hughes, K. Lai, and R. Rajwar, “Perfor-
+     A tiny hypervisor to provide lifetime kernel code                   mance evaluation of Intel transactional synchronization
+     integrity for commodity OSes,” in ACM Symposium on                  extensions for high-performance computing,” in Inter-
+     Operating Systems Principles (SOSP), 2007, pp. 335–                 national Conference for High Performance Computing,
+     350.                                                                Networking, Storage and Analysis (SC), 2013.
+[71] N. Shavit and D. Touitou, “Software transactional              [85] F. Zhang, “IOCheck: A framework to enhance the
+     memory,” Distributed Computing, vol. 10, no. 2, pp.                 security of I/O devices at runtime,” in the International
+     99–116, 1997.                                                       Workshop, in conjunction with 43rd IEEE/IFIP Con-
+[72] S. Sidiroglou and A. Keromytis, “Execution trans-                   ference on Dependable Systems and Networks (DSN),
+     actions for defending against software failures: Use                2013, pp. 1–4.
+     and evaluation,” International Journal of Information          [86] Y. Zhang, A. Juels, M. Reiter, and T. Ristenpart,
+     Security, vol. 5, no. 2, pp. 77–91, 2006.                           “Cross-VM side channels and their use to extract
+[73] P. Simmons, “Security through Amnesia: A software-                  private keys,” in 19th ACM Conference on Computer
+     based solution to the cold boot attack on disk encryp-              and Communications Security (CCS), 2012, pp. 305–
+     tion,” in 27th Annual Computer Security Applications                316.
+     Conference (ACSAC), 2011, pp. 73–82.                           [87] F. Zyulkyarov, V. Gajinov, O. Unsal et al., “Atomic
+[74] sp00n, “Security Dynamics FTP server core problem,”                 Quake: Using transactional memory in an interactive
+     1997, http://insecure.org/sploits/solaris.secdynamics.              multiplayer game server,” in 14th ACM SIGPLAN
+     core.html.                                                          Symposium on Principles and Practice of Parallel
+[75] P. Stewin, “A primitive for revealing stealthy                      Programming (PPoPP), 2009, pp. 25–34.
+     peripheral-based attacks on the computing platform’s
+     main memory,” in 16th International Symposium on
+     Research in Attacks, Intrusions and Defenses (RAID),
+     2013, pp. 1–20.
+[76] P. Stewin and I. Bystrov, “Understanding DMA mal-
+     ware,” in 9th Conference on Detection of Intrusions
+     and Malware & Vulnerability Assessment (DIMVA),
+     2013, pp. 21–41.
+[77] The MITRE Corporation, “CWE-212: Improper cross-
+     boundary removal of sensitive data,” 2013, https://cwe.
+     mitre.org/data/deﬁnitions/212.html.
+[78] ——, “CWE-226: Sensitive information uncleared
+
+
+
+
+                                                               19
+
