@@ -18,9 +18,11 @@ updated: 2026-10-04
 **The module can be built as soon as E220's module lands. The gate cannot be
 built until E208 lands.** Step 1 writes the module and waits only on E220's
 steps 1 and 2. Steps 2 and 3 are the native gate. They wait on E208's floor,
-because every gate is chirality (`records/author-calls.md:546`), and on
-`enforcement/N52`'s `gj-run`. Until step 2 lands, the module is `built` and not
-`enforced`.
+because every gate is chirality (`records/author-calls.md:546`), and on the
+bounded child run that E208's `gj-run` needs (`records/author-calls.md:703`).
+That run's roster row is not yet opened. No `enforcement/N52` exists, since the
+enforcement roster ends at `N51` (`docs/arcs/enforcement-arc.md:605`). Until
+step 2 lands, the module is `built` and not `enforced`.
 
 - **After this runs:**
   - `lib/crypto/shamir-refresh.chiral` holds:
@@ -48,7 +50,7 @@ because every gate is chirality (`records/author-calls.md:546`), and on
   `:244-256`). `native-protocol/N7` builds it beside E220.
 - **The calls the design handed to this SPEC, taken here:**
   - **One `lib/` file or a section of E220's module (design `:330-331`):
-    its own file.** E220's SPEC is in audit, and its file and mutant list are
+    its own file.** E220's SPEC is `audited`, and its file and mutant list are
     fixed by its catalog row. A section would widen both, which is Shape D.
   - **The split index climbs: `nix > cur`, not only `nix ≠ cur`.** The design
     writes i′ ≠ i (`:212`). The run-time guard compares a set's index with the
@@ -84,15 +86,15 @@ the tree. The design's own probe, `k62/rf.prog`, re-ran in 2.94 s.
 
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
-| E220's module | `sh-split` and `sh-join` to compose (design `:328-330`) | `lib/crypto/` holds `chacha`, `keccak-p` and `poly1305`, and nothing named `prim` or `shamir`. E220's SPEC is `draft`, and its names (`Share`, `sh-split`, `sh-join`, `sh-px`, `sh-take`, `SplitR`, `JoinR`) are its §3 plan (`docs/elements/specs/E220-shamir-over-gf-256-held-SPEC.md:199-218`) | constrains: step 1 **waits on E220 step 2** and re-reads those names as landed |
-| a point other than zero | the join's weights with 0 replaced by x_j (design `:218-219`) | E220's `sh-join` computes weights at zero only (E220 SPEC `:213-218`). No exported weight takes a point | constrains: E221 holds its own `sr-w-at`, w_i(u) = Π_{j≠i} (u ⊕ x_j)·inv(x_i ⊕ x_j), over `crypto/prim`'s `gf-mul` and `gf-inv`. E220's weight is not widened |
+| E220's module | `sh-split` and `sh-join` to compose (design `:328-330`) | `lib/crypto/` holds `chacha`, `keccak-p` and `poly1305`, and nothing named `prim` or `shamir`. E220's SPEC is `audited`. Its step 2 plans `Share`, `SplitR`, `sh-split`, `JoinR` and `sh-join` (`docs/elements/specs/E220-shamir-over-gf-256-held-SPEC.md:213-238`). `sh-take` appears only in its M-K1 mutant (`:370`), and the point scan is named only as `PxR` (`:231-232`). `sh-px` and `sh-take` are the worked example's names (`docs/examples/N07-shamir-gf256.md:249-250`) | constrains: step 1 **waits on E220 step 2** and re-reads those names as landed |
+| a point other than zero | the join's weights with 0 replaced by x_j (design `:218-219`) | E220's `sh-join` computes weights at zero only (E220 SPEC `:231-235`). No exported weight takes a point | constrains: E221 holds its own `sr-w-at`, w_i(u) = Π_{j≠i} (u ⊕ x_j)·inv(x_i ⊕ x_j), over `crypto/prim`'s `gf-mul` and `gf-inv`. E220's weight is not widened |
 | a split index on a share | E214's brand, with a run-time comparison until GAP-29 (design Q8) | E220's `Share` is `(share (px I64) (py Bytes))` with no index. E214 is `design`, and its lowering waits on GAP-29 (`records/lenses/gaps.md:397`) | constrains: `(data RShare () (rshare (six I64) (sh Share)))` wraps E220's record. It has no function field, so the lowering gap stays clear (translation §4 row 5) |
 | "the old set consumed linearly" | a linear binder (design `:210-211`; translation §4 row 13) | Probes `c-once`, `c-twice`, `l-once`, `l-twice` and `c-twice-w`, below. A quantity-1 parameter is honoured for a caller that binds the set at 1. A caller that binds it at ω refreshes twice, and both compile, because a record or `List` never registers as linear (`records/lenses/problems.md` PRB-113, open, no owner) | constrains: the binder is written, and it carries a compile row. Against an ω holder the guarantee is the run-time index comparison. §4 states the limit |
 | a quantity-1 field in the set | not assumed | Probes `e-ok`, `e-dup`, `e-drop` and `u-mut`. A token field at quantity 1 refuses a double use only when the caller is at 1 as well, and with the field at ω (`u-mut`) an ω caller still compiles. A quantity-1 field read inside an ω argument is refused for scaling (`b9`, `c3`) | constrains: not taken. It adds nothing over the parameter until PRB-113 closes |
 | the stale mix | *"an old share joined with a new one wrong on every row"* (catalog row; design bit 1) | Probe `rf3`. Under Shape B's fresh split, old-at-1 and new-at-2 join to s on **exactly 256 of 65,536** rows, the rows where the old a1 equals the new coefficient. The design measured 0 because it refreshed by adding zero with b1 = 91 ≠ 0 | constrains: the gate's row asserts 256 at the declared coefficients, and the refusal does not rest on wrongness. A wrong secret 255 times in 256 is still silent, so the index check carries the refusal (§5 revisit) |
 | names | the prefixes `sr-`, `rf-`, `ri-` and `sj-` | `grep -rnoE '\((def|declare|data) (sr-…|rf-…|ri-…)'` and `'\((jr|sx|ri|rf|sr)-'` over `lib/` and `prog/` return nothing | agrees: the implement run greps every new top-level name again before it lands |
 | the compiler's closure | no file in it imports `crypto/` | the E220 SPEC's check gives 0 `(module crypto/` (E220 SPEC `:98`) | agrees: no generations are owed, and each step re-runs the check |
-| the judge floor and its file kind | E208, native (design Q11) | as E220 §2: no `gate-judge` and no `judge_build`, and E208's ledger row reads `design` (`docs/elements/ledger.md:479`). A judge is raw `.chiral` plus the `.port` files it imports (`records/author-calls.md:698`), and imports nothing it judges | constrains: steps 2 and 3 **wait on E208** steps 1 to 3 and on `N52`'s `gj-run` (`:703`) |
+| the judge floor and its file kind | E208, native (design Q11) | as E220 §2: no `gate-judge` and no `judge_build`, and E208's ledger row reads `design` (`docs/elements/ledger.md:479`). A judge is raw `.chiral` plus the `.port` files it imports (`records/author-calls.md:698`), and imports nothing it judges | constrains: steps 2 and 3 **wait on E208** steps 1 to 3 and on the bounded child run of `:703`, which `gj-run` needs. That call reads `unreviewed`, and its roster row is not yet opened. No `enforcement/N52` exists (`docs/arcs/enforcement-arc.md:605`) |
 | the fixture's output size | none | the k = 2 domain printed through the module is about 6 × 256 B × 256 splits ≈ 393 KB raw, ≈ 786 KB as hex. That is four times E220's unmeasured 197 KB | constrains: T0 measures the capture first. If it fails, the fixture splits by a1 range into separate entry defs, the E220 fallback |
 | the phase number | a new phase | the last registered phase is 38 (`tools/test/run-tests.sh:395`). 39 and 40 are claimed by the E206, E207 and E208 SPECs (E220 SPEC `:106`), and E220 takes the next | constrains: the first free number when step 2 commits |
 
@@ -106,6 +108,7 @@ the tree. The design's own probe, `k62/rf.prog`, re-ran in 2.94 s.
 | `rr` / `rr-m` / `m-relabel` | the reuse row: each new share differs from the old share at its x in every byte, and the mix does not give s. `rr-m` hands the refresh the old coefficients. `m-relabel` evaluates the old polynomial under the new index | 3 / **0** / **0** | 0.12 s |
 | `c-once` / `c-twice` / `c-once-mlin` / `c-twice-w` | refresh with `(1 s RSet)`. A caller at 1 refreshes once; a caller at 1 refreshes twice; the once-caller against a refresh declared at ω; the twice-caller at ω | 2 / **refused** (`linear binder usage mismatch`) / **refused** / 2 (PRB-113) | <0.1 s |
 | `l-once` / `l-twice` | the same with a quantity-1 `(List RS)` parameter, one `case` at the top, and head and tail read freely | 7 / **refused** | <0.1 s |
+| `climb` / `climb-m` / `climb-pre` | added by the SPEC audit. A quantity-1 `(List RS)` refresh that checks `(<i cur nix)` inside its top case: nix < cur refused, nix = cur refused, nix > cur accepted. `climb-m` weakens the check to `(not (=i cur nix))`, the design's i′ ≠ i. `climb-pre` puts the climb check before the case | 7 / **6** (nix < cur accepted) / **refused** (`linear binder usage mismatch`, `l` unused on the refusal arm) | <0.2 s |
 | `p-sock` / `p-vec` | an ω binder of a `porttype` (`Secret`) and of a record with a quantity-1 field (`SockVec`) | refused at load / **0**, the PRB-113 gap reproduced | <0.1 s |
 
 **Mutants, run against `rf2`.** Each is a one-token `sed` of the base.
@@ -129,7 +132,7 @@ the tree. The design's own probe, `k62/rf.prog`, re-ran in 2.94 s.
   - A reuse row of its own.
   - The judge's table is parsed from TSSDRAFT and read by lookup.
   - T0 measures the capture.
-  - The gate steps wait on E208 and `N52`.
+  - The gate steps wait on E208 and on the bounded child run of `:703`.
 - **Refusals:** none. The live code admits Shape B. The climbing index and the
   stale-mix count refine the design's wording without changing its shape, and
   §5 names both as revisits.
@@ -178,10 +181,13 @@ named and left open, and no step needs one of them answered.
     - `rf-split SplitR`.
 
     `(declare sr-refresh (-> I64 I64 I64 Bytes I64 (1 l (List RShare)) RefreshR))`,
-    the arguments being cur, t, n, coefs, nix and l. It checks the climb, the
-    index scan and the stale case, joins by `sh-join`, then calls
-    `sh-split secret t n coefs` and wraps every share at `nix`. The body cases
-    `l` once at the top and reads the head and tail at ω (`l-once`'s form).
+    the arguments being cur, t, n, coefs, nix and l. The body cases `l` once
+    at the top and reads the head and tail at ω (`l-once`'s form). Every check
+    sits inside that case's `cons` arm, in this order: the climb, the index
+    scan, the stale case. It then joins by `sh-join`, calls
+    `sh-split secret t n coefs` and wraps every share at `nix`. A climb check
+    written before the case leaves `l` unused on its refusal arm, and the load
+    refuses it (`linear binder usage mismatch`, probe `climb-pre`).
   - `ReissueR`, which is `ri-ok RShare` or one of these refusals:
     - `ri-zero`;
     - `ri-undecl x`, for x < 0 or x > n;
@@ -190,9 +196,13 @@ named and left open, and no step needs one of them answered.
     - `ri-join JoinR`.
 
     `sr-reissue cur t n x l` checks x first, then the index scan, then the
-    stale case. It then runs E220's point scan, `sh-px`, over the first t
-    shares, so a duplicate x or an x outside 1..255 is refused before any
-    inverse, and returns `rshare cur (share x (sr-at x (take t)))`.
+    stale case. It then runs E220's `sh-join t` over the stripped shares,
+    whose count, point and length checks run before any inverse
+    (E220 SPEC `:231-235`). E220 exports no point scan by name, so a
+    `JoinR` refusal returns `ri-join` whole. Only on `j-ok` does it return
+    `rshare cur (share x (sr-at x (ms-take RShare t l)))`, with `ms-take` from
+    `prelude/list` (`lib/prelude/list.chiral:95`). The join's secret is
+    discarded.
   - Branches read only public values: indices, x, t, n and lengths.
   - A header comment cites the design, `records/author-calls.md:604-605`, and
     PRB-113's limit on the quantity-1 parameter.
@@ -203,7 +213,7 @@ named and left open, and no step needs one of them answered.
     smoke test only.
 - **Size:** M, about 110 lines.
 
-### Step 2: the fixture, the front end, the judge and the run-time rows. **Waits on E208** (steps 1 to 3), **`enforcement/N52`**, and step 1
+### Step 2: the fixture, the front end, the judge and the run-time rows. **Waits on E208** (steps 1 to 3), **the bounded child run of `records/author-calls.md:703`** (its roster row not yet opened), and step 1
 - **Target:**
   - `tools/test/samples/e221_refresh_fixture.chiral` (new), raw, which asserts
     nothing;
@@ -230,13 +240,16 @@ named and left open, and no step needs one of them answered.
       `sr-reissue` at x = 5 over the first three.
     - **`ix`**: the new index of every `rf-ok`, plus the old set offered again
       to `sr-join` and `sr-refresh` after its refresh, with the constructors.
+      The `sr-refresh` call passes a climbing nix (3 at cur = 2), since the
+      climb is checked first and nix ≤ cur would answer `rf-noclimb` before
+      the stale case is reached.
     - **`ref`**: one call per refusal, each printed as its constructor and
       fields:
       - reissue at x = 0;
       - reissue at x = n + 1;
       - reissue with x = −1;
       - a mixed set to each of the three entries;
-      - refresh with nix = cur and with nix < cur;
+      - refresh of a set at cur with nix = cur and with nix < cur;
       - refresh of t − 1 shares (`rf-join`);
       - refresh with a short coefficient string (`rf-split`).
     - **`rr`**: old and new splits at (2, 3) under coefficient strings that
@@ -245,8 +258,8 @@ named and left open, and no step needs one of them answered.
     - sources `bin/chirality-resolve.sh` and `judge.sh`;
     - builds the fixture with `$CC`, and one per module mutant in a scratch
       `lib/` copy, the `tools/test/crypto.sh:55-61` mechanism;
-    - builds M-REUSE as a fixture copy with the new coefficient string set to
-      the old one;
+    - builds M-REUSE as a fixture copy with the `rr` section's new
+      coefficient string set to its old one;
     - builds the judge with `judge_build`;
     - hands the judge, on stdin, the ELF paths, labels, base and mutant source
       paths, and the TSSDRAFT pin path;
@@ -275,10 +288,14 @@ named and left open, and no step needs one of them answered.
     - **RR, no reuse.** Each new share differs from the old share at its x in
       every byte, and the mix of the two does not give the secret. `pv-meaning`,
       citing FD-106 item 2 as derived and unpinned.
-  - **Mutants in this step**, each a one-token `sed` in the scratch `lib/`. The
-    judge asserts each mutant source differs from its base, so a `sed` that
-    changed nothing reads red natively:
+  - **Mutants in this step**, each a `sed` in the scratch `lib/`, one token
+    except M-STALE (two sites) and M-KEEP (a short rewrite). The judge asserts
+    each mutant source differs from its base, so a `sed` that changed nothing
+    reads red natively:
     - M-OLDIX: `nix` → `six` in the split's wrap;
+    - M-CLIMB: the climb `(<i cur nix)` → `(not (=i cur nix))`, the design's
+      i′ ≠ i. RF's nix < cur call then returns `rf-ok` (probe `climb-m`:
+      7 → 6);
     - M-WX: `sr-at x` → `sr-at (+ x 1)`;
     - M-X0: the x = 0 test → an unreachable constant;
     - M-MIX: the scan's mixed arm continues;
@@ -327,7 +344,7 @@ named and left open, and no step needs one of them answered.
 | RI | re-issue equals the reference at x = 3 (k = 2, 65,536 rows) and x = 5 (k = 3) | 2 | pv-meaning | M-WX |
 | MX | the raw stale mix equals s on exactly the 256 rows a1 = 91; the real mix refused | 2 | pv-meaning | M-MIX |
 | IX | the new index on every share; the old set `sj-stale` and `rf-stale` after refresh | 2 | pv-meaning | M-OLDIX, M-STALE (`cur-m`: 7 → 6) |
-| RF | each refusal as its constructor | 2 | pv-meaning | M-X0, M-MIX |
+| RF | each refusal as its constructor | 2 | pv-meaning | M-X0, M-MIX, M-CLIMB (nix < cur gives `rf-ok`; `climb-m`: 7 → 6) |
 | RR | the new shares differ from the old in every byte; the mix does not give s | 2 | pv-meaning | M-REUSE, M-KEEP (`rr-m`, `m-relabel`: 3 → 0) |
 | C1 | a caller at 1 refreshes once: compiles | 3 | pv-meaning | M-LIN |
 | C2 | a caller at 1 refreshes twice: refused | 3 | pv-meaning | none; the refusal row |
@@ -335,13 +352,15 @@ named and left open, and no step needs one of them answered.
 - **Baseline:** no `lib/crypto/shamir-refresh.chiral`, no fixture, no judge and
   no phase. E220's phase does not exist yet either.
 - **Expected:**
-  - After step 2, every row from T0 to RR prints `ok`, and M-OLDIX, M-WX,
-    M-X0, M-MIX, M-STALE, M-KEEP and M-REUSE are each killed on a named row.
+  - After step 2, every row from T0 to RR prints `ok`, and M-OLDIX, M-CLIMB,
+    M-WX, M-X0, M-MIX, M-STALE, M-KEEP and M-REUSE are each killed on a named
+    row.
   - After step 3, C1 and C2 print `ok` and M-LIN is killed. The judge prints
     `shamir-refresh: <p> passed, 0 failed`.
 - **Named phase:** "Shares refreshed and re-issued over E220 (E221)",
   `shamir-refresh.sh`, at the first free number when step 2 lands.
-- **Mutant:** eight are run. Seven are one-token module `sed`s built by `$CC`.
+- **Mutant:** nine are run. Eight are module `sed`s built by `$CC` (M-STALE
+  edits two sites and M-KEEP rewrites one call; the rest are one token).
   M-REUSE is a fixture `sed`. The catalog row's five map onto them:
   - coefficients reused → M-REUSE and M-KEEP;
   - the old split index kept → M-OLDIX;
@@ -350,8 +369,12 @@ named and left open, and no step needs one of them answered.
   - the old set still accepted after refresh → M-STALE at run time and M-LIN at
     compile time.
 
-  M-MIX is added. Five of the eight were measured on the probe (§2). M-STALE,
-  M-KEEP and M-LIN were measured in their probe forms.
+  M-MIX and M-CLIMB are added. M-CLIMB holds the SPEC's own tightening of the
+  design's i′ ≠ i: without it a recurring index (1 → 2 → 1) would let an old
+  set pass the stale comparison again, and no other row sees the change. Five
+  of the nine were measured on `rf2` (§2). M-STALE, M-KEEP, M-LIN and M-CLIMB
+  were measured in their probe forms (`cur-m`, `rr-m` and `m-relabel`,
+  `c-once-mlin`, `climb-m`).
 - **Done when:** `tools/test/run-tests.sh` shows the E221 phase green. The
   native judge, built by `judge_build`, prints every row above `ok` and every
   mutant killed. The closure check counts `(module crypto/` at 0, and the front
@@ -372,6 +395,12 @@ named and left open, and no step needs one of them answered.
 - **The quality of the draw and one-time use** belong to E215 and `K55`. RR
   sees reuse only as fixture output.
 - **Constant time** is `K54`'s judgment.
+- **The pin's integrity.** The judge reads TSSDRAFT's tables in place and holds
+  no pin row of its own. E220's T1 row checks the pin's line and byte counts in
+  the same suite (E220 SPEC `:271-273`). The digest row waits on
+  [[decisions/decision-pin-digest]] (`draft`), into which
+  `records/author-calls.md:700` is dissolved and which `crypto-primitives/K24`
+  builds.
 
 ## 5. Residue and links
 
