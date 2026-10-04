@@ -520,7 +520,7 @@ public-key operation sits on the forwarding path.**
 | KDF | per-layer and per-parcel keys from a link secret | per creation and per hop | 32 B out | absent, riding whichever hash is chosen |
 | PAKE | pairing and ceremony from a short human-carried secret | per pairing, per ceremony | ~2 round trips | absent |
 | signature, PQ | the mutable pointer layer only | per claim | ~3.3 KB signature | absent, and **it never touches the fetch path** |
-| entropy | keys, nonces, cover selection | per use | one crossing | absent. `native-protocol/N2`, unstarted |
+| entropy | keys, epochs, custody draws | per identity | one crossing | absent. `native-protocol/N2`, unstarted. ⚑ 2026-10-04, E215 (`docs/arcs/parts/crypto-primitives-K18.md`): this row read "keys, nonces, cover selection, per use". A nonce is a counter and draws nothing (K30), and cover selection is a total function of schedule and queue under the fixed cadence, zero draws |
 | constant-time judgment | all seven above | a compile-time property | none | `native-protocol/N5`, unstarted |
 
 Eight, and the tree holds one and a half.
