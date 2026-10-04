@@ -654,3 +654,45 @@ Asked for by the author 2026-10-03: every piece of new ground the session's rese
 | NG11 | the padding primitive, a size class outside and the real type inside with the padding a quantity-0 part (CL8), never found published as a typed form | the session, unresearched | `crypto-primitives`, with `memory-discipline` | research |
 | NG12 | a `runST`-style seal paired with a size bound; none found | FD-90 | `memory-discipline`, `M9` | research |
 | CI25 | the register's block form, ruled by the author 2026-10-03 (`records/author-calls.md:642`): one tool run converting every row to `### AC-NN <name>` with one field per line, repointing every line citation into the register to its id, check AK rewritten to read fields and refuse an off-set status token, and the two protocol texts amended. Runs after every integration run above that cites the register by line | tool run | `CI1` to `CI24`'s integration runs |
+
+## Crypto track, resume here (written 2026-10-03, end of session)
+
+A new session reads this block and `.planning/CRYPTO-COVERAGE.md`'s first section, then works. Everything named here is committed. One agent at a time, model `opus`, commits by pathspec; the pre-crypto lane is live in the same tree.
+
+**Ruled today, each in its register row.** `:78` Keccak-f[1600] alone on every target, an 8-bit device a goal, a second width set aside. `:661` no small Keccak members. `:667` no Ascon. `:670` the commitment at a capacity of 512, and `:673` exactly SHAKE256, suffix included. `:671` the round count as one binder that is tag and value. `:660` constant time is a primitive to develop, and `:672` it is `crypto-primitives/K54`, last in the arc.
+
+**Built today.**
+
+| artifact | state |
+|---|---|
+| `docs/translations/keccak-p.md` | `current`, audited at TRANSLATE level |
+| `docs/translations/keccak-sponge.md` | `current`, audited at TRANSLATE level |
+| `docs/arcs/parts/crypto-primitives-K1.md`, `-K2.md`, `-K3.md` | each audited PASS at DESIGN level |
+| E205, the permutation module (`K2`) | minted and specced; the SPEC is a draft, unaudited |
+| [[arcs/crypto-primitives-arc]] | CP-11 to CP-14; the gate at f[1600] as ten checks (`:991-1148`); requirement 9; rows `K51` to `K54` |
+| findings | FD-83 (8-bit), FD-86 (Keyak and known answers), FD-88 (sealed memory and constant time), and the declassification row CW18 returns |
+
+**Next runs, in order.**
+
+1. `element-design` on `crypto-primitives/K4`, the sponge module: hash, any-length output, key derivation. It reads `docs/translations/keccak-sponge.md`. Nothing blocks it.
+2. `revisit` `docs/arcs/parts/crypto-primitives-K2.md:450` against `:671`, then `pipeline-audit` SPEC on E205.
+3. E205's step 1, the constant generators. It is the one step buildable today. It adds a suite phase, so it runs alone.
+4. `research` CW13, Keyak's standing, then `translate keyak`, then `element-design` on `K19`. `translate keyak` waits on CW13.
+5. On the author's word: `research` CW17, published counterparts to the tree's cost-raising moves against the hardware leaks.
+6. Arc revisits owed: CW6 with CW8 (requirement 9 per row, the capacity refusal's row, the step inverses), CW9 (the wire mechanism for a slow lossy link), CW19 (`decision-full-enforcement` against `:660`).
+
+**Blocked outside this lane.** E205's steps 2 to 5 wait on the `Bits n` family, ruled at `:626`, with no code and no roster row (CI3). The secrecy label and `K54` wait on the grade decision (GS2). The narrow-word lowering is CW2.
+
+**Calls to put next, one at a time.** `:668` who builds the 64-bit rotate. `:669` the export-control duty. `:662` the masked window, now with FD-88: a memory seal that repeats is a published attack, so the proposal needs a fresh value in every seal. Then `.planning/CRYPTO-COVERAGE.md` §The call census from `:658`.
+
+**The session's readings awaiting the author's veto.** No width index and a 64-bit lane (`:661`). The bijectivity limit accepted (LIM-24). The keyed capacity of 256, matching Keyak's published parameter. `K37` held. On `:660`: the primitive is three mechanisms and the full-enforcement decision owes a re-read. On `:672`: sites that compare on a secret are named limits until `K54`.
+
+**What this session learned to do.**
+
+- An idea the author floats is a research row phrased so it can come back `no`. Nothing built on it goes into a tracked file.
+- Check the tree before putting a call. `:660` was put three times as open when the docs had settled most of it.
+- A translation's claim to list every property was false in both documents written today. The TRANSLATE audit counts from the pin.
+- `tools/ledger-lint/ledger-lint.py` takes five minutes and runs in full on any flag but `--only`. Run it once per checkpoint.
+- A subagent may not mint. The orchestrator runs `pack.py <row> --mint` after a PASS.
+- Arcs, parts, the register and findings are cited by line. Edit a line in place, append at the end.
+- Runs cost 120k to 240k tokens each.

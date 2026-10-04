@@ -7,6 +7,8 @@ handoff for the crypto track. The design it summarizes is in
 `.planning/ENCRYPTION-MAP.md`; the pinned evidence is `records/findings.md`
 FD-54, FD-72, FD-74, FD-75 and FD-77.
 
+⚑ **Read first, 2026-10-03, end of session.** The tables below predate eight rulings and the first two finished crypto documents. `.planning/DISPATCH-QUEUE.md` §Crypto track, resume here holds the current state, the next runs in order, the calls to put and the readings awaiting veto. What moved against these tables: P1 and P8, the width and the small members are ruled and the permutation is translated, minted as E205 and specced; P2, the keyed mode's design is `K3`, audited, and Keyak's standing is unresearched; P6, constant time is `crypto-primitives/K54`, last in the arc; A3, the commitment is exactly SHAKE256 at 64 bytes. The call census counts are stale by those rulings.
+
 **State words.** `ruled`: the author ruled it and no design carries it yet.
 `rostered`: an arc row holds it. `designed`: a design part exists. `built`: code
 and a gate exist. `limit`: named, with no cover at this rung. `open`: an author
