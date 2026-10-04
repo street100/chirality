@@ -4,7 +4,7 @@ layer: bank
 tier: depth
 related: [banks/INDEX, banks/capability, banks/effect-and-alarm, banks/memory, banks/port, banks/runtime, banks/verification, decisions/decision-erased-word-level, arcs/enforcement-arc, records/enforcement-arc, status-ledger]
 status: current
-updated: 2026-09-04
+updated: 2026-10-04
 ---
 
 # Bank: erasure
@@ -76,7 +76,7 @@ converting with `I64` and with `(List Str)` would make `I64` convert with
 | | shard | home | state |
 |---|---|---|---|
 | **A** | **quantity erasure**: a `q=0` binder has no runtime presence | `lib/typing/qtt.chiral`, with `Qty` at `:14`, `qmul` at `:24` whose zero arm annihilates, and `qfits` at `:40`; `lib/typing/kernel.chiral:852-853`, Pi formation binds the domain at `q0` and the comment reads *"Usage is empty at formation (types erase)"* | **built.** The conformance map's two E5 rows are both `CONFORMS`, and the second states the tie directly: *"linear-kind wired at on_binder (q=1), erasure forces q=0 pure"* |
-| **B** | **erased-position purity**: a `q=0` position must be pure | `erased-allow`, `lib/typing/effects.chiral:38-39`, the effect membrane's third seam | **written and unreached.** [[status-ledger]]'s Effects row measures it: the three seams *"have no caller anywhere in the tree"*, and the module's two importers take `row-join`/`row-sub`/`mem-str` only. The map classes the membrane `EXTEND` under E12. **E171** is `built` and reaches the rule by another road: `seat-at` (`lib/typing/kernel.chiral:571`) sends every `q=0` position to the pure seat. `erased-allow` stays uncalled |
+| **B** | **erased-position purity**: a `q=0` position must be pure | `seat-at`, `lib/typing/kernel.chiral:571`, the one-bit seat; `erased-allow`, `lib/typing/effects.chiral:38-39`, the effect membrane's third seam, writes the same rule over the row | **built at the one bit, E171.** `seat-at` sends every `q=0` position to the pure seat, and `jg-pure-crossing` (`lib/typing/kernel.chiral:900`) refuses a crossing callee there, gated by Phase 36 ([[status-ledger]], the membrane row). `erased-allow` is written and unreached: the ledger's Effects row measures the three seams with no caller, and the module's two importers take `row-join`/`row-sub`/`mem-str` only. The map still classes the membrane `EXTEND` under E12. The row beyond the one bit is E39 |
 | **C** | **proof irrelevance**: a refinement lowers as its base | the refine arm of the type peel, at `lib/lowering/compile-front.chiral:69`, whose own comment reads *"E125: a refinement is proof-irrelevant / erased at runtime"* | **built.** E125 is `built` in [[status-ledger]]. Map has no row |
 | **D** | **type-kinded capture drop**: a captured type variable becomes no closure field | `field-erased?` and `kept-count`, `lib/lowering/upper/closconv.chiral:716-722`; the predicate is `q=0` **or** the field's type is a `c-type` | **built**, E100, 2026-08-16. It exists because the earlier code word-ified type-kinded captures into `$clo` fields, a `t-type` field failed `term->ntalty`, and the whole `$apply` vanished. Map has no row |
 | **E** | **representation-shape erasure**: every non-arrow is one word, so a defunctionalization family merges | `shape-eq`, `lib/lowering/upper/closconv.chiral:335-356`; the design note at `:359-363` states the intent, that domains always erase while codomains stay concrete when ground: *"two families that return different ground types … must NOT merge"* | **built.** Map has no row |
@@ -114,16 +114,16 @@ tree is laid out.
   present in the type and erased at runtime is structurally unable to be
   exercised, which is what lets scriba render a datum indexed by a cap without
   holding it. Shard H names its own prerequisite: the pattern is sound only if a
-  `q=0` position is effect-free. ⚑ **That bank calls the prerequisite enforced,
-  and [[status-ledger]] says it is not.** The seam it cites by line number is the
-  cut oracle's; the live home is `lib/typing/effects.chiral:38-39`, and the
-  Effects row of the ledger measures those three seams as having no caller
-  anywhere in the tree. The pattern is sound by construction at the type level
-  and unguarded at the seam. E171, now built, guards it at one bit by `seat-at`.
-- **`erased-allow` ([[banks/effect-and-alarm]]) is B, and it is the whole of B.**
+  `q=0` position is effect-free. ⚑ **At the one bit, [[status-ledger]] now backs
+  it.** E171's `seat-at` (`lib/typing/kernel.chiral:571`) sends every `q=0`
+  position to the pure seat, enforced under Phase 36. That bank still reads the
+  prerequisite "written and unreached" (`docs/banks/capability.md:295-298`).
+  `erased-allow` at `lib/typing/effects.chiral:38-39` still has no caller, so the
+  effect row beyond the one bit stays unguarded until E39.
+- **`erased-allow` ([[banks/effect-and-alarm]]) is B's rule over the full row.**
   There it is one of three membrane rules beside `on-apply` and `on-binder`;
-  here it is the subject, and the reason the other two are its neighbours is
-  that all three gate the same annotation.
+  here it is B written and uncalled, while `seat-at` carries B at the one bit.
+  The other two are its neighbours because all three gate the same annotation.
 - **The erased capacity bound ([[banks/memory]]) is A applied to a size index,
   with C on top.** The bound arrives as an erased `(0 n I64)` on both operations
   (`lib/ports/pool.port:27`, `:31`), the `< n` in a refined offset references
@@ -213,32 +213,28 @@ arc's live blocker.**
 
 ## 5. What is genuinely unbuilt: the honest residue
 
-1. **The spelling of the erased position. E185, `design`, minted 2026-09-04,
-   needing the full pipeline.** The level is settled by
-   [[decisions/decision-erased-word-level]]; the shape is open. `apply-ty`
-   (`lib/lowering/upper/closconv.chiral:1096-1098`) spells the synthesized
-   dispatcher's domains with one family member's concrete `Core` types, so four
-   `$apply` dispatchers carry a tal type their own arms contradict and `ck-prog`
-   is right to refuse them. Two candidates, and
-   `.planning/RESEARCH-EN15-prior-art.md` §6 measures the prior art as split: a
-   quantified type variable with the concrete types on the constructor, against a
-   coarse word type of the lower language related by subtyping. ⚑ **Nothing in the erased-domain
-   annotation is a miscompile.** Every one of those values is one word at runtime
-   and the emitted code is correct; the defect is the type the IR carries. ⚑ **The
-   scope of that sentence is corrected 2026-09-04 by [[records/enforcement-arc]]
-   EN-20**, which measured a separate defect in the same pass that IS one:
-   `arm-body`'s `(none)` arm at `lib/lowering/upper/closconv.chiral:1057`, commented
-   `unreachable`, emits a literal `0` as a whole function body when `def-ctx`
-   refuses. Reached twice in the blob. E188 owns it.
-2. **The `$kI_J` capture constructor's field types. EN-17, an open author call,
-   opened 2026-09-04.** Research §7 finds both published shapes keeping
-   constructor fields concrete, and the structural reason is that a capture
-   constructor (`ctor-name`, `lib/lowering/upper/closconv.chiral:1201`) is
-   applied at one site, so nothing forces its fields to merge, while the shared
-   dispatcher's argument position is constrained by every family member at once.
-   That is the opposite arrangement to the measured `$apply7`, so whether the two
-   instances are one defect or two is unsettled and E185's ruling may or may not
-   reach the fields.
+1. **The spelling of the erased position. E185, `built` 2026-09-04, closed.** The
+   level is settled by [[decisions/decision-erased-word-level]]. The spelling is
+   (b), the coarse word type of the lower language, stated beside the `Sig` and
+   never spelled in `Core`: `apply-ptys`
+   (`lib/lowering/upper/closconv-driver.chiral:132`) gives every dispatcher domain
+   `nt-word`, and `peel-def` (`lib/lowering/compile-front.chiral:212`) prefers a
+   stated entry over the peel. Gate `tools/test/apply-word.sh`. The four `$apply`
+   rejects at `ck-prog` became two, `$apply5` and `$apply6`, on the declared
+   return ([[records/enforcement-arc]] EN-18). ⚑ **Those two were a miscompile.**
+   EN-19 is retired into EN-20: `arm-body`'s `(none)` arm, commented
+   `unreachable`, emitted a literal `0` as a whole function body when `def-ctx`
+   refused, and the blob reached it twice. E188, `built`, replaces it with a call
+   spine (`lib/lowering/upper/closconv.chiral:1129`). `ck-prog` on the shipping
+   path stays open as the enforcement arc's requirement 2.
+2. **The `$kI_J` capture constructor's field types. EN-17, ruled `concrete`;
+   E186, `built` 2026-09-04, closed.** Research §7 finds both published shapes
+   keeping constructor fields concrete, and the structural reason is that a
+   capture constructor is applied at one site, so nothing forces its fields to
+   merge, while the shared dispatcher's argument position is constrained by every
+   family member at once. The ruling is written in
+   [[decisions/decision-erased-word-level]] and measured as EN-21. No compiler
+   source moved, and `tools/test/capture-fields.sh` gates it.
 3. **The `erased-by-design` fate arm. E184, `design`, unbuilt.** It exists
    because a type-level def is a deliberate outcome while a failed lowering is a
    defect, and shard H cannot tell the two apart today. Without it every ratio
@@ -255,8 +251,9 @@ arc's live blocker.**
    beyond the one bit is E39.
 
 **Gradient, stated once.** Shards A, C, D, E, F, G and I are built and running on
-every compile. Shard B is written and unreached. Shard H runs and records
-nothing. The five residue rows above are the whole of what erasure owes.
+every compile. Shard B is built at the one bit by `seat-at` and unreached beyond
+it. Shard H runs and records nothing. Items 1 and 2 above are closed, and items
+3 to 5 are the whole of what erasure owes.
 
 ---
 
@@ -271,6 +268,6 @@ nothing. The five residue rows above are the whole of what erasure owes.
   one-instrument-per-level rule carries reason 5 of the erased-word ruling.
 - [[decisions/decision-erased-word-level]]: the level, settled 2026-09-04.
 - [[arcs/enforcement-arc]]: requirement 2, and E184 and E185 in full.
-- [[records/enforcement-arc]]: EN-13 through EN-17 are the measurements under
+- [[records/enforcement-arc]]: EN-13 through EN-21 are the measurements under
   §5.
-- [[status-ledger]]: build state for E100, E125, E154, E171, E184, E185.
+- [[status-ledger]]: build state for E100, E125, E154, E171, E184, E185, E186, E188.
