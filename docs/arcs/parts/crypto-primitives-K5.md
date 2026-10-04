@@ -114,7 +114,7 @@ a mark indexed by its own brand lowers (P2) and one naming a concrete brand
 does not load (P4, GAP-29). The size bound holds at each write as a
 refinement over a runtime size, including one read from the mark (P5, P7,
 P10), and an unguarded write past it has no spelling (P6). The guard leaves a
-compound offset unproved (P11): the end is bound to a variable before its guard. A zero
+compound offset unproved (P11): the end is bound to a variable before its guard, a parameter or a `let` (both rerun at audit, exit 10), since path-sensitivity holds over a bare variable alone (`docs/definitions/status-ledger.md:208`). A zero
 parcel size and an unchecked size fail at load (P8, P9).
 
 ## 3. The delta
@@ -156,7 +156,7 @@ Three questions. The first takes shapes; the tree settles the other two.
   its root's scope leaves as bytes (`docs/arcs/parts/crypto-primitives-K36.md:174-175`).
 - **Forbids:** a keyed name where a seam name is required, at load (P3); a
   seam mark naming the keyed construction in `alg`, since its sum holds no such
-  arm; a keyed name under one root used under another, through `E214` (`docs/arcs/parts/crypto-primitives-K36.md:236`).
+  arm; a keyed name under one root used under another, through `E214`'s brand guarantee (`docs/arcs/parts/crypto-primitives-K36.md:239`).
   It builds today (P1, P2).
 
 #### Shape B: one label-indexed name, as `K27` chose for tags
@@ -192,11 +192,11 @@ there. The 24-round keyed path is derivation, whose input is the label, a
 32 B key and at most 98 B of context (`docs/arcs/parts/crypto-primitives-K23.md:169-175`),
 so a value of any length has no place in it. The keyed name is the duplex's
 output under a new `DuplexUse` arm, `x-name`, `T = 0x84`, `L = 128`, no
-fields. It takes its own arm because a name and a tag run over one input under
+fields. It takes its own arm because a name and a tag can run over one input under
 one construction and one key, which is the configuration rule's case
-(`docs/arcs/parts/crypto-primitives-K23.md:196`): under `x-tag t128` a value's
-name would equal its tag, and either would pass as the other. Its label rides
-wherever `K19` places every duplex label (`docs/arcs/parts/crypto-primitives-K23.md:227-232`).
+(`docs/arcs/parts/crypto-primitives-K23.md:196`): under `x-tag t128`, a tag taken over the value alone, under the domain key and the name's nonce, would equal the
+name, and either would pass as the other. The equality needs that one key and that one nonce, and wherever both coincide the label is all that separates the two. Its label rides
+wherever `K19` places every duplex label (`docs/arcs/parts/crypto-primitives-K23.md:227-232`). A name is a function of its content, so its call runs under one fixed nonce per domain key; that repeated key and nonce is `K30`'s to price, the nonce discipline (`docs/arcs/crypto-primitives-arc.md:231`), before the keyed half gates.
 
 The seam name is `E206`'s sponge, SHAKE256 of `enc(g-seam-name) || m` read to
 24 B, where `enc(g-seam-name)` is `01 01 C0`
@@ -206,16 +206,16 @@ by the translations these two sit on: the sponge's at
 
 ### What the name covers, and `size`: the tree settles it
 
-A `whole` name covers the bytes alone (`.planning/REACH-MODEL.md:76`), and
-`K50`'s first-sight rule reads a seam name as a function of one content
-(`docs/arcs/parts/crypto-primitives-K50.md:238-239`). Absorbing `size` into the
-name would make two marks of one content differ by a field the reach model
-keeps apart. So `size` stays outside the digest, and acceptance holds it:
+A `whole` name covers the bytes alone (`.planning/REACH-MODEL.md:76`), and its input is pinned at `enc(g-seam-name) || m` (`docs/arcs/parts/crypto-primitives-K23.md:182`), which gate check 1 tests.
+Absorbing `size` would add no binding: `enc(u) || m` already determines `m` and its length with it
+(`docs/arcs/parts/crypto-primitives-K23.md:164-166`), so the name is a function of one content either way, as `K50`'s first-sight rule needs
+(`docs/arcs/parts/crypto-primitives-K50.md:238-239`), and a mark stating a false `size` is refused by the check's exact count below.
+So `size` stays outside the digest, and acceptance holds it:
 
 - **Each write is bounded.** Bytes enter an accepted value through one entry
   whose end offset is `(refine I64 (>= 0) (<= size))`, `size` read from the
-  mark (P7, P10). A write past it, a generator's among them, has no spelling
-  (P6). The bound sits on every write and carries no counter, so a sink used
+  mark (P7, P10). A write past it has no spelling (P6). A generator stops at `size` the same way only where it emits through this entry and holds no output of its own: a total generator that returns one `Bytes` builds every byte before a write is guarded, so emitting through the entry is a condition on `K48`'s generators (`docs/arcs/parts/crypto-primitives-K48.md:234-238`), which that design states as a stop and gives no mechanism for.
+  The bound sits on every write and carries no counter, so a sink used
   twice can overwrite and cannot exceed `size`: PRB-113 does not reach it.
 - **The end is exact.** The check returns a closed sum: `held` with a witness
   when the bytes received equal `size` and the digest matches; `short` when the
@@ -229,7 +229,7 @@ keeps apart. So `size` stays outside the digest, and acceptance holds it:
   disagrees with its root holds no complete value. `n` is the parcel size in
   bytes, at least 1 (P8), and the count is `ceil(size / n)`
   (`.planning/REACH-MODEL.md:81-82`). Fanout, the root function, its labels
-  and the node width are `K6`'s; the root is read at the regime's name length.
+  and the node width are `K6`'s; the root is read at the regime's name length, since a parcel check handles the name alone (`:638`).
 
 **The floor.** No entry takes a length. `seam-name-of` and `kname-of` name
 their label inside the module, as `commit-of` does
@@ -268,11 +268,11 @@ carries the name alone, 24 B or 16 B (`:638`), and `K33` holds the declaration.
 | 1 | The carrier | RESOLVED | Shape A; requirement 8 (`docs/arcs/crypto-primitives-arc.md:162`), `K28`'s cell (`:229`), P1 to P4 |
 | 2 | The keyed name's label | RESOLVED | `x-name`, `T = 0x84`, `L = 128`, no fields, in `DuplexUse`; `:639`, the derivation budget (`docs/arcs/parts/crypto-primitives-K23.md:169-175`), the configuration rule (`:196`). Entering it in `E207` is a `revisit` of `E207`, which `docs/arcs/parts/crypto-primitives-K27.md:290` already names |
 | 3 | The seam name's type, read by `K50` | RESOLVED | `SeamName`, 24 B, unkeyed, made by `seam-name-of` or by a parse of exactly 24 B |
-| 4 | The keyed name's placement in the duplex | DEFERRED(`K19`) | `docs/arcs/parts/crypto-primitives-K23.md:227-232` |
+| 4 | The keyed name's placement in the duplex, and its fixed nonce | DEFERRED(`K19`, `K30`) | `docs/arcs/parts/crypto-primitives-K23.md:227-232`; a name is a function of its content, so it runs under one nonce per domain key, which the nonce discipline prices (`docs/arcs/crypto-primitives-arc.md:231`) |
 | 5 | Which key names a domain's values | DEFERRED(`E216`, `key-custody/KC17`) | the key is reached through `E214`'s brand; its place in the hierarchy is `E216`'s, its opening `KC17`'s (`docs/arcs/parts/crypto-primitives-K36.md:242`) |
 | 6 | Streamed or one-shot name computation | DEFERRED(`records/author-calls.md:675`) | the same fork `K50` carries (`docs/arcs/parts/crypto-primitives-K50.md:200-208`); a value larger than the 4 KB floor streams only under option L |
-| 7 | Whether `size` is absorbed into the name | RESOLVED | outside the digest; `.planning/REACH-MODEL.md:76`, `docs/arcs/parts/crypto-primitives-K50.md:238-239`; acceptance holds it (§4) |
-| 8 | How `K48`'s bound is enforced | RESOLVED | the write's end refined `<= size` (P6, P7, P10); `K48`'s generator writes through that entry |
+| 7 | Whether `size` is absorbed into the name | RESOLVED | outside the digest; the bytes alone (`.planning/REACH-MODEL.md:76`) at `E207`'s pinned input (`docs/arcs/parts/crypto-primitives-K23.md:182`); absorbing it adds no binding (`:164-166`), and the check's exact count refuses a false `size` (§4) |
+| 8 | How `K48`'s bound is enforced | RESOLVED | the write's end refined `<= size` (P6, P7, P10); a condition on `K48`: each generator emits through that entry and holds no output of its own (§4) |
 | 9 | The tree root's obligations to the mark | DEFERRED(`K6`) | the root binds the parcel count; fanout, chunk size, labels and node width are `K6`'s (`docs/arcs/crypto-primitives-arc.md:207`) |
 | 10 | Which name a sealed value on the open infrastructure carries | DEFERRED(`K22`) | waits on `R24` (`docs/arcs/crypto-primitives-arc.md:223`; `.planning/REACH-MODEL.md:774`) |
 | 11 | Whether a domain-named value also carries a commitment | DEFERRED(`records/author-calls.md:685`) | it changes `K50` and the publication record and leaves the mark unchanged, since the mark never carries the commitment (`:638`) |
@@ -293,7 +293,7 @@ No NEEDS-AUTHOR question opens here.
   (`docs/arcs/crypto-primitives-arc.md:14`), so the mint takes the next free
   number tree-wide.
 - **Catalog row:**
-  `| E<NN> | **The mark: a value's name at the ruled length, typed by regime, and a size no accepted byte passes.** A seam name is SHAKE256 of the g-seam-name label and the value, read to 24 bytes; a keyed name is the 12-round duplex's output under the new x-name label at 16 bytes, indexed by E214's key term. SeamName and KName are two records, and a mark is SeamMark or DomMark i, each holding alg, the name, size and chunk; a keyed name where a seam name is required fails to load, and neither checks where a commitment is required. No entry takes a length and each parse refuses every length but its own. Every accepted write's end is refined at or below the mark's size, so a write or a generator's expansion past it has no spelling, and the check returns held, short, over or mismatch. chunked n's digest is K6's root. | primitive | OURS | Not built | SHAKE256, FIPS 202 §6.2; Motorist (KEYAKV2); SP 800-107 §5.1; E112's block-id as the shape's precedent | SH |`
+  `| E<NN> | **The mark: a value's name at the ruled length, typed by regime, and a size no accepted byte passes.** A seam name is SHAKE256 of the g-seam-name label and the value, read to 24 bytes; a keyed name is the 12-round duplex's output under the new x-name label at 16 bytes, indexed by E214's key term. SeamName and KName are two records, and a mark is SeamMark or DomMark i, each holding alg, the name, size and chunk; a keyed name where a seam name is required fails to load, and neither checks where a commitment is required. No entry takes a length and each parse refuses every length but its own. Every accepted write's end is refined at or below the mark's size, so a write past it has no spelling and a generator emitting through it stops at size, and the check returns held, short, over or mismatch. chunked n's digest is K6's root. | primitive | OURS | Not built | SHAKE256, FIPS 202 §6.2; Motorist (KEYAKV2); SP 800-107 §5.1; E112's block-id as the shape's precedent | SH |`
 - **Ledger row:**
   `| E<NN> | mark | design | the mark: SeamName and KName i, SeamMark and DomMark i, seam-name-of over g-seam-name and kname-of over x-name, parses at exactly 24 and 16 bytes, the write bound at size and the check to held, short, over or mismatch | E206, E207, E212, E214, E208 | SH |`
 - **The gate,** one native judge on `E208`'s floor (`records/author-calls.md:546`),
@@ -301,7 +301,7 @@ No NEEDS-AUTHOR question opens here.
   1. `seam-name-of m` equals `E206`'s unlabelled SHAKE256 over `01 01 C0 || m`
      read to 24 B, as `K23`'s rows check their labels
      (`docs/arcs/parts/crypto-primitives-K23.md:308-309`). Mutant: the label's
-     length byte at 512.
+     length at 512, `02 02 00`.
   2. over one `m`, the seam name is no prefix of `commit-of m`. Mutant:
      `g-commit`'s label in `seam-name-of`.
   3. the seam parse refuses 16, 23 and 25 B and accepts 24; the keyed parse
@@ -317,13 +317,13 @@ No NEEDS-AUTHOR question opens here.
   7. the check over `size` plus one, `size` minus one, one flipped byte and the
      exact value returns `over`, `short`, `mismatch` and `held`. Mutant: the
      exact-count test dropped, so `short` reads `held`.
-  8. under one key and one value, `kname-of` differs from the first 16 B of
+  8. under one key, one nonce and one value, `kname-of` differs from the first 16 B of
      `x-tag t128`'s output. Mutant: `x-name` aliased to `x-tag t128`.
 - **Waits on:** `E206` built, itself blocked on PRB-113 and GAP-28
   (`docs/elements/specs/E206-keccak-sponge-SPEC.md:16`), and `:675` for
-  streaming; a `revisit` of `E207` adding `x-name`; `K19` for checks 3's keyed
-  half and 8; `E214` and the closure of GAP-28 and PRB-112 for the witness and
-  the brand; `K6` for a `chunked` mark's digest. `E208` is built.
+  streaming; a `revisit` of `E207` adding `x-name`; `K19` and `K30` for `kname-of` and check 8;
+  `E214` for check 3's keyed half, and with the closure of GAP-28 and PRB-112 for the witness and
+  the brand; `K6` for a `chunked` mark's digest; and `E208`, at `design` (`docs/elements/ledger.md:479`), whose judge floor the native gate runs on (`records/author-calls.md:546`).
 - **Size:** M. A module `lib/crypto/mark.chiral` of about 150 lines and a gate
   of about 200, on `K50`'s packet as the measure
   (`docs/arcs/parts/crypto-primitives-K50.md:301-306`), plus one phase line;
