@@ -1,0 +1,319 @@
+---
+row: crypto-primitives/K23
+arc: crypto-primitives
+title: the domain separator: its encoding, whether the configuration rides in it, and the extension point the layer above needs ⚑ **AMENDED 2026-09-21 against `.planning/REACH-MODEL.md` §6, §7 and §10.** The consumers that size the extension point are now named: §10's envelope slices, one key derivation each and their count open as `R12`; §6's per-pairing link secret against its per-ceremony route key; and the tree's leaf against internal separation that `K29` rests on.
+kind: law
+origin: new
+req: 2, 8, 9
+status: draft
+updated: 2026-10-03
+---
+
+# crypto-primitives/K23: the domain separator: its encoding, whether the configuration rides in it, and the extension point the layer above needs ⚑ **AMENDED 2026-09-21 against `.planning/REACH-MODEL.md` §6, §7 and §10.** The consumers that size the extension point are now named: §10's envelope slices, one key derivation each and their count open as `R12`; §6's per-pairing link secret against its per-ceremony route key; and the tree's leaf against internal separation that `K29` rests on.
+
+> One roster row worked up, produced by the `element-design` run. It runs BEFORE
+> the row has an element number. §6 is the packet the mint executes.
+
+## 1. The obligation
+
+- **The row:** every input the tree hands the permutation's two modes begins
+  with a use label from a closed set, encoded so that no two uses ever share an
+  input. The encoding states which configuration enters the input and which
+  stays a constant of the module, and a new use reaches the set as one checked
+  edit. The published SHAKE256 suffix stays untouched
+  (`records/author-calls.md:673`).
+- **Serves:** requirement 8 of [[arcs/crypto-primitives-arc]] at
+  `docs/arcs/crypto-primitives-arc.md:162`, "A keyed module's output is indexed
+  by the key and the context that produced it, so use under the wrong key or in
+  the wrong context does not construct". The label is the context term that
+  index ranges over. It serves requirement 2 at `:102` through `K4`'s refusal
+  by absence: no label carries a capacity, a rate, a suffix or a round count.
+  Requirement 9 at `:1159` asks every design part for its four placements, given
+  in §5.
+- **Goal:** [[goals/own-web]], condition 4, "Every layer's crypto is
+  chirality's own, post-quantum, with the configuration derived from the
+  target."
+
+## 2. What the tree holds
+
+Measured 2026-10-03 against the working tree at `affd097`.
+
+- **Bank:** none. `grep -rni "domain separ\|use label" docs/banks/` returns no
+  line, and no bank in `docs/banks/INDEX.md` names the concept. The shards are
+  in the crypto designs, the translations and `records/findings.md` FD-72, and
+  the table below is their census. A bank for it is owed. This run's write
+  surface is this file alone, so the bank is reported and not built.
+
+| what exists | where | rung | reached by |
+|---|---|---|---|
+| the published domain separator, the suffix `1111` for SHAKE256 | `docs/translations/keccak-sponge.md:120-123`, FIPS202:29 "The suffix supports domain separation" | DESIGNED in the translation | `K4` keeps it as a module constant, `docs/arcs/parts/crypto-primitives-K4.md:283` |
+| the ruling that uses separate by a prefix inside the message and the suffix stays as published | `records/author-calls.md:673` | ruled 2026-10-03 | this row |
+| one keyed mode carrying every tag | `records/author-calls.md:639` | ruled | `K19`, open |
+| the namespace method: a prefix fixes a coset of the input, and the namespace's owner fixes the output length | SPONGEFUNCS:569 "separation . It suﬃces to partition the domain in multiple cosets.", SPONGEFUNCS:584 "FNS[ns](data) , F(UTF8(ns)||08||encodens(data)),", SPONGEFUNCS:589, rows 16 and 17 of `docs/translations/keccak-sponge.md:181-182` | pinned, transcribed | the translation |
+| the ordering rule: the parameters that change least go first | SPONGEFUNCS:606 "In this respect it is best to place the input parameters that change least oĞen at the beginning." | pinned | `K4`'s derivation order, `docs/arcs/parts/crypto-primitives-K4.md:253-255` |
+| a published self-delimiting integer and string encoding | AUSP800185:433 "left_encode(x) encodes the integer x as a byte string in a way that can be unambiguously parsed", its definition at AUSP800185:458-466, AUSP800185:479 "1. Return left_encode(len(S)) || S." | pinned 2026-10-03, transcribed, `.planning/sources/AUSP800185.meta` | nothing in the tree |
+| the injective-input duty for key derivation | RFC9861:1020 "input must be an injective encoding of secret and diversification", row 13 at `docs/translations/keccak-sponge.md:269` | pinned | `K4` question 6, DEFERRED here (`docs/arcs/parts/crypto-primitives-K4.md:308`) |
+| the output length's absence from the output: two lengths over one input are prefix-related | FIPS202:33-34, the push at `docs/translations/keccak-sponge.md:403` | pinned | `K27`, `K35`, this row |
+| `K4`'s surface: `start` takes a use label, `digest` a fixed-length label, `derive` a fixed-length derivation label; label, 32 B key, context and length fit one 136 B block while label, context and length total 103 B or less | `docs/arcs/parts/crypto-primitives-K4.md:245-251`, `:145-149` | DESIGNED; its revisit is running | `E206` |
+| `E206` step 3, `start` and the label, waiting on "K23's label type and encoding"; step 5, `derive`, asserting the 103 B bound | `docs/elements/specs/E206-keccak-sponge-SPEC.md:163-172`, `:184-198` | specced, `blocked` | this row |
+| the duplex's use label among sealing, tags, keystream and key wraps, its encoding passed here; whether each use keeps the published suffix, passed here | `docs/arcs/parts/crypto-primitives-K3.md:297`, `:332` | DESIGNED | this row |
+| the typed form FD-72 found for typed domain separation: `u : Use`, a closed sum, with `Key u` and `Tag u c` | `records/findings.md:2757`, FD-72 surface 6 | OPEN finding | `K23`, `K36` named in the row |
+| a closed `Use` for ceremony uses, one ask per use as a total function | `docs/arcs/parts/key-custody-KC82.md:186`, `:249` | DESIGNED | `KC82`; a sibling object, the uses of a ceremony |
+| a closed sum as the extension point, one new arm and the compiler naming every site | `.planning/REACH-MODEL.md:293`, the `Way` sum | design | the reach model's own precedent |
+| the closed-sum carrier and case coverage | closed sum, 155 uses (`docs/translations/keccak-sponge.md:258`, `lib/prelude/ord.chiral:14`); coverage refused at load, "non-exhaustive case" | built | every module |
+| the byte layer an encoder needs | `bcat`, `bslice`, `pack-u16`, `blen`, `bget` at `lib/prelude/prelude.chiral:96-103` | built | `lib/crypto/chacha.chiral` |
+| a probe of the encoder shape | scratch, removed: `(data Aud () (a-hop) (a-holder) (a-asker))` and `(data DeriveUse () (d-link) (d-route) (d-slice (a Aud)))`, an encoder `(-> DeriveUse Bytes)` emitting one byte from `(bslice (pack-u16 x) 0 1)`. Compiled with `bin/chirality compile` and run: `d-link` printed `64`, `d-slice a-asker` printed `66 2`. With one `Aud` arm deleted from the encoder, the compile failed `load: non-exhaustive case` | measured 2026-10-03 | nothing |
+| a module's exports | every def and every data declaration it holds, by kind, with no form that hides one, `lib/module/loader.chiral:198-206` | built | every importer |
+| a type indexed by a data term | none. "nothing anywhere is indexed by a data term", requirement 8's text, `docs/arcs/crypto-primitives-arc.md:162` onward | unbuilt | `K36` |
+| domain separation code in `lib/` | none. `grep -rni "domain separ" lib/` matches only string-splitting comments | absent | nothing |
+| a status-ledger row | none names this row or a label | absent | nothing |
+
+**Ruled out before any shape, each by a ruling.** NIST's customised SHAKE,
+AUSP800185:630 "return KECCAK[512](bytepad(encode_string(N) || encode_string(S), 136) || X || 00, L).",
+replaces the suffix `1111` with `00`, which `records/author-calls.md:673`
+refuses. Its `bytepad` to 136 B would also spend a whole block on the label and
+break `K4`'s one-call derivation. KMAC256, AUSP800185:755, is a MAC inside the
+sponge, which `:639` refuses. A suffix of the tree's own is `:673`'s option (b),
+not taken. A width other than 1600 is `:78` and `:661`. What survives from
+SP 800-185 is its integer and string encoding alone, used inside SHAKE256's
+message.
+
+## 3. The delta
+
+Nothing in the tree says which bytes a use label is, so `E206` step 3 and step 5
+cannot be written and `K19` has no label to absorb. Five things are missing:
+
+1. the label's type, and how many types there are;
+2. its byte encoding, with an argument that every input is injective in
+   (use, message) and a gate that checks it;
+3. the rule for which configuration rides in the label;
+4. the extension rule, sized against the consumers the roster amendment names;
+5. the limit the exported constructors set on what a label proves.
+
+**Verdict:** a real delta, one small module and its gate.
+
+## 4. The shapes
+
+### Shape A: one closed sum for every use, one tag byte
+- **Form:** `(data Use () …)` with one arm per use across the sponge and the
+  duplex. Each arm encodes as one tag byte followed by its fields. `start`,
+  `digest`, `derive` and `K19`'s entry points all take `Use`.
+- **Costs:** one type, one encoder, one gate over one set.
+- **Forbids:** a label as free bytes; two uses on one encoding, by the gate.
+  It admits `digest` handed a derivation label, so
+  `digest(d-link, key || context)` returns the derived key as plain bytes,
+  outside the key type `K4` gives `derive` (`docs/arcs/parts/crypto-primitives-K4.md:266-268`).
+
+### Shape B: one closed sum per entry kind, disjoint tag ranges
+- **Form:** three sums. `DigestUse` for `start` and `digest`, `DeriveUse` for
+  `derive`, `DuplexUse` for `K19`. Each draws its tag from its own quarter of
+  the one tag byte, and the encoding is otherwise Shape A's.
+- **Costs:** three types and three encoders where A has one, about 15 more
+  lines, and a gate check that the quarters stay apart.
+- **Forbids:** everything A forbids, and a label of one entry kind reaching
+  another: `digest` refuses a `DeriveUse` by type, so the derived key leaves
+  only through `derive`'s key type, and no duplex label reaches the sponge.
+  This holds at the entry points. A caller that builds a sponge state directly
+  escapes it (§5, the limit).
+
+### Shape C: namespace strings, SPONGEFUNCS:584's form
+- **Form:** each use owns a URI-like name, encoded as UTF-8 followed by a
+  terminator byte, followed by the owner's own encoding of its data. Any layer
+  picks a name.
+- **Costs:** a name of 20 to 40 B against `K4`'s 103 B budget, which leaves
+  `K35`'s context 60 to 80 B. Separation rests on no two owners choosing one
+  name, which nothing checks. The transcription reads the terminator as
+  "the byte08" (SPONGEFUNCS:583) and the raw pin is owed before its value is
+  known.
+- **Forbids:** nothing by type. The extension is open to any caller.
+
+### Shape D: owner arms with layer-owned sub-labels
+- **Form:** a closed sum of owners in the crypto layer, the crypto layer's own
+  uses plus one arm per consuming arc (reach, the tree, custody), each owner arm
+  carrying `encode_string` (AUSP800185:479) of bytes its layer encodes from a
+  sum the layer declares.
+- **Costs:** a length prefix per label; injectivity inside a layer is that
+  layer's encoder's, which the crypto gate cannot enumerate.
+- **Forbids:** two layers colliding. Inside a layer it forbids nothing, and an
+  importer names any owner arm (`lib/module/loader.chiral:198-206`).
+
+## 5. The call
+
+- **Chosen: Shape B.** It is the only shape whose types keep a derived key from
+  leaving as digest bytes, and its whole label set is finite and enumerable, so
+  injectivity is a gate row over every label that exists. Shape C and Shape D
+  give up that enumeration to open the extension point, and the tree's own
+  precedent for an extension point is the closed sum where a new arm makes the
+  compiler name every site (`.planning/REACH-MODEL.md:293`). FD-72 surface 6 at
+  `records/findings.md:2757` reaches the same typed form, `u : Use`, a closed
+  sum.
+
+### The encoding
+
+`enc(u) = T(u) || left_encode(L(u)) || F(u)`
+
+- `T(u)`, one tag byte. `DigestUse` takes `0x00` to `0x3F`, `DeriveUse` `0x40`
+  to `0x7F`, `DuplexUse` `0x80` to `0xBF`. `0xC0` to `0xFF` are unassigned;
+  a sum that outgrows its 64 values takes a second tag byte behind one of them.
+- `L(u)`, the output length in bits, as AUSP800185:458-466's `left_encode`,
+  which parses from the start (AUSP800185:433). A stream with no fixed length
+  encodes `L = 0`, the convention KMACXOF uses for arbitrary length
+  (AUSP800185:788).
+- `F(u)`, the arm's fields, one byte each, the index of a closed-sum value.
+
+**Why every input is injective.** `T` fixes the arm, and with it `F`'s width;
+`left_encode` delimits itself. So no `enc(u)` is a prefix of another, and
+`enc(u) || m` determines `u` and `m` for every message `m`. The commitment is
+SHAKE256 of `enc(g-commit) || m` read to 64 bytes, the published function on a
+message that opens with its label, as `:673` rules.
+
+**The derivation's input** is `enc(u) || key || context`: the label first,
+the 32 B key, then the context. The label already carries the length, so `K4`'s
+trailing length field is subsumed and its 103 B bound reads as label and
+context together. Every label in the table below is 5 B or less, which leaves
+the context 98 B. A context of one field sits last as it is; two or more fields
+take `encode_string` (AUSP800185:479) on every field but the last.
+
+### The labels at mint
+
+| sum | arm | T | L, bits | F | source |
+|---|---|---|---|---|---|
+| `DigestUse` | `g-commit` | `0x00` | 512 | none | `records/author-calls.md:670`, `:673`; `K50` |
+| `DigestUse` | `g-seam-name` | `0x01` | 192 | none | `:638`, 24 B at the stranger seam; the push at `docs/translations/keccak-sponge.md:417-421` names this label as what keeps the name and the commitment independent; `K5` |
+| `DeriveUse` | `d-link` | `0x40` | 256 | none | `.planning/REACH-MODEL.md:275`; `K12`'s pairing output |
+| `DeriveUse` | `d-route` | `0x41` | 256 | none | the same line, the ceremony's output |
+| `DeriveUse` | `d-slice a` | `0x42` | 256 | `a`: hop 0, holder 1, asker 2 | `.planning/REACH-MODEL.md:488-495`, `R12` at `:762` |
+| `DuplexUse` | `x-seal` | `0x80` | 128 | none | `:639`; τ = 128, `docs/arcs/parts/crypto-primitives-K3.md:233` |
+| `DuplexUse` | `x-tag t` | `0x81` | 64 or 128 | none, `t` read by `L` | `:639`; `:637` |
+| `DuplexUse` | `x-keystream` | `0x82` | 0 | none | `:639` |
+| `DuplexUse` | `x-wrap` | `0x83` | 128 | none | `:639` |
+
+`L`'s values are the tree's working lengths. Each is `K27`'s to confirm per
+site, and a changed value changes the bytes, which is the point of carrying it.
+
+### The configuration rule
+
+A parameter rides in the label exactly when two of its values can run over one
+input under one construction and one key. The output length does: two lengths
+over one input are prefix-related (FIPS202:33-34, `docs/translations/keccak-sponge.md:403`),
+so it is `L`. The tag length does, and a profile that lowers it (requirement 9,
+`docs/arcs/crypto-primitives-arc.md:1168-1176`) then yields an independent tag
+where a truncation would yield a prefix. The capacity, the round count and the
+suffix do not: each is a constant of its module (`docs/arcs/parts/crypto-primitives-K4.md:283`)
+and has one value per construction. `K48`'s encoding and generator ride as a
+field of the arm that carries them when `K48` is designed, as its row's
+security condition already asks. `K28`'s `alg` field needs no byte here, since
+the label is absorbed by the construction `alg` names; a migration of this
+encoding takes fresh tags.
+
+### The extension rule, sized
+
+A new use is one arm in the sum of the entry it calls, one `T`, one `L`, and its
+fields. The encoder cases over the sum, so the compiler names it unencoded until
+it is written, as the probe in §2 showed, and the gate's injectivity check
+reruns over the larger set. The consumers the roster amendment names fit it:
+§10's slices are the arms of one field sum, so `R12`'s answer is that sum's arm
+count, up to 256; §6's link secret and route key are two `DeriveUse` arms; the
+tree's leaf and internal node are two `DigestUse` arms whose `L` is `K6`'s, and
+they land with `K6` unless its tree mode separates nodes in its own coding
+(Sakura, FIPS202:30, `docs/translations/keccak-sponge.md:432`). The combiner
+(`K11`), the hierarchy (`K35`), the replay cache's hash
+(`.planning/REACH-MODEL.md:332`) and the cache law's use label (`K45`) each add
+their arm with their row. 64 arms per entry kind, with a second byte behind the
+unassigned quarter, outruns every consumer the arc names.
+
+### The duplex
+
+`:621` and `:639` adopt Keyak's arrangement unchanged, so the label takes no
+slot of its own in the duplex and rides in an input the published object
+already takes. Two placements fit: the label as the opening bytes of the
+session's associated data, or a key per use derived through `derive` under a
+`DeriveUse` arm, which puts the use in the key `K36` indexes. That choice is
+`K19`'s. The batch's item count, if fixed before the session, rides as a field
+of a batch arm under the configuration rule; item boundaries are the message's
+framing.
+
+### The limit
+
+The partition holds only for inputs that enter through `start`, `digest`,
+`derive` and `K19`'s entry points. A module exports every data declaration with
+its constructors (`lib/module/loader.chiral:198-206`), so a caller can build a
+sponge state directly and absorb bytes that open with `0x40`, reproducing a
+derived key as plain bytes. That is `E206`'s refusal 2
+(`docs/elements/specs/E206-keccak-sponge-SPEC.md:69`), and this row inherits it.
+For the same reason a `Key u` record, once `K36` builds one, is constructible
+by any importer under any `u`, so an index over `DeriveUse` would equate terms
+and prove no provenance until a constructor can be kept inside its module.
+The label type itself needs no such guard: naming an arm is choosing a use, and
+every arm is a use the module serves. `records/lenses/problems.md:1588`,
+PRB-113, records the linearity half and does not record the export half; a row
+for it is owed.
+
+| # | Question | Disposition | Rationale / owner |
+|---|----------|-------------|-------------------|
+| 1 | Keep SHAKE256's published suffix, or separate by a suffix of the tree's own | RESOLVED | `records/author-calls.md:673`. This also answers `docs/arcs/parts/crypto-primitives-K3.md:332` and `docs/translations/keccak-sponge.md:133`, `:343` |
+| 2 | The label's type | RESOLVED | Shape B. The closed-sum carrier is built (§2); the precedent is `.planning/REACH-MODEL.md:293`; the forbid that separates it from Shape A is `K4`'s key type at `docs/arcs/parts/crypto-primitives-K4.md:266-268` |
+| 3 | The byte encoding | RESOLVED | `T || left_encode(L) || F`; injectivity argued above; `left_encode` is AUSP800185:458-466; length first by SPONGEFUNCS:589 and :606 |
+| 4 | Whether the configuration rides in it | RESOLVED | the rule above, from FIPS202:33-34 and `K4`'s constants at `docs/arcs/parts/crypto-primitives-K4.md:283` |
+| 5 | The extension point | RESOLVED | one arm per use in the entry kind's sum, sized above against `.planning/REACH-MODEL.md:275`, `:488-495`, `:762` and `K6` |
+| 6 | Each arm's output length | DEFERRED, `K27` | `docs/arcs/crypto-primitives-arc.md:228`; the table carries the working values |
+| 7 | The duplex's placement of the label | DEFERRED, `K19` | `docs/arcs/crypto-primitives-arc.md:220`; Keyak's arrangement is unchanged under `:621` |
+| 8 | The tree's node labels, or Sakura's own coding | DEFERRED, `K6` | `docs/arcs/crypto-primitives-arc.md:207` |
+| 9 | The derivation's context encoding | DEFERRED, `K35` | `docs/arcs/crypto-primitives-arc.md:236`; the budget left to it is 98 B |
+| 10 | A label as an erased index on keyed output | DEFERRED, `K36` | `docs/arcs/crypto-primitives-arc.md:237`; the carrier is unbuilt and the export limit above bounds what it proves |
+| 11 | The module's position class under requirement 7 | DEFERRED, `K33` | `docs/arcs/crypto-primitives-arc.md:234`. The encoder is pure and reaches no public-key call; it runs at its caller's position, and whether a callee-only module declares one is `K33`'s |
+
+**Requirement 9's four placements.**
+
+| placement | the labels |
+|---|---|
+| type indices | the entry kind, by which sum an entry accepts. The use as an erased index on keyed output is `K36`'s, unbuilt |
+| grades in and out | public in, public out. A label is a constant and carries no secret |
+| witness | none. A label checks nothing |
+| effects | none. The encoder is a total pure function, `->` |
+
+No question needs the author. `status: draft`.
+
+## 6. The mint packet
+
+- **Elements:** one. The three sums, the encoder and the length function
+  constrain each other through the shared tag byte, and the gate checks them as
+  one set.
+- **Band:** `UNASSIGNED`. The arc holds no reserved block, so the mint takes
+  the next free number tree-wide.
+- **Catalog row:**
+  `| E<NN> | **The use label: every input to the sponge and the duplex opens with a label from a closed set, SHAKE256's suffix left as published.** Three closed sums by entry kind, `DigestUse`, `DeriveUse` and `DuplexUse`, so a derivation label never reaches `digest` and a derived key leaves only through `derive`'s key type. A label encodes as one tag byte from its sum's quarter, the output length in bits as SP 800-185's `left_encode`, and one byte per field, so no encoding is a prefix of another and every input is injective in use and message (`records/author-calls.md:673`). A parameter rides in the label when two of its values can run over one input under one key; the capacity, round count and suffix stay module constants | Not built | SPONGEFUNCS §3.1.1 namespaces; NIST SP 800-185 §2.3 `left_encode` (`SPEC`) | SH |`
+- **Ledger row:**
+  `| E<NN> | domain | design | the use label: three closed sums by entry kind over one tag byte, encoded as tag, left_encode of the output length in bits, and fields, prefix-free and gated exhaustively | — | SH |`
+- **Size:** two new files and one line. `lib/crypto/domain.chiral`, about 110
+  lines: four sums of 25 lines, three encoders of 40, the length function of 20,
+  `left_encode` for lengths below 2^16 bits in 15, scaled from the probe's
+  10-line encoder over five arms. `tools/test/domain.sh`, about 150 lines, on
+  `tools/test/crypto.sh`'s pattern of a printing fixture and bash assertions
+  (`:13-16`, `:226-234`). One `run_phase` line in `tools/test/run-tests.sh`,
+  whose number is the suite owner's. Outside the compiler's closure, as `E206`
+  measured for `crypto/` (`docs/elements/specs/E206-keccak-sponge-SPEC.md:75`),
+  so no generation is owed.
+- **The gate it owes.** (1) every arm's bytes against the table above;
+  (2) `left_encode` at 0 against AUSP800185:468-469's example, written there in
+  the publication's bit order and read as the bytes `01 00`, and at 64, 128,
+  192, 256 and 512 against the definition; (3) pairwise prefix-freeness over
+  every label that exists, each arm at every field value; (4) each sum's tags
+  inside its quarter. Mutants: two arms on one tag, which (3) convicts; a field
+  dropped from `F`, which (3) convicts on `d-slice`; `left_encode`'s length byte
+  omitted, which (2) convicts; a tag moved across a quarter, which (4)
+  convicts; one arm's `L` read from another's, which (1) convicts.
+- **What it hands `E206`.** Step 3: `start` takes `DigestUse` and absorbs
+  `enc(u)`; its rows run `g-commit` and `g-seam-name` over one input, and
+  check the output equal to step 1's unlabelled sponge over `enc(u) || m`.
+  Step 2: `digest` takes `DigestUse` and reads `L(u)`. Step 4 gains a negative
+  row: `digest` handed a `DeriveUse` fails to elaborate. Step 5: `derive` takes
+  `DeriveUse` and absorbs `enc(u) || key || context`, with no trailing length,
+  and asserts `|enc(u)| + |context| ≤ 103`.
+- **What it hands `K19`.** `DuplexUse` with four arms from `:639`, `x-tag`'s
+  length carried in `L` per `:637`, and the placement choice of §5.
+- **Related:** [[arcs/crypto-primitives-arc]] rows `K4` (`E206`), `K19`, `K27`,
+  `K35`, `K36`, `K6`, `K33`, `K48`; [[translations/keccak-sponge]].
+
+Every `E#` named here is already minted. Where one is owed, this names a roster
+row instead.
