@@ -1,0 +1,7 @@
+id: LITRUNNER
+url: https://raw.githubusercontent.com/llvm/llvm-project/main/llvm/utils/lit/lit/TestRunner.py
+origin: raw
+pinned: 2026-10-04
+sha256: 93c5251c832d04af633ad5e723f47e5ff924aee2aa75e813fb2c4fdc9a4cd995
+lines: 2315
+bytes: 87046

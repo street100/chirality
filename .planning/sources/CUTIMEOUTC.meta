@@ -1,0 +1,7 @@
+id: CUTIMEOUTC
+url: https://raw.githubusercontent.com/coreutils/coreutils/master/src/timeout.c
+origin: raw
+pinned: 2026-10-04
+sha256: bf1f0d998729f12ddd2323d69db34648763d807d9c4d769eb1414a8738652cc9
+lines: 691
+bytes: 21183

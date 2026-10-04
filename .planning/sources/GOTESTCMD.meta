@@ -1,0 +1,7 @@
+id: GOTESTCMD
+url: https://raw.githubusercontent.com/golang/go/master/src/cmd/go/internal/test/test.go
+origin: raw
+pinned: 2026-10-04
+sha256: 0349ac3bffd531039c3677d34ee089bc7a6f8087148ecc6f609416dda3d70696
+lines: 2313
+bytes: 81865

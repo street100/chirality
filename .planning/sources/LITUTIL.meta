@@ -1,0 +1,7 @@
+id: LITUTIL
+url: https://raw.githubusercontent.com/llvm/llvm-project/main/llvm/utils/lit/lit/util.py
+origin: raw
+pinned: 2026-10-04
+sha256: 41a16ba33b1f88e33bc7c9a6911c8e8d0ba4a7da4fab9c728e19b57d0a20c963
+lines: 500
+bytes: 16168

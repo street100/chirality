@@ -1,0 +1,7 @@
+id: GOEXEC
+url: https://raw.githubusercontent.com/golang/go/master/src/os/exec/exec.go
+origin: raw
+pinned: 2026-10-04
+sha256: 3ec96eeef97a375aa5e39663961f8adf3177db9449dacd3c407fd258bc9a2498
+lines: 1362
+bytes: 45089
