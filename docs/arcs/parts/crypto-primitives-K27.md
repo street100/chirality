@@ -101,8 +101,8 @@ deleted afterwards. `Tag` is a one-field record over `Bytes`.
 So the checker already holds an index over a data term and refuses a
 mismatch at it (P2, P4), which `docs/arcs/parts/crypto-primitives-K23.md:67`
 records as unbuilt: what is unbuilt is its use in `lib/`
-(`docs/arcs/parts/crypto-primitives-K2.md:96-101`). Code generic in the index
-lowers (P4). A concrete index in a signature does not lower (P1, P2, P7,
+(`docs/arcs/parts/crypto-primitives-K2.md:96-101`). Code generic in a bare index
+lowers (P4), and code generic in a label's field does not (§4, Shape B). A concrete index in a signature does not lower (P1, P2, P7,
 `lib/lowering/upper/lower.chiral:45-49`), and a concrete data-term index in a
 record field does not load (P6). Any importer builds a `Tag` at any index over
 any bytes (P5, GAP-28).
@@ -154,8 +154,8 @@ row restates it and decides none of it.
 | `K47`'s window identifier | its own label, `L = m` | 16, `K47`'s working value | an identifier that authenticates nothing; the frame tag decides (`docs/arcs/parts/crypto-primitives-K47.md:194-195`) |
 
 **The floor.** No authenticator runs below 64 bits. `TagLen` has two arms
-(`E207`, SPEC `:57`), so a shorter tag has no spelling, and an arm added below
-64 is the one change the gate in §6 turns red on. The published floors sit
+(`E207`, SPEC `:57`), so a shorter `x-tag` has no spelling, and an arm added below
+64 turns check 2 of §6 red. `x-seal` and `x-wrap` carry no `TagLen`: their 128 is a constant of `duplex-bits`, so their floor is check 1's table value, as the keyed name's will be once `K5` gives it a label. The published floors sit
 under it: KMAC asks a risk analysis below 64 (AUSP800185:1227-1229) and
 forbids below 32, as SP800107:675 forbids for HMAC.
 
@@ -200,8 +200,8 @@ What carries "a thing tagged at 8 cannot pass where 16 is required".
   of that label (`E207` SPEC `:102`) and is never indexed on its own. A strict
   site names its label at `t128`; a lax site is generic in `t`.
 - **Costs:** everything Shape A costs in lowering, plus a dependency on `K36`'s
-  carrier, which is unminted. A label with a field as an index, `(x-tag t128)`
-  in a type, is unprobed; P2 and P4 probed a bare term.
+  carrier, which is unminted. A label with a field as an index refuses a mismatch and lowers only at a site generic in the whole label, by the audit's probe of 2026-10-04 over `(data Tag ((u DuplexUse)) …)`:
+  `(Tag (x-tag t64))` handed to a site naming `(Tag (x-tag t128))`, or to a site generic in `t` over `(Tag (x-tag t))`, fails `load: type mismatch`, and so does `x-seal` at the generic site; that generic site handed `(x-tag t128)` loads and does not lower, `call target not lowered`; a site over `(0 u DuplexUse)` lowers and runs, exit 4. So Shape B's lax site waits on the same lowering row as its strict one, and Shape A's lax site lowers today (P4).
 - **Forbids:** what Shape A forbids, and a tag whose length and domain
   disagree, since one term states both. It agrees with `K4`'s "the output
   length, fixed by the label" (`docs/arcs/parts/crypto-primitives-K4.md:283`)
@@ -234,23 +234,23 @@ dropped.
 - **Chosen:** Shape B. One term states the length and the domain, so they
   cannot drift, which is the defect Shape A carries; the tree's two settled
   designs already read the length as a function of the label (`docs/arcs/parts/crypto-primitives-K4.md:283`,
-  `E207` SPEC `:57`); and the floor is `TagLen`'s closed set. The carrier is
+  `E207` SPEC `:57`); and the floor is `TagLen`'s closed set for `x-tag` and the site table's value for each fixed arm. The carrier is
   `K36`'s, and this row adds no index of its own. Shape C is buildable today
   and leaves the label and the type tied by hand; Shape D needs a carrier
   nothing schedules, and no consumer designed so far composes two tag lengths
-  (`K45` composes the rung, `docs/arcs/crypto-primitives-arc.md:701`).
+  (`K45` composes the rung, `docs/arcs/crypto-primitives-arc.md:701`). Shape B has no meet, as Shape A has none, so requirement 9's "composition takes the weaker" (`docs/arcs/crypto-primitives-arc.md:1174-1175`) does not reach a tag's length: a value carries its exact label.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
 | 1 | Each label's `L` | RESOLVED | the site table in §3, from `:637`, `:638`, `:670`; drifts in rows 2 and 3 |
 | 2 | `x-seal` at a fixed 128 against an 8 B sealed hop frame | DEFERRED(`K19`) | either `x-seal` takes `TagLen` as `x-tag` does, an amendment to `E207` by `revisit`, or `K47`'s frame is keystream plus `x-tag t64`; the session construction is `K19`'s (`docs/arcs/parts/crypto-primitives-K47.md:278-280`) |
 | 3 | The keyed name's label at 128 | DEFERRED(`K5`) | `E207`'s table holds none; which name a sealed value carries waits on `R24` at `K22` |
-| 4 | The floor | RESOLVED | 64 bits, `:637`'s 8 B; `TagLen`'s two arms (`E207` SPEC `:57`) |
+| 4 | The floor | RESOLVED | 64 bits, `:637`'s 8 B; `TagLen`'s two arms (`E207` SPEC `:57`) for `x-tag`, and check 1's table value for `x-seal`, `x-wrap` and the keyed name's arm once `K5` adds it |
 | 5 | Evidence for `τ = 64` under `:621` | RESOLVED, with research owed | KEYAKV2:559, :659, :1300; a published analysis at `τ = 64` is a `research` row owed before `K19` gates at 64 |
-| 6 | The type carrier | DEFERRED(`K36`) | Shape B; the label as an erased index on keyed output |
-| 7 | Lowering a concrete index in a signature, and a concrete term index in a record field | owed, unrostered | P1, P2, P6, P7; `docs/arcs/parts/display-calculus-R10.md:353` already owes the literal case; a row in [[arcs/lowering-and-emit-arc]] is owed and this run may not open it |
+| 6 | The type carrier | DEFERRED(`K36`) | Shape B; the label as an erased index on keyed output. A condition on `K36`'s design: its domain term is the use label, which `docs/arcs/parts/crypto-primitives-K4.md:283` lists as a type index beside `K36`'s key and context |
+| 7 | Lowering a concrete index in a signature, a concrete term index in a record field, and a constructor over an erased variable as an index, `(Tag (x-tag t))` | owed, unrostered | P1, P2, P6, P7, and the audit's probe at §4, Shape B; `docs/arcs/parts/display-calculus-R10.md:353` already owes the literal case; a row in [[arcs/lowering-and-emit-arc]] is owed and this run may not open it |
 | 8 | A forged witness | limit, GAP-28 | P5; the refusal holds for every value made through the module's check, and an importer that calls the constructor bypasses it, the limit `E207` already carries (SPEC `:59`) |
-| 9 | `E206` step 2's "`K27`'s length index" | RESOLVED | it is `digest-bits` of the label, `E207` SPEC `:102`, at the values in §3; this row adds no index. this row leans on no answer to `:675` |
+| 9 | `E206` step 2's "`K27`'s length index" | RESOLVED | it is `digest-bits` of the label, `E207` SPEC `:102`, at the values in §3; this row adds no index and leans on no answer to `:675` |
 | 10 | §12's 24 B digest | RESOLVED | the seam name at 192, a collision on the name alone at 2^96 (SP800107:497-498); collision is `K50`'s (`:638`) |
 | 11 | §12's 16 B per-hop seed | RESOLVED | erased by `K47`; the derived key stays 256 |
 | 12 | The per-site application at `:637` | stands for the author's veto | already registered at `:637`; this row decides none of it |
@@ -266,9 +266,9 @@ No NEEDS-AUTHOR question opens here.
 - **Band:** `UNASSIGNED`; the arc reserves none, so it takes the next free
   number tree-wide.
 - **Catalog row:**
-  `| E<NN> | **The output length as a security parameter: every keyed output's length is read from its use label, 64 or 128 bits for a tag by the site rule of records/author-calls.md:637, 128 and 192 for a name and 512 for the commitment by :638, and nothing below 64 bits authenticates.** The site table states each kind of site's label and length; TagLen's two arms are the floor; a witness checked at 64 fails to typecheck where 128 is required, through K36's label index. 64 bits is Motorist's own τ (KEYAKV2:659) at forgery odds S/2^τ (KEYAKV2:1300). | law | OURS | Not built | Motorist (KEYAKV2), NIST SP 800-185 §8.4.1, SP 800-107 §5.1 | SH |`
+  `| E<NN> | **The output length as a security parameter: every keyed output's length is read from its use label, 64 or 128 bits for a tag by the site rule of records/author-calls.md:637, 128 and 192 for a name and 512 for the commitment by :638, and nothing below 64 bits authenticates.** The site table states each kind of site's label and length; TagLen's two arms are the floor for x-tag, and the site table's value for each fixed arm; a witness checked at 64 fails to typecheck where 128 is required, through K36's label index. 64 bits is Motorist's own τ (KEYAKV2:659) at forgery odds S/2^τ (KEYAKV2:1300). | law | OURS | Not built | Motorist (KEYAKV2), NIST SP 800-185 §8.4.2, SP 800-107 §5.1 and §5.3.3 | SH |`
 - **Ledger row:**
-  `| E<NN> | taglen | design | the output length as a security parameter: the site table, the 64-bit floor as TagLen's closed set, and the refusal of a 64-bit witness at a 128-bit site through the label index | E207 | SH |`
+  `| E<NN> | taglen | design | the output length as a security parameter: the site table, the 64-bit floor as TagLen's closed set and the fixed arms' table values, and the refusal of a 64-bit witness at a 128-bit site through the label index | E207 | SH |`
 - **The gate**, one phase, each check with the mutant it convicts:
   1. each arm's `L` equals the site table's, printed from `duplex-bits`,
      `digest-bits` and `derive-bits`. Mutant: `x-wrap` at 64.
@@ -280,13 +280,13 @@ No NEEDS-AUTHOR question opens here.
   4. over one key and one message, `x-tag t64`'s output is no prefix of
      `x-tag t128`'s. Mutant: the length dropped from the label.
 - **Waits on:** `K19` for the tags of check 4, `K36` for the index of check 3,
-  and the lowering row of §5 question 7 for check 3's positive twin.
+  and the lowering row of §5 question 7 for check 3's positive twin and every lax site generic in `t` (§4, Shape B).
 - **Size:** S. A gate script of about 120 lines and a fixture of about 60, by
   `tools/test/crypto.sh`'s shape (`:225-234`), plus one `run_phase` line; no
   `lib/` module, since the label values are `E207`'s.
 - **Rows this run would add, and did not:**
   - [[arcs/lowering-and-emit-arc]]: a concrete value or data-term index in a
-    signature and in a record field, P1, P2, P6, P7;
+    signature and in a record field, P1, P2, P6, P7, and a constructor over an erased variable as an index, §4's Shape B probe;
   - a `revisit` of `E207` for `x-seal`'s length and the keyed name's arm;
   - a `research` row: the published record on the keyed duplex at `τ = 64`;
   - a bank for the output length as a security parameter.
