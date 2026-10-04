@@ -379,3 +379,17 @@ One row per entry. The schema, the states and the two axes are in `README.md`.
 - checked:  2026-10-04
 - owner:    none
 - from:     none
+
+### LIM-28 a holder type a crypto module declares itself, under a neutral name, passes the user-naming census
+
+- state:    accepted
+- author:   unreviewed
+- note:     none
+- level:    arc
+- about:    E219 (`crypto-primitives/K17`), `docs/arcs/parts/crypto-primitives-K17.md` §5 Q7
+- claim:    E219 refuses a symbol in a crypto module whose owning module lies outside the allowed set, and a declared name whose segment is user, principal, identity, permission, holder or acl.
+- measured: **2026-10-04, K17 design and DESIGN audit.** A type a crypto module declares locally is owned by that module, so the census admits it, and a neutral name passes the word list. No audit charter carries a row that reads a crypto element's declared types, so nothing standing catches it.
+- evidence: `docs/arcs/parts/crypto-primitives-K17.md` §5 Q7, Q11; §6 gate rows.
+- checked:  2026-10-04
+- owner:    none
+- from:     none
