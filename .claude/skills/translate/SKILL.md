@@ -27,9 +27,9 @@ catalog row and no ledger row, and it mints nothing.
 Touch nothing under `lib/` or `prog/`. The only write surface is
 `docs/translations/<object>.md` and the object's gather manifest.
 
-## Cadence is serial
+## Cadence
 
-One stage at a time, one agent at a time
+At most three agents live, one stage of one unit each
 (`docs/decisions/decision-dispatch-cadence.md`).
 
 ## Step 0: the gather comes first

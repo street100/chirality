@@ -14,7 +14,7 @@ was emptied to close.
 | the build rule, the deferral rule, commits, reporting | `docs/definitions/working-discipline.md` |
 | the tree contract: extensions, module key, doc roles | `MAP.md` |
 | the tier split: what is written for a person, what for a session | `docs/decisions/decision-ai-tier.md` |
-| serial dispatch, one stage and one agent at a time | `docs/decisions/decision-dispatch-cadence.md` |
+| dispatch cadence, at most three agents live, one stage of one unit each | `docs/decisions/decision-dispatch-cadence.md` |
 | scope: self-hosting only, ownership deferred | `docs/decisions/decision-scope.md` |
 | the two lanes and the reserved element bands | `docs/decisions/decision-lane-split.md` |
 | read the bank before naming a gap | `docs/banks/INDEX.md` |

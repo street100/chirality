@@ -41,9 +41,9 @@ Exactly one `E#`. Touch nothing under `lib/` or `prog/`, and do not edit the
 design. End by naming the SPEC path and any revisit the run turned up, then
 **STOP**.
 
-## Cadence is serial
+## Cadence
 
-One stage at a time, one agent at a time.
+At most three agents live, one stage of one unit each.
 `docs/decisions/decision-dispatch-cadence.md` is the authority.
 
 ## Step 1: get the input bundle (ONE command)

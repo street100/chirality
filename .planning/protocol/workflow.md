@@ -152,7 +152,7 @@ verbatim.
 
 ## Cadence
 
-Serial. One stage at a time, one agent at a time.
+At most three agents live, one stage of one unit each, and serial within a unit.
 `docs/decisions/decision-dispatch-cadence.md` is the authority, it overrides
 every parallel-waves protocol written anywhere in this tree, and
 `protocol/dispatch.md` is how a session runs a queue under it.

@@ -131,7 +131,7 @@ that line.
 ## Hard rule: one run = one artifact = one trigger
 
 Two triggers against one artifact is two runs. One trigger against three
-artifacts is three runs. Cadence is serial, one stage and one agent at a time,
+artifacts is three runs. Cadence is at most three agents live, one stage of one unit each,
 `docs/decisions/decision-dispatch-cadence.md`.
 
 ## Done

@@ -174,7 +174,7 @@ That second case is where this rule used to sit as a decision about whether to
 run the pipeline at all. It is now a finding the pipeline produces, with a
 citation behind it.
 
-Cadence is serial, one stage at a time, one agent at a time. The authority is
+Cadence is at most three agents live, one stage of one unit each. The authority is
 [[decisions/decision-dispatch-cadence]].
 
 ## Where state lives

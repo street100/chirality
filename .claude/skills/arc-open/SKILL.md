@@ -33,9 +33,9 @@ reads `UNWRITTEN` and it stays open on an author call.
 Exactly one arc file. Do not design a row, do not mint an element, do not open a
 second arc. End by naming the arc path and its row count, then **STOP**.
 
-## Cadence is serial
+## Cadence
 
-One stage at a time, one agent at a time.
+At most three agents live, one stage of one unit each.
 `docs/decisions/decision-dispatch-cadence.md` is the authority.
 
 ## Step 1: get the input bundle (ONE command)

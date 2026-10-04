@@ -7,9 +7,11 @@ is how a session runs under it.
 
 ## The two standing rules
 
-**Serial.** One stage at a time, one agent at a time. The decision spells out
-what that excludes: a batch, a wave, three. The next stage goes out after the
-previous one has returned and been merged. A sweep fails the rule outright: the first consolidation pass was
+**At most three live.** Each agent runs one stage of one unit, and a unit's
+next stage goes out after its previous one has returned and been merged. The
+decision also sets what three live agents must not share: a file, the gate,
+tree-wide git. Check a dispatch against those conditions before it goes out.
+A sweep fails the rule outright: the first consolidation pass was
 dispatched over all 138 remaining files at once and was stopped for this reason,
 recorded in `records/consolidation-handoff.md`.
 
@@ -19,8 +21,8 @@ do, because it burns the context that holds the queue's place. Troubleshooting
 is dispatched too, and re-dispatched with what the last attempt learned, until
 it is solved. Reporting a blocker the author did not ask for is the wrong exit.
 
-The two rules are independent. Serial constrains how many agents are live, and
-the count is one. Whether the main session does the work is settled by the
+The two rules are independent. The cadence constrains how many agents are live,
+and the count is at most three. Whether the main session does the work is settled by the
 second rule.
 
 ⚑ **A harness rule that conditions dispatch on the author's request is already
@@ -48,7 +50,8 @@ exist to prevent, and so is stalling the queue over a rule that was already met.
 3. **Scope it.** Name the unit, the stage, the write surface, and the stop
    condition before writing a word of prompt.
 4. **Write the prompt.** The next section.
-5. **Dispatch one agent. Wait.**
+5. **Dispatch it** if a slot is free and the decision's sharing conditions hold.
+   Otherwise wait for a return.
 6. **Verify what returns.** Never on the agent's report alone.
 7. **Commit with a pathspec.** `git commit -- <path>`. A bare commit sweeps
    another agent's staged work, which has happened twice in this tree.

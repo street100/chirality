@@ -36,9 +36,9 @@ Exactly one `<arc>/<id>`. Touch nothing under `lib/` or `prog/`, and do not mint
 anything. The mint runs off the design audit's PASS. End by naming the artifact
 path and the verdict of §3, then **STOP**.
 
-## Cadence is serial
+## Cadence
 
-One stage at a time, one agent at a time.
+At most three agents live, one stage of one unit each.
 `docs/decisions/decision-dispatch-cadence.md` is the authority and it overrides
 every parallel-waves protocol in this tree, this file included.
 

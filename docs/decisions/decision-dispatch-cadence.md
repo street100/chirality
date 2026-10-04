@@ -3,10 +3,10 @@ node: decision-dispatch-cadence
 layer: decision
 related: [decision-inspiration-policy, arcs/presentability-arc, elements/README, index]
 status: settled
-updated: 2026-09-03
+updated: 2026-10-03
 ---
 
-# Decision: dispatch cadence is serial
+# Decision: dispatch cadence, at most three agents live
 
 **Settled by standing author directive.** It governs how every queue in this
 repository is worked: the pipeline (example, audit, spec, audit), the doc-audit
@@ -18,40 +18,69 @@ against them.
 
 ## The directive
 
-**Cadence is serial. One stage at a time, one agent at a time. Not a batch, not
-a wave, not three.** The orchestrator dispatches the next stage only after the
-previous one has returned and been merged.
+**At most three agents live at once. Each runs one stage of one unit of work.**
+Raised from one by the author on 2026-10-03, in session: *"update serial limit
+to 3"*. Until then the directive read "one stage at a time, one agent at a
+time. Not a batch, not a wave, not three", and §The sources quotes it as it
+stood.
+
+Within a unit the cadence is still serial: a unit's next stage goes out only
+after its previous stage has returned and been merged. The three slots are for
+different units.
 
 It overrides every parallel-waves protocol written anywhere in this tree,
 including the ones the pipeline documents describe for themselves.
 
+## What three live agents must not share
+
+The limit was one because concurrency broke this tree twice on 2026-09-04, when
+three to five agents ran at once on disjoint write sets. One agent's `git stash`
+swallowed another's uncommitted work. Two agents collided through `diag.sh`'s
+tree-wide `grep '(r-relayed '`, and the gating floor went red. A disjoint write
+set is not disjoint when a command reads or rewrites the whole tree. Three
+slots are safe only under these conditions, and a dispatch that cannot meet
+them waits for a free tree.
+
+- **One writer per file.** No two live agents may write the same file. The
+  appended registers are single files: `records/findings.md` numbers its `FD`
+  rows by the last one, so two research runs at once take the same number. At
+  most one live agent writes each of `records/findings.md`,
+  `records/author-calls.md`, `.planning/DISPATCH-QUEUE.md` and any one `INDEX`.
+- **One agent on the gate.** A stage that runs `tools/test/run-tests.sh`,
+  builds or promotes the compiler, or changes `lib/`, `prog/` or `tools/` runs
+  as the only such stage live. Reading stages (research, design, audit) may run
+  beside it. The gate reads the whole tree, so two writers under it break each
+  other's runs.
+- **No tree-wide git.** A live agent does not stash, reset, check out, rebase
+  or commit. The orchestrator commits, by pathspec, after it verifies each
+  return.
+- **Verified one by one.** Each return is verified on its own, against
+  `protocol/dispatch.md` §Verifying a return, before its commit. Three returns
+  are three verifications. They are never one combined pass.
+
 ## What follows from it
 
-Each of these follows from the rule above and adds nothing to it. They are
-written down because each names a protocol that exists only to make concurrency
-safe, and a serial cadence leaves no concurrency for them to make safe.
-
-- No agent waves. No `max N live`. No worktree fan-out for pipeline runs.
-- `--no-index` does not apply, and neither does orchestrator-appends-rows.
-  Each run updates its own INDEX row, because nothing races it.
-- The next stage is dispatched after the previous one returns and is merged.
-  Launch one, wait, merge, launch the next.
-- A sweep fails the rule outright. The first consolidation pass was dispatched
-  over all 138 remaining `.planning` files at once and was stopped for this
-  reason (`records/consolidation-handoff.md`). Iterative passes, each checkable.
+- No sweep. Three is a ceiling and not a wave size. The first consolidation
+  pass was dispatched over all 138 remaining `.planning` files at once and was
+  stopped for this reason (`records/consolidation-handoff.md`). Iterative passes,
+  each checkable.
+- No worktree fan-out. Every agent shares one tree, under the conditions above.
+- Each run updates its own `INDEX` row, under the one-writer condition.
+- A free slot is filled from the queue in its order. The orchestrator does not
+  hold a slot open for work it has not scoped.
 
 ## What it does not decide
 
 It says nothing about whether a stage runs in a subagent. That is a separate
 standing rule, and it points the other way: the main session dispatches and
 does not implement (`CLAUDE.md`, "You are the orchestrator", and `docs/decisions/decision-scope.md`,
-"How to work here"). Serial cadence constrains how many agents are live at
-once. It is one.
+"How to work here"). The cadence constrains how many agents are live at
+once. It is at most three.
 
 ## The sources, and where they disagree
 
-Six sites carried the directive on 2026-09-01. Verbatim, so the reconstruction
-above can be audited:
+Six sites carried the one-agent directive on 2026-09-01, before the 2026-10-03
+raise. Verbatim, so the history above can be audited:
 
 | source | what it says |
 |---|---|

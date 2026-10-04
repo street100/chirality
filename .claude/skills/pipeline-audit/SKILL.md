@@ -40,7 +40,7 @@ the artifact is read by a person, and `.planning/` is written for a session. The
 authorities an artifact may cite are the human tier (`docs/`, `records/`, the
 root spine) and the live source. Write nothing into `.planning/`.
 
-Cadence is serial, one stage and one agent at a time
+Cadence is at most three agents live, one stage of one unit each
 (`docs/decisions/decision-dispatch-cadence.md`), and that decision overrides
 every parallel-waves protocol in this tree.
 
