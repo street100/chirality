@@ -52,13 +52,13 @@ scratchpad. Nothing under `lib/`, `prog/` or `bin/` was written.
 | the seam that puts a chosen compiler under a phase | `CHIRALITY_COMPILE`, used by `mutant_red` (`tools/test/mutant.sh:167-172`) | IMPLEMENTED | the matrix driver and the three phases |
 | seven declared mutants: four `qtt` table arms, two kernel binder audits, one parse rule | `tools/test/mutant.sh:254-294` | IMPLEMENTED, hand-written | the matrix driver |
 | the scratch rule: every mutant tree and compiler lands under `MUT_WORK` | `tools/test/mutant.sh:90-95` | IMPLEMENTED | every `mutant_build` |
-| the refusal sites, 59, keyed (module, `def`, arm, ordinal) | `docs/arcs/parts/enforcement-N48.md` §2, §5 | designed at `402e982`, unbuilt | `N48`'s enumerator, owed |
+| the refusal sites, 59, keyed (module, `def`, arm, ordinal) | `docs/arcs/parts/enforcement-N48.md` §2, §5 | designed at `402e982`, minted `E210` at `3ebcb23` (⚑ *Audit 2026-10-03*), unbuilt | `N48`'s enumerator, owed |
 | the fixture manifest and residue, one per profile | `tools/test/census/kernel.manifest`, named by `N48` §5 | designed; the directory does not exist | nothing |
 | the census rule: every site accounted, block on unlisted, stale, unowned | `docs/decisions/decision-census-gates.md` | ruled 2026-10-03 | `N48`, and this row |
 | the cost ruling: cost picks a mutant's tier and exempts none | `records/author-calls.md:549` | ruled 2026-10-03 | `N11`, `N44`, `N45`, this row |
 | the tier rows: changed lines per change, the full set at promotion | `enforcement/N44`, widened to FD-73 §7 C1 | open | |
 | the rule mutant per arm over the kernel | `checker-core/CK26`, `docs/arcs/checker-core-arc.md:224` | open, unminted | |
-| the arm-level baseline: 2 of 38 arms carry a rule mutant | `docs/definitions/status-ledger.md:201` | measured 2026-10-01 | nothing re-derives it |
+| the arm-level baseline: 2 of 38 arms carry a rule mutant | `docs/definitions/status-ledger.md:199` ⚑ *Audit 2026-10-03: was `:201`; the QTT core row moved* | measured 2026-10-01 | nothing re-derives it |
 
 **The probes.** Ten builds, run against the committed `bin/chirality-bin`
 (1,261,944 bytes) on this box's 12 cores.
@@ -103,7 +103,7 @@ scratchpad. Nothing under `lib/`, `prog/` or `bin/` was written.
    body. All three accept every index and all three build. Their compilers hash
    `2445e422`, `66aef969` and `97a5c083`, three distinct binaries, each distinct
    from the base `36b280be`. This compiler's one shipped rewrite is `fold`
-   (`lib/lowering/compile-back.chiral:250`), and it normalized none of the three.
+   (`lib/lowering/compile-back.chiral:247`, ⚑ *Audit 2026-10-03: was `:250`, `lower-defs`' head; `:247` is the `fold` call*), and it normalized none of the three.
 
 **The candidate count.** Taken by `grep -oF` over both modules with `;`
 comments stripped. It counts text occurrences, so the generator's own count on
@@ -154,8 +154,8 @@ mutants (`:255-278`) are constructor replacements.
    more.** `mutant_differs` compares one mutant to the base. No step groups
    mutants by output, so duplicates are never dropped; probe 8 also measures
    that this compiler's output separates mutants with one meaning.
-7. **No site attribution.** `N48`'s three two-site arms (`jg-empty-case`,
-   `jg-refine-i64`, `jg-refine-unproved`) wait on this row for it.
+7. **No site attribution.** `N48`'s multi-site arms wait on this row for it: three two-site `Judg` arms (`jg-empty-case`,
+   `jg-refine-i64`, `jg-refine-unproved`) and five other-`Reason` arms (`r-unbound` 4 sites, `r-redeclared` 4, `r-usage` 3, `r-linear` 3, `r-arity` 2). ⚑ *Audit 2026-10-03: was the three two-site arms alone; `E210`'s design counts eight (`docs/arcs/parts/enforcement-N48.md:68-69`, `:217-218`)*.
 8. **No tier split executed.** `N44` places the tiers; nothing computes what a
    change tier runs.
 
@@ -266,19 +266,19 @@ overhead.
   site whose `N48` obligation is already a residue entry is owed by that entry,
   computed with no new line. Any other live mutant needs an entry in the
   profile's manifest keyed by its mutant key: `fixture owed`, with the
-  obligation it adds and its owning row, or `equivalent`, with the argument.
+  obligation it adds and its owning row, or `equivalent`, with the argument. ⚑ *Audit 2026-10-03: Q10 is ruled at `records/author-calls.md:625`. An `equivalent` entry counts only when it constructs with a typed key whose type names the requirement and its element, minted by a ceremony with factors and spent once; it is `.m.case` data, and its type carries its evidence rung (identical bytes, a bounded differential, an argument), the element composing at the weakest. Until the key exists no entry counts: a written argument is a proposal, which accounts the mutant for this census and leaves it live in the score and in Q8. TCE equivalents need no entry.*
   The owner comes from a `def`-to-row map in the manifest beside `N48`'s
   arm-to-row map (`eval-term`, `conv` and the NbE `def`s map to
   `checker-core/CK7`). Blocks on a live mutant unlisted, an entry whose mutant
   is now killed or no longer generated, and an entry with no reason or owner.
-- **The score.** killed over (generated minus listed-equivalent), where
+- **The score.** killed over (generated minus listed-equivalent), a listed equivalent being a keyed entry (M5, `records/author-calls.md:625`), where
   generated counts the distinct built mutants after M2, and TCE-equivalent and
   duplicate mutants are printed beside it and excluded. Printed beside the
   required set's size and M1's total. The census pins the accounting and leaves the counts unpinned.
 - **Site attribution for `N48`.** A fixture is attributed to a site when that
-  site's RD mutant kills it. For a two-site arm where neither single RD mutant
-  kills (the other site fires with the same arm), the pair mutant with both
-  sites disabled runs; three pairs, three extra builds.
+  site's RD mutant kills it. For a multi-site arm where no single RD mutant
+  kills (another site fires with the same arm), the mutant with every site of the arm
+  disabled runs; one per arm, eight extra builds at `E210`'s count. ⚑ *Audit 2026-10-03: read "a two-site arm ... the pair mutant ... three pairs, three extra builds"; §3 item 7 names the eight.*
 - **A gate's reading.** A fixture keyed to a site reads enforced when that
   site's RD mutant ran and the fixture killed it; until then it reads gated,
   unproven. That is the ruling's text applied to FD-73's M1, where the RD mutant
@@ -314,15 +314,15 @@ M1 generated   <774>  rd <59>  ror <194>  lcr <105>  aor <160>  uoi <86>  arm <1
 M2 tce         equivalent <n> (<p>%)  duplicate <n> (<p>%)       C programs: 7% and 21% (MUTTCE:22)
 M3 matrix      <m> mutants x <f> fixtures  killed <k>  live <l>
 M4 required    <r> classes  (<p>% of M1)                         Siemens: 1.2% (MUTMINIMAL:733)
-M5 live        <l> = owed at an unfixtured site <a> + listed equivalent <e> + fixture owed <o> + UNLISTED <u>
+M5 live        <l> = owed at an unfixtured site <a> + keyed equivalent <e> + proposed equivalent <q> + fixture owed <o> + UNLISTED <u>
 attribution    jg-empty-case :1334 <fixture|masked|none>  :1346 <...>
                jg-refine-i64 :1418 <...>  :1419 <...>
-               jg-refine-unproved :1452 <...>  :1453 <...>
+               jg-refine-unproved :1452 <...>  :1453 <...>   then one line each: r-unbound r-redeclared r-usage r-linear r-arity
 score          <k> / (<g> - <e>) = <s>%   beside required <r>
 cross-check    required set through the full compiler: <r> agree, <d> disagree
 ```
 
-Below it, a table per operator (generated, stillborn, equivalent, duplicate,
+Below it (⚑ *Audit 2026-10-03: the attribution block widened to eight arms and M5 split keyed from proposed equivalents, per §3 item 7 and M5*), a table per operator (generated, stillborn, equivalent, duplicate,
 killed, live, required) and, on a block, the tree view `N48` defines with each
 live mutant under its `def` and the one-line fix. The per-operator table is the
 measurement FD-73 §8 found in no source: the score, the TCE rate and the
@@ -339,12 +339,12 @@ touched.
 | 4 | The tiers | RESOLVED as tabled; the triggers are DEFERRED(`enforcement/N44`) | `records/author-calls.md:549`; FD-73 §7 C1 |
 | 5 | Does a refusal compare by exit code or by arm | RESOLVED: by observation, the arm included | probe 6, a mutant only the arm convicts |
 | 6 | The operator set for a functional checker | RESOLVED: RD plus FD-73's five, with arm select as the statement-deletion analog; each operator's yield printed on every run | FD-73 §1, MUTDOMSEL:56 asks for selection specialized to the artifact, and the per-operator table measures it |
-| 7 | The helper modules `qtt.chiral` and `refine.chiral` | DEFERRED(`enforcement/N48`): the mutation module set is the profile's module set, which grows when `N48`'s G3 reads helpers one level down; constructor replacement joins the operator set then, since `qtt`'s tables are reached by none of the five | §2, the helper modules |
-| 8 | Is the element ENFORCED at a threshold score | RESOLVED: at zero live mutants other than listed equivalents. M4 is computed from killed mutants, so "the required set killed" holds by construction and cannot be the test | `records/author-calls.md:549`; FD-73 §8 found no threshold in any source |
+| 7 | The helper modules `qtt.chiral` and `refine.chiral` | DEFERRED(`enforcement/N48`, minted `E210` at `3ebcb23`, ⚑ *Audit 2026-10-03*): the mutation module set is the profile's module set, which grows when `N48`'s G3 reads helpers one level down; constructor replacement joins the operator set then, since `qtt`'s tables are reached by none of the five | §2, the helper modules |
+| 8 | Is the element ENFORCED at a threshold score | RESOLVED: at zero live mutants other than listed equivalents, a listed equivalent being a keyed entry (M5; ⚑ *Audit 2026-10-03: by `records/author-calls.md:625`, a proposed one leaves its mutant live*). M4 is computed from killed mutants, so "the required set killed" holds by construction and cannot be the test | `records/author-calls.md:549`; FD-73 §8 found no threshold in any source |
 | 9 | Does the first run land blocking | RESOLVED: yes, every live mutant declared | `N48` §5 Q4, by the same derivation from `decision-census-gates` |
-| 10 | Who may write an `equivalent` entry | NEEDS-AUTHOR | below |
+| 10 | Who may write an `equivalent` entry | RESOLVED by the author: an entry counts only under a typed key a factored ceremony mints, which changes need a key and which factors set per profile, the canonical profile most hardened; until the key exists no entry counts (M5) | `records/author-calls.md:625`, ruled 2026-10-03. ⚑ *Audit 2026-10-03: read NEEDS-AUTHOR at `2b9fd0d`; the key's design sits with `tool-authority/TA14`'s revisit and the key-custody ceremony* |
 
-**NEEDS-AUTHOR, carried out.** Q10. In plain words: deciding that a mutant is
+**NEEDS-AUTHOR, carried out.** Q10. ⚑ *Audit 2026-10-03: ruled at `records/author-calls.md:625` by a shape the recommendation below did not hold, a typed key in place of a session-written entry counted apart; this paragraph stands as the record.* In plain words: deciding that a mutant is
 equivalent to the original program is undecidable in general (FD-73 §3,
 MUTSURVEYJH:532), so every `equivalent` entry is a person's or a session's
 argument. An entry takes the mutant out of the denominator for good, and a wrong
@@ -354,11 +354,11 @@ raises the score. **Recommendation:** a session may write it, with the argument
 stated so a reader can check it, and the run prints session-written equivalents
 as their own count beside the score until an audit run or the author marks
 each reviewed. TCE equivalents need no entry. The `records/author-calls.md` row
-is owed; this run does not write that file.
+is owed; this run does not write that file. ⚑ *Audit 2026-10-03: written, `records/author-calls.md:625`.*
 
 `status` stays `draft`, on `N48`'s precedent: Q10 decides who writes an entry
 and leaves the shape unchanged. An orchestrator reading the skill's rule
-strictly may set `blocked`.
+strictly may set `blocked`. ⚑ *Audit 2026-10-03: Q10 is ruled, so no question stands open.*
 
 ## 6. The mint packet
 
@@ -370,10 +370,10 @@ strictly may set `blocked`.
 - **Band:** none. `E184-E189` is spent and bands are advisory
   (`docs/decisions/decision-lane-split.md:40-48`); the allocator takes the next
   number free tree-wide, as `N48`'s packet does.
-- **Catalog row:**
-  `| E<NN> | **The mutant derivation**: per refusal profile on every run, candidate mutants generated from the source (one rule-disable per refusal site, ROR, LCR, AOR, UOI and arm select), built by blob splice in scratch, compiler-equivalent and duplicate mutants dropped, a per-fixture kill matrix against the profile's fixtures, its dynamically subsuming set as the required set, and every live mutant a fixture owed or a listed equivalent, blocking on unlisted, stale and unowned; killed over generated minus listed-equivalent printed beside the required set's size | tool | FD-73 §7 M1-M5, C1; MUTMINIMAL:406; MUTTCE:22 | published method, adapted | the tree's seven mutants are hand-written and 2 of 38 arms carry one | enforcement |`
-- **Ledger row:**
-  `| E<NN> | tooling | prog/mutant-derive.prog | design | enforcement |`
+- **Catalog row:** ⚑ *Audit 2026-10-03: the track cell read `enforcement`; now the catalog's track `SH`, as `E208`'s to `E210`'s.*
+  `| E<NN> | **The mutant derivation**: per refusal profile on every run, candidate mutants generated from the source (one rule-disable per refusal site, ROR, LCR, AOR, UOI and arm select), built by blob splice in scratch, compiler-equivalent and duplicate mutants dropped, a per-fixture kill matrix against the profile's fixtures, its dynamically subsuming set as the required set, and every live mutant a fixture owed or a listed equivalent, blocking on unlisted, stale and unowned; killed over generated minus listed-equivalent printed beside the required set's size | tool | FD-73 §7 M1-M5, C1; MUTMINIMAL:406; MUTTCE:22 | published method, adapted | the tree's seven mutants are hand-written and 2 of 38 arms carry one | SH |`
+- **Ledger row:** ⚑ *Audit 2026-10-03: was five cells in no header's order; now `docs/elements/ledger.md`'s six, `| E# | Module | State | Title | Cites | Track |`, as `E208`'s to `E210`'s.*
+  `| E<NN> | mutant-derive | design | The mutant derivation: per refusal profile on every run, candidate mutants generated from the source and built by blob splice in scratch, compiler-equivalent and duplicate mutants dropped, a per-fixture kill matrix, its dynamically subsuming set as the required set, and every live mutant a fixture owed or a keyed equivalent, blocking on unlisted, stale and unowned | enforcement/N49 | SH |`
 - **Size:** about 600 native lines in `prog/mutant-derive.prog`: generation and
   `def` re-printing 250, matrix read, TCE grouping, subsumption and the score
   200, the live census and the print 150, on `prog/shape-census.prog`'s 671 for
@@ -384,25 +384,27 @@ strictly may set `blocked`.
   About 50 manifest lines for the `def`-to-row map and the accept templates. Two
   dispatch lines. Five files.
 - **Related:** [[records/findings]] FD-73; [[decisions/decision-census-gates]];
-  `enforcement/N48`, `N44`, `N11`, `N21`, `N45`, `N40`; `checker-core/CK26`,
+  `enforcement/N48` (`E210`), `N44`, `N11`, `N21`, `N45`, `N40`, `N38` (`E209`), `N10` (`E208`); `records/author-calls.md:625`; `checker-core/CK26`,
   `CK7`.
 
 **Seams.**
 
 | row | reads from N49 | gives N49 |
 |---|---|---|
-| `enforcement/N48` | site attribution for the three two-site arms; each live mutant as a fixture owed or an equivalent | the site list and key, the fixtures, the observer mode, the manifest |
+| `enforcement/N48` (`E210`) | site attribution for every multi-site arm (⚑ *Audit 2026-10-03: was the three two-site arms*); each live mutant as a fixture owed or an equivalent | the site list and key, the fixtures, the observer mode, the manifest |
 | `enforcement/N44` | the tier table above | where each tier runs |
-| `enforcement/N11` | the matrix, the required set and the live census, beside the run's traces | a block on a required mutant unrun |
+| `enforcement/N11` | the matrix, the required set and the live census, beside the run's traces | a block on a required mutant unrun, and on a live mutant with neither an owed fixture nor an equivalent entry (`docs/arcs/parts/enforcement-N11.md:162-166`; ⚑ *Audit 2026-10-03*) |
 | `enforcement/N21` | each class's M cell, through its arms' sites | the class-to-arm map |
 | `enforcement/N45` | its hand mutants become this element's first derived rows for those gates | the 33 rows as the first cross-profile test |
 | `checker-core/CK26` | the RD mutant per site is its rule mutant per arm | the per-arm fixtures it owes through `CK8` and kin |
+| `enforcement/N38` (`E209`) | per run and profile, the kill matrix restricted to a row's named `def`s, and the listed equivalents; ENFORCED is zero live mutants there other than a listed equivalent (Q8) | nothing. ⚑ *Audit 2026-10-03: row added; `N38` relies on it (`docs/arcs/parts/enforcement-N38.md:154`, `:251-252`, `:332`)* |
+| `E208` (`enforcement/N10`) | the analysis as a judge program on its floor: every gate is chirality (`records/author-calls.md:545-546`), and this element blocks | the floor, a native judge built by the promoted binary (`docs/arcs/parts/enforcement-N10.md:172`). ⚑ *Audit 2026-10-03: row added; `N10` minted `E208`*. The shell build half stays until `enforcement/N40` |
 
 **Needed and unrostered.**
 
 | what | why it is needed | suggested home |
 |---|---|---|
-| the author-calls row for Q10, who may write an `equivalent` entry | the one residue entry that raises the score | `records/author-calls.md`, opened by the orchestrator |
+| the key that lets an `equivalent` entry count: a typed capability minted by a ceremony with factors, which changes need it set per profile | without it no `equivalent` entry counts and every equivalent mutant stays live (M5) | `tool-authority/TA14`'s revisit and the key-custody ceremony, by `records/author-calls.md:625`. ⚑ *Audit 2026-10-03: replaces the row that asked for Q10's author-calls row, written at `:625`* |
 | `N48`'s enumerator in a `lib/` module both programs import | `N48` §6 places it in `prog/gate-census.prog`, and a `.prog` is no import target | a revisit of `enforcement/N48` against this part |
 | a mutation profile for an element with no refusal sum (`fold`, `closconv`), on the full-compiler route with a value oracle | the lowering passes have no `N48` profile, so this row mutates nothing there | `enforcement`, beside `N23` and `N24` |
 | `mutant_build` moved to the resolve-once blob splice | Phases 3, 4 and 6 build their mutants at 6.5 s each, 4 s of it bash search | `enforcement/N44`, which owns where `mutant.sh` runs |
