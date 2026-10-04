@@ -369,7 +369,7 @@ No question here is the author's alone, so `status` stays `draft`. ⚑ Audit
   | file | change | lines | inside `prog/compiler.prog`'s closure |
   |---|---|---|---|
   | `lib/lowering/tal/eval.chiral` | `Val`, `RunR`, `ER`, the prim sum, 35 arms, guards, `i64->str`, the literal parameter, `i-const` by type, the stale `tal.py` header | +180 to +240 | no |
-  | `prog/gate-eval-ops.prog` (new) and `tools/test/eval-ops.sh` (new) | ⚑ Audit 2026-10-04: the judge, G1 to G5 and the seventeen mutants' verdicts, on E208's floor; the shell the build half only, generator and scratch builds | 300 to 400 | no |
+  | a raw `.chiral` judge module on E208's floor (new) and `tools/test/eval-ops.sh` (new) | ⚑ Audit 2026-10-04: the judge, G1 to G5 and the seventeen mutants' verdicts, on E208's floor; the shell the build half only, generator and scratch builds. ⚑ 2026-10-04, `records/author-calls.md:698`: the judge is no `.prog`. It is `.chiral` with its crossings imported from a `.port`, its entry a def named by `chirality compile FILE --entry NAME`; its path is E208's to settle (was `prog/gate-eval-ops.prog`) | 300 to 400 | no |
   | `tools/test/samples/eval-ops-vectors.tsv` (new) | the constants, plain bytes, each row's `ExProv` rank named | 180 to 260 rows | no |
   | anything under `lib/` besides `eval.chiral` | none | 0 | |
 
