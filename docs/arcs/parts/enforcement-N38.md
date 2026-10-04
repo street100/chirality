@@ -59,10 +59,9 @@ there on sit one lower than at `4da2dad`.
 ### Reading 1: the rung definitions are already split
 
 `docs/arcs/enforcement-arc.md:592`, the roster row, ends *"[[status-ledger]]'s
-rung definitions owe that split before this check can read it"*, and queue row
-DT2 (`.planning/DISPATCH-QUEUE.md:286`) lists the split as owed. **Both are
-behind.** `70a780b` (2026-10-03 03:30) landed it 30 minutes after `18270f2`
-wrote DT2:
+rung definitions owe that split before this check can read it"*, and the arc's
+resume (`:679-683`) lists it as owed. **Both are behind.** `70a780b` (2026-10-03 03:30) landed it 30 minutes after `18270f2`
+wrote that resume. ⚑ *Audit 2026-10-03: an agent-tier queue citation cut here and in §6, reported to the session.*
 
 | what exists | where | state |
 |---|---|---|
@@ -114,12 +113,13 @@ row cites Phase 7 as the phase that *skips* its field-leg fixtures by name
 | E157, E158, E174, E175, E181, E182 | 13 to 18, 24 | only the diagnostics banner's table (`status-ledger.md:60-67`), a blockquote above `## The four rungs`, so on no rung | built |
 | E130, E131 | 20 | the Orchestration substrate row (`:216`), IMPLEMENTED, which cites no Phase 20 | |
 | none named | 3, 4 | cited by rows at `:188`, `:199`, `:200` | |
-| none named, *"N1 slices 1 and 2"* | 31 | no row cites Phase 31 | |
+| none named, *"N1 slices 1 and 2"*; inline Phase 1 (`run-tests.sh:73`) | 31, 1 | no row cites Phase 31 or Phase 1 | |
 
 So ten built elements a dispatched phase names sit on no rung row, against the
 roster's *"Until 2026-10-01 five built elements had none"*: four appear nowhere
-and six only in the banner. Phase 31 is accounted by nothing. E205's row cites
-Phase 38 (`status-ledger.md:227`), so Phase 38 is accounted.
+and six only in the banner. Phases 1 and 31 are accounted by nothing. E205's
+row cites Phase 38 (`status-ledger.md:227`), so Phase 38 is accounted. ⚑ *Audit 2026-10-03: by phase alone, L4's first half,
+twelve dispatched phases are cited by no rung row: 1, 13 to 18, 20, 24, 29, 31 and 32. Rows at `:224`, `:230` and `:231` cite Phases 8, 12 and 22, which no line dispatches.*
 
 ### Reading 4: the mutants the ENFORCED rows name
 
@@ -169,10 +169,10 @@ the ledger against the dispatch table or the run.
 2. **No judge.** Nothing compares a row's filing against the dispatch table or
    against what the run's mutants did.
 3. **No inverse census.** Nothing lists the dispatched phases and elements a
-   rung row does not account for; ten elements and one phase are unaccounted
+   rung row does not account for; ten elements and two phases are unaccounted
    today (Reading 3).
 4. **No reading against the derived set.** Once `N49` runs, an ENFORCED row in
-   a refusal profile reads on that profile's matrix (`status-ledger.md:162`),
+   a refusal profile reads on that profile's matrix (`status-ledger.md:162-163`),
    and nothing maps a row to the `def`s its claim rests on.
 5. **The trace this judge needs is `N11`'s and is unbuilt.** The run-half
    cannot read heterogeneous pass lines without re-implementing `N11`'s
@@ -274,7 +274,7 @@ paths and the roster cells are a fixed grammar, so both P and K have precedent;
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 1 | Does the judge read prose or a key? | RESOLVED: a key in the row | Reading 3 measures a prose citation that is no gate; the ledger is the one statement of its claims (`status-ledger.md:297-302`); machine-read doc tables have precedent in the roster's cells and `ledger-lint` check A |
+| 1 | Does the judge read prose or a key? | RESOLVED: a key in the row | Reading 3 measures a prose citation that is no gate; the ledger is the one statement of its claims (`status-ledger.md:297-302`); machine-read doc tables have precedent in the roster's cells and `ledger-lint` check A. ⚑ *Audit 2026-10-03, tested as an author call and not one: the ruled rung text already requires the row to name its phase and mutant (`status-ledger.md:163-166`), so the column fixes where the row says it; no decision reserves the ledger's form, and a column cuts no caveat ([[goals/presentability]] §Honest limits)* |
 | 2 | Native, and on whose floor? | RESOLVED: a native judge on `N10`'s floor, built by the promoted binary, run after the table, no shell judge first | `records/author-calls.md:546` every gate is chirality; `:548`'s precedent for a witness of the run; `N10` Q1 and Q5 (`enforcement-N10.md`, §5). The run half reads `N11`'s trace, which lands after the floor, so no window opens where a shell judge would be the only one |
 | 3 | Which mutant reading governs, named or derived? | RESOLVED: derived where the row's key names a profile's `def`s, named elsewhere, both in one key where a row spans both | `status-ledger.md:162-166`: ENFORCED is the derived set killed, the named reading holds *"until it runs"*. `N49` derives only for refusal profiles, so a row like `bover` keeps the named form; `N49` names that gap in its residue |
 | 4 | A row filed GATED whose key holds a killing mutant: under-claim, block? | RESOLVED: printed, never blocked | the judge cannot compute whether a mutant reaches *"the rule its claim rests on"* across the whole claim (`status-ledger.md:164-166`); promoting is a filing someone argues, demoting is mechanical |
@@ -297,9 +297,9 @@ No question needs the author, so `status: draft`.
   (`docs/decisions/decision-lane-split.md:38-48`); the allocator takes the next
   number free tree-wide, as `N10` (`E208`), `N48` and `N49` do.
 - **Catalog row:**
-  `| E<NN> | **The ledger judge**: every status-ledger rung row carries a gate key (elements; per phase the mutant labels it rests on, or a derived clause naming a refusal profile's defs); a native judge on enforcement/N10's floor, run after the dispatch table, blocks on an ENFORCED row whose phase is undispatched or whose named mutant did not run, build, differ and redden its phase in this run, or whose derived defs hold a live unlisted mutant; on a GATED row naming no dispatched phase; and on a dispatched phase or element accounted by no row and no residue entry | tool | status-ledger.md:153-168 (the rung split, records/author-calls.md:549); OURS | OURS | measured 2026-10-03: four of six ENFORCED rows name no mutant label, ten built elements a dispatched phase names sit on no rung row, Phase 31 is cited by none | enforcement |`
-- **Ledger row:**
-  `| E<NN> | tooling | prog/ledger-check.prog | design | enforcement |`
+  `| E<NN> | **The ledger judge**: every status-ledger rung row carries a gate key (elements; per phase the mutant labels it rests on, or a derived clause naming a refusal profile's defs); a native judge on enforcement/N10's floor, run after the dispatch table, blocks on an ENFORCED row whose phase is undispatched or whose named mutant did not run, build, differ and redden its phase in this run, or whose derived defs hold a live unlisted mutant; on a GATED row naming no dispatched phase; and on a dispatched phase or element accounted by no row and no residue entry | tool | status-ledger.md:153-168 (the rung split, records/author-calls.md:549); OURS | OURS | measured 2026-10-03: four of six ENFORCED rows name no mutant label, ten built elements a dispatched phase names sit on no rung row, Phases 1 and 31 are accounted by none | SH |`
+- **Ledger row:** ⚑ *Audit 2026-10-03: was five cells in no header's order; now `docs/elements/ledger.md`'s six, as `E208`'s, and the catalog's track `SH` as `E208`'s.*
+  `| E<NN> | ledger-check | design | The ledger judge: a gate key in each status-ledger rung row, read with the dispatch table and the run's phase logs by a native judge on E208's floor; blocks on an ENFORCED row no run mutant reddened and on a dispatched phase or element no row or residue entry accounts for | enforcement/N38 | SH |`
 - **Size.** Basis: `tools/test/registration.sh` is 300 lines for six rows and
   seven mutants; `N48`'s census estimate is 650 native lines; the inputs here
   are three text files and the trace parse is imported.
@@ -315,8 +315,9 @@ No question needs the author, so `status: draft`.
   Five files. Outside `prog/compiler.prog`'s closure, so the BUILD RULE owes no
   cycle. It builds after `N10`'s element (the floor and its dispatch-table
   reader) and `N11`'s (the trace). Its derived clause reads `N49`'s matrix, so
-  that clause is exercised from `N49`'s first run; the arc's order already
-  puts this row after both (`docs/arcs/enforcement-arc.md:700-701`).
+  that clause is exercised from `N49`'s first run. ⚑ *Audit 2026-10-03: the arc orders design only (`docs/arcs/enforcement-arc.md:698-701`).
+  Neither import has a `lib/` home in any plan (`enforcement-N10.md:317`, `enforcement-N11.md:280`; `E208`'s SPEC is unfilled),
+  so this element's SPEC owes the lift until each lands in `lib/`, and the table above does not count it.*
 - **Related:** [[status-ledger]]; [[decisions/decision-census-gates]];
   [[banks/verification]] Shard 7; `enforcement/N10`, `N11`, `N21`, `N36`,
   `N44`, `N48`, `N49`; `records/author-calls.md:545-549`.
@@ -326,7 +327,7 @@ No question needs the author, so `status: draft`.
 | row | reads from N38 | gives N38 |
 |---|---|---|
 | `enforcement/N10`, `E208` | a third consumer of the floor beside registration and `N11`'s witness | the floor, and the dispatch-table reader in a `lib/` module both judges import; `N10` §6 places registration in `prog/gate-registration.prog`, which no program can import, so `E208`'s SPEC is where the reader's home is settled |
-| `enforcement/N11` | nothing; its fold judges gate rows and never reads the ledger | the trace grammar and its parser in a `lib/` module; a mutant label stable and unique within its phase, since a ledger key names it across commits |
+| `enforcement/N11` | nothing; its fold judges gate rows and never reads the ledger | the trace grammar and its parser in a `lib/` module, where `N11` §6 places it in its witness `.prog`; a mutant label stable and unique within its phase, since a ledger key names it across commits |
 | `enforcement/N48` | nothing; its census checks each required fixture's phase is dispatched, the direction from element to table, where this row checks from ledger row to table | a profile's module and `def` names, which a derived clause cites |
 | `enforcement/N49` | nothing | per run and profile, the kill matrix restricted to named `def`s, and the listed equivalents |
 | `enforcement/N21` | the computed rung per ledger row, should a class's row cite one | nothing; the class census is its own |
@@ -338,12 +339,11 @@ No question needs the author, so `status: draft`.
 | what | where | why |
 |---|---|---|
 | the roster row's last sentence, *"[[status-ledger]]'s rung definitions owe that split before this check can read it"* | `docs/arcs/enforcement-arc.md:592` | spent at `70a780b` (Reading 1) |
-| DT2's *"Owed: `status-ledger` splits ENFORCED"* | `.planning/DISPATCH-QUEUE.md:286` | the same |
-| the arc's resume entry, first owed bullet | `docs/arcs/enforcement-arc.md:678-683` | the same |
+| the arc's resume entry, first owed bullet | `docs/arcs/enforcement-arc.md:679-683` | the same |
 | condition 4's *"the ledger check are unrostered"* | `docs/goals/enforcement.md:59-60` | rostered as this row since 2026-10-01; and the condition's observation reads the phase alone, without the mutant the ruling adds |
 | the roster's `req` cell, 1, against the goal's condition 4 | `docs/arcs/enforcement-arc.md:592`; `docs/goals/enforcement.md:52-60` | requirement 6 inherits condition 4; whether the row serves 1, 6 or both is a revisit's |
 | the roster's *"five built elements had none"* | `docs/arcs/enforcement-arc.md:592` | measured ten at HEAD, Reading 3 |
-| rung rows for E159, E189, E196, E197 and the six diagnostics elements, and a row citing Phase 31 | `docs/definitions/status-ledger.md` | L4 blocks on them at the first run; writing them is clerical and may precede the build |
+| rung rows for E159, E189, E196, E197 and the six diagnostics elements, and rows citing Phases 1 and 31 | `docs/definitions/status-ledger.md` | L4 blocks on them at the first run; writing them is clerical and may precede the build |
 | labels in place of counts in four ENFORCED rows | `status-ledger.md:190-193` | L2 cannot read a count |
 | `N10`'s dispatch-table reader and `N11`'s trace parser each in a `lib/` module | their parts | the seams above |
 
