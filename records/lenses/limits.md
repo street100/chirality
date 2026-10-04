@@ -337,3 +337,17 @@ One row per entry. The schema, the states and the two axes are in `README.md`.
 - checked:  2026-10-03
 - owner:    none
 - from:     none
+
+### LIM-25 a guard whose subject is a compound term, such as `(+ off len)`, teaches the refinement nothing; the term bound to a variable first proves
+
+- state:    accepted
+- author:   unreviewed
+- note:     none
+- level:    source
+- about:    docs/definitions/status-ledger.md:208, refinement path-sensitivity
+- claim:    `docs/definitions/status-ledger.md:208`, the **Refinement types** row, scopes path-sensitivity to an atom over a constant or a bare in-scope variable.
+- measured: **2026-10-04, by the K5 design and its audit (`4936306`, `8a6fa30`).** A write whose end offset is refined to at most a mark's `size`, guarded by `(<=i (+ off len) size)`, is refused `cannot prove refinement` (probe P11). The same end bound first to a def parameter, or by a `let`, proves and runs (exit 10). Inside the ledger's stated scope, so a limit: every bounded write in E217 binds its end before the guard. PRB-114, two guards joined by `and`, is its neighbour.
+- evidence: `docs/arcs/parts/crypto-primitives-K5.md:117`; `docs/definitions/status-ledger.md:208`; `records/lenses/problems.md` PRB-114.
+- checked:  2026-10-04
+- owner:    none
+- from:     none
