@@ -1,0 +1,1029 @@
+Truly Efficient 2-Round Perfectly Secure
+Message Transmission Scheme
+1 2
+Kaoru Kurosawa and Kazuhiro Suzuki
+1
+Department of Computer and Information Sciences, Ibaraki University
+kurosawa@mx.ibaraki.ac.jp
+2
+Venture Business Laboratory, Ibaraki University, Hitachi, Ibaraki 316-8511, Japan
+tutetuti@dream.com
+Abstract. In the model of perfectly secure message transmission schemes
+(PSMTs), there are n channels between a sender and a receiver. An in-
+finitely powerful adversary A may corrupt (observe and forge) the mes-
+sages sent through t out of n channels. The sender wishes to send a
+secret s to the receiver perfectly privately and perfectly reliably without
+sharing any key with the receiver.
+In this paper, we show the first 2-round PSMT for n = 2t + 1 such that
+not only the transmission rate is O(n) but also the computational costs
+of the sender and the receiver are both polynomial in n. This means that
+we solve the open problem raised by Agarwal, Cramer and de Haan at
+CRYPTO 2006.
+The main novelty of our approach is to introduce a notion of pseudo-
+basis to the coding theory. It will be an independent interest for coding
+theory, too.
+Keywords: Perfectly secure message transmission, information theoretic
+security, efficiency
+1 Introduction
+In the model of (r-round, n-channel) message transmission schemes [2], there are
+n channels between a sender and a receiver. An infinitely powerful adversary A
+may corrupt (observe and forge) the messages sent through t out of n channels.
+The sender wishes to send a secret s to the receiver in r-rounds without sharing
+any key with the receiver.
+We say that a message transmission scheme is perfectly secure if it satisfies
+perfect privacy and perfect reliability. The perfect privacy means that the ad-
+versary A learns no information on s, and the perfect reliability means that the
+receiver can output ˆs = s correctly.
+For r = 1, Dolev et al. showed that there exists a 1-round perfectly secure
+message transmission scheme (PSMT) if and only if n ≥ 3t + 1 [2]. They also
+showed an efficient 1-round PSMT [2].
+For r ≥ 2, it is known that there exists a 2-round PSMT if and only if
+n ≥ 2t + 1 [2]. However, it is very difficult to construct an efficient scheme for
+[page 1]
+n = 2t + 1. Dolev et al. [2] showed a 3-round PSMT such that the transmission
+5
+rate is O(n ), where the transmission rate is defined as
+the total number of bits transmitted
+.
+the size of the secrets
+Sayeed et al. [7] showed a 2-round PSMT such that the transmission rate is
+3
+O(n ).
+Recently, Srinathan et al. showed that n is a lower bound on the transmission
+rate of 2-round PSMT [8]. Then Agarwal, Cramer and de Haan [1] showed a
+2-round PSMT such that the transmission rate is O(n) at CRYPTO 2006 based
+3
+on the work of Srinathan et al. [8] . However, the communication complexity is
+exponential because the sender must broadcast consistency check vectors of size
+4
+( ) ( )
+n − 1 2t
+w = = .
+t + 1 t + 1
+In other words, Agarwal et al. [1] achieved the transmission rate of O(n) by
+sending exponentially many secrets. Therefore, the computational costs of the
+sender and the receiver are both exponential. Indeed, the authors wrote [1, Sec.6]
+that:
+”We do not know whether a similar protocol can exist where sender and receiver
+restricted to polynomial time (in terms of the number of channels n) only”.
+In this paper, we solve this open problem. That is, we show the first 2-round
+PSMT for n = 2t + 1 such that not only the transmission rate is O(n) but also
+the computational costs of the sender and the receiver are both polynomial in
+n.
+Table 1. 2-Round PSMT for n = 2t + 1
+Trans. rate com. complexity Receiver Sender
+Agarwal et al. [1] O(n) exponential exponential exponential
+3
+This paper O(n) O(n ) poly poly
+The main novelty of our approach is to introduce a notion of pseudo-basis to
+the coding theory. Let C be a linear code of length n over a finite field F with the
+minimum Hamming distance d = t + 1. Consider a message transmission scheme
+such that the sender chooses a codeword X = (x , · · · , x ) of C randomly and
+i i1 in
+3
+Srinathan et al. claimed that they constructed a 2-round PSMT such that the trans-
+mission rate is O(n) in [8]. However, Agarwal et al. pointed out that it has a flaw
+in [1].
+4
+Indeed, in [1, page 407], it is written that ”at most O(w) indices and field elements
+are broadcast ....”, where w is defined in [1, page 403] as shown above.
+[page 2]
+sends x through channel j for j = 1, · · · , n. Note that the receiver can detect t
+ij
+errors, but cannot correct them because d = t + 1.
+If the sender sends many codewords, however, then we can do something
+better. Suppose that the sender sent X as shown above, and the receiver received
+i
+Y = X +E for i = 1, · · · , m, where E is an error vector caused by the adversary.
+i i i i
+We now observe that the dimension of the space E spanned by the error vectors
+E , · · · , E is at most t because the adversary corrupts at most t channels.
+1 m
+Suppose that {E , · · · , E } is such a basis, where k ≤ t. For the same indices,
+i1 ik
+we say that B = {Y , · · · , Y } is a pseudo-basis of Y = {Y , · · · , Y }. We then
+i1 ik 1 m
+show that a receiver can find a pseudo-basis B of Y in polynomial time.
+By using this algorithm, we first show a 3-round PSMT for n = 2t + 1 such
+that the transmission rate is O(n) and the computational cost of the sender and
+the receiver are both polynomial in n. (See Fig.4.) Then combining the technique
+of [8, 1], we show a 2-round PSMT such that not only the transmission rate is
+O(n) but also the computational cost of the sender and the receiver are both
+polynomial in n.
+(Remark) Recently, Fitzi et al. showed an efficient 2-round PSMT for n ≥ (2+)t
+for any constant  > 0 [4], but not for n = 2t + 1.
+2 Main Idea
+Suppose that there are n channels between the sender and the receiver, and an
+adversary may corrupt t out of n channels. We use F to denote GF (p), where p
+5
+is a prime such that p > n.
+Let C be a linear code of length n such that a codeword is X = (f (1), · · · , f (n)),
+where f (x) is a polynomial over F with deg f (x) ≤ t.
+2.1 Difference from Random t Errors
+Consider a message transmission scheme such that the sender chooses a codeword
+X = (f (1), · · ·, f (n)) of C randomly, and sends f (i) through channel i for
+i = 1, · · · , n. Then the adversary learns no information on f (0) even if she
+observes t channels because deg f (x) ≤ t. Thus perfect privacy is satisfied.
+If n = 3t + 1, then the minimum Hamming distance of C is d = n − t = 2t + 1.
+Hence the receiver can correct t errors caused by the adversary. Thus perfect
+reliability is also satisfied. Therefore we can obtain a 1-round PSMT easily.
+If n = 2t + 1, however, the minimum Hamming distance of C is d = n − t =
+t + 1. Hence the receiver can only detect t errors, but cannot correct them. This
+is the main reason why the construction of PSMT for n = 2t + 1 is difficult.
+What is a difference between usual error correction and PSMTs ? If the
+sender sends a single codeword X ∈ C only, then the adversary causes t errors
+5
+We adopt GF (p) only to make the presentation simpler, where the elements are
+denoted by 0, 1, 2, · · ·. But in general, our results hold for any finite field F whose
+size is larger than n.
+[page 3]
+randomly. Hence there is no difference. If the sender sends many codewords
+X , · · · , X ∈ C, however, the errors are not totally random. This is because the
+1 m
+errors always occur at the same t (or less) places !
+To see this more precisely, suppose that the receiver received
+Y = X + E , (1)
+i i i
+where E = (e , · · · , e ) is an error vector caused by the adversary. Define
+i i1 in
+support(E ) = {j | e 6= 0}.
+i ij
+Then there exist some t-subset {j , · · · , j } of n channels such that each error
+1 t
+vector E satisfies
+i
+support(Ei) ⊆ {j1, · · · , jt}, (2)
+where {j1, · · · , jt} is the set of channels that the adversary forged.
+This means that the space E spanned by E , · · · , E has dimension at most
+1 m
+t. We will exploit this fact extensively.
+2.2 Pseudo-Basis and Pseudo-Dimension
+For i = 1, · · · , m, suppose that the receiver received Y such that
+i
+Y = X + E , (3)
+i i i
+where Xi ∈ C is a codeword that the sender sent and Ei is the error vector
+caused by the adversary. We say that {E1, · · · , Em} is the real error-vector set
+of Y = {Y1, · · · , Ym}. We also say that E is the real error-vector space if it is
+spanned by the real error-vector set {E1, · · · , Em}.
+For two vectors Y and E, we write
+Y = E mod C
+if Y − E ∈ C. In particular, eq.(3) means that
+Y = E mod C.
+i i
+Let Y = {Y , · · · , Y } be a set of received words. We say that {E , · · · , E }
+1 m 1 m
+is an admissible error-vector set of Y if each E satisfies Y = X + E for some
+i i i i
+codeword X , and
+i
+⋃
+| support(E )| ≤ t (4)
+i
+i
+We say that E is an admissible error-vector space of Y if it is spanned by an
+admissible error-vector set {E , · · · , E }.
+1 m
+For given Y, an admissible error-vector set {E , · · · , E } may not be unique.
+1 m
+Nevertheless, the following results holds for any admisible error-vector set.
+We begin with a definition of linearly pseudo-express.
+[page 4]
+Definition 1. We say that Y ∈ Y is linearly pseudo-expressed by {B , · · · , B }
+1 k
+if there exists some α = (a · · · , a ) such that
+1 k
+Y = a B + · · · + a B mod C.
+1 1 k k
+Lemma 1. Let {E , · · · , E } be an admissible error-vector set of Y. Then E is
+1 m i
+linearly expressed by {E , · · · , E } if and only if Y is linearly pseudo-expressed
+j1 jk i
+by {Y , · · · , Y }.
+j1 jk
+(Proof) Let Y = X + E for each i, where X is a codeword. Suppose that
+i i i i
+E = a E + · · · + a E
+i 1 j1 k jk
+for some a1, · · · , ak. Then in modC,
+Y − (a Y + · · · + a Y )
+i 1 j1 k jk
+= (X + E ) − a (X + E ) − · · · − a (X + E )
+i i 1 j1 j1 k j1 j1
+= E − a E − · · · − a E
+i 1 j1 k jk
+= 0
+Hence Yi is linearly pseudo-expressed by {Yj1, · · · , Yjk} if Ei is linearly expressed
+by {E , · · · , E }. Next suppose that
+j1 jk
+Yi − (a1Yj1 + · · · + akYjk) = 0 mod C.
+Then in modC,
+0 = Y − (a Y + · · · + a Y )
+i 1 j1 k jk
+= (Xi + Ei) − a1(Xj1 + Ej1) − · · · − ak(Xj1 + Ej1)
+= E − a E − · · · − a E
+i 1 j1 k jk
+Hence
+E − a E − · · · − a E ∈ C.
+i 1 j1 k jk
+From eq.(4), the Hamming weight of the left hand side is at most t while the
+minimum Hamming weight of C is t + 1. Therefore, E − a E − · · · − a E is
+i 1 j1 k jk
+a zero-vector. Hence we obtain that
+E = a E + · · · + a E .
+i 1 j1 k jk
+This means that if Y is linearly pseudo-expressed by {Y , · · · , Y }, ten E is
+i j1 jk i
+linearly expressed by {E , · · · , E }.
+j1 jk
+Q.E.D.
+We next define pseudo-span.
+Definition 2. We say that {Y , · · · , Y } ⊂ Y pseudo-spans Y if each Y ∈ Y
+j1 jk i
+can be written as
+Y = a Y + · · · + a Y mod C
+i 1 j1 k jk
+for some ai ∈ F.
+[page 5]
+We then define a pseudo-basis and the pseudo-dimension of Y.
+Definition 3. – We say that {Y , · · · , Y } is a pseudo-basis of Y if it is a
+j1 jk
+minimum set which pseudo-spans Y.
+– Suppose that {Y , · · · , Y } is a pseudo-basis of Y, where k = |{Y , · · · , Y }|.
+j1 jk j1 jk
+Then we say that Y has the pseudo-dimension k.
+Theorem 1. Let {E1, · · · , Em} be an admissible error-vector set of Y. Then
+Be = {Ej1, · · · , Ejk} is a basis of the admisible error-vector space E if and only
+if By = {Yj1, · · · , Yjk} is a pseudo-basis of Y. (Note that Be and By have the
+same indices.)
+In particular, the pseudo-dimension of Y is equal to the dimension of E.
+(Proof) Suppose that Be is a basis of E. That is, Be is a minimum set which
+spans E. Since B spans E, B pseudo-spans Y from Lemma 1.
+e y
+Suppose that By is not minimum. That is, suppose that there exists a smaller
+subset of Y which pseudo-spans Y. Then the corresponding subset of {E1, · · · , Em}
+also spans E from Lemma 1. However, this contradcits to the fact that Be is min-
+imum. Hence B is minimum. This shows that B is a pseudo-basis of Y.
+y y
+Similarly, Be is a basis of E if By is a pseudo-basis of Y.
+Hnece the pseudo-dimension of Y is equal to the dimension of E.
+Q.E.D.
+Since the real error-vector set is an admisible error-vector set, we obtain the
+following corollary from Theorem 1.
+Corollary 1. Let {E1, · · · , Em} be the real error-vector set of Y. If By = {Yj1, · · · , Yjk}
+is a pseudo-basis of Y, then Be = {Ej1, · · · , Ejk} is a basis of the real error-vector
+space.
+Let {E , · · · , E } be the real error-vector set of Y, and let {X , · · · , X } be
+1 m 1 m
+the codewords which the sender sent. Define
+m
+⋃
+FORGED = support(E ).
+i
+i=1
+That is, FORGED is the set of all channels that the adversary forged. Suppose
+that By = {Yj1, · · · , Yjk} is a pseudo-basis of Y. Then from Corollary 1, it holds
+that
+m
+⋃
+FORGED = support(Ei) (5)
+i=1
+k
+⋃
+= support(E ) (6)
+ji
+i=1
+k
+⋃
+= support(Yji − Xji), (7)
+i=1
+[page 6]
+where eq.(5) comes from the definition of FORGED, eq.(6) holds because {E , · · · , E }
+j1 jk
+is a basis and eq.(7) holds because Y = X + E .
+ji ji ji
+The following theorem is clear since the adversary forges at most t channels.
+Theorem 2. The pseudo-dimension of Y is at most t.
+(Proof) The dimension of the real error-vector space is at most t because the ad-
+versary forges at most t channels. Hence from Theorem 1, The pseudo-dimension
+of Y is at most t.
+Q.E.D.
+2.3 How to Find Pseudo-Basis
+In this subsection, we show a polynomial time algorithm which finds the pseudo-
+dimension k and a pseudo-basis B = {B , · · · , B } of Y = {Y , · · · , Y }.
+1 k 1 m
+Theorem 1 shows that B = {Y , · · · , Y } is a pseudo-basis of Y if and
+y j1 jk
+only if B = {E , · · · , E } is a basis of an admisible error-vector space E,
+e j1 jk
+where {E , · · · , E } is the admissible error-vector set. On the other hand, we
+1 m
+can find a basis of a vector space easily by using a greedy algorithm as shown in
+Fig.1. This means that a pseudo-basis B can be found by using a similar greedy
+algorithm.
+Fig. 1. How to Find a Basis of E
+Input: {E , · · · , E }.
+1 m
+1. Let i = 1 and B = ∅.
+2. While i ≤ m and |B| < t, do:
+(a) Check if Yi is linearly expressed by B.
+If NO, then add E to B.
+i
+(b) Let i ← i + 1.
+3. Output B as a basis and k = |B| as the dimension.
+Remember that Y is linearly pseudo-expressed by {B1, · · · , Bk} if there exists
+some α = (a1 · · · , ak) such that
+X(α) = Y − (a B + · · · + a B ) ∈ C (8)
+1 1 k k
+Let
+X(α) = (x (α), · · · , x (α)).
+1 n
+Then it is clear that xj (α) is a linear expression of (a1 · · · , ak) from eq.(8).
+In Fig.2, we show a polynomial time algorithm which checks if Y is linearly
+pseudo-expressed by {B1, · · · , Bk}. It is easy to see that each coefficient of fα(x)
+is a linear expression of (a1 · · · , ak). Hence at step 3, fα(j) = xj (α) is a linear
+[page 7]
+equation on (a · · · , a ). It is now clear that the algorithm of Fig.2 outputs YES
+1 k
+if and only if X(α) ∈ C for some α. Hence it outputs YES if and only if Y is
+linearly pseudo-expressed by {B , · · · , B }.
+1 k
+Fig. 2. How to Check if Y is linearly pseudo-expressed by B
+Input: Y and B = {B , · · · , B }.
+1 k
+1. Construct X(α) = (x1(α), · · · , xn(α)) of eq.(8).
+2. Construct a polynomial f (x) with deg f (x) ≤ t such that
+α α
+fα(i) = xi(α)
+for i = 1, · · · , t + 1 by using Lagrange formula.
+3. Output YES if the following set of linear equations has a solution α.
+f (t + 2) = x (α),
+α t+2
+.
+.
+.
+fα(n) = xn(α).
+Otherwise output NO.
+In Fig.3, we show a polynomial time algorithm which finds the pseudo-
+dimension k and a pseudo-basis B = {B , · · · , B } of Y = {Y , · · · , Y }. Note
+1 k 1 m
+that Fig.3 is almost the same as Fig.1. Indeed, it is obtained by replacing E of
+i
+Fig.1 with Y . We call the algorithm of Fig.1 the real-basis finding algorithm,
+i
+and call the algorithm of Fig.3 the pseudo-basis finding algorithm
+Let {E , · · · , E } be an admissble error-vector set of Y, and let E be the
+1 m
+vector space spanned by {E , · · · , E }. Supppose that we apply the real-basis
+1 m
+finding algorithm to {E , · · · , E }, and apply the pseudo-basis finding algorithm
+1 m
+′
+to Y = {Y , · · · , Y }. The real-basis finding algorithm outputs a basis B of E.
+1 m
+We will show that the pseudo-basis finding algorithm outputs a pseudo-basis B
+of Y.
+Step 2(a) is the only difference between the two algorithms. Further from
+′
+Lemma 1, Y is added to B at step 2(a) if and only if E is added to B at
+i i
+step 2(a). Hence the pseudo-basis finding algorithm behaves in the same way as
+the real-basis finding algorithm. In particular, if the real-basis finding algorithm
+′
+outputs B = {E , · · · , E }, then the pseudo-basis finding algorithm outputs
+j1 jk
+B = {Y , · · · , Y }. Therefore B is a pseudo-basis of Y from Theorem 1 because
+j1 jk
+′
+B is a basis of E.
+2.4 Broadcast
+We say that a sender (receiver) broadcasts x if it she sends x over all n channels.
+Since the adversary corrupts at most t out of n = 2t + 1 channels, the receiver
+(sender) receives x correctly from at least t + 1 channels. Therefore, the receiver
+(sender) can accept x correctly by taking the majority vote.
+[page 8]
+Fig. 3. How to Find a Pseudo-Basis B of Y
+Input: Y = {Y1, · · · , Ym}.
+1. Let i = 1 and B = ∅.
+2. While i ≤ m and |B| < t, do:
+(a) Check if Y is linearly pseudo-expressed by B by using Fig.2.
+i
+If NO, then add Yi to B.
+(b) Let i ← i + 1.
+3. Output B as a pseudo-basis and k = |B| as the pseudo-dimension.
+2.5 How to Apply to 3-Round PSMT
+We now present an efficient 3-round PSMT for n = 2t + 1 in Fig.4.
+Fig. 4. Our 3-round PSMT for n = 2t + 1
+The sender wishes to send ` = nt secrets s1, · · · , s` ∈ F to the receiver.
+1. The sender sends a random codeword X = (f (1), · · · , f (n)),
+i i i
+and the receiver receives Yi = Xi + Ei for i = 1, · · · , ` + t,
+where deg f (x) ≤ t and E is the error vector caused by the adversary.
+i i
+2. The receiver finds a pseudo-basis B = {Yj1, · · · , Yjk }, where k ≤ t,
+by using the algorithm of Fig.3.
+He then broadcasts B and ΛB = {j1, · · · , jk }.
+3. The sender constructs FORGED of eq.(7) from {Ej = Yj − Xj | j ∈ ΛB },
+encrypts s , · · · , s by using {f (0) | i 6∈ Λ } as the key of one-time pad,
+1 ` i B
+and then broadcasts FORGED and the ciphertexts.
+4. The receiver reconstructs f (x) by ignoring all channels of FORGED,
+i
+and applying Lagrange formula to the remaining elements of Yi.
+He then decrypts the ciphertexts by using {f (0) | i 6∈ Λ }.
+i B
+Further by combining the technique of [8, 1], we can construct a 2-round
+PSMT such that not only the transmission rate is O(n), but also the computa-
+tional cost of the sender and the receiver are both polynomial in n. The details
+will be given in the following sections.
+3 Details of Our 3-Round PSMT
+In this section, we describe the details of our 3-round PSMT for n = 2t + 1
+which was outlined in Sec.2.5, and prove its security. We also show that the
+[page 9]
+transmission rate is O(n) and the computational cost of the sender and the
+receiver are both polynomial in n.
+Remember that FORGED is the set of all channels which the adversary forged,
+and ”broadcast” is defined in Sec.2.4.
+3.1 3-round Protocol for n = 2t + 1
+The sender wishes to send ` = nt secrets s , · · · , s ∈ F to the receiver.
+1 `
+Step 1. The sender does the following for i = 1, 2, · · · , t + `.
+1. She chooses a polynomial f (x) over F such that deg f (x) ≤ t randomly.
+i i
+Let Xi = (fi(1), · · · , fi(n)).
+2. She send fi(j) through channel j for j = 1, · · · , n.
+The receiver then receives Y = X + E , where E is the error vector caused
+i i i i
+by the adversary.
+Step 2. The receiver does the following.
+1. Find the pseudo-dimension k and a pseudo-basis B = {Y , · · · , Y } of
+j1 jk
+{Y , · · · , Y } by using the algorithm of Fig.3.
+1 t+`
+2. Broadcast k, B and Λ = {j , · · · , j }. where Λ is the set of indices of B.
+B 1 k B
+Step 3. The sender does the following.
+1. Construct FORGED of eq.(7) from {Ej = Yj − Xj | j ∈ ΛB}.
+2. Compute c1 = s1 + fi (0), · · · , c` = s` + fi (0) for i1, · · · , i` 6∈ ΛB.
+1 `
+3. Broadcast FORGED and (c , · · · , c ).
+1 `
+Step 4. The receiver does the following. Let Y = (y , · · · , y ).
+i i1 in
+′ ′
+1. For each i 6∈ Λ , find a polynomial f (x) with deg f (x) ≤ t such that
+B i i
+′
+f (j) = y
+i,j
+i
+for all j 6∈ FORGED.
+′ ′ ′ ′
+2. Compute s = c1 − f (0), · · · , s = c` − f (0) for i1, · · · , i` 6∈ ΛB.
+1 i1 ` i`
+′ ′
+3. Output (s , · · · , s ).
+1 `
+3.2 Security
+We first prove the perfect privacy. Consider f (x) such that i 6∈ Λ . For such i,
+i B
+Y is not broadcast at step 2-2. Hence the adversary observes at most t elements
+i
+of (f (1), · · · , f (n)). This means that she has no information on f (0) because
+i i i
+deg f (x) ≤ t. Therefore since {f (0) | i 6∈ Λ } is used as the key of one-time-pad,
+i i B
+the adversary learns no information on s , · · · , s .
+1 `
+We next prove the perfect reliability. We first show that there exist ` indices
+i , i , · · · , i such that
+1 2 `
+{i1, i2, · · · , i`} ⊆ {1, 2, · · · , t + `} \ ΛB.
+[page 10]
+This is because
+t + ` − |Λ | ≥ t + ` − t = `.
+B
+′
+from Theorem 2. We next show that f (x) = f (x) for each i 6∈ Λ at Step 4.
+i i B
+This is because
+′
+f (j) = yi,j = xi,j = fi(j)
+i
+for all j 6∈ FORGED, and
+n − |FORGED| ≥ 2t + 1 − t ≥ t + 1.
+′ ′
+Also note that deg fi(x) ≤ t and deg f (x) ≤ t. Therefore s = si for i = 1, · · · , `.
+i i
+3.3 Efficiency
+Let |F| denote the bit length of the field elements. Let COM(i) denote the com-
+munication complexity of Step i for i = 1, 2, 3. Then
+COM(1) = O(n(t + `))|F|) = O(n`|F|),
+2
+COM(2) = O(n t|F|) = O(n`|F|),
+COM(3) = O(n`|F| + tn log n) = O(n`|F|)
+2
+3
+since ` = nt. Hence the total communication complexity is O(n`|F|) = O(n |F|).
+Further the sender sends ` secrets s1, · · · , s` ∈ F. Therefore, the transmission
+rate is O(n) because
+n`|F|
+= n.
+`|F|
+It is easy to see that the computational costs of the sender and the receiver
+are both polynomial in n.
+4 Our Basic 2-Round PSMT
+In this section, we show our basic 2-round PSMT for n = 2t + 1 such that the
+2
+transmission rate is O(n t) and the computational costs of the sender and the
+receiver are both polynomial in n.
+For two vectors U = (u1, · · · , un) and Y = (y1, · · · , yn), define
+d (U, Y ) = {u | u 6= y }
+u j j j
+d (U, Y ) = {j | u 6= y }.
+I j j
+Remember that C is the set of all (f (1), · · · , f (n)) such that deg f (x) ≤ t.
+4.1 Randomness Extractor
+Suppose that the adversary has no information on ` out of m random elements
+r , · · · , r ∈ F. In this case, let R(x) be a polynomial with deg R(x) ≤ m − 1
+1 m
+such that R(i) = r for i = 1, · · · , m. Then it is well known [1, Sec.2.4] that the
+i
+adversary has no information on
+z = R(m + 1), · · · , z = R(m + `).
+1 `
+[page 11]
+4.2 Basic 2-round Protocol
+The sender wishes to send a secret s ∈ F to the receiver.
+Step 1. The receiver does the following for i = 1, 2, . . . , n.
+1. He chooses a random polynomial f (x) such that deg f (x) ≤ t.
+i i
+2. He sends
+X = (f (1), · · · , f (n))
+i i i
+through channel i, and the sender receives
+U = (u , . . . , u ).
+i i1 in
+3. Through each channel j, he sends f (j) and the sender receives
+i
+y = f (j) + e ,
+ij i ij
+where e is the error caused by the adversary. Let
+ij
+Y = (y , · · · , y ), E = (e , · · · , e ).
+i i1 in i i1 in
+Step 2. The sender does the following.
+1. For i = 1, · · · , n,
+(a) If u 6= y or |d (U , Y )| ≥ t + 1 or U ∈ C/ ,
+ii ii u i i i
+6
+then broadcast ”ignore channel i”.
+This channel will be ignored from now on because it is forged clearly.
+(b) Else define r as
+i
+r = u = y . (9)
+i ii ii
+2. Find a polynomial R(x) with deg R(x) ≤ n − 1 such that
+R(i) = r
+i
+for each i.
+3. Compute R(n + 1) and broadcast
+c = s + R(n + 1).
+4. Find the pseudo-dimension k and a pseudo-basis B = {Y , · · · , Y } of
+j1 jk
+{Y , · · · , Y } by using the algorithm of Fig.3.
+1 n
+Broadcast k, B and Λ = {j , · · · , j }.
+B 1 k
+5. Broadcast d (U , Y ) and d (U , Y ) for each i.
+u i i I i i
+Step 3. The receiver does the following.
+1. Construct FORGED of eq.(7) from {E = Y − X | i ∈ Λ }.
+i i i B
+6
+For simplicity, we assume that there are no such channels in what follows.
+[page 12]
+2. For each i, find a polynomial u (x) with deg u (x) ≤ t such that
+i i
+u (j) = u for all j ∈ d (U , Y ),
+i ij I i i
+ui(j) = fi(j) for all j such that j /∈ dI (Ui, Yi) and j /∈ FORGED
+′ ′
+3. Find a polynomial R (x) with deg R (x) ≤ n − 1 such that
+′
+R (i) = u (i)
+i
+7
+for each i.
+′
+4. Compute R (n + 1) and output
+′ ′
+s = c − R (n + 1).
+4.3 Security
+We first prove the perfect privacy.
+Lemma 2. There is at least one r on which the adversary has no information.
+i
+Proof. Consider a non-corrupted channel i such that i /∈ Λ . First the sender
+B
+does not broadcast r at step 2-4 because i /∈ Λ . Next because f (i) is sent
+i B i
+through channel i that the adversary does not corrupt, we have
+r = u = f (i).
+i ii i
+Further the adversary observes at most t values of (fi(1), · · · , fi(n)). Hence the
+adversary has no information on ri = fi(i) because deg fi(x) ≤ t.
+Finally there exists at least one non-corrupted channel i such that i /∈ ΛB
+because
+n − t − |Λ | ≥ n − 2t = 1.
+B
+ut
+Therefore, the adversary has no information on R(n + 1) from Sec.4.1. Hence
+she learns no information on s from c = s + R(n + 1).
+We next prove the perfect reliability. If j /∈ FORGED and j /∈ d (U , Y ), then
+I i i
+fi(j) = yij = uij from the definition of dI (Ui, Yi). Therefore, at step 3-2,
+u (j) = u
+i ij
+for all j ∈ d (U , Y ), and for all j such that j /∈ d (U , Y ) and j /∈ FORGED.
+I i i I i i
+This means that u (j) = u for each j ∈ (FORGED ∪ d (U , Y )), where
+i ij I i i
+|FORGED ∪ d (U , Y ))| ≥ |FORGED| ≥ n − t = (2t + 1) − t = t + 1.
+I i i
+7
+”for each i” can be replaced by ”for each i /∈ ΛB ” at step 2-2 and step 3-3.
+[page 13]
+Further since deg u (x) ≤ t and U ∈ C, it holds that
+i i
+(u (1), · · · , u (n)) = (u , · · · , u ).
+i i i1 in
+In particular, u (i) = u . Therefore from eq.(9), we have that
+i ii
+′
+R(i) = ri = uii = ui(i) = R (i)
+′ ′
+for each i. Hence we obtain that R (x) = R(x) because deg R (x) ≤ n − 1 and
+deg R(x) ≤ n − 1. Consequently,
+′ ′
+s = c − R (n + 1) = c − R(n + 1) = s.
+′
+Thus the receiver can compute s = s correctly.
+4.4 Efficiency
+Let COM(i) denote the communication complexity of Step i for i = 1, 2. Note
+that |d (U , Y )| = |d (U , Y )| ≤ t for each i. Then
+u i i I i i
+2
+COM(1) = O(n(n + n)|F|) = O(n |F|),
+2
+COM(2) = O((|dI (Ui, Yi)| log n + |du(Ui, Yi)||F|)n
+2
++(log n + n|B||F| + |Λ | log n)n + |F|n)
+2 B 2
+2 2 2
+= O(tn log n + tn |F| + n log n + n t|F| + tn log n + |F|n)
+2 2 2
+2
+= O(n t|F|)
+2
+because |B| = |Λ | ≤ t. Hence the total communication complexity is O(n t|F|).
+B
+2
+The transmission rate is O(n t) because the sender sends one secret.
+It is easy to see that the computational cost of the sender and the receiver
+are polynomial in n.
+5 More Efficient 2-Round Protocol
+In our basic 2-round protocol, the sender sends a single secret. In this section,
+2
+we show a more efficient 2-round protocol such that the sender sends t secrets
+by running the basic protocol t times in parallel. This implies that we can reduce
+2 2
+the transmission rate from O(n t) to O(n ).
+5.1 Protocol
+2
+The sender wishes to send ` = t secrets s1, s2, . . . , s` ∈ F to the receiver.
+Step 1. The receiver does the following for each channel i.
+For h = 0, 1, · · · , t − 1;
+1. He chooses a random polynomial fi+hn(x) such that deg fi+hn(x) ≤ t.
+[page 14]
+2. He sends
+X = (f (1), · · · , f (n))
+i+hn i+hn i+hn
+through channel i, and the sender receives
+U = (u , · · · , u )
+i+hn i+hn,1 i+hn,n
+3. Through each channel j, he sends f (j) and the sender receives
+i+hn
+yi+hn,j = fi+hn(j) + ei+hn,j ,
+where e is the error caused by the adversary. Let
+i+hn,j
+Y = (y , · · · , y ), E = (e , · · · , e ).
+i+hn i+hn,1 i+hn,n i+hn i+hn,1 i+hn,n
+Step 2. The sender does the following.
+1. Find the pseudo-dimension k and a pseudo-basis B = {Yj1, . . . , Yjk} of
+{Y , · · · , Y } by using the algorithm of Fig.3.
+1 tn
+Broadcast k, B and Λ = {j , · · · , j }.
+B 1 k
+2. For i = 1, · · · , n,
+(a) If ui+hn,i 6= yi+hn,i or |du(Ui+hn, Yi+hn)| ≥ t + 1
+8
+or U 6∈ C for some h, then broadcast ”ignore channel i”.
+i+hn
+This channel will be ignored from now on because it is forged clearly.
+(b) Else define r as
+i+hn
+r = u = y (10)
+i+hn i+hn,i i+hn,i
+for h = 0, · · · , t − 1.
+3. Find a polynomial R(x) with deg R(x) ≤ nt − 1 such that
+R(i + hn) = r
+i+hn
+for each i + hn.
+4. Compute R(nt + 1), · · · , R(nt + `) and broadcast
+c = s + R(nt + 1), · · · , c = s + R(nt + `).
+1 1 ` `
+5. Broadcast d (U , Y ) and d (U , Y ) for each i + hn.
+u i+hn i+hn I i+hn i+hn
+Step 3. The receiver does the following.
+1. Construct FORGED of eq.(7) from {E = Y − X | i ∈ Λ }.
+i i i B
+2. For each i + hn, find a polynomial ui+hn(x) with deg ui+hn(x) ≤ t such that
+u (j) = u for all j ∈ d (U , Y )
+i+hn i+hn,j I i+hn i+hn
+ui+hn(j) = fi+hn(j) for all j such that j /∈ dI (Ui+hn, Yi+hn) and j /∈ FORGED
+′ ′
+3. Find a polynomial R (x) with deg R (x) ≤ nt − 1 such that
+′
+R (i + hn) = u (i)
+i+hn
+9
+for each i + hn.
+′ ′
+4. Compute R (nt + 1), · · · , R (nt + `) and output
+′ ′ ′ ′
+s = c − R (nt + 1), · · · , s = c − R (nt + `).
+1 1 ` `
+8
+For simplicity, we assume that there are no such channels in what follows.
+9
+”for each i + hn” can be replaced by ”for each i + hn /∈ Λ ” at step 2-3 and step
+B
+3-3.
+[page 15]
+5.2 Security
+We first prove the perfect privacy.
+Lemma 3. There exists a subset A ⊂ {r , · · · , r } such that |A| ≥ ` and the
+1 tn
+adversary has no information on A.
+Proof. Consider a non-corrupted channel i such that i + hn /∈ Λ . First the
+B
+sender does not broadcast r at step 2-1 because i + hn /∈ Λ . Next since
+i+hn B
+fi+hn(i) is sent through channel i that the adversary does not corrupt, we have
+r = u = f (i).
+i+hn i+hn,i i+hn
+Further the adversary observes at most t values of (f (1), · · · , f (n)).
+i+hn i+hn
+Hence the adversary has no information on r = f (i) because deg f (x) ≤
+i+hn i+hn i+hn
+t.
+Note that the adversary corrupts at most t channels and for each corrupted
+channel i, the adversary gets r , r , . . . , r . Therefore, there exists a
+i i+n i+(t−1)n
+subset A ⊂ {r , · · · , r } such that
+1 tn
+2 2
+|A| ≥ nt − |Λ | − t = nt − k − t
+B
+and the adversary has no information on A. Finally
+2 2 2
+nt − k − t ≥ (2t + 1)t − t − t = t = `.
+ut
+Therefore, the adversary has no information on R(nt + 1), . . ., R(nt + `) from
+Sec.4.1. Hence she learns no information on s for i = 1, · · · , `.
+i
+We next prove the perfect reliability. If j /∈ FORGED and j /∈ d (U , Y ),
+I i+hn i+hn
+then f (j) = y = u from the definition of d (U , Y ). There-
+i+hn i+hn,j i+hn,j I i+hn i+hn
+fore,
+u (j) = u
+i+hn i+hn,j
+for all j ∈ d (U , Y ), and for all j such that j /∈ d (U , Y ) and
+I i+hn i+hn I i+hn i+hn
+j ∈/ FORGED. This means that u (j) = u for each j ∈ (FORGED ∪
+i+hn i+hn,j
+d (U , Y )), where
+I i+hn i+hn
+|FORGED ∪ d (U , Y ))| ≥ |FORGED| ≥ n − t = 2t + 1 − t = t + 1.
+I i+hn i+hn
+Further since deg ui+hn(x) ≤ t and Ui+hn ∈ C, it holds that
+(ui+hn(1), · · · , ui+hn(n)) = (ui+hn,1, · · · , ui+hn,n).
+In particular, u (i) = u . Therefore from eq.(10), we have that
+i+hn i+hn,i
+′
+R(i + hn) = r = u = u (i) = R (i + hn)
+i+hn i+hn,i i+hn
+′ ′
+for each i + hn. Hence we obtain that R (x) = R(x) because deg R (x) ≤ nt − 1
+and deg R(x) ≤ nt − 1. Consequently,
+′ ′
+s = c − R (nt + i) = c − R(nt + i) = s .
+i i i
+i
+′
+Thus the receiver can compute s = si correctly for i = 1, · · · , `.
+i
+[page 16]
+5.3 Efficiency
+Let COM(i) denote the communication complexity of Step i for i = 1, 2. Note
+that |d (U , Y )| = |d (U , Y )| ≤ t for each i + hn. Then
+u i+hn i+hn I i+hn i+hn
+2
+COM(1) = O(tn(n + n)|F|) = O(tn |F|),
+COM(2) = O((|dI (Ui+hn, Yi+hn)| log n + |du(Ui+hn, Yi+hn)||F|)tn × n
+2
+2
++ (log n + n|B||F| + |Λ | log n)n + t |F|n)
+2 B 2
+2 2 2 2 2 2
+= O(n t log n + n t |F| + n log n + n t|F| + tn log n + t |F|n)
+2 2 2
+2 2
+= O(n t |F|)
+2 2
+because |B| = |Λ | ≤ t. Hence, the total communication complexity is O(n t |F|),
+B
+2 2
+and the transmission rate is O(n ) because the sender sends t secrets.
+It is easy to see that the computational costs of the sender and the receiver
+are both polynomial in n.
+6 Final 2-Round PSMT
+2
+The transmission rate is still O(n ) in the 2-round PSMT shown in Sec.5. In
+this section, we show how to reduce it to O(n) by using the technique of [1, page
+406] and [8]. Then we can obtain the first 2-round PSMT for n = 2t + 1 such
+that not only the transmission rate is O(n) but also the computational costs of
+the sender and the receiver are both polynomial in n.
+6.1 Generalized Broadcast
+Suppose that the receiver knows the locations of k (≤ t) channels that the
+adversary forged, and the sender knows the value of k. For example, suppose that
+the receiver knows that channels 1, 2, · · · , k are forged. Note that the adversary
+can corrupt at most t − k channels among the remaining n − k channels k +
+1, · · · , n.
+In this case, it is well known that the sender can send k + 1 field elements
+u , u , . . . , u reliably with the communication complexity O(n|F|) as follows.
+1 2 k+1
+1. The sender finds a polynomial p(x) with deg p(x) ≤ k such that p(1) = u ,
+1
+p(2) = u , . . . , p(k + 1) = u .
+2 k+1
+2. She sends p(i) through channel i for i = 1, · · · , n.
+Without loss of generality, suppose that the receiver knows that channels
+1, · · · , k are forged by the adversary. Then he consider a shortened code such
+that a codeword is (p(k + 1), · · · , p(n)). The minimum Hamming distance of this
+code is (n − k) − k = 2t + 1 − 2k = 2(t − k) + 1. Hence the receiver can correct
+the remaining t − k errors.
+This means that the receiver can decode (p(k + 1), · · · , p(n)) correctly. Then
+he can reconstruct p(x) by using Lagrange formula because
+n − k = 2t + 1 − k ≥ 2k + 1 − k = k + 1 ≥ deg p(x) + 1.
+Therefore he can obtain u1 = p(1), . . . , uk+1 = p(k + 1) correctly.
+[page 17]
+6.2 Matching of Graph
+Let G = (V, E) be the undirected simple graph with the vertex set V and the
+edge set E. A matching of the graph G is an edge set M ⊆ E such that no two
+edges in M are connected. A matching M is said to be maximal if there is no
+′ ′
+matching M 6= M such that M ⊆ M .
+We can find a maximal matching M of G easily (in polynomial time) by
+using a greedy algorithm as follows.
+1. Let M = ∅.
+2. For each edge e in E, do:
+If e is not connected to any edge in M , then add e to M .
+3. Output M .
+Definition 4. For a vertex v ∈ V , let deg (v) denote the number of edges which
+G
+are connected to v. Define
+D = max deg (v).
+max
+G
+v∈V
+We then say that D be the maximum degree of the graph G.
+max
+Theorem 3. For a graph G = (V, E), let M be a maximal matching and D
+max
+be the maximum degree. Then |E| ≤ 2|M | · D .
+max
+Proof. For a maximal matching M , define
+V (M ) = {v ∈ V | some e ∈ M is connected to a vertex v}.
+Delete all the edges connected to V (M ) from G. Then from the definition of
+maximal matching, we have no edges. Further |V (M )| = 2|M |. Therefore,
+|E| ≤ Σ deg (x) ≤ 2|M |Dmax.
+x∈V (M ) G
+ut
+In [1, page 406] and [8], a maximum matching was used. Instead we use a
+maximal matching because it is sufficient for our purpose, and it is easier to find
+a maximal matching than a maximum matching.
+6.3 How to Improve Step 2-5
+In the 2-round PSMT shown in Sec.5, step 2-5 is the most expensive part, where
+the sender broadcasts d (U , Y ) and d (U , Y ) for each i + hn.
+u i+hn i+hn I i+hn i+hn
+In this subsection, we will show a method which reduces the communication
+2 2 2
+complexity of step 2-5 from O(n t |F|) to O(n t|F|). We modify step 2-5 as
+follows.
+Step 2. The sender does the following.
+[page 18]
+5’ For h = 0, 1, · · · , t − 1, do:
+(a) Construct an undirected graph G = (N, E ) such that (i, j) ∈ E if and
+h h h
+10
+only if ui+hn,j 6= yi+hn,j or uj+hn,i 6= yj+hn,i.
+(b) Find a maximal matching Mh of Gh.
+(c) For each edge e = (i, j) ∈ Mh,
+i. If u 6= y then broadcast x = ((h, i, j), u , y ).
+i+hn+i,j i+hn+i,j e i+hn,j i+hn,j
+ii. Else broadcast x = ((h, i, j), u , y ).
+e j+hn,i j+hn,i
+(d) Send {d (U , Y ) | i = 1, · · · , n} and {d (U , Y ) | i =
+u i+hn i+hn I i+hn i+hn
+1, · · · , n} to the receiver by using the generalized broadcasting as shown
+below.
+If there exists an edge e = (i, j) ∈ Mh, then channel-i is forged or channel-j
+is forged. Therefore,
+|Mh| ≤ t
+from the definition of maximal matching. For each h, the communication com-
+plexity of step 2-5’(c) is O(tn|F|) because |M | ≤ t. For all h, the communication
+h
+2
+complexity is O(nt |F|)
+After step 2-5’(c), the receiver can find at least one forged channel from
+each x , where e ∈ M . Hence he can find at least |M | forged channels from
+e h h
+{x | e ∈ M } from the definition of maximal matching.
+e h
+Hence the sender can send |M | + 1 field elements reliably with the commu-
+h
+nication complexity O(n|F|) by using the generalized broadcasting (see Sec.6.1).
+Next from Theorem 3, we obtain that
+|Eh| ≤ 2|Mh|t
+because deg (i) ≤ t for all i from step 2-2(a). Further it is easy to see that
+G
+h
+n n
+∑ ∑
+|d (U , Y )| = |d (U , Y )| ≤ 2|E | ≤ 4|M |t
+u i+hn i+hn u i+hn i+hn h h
+i=1 i=1
+Therefore, for each h, the sender can send {d (U , Y ) | i = 1, · · · , n}
+u i+hn i+hn
+and {d (U , Y ) | i = 1, · · · , n} to the receiver reliably with the commu-
+I i+hn i+hn
+nication complexity O(nt|F|) by using generalized broadcasting. For all h, the
+2
+communication complexity is O(nt |F|).
+This means that the sender can send all d (U , Y ) and d (U , Y )
+u i+hn i+hn I i+hn i+hn
+2
+reliably with the communication complexity O(nt |F|).
+6.4 Final Efficiency
+2
+Consequently, we obtain COM(2) = O(n t|F|) because the communication com-
+2
+plexity of step 2-5’ is now reduced to O(n t|F|). On the other hand, COM(1) =
+2
+O(n t|F|) from Sec.5.3. To summarize,
+2 2
+COM(1) = O(n t|F|) and COM(2) = O(n t|F|)
+10
+This means that channel-i is forged or channel-j is forged.
+[page 19]
+3
+in our final 2-round PSMT. Hence, the total communication complexity is O(n |F|)
+because n = 2t + 1.
+2
+Now the transmission rate is O(n) because the sender sends t secrets which
+2
+is O(n |F|). Finally, it is easy to see that the computational costs of the sender
+and the receiver are both polynomial in n.
+Acknowledgement
+We would like to thank Jun Furukawa and Adi Shamir for useful discussion.
+References
+1. S.Agarwal, R.Cramer and R.de Haan: Asymptotically Optimal Two-Round Per-
+fectly Secure Message Transmission. CRYPTO 2006: pp.394–408 (2006)
+2. D.Dolev, C.Dwork, O.Waarts, M.Yung: Perfectly Secure Message Transmission. J.
+ACM 40(1): pp.17–47 (1993)
+3. Y.Desmedt, Y.Wang and M.Burmester: A Complete Characterization of Tolerable
+Adversary Structures for Secure Point-to-Point Transmissions Without Feedback.
+ISAAC 2005: pp.277–287 (2005)
+4. M.Fitzi, M.Franklin, J.Garay, S.Vardhan: Towards Optimal and Efficient Perfectly
+Secure Message Transmission. TCC 2007: pp.311–322 (2007)
+5. M.Hirt, U.Maurer: Player Simulation and General Adversary Structures in Perfect
+Multiparty Computation. J. Cryptology 13(1): pp.31–60 (2000)
+6. M.V.N.A.Kumar, P.R.Goundan, K.Srinathan, C.P.Rangan: On perfectly secure
+communication over arbitrary networks. PODC 2002: pp.193–202 (2002)
+7. H.Md.Sayeed and H.Abu-Amara: Efficient Perfectly Secure Message Transmission
+in Synchronous Networks. Inf. Comput. 126(1): pp.53–61 (1996)
+8. K. Srinathan, Arvind Narayanan, C. Pandu Rangan: Optimal Perfectly Secure
+Message Transmission. CRYPTO 2004: pp.545–561 (2004)
+[page 20]

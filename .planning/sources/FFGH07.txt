@@ -1,0 +1,615 @@
+Towards Optimal and Efficient
+Perfectly Secure Message Transmission
+1, 2 3 4,
+Matthias Fitzi , Matthew Franklin , Juan Garay , and S. Harsha Vardhan
+1
+Department of Computer Science, ETH Z¨urich, Switzerland
+fitzi@inf.ethz.ch
+2
+Department of Computer Science, UC Davis, CA 95016
+franklin@cs.ucdavis.edu
+3
+Bell Labs, 600 Mountain Ave., Murray Hill, NJ 07974
+garay@research.bell-labs.com
+4
+Department of Computer Science and Engineering, IIT Madras, India
+harshas@cse.iitm.ernet.in
+Abstract. Perfectly secure message transmission (PSMT), a problem
+formulated by Dolev, Dwork, Waarts and Yung, involves a sender S and
+a recipient R who are connected by n synchronous channels of which up
+to t may be corrupted by an active adversary. The goal is to transmit,
+with perfect security, a message from S to R. PSMT is achievable if and
+only if n > 2t.
+For the case n > 2t, the lower bound on the number of communication
+rounds between S and R required for PSMT is 2, and the only known effi-
+cient (i.e., polynomial in n) two-round protocol involves a communication
+3
+complexity of O(n ) bits, where  is the length of the message. A recent
+solution by Agarwal, Cramer and de Haan is provably communication-
+optimal by achieving an asymptotic communication complexity of O(n)
+bits; however, it requires the messages to be exponentially large, i.e.,
+n
+ = Ω(2 ).
+In this paper we present an efficient communication-optimal two-
+round PSMT protocol for messages of length polynomial in n that is
+almost optimally resilient in that it requires a number of channels n ≥
+(2 + ε)t, for any arbitrarily small constant ε > 0. In this case, optimal
+communication complexity is O() bits.
+1 Introduction
+In the problem of perfectly secure message transmission (PSMT) a sender S and
+a recipient R are connected by n distinct, synchronous communication channels.
+Of these channels, an active adversary may be corrupting any selection of up to
+t. The goal is to have S transmit a message to R perfectly securely, i.e., in such
+a way that (1) the adversary gets no information about the message, and (2)
+that R receives the correct message with probability 1. In general, a protocol for
+
+Work partly done while at Aarhus University.
+
+Work partly done at Bell Labs Research, Bangalore, India.
+S.P. Vadhan (Ed.): TCC 2007, LNCS 4392, pp. 311–322, 2007.
+©c International Association for Cryptologic Research 2007
+[page 1]
+312 M. Fitzi et al.
+PSMT requires multiple communication exchanges—rounds—between S and R,
+for example, to first agree on a one-time pad before having the padded message
+transmitted from S to R.
+PSMT was introduced by Dolev, Dwork, Waarts and Yung in [8]. Their main
+result is that PSMT is achievable if and only if n > 2t. For this particular bound,
+they also showed that two communication rounds are necessary and sufficient in
+order to achieve PSMT (i.e., a communication flow from R to S, and then a flow
+from S to R). However, their protocol to achieve this bound is inefficient as it
+involves an exponential (in n) computation and communication overhead. In [17],
+Sayeed and Abu-Amara gave polynomial-time two-round protocol that requires
+3
+a communication complexity of O(n ) bits, where  is the length of the message
+to be transmitted. More recently, Srinathan, Narayanan and Rangan [18] showed
+that, in order to achieve two-round PSMT, Ω(n) bits must be communicated.
+This lower bound has been matched by the protocol by Agarwal, Cramer and
+de Haan [1], at the price, however, of requiring messages of length exponential
+in n. In [16], Patra, Choudhary, Srinathan and Rangan show that by using one
+additional round (i.e., three rounds in total), this communication bound can be
+achieved with polynomial message length.
+Our contributions. In this paper, we present an efficient two-round protocol
+for PSMT with optimal communication complexity that works for messages of
+length polynomial in n. The protocol works for any parameterization of n ≥
+(2+ε)t, where ε > 0 is a fixed but arbitrarily small constant—i.e., the protocol is
+almost optimally resilient. Note, however, that our protocol is optimally resilient
+with respect to the communication complexity we achieve: O(), where  is the
+length of the message—as it follows from the lower bound in [18] that n =
+2t + Ω(t) is necessary in order to achieve communication complexity O() (in
+contrast to Ω(n) for the general case n > 2t).
+Our protocol is derived from a modification of the communication-optimal
+one-round PSMT protocol for n > 3t in [17], and by applying a technique that we
+call player virtualization, which can be viewed as a very simple and constructive
+instantiation of so-called Bracha assignments [6], which are used to “amplify”
+the resilience of a distributed computation protocol while preserving some of its
+other properties. (We describe this technique in more detail below.)
+Additionally, we also show a tight bound on the communication complexity
+of one-round PSMT for n > 3t.
+The “player virtualization” technique. The idea of creating virtual players whose
+behavior is simulated by the actions of groups of real players was introduced by
+Bracha in [6] in the context of Byzantine agreement [14], in order to prove the
+existence of a randomized protocol for the problem for any n > (3 + δ)t, where
+n is the total number of players, t is the number of faulty players, and δ > 0
+is an arbitrary constant, running in expected O(log n) rounds. The goal was
+to simulate Ben-Or’s randomized distributed coin-flipping protocol [2], which
+required, for good performance, that the number of faulty players be at most
+√
+O( n)—i.e., the effect of the simulation is to obtain a set of virtual players with
+[page 2]
+Towards Optimal and Efficient Perfectly Secure Message Transmission 313
+...
+... ... ... ...
+Fig. 1. The wire virtualization scheme for PSMT
+a lower corruption rate than in the original player set. While Bracha was able
+to prove the existence of such a protocol, the result is non-constructive.
+A similar—but perhaps simpler—idea, also applied in the context of Byzantine
+agreement, is to partition the player set into smaller, non-overlapping “commit-
+tees” (e.g., [5,7]), with the goal of obtaining at least one out of the several subsets
+of players that maintains the global corruption ratio (t/n). This approach, how-
+ever, typically has the converse effect of the set of committees having a higher
+corruption rate than the original player set.
+In the context of secure multi-party computation [19,10], Hirt and Mau-
+rer [11] essentially applied player virtualization in order to reduce a generalized-
+adversary computation to threshold-adversary computations of a small size.
+Their construction, however, generally yields protocols with exponential (in n)
+computation and communication complexities.
+Constructive Bracha assignments have also been used for the leader election
+problem in the full information model [15,20], and recently in order to reduce
+the communication (to polylogarithmic in n) required for the task [13] ([13] also
+studies “almost-everywhere agreement” [9] under reduced communication). At a
+high level, these constructions are based on expander graphs, and typically carry
+a probability of error. We elaborate more on this type of approach in Section 5.
+We now give a high-level description of how we apply player (more precisely,
+“wire”) virtualization to PSMT. Recall that we are given S and R who are
+connected by n wires of which t might be corrupted by the adversary. We first
+observe the following facts about PSMT:
+1. For any N ≥ 3(T + δ), where δ > 0 is a constant and N denotes the total
+number of wires and T the number of possibly corrupted wires, there is a
+one-round PSMT protocol Π with constant communication overhead. Such
+1
+a protocol is described in Section 3.1.
+2. For any ν > 2τ , where ν denotes the total number of wires and τ the number
+of possibly corrupted wires, there is a two-round PSMT protocol Π that is
+2
+communication-optimal but requires messages of exponential size in ν. This
+is the protocol in [1].
+[page 3]
+314 M. Fitzi et al.
+The basic idea now is to run an instance of protocol Π wherein the N wires
+1
+are simulated by instances of protocol Π among different selections of ν wires.
+2
+In particular, we can apply protocol Π to any subset of ν < n physical wires. If a
+2
+strict minority of the wires happens to be corrupted then the resulting protocol
+will simulate an uncorrupted “virtual wire;” if not, then the virtual wire will
+behave like a corrupted physical wire. As a result, such a virtual wire can now
+be abstractly used as an additional wire by a “higher-level” PSMT protocol.
+Our goal is to generate N virtual wires with the help of protocol Π such that,
+2
+independently of which t physical wires are corrupted, at most T ≤ N/(3 + δ)
+of the virtual wires can act as if they were corrupted. Once we achieve this, we
+can simply apply protocol Π on the set of N virtual wires. As can be easily
+1
+seen, this construction preserves round complexity 2. However, in order to also
+maintain poly(n) efficiency when running the protocols Π and Π , we need the
+1 2
+additional constraints N = poly(n) and ν = O(log n).
+We meet these constraints by choosing ν = O(1) and having each possible
+set of ν physical wires (including repetitions) simulate a different virtual wire,
+ν
+resulting in N = n . The approach is depicted in Figure 1. As we show in
+the sequel, it turns out that this construction works for any parameterization
+of n ≥ (2 + ε)t, where ε = Ω(1); i.e., round-optimal, bit-optimal and efficient
+PSMT with almost optimal resiliency can be achieved in this way.
+Organization of the paper. In the next section we present the model and the
+definition of the PSMT problem. We dedicate Section 3 to the treatment of
+the one-round case. We first present an efficient PSMT protocol for n > 3t
+wires which, as we also show, has optimal communication overhead. Design and
+analysis of the virtualization construction yielding our main result are presented
+in Section 4. We conclude in Section 5 with some optimization considerations
+and final remarks.
+2 Model and Definitions
+Sender S and recipient R are connected by n distinct synchronous channels
+(“wires”) W , W , . . . , W . An adversary A may select up to t of the n wires
+1 2 n
+and corrupt them actively, i.e., A may eavesdrop on the selected wires as well as
+change the messages being sent on them. The adversary is assumed to be com-
+putationally unbounded. Furthermore, the adversary is assumed to be adaptive,
+i.e., it can adaptively decide on which further wires to corrupt at any point dur-
+ing the protocol — but “non-mobile,” i.e., the adversary is not allowed to have
+corrupted any more than t different wires by the end of the protocol, overall.
+Definition 1. A protocol between S and R, based on local computation and
+communication via the network described above, achieves perfectly secure mes-
+sage transmission (PSMT) if it transmits a message from S to R such that the
+following two conditions are satisfied:
+Privacy: A does not get any information about the message being transmitted.
+[page 4]
+Towards Optimal and Efficient Perfectly Secure Message Transmission 315
+Protocol 1-PSMT(n, t, m)
+– Given a message m = [m m . . . m ] (k = n − 3t), the sender S randomly
+1 2 k
+forms a polynomial f (x) of degree at most d = (n − 2t − 1) by choosing
+its coefficients as follows:
+{
+mi+1, if 0 ≤ i < k,
+i
+coeff(x ) =
+c , if k ≤ i < (k + t),
+i−k
+where the c ’s are chosen uniformly at random from F.
+i−k
+j−1
+– On wire Wj , 1 ≤ j ≤ n, the sender S sends the share rj = f (α ), where
+α is a generator of the multiplicative group of F.
+– The recipient R uses the Welch-Berlekamp decoding algorithm [4] on the
+received values in order to obtain the message.
+Fig. 2. One-round PSMT with low communication overhead
+Correctness: R gets full information about the message transmitted by S;
+i.e., R learns the message with probability 1. 
+In the sequel, and without loss of generality, we assume that the messages are
+taken from a finite field F with |F| > n.
+We define the bit-communication complexity (or, communication complexity,
+for short) of a PSMT protocol to be the total number of bits being com-
+municated between S and R. For convenience, we also define the communi-
+cation overhead, Λ, as the total number of bits communicated by the proto-
+col divided by the length of the message. The round complexity of a PSMT
+protocol is its number of subsequent communication rounds between S and
+R. In particular, a one-round PSMT protocol consists of a synchronous flow
+of communication on the wires from S to R, and a two-round PSMT proto-
+col has a synchronous flow from R to S followed by a synchronous flow from
+S to R.
+3 One-Round PSMT with Low Communication Overhead
+In this section, we extend the one-round PSMT protocol in [8,17] for n = 3t+1 to
+n
+handle any n > 3t with low communication overhead—in fact, exactly Λ = ,
+n−3t
+which, as we also show, is optimal for this case.
+3.1 Protocol 1-PSMT
+At a high level, the PSMT protocols in [8,17] hide the message to be transmitted
+using the approach in [3] of verifiable secret sharing (VSS) over a finite field F
+using Reed-Solomon codes. In contrast to their solutions, instead of hiding the
+[page 5]
+316 M. Fitzi et al.
+message in one single coefficient of the polynomial, we split the message into
+“pieces” and assign each piece to a separate coefficient, and correspondingly
+increase the degree of the polynomial. Effectively, this allows us to hide n − 3t
+different field elements in one VSS instance.
+1
+In more detail, assuming an adequate field size , the message is interpreted
+as a sequence of k = n − 3t field elements, and transmitted using the protocol
+of Figure 2. We are able to show:
+Theorem 1. Protocol 1-PSMT(n, t, m) is a one-round PSMT protocol for any
+n
+n > 3t with communication overhead Λ = .
+n−3t
+Proof (sketch).
+Correctness: Since n > d + 2t, R can decode the complete polynomial,
+compute the low-degree coefficients m , 1 ≤ i ≤ k, and extract the full
+i
+message m.
+j
+Privacy: Since f (x) is of degree d = t + (k − 1), any t shares of the form f (α )
+are independent from the k coefficients m . Thus, A gets no information
+i
+about m.
+Communication overhead: The protocol communicates n field elements in
+order to transmit a secret message consisting of k = n − 3t field elements.
+n
+Thus, the communication overhead of the protocol is Λ = . 
+n−3t
+The following corollary will be useful for our main virtualization result in Sec-
+tion 4.
+Corollary 1. One-round PSMT with constant communication overhead is pos-
+sible for n = (3 + δ)t, for any constant δ > 0.
+As we now show, the communication overhead of our one-round PSMT protocol
+is in fact optimal. The reader intrigued by the use of 1-PSMT in our virtualiza-
+tion scheme is invited to proceed directly to Section 4.
+3.2 Communication Lower Bound for One-Round PSMT
+In [18], Srinathan, Narayanan and Rangan established a lower bound on the
+n
+communication overhead (of Λ ≥ ) for two-round PSMT. In this section we
+n−2t
+n
+show a lower bound of Λ ≥ for one-round PSMT when n > 3t. Note that
+n−3t
+one-round PSMT is impossible if n ≤ 3t.
+Theorem 2. Any one-round PSMT protocol for n > 3t wires requires commu-
+n
+nication overhead Λ ≥ .
+n−3t
+Proof. Let M be the message space from where the sender S’s message is drawn.
+m
+Let T denote the set of all possible transmissions that can occur on wire
+i
+W ∈ {W , . . . , W } when S transmits message m. Furthermore, for j ≥ i, let
+i 1 n
+1
+Alternatively, we would first split the message into blocks, and then transmit each
+block separately.
+[page 6]
+Towards Optimal and Efficient Perfectly Secure Message Transmission 317
+m m m m
+M ⊆ T ×T ×· · ·×T denote the set of all possible transmissions that can
+i,j i i+1 j
+occur on the wires in {W , W , . . . , W } when S transmits message m. Finally,
+i i+1 j
+⋃ ⋃
+m m
+let M = M , and T = T , and let us call T the
+2t+1,n m∈M 2t+1,n i m∈M i i
+capacity of wire W and M the capacity of the set of wires {W , W , . . . , W }.
+i k k+1 
+k,
+Consider any one-round PSMT protocol for n > 3t. Perfect privacy requires
+that the transmissions on any t wires be independent of the message. Thus, for
+any two messages m , m ∈ M it must hold that
+1 2
+m1 m2
+M = M .
+2t+1,3t 2t+1,3t
+(The above must hold for any selection of t wires; we focus on the set {W2t+1, . . . ,
+W3t} for simplicity.) Furthermore, perfect correctness implies that the (uncor-
+rupted) transmissions on any n − 2t wires must uniquely determine the message.
+Thus, it must also hold that
+m m
+1 2
+M ∩ M = ∅ .
+2t+1,n 2t+1,n
+m
+Since M may be the same for every message m, it follows that
+2t+1,3t
+n
+∏
+|T | ≥ |M | ≥ |M| .
+i 3t+1,n
+i=3t+1
+Let d = n − 3t. More generally, the above inequality holds for any selection
+∏
+of d wires D ⊂ {W , W , . . . , W }, |D| = d, i.e., |T | ≥ |M|, and in
+1 2 n W ∈D i
+i
+particular it holds for every selection Dk = {W , W , . . . ,
+(kd+1) mod n (kd+2) mod n
+W }, with k ∈ {0, 1, . . . , n − 1}.
+(kd+d) mod n
+If we consider all sets Dk separately, then each wire is accounted for exactly
+d times. Thus, the product of the capacities of all Dk yields the capacity of the
+full wire set to the d-th power, and since each Dk has capacity at least |M|, we
+get
+( )
+d
+n−1 n
+∏ ∏ ∏
+n
+|M| ≤ |T | = |T | ,
+j i
+k=0 W ∈D i=1
+j k
+and therefore
+∑
+n
+log|T | n n
+i=1 i
+Λ ≥ ≥ = .
+log|M| d n − 3t
+
+4 Communication-Optimal Two-Round PSMT for
+n ≥ (2 + ε)t
+In this section, we use wire virtualization and protocol 1-PSMT from the previ-
+ous section to construct our new two-round PSMT protocol.
+[page 7]
+318 M. Fitzi et al.
+4.1 The Wire Virtualization Construction
+Let n ≥ (2 + ε)t for some ε > 0. Let Π be the communication-optimal (but inef-
+2
+ficient) two-round PSMT protocol in [1] (or even the communication-suboptimal
+ν−1
+protocol in [17]) for ν wires tolerating τ =  corrupted wires, where ν =
+2
+O(1) (ν will be quantified later, based on the analysis below). Choosing ν = O(1)
+implies that protocol Π ’s communication overhead is constant, and thus that
+2
+Π is communication-optimal.
+2
+Further, let Π be 1-PMST, the communication-optimal one-round protocol
+1
+N
+from Section 3.1 for N wires tolerating T ≤ corrupted wires for some fixed
+3+δ
+ν
+constant δ > 0 (where N = n ; see below).
+ν
+We start by forming all N = n possible virtual wires W , . . . , W ν involving
+1 n
+ν wires from the set of real wires W = {W , . . . , W }, allowing repetitions.
+1 n
+We call this collection of virtual wires W, W = {W1, . . . , Wnν }. We can apply
+protocol Π2 to any element of W with the effect that it will achieve PSMT as
+ν−1
+long as at most τ =  of the involved real wires are actually corrupted. We
+2
+thus call a virtual wire correct when it involves at most τ corrupted real wires
+and corrupted otherwise. Let T be the number of corrupted virtual wires in W.
+ν
+Our goal now is to find a constant ν such that of all N = n possible virtual
+N
+wires out of W, at most T = are corrupted. This will then allow us to apply
+3+δ
+one-round protocol Π1 to the N virtual wires where, in turn, every virtual wire
+is simulated by the two-round protocol Π2 (see Figure 1). The analysis in the
+next section will yield constant ν.
+4.2 Virtualization Analysis
+We consider the following random experiment in order to give a (deterministic)
+estimation on the ratio of corrupted virtual wires.
+ν
+Let ν be fixed. Let p be the probability that, picking one of the N = n
+possible ν-tuples of n real wires uniformly at random, the respective virtual
+T 1
+wire is corrupted. If this probability is at most = then, clearly, at most
+N 3+δ
+N
+T = virtual wires are corrupted — which is tolerated by protocol Π .
+1
+3+δ
+For this, we consider random variable X ∈ {0, . . . , ν} denoting the number of
+corrupted wires in the selection. Let P be the probability distribution induced
+by the following random experiment: pick a wire out of W uniformly at random,
+repeat this ν times, and let the resulting selection of wires form a tuple of size
+ν (i.e., a virtual wire).
+Our goal is to show that there is a constant ν such that p = Pr(X ≥ ν/2) ≤
+1
+, and thus, that the number of actual corrupted virtual wires in Π is at most
+1
+3+δ
+N
+T = . We achieve this with help of the Chernoff bound (see Appendix A).
+3+δ
+According to the process associated with P , let X be the 0-1 distributed
+i
+random variable describing whether the i-th chosen wire is corrupted. Then
+∑
+ν
+X = X . We demand
+i
+i=1
+( )
+ν 1
+Pr X ≥ ≤ .
+2 3 + δ
+[page 8]
+Towards Optimal and Efficient Perfectly Secure Message Transmission 319
+Since, clearly, the random variables X , . . . , X are independent, we can estimate
+1 ν
+this probability by the Chernoff bound (Equation 2) as
+( )
+ν ν ν 2 2 + ε
+− (λ−1)
+2(2+ε)
+Pr X ≥ = λ μν = λ ≤ e where λ = ,
+2 2 + ε 2
+and demand
+ν 2 !
+1
+− (λ−1)
+2(2+ε)
+e ≤ .
+3 + δ
+We thus require that
+ν ν
+2 2
+(λ − 1) = ε ≥ ln (3 + δ) ,
+2(2 + ε) 8(2 + ε)
+which yields
+⌈ ⌉
+8 ln(3 + δ)(2 + ε)
+ν ≥ , (1)
+2
+ε
+obtaining a lower-bound estimation on ν depending on constants ε and δ, where
+ε is an input parameter and δ is any positive constant of free choice.
+Theorem 3. The construction described above is a two-round PSMT protocol
+for any n ≥ (2 + ε)t, ε > 0, and has constant communication overhead, which is
+optimal.
+Proof (sketch).
+Correctness and privacy. Correctness and privacy of the protocol follow
+from the above quantitative analysis and from the respective properties of
+protocols Π and Π .
+1 2
+Number of rounds. The top-level protocol Π1 is one-round and operates on
+virtual wires. Every virtual wire can be independently simulated in parallel
+by the two-round protocol Π2. Thus, the resulting protocol involves two
+communication rounds.
+Communication overhead. Protocol Π2 operates on ν real wires. Since
+ν = O(1), the protocol has constant communication overhead. Protocol
+ν
+Π operates on N = n virtual wires and also has constant communica-
+1
+N
+tion overhead since we have T = . Thus Π involves N messages of size
+1
+3+δ
+
+· O(1) which are each transmitted by an instance of protocol Π with
+2
+N
+constant communication overhead, resulting in the total communication of
+
+N · · O(1) = O() bits — or communication overhead Λ = O(1) — match-
+N
+ing the lower bound for two-round PSMT established in [18]. 
+5 Conclusions
+In this paper, we presented a communication-optimal two-round PSMT protocol
+for n ≥ (2+ε)t where ε > 0 is an arbitrary, small constant. For the protocol to be
+[page 9]
+320 M. Fitzi et al.
+communication-optimal, messages of length only polynomial in n are required.
+The communication complexity of the protocol is O().
+As it follows from the lower bound in [18], communication complexity O()
+can only be achieved if n = 2t + Ω(t). Thus, our protocol is optimally resilient
+under the constraint of communication complexity O(). Our protocol is con-
+structed along the lines of Bracha’s player-virtualization technique, systemati-
+cally extending the player set in order to amplify the resilience of a lower-level
+protocol.
+We also obtained a tight bound on the communication complexity of one-
+round PSMT for n > 3t.
+Regarding optimizations to our construction, note that our estimation on ν
+is rather conservative since it is based on a rough Chernoff-bound estimation.
+Experiments computing minimal values ν for particular values of ε show that
+much better results can be achieved. However, depending on the particular value
+of ε, our construction may still demand the message size to be a polynomial in
+n of high degree. For example, ε = .6 yields ν = 3, ε = .3 yields ν = 11, while
+ε = .1 yields ν = 83.
+In some cases, variations of the given construction achieve better results —
+for example, by setting ν = 3 and applying virtualization recursively. Another
+possibility, at least in order to non-constructively prove the existence of proto-
+cols for smaller message sizes, is to have ν = Θ(log n) and proceed along the
+lines of Bracha [6]. We note that in this case constant communication overhead
+can still be achieved while requiring low-level protocol Π to be of lower-than-
+2
+optimal resilience, i.e., ν ≥ (2 + α)τ , where α > 0 is a constant. Yet another
+direction worth investigating in order to achieve a lower number of virtual wires,
+as suggested by one of the reviewers, would be a “de-randomized” choice of sets
+obtained from short walks on low-degree expander graphs.
+Acknowledgements
+We thank the anonymous reviewers for TCC for their many useful comments.
+The work of Matthias Fitzi and Matt Franklin was partly supported by a David
+and Lucile Packard Fellowship for Science and Engineering.
+References
+1. S. Agarwal, R. Cramer, and R. de Haan. Asymptotically optimal two-round per-
+fectly secure message transmission. In Advances in Cryptology: CRYPTO ’06.
+Springer-Verlag, 2006.
+2. M. Ben-Or. Another advantage of free choice: Completely asynchronous agreement
+protocols. In Proceedings of the 2nd ACM Symposium on Principles of Distributed
+Computing (PODC ’83), pages 17–19. ACM, 1983.
+3. M. Ben-Or, S. Goldwasser, and A. Wigderson. Completeness theorems for non-
+cryptographic fault-tolerant distributed computation. In Proceedings of the 20th
+Annual ACM Symposium on Theory of Computing (STOC ’88), pages 1–10.
+Springer-Verlag, 1988.
+[page 10]
+Towards Optimal and Efficient Perfectly Secure Message Transmission 321
+4. E. Berlekamp and L. Welch. Error correction of algebraic block codes. US Patent
+4,633,470.
+5. P. Berman, J. A. Garay, and K. J. Perry. Bit optimal distributed consensus. In
+Computer Science Research, pages 313–322. Plenum Publishing Corporation, 1992.
+6. G. Bracha. An O(log n) expected rounds randomized Byzantine generals protocol.
+Journal of the Association for Computing Machinery, 34(4):910–920, Oct. 1987.
+7. B. A. Coan and J. L. Welch. Modular construction of a Byzantine agreement proto-
+col with optimal message bit complexity. Information and Computation, 97(1):61–
+85, Mar. 1992.
+8. D. Dolev, C. Dwork, O. Waarts, and M. Yung. Perfectly secure message transmis-
+sion. Journal of the ACM, 40(1):17–47, Jan. 1993.
+9. C. Dwork, D. Peleg, N. Pippinger, and E. Upfal. Fault tolerance in networks of
+bounded degree. In Proceedings of the 18th Annual ACM Symposium on Theory
+of Computing (STOC ’86), pages 370–379, 1986.
+10. O. Goldreich, S. Micali, and A. Wigderson. How to play any mental game.
+In Proceedings of the 19th Annual ACM Symposium on Theory of Computing
+(STOC ’87), pages 218–229, 1987.
+11. M. Hirt and U. Maurer. Player simulation and general adversary structures in
+perfect multiparty computation. Journal of Cryptology, 13(1):31–60, Winter 2000.
+12. W. Hoeffding. Probability inequalities for sums of bounded random variables.
+Journal of the American Statistical Association, 58(301):13–30, Mar. 1963.
+13. V. King, J. Saia, V. Sanwalani, and E. Vee. Towards secure and scalable computa-
+tion in Peer-to-Peer networks. In Proceedings of the 47th Annual IEEE Symposium
+on Foundations of Computer Science (FOCS ’06), 2006.
+14. L. Lamport, R. Shostak, and M. Pease. The Byzantine generals problem. ACM
+Trans. Prog. Lang. Syst., 4(3):382–401, July 1982.
+15. R. Ostrovsky, S. Rajagopalan, and U. Vazirani. Simple and efficient leader election
+in the full information model. In Proceedings of the 26th Annual ACM Symposium
+on Theory of Computing (STOC ’94), pages 234–242, 1994.
+16. A. Patra, A. Choudhary, K. Srinathan, and C. Pandu Rangan. Constant phase
+bit optimal protocols for perfectly secure message transmission. In Indocrypt ’06,
+2006.
+17. H. Sayeed and H. Abu-Amara. Efficient perfectly secure message transmission in
+synchronous networks. Information and Communication, 126(1):53–61, 1996.
+18. K. Srinathan, A. Narayanan, and C. Pandu Rangan. Optimal perfectly secure
+message transmission. In Advances in Cryptology: CRYPTO ’04, volume 3152 of
+Lecture Notes in Computer Science, pages 545–561. Springer-Verlag, 2004.
+19. A. C. Yao. Protocols for secure computations. In Proceedings of the 23rd Annual
+IEEE Symposium on Foundations of Computer Science (FOCS ’82), pages 160–
+164. IEEE, 1982.
+20. D. Zuckerman. Randomness-optimal sampling, extractors, and constructive leader
+election. In Proceedings of the 28th Annual ACM Symposium on Theory of Com-
+puting (STOC ’96), pages 286–295, 1996.
+A Chernoff Bounds
+Chernoff bounds [12] give bounds on the probability that of n independent
+Bernoulli trials the outcome deviates form the expected value by a given fraction.
+Here we present the “upper tail” version.
+[page 11]
+322 M. Fitzi et al.
+Let X (1 ≤ i ≤ n) be a sequence of independent 0-1 distributed random
+i
+variables with expected value μ. By C(μ, n, λ) (λ > 1) we denote the probability
+that, out of n trials, the outcome exceeds the expected value nμ by a given factor
+depending on λ. The following inequality, which holds for 1 < λ < 2e, bounds
+this probability.
+( )
+n
+∑ 2
+μn(λ−1)
+−
+C(μ, n, λ) = Pr X ≥ λ μn ≤ e 2 (2)
+i
+i=1
+[page 12]

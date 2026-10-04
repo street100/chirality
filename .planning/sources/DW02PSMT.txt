@@ -1,0 +1,1786 @@
+∗
+Perfectly Secure Message Transmission Revisited
+Yvo Desmedt
+Computer Science, Florida State University, Tallahassee
+Florida FL 32306-4530, USA, desmedt@cs.fsu.edu
+Yongge Wang
+Department of Software and Information Systems,
+University of North Carolina at Charlotte,
+9201 University City Blvd, Charlotte, NC 28223,
+yonwang@uncc.edu
+October 30, 2018
+Abstract
+Achieving secure communications in networks has been one of the most important
+problems in information technology. Dolev, Dwork, Waarts, and Yung have studied
+secure message transmission in one-way or two-way channels. They only consider the
+case when all channels are two-way or all channels are one-way. Goldreich, Goldwasser,
+and Linial, Franklin and Yung, Franklin and Wright, and Wang and Desmedt have
+studied secure communication and secure computation in multi-recipient (multicast)
+models. In a “multicast channel” (such as Ethernet), one processor can send the same
+message—simultaneously and privately—to a fixed subset of processors. In this paper,
+we shall study necessary and sufficient conditions for achieving secure communications
+against active adversaries in mixed one-way and two-way channels. We also discuss
+multicast channels and neighbor network channels.
+Keywords: network security, privacy, reliability, network connectivity
+arXiv:cs/0208041v1 [cs.CR] 26 Aug 2002
+1 Introduction
+If there is a private and authenticated channel between two parties, then secure communica-
+tion between them is guaranteed. However, in most cases, many parties are only indirectly
+connected, as elements of an incomplete network of private and authenticated channels. In
+other words they need to use intermediate or internal nodes. Achieving participants cooper-
+ation in the presence of faults is a major problem in distributed networks. Original work on
+secure distributed computation assumed a complete graph for secure and reliable commu-
+nication. Dolev, Dwork, Waarts, and Yung [5] were able to reduce the size of the network
+graph by providing protocols that achieve private and reliable communication without the
+need for the parties to start with secret keys. The interplay of network connectivity and
+secure communication has been studied extensively (see, e.g., [1, 2, 4, 5, 11]). For example,
+Dolev [4] and Dolev et al. [5] showed that, in the case of k Byzantine faults, reliable com-
+munication is achievable only if the system’s network is 2k + 1 connected. They also showed
+∗
+An extended abstract of this paper has appeared in [3]
+1
+[page 1]
+that if all the paths are one way, then 3k + 1 connectivity is necessary and sufficient for
+reliable and private communications. However they did not prove any results for the general
+case when there are certain number of directed paths in one direction and another number
+of directed paths in the other direction. While undirected graphs correspond naturally to
+the case of pairwise two-way channels, directed graphs do not correspond to the case of
+all-one-way or all-two-way channels considered in [5], but to the mixed case where there are
+some paths in one direction and some paths in the other direction. In this paper, we will
+initiate the study in this direction by showing what can be done with a general directed
+graph. Note that this scenario is important in practice, in particular, when the network is
+not symmetric. For example, a channel from A to B is cheap and a channel from B to A is
+expensive but not impossible. Another example is that A has access to more resources than
+B does.
+Goldreich, Goldwasser, and Linial [10], Franklin and Yung [8], Franklin and Wright [7],
+and Wang and Desmedt [17] have studied secure communication and secure computation
+in multi-recipient (multicast) models. In a “multicast channel” (such as Ethernet), one
+participant can send the same message—simultaneously and privately—to a fixed subset
+of participants. Franklin and Yung [8] have given a necessary and sufficient condition for
+individuals to exchange private messages in multicast models in the presence of passive ad-
+versaries (passive gossipers). For the case of active Byzantine adversaries, many results have
+been presented by Franklin and Wright [7], and, Wang and Desmedt [17]. Note that Goldre-
+ich, Goldwasser, and Linial [10] have also studied fault-tolerant computation in the public
+multicast model (which can be thought of as the largest possible multirecipient channels) in
+the presence of active Byzantine adversaries. Specifically, Goldreich, et al. [10] have made
+an investigation of general fault-tolerant distributed computation in the full-information
+model. In the full information model no restrictions are made on the computational power
+of the faulty parties or the information available to them. (Namely, the faulty players may
+be infinitely powerful and there are no private channels connecting pairs of honest players).
+In particular, they present efficient two-party protocols for fault-tolerant computation of any
+bivariate function.
+There are many examples of multicast channels (see, e.g. [7]), such as an Ethernet bus or
+a token ring. Another example is a shared cryptographic key. By publishing an encrypted
+message, a participant initiates a multicast to the subset of participants that is able to
+decrypt it.
+We present our model in Section 2. In Sections 3 and 4, we study secure message
+transmission over directed graphs. Section 6 is devoted to reliable message transmission
+over hypergraphs, and Section 7 is devoted to secure message transmission over neighbor
+networks.
+2 Model
+We will abstract away the concrete network structures and consider directed graphs. A
+directed graph is a graph G(V, E) where all edges have directions. For a directed graph
+G(V, E) and two nodes A, B ∈ V , throughout this paper, n denotes the number of vertex
+disjoint paths between the two nodes and k denotes the number of faults under the control of
+the adversary. We write |S| to denote the number of elements in the set S. We write x ∈ S
+R
+to indicate that x is chosen with respect to the uniform distribution on S. Let F be a finite
+field, and let a, b, c, M ∈ F. We define auth(M ; a, b) := aM + b (following [7, 9, 14, 15]) and
+2
+auth(M ; a, b, c) := aM + bM + c (following [17]). Note that each authentication key key =
+(a, b) can be used to authenticate one message M without revealing any information about
+2
+[page 2]
+any component of the authentication key and that each authentication key key = (a, b, c)
+can be used to authenticate two messages M1 and M2 without revealing any information
+about any component of the authentication key. We will also use a function 〈. . .〉 which maps
+a variable size (we assume that this variable size is bounded by a pre-given bound) ordered
+∗
+subset of F to an image element in a field extension F of F, and from any image element
+we can uniquely and efficiently recover the ordered subset. Let k and n be two integers
+such that 0 ≤ k < n ≤ 3k + 1. A (k + 1)-out-of-n secret sharing scheme is a probabilistic
+n
+function S: F → F with the property that for any M ∈ F and S(M ) = (v1, . . . , vn), no
+information of M can be inferred from any k entries of (v1, . . . , vn), and M can be recovered
+from any k + 1 entries of (v1, . . . , vn). The set of all possible (v1, . . . , vn) is called a code
+and its elements codewords. We say that a (k + 1)-out-of-n secret sharing scheme can detect
+′
+k errors if given any codeword (v1, . . . , vn) and any tuple (u1, . . . , un) over F such that
+′
+0 < |{i : ui 6= vi, 1 ≤ i ≤ n}| ≤ k one can detect that (u1, . . . , un) is not a codeword.
+If the code is Maximal Distance Separable, then the maximum value of errors that can be
+detected is n − k − 1 [12]. We say that the (k + 1)-out-of-n secret sharing scheme can
+′
+correct k errors if from any S(M ) = (v , . . . , v ) and any tuple (u , . . . , u ) over F with
+1 n 1 n
+′
+|{i : u 6= v , 1 ≤ i ≤ n}| ≤ k one can recover the secret m. If the code is Maximal
+i i
+Distance Separable, then the maximum value of errors that allows the recovery of the vector
+(v , . . . , v ) is (n − k − 1)/2 [12]. A (k + 1)-out-of-n Maximal Distance Separable (MDS)
+1 n
+secret sharing scheme is a (k + 1)-out-of-n secret sharing scheme with the property that for
+′ ′ ′
+any k ≤ (n−k−1)/2, one can correct k errors and simultaneously detect n−k−k −1 errors
+(as follows easily by generalizing [12, p. 10]). Maximal Distance Separable (MDS) secret
+sharing schemes can be constructed from any MDS codes, for example, from Reed-Solomon
+code [13].
+A
+In a message transmission protocol, the sender A starts with a message M drawn from
+a message space M with respect to a certain probability distribution. At the end of the
+B
+protocol, the receiver B outputs a message M . We consider a synchronous system in
+which messages are sent via multicast in rounds. During each round of the protocol, each
+node receives any messages that were multicast for it at the end of the previous round, flips
+coins and perform local computations, and then possibly multicasts a message. We will also
+assume that the message space M is a subset of a finite field F.
+We consider two kinds of adversaries. A passive adversary (or gossiper adversary) is an
+adversary who can only observe the traffic through k internal nodes. An active adversary (or
+Byzantine adversary) is an adversary with unlimited computational power who can control
+k internal nodes. That is, an active adversary will not only listen to the traffics through the
+controlled nodes, but also control the message sent by those controlled nodes. Both kinds
+of adversaries are assumed to know the complete protocol specification, message space, and
+the complete structure of the graph. In this paper, we will not consider a dynamic adversary
+who could change the nodes it controls from round to round, instead we will only consider
+static adversaries. That is, at the start of the protocol, the adversary chooses the k faulty
+nodes. An alternative interpretation is that k nodes are static collaborating adversaries.
+For any execution of the protocol, let adv be the adversary’s view of the entire protocol.
+A
+We write adv(M, r) to denote the adversary’s view when M = M and when the sequence
+of coin flips used by the adversary is r.
+Definition 2.1 (see Franklin and Wright [7])
+1
+1. Let δ < . A message transmission protocol is δ-reliable if, with probability at least
+2
+B A A
+1 − δ, B terminates with M = M . The probability is over the choices of M and
+the coin flips of all nodes.
+3
+[page 3]
+2. A message transmission protocol is reliable if it is 0-reliable.
+3. A message transmission protocol is ε-private if, for every two messages M0, M1 and
+∑
+every r, | Pr[adv(M0, r) = c]−Pr[adv(M1, r) = c]| ≤ 2ε. The probabilities are taken
+c
+over the coin flips of the honest parties, and the sum is over all possible values of the
+adversary’s view.
+4. A message transmission protocol is perfectly private if it is 0-private.
+5. A message transmission protocol is (ε, δ)-secure if it is ε-private and δ-reliable.
+6. An (ε, δ)-secure message transmission protocol is efficient if its round complexity and
+1 1
+bit complexity are polynomial in the size of the network, log (if ε > 0) and log (if
+ε δ
+δ > 0).
+For two nodes A and B in a directed graph such that there are 2k + 1 node disjoint paths
+from A to B, there is a straightforward reliable message transmission from A to B against
+a k-active adversary: A sends the message m to B via all the 2k + 1 paths, and B recovers
+the message m by a majority vote.
+3 (0, δ)-Secure message transmission in directed graphs
+Our discussion in this section will be concentrated on directed graphs. Dolev, Dwork,
+Waarts, and Yung [5] addressed the problem of secure message transmissions in a point-to-
+point network. In particular, they showed that if all channels from A to B are one-way, then
+(3k + 1)-connectivity is necessary and sufficient for (0,0)-secure message transmissions from
+A to B against a k-active adversary. They also showed that if all channels between A and B
+are two-way, then (2k + 1)-connectivity is necessary and sufficient for (0,0)-secure message
+transmissions between A and B against a k-active adversary. In this section we assume that
+there are only 2k + 1 − u directed node disjoint paths from A to B, where 1 ≤ u ≤ k. We
+show that u directed node disjoint paths from B to A are necessary and sufficient to achieve
+(0, δ)-secure message transmissions from A to B against a k-active adversary.
+Franklin and Wright [7] showed that even if all channels between A and B are two way,
+2k + 1 channels between A and B are still necessary for (1 − δ)-reliable (assuming that
+( )
+1 1
+δ < 1 − ) message transmission from A to B against a k-active adversary.
+2 |F|
+Theorem 3.1 (Frandlin and Wright [7]) Let G(V, E) be a directed graph, A, B ∈ V , and
+there are only 2k two-way node disjoint paths between A and B in G. Then δ-reliable message
+( )
+1 1
+transmission from A to B against a k-active adversary is impossible for δ < 1 − .
+2 |F|
+In the following, we first show that if there is no directed path from B to A, then 2k + 1
+directed paths from A to B is necessary and sufficient for (0, δ)-secure message transmission
+from A to B.
+1
+Theorem 3.2 Let G(V, E) be a directed graph, A, B ∈ V , and 0 < δ < . If there is
+2
+no directed paths from B to A, then the necessary and sufficient condition for (0, δ)-secure
+message transmission from A to B against a k-active adversary is that there are 2k + 1
+directed node disjoint paths from A to B.
+Proof. The necessity is proved in Theorem 3.1. Let p , . . . , p be the 2k + 1 directed
+1 2k+1
+A
+node disjoint paths from A to B. Let M ∈ F be the secret that A wants to send to B. A
+4
+[page 4]
+A A A
+constructs (k +1)-out-of-(2k +1) secret shares (s , . . . , s ) of M . The protocol proceeds
+1 2k+1
+from round 1 through round 2k + 1. In each round 1 ≤ i ≤ 2k + 1, we have the following
+steps:
+A A 2
+Step 1 A chooses {(a , b ) ∈ F : 1 ≤ j ≤ 2k + 1}.
+R
+i,j i,j
+A A A A A A A
+Step 2 A sends (s , auth(s ; a , b ), . . . , auth(s ; a , b )) to B via path p , and
+i i i,1 i,1 i i,2k+1 i,2k+1 i
+A A
+sends (a , b ) to B via path pj for each 1 ≤ j ≤ 2k + 1.
+i,j i,j
+B B B B B
+Step 3 B receives (s , c , . . . , c ) via path p , and receives (a , b ) via path p for
+i j
+i i,1 i,2k+1 i,j i,j
+each 1 ≤ j ≤ 2k + 1.
+B B B B
+Step 4 B computes t = |{j : c = auth(s ; a , b )}|. If t ≥ k + 1, then B decides that
+i,j i i,j i,j
+B B
+s is a valid share. Otherwise B discards s .
+i i
+It is easy to check that after the round 2k + 1, with high probability, B will get at least
+A B A
+k + 1 valid shares of s . Thus, with high probability, B will recover the secret M = M .
+It is straightforward that the protocol achieves perfect privacy. Thus the above protocol
+is a (0, δ)-secure message transmission protocol from A to B against a k-active adversary.
+Q.E.D. ✷
+By Theorem 3.1, the necessary condition for (0, δ)-secure message transmission from A to
+B against a k-active adversary is that there are at least k + 1 node disjoint paths from A
+to B and there are at least 2k + 1 node disjoint paths in total from A to B and from B to
+A. In the following, we show that this condition is also sufficient. We first show that the
+condition is sufficient for k = 1.
+Theorem 3.3 Let G(V, E) be a directed graph, A, B ∈ V . If there are two directed node
+disjoint paths p and p from A to B, and one directed path q (which is node disjoint from p
+0 1 0
+1
+and p ) from B to A, then for any 0 < δ < , there is a (0, δ)-secure message transmission
+1
+2
+protocol from A to B against a 1-active adversary.
+A
+Proof. In the following protocol, A (0, δ)-securely transmits a message M ∈ F to B.
+A A A A A 2 A A A
+Step 1 A chooses s ∈ F, (a , b ), (a , b ) ∈ F , and let s = M − s . For each
+R R
+0 0 0 1 1 1 0
+A A A A A A
+i ∈ {0, 1}, A sends (s , (a , b ), auth(s ; a , b )) to B via path p .
+i
+i i i i 1−i 1−i
+B B B B B
+Step 2 Assumes that B receives (s , (a , b ), c ) via path p . B checks whether c =
+i
+i i i i i
+B B B
+auth(s ; a , b ) for i = 0, 1. If both equations hold, then B knows that with
+i 1−i 1−i
+high probability the adversary was either passive or not on the paths from A
+to B. B can recover the secret message, sends “OK” to A via the path q, and
+terminates the protocol. Otherwise, one of equations does not hold and B knows
+that the adversary was on one of the paths from A to B. In this case, B chooses
+B B 2 B B B B B B B B B B
+(a , b ) ∈ F , and sends ((a , b ), (s , (a , b ), c ), (s , (a , b ), c )) to A via
+R 0 0 0 0 1 1 1 1
+the path q.
+Step 3 If A receives “OK”, then A terminates the protocol. Otherwise, from the informa-
+tion A received via path q, A decides which path from A to B is corrupted and
+A A A A A A
+recovers B’s authentication key (a , b ). A sends (M , auth(M ; a , b )) to B
+via the uncorrupted path from A to B.
+Step 4 B recovers the message and checks that the authenticator is correct.
+Similarly as in the proof of Theorem 3.2, it can be shown that the above protocol is (0, δ)-
+secure against a 1-active adversary. Q.E.D. ✷
+5
+[page 5]
+Theorem 3.4 Let G(V, E) be a directed graph, A, B ∈ V , and k ≥ u ≥ 1. If there are
+2k + 1 − u directed node disjoint paths p1, . . ., p2k+1−u from A to B, and u directed node
+disjoint paths q1, . . ., qu (q1, . . ., qu are node disjoint from p1, . . ., p2k+1−u) from B to A,
+1
+then for any 0 < δ < , there is an efficient (0, δ)-secure message transmission protocol from
+2
+A to B against a k-active adversary.
+Before we give an efficient (0, δ)-secure message transmission protocol from A to B. We
+first demonstrate the underlying idea by giving a non-efficient (exponential in k) (0, δ)-secure
+A
+message transmission protocol from A to B against a k-active adversary. Let M ∈ F be
+the secret that A wants to send to B, and P1, . . . , Pt be an enumeration of size k + 1 subsets
+of {p1, . . . , p2k+1−u, q1, . . . , qu}. The protocol proceeds from round 1 through t. In each
+round 1 ≤ m ≤ t, we have the following steps:
+A A 2 A A
+Step 1 For each p ∈ P , A chooses (a , b ) ∈ F and sends (a , b ) to B via p .
+i m R i
+i,m i,m i,m i,m
+B B
+Step 2 For each p ∈ P , B receives (a , b ) from A via p .
+i m i,m i,m i
+B B 2 B B
+Step 3 For each qi ∈ Pm, B chooses (c , d ) ∈R F and sends (c , d ) to A via qi.
+i,m i,m i,m i,m
+A A
+Step 4 For each q ∈ P , A receives (c , d ) from B via q .
+i m i
+i,m i,m
+∑ ∑ ∑ ∑
+A A A A A A
+Step 5 A computes C = a + c , D = b + d ,
+i,m i,m i,m i,m
+pi∈Pm qi∈Pm pi ∈Pm qi∈Pm
+A A A A A A
+and sends (M + C , auth(M + C ; C , D )) to B via all paths in p in P .
+i m
+B B
+Step 6 For each p ∈ P , B receives (e , f ) from A via p .
+i m i,m i,m i
+B B B B
+Step 7 If (e , f ) = (e , f ) for all pi, pj ∈ Pm, then B goes to Step 8. Otherwise,
+i,m i,m j,m j,m
+B goes to round m + 1.
+∑ ∑ ∑ ∑
+B B B B B B
+Step 8 B computes C = a + c , D = b + d .
+pi∈Pm i,m qi∈Pm i,m pi ∈Pm i,m qi∈Pm i,m
+B B B B B B B
+Step 9 If f = auth(f ; C , D ), then B computes the secret M = f − C and
+i,m i,m i,m
+terminates the protocol. Otherwise, B goes to round m + 1.
+Since there is at least one P such that all paths in P are not corrupted, B receives the
+m m
+correct secret by the end of the protocol with high probability. It is also straightforward to
+check that the above protocol has perfect secrecy.
+A
+Proof. (Proof of Theorem 3.4) Let M ∈ F be the secret that A wants to send to B. A
+A A A
+constructs (k + 1)-out-of-(2k + 1 − u) secret shares (s , . . . , s ) of M . The protocol
+1 2k+1−u
+proceeds from round 1 through 2k + 2 + u. For each round 1 ≤ i ≤ 2k + 1 − u, we have the
+following steps:
+A A 2
+Step 1 A chooses {(a , b ) ∈ F , : 1 ≤ j ≤ 2k + 1 − u}.
+R
+i,j i,j
+A A A A A A A
+Step 2 A sends {s , auth(s ; a , b ), . . ., auth(s ; a , b )} to B via path
+i i i,1 i,1 i i,2k+1−u i,2k+1−u
+A A
+pi, and sends (a , b ) to B via path pj for each 1 ≤ j ≤ 2k + 1 − u.
+i,j i,j
+B B B B B
+Step 3 B receives {s , d , . . . , d } via path p , and (a , b ) via path p for each
+i j
+i i,1 i,2k+1−u i,j i,j
+1 ≤ j ≤ 2k + 1 − u.
+B B B B
+Step 4 B computes t = |{j : d = auth(s ; a , b )}|. If t ≥ k + 1, then B decides that
+i,j i i,j i,j
+B B
+s is a valid share. Otherwise B decides that s is an invalid share.
+i i
+6
+[page 6]
+At the end of round 2k + 1 − u, if B has received k + 1 valid shares, then B recovers the
+B
+secret M from these valid shares and terminates the protocol. Otherwise, B proceeds to
+round 2k + 2 − u. In round 2k + 2 − u, we have the following steps:
+A A A 3 A A A
+Step 1 A chooses {(a , b , c ) ∈R F : 1 ≤ i ≤ 2k + 1 − u}, and sends (a , b , c ) to B
+i i i i i i
+via path pi for each i ≤ 2k + 1 − u.
+B B B
+Step 2 For each 1 ≤ i ≤ 2k + 1 − u, B receives (a , b , c ) on path pi from A (if no value
+i i i
+is received on path pi, B sets it to a default value).
+B B B B B B B
+Step 3 For each 1 ≤ i ≤ 2k+1−u, B chooses r ∈R F and computes β = {(r , auth(r ; a , b , c )) :
+i i i i i i
+1 ≤ i ≤ 2k + 1 − u}.
+In each round 2k + 3 − u ≤ i ≤ 2k + 2, we have the following steps:
+B B 2 B B 2
+Step 1 B chooses (d , e ) ∈ F and {(v , w ) ∈ F : 1 ≤ j ≤ u}.
+R R
+i i i,j i,j
+B B B B B B B
+Step 2 B sends (d , e ), β , and {auth(〈d , e 〉; v , w ) : 1 ≤ j ≤ u} to A via path q ,
+i i i i i,j i,j i
+B B
+and (v , w ) to A via path qj for each 1 ≤ j ≤ u.
+i,j i,j
+A A A A
+Step 3 A receives (or substitutes default values) (d , e ), β , and {α : 1 ≤ j ≤ u} from
+i i i i,j
+A A
+B via path q , and (v , w ) from B via path q for each 1 ≤ j ≤ u.
+i i,j i,j j
+According to the values that A has received, A divides the paths set {q , . . . , q } into subsets
+1 u
+Q , . . . , Q such that for any l, m, n with 1 ≤ l ≤ t, 1 ≤ m, n ≤ u, and q , q ∈ Q , we have
+1 t m n l
+A A
+1. β = β ;
+m n
+A B B B B
+2. α = auth(〈d , e 〉; v , w );
+m,n m m m,n m,n
+A B B B B
+3. α = auth(〈d , e 〉; v , w ).
+n,m n n n,m n,m
+A A A
+For each Q , let q ∈ Q and β = {(r , γ ) : 1 ≤ i ≤ 2k + 1 − u}. A computes the number
+l m l m
+i,l i,l
+A A A A A
+t = |{i : γ = auth(r ; a , b , c ), 1 ≤ i ≤ 2k + 1 − u}| + |Q |
+l i,l i,l i i i l
+If t ≤ k, then A decides that Q is an unacceptable set, otherwise, A decides that Q is an
+l l l
+acceptable set. Let Q = ∅ for t < l ≤ u.
+l
+For each round 2k + 3 ≤ l ≤ 2k + 2 + u, we have the following steps:
+Step 1 If Q = ∅ or Q is an unacceptable set, then go to round l + 1.
+l l
+A A A A A A
+Step 2 A computes P = {p : γ = auth(r ; a , b , c ), 1 ≤ i ≤ 2k + 1 − u}, C =
+l i i,l i,l i i i l
+∑ ∑ ∑ ∑
+A A A A A
+a + d , and D = b + e .
+p ∈P i q ∈Q i l p ∈P i q ∈Q i
+i l i l i l i l
+A A A A A A
+Step 3 A sends (〈Ql, Pl, M + C 〉, auth(〈Ql, Pl, M + C 〉; C , D )) to B via all paths
+l l l l
+pi ∈ Pl.
+B B
+Step 4 B receives (α , β ) from path pi for 1 ≤ i ≤ 2k + 1 − u.
+i,l i,l
+∑
+B B B B B B
+Step 5 For each 1 ≤ i ≤ 2k+1−u, B computes α = 〈Q , P , β 〉, C = a +
+i,l i,l i,l i,l i,l pj ∈Pi,l j
+∑ ∑ ∑
+B B B B
+d , and D = b + e .
+q ∈Q j i,l p ∈P j q ∈Q j
+j i,l j i,l j i,l
+B B B B
+Step 6 For each 1 ≤ i ≤ 2k + 1 − u, B checks whether β = auth(α ; C , D ). If the
+i,l i,l i,l i,l
+B B B
+equation holds, then B computes the secret M = β − C .
+i,l i,l
+7
+[page 7]
+If B has not got the secret at the end of round 2k + 1 − u, then there exists an uncorrupted
+path qj from B to A and a paths set Ql such that qj ∈ Ql and the information that A
+receives from paths in Ql are reliable. Thus, at the end of round 2k + 2 + u, B will output
+B A
+a secret M . It is easy to check that, with high probability, this secret is the same as M .
+It is straightforward to show that the protocol achieves perfect privacy. Thus it is a
+(0, δ)-secure message transmission transmission protocol from A to B against a k-active
+adversary. Q.E.D. ✷
+4 (0, 0)-Secure message transmission in directed graphs
+In the previous section, we addressed probabilistic reliable message transmission in directed
+graphs. In this section, we consider perfectly reliable message transmission in directed
+graphs. We will show that if there are u directed node disjoint paths from B to A, then a
+necessary and sufficient condition for (0, 0)-secure message transmission from A to B against
+a k-active adversary is that there are max{3k + 1 − 2u, 2k + 1} directed node disjoint paths
+from A to B.
+Theorem 4.1 Let G(V, E) be a directed graph, A, B ∈ V . Assume that there are u directed
+node disjoint paths from B to A. Then a necessary condition for (0, 0)-secure message
+transmission from A to B against a k-active adversary is that there are max{3k + 1 −
+2u, 2k + 1} directed node disjoint paths from A to B.
+Proof. If u = 0, then by the results in [5], we need 3k + 1 directed node disjoint paths
+k
+from A to B for (0, 0)-secure message transmission against a k-active adversary. If u ≥ ⌈ ⌉,
+2
+then again by the results in [5], we need 2k + 1 directed node disjoint paths from A to B for
+0-reliable (that is, perfectly reliable) message transmission from A to B against a k-active
+k
+adversary. From now on, we assume that 0 < u < ⌈ ⌉.
+2
+For a contradiction, we assume that there are only 3k − 2u directed node disjoint paths
+from A to B, denoted as p , . . . , p . Let q , . . . , q be the directed node disjoint paths
+1 3k−2u 1 u
+from B to A.
+Let Π be a (0, 0)-secure message transmission protocol from A to B. In the following,
+we will construct a k-active adversary to defeat this protocol. The transcripts distribution
+A A
+view of A is drawn from a probability distribution that depends on the message M to
+Π
+A B A
+be transmitted by A, the coin flips R of A, the coin flips R of B, the coin flips R of
+A
+the adversary (without loss of generality, we assume that the value R will determine the
+T
+choice of faulty paths controlled by the adversary), and the coin flips R of all other honest
+nodes. Without loss of generality, we can assume that the protocol proceeds in steps, where
+A is silent during even steps and B is silent during odd steps (see [5]).
+A
+The strategy of the adversary is as follows. First it uses R to choose a value b. If b = 0,
+A
+then it uses R again to choose k directed paths pa , . . . , pa from A to B and controls the
+1 k
+A
+first node on each of these k paths. If b = 1, then it uses R again to choose k − u directed
+paths pa , . . . , pa from A to B and controls the first node on each of these k − u paths
+1 k−u
+A
+and the first node on each of the u paths from B to A. It also uses R to choose a message
+ˆ A A
+M ∈ F according to the same probability distribution from which the actual message M
+was drawn. In the following we describe the protocol the adversary will follow.
+• Case b = 0. The k paths p , . . . , p behaves as a passive adversary. That is, it
+a a
+1 k
+proceeds according to the protocol Π.
+8
+[page 8]
+• Case b = 1. The k − u paths pa , . . . , pa ignores what A sends in each step of the
+1 k−u
+ˆ A
+protocol and simulates what A would send to B when A sending M to B. The u
+paths from B ignores what B sends in each step of the protocol and simulates what
+B would send to A when b = 0.
+A A B T A
+In the following, we assume that the tuple (M , R , R , R , R ) is fixed, b = 0, the protocol
+A A A B T A A
+halts in l steps, and the view of A is view (M , R , R , R , R ). Let α be the values
+Π i,j
+A A A A
+that A sends on path p in step j and α~ = (α , . . . , α ). We can view α~ as shares of
+i i i,1 i,l i
+A B
+the message M . Similarly, let α be the values that B receives on path pi in step j and
+i,j
+B B B
+α~ = (α , . . . , α ).
+i i,1 i,l
+First, it is straightforward to show that for any k paths p , . . . , p from A to B, there
+a a
+1 k
+A
+ˆ
+is an R such that b = 0, the adversary controls the paths p , . . . , p , and
+1 a1 ak
+A A A B T A A A A B T A
+ˆ
+view (M , R , R , R , R ) = view (M , R , R , R , R ) (1)
+Π Π 1
+Due to the fact that Π is a perfectly private message transmission protocol, from any
+A A A A
+k shares from (α~ , ~α , . . . , ~α ) one cannot recover the secret message M . Thus
+1 2 3k−2u
+A A A
+(α~ , ~α , . . . , ~α ) is at least a (k + 1)-out-of-(3k − 2u) secret sharing scheme.
+1 2 3k−2u
+A
+ˆ
+Secondly, for any k − u paths p , . . . , p from A to B, there is an R such that b = 1,
+a1 ak−u 2
+A A
+ˆ
+M 6= M , the adversary controls the paths p , . . . , p , q , . . . , q , and
+a1 ak−u 1 u
+A A A B T A A A A B T A
+ˆ
+view (M , R , R , R , R ) = view (M , R , R , R , R ) (2)
+Π Π 2
+Due to the fact that Π is a perfectly reliable message transmission protocol, any k − u errors
+B B B A
+in the shares (α~ , ~α , . . . , ~α ) can be corrected by B to recover the secret message M .
+1 2 3k−2u
+A A A
+In summary, (α~ , ~α , . . . , ~α ) is at least a (k + 1)-out-of-(3k − 2u) secret sharing
+1 2 3k−2u
+scheme that can correct k − u errors. By the results in [12], we know that the maximum
+number of errors that a (k + 1)-out-of-(3k − 2u) secret sharing scheme could correct is
+⌊ ⌋ ⌊ ⌋
+(3k − 2u) − k − 1 2k − 2u − 1
+= = k − u − 1.
+2 2
+This is a contradiction, which concludes the proof. Q.E.D. ✷
+For the sufficient condition, we first show the simple case for u = 1.
+Theorem 4.2 Let G(V, E) be a directed graph, A, B ∈ V , and k ≥ 2. If there are 3k − 1
+directed node disjoint paths p , . . . , p from A to B and one directed path q from B to
+1 3k−1
+A (q is node disjoint from p , . . . , p ) then there is a (0, 0)-secure message transmission
+1 3k−1
+protocol from A to B against a k-active adversary.
+A
+Proof. In the following protocol π, A (0, 0)-securely transmits M ∈R F to B:
+Step 1 Both A and B sets I = 1.
+A A A
+Step 2 A constructs (k + 1)-out-of-(3k − 1) MDS secret shares (s , ..., s ) of M .
+1,I 3k−1,I
+A
+For each 1 ≤ i ≤ 3k − 1, A sends s to B via the path p .
+i,I i
+B
+Step 3 For each i ≤ 3k − 1, B receives s on path p . By correcting at most k − 1 errors,
+i
+i,I
+ˆ B B
+B recovers a value M from these shares. B sends s to A via the path q.
+I I,I
+A
+Step 4 A receives ¯s from q. A distinguishes the following two cases:
+I,I
+9
+[page 9]
+A A
+1. ¯s = s . A reliably sends “path pI maybe OK”, sets I = I +1. If I > 3k−1
+I,I I,I
+then goes to Step 6, otherwise, goes to Step 2.
+A A
+2. ¯s 6= s . A reliably sends “path pI or q is faulty”. A constructs k-out-of-
+I,I I,I
+A A
+(3k − 2) MDS secret shares {r : i 6= I, 1 ≤ i ≤ 3k − 1} of M . For each
+i,I
+A
+i ≤ 3k − 1 such that i 6= I, A sends r to B via the path p . A terminates
+i
+i,I
+the protocol.
+Step 5 B distinguishes the following two cases:
+1. B reliably receives “path p maybe OK”. B sets I = I + 1. If I > 3k − 1 then
+I
+goes to Step 6, otherwise, goes to Step 2.
+B
+2. B reliably receives “path p or q is faulty”. In this case, B also receives r
+I i,I
+from path p for each i 6= I. By correcting at most k − 1 errors, B recovers
+i
+B
+M from these shares and terminates the protocol.
+B B
+ˆ ˆ
+Step 6 B checks whether M = M for all 1 ≤ i, j ≤ 3k − 1. If all these values are equal,
+i j
+B B
+ˆ
+then B sets M = M , sends “stop” to A via q, and terminates the protocol.
+1
+B B
+Otherwise, B sends the shares (s , ..., s ) to A via q.
+1,3k−1 3k−1,3k−1
+Step 7 A distinguishes the following two cases:
+A A
+1. A receives (¯s , ..., s¯ ) on the path q. A computes P = {i :
+1,3k−1 3k−1,3k−1
+A A
+s¯ 6= s }, reliably sends P to B, and terminates the protocol.
+i,3k−1 i,3k−1
+2. A receives anything else. A terminates the protocol.
+B B
+Step 8 B reliable receives P from A, recovers M from the shares {s : i /∈ P}, and
+i,3k−1
+terminates the protocol.
+Since there could be k faulty paths from A to B, and a (k + 1)-out-of-(3k − 1) MDS secret
+sharing scheme can correct at most k − 1 errors and simultaneously detect k − 1 errors. B
+ˆ B
+may recover an incorrect message M in Step 3. B therefore needs to verify whether it has
+I
+recovered the correct message in the following steps. Note that if q is faulty, then B must
+B
+have recovered the correct message in Step 3 for each I. In Step 3, B also sends s to A
+I,I
+via the path q. This does not violate the perfect privacy property since if there are k − 1
+faulty paths from A to B, then the adversary gets at most k shares including this share,
+and if there are k faulty paths from A to B, then the adversary does not control the path q
+and does not get this share.
+A A B A
+In Step 4, if ¯s = s , then it could be the case that s = s or it could be the case
+I,I I,I I,I I,I
+that the path q is faulty. In any case, we have to continue the protocol further. However, if
+A A
+s¯ 6= s , then A is convinced that either p or q is faulty. Since a k-out-of-(3k − 2) MDS
+I
+I,I I,I
+secret sharing scheme could correct k − 1 errors and detect k − 1 errors simultaneously. B
+will recover the correct message in Step 5.
+Now assume that B does not recover the correct message at the end of round I = 3k − 1.
+We can distinguish the following two cases:
+ˆ B
+• B recovers the same message M in all 3k − 1 rounds. If this happens, B is convinced
+I
+that this uniquely recovered message is the correct message. Note that this follows from
+the following two arguments: If the path q is faulty, then obviously B has recovered
+the same correct message in each round. If the path q is non-faulty and we assume
+that the path p (1 ≤ t ≤ 3k − 1) is faulty, then in order for the adversary to avoid
+t
+A B
+being caught by A in round t, p must behave nicely in round t, that is, s = s
+t t,t t,t
+10
+[page 10]
+(otherwise A has identified that q or pt is faulty in round t). Thus there are at most
+k −1 errors in the shares that B received in round t and B recovers the correct message
+in round t.
+• B recovers different messages in these 3k − 1 rounds. This happens only if q is honest.
+Thus, B could send the shares it receives in round 3k − 1 to A via path q and A can tell
+B which shares are incorrect. Thus B could recover the correct message from these
+non-faulty shares (there are at least 2k − 1 non-faulty shares).
+The above arguments show that the protocol π is (0, 0)-secure against a k-active adversary.
+Q.E.D. ✷
+Theorem 4.3 Let G(V, E) be a directed graph, A, B ∈ V , and k ≥ 2. If there are n =
+max{3k + 1 − 2u, 2k + 1} directed node disjoint paths p1, . . . , pn from A to B and u directed
+path q1, . . . , qu from B to A (q1, . . . , qu are node disjoint from p1, . . . , pn) then there is a
+(0, 0)-secure message transmission protocol from A to B against a k-active adversary.
+Proof. For u = 1 or k = 2, the result is proved in Theorem 4.2. We prove the theorem
+by induction. Assume that u > 1, k > 2, and the theorem holds for u − 1 and k − 1. In the
+following, we show that the Theorem holds for u and k by induction.
+Let H = {hI : hI = 〈pI , . . . , pI 〉} be the set of all ordered u-subsets of {p1, . . . , pn}.
+1 u
+n! A
+Then |H| = . In the following protocol π, A (0, 0)-securely transmits M ∈R F to B:
+(n−u)!
+Step 1 Both A and B set I = 1.
+A A A
+Step 2 A constructs (k + 1)-out-of-n MDS secret shares (s , ..., s ) of M . For each
+1,I n,I
+A
+i ≤ n, A sends s to B via the path pi.
+i,I
+B
+Step 3 For each i ≤ n, B receives (or sets default) s on path p . By correcting at most
+i
+i,I
+B
+ˆ
+k − u errors, B recovers a value M from these shares. For each i ≤ u, B sends
+I
+B
+s to A via the path qi. Note that we assume hI = 〈pI , . . . , pI 〉 here.
+I ,I 1 u
+i
+A
+Step 4 For each i ≤ u, A receives (or sets default) ¯s from q . A distinguishes the
+i
+Ii,I
+following two cases:
+A A
+1. ¯s = s for all i ≤ u. A reliably sends “paths in h maybe OK”, sets
+I
+Ii,I Ii,I
+I = I + 1. If I > |H| then A goes to Step 6, otherwise, goes to Step 2.
+A A
+2. ¯s 6= s for some i ≤ u. A reliably sends “path p or q is faulty”.
+0 I i
+Ii ,I Ii ,I i0 0
+0 0
+A goes to the (0, 0)-secure message transmission protocol against a (k − 1)-
+A
+active adversary on the paths {p : i 6= I } ∪ {q : i 6= i } to transmit M
+i i0 i 0
+to B (here we use induction).
+Step 5 B distinguishes the following two cases:
+1. B reliably receives “paths in h maybe OK”. B sets I = I + 1. If I > |H|
+I
+then goes to Step 6, otherwise, goes to Step 2.
+2. B reliably receives “path p or q is faulty”. In this case, B goes to the
+Ii i0
+0
+(0, 0)-secure message transmission protocol against a (k−1)-active adversary
+B
+on the paths {p : i 6= I } ∪ {q : i 6= i } and receives the message M .
+i i0 i 0
+11
+[page 11]
+B B
+ˆ ˆ
+Step 6 B computes whether M = M for all i, j ≤ |H|. If all these values are equal,
+i j
+B B
+ˆ
+then B sets M = M , sends “stop” to A via all paths q , and terminates the
+1 i
+protocol. Otherwise, B goes to Step 8.
+Step 7 If A receives “stop” on all paths q1, . . . , qu, then A terminates the protocol,
+otherwise, A goes to Step 8.
+A A A
+Step 8 A chooses R ∈ F, constructs (k + 1)-out-of-n MDS secret shares (s , . . . , s )
+1 R 1 n
+A A
+of R , and sends s to B via path p for each i ≤ n.
+1 i
+i
+B
+Step 9 For each i ≤ n, B receives (or sets default) s on path p . B distinguishes the
+i i
+following two cases:
+B B
+1. There are errors in the shares (s , . . . , s ). In this case, for each j ≤ u, B
+1 n
+B B
+sends (s , . . . , s ) to A via the path q . Note that a (k + 1)-out-of-n MDS
+1 n j
+secret sharing scheme could be used to detect n − k − 1 ≥ k errors.
+B B B
+2. There is no error in the shares (s , . . . , s ). B recovers the value R from
+1 n 1
+these shares and for each j ≤ u, B sends “OK” to A via path q .
+j
+A A
+Step 10 For each j ≤ u, A receives (or sets default) (¯s , . . . , s¯ ) from the path q . A
+1,j n,j j
+distinguishes the following two cases:
+A A
+1. ¯s 6= s for some i ≤ n and j ≤ u. A reliably sends “path p or q
+i ,j i 0 0 i0 j0
+0 0 0
+is faulty” to B. A goes to the (0, 0)-secure message transmission protocol
+against a (k − 1)-active adversary on the paths {p : i 6= i } ∪ {q : j 6= j }
+i 0 j 0
+A
+to transmit M to B (here we use induction again).
+2. All other cases. A reliably transmits “continue the protocol” to B and goes
+to Step 12.
+Step 11 B distinguishes the following two cases:
+1. B reliably receives “continue the protocol”. B goes to Step 12.
+2. B reliably receives “path p or q is faulty”. In this case, B goes to the
+i j
+0 0
+(0, 0)-secure message transmission protocol against a (k−1)-active adversary
+B
+on the paths {p : i 6= i } ∪ {q : j 6= j } and receives the message M .
+i 0 j 0
+A A A
+Step 12 A computes R = M − R , constructs (k + 1)-out-of-n MDS secret shares
+2 1
+A A A A
+(s , . . . , s ) of R , and sends s to B via path pi for each i ≤ n.
+1 n 2 i
+B
+Step 13 For each i ≤ n, B receives (or sets default) s on path p . B distinguishes the
+i
+i
+following two cases:
+B B
+1. There are errors in the shares (s , . . . , s ). In this case, for each j ≤ u, B
+1 n
+B B
+sends (s , . . . , s ) to A via the path qj .
+1 n
+B B B
+2. There is no error in the shares (s , . . . , s ). B recovers the value R from
+1 n 2
+B B B
+these shares, computes the secret M = R + R , and for each j ≤ u, B
+1 2
+sends “OK” to A via path q . B terminates the protocol.
+j
+A A
+Step 14 For each j ≤ u, A receives (or sets default) (¯s , . . . , s¯ ) from the path q . A
+1,j u,j j
+distinguishes the following two cases:
+A A
+1. ¯s 6= s for some i ≤ n and j ≤ u. A reliably sends “path p or q
+0 0 i j
+i0 ,j0 i0 0 0
+is faulty” to B. A goes to the (0, 0)-secure message transmission protocol
+against a (k − 1)-active adversary on the paths {p : i 6= i } ∪ {q : j 6= j }
+i 0 j 0
+A
+to transmit M to B.
+12
+[page 12]
+2. All other cases. A reliably transmits “the protocol is complete” to B and
+terminates the protocol.
+Step 15 B distinguishes the following two cases:
+1. B reliably receives “the protocol is complete”. B terminates the protocol.
+2. B reliably receives “path pi or qj is faulty”. In this case, B goes to the
+0 0
+(0, 0)-secure message transmission protocol against a (k−1)-active adversary
+B
+on the paths {pi : i 6= i0} ∪ {qj : j 6= j0} and receives the message M .
+Since there could be k faulty paths from A to B, and a (k + 1)-out-of-n MDS secret sharing
+scheme in Steps 2 and 3 can correct at most k − u errors and simultaneously detect k − u
+ˆ B
+errors. B may recover an incorrect message M in Step 3. B therefore needs to verify
+I
+whether it has recovered the correct message in the following steps. Note that if all the
+paths from B to A are faulty, then B must have recovered the correct message in Step 3 for
+B
+each I ≤ |H|. In Step 3, B also sends s to A via the path q . This will not violate the
+i
+Ii ,I
+perfect privacy property since if there are t faulty paths from B to A, then the adversary
+gets k − t shares from the A to B paths and t shares from the B to A paths. That is, the
+adversary gets at most k shares.
+A A
+In Step 4, if ¯s = s for all i ≤ u, then for each i ≤ u, it could be the case that
+Ii,I Ii ,I
+B A
+s = s or it could be the case that the path q is faulty. In any case, we have to continue
+I ,I I ,I i
+i i
+A A
+the protocol further. However, if ¯s 6= s for some i ≤ u, then A is convinced that
+I ,I I ,I 0
+i0 i0
+either p or q is faulty. Thus if we delete the two paths p and q , we have at most
+I i I i
+i0 0 i0 0
+k − 1 unknown faulty paths, n − 1 paths from A to B, and u − 1 paths from B to A. Since
+max{3(k − 1) + 1 − 2(u − 1), 2(k − 1) + 1} = max{3k − 2u − 4, 2k − 1}
+≤ max{3k − 2u, 2k}
+= n − 1,
+there is (by induction) a (0, 0)-secure message transmission protocol from A to B against a
+(k − 1)-active adversary on the paths {p : i 6= I } ∪ {q : i 6= i }, B recovers the correct
+i i0 i 0
+B
+message M in Step 5.
+Assume that B does not recover the correct message at the beginning of Step 6. If B
+B
+ˆ
+recovers the same value M in all the |H| rounds between Step 2 and Step 5, then B is
+I
+convinced that this uniquely recovered value is the correct message. Note that this follows
+from the following arguments:
+• All paths q , . . . , q from B to A are faulty. In this case B obviously has recovered the
+1 u
+correct message in each round.
+• There is non-faulty path from B to A. In this case, let t ≥ 1, qi , . . . , qi be a list of
+1 t
+all non-faulty paths from B to A, pj , . . . , pj be faulty, and hI = 〈pI , . . . , pI 〉 with
+1 t 1 u
+B B
+Ii = j1, . . . , Ii = jt. If (s , ..., s ) is the shares that B receives in Step 3 of round
+1 t 1,I n,I
+B A B A
+I, then s = s , . . ., s = s (otherwise A identifies that some q or p is faulty
+i j
+j1 ,I j1 ,I jt ,I jt ,I
+B B
+in round I). That is, there are at most k − u errors in the shares (s , ..., s ), and
+1,I n,I
+B recovers the correct secret message in round I.
+Now assume that B does not recover the correct message at the beginning of Step 6 and
+B recovers different values in these |H| rounds between Step 2 and Step 5. If this happens,
+then there must be non-faulty paths from B to A. In this case, both A and B continues
+A A
+the protocol from Step 8. During Step 8 and Step 15, A tries to send R and R to B
+1 2
+13
+[page 13]
+using the (k + 1)-out-of-n MDS secret sharing scheme. Since there are at most k faulty
+paths, and a (k + 1)-out-of-n MDS secret sharing scheme could be used to correct 0 error
+and simultaneously detect at least k errors, any error in these shares could be detected
+by B in Steps 9 and 13. Since there are non-faulty paths from B to A, any errors in
+these shares will be reported back A via the non-faulty B to A paths. Thus A initiates a
+(0, 0)-secure message transmission protocol against a (k − 1)-active adversary on the paths
+{pi : i 6= i0} ∪ {qj : j 6= j0} in Step 10 or Step 14 and B will receive the secret. If any error
+A A
+occurs in these cases, B reports either the shares of R or the shares of R (but not both)
+1 2
+to A via the B to A paths. Thus we have achieved the perfect privacy here. On the other
+A A
+hand, if there is no error in these shares of R and R , then B recovers the correct secret
+1 2
+B B B
+M = R + R .
+1 2
+We therefore proved that the protocol π is (0, 0)-secure against a k-active adversary.
+Q.E.D. ✷
+In Theorem 4.3, we have the restriction that k ≥ 2. In the following we show a sufficient
+condition which is applicable to k = 1.
+Theorem 4.4 Let G(V, E) be a directed graph, A, B ∈ V . If there are 3k directed node
+disjoint paths p , . . . , p from A to B and one directed path q from B to A (q is node
+1 3k
+disjoint from p , . . . , p ) then there is a (0, 0)-secure message transmission protocol from A
+1 3k
+to B against a k-active adversary.
+A
+Proof. In the following protocol π, A (0, 0)-securely transmits M ∈ F to B.
+R
+A A A A
+Step 1 A constructs (k + 1)-out-of-3k MDS secret shares v = (s , ..., s ) of M . For
+1 3k
+each 1 ≤ i ≤ 3k, A sends s to B via the path p .
+i i
+B B B
+Step 2 Let v = (s , ..., s ) be the shares B receives. If B finds that there are at most
+1 3k
+B
+k − 1 errors, B recovers M from the shares, sends “stop” to A via the path q,
+and terminates the protocol. Otherwise there are k errors. In this case B sends
+B
+v back to A via the path q (note that q is an honest path in this case).
+Step 3 A distinguishes the following two cases:
+A A A A
+1. A receives ¯v = (¯s , ..., s¯ ) from the path q. A reliably sends P = {i : s 6=
+1 3k i
+A
+s¯ } to B.
+i
+2. A received “stop” or anything else via q. A terminates the protocol.
+B B
+Step 4 B reliably receives P from A. B recovers M from the shares {s : i /∈ P} and
+i
+B
+terminates the protocol (note that |{s : i /∈ P}| = 2k).
+i
+B
+Note that if B sends v to A in Step 2 then k paths from A to B are corrupted and the
+B
+path q is honest. Thus the adversary will not learn v . If the adversary controls the path q,
+then it may change the message “stop” to something else. In this case, A will not be able to
+identify the corrupted paths from A to B. However, since B has already recovered the key,
+B will just ignore the next received message. It is straightforward to show that the protocol
+is (0, 0)-secure. Q.E.D. ✷
+14
+[page 14]
+5 Efficient (0, 0)-secure message transmission in directed
+graphs
+In the previous section, we proved a necessary and sufficient condition for (0, 0)-secure mes-
+sage transmission from A to B. Our protocols in these proofs are not efficient (exponential
+in k). In this section, we show that if there are totally 3k + 1 paths between A and B, then
+there are efficient (linear in u) (0, 0)-secure message transmission protocols from A to B.
+Theorem 5.1 Let G(V, E) be a directed graph, A, B ∈ V and k ≥ u. If there are n = 3k +
+1 − u directed node disjoint paths p1, . . . , pn from A to B and u directed node disjoint paths
+q1, . . . , qu from B to A (q1, . . . , qu are node disjoint from p1, . . . , pn) then there is an efficient
+(0, 0)-secure message transmission protocol from A to B against a k-active adversary.
+Proof. If we replace the steps between Step 1 and Step 7 of the protocol π in the proof
+of Theorem 4.3 with the following steps:
+A A A
+Step 1 A constructs (k+1)-out-of-n MDS secret shares (s , ..., s ) of M . For each i ≤ n,
+1 n
+A
+A sends s to B via the path p .
+i i
+B
+Step 2 For each i ≤ n, B receives (or sets default) s on path pi. If there are at most
+i
+B B B
+k − u errors in the shares (s , ..., s ), then B recovers the secret message M
+1 n
+from these shares by correcting the errors, sends “stop” to A via all paths qi, and
+terminates the protocol. Otherwise, B sends “continue the protocol” to A via all
+paths qi and goes to Step 8 of the protocol π.
+Step 3 If A receives “stop” on all paths q1, . . . , qu, then A terminates the protocol, oth-
+erwise, A goes to Step 8 of the protocol π.
+Note that a (k + 1)-out-of-n MDS secret sharing scheme could be used to detect k errors
+and simultaneously correct k − u errors. Thus if all the paths q , . . . , q are controlled by
+1 u
+B
+the adversary, then B recovers the secret message M in Step 2. If at least one path from
+B to A is not controlled by the adversary, then the protocol π in the proof of Theorem
+B
+4.3 starting from Step 8 will let B to recover the secret message M . Here we should
+also note that the induction initiated in Step 10 or Step 14 of the protocol π works since
+3k + 1 − u − 1 = 3k − u > 3(k − 1) + 1 − (u − 1). It is straightforward that the protocol will
+terminates in at most 11u steps. Q.E.D. ✷
+In the previous theorems, including Theorem 5.1, we have the restriction that the directed
+paths from B to A are all node disjoint from the directed paths from A to B. In the following
+theorem we partially remove this restriction.
+Theorem 5.2 Let G(V, E) be a directed graph, A, B ∈ V . Assume that there are n =
+3k + 1 − u ≥ 2k + 1 (which implies k ≥ u) directed node disjoint paths p1, . . . , pn from A to
+B and u node disjoint directed paths q1, . . . , qu from B to A. If 3k + 1 − 2u paths among
+these 3k +1−u paths from A to B are node disjoint from the u paths from B to A, then there
+is an efficient (0, 0)-secure message transmission protocol from A to B against a k-active
+adversary.
+Proof. We note that the proof of Theorem 5.1 could not be used here since if we remove
+(in the induction step) two paths p and q such that one of them is corrupted, we are not
+i j
+15
+[page 15]
+guaranteed that the k-active adversary becomes a (k − 1)-active adversary (qj may share a
+node with some other directed paths from A to B and that node could be corrupted).
+First we describe the proof informally. The protocol is divided into two phases. In phase
+one of the protocol, A tries to transmit the secret message to B assuming at least one of
+the directed paths from B to A is not corrupted. This is done by running u concurrent
+sub-protocols in phase one, in each sub-protocol B uses one of the directed paths from B to
+A to send some feedback information to A. In the second phase of the protocol, A transmits
+shares of the secret message through the A to B paths excluding these paths which have
+intersection with B to A paths. B will use the information received in the second phase
+only if B detects that all directed paths from B to A are corrupted in phase one.
+In phase one, A and B execute the following protocol on the path set {pi : 1 ≤ i ≤ n}∪{q}
+for each directed path q from B to A. First A chooses R0 ∈R F and sends shares of R0
+to B via the paths p1, . . . , pn using a (k + 1)-out-of-n MDS secret sharing scheme. If B
+can correct the errors in the received shares (that is, there were at most k − u errors), B
+recovers R . Otherwise B needs help from A and B sends the received shares back to A via
+0
+the B to A path q. The problems are that: B may receive help even if B has never asked
+for. However B can detect this. Therefore B always works with A on such a protocol and
+A
+recovers the correct R . Then A sends R = M − R using a (k + 1)-out-of-n MDS secret
+0 1 0
+sharing scheme. If B can correct the errors in the received shares of R , B has found the
+1
+secret and can terminate the protocol. If B cannot correct these errors, B needs to continue
+the protocol. In this situation, B distinguishes the following two cases:
+1. B has not asked for help in the transmission of R . B can ask for help now and B will
+0
+A
+then recover the secret M .
+2. B has asked for help in the transmission of R . In this case B cannot ask for help
+0
+(otherwise the adversary may learn both the values of R and R and thus may recover
+0 1
+the secret). The sub-protocol needs to be restarted (that is, A constructs different R
+0
+A
+and R for M and sends them to B again). Each time when A and B restart this
+1
+sub-protocol, A sends the shares of R and R only via these “non-corrupted” paths
+0 1
+from A to B. The “non-corrupted” paths are computed from the feedbacks that A
+has received from the path q. If q is not corrupted, then the computation is reliable.
+However, if q is corrupted, then the computation is unreliable. If there is at least one
+non-corrupted path q from B to A, then B recovers the secret from the sub-protocol
+i0
+running on the path set {p , . . . , p } ∪ {q }. Otherwise B cannot recover the secret
+1 n i0
+in phase one and we will go to phase two.
+If B asks for help in the transmission of R0, then both A and B “identify” the corrupted paths
+′
+from A and B according to the information that B sends to A via the path q. If k dishonest
+paths from A to B have been (correctly or incorrectly) identified at the restart of the sub-
+′
+protocol, A uses a (k + 1)-out-of-(3k + 1 − u − k ) MDS secret sharing scheme. This MDS
+secret sharing scheme will only be used for error detection (or message recovery in the case
+′ ′ ′
+that no error occurs), thus it can be used to detect 3k +1−u−k −k −1 = 2k −u−k ≥ k −k
+errors. Due to the fact that this MDS secret sharing scheme cannot detect k errors we need
+to organize ourselves that B will never use incorrectly identified paths from A to B since
+otherwise B could compute the incorrect “secret”. This is easy to be addressed by having
+B detect whether the path q from B to A is dishonest or not. This is done by having A
+reliably send to B what A received via the path q. Since a (k + 1)-out-of-(3k + 1 − u) MDS
+secret sharing scheme can detect k errors and simultaneously correct k − u errors, both A
+′
+and B identify at least k ≥ k − u + 1 dishonest paths from A to B in the first run of the
+sub-protocol. During each following run of the sub-protocol, B will either recover the secret
+16
+[page 16]
+message (when no error occurs) or detect at least one corrupted path from A to B (A could
+also detect the corrupted path from A to B according to the information A received on the
+path q). Thus the sub-protocol will be restarted at most u times.
+In phase two of the protocol, A constructs (k + 1)-out-of-(3k + 1 − 2u) MDS shares
+A
+(s1, . . . , s3k+1−2u) of the secret M and sends these shares to B via the 3k + 1 − 2u paths
+which are node disjoint from the paths from the u paths from B to A. Note that if B has
+determined that all these u paths from B to A have been corrupted in phase one, then B
+A B B
+recovers the secret M from the received shares (s , . . . , s ) in phase two since a
+1 3k+1−2u
+(k + 1)-out-of-(3k + 1 − 2u) MDS secret sharing scheme can be used to detect and correct
+k − u errors simultaneously. Note that if at least one path from B to A is honest in phase
+one, then B has recovered the secret in phase and can just ignore this last message.
+Now we present the entire protocol formally.
+Step 1 B sets BA BAD = ∅. For each directed path q from B to A, A and B run the
+sub-protocol between Step 2 and Step 11 (the sup-protocols for the u paths could
+be run parallely).
+A B
+A
+Step 2 A sets AB CHANNEL = {p1, . . . , pn} and j = 0. B sets AB CHANNEL =
+B
+{p , . . . , p } and j = 0.
+1 n
+A
+Step 3 Let n = |AB CHANNEL |. A chooses R ∈ F, and constructs (k + 1)-out-
+j 0 R
+A A
+of-nj MDS secret shares {s : pi ∈ AB CHANNEL } of R0. For each pi ∈
+i
+A A
+AB CHANNEL , A sends s to B via the path p .
+i
+i
+B B
+Step 4 For each p ∈ AB CHANNEL , B receives s from A via the path p . B distin-
+i i i
+guishes the following two cases:
+1. B can recover R0. If j = 0 and there are at most k − u errors, B recovers
+R0 by correcting the errors (note that a (k + 1)-out-of-n MDS scheme can
+be used to detect k errors and simultaneously correct k − u errors). If j > 0,
+then B recovers R only if there is no error in the received shares. B sends
+0
+“ok” to A via the path q.
+B B
+2. B cannot recover R . B sends {s : p ∈ AB CHANNEL } to A via the
+0 i i
+path q.
+Step 5 A distinguishes the following two cases:
+1. A receives “ok” via the path q. A reliably sends “ok” to B.
+B A
+2. A receives {s¯ : p ∈ AB CHANNEL } (or sets default values if the re-
+i i
+A B A
+ceived values are not in valid format). A sets BAD = {p : ¯s 6= s }
+i i i
+B A A
+and reliably sends {s¯ : p ∈ AB CHANNEL } and BAD to B. A sets
+i i
+A A A
+AB CHANNEL = AB CHANNEL \ BAD ,
+Step 6 B distinguishes the following two cases:
+1. B reliably receives “ok” from A. If B sent “ok” to A in the Step 4, then
+goes to Step 7. Otherwise, B sets BA BAD = BA BAD ∪ {q} and goes to
+Step 11.
+B B
+B
+2. B reliably receives {s¯ : p ∈ AB CHANNEL } and BAD from A. If
+i
+i
+B B
+B B
+s¯ = s for all p ∈ AB CHANNEL , then B sets AB CHANNEL =
+i
+i i
+B B B
+B
+AB CHANNEL \ BAD , recovers R from {s : p ∈ AB CHANNEL },
+0 i
+i
+and goes to Step 7. Otherwise, B sets BA BAD = BA BAD ∪ {q} and goes
+to Step 11.
+17
+[page 17]
+A
+Step 7 Let nj = |AB CHANNEL |. A constructs (k + 1)-out-of-nj MDS secret shares
+A A A A
+{s : p ∈ AB CHANNEL } of R = M − R . For each p ∈ AB CHANNEL ,
+i 1 0 i
+i
+A
+A sends s to B via the path p .
+i i
+B B
+Step 8 For each p ∈ AB CHANNEL , B receives s from A via the path p . B distin-
+i i i
+guishes the following two cases:
+1. B can recover R . B recovers R only if there is no error in the received
+1 1
+shares. B sends “ok” to A via the path q.
+2. B cannot recover R1. For this situation we need to distinguish two cases:
+2.a) B sent “ok” to A in Step 4. That is, B has not asked for help to recover
+B B
+R . Then B can ask for help now. B sends {s : p ∈ AB CHANNEL }
+0 i i
+to A via the path q.
+2.b) B sent the received shares to A in Step 4. That is, B has asked for help
+to recover R . Then B cannot ask for help now. B sends “continue to
+0
+the next round” to A via the path q.
+Step 9 A distinguishes the following three cases:
+1. A receives “ok” via the path q. A reliably sends “ok” to B.
+A A
+2. A receives “continue to the next round” via the path q. A sets j = j + 1,
+reliably sends “continue to the next round” to B, and goes to Step 3.
+B A
+3. A receives {s¯ : p ∈ AB CHANNEL } (or sets default values if the re-
+i i
+A B A
+ceived values are in invalid format). A sets BAD = {p : ¯s 6= s },
+i i i
+A A A B
+AB CHANNEL = AB CHANNEL \ BAD , and reliably sends {s¯ : p ∈
+i i
+A A
+AB CHANNEL } and BAD to B.
+Step 10 B distinguishes the following three cases:
+1. B reliably receives “ok” from A. If B sent “ok” to A in the Step 8, then
+B has recovered the secret. B terminates the entire protocol. Otherwise, B
+sets BA BAD = BA BAD ∪ {q} and goes to Step 11.
+2. B reliably receives “continues to the next round”. If B sent “continues to
+B B
+the next round” to A in the Step 8, then B sets j = j + 1 and goes to
+Step 3. Otherwise, B sets BA BAD = BA BAD ∪ {q} and goes to Step 11.
+B B
+B
+3. B reliably receives {s¯ : pi ∈ AB CHANNEL } and BAD from A. If
+i
+B B
+B B
+s¯ = s for all pi ∈ AB CHANNEL , then B sets AB CHANNEL =
+i i
+B B B
+B
+AB CHANNEL \ BAD , recovers R1 from {s : pi ∈ AB CHANNEL },
+i
+B
+recovers the secret M from both R0 and R1, and terminates the entire
+BAD = BA BAD ∪ {q} and goes to Step
+protocol. Otherwise, B sets BA
+11.
+Step 11 B waits until all u sub-protocols in phase one finish. If |BA BAD| = u then B
+goes to Step 12. Otherwise, B has recovered the secret message, thus terminates
+the entire protocol.
+Step 12 A constructs (k + 1)-out-of-(3k + 1 − 2u) MDS shares (s1, . . . , s3k+1−2u) of the
+A
+secret M and sends these shares to B via the 3k + 1 − 2u paths which are
+BAD| = u, then B can
+node disjoint from the u B to A paths. Note that if |BA
+B B B
+recover the secret message M from the received shares (s , . . . , s ) since
+1 3k+1−2u
+a (k + 1)-out-of-(3k + 1 − 2u) MDS secret sharing scheme can be used to detect
+and correct k − u errors simultaneously.
+18
+[page 18]
+It is straightforward to show that at the beginning of each run of the sub-protocol be-
+tween Step 2 and Step 11, Both A and B have the same sets of AB CHANNEL, that is,
+A B
+AB CHANNEL = AB CHANNEL at Step 2. From the analysis before the above pro-
+tocol, it is straightforward that the above protocol is a (0, 0)-secure message transmission
+protocol against a k-active adversary. Q.E.D. ✷
+6 Secure message transmissions in hypergraphs
+Applications of hypergraphs in secure communications have been studied by Franklin and
+Yung in [8]. A hypergraph H is a pair (V, E) where V is the node set and E is the hyperedge
+∗ ∗
+set. Each hyperedge e ∈ E is a pair (A, A ) where A ∈ V and A is a subset of V . In a
+hypergraph, we assume that any message sent by a node A will be received identically by
+∗ ∗
+all nodes in A , whether or not A is faulty, and all parties outside of A learn nothing about
+the content of the message.
+Let A, B ∈ V be two nodes of the hypergraph H(V, E). We say that there is a “direct
+∗ ∗
+link” from node A to node B if there exists a hyperedge (A, A ) such that B ∈ A . We say
+that there is an “undirected link” from A to B if there is a directed link from A to B or a
+directed link from B to A. If there is a directed (undirected) link from A to A for every
+i i+1
+i, 0 ≤ i < k, then we say that there is a “directed path” (“undirected path”) from A to A .
+0 k
+A and B are “strongly k-connected” (“weakly k-connected”) in the hypergraph H(V, E) if for
+all S ⊂ V − {A, B}, |S| < k, there remains a directed (undirected) path from A to B after
+∗ ∗
+the removal of S and all hyperedges (X, X ) such that S ∩ (X ∪ {X}) 6= ∅. Franklin and
+Yung [8] showed that reliable and private communication from A to B is possible against
+a k-passive adversary if and only if A and B are strongly 1-connected and weakly (k + 1)-
+connected. It should be noted that B and A are strongly k-connected does not necessarily
+mean that A and B are strongly k-connected.
+Following Franklin and Yung [8], and, Franklin and Wright [7], we consider multicast
+as our only communication primitive in this section. A message that is multicast by any
+∗ ∗
+node A in a hypergraph is received by all nodes A with privacy (that is, nodes not in A
+∗
+learn nothing about what was sent) and authentication (that is, nodes in A are guaranteed
+to receive the value that was multicast and to know which node multicast it). We assume
+that all nodes in the hypergraph know the complete protocol specification and the complete
+structure of the hypergraph.
+Definition 6.1 Let H(V, E) be a hypergraph, A, B ∈ V be distinct nodes of H, and k ≥ 0.
+A, B are k-separable in H if there is a node set W ⊂ V with at most k nodes such that any
+directed path from A to B goes through at least one node in W . We say that W separates
+A, B.
+Remark. Note that there is no straightforward relationship between strong connectivity
+and separability in hypergraphs.
+Theorem 6.2 Let H(V, E) be a hypergraph, A, B ∈ V be distinct nodes of H, and k ≥ 0.
+The nodes A and B are not 2k-separable if and only if there are 2k + 1 directed node disjoint
+paths from A to B in H.
+Proof. This follows directly from the maximum-flow minimum-cut theorem in classical
+graph theory. For details, see, e.g., [6]. Q.E.D. ✷
+19
+[page 19]
+Theorem 6.3 Let H(V, E) be a hypergraph, A, B ∈ V be distinct nodes of H, and k ≥ 0.
+A necessary and sufficient condition for reliable message transmission from A to B against
+a k-active adversary is that A and B are not 2k-separable in H.
+Proof. First assume that A and B cannot be separated by a 2k-node set. By Theorem
+6.2, there are 2k + 1 directed node disjoint paths from A to B in H. Thus reliable message
+transmission from A to B is possible.
+Next assume that A and B can be separated by a 2k-node set W in H. We shall show
+that reliable message transmission is impossible. Suppose that π is a message transmission
+protocol from A to B and let W = W0 ∪ W1 be a 2k-node separation of A and B with
+W0 and W1 each having at most k nodes. Let m0 be the message that A transmits. The
+adversary will attempt to maintain a simulation of the possible behavior of A by executing
+π for message m1 6= m0. The strategy of the adversary is to flip a coin and then, depending
+on the outcome, decide which set of W0 or W1 to control. Let Wb be the chosen set. In
+each execution step of the transmission protocol, the adversary causes each node in Wb to
+follow the protocol π as if the protocol were transmitting the message m1. This simulation
+succeeds with nonzero probability. Since B does not know whether b = 0 or b = 1, at the
+end of the protocol B cannot decide whether A has transmitted m or m if the adversary
+0 1
+succeeds. Thus with nonzero probability, the reliability is not achieved. Q.E.D. ✷
+Theorem 6.3 gives a sufficient and necessary condition for achieving reliable message trans-
+mission against a k-active adversary over hypergraphs. In the following example, we show
+that this condition is not sufficient for achieving privacy against a k-active adversary (indeed,
+even not for a k-passive adversary).
+Example 1 Let H(V, E ) be the hypergraph in Figure 1 where V = {A, B, v , v , v, u , u }
+h 1 2 1 2
+and E = {(A, {v , v }), (v , {v, B}), (v , {v, B}), (A, {u , u }), (u , {v, B}), (u , {v, B})}.
+h 1 2 1 2 1 2 1 2
+Then the nodes A and B are not 2-separable in H. Theorem 6.3 shows that reliable message
+transmission from A to B is possible against a 1-active adversary. However, the hypergraph
+H is not weakly 2-connected (the removal of the node v and the removal of the corresponding
+hyperedges will disconnect A and B). Thus, the result by Franklin and Yung [8] shows that
+private message transmission from A to B is not possible against a 1-passive adversary.
+Theorem 6.4 Let δ > 0 and A and B be two nodes in a hypergraph H(V, E) satisfying the
+following conditions:
+1. A and B are not 2k-separable in H.
+2. B and A are not 2k-separable in H.
+3. A and B are strongly k-connected in H.
+Then there is a (0, δ)-secure message transmission protocol from A to B against a k-active
+adversary.
+Proof. Assume that the conditions of the theorem is satisfied. For each k-node subset
+set S of V \ {A, B}, let p be a directed path from A to B which witnesses that A and B are
+S
+strongly k-connected by removing the nodes in S and corresponding hyperedges in H. Let
+S = {S : S ⊂ V \ {A, B}, |S| = k} and P = {p : S ∈ S}. Then A transmits the message
+S
+A
+M to B using the following protocol.
+20
+[page 20]
+A
+❤
+✟ ❍
+✟✄ ❍
+✆
+✟✂ ✁  ❅✂ ❍
+✟ ❍
+✟   ❅ ❍
+✟ ❍
+ ✠ ❅❘
+❍❥
+❤✟✙✟ ❤ ❤ ❤
+v1 ❍ v2 u1 u2
+✆❍ ❙ ✓ ✟
+✂
+✆ ✝ ✄
+❅ ❍ ❆✂ ✁✂ ✟  
+❍ ❙ ✓ ✟
+✝
+❅ ❍❆ ✂ ✟  
+❍ ❙ ✓ ✟
+❍❥❙✇ ✓✴
+❅ ❆ ❤ ✟✂  
+✟✙
+❅ ❆ ✂  
+v
+❅ ❆ ✂  
+❅ ❆ ✂  
+❅ ❆  ✂
+❆❯
+❅❘ ✂✌
+ ✠
+❤
+B
+Figure 1: The hypergraph H(V, Eh) in Example 1
+2
+Step 1 For each S ∈ S, A chooses a random pair (a , b ) ∈ F , and transmits this pair
+S S R
+to B via the path p .
+S
+B B
+Step 2 For each S ∈ S, B receives a pair (a , b ) from A via the path p .
+S S S
+B B
+Step 3 For each S ∈ S, B chooses a random r ∈ F and computes s = auth(r ; a , b ).
+S R S S S S
+Step 4 B reliably transmits s = 〈〈r , s 〉 : S ∈ S〉 to A.
+S S
+Step 5 A reliably receives the value s = 〈〈r , s 〉 : S ∈ S〉 from B.
+S S
+A A
+Step 6 A computes the key index set Kindex = {iS : sS = auth(rS ; a , b )} and the shared
+S S
+∑
+A A
+secret K = a .
+i ∈K S
+S index
+A A A
+Step 7 A reliably transmits 〈K , M + K 〉 to B, where M is the secret message.
+index
+Step 8 B reliably receives the value 〈K , c〉 from A. B computes the shared secret
+index
+∑
+B B B B
+K = a , and decrypts the message M = c − K .
+iS ∈Kindex S
+A B A A B B
+It is possible that a 6= a but auth(r ; a , b ) = auth(r ; a , b ) for some S ∈ S. However
+S S S S S S S S
+this probability is negligible. Thus the above protocol is reliable with high probability. Since
+A and B are strongly k-connected in H, there is a pair (a , b ) such that (a , b ) reliably
+S S S S
+reaches B and the adversary cannot infer any information of a from its view. Thus the
+S
+above protocol is (0, δ)-secure against a k-active adversary if one chooses sufficiently large
+F. Q.E.D. ✷
+The results in Sections 3 and 4 show that the condition in Theorem 6.4 is not necessary.
+7 Secure message transmission over neighbor networks
+7.1 Definitions
+A special case of the hypergraph is the neighbor networks. A neighbor network is a graph
+G(V, E). In a neighbor network, a node A ∈ V is called a neighbor of another node B ∈ V
+if there is an edge (A, B) ∈ E. In a neighbor network, we assume that any message sent by
+21
+[page 21]
+a node A will be received identically by all its neighbors, whether or not A is faulty, and all
+parties outside of A’s neighbor learn nothing about the content of the message.
+For a neighbor network G(V, E) and two nodes A, B in it, Franklin and Wright [7], and,
+Wang and Desmedt [17] showed that if there are n multicast lines (that is, n paths with
+disjoint neighborhoods) between A and B and there are at most k malicious (Byzantine
+style) processors, then the condition n > k is necessary and sufficient for achieving efficient
+probabilistically reliable and perfect private communication.
+For each neighbor network G(V, E), there is a hypergraph HG(V, Eh) which is equivalent
+to G(V, E) in functionality. HG(V, Eh) is defined by letting Eh be the set of hyperedges
+∗ ∗
+(A, A ) where A ∈ V and A is the set of neighbors of A.
+Let A and B be two nodes in a neighbor network G(V, E). We have the following
+definitions:
+1. A and B are k-connected in G(V, E) if there are k node disjoint paths between A and
+B in G(V, E).
+2. A and B are weakly k-hyper-connected in G(V, E) if A and B are weakly k-connected
+in H (V, E ).
+G h
+3. A and B are k-neighbor-connected in G(V, E) if for any set V ⊆ V \ {A, B} with
+1
+|V | < k, the removal of neighbor(V ) and all incident edges from G(V, E) does not
+1 1
+disconnect A and B, where
+neighbor(V ) = V ∪ {A ∈ V : thereexistsB ∈ V (B, A) such that ∈ E} \ {A, B}.
+1 1 1
+4. A and B are weakly (n, k)-connected if there are n node disjoint paths p , . . . , p
+1 n
+between A and B and, for any node set T ⊆ (V \ {A, B}) with |T | ≤ k, there exists
+1 ≤ i ≤ n such that all nodes on p have no neighbor in T .
+i
+It is easy to check that the following relationships hold.
+weak (n, k − 1)-connectivity (n ≥ k) ⇒ k-neighbor-connectivity ⇒ weak
+k-hyper-connectivity ⇒ k-connectivity
+In the following examples, we show that these implications are strict.
+Example 2 Let G(V, E) be the graph in Figure 2 where V = {A, B, C, D} and E =
+{(A, C), (C, B), (A, D), (D, B), (C, D)}. Then it is straightforward to check that G(V, E)
+is 2-connected but not weakly 2-hyper-connected.
+D
+❤
+❛
+✦✦
+❛
+✦
+❛
+✦ ❛
+❤ ❤
+A B
+❛
+✟
+❛
+✟
+❛
+❛ ❤✟
+C
+Figure 2: The graph G(V, E) in Example 2
+22
+[page 22]
+D
+❤
+✟ ❍
+✟
+❍
+✟ ❍
+❤ ❤ ❤
+A B
+❩ ✑
+F
+✑
+❩
+❤✑
+❩❩
+C
+Figure 3: The graph G(V, E) in Example 3
+Example 3 Let G(V, E) be the graph in Figure 3 where V = {A, B, C, D, F } and E =
+{(A, C), (A, D), (C, B), (D, B), (C, F ), (F, D)}. Then it is straightforward to check that A
+and B are weakly 2-hyper-connected but not 2-neighbor-connected.
+Example 4 Let G(V, E) be the graph in Figure 4 where V = {A, B, C, D, E, F , G, H}
+and E = {(A, C), (C, D), (D, E) (E, B), (A, F ), (F, G), (G, H) (H, B), (C, H), (E, F )}.
+Then it is straightforward to check that A and B are 2-neighbor-connected but not weakly
+(2, 1)-connected.
+C D E
+❤ ❤ ❤
+✟ ❍ ❍
+✟ ✟
+❍ ✟ ❍
+✟ ❍ ❍
+✟
+❤ ❤
+❍✟
+A B
+❍
+❍ ✟ ✦
+✦
+✟ ❍
+❍ ❍ ✦
+❍ ❤✟ ❤ ❤✦
+F G H
+Figure 4: The graph G(V, E) in Example 4
+Example 2 shows that k-connectivity does not necessarily imply weak k-hyper-connectivity.
+Example 3 shows that weak k-hyper-connectivity does not necessarily imply k-neighbor-
+connectivity. Example 4 shows that k-neighbor connectivity does not necessarily imply
+weak (n, k − 1)-connectivity for some n ≥ k.
+7.2 (0, δ)-Secure message transmission over neighbor networks
+Wang and Desmedt [17] have given a sufficient condition for achieving (0, δ)-security message
+transmission against a k-active adversary over neighbor networks. In this section, we show
+that their condition is not necessary.
+Theorem 7.1 (Wang and Desmedt [17]) If A and B are weakly (n, k)-connected for some
+k < n, then there is an efficient (0, δ)-secure message transmission between A and B.
+The condition in Theorem 7.1 is not necessary. For example, the neighbor network G in
+Example 3 is not 2-neighbor-connected, thus not weakly (2, 1)-connected. In the following
+we present a (0, δ)-secure message transmission protocol against a 1-active adversary from
+A to B for the neighbor network of Example 3 .
+Message transmission protocol for neighbor network G in Example 3.
+23
+[page 23]
+A A 2 A A 2 A A
+Step 1 A chooses two random pairs (r , r ) ∈R F and (r , r ) ∈R F . A sends (r , r )
+1 2 3 4 1 2
+A A
+to C and (r , r ) to D.
+3 4
+B B 2 B B 2
+Step 2 B chooses two random pairs (r , r ) ∈R F and (r , r ) ∈R F . B sends
+1 2 3 4
+B B B B
+(r , r ) to C and (r , r ) to D.
+1 2 3 4
+2 A A
+Step 3 C chooses a random pair (a1, b1) ∈R F . C sends (a1 + r , b1 + r ) to A and
+1 2
+B B
+(a1 + r , b1 + r ) to B.
+1 2
+2 A A
+Step 4 D chooses a random pair (a2, b2) ∈R F . D sends (a2 + r , b2 + r ) to A and
+3 4
+B B
+(a2 + r , b2 + r ) to B.
+3 4
+A A A A
+Step 5 From the messages received from C and D, A computes (a , b ) and (a , b ).
+1 1 2 2
+B B B B
+Step 6 From the messages received from C and D, B computes (a , b ) and (a , b ).
+1 1 2 2
+B B B B
+Step 7 B chooses a random r ∈ F, computes s = auth(r; a , b ) and s = auth(r; a , b ).
+R 1 2
+1 1 2 2
+Using the probabilistically reliable message transmission protocol of Franklin and
+Wright [7], B transmits 〈r, s , s 〉 to A.
+1 2
+A A A
+Step 8 Let 〈r , s , s 〉 be the message received by A in the last step, A computes the
+1 2
+A A A A
+key index set K = {i : s = auth(r ; a , b )}. A also computes the shared
+index
+i i i
+∑
+A A
+secret K = a .
+i∈Kindex i
+Step 9 Using the probabilistically reliable message transmission protocol of Franklin and
+A A A
+Wright [7], A transmits 〈K , M +K 〉 to B, where M is the secret message.
+index
+B B
+Step 10 Let 〈K , c 〉 be the message that B received in the last step. B computes the
+index
+∑
+B B B B B
+shared secret K = a , and decrypts the message M = c − K .
+B
+i∈K i
+index
+It is straightforward to check that the above protocol is an efficient (0, δ)-secure message
+transmission protocol from A to B against a 1-active adversary.
+Example 1 shows that for a general hypergraph, the existence of a reliable message trans-
+mission protocol does not imply the existence of a private message transmission protocol. We
+show that this is true for probabilistic reliability and perfect privacy in neighbor networks
+also.
+Example 5 Let G(V, E) be the neighbor network in Figure 5 where V = {A, B, C, D, E, F,
+G} and E = {(A, C), (C, D), (D, B), (A, E), (E, F ), (F, B), (G, C), (G, D), (G, E), (G, F )}.
+Then there is a probabilistic reliable message transmission protocol from A to B against a
+1-active adversary in G. But there is no private message transmission from A to B against
+a 1-passive (or 1-active) adversary in G.
+D
+C
+❤ ❤
+✑ ◗
+✑
+❩ ◗
+ 
+✑ ❩   ◗
+❤ ❤ ❤
+A G B
+✧✧
+◗ ✚
+❅
+✧
+◗ ✚ ❅
+◗ ❤ ❤✧
+E F
+Figure 5: The graph G(V, E) in Example 5
+24
+[page 24]
+Proof. It is straightforward to check that G(V, E) is not weakly 2-hyper-connected.
+Indeed, in the hypergraph HG(V, Eh) of G(V, E), the removal of node G and the removal
+of the corresponding hyperedges will disconnect A and B completely. Thus Franklin and
+Yung’s result in [8] shows that there is no private message transmission protocol against
+a 1-passive (or 1-active) adversary from A to B. It is also straightforward to check that
+Franklin and Wright’s [7] reliable message transmission protocol against a 1-active adversary
+works for the two paths (A, C, D, B) and (A, E, F, B). Q.E.D. ✷
+Though weak k-hyper-connectivity is a necessary condition for achieving probabilistically
+reliable and perfectly private message transmission against a (k − 1)-active adversary, we do
+not know whether this condition is sufficient. We conjecture that there is no probabilistically
+reliable and perfectly private message transmission protocol against a 1-active adversary for
+the weakly 2-hyper-connected neighbor network G(V, E) in Figure 6, where V = {A, B,
+C, D, E, F , G, H} and E = {(A, C), (C, D), (D, E), (E, B), (A, F ), (F, G), (G, H),
+(H, B), (D, G)}. Note that in order to prove or refute our conjecture, it is sufficient to
+show whether there is a probabilistically reliable message transmission protocol against a 1-
+active adversary for the neighbor network. For this specific neighbor network, the trick in our
+previous protocol could be used to convert any probabilistically reliable message transmission
+protocol to a probabilistically reliable and perfectly private message transmission protocol
+against a 1-active adversary.
+C D E
+❤ ❤ ❤
+✟ ❍
+✟ ❍
+✟ ❍
+❤ ❤
+A B
+❍ ✦✦
+✦
+❍
+❍ ❤ ❤ ❤✦
+F G H
+Figure 6: The graph G(V, E)
+References
+[1] M. Ben-Or, S. Goldwasser, and A. Wigderson. Completeness theorems for non-
+cryptographic fault-tolerant distributed computing. In: Proc. ACM STOC, ’88, pages
+1–10, ACM Press, 1988.
+[2] D. Chaum, C. Crepeau, and I. Damgard. Multiparty unconditional secure protocols.
+In: Proc. ACM STOC ’88, pages 11–19, ACM Press, 1988.
+[3] Y. Desmedt and Y. Wang. Perfectly secure message transmission revisited. In: Proc. Eu-
+rocrypt ’02, pages 502–517, Lecture Notes in Computer Science 2332, Springer-Verlag,
+2002.
+[4] D. Dolev. The Byzantine generals strike again. J. of Algorithms, 3:14–30, 1982.
+[5] D. Dolev, C. Dwork, O. Waarts, and M. Yung. Perfectly secure message transmission.
+J. of the ACM, 40(1):17–47, 1993.
+[6] L.R. Ford and D. R. Fulkerson. Flows in Networks. Princeton University Press, Prince-
+ton, NJ, 1962.
+25
+[page 25]
+[7] M. Franklin and R. Wright. Secure communication in minimal connectivity models.
+Journal of Cryptology, 13(1):9–30, 2000.
+[8] M. Franklin and M. Yung. Secure hypergraphs: privacy from partial broadcast. In:
+Proc. ACM STOC ’95, pages 36–44, ACM Press, 1995.
+[9] E. Gilbert, F. MacWilliams, and N. Sloane. Codes which detect deception. The BELL
+System Technical Journal, 53(3):405–424, 1974.
+[10] O. Goldreich, S. Goldwasser, and N. Linial. Fault-tolerant computation in the full
+information model. SIAM J. Comput. 27(2):506–544, 1998.
+[11] V. Hadzilacos. Issues of Fault Tolerance in Concurrent Computations. PhD thesis, Har-
+vard University, Cambridge, MA, 1984.
+[12] F. J. MacWilliams and N. J. A. Sloane. The theory of error-correcting codes. North-
+Holland Publishing Company, 1978.
+[13] R. J. McEliece and D. V. Sarwate. On sharing secrets and Reed-Solomon codes. Comm.
+ACM, 24(9):583–584, September 1981.
+[14] T. Rabin. Robust sharing of secrets when the dealer is honest or faulty. J. of the ACM,
+41(6):1089–1109, 1994.
+[15] T. Rabin and M. Ben-Or. Verifiable secret sharing and multiparty protocols with honest
+majority. In: Proc. ACM STOC ’89, pages 73–85, ACM Press, 1989.
+[16] A. Shamir. How to share a secret. Commun. ACM, 22:612–613, November 1979.
+[17] Y. Wang and Y. Desmedt. Secure communication in multicast channels: the answer to
+Franklin and Wright’s question. J. of Cryptology, 14(2):121–135, 2001.
+26
+[page 26]
