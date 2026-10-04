@@ -5,7 +5,7 @@ title: the differential gate at Keccak-f[1600], check 9 of §The gate at Keccak-
 kind: tool
 origin: new
 req: 3
-status: draft
+status: blocked
 updated: 2026-10-04
 ---
 
@@ -65,15 +65,15 @@ place. `bdd0441` is one commit past the scaffold `a873aef` and touches
 |---|---|---|---|
 | check 9: *Run*, *Against*, *Proves* and *Mutant* | `docs/arcs/crypto-primitives-arc.md:1066-1070` | DESIGNED | `:1103`, *"Check 9 is `K15`'s agreement and `K14`'s admission at `b = 1600`"* |
 | check 9's *Against* names *"The plain form is checks 1 to 6"*. Its two mutants are both on representations: one lane's two interleaved words swapped, and the byte-wide rotation whose bit part shifts the wrong way. **No mutant is named for the bit-indexed half** | `:1067`, `:1070` | DESIGNED | §3 |
-| E205's audited SPEC runs checks 1 to 8 and 10(a)(b) and refuses check 9: *"the bit-indexed form is `crypto-primitives/K15`'s … every other form is `K14`'s or `K51`'s. This module is the plain form those compare against"* | `docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:236`; non-goal at `:41`; the unbuilt list at `:291-292`; `status: audited` at `:6` | SPEC, audited | none built past step 1 |
+| E205's audited SPEC runs checks 1 to 8 and 10(a)(b) and refuses check 9: *"the bit-indexed form is `crypto-primitives/K15`'s … every other form is `K14`'s or `K51`'s. This module is the plain form those compare against"* | `docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:236`; non-goal at `:42`; the unbuilt list at `:291-292`; `status: audited` at `:6` | SPEC, audited | none built past step 1 |
 | the plain form's only built part: `rho-off` and `rc-bit`, 52 non-blank lines. `rc-step` multiplies by `x` modulo the polynomial `369` | `lib/crypto/keccak-p.chiral:25-35`, `:42-61` | SEEDED (`docs/definitions/status-ledger.md:218`) | phase 38, `tools/test/keccak-p.sh` (221 lines), rows G1 to G3 |
 | the plain form's steps 2 to 5 wait on the `Bits n` family and on the rotate's owner | `docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:18-22`; `records/author-calls.md:626`, `:668` (`unreviewed`) | — | — |
 | E205's fixed sample states, which are check 7's inputs: `sha256sum` over a counter, written into the fixture | `docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:135-136` | SPEC | E205 step 5 |
 | **a bit-indexed form of Keccak-p, in any language** | none. `grep -rli keccak lib prog tools` returns `lib/crypto/keccak-p.chiral`, `tools/test/keccak-p.sh` and `tools/test/run-tests.sh` alone, and `grep -rli 'bit-indexed'` over the same three trees returns nothing | — | — |
 | **a differential harness that compares two forms of one object** | none live. `lib/evidence/ddc.chiral` compares bytes (`bytes=?`, `:54`) over compiler legs, and its verdict functions have no caller (`docs/banks/verification.md:28-30`). `lib/evidence/interp.chiral` (109 lines) and `lib/lowering/tal/eval.chiral` are the reference interpreters that `enforcement/N13` and `N23` would run against compiled code (`docs/arcs/enforcement-arc.md:567`, `:577`). Their object is the compiler, and neither has an importer for any such purpose | — | — |
 | the precedent for where a reference form lives: *"E15: the golden reference interpreter"* sits in `lib/evidence/` | `lib/evidence/interp.chiral:1`; `MAP.md:129`, *"evidence/ cross-checked truth"* | built | — |
-| the published bit-indexed definition, pinned: the state bit `A[x, y, z] = S[w(5y + x) + z]`, θ, ρ, π, χ as Algorithms 1 to 4 over triples `(x, y, z)`, `rc` as Algorithm 5's shift register, ι as Algorithm 6, the rounds of Algorithm 7 running `12 + 2l − nr` to `12 + 2l − 1`, and the bit order inside a byte in Algorithm 10 | `.planning/sources/FIPS202.txt:17`, `:21-26`, `:35`; the same indexing at `KECCAKREF:160` | pinned | `docs/translations/keccak-p.md:97` cites FIPS202 for π |
-| the published dumps the reference is calibrated on: 240 `After` lines, each state given both as bytes and as 64-bit lanes | `.planning/sources/KECCAKIV1600.txt:56`, `:58-67`, `:862`; `grep -c '^After'` returns 240 | pinned | phase 38 reads the constants alone |
+| the published bit-indexed definition, pinned: the state bit `A[x, y, z] = S[w(5y + x) + z]`, θ, ρ, π, χ as Algorithms 1 to 4 over triples `(x, y, z)`, `rc` as Algorithm 5's shift register, ι as Algorithm 6, the rounds of Algorithm 7 running `12 + 2l − nr` to `12 + 2l − 1`, and the bit order inside a byte in Algorithm 10 | FIPS202:17, `:21-26`, `:35` (pin IDs, the arc's `PIN:LINE` form); the same indexing at `KECCAKREF:160` | pinned | `docs/translations/keccak-p.md:97` cites FIPS202 for π |
+| the published dumps the reference is calibrated on: 240 `After` lines, each state given as five lines of five 64-bit lanes in hex and never as bytes. Bytes appear only at each example's input and output, beside the lanes at input (`:58-67`, `:864`) and alone at output (`:859`, `:1665`) | KECCAKIV1600:56, `:70-75`, `:862`; `grep -c '^After'` returns 240 | pinned | phase 38 reads the constants alone |
 | the judge floor E208: a child's stdout observed as `(ob-stdout (b Bytes))` and compared by `bytes=?`; `gj-run`, `gj-row`, `gj-tally`; a port protocol in which two tools run on the same inputs and their verdict vectors must agree | `docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md:40-56`, `:364-372`; **`status: draft`** (`:6`) | SPEC, draft | nothing: `lib/evidence/gate-judge.chiral` and `tools/test/judge.sh` are absent (`ls`) |
 | the floor's shape: the build half (fixtures and mutant builds) stays shell, the judgment is native, and *"its import closure holds no module that defines what it judges"* | `docs/arcs/parts/enforcement-N10.md:214-226`; Q5 at `:276` | DESIGNED | E208 |
 | a reference computation is *"written in chirality along a path that never calls what it checks"*, held by Q5's closure condition and proven by the gate's run mutants | `docs/arcs/parts/enforcement-N10.md:278` (Q7) | DESIGNED | E208 |
@@ -143,14 +143,22 @@ mutant for its bit-indexed half (`:1070`). The arc gives no mutant that checks
 1 to 8 miss and the bit-indexed comparison catches. Checks 2 and 3 are
 exhaustive, 4 and 6 fix the linear steps on unit states, and check 1 sees every
 step on two inputs. This design names the mutants check 9 must convict
-(§4 Shape A). Each is also convicted elsewhere, apart from one candidate that
-depends on the SPEC: the module reading or writing its lanes in the wrong byte
-order. A comparison over the byte string `S` sees that. A check-1 row that
-compares 64-bit lane words does not. Whether E205's dump fixture prints bytes
-or lanes decides whether that mutant is unique, and E205's SPEC does not settle
-it. The bit-indexed half is owed anyway, because requirement 3 names it. The
-row's lasting value is the slot `K14`, `K51` and `K56`/`K57`'s pattern pass
-through, plus a runnable reference permutation ahead of the module.
+(§4 Shape A). Each is also convicted elsewhere. ⚑ *Audit 2026-10-04:* the one
+candidate this paragraph left to the SPEC, the module loading its lanes in the
+wrong byte order, has no site. E205's SPEC settles it: the module holds 25
+`Bits 64` lanes and takes and returns them, the fixture builds input states as
+lanes and prints lanes by nibble, and each published dump is five lines of five
+64-bit words (`docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:65-67`,
+`:124`; `KECCAKIV1600:70-75`). Byte order is the `Bits n` family's
+(`:288`), so a byte-reversed load is a mutant of whichever fixture converts
+lanes to `S`, not of the module. So no named mutant of the module is convicted
+by the bit-indexed comparison alone. Its only reach past checks 1 to 8 and
+10 is input coverage: the fixed samples, where no published dump exists. The
+slot does not need the bit-indexed form, since E205's SPEC names the module
+itself as the plain form the representations compare against (`:236`). Whether
+the bit-indexed half is built on requirement 3's naming of it is Q11, the
+author's. The row's lasting value is the slot `K14`, `K51` and `K56`/`K57`'s
+pattern pass through, plus a runnable reference permutation ahead of the module.
 
 **Verdict:** a real delta. One element: the bit-indexed reference, its
 calibration, and the agreement judge with its representation slot.
@@ -178,7 +186,7 @@ generic. The tree does not settle the choice: E205's SPEC refuses check 9
     string against 25 lane words), ρ (an index shift against a word rotate), π
     (a bit index map against lane renaming), θ (per-bit column parity against
     lane XOR and a 1-bit rotate), and `rc` (Algorithm 5's shift register against
-    `rc-step`'s multiply by `x`, `lib/crypto/keccak-p.chiral:48-53`).
+    `rc-step`'s multiply by `x`, `lib/crypto/keccak-p.chiral:44-49`).
   - **The fixtures.** Two ELFs built by the shell build half
     (`docs/arcs/parts/enforcement-N10.md:224-226`). They print the state as the
     200 bytes of `S` after θ, ρ, π, χ and ι of every round, on the inputs of
@@ -203,8 +211,9 @@ generic. The tree does not settle the choice: E205's SPEC refuses check 9
     set changed; π's index `(x + 3y)` read as `(3x + y)`; the byte's bit order
     reversed in `S`. Each of these is a mutant of the reference, red at its
     first dump. Agreement: one ρ offset changed in the module, red at round 0's
-    ρ dump on the chained example; the module's lanes loaded byte-reversed,
-    whose uniqueness §3 leaves to the SPEC; and the reference's `nr = 12`
+    ρ dump on the chained example, which checks 1 and 4 also convict; the
+    plain-form fixture's lane-to-`S` conversion byte-reversed, a mutant of the
+    instrument and not of the module (§3); and the reference's `nr = 12`
     window run as rounds 0 to 11, red at the first ι dump. Representation:
     check 9's two (`:1070`), which land with the form that carries them.
   - **The pattern other rows take.** `K56` and `K57` ask a form written from
@@ -217,8 +226,11 @@ generic. The tree does not settle the choice: E205's SPEC refuses check 9
     row's gate.
 - **Costs:** one element of about 600 lines (§6). The reference's run time is
   unmeasured. FIPS202's per-bit form spends a call per bit, about 1600 per
-  step, and `lib/prelude/prelude.chiral:96-104` has no byte-write extern, so
-  each step builds its output by `bcat`. A probe at the SPEC measures one
+  step, and `lib/prelude/prelude.chiral:96-104` has no byte-write extern and
+  no one-byte constructor, so each output byte is `bslice` of `pack-u32`
+  (`:98`, `:101`) and each step builds its output by `bcat` (`:99`). The plain
+  form's fixture prints `S` from `Bits 64` lanes, which needs the family's byte
+  view (`:626`), so it lands with E205 step 4 and not before. A probe at the SPEC measures one
   permutation. If that is too slow for the sample count, the fallback is the
   same formulas over 25 words read bit by bit, the indexing of `KECCAKREF:160`,
   which keeps every distinct formula but storage.
@@ -244,7 +256,7 @@ generic. The tree does not settle the choice: E205's SPEC refuses check 9
 - **Form:** the bit-indexed form written test-side in E205's gate, as check 7's
   inverses are planned (`docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:207-219`),
   with `K15` closed into E205 as `K16` and `K38` were.
-- **Costs:** a revisit that reverses an audited non-goal (`:41`, `:236`). It
+- **Costs:** a revisit that reverses an audited non-goal (`:42`, `:236`). It
   also gives one gate a second implementation of what it gates, and check 9's
   representation half still has no owner, since `K14` and `K51` are not E205's.
   The reference could not run until E205's steps land, though it needs neither
@@ -261,26 +273,27 @@ generic. The tree does not settle the choice: E205's SPEC refuses check 9
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 1 | Does check 9 need an element of its own, or does it close into E205 as checks 1 to 8 did? | RESOLVED: its own | `docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:236` and `:41` refuse it; `docs/arcs/crypto-primitives-arc.md:1103` gives it to this row |
+| 1 | Does check 9 need an element of its own, or does it close into E205 as checks 1 to 8 did? | RESOLVED: its own | `docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:236` and `:42` refuse it; `docs/arcs/crypto-primitives-arc.md:1103` gives it to this row |
 | 2 | Per-object or generic instrument? | RESOLVED: per-object in code, with the pattern fixed in §4 Shape A | the generic half, comparing two observations, is E208's (`ob-stdout`, `bytes=?`, E208 SPEC `:40-43`). `K56` and `K57` are unminted, so this states scope and defers nothing. Each writes its RFC 8439 form and runs its agreement in its own gate in this pattern. `K47` and `K48` compare two ends of one protocol, not two forms of one object, and take only the pattern |
 | 3 | A differential imports two forms, and a judge never imports what it judges | RESOLVED: the judge imports neither form | both forms are fixture artifacts built by the shell build half and observed as `ob-stdout` (`docs/arcs/parts/enforcement-N10.md:222`, `:224-226`). The reference is a computation along a path that never calls the module (`:278`, Q7) |
 | 4 | Both forms are compiled by one compiler, so a compiler defect common to both is common-mode | RESOLVED: accepted and stated | `docs/definitions/testing-floors.md:108-113` (Rule 1): the agreement covers the two formulations and not the compiler under them. Gates are claimed against error only (`docs/arcs/parts/enforcement-N10.md:276`). The reference's calibration against the pin is the rank-2 anchor outside both forms (`docs/banks/verification.md:588-593`) |
-| 5 | Is a reference of comparable size to the module *"a rewrite wearing a differential's clothes"*? | RESOLVED: no, it is a distinct formulation | Rule 2 (`docs/definitions/testing-floors.md:115-124`) prices a second translator of the same rule set. Here the reference is FIPS202's per-bit definition, transcribed, and the module is KECCAKREF's lane form. §4 declares the five formulas that differ (`docs/decisions/decision-formulation-distinctness.md:73`) |
+| 5 | Is a reference of comparable size to the module *"a rewrite wearing a differential's clothes"*? | NEEDS-AUTHOR, folded into Q11 | ⚑ *Audit 2026-10-04:* drafted RESOLVED on a reading Rule 2's text does not carry. Rule 2 (`docs/definitions/testing-floors.md:115-124`) prices any new translator by its ratio to what it tests, and the reference, about 200 lines against the module's 280 (§6), sits at 1:1.4, beside the 1:1.3 row it scores ✗. A distinct formulation is declared, not tested (`docs/decisions/decision-formulation-distinctness.md:73`), so it does not lift the ratio. §4 still declares the five formulas that differ |
 | 6 | Where the reference lives | RESOLVED: `lib/evidence/` | `lib/evidence/interp.chiral:1`, the reference interpreter, and `MAP.md:129`. Raw `.chiral` by `records/author-calls.md:698` |
 | 7 | How the calibration rows confirm `KECCAKIV1600` is the pinned file | DEFERRED(`crypto-primitives/K24`), which opened `records/author-calls.md:700` | `:700` is `unreviewed`. This design takes no option. The calibration rows read the pin under whatever `:700` rules, as E205's native rows will |
 | 8 | Which representations fill the slot, and what evidence admits them | DEFERRED(`crypto-primitives/K14`, `K51`) | this row fixes the comparison and the inputs. Admission, the bit-interleaved form's unpinned intermediates (`KECCAKIMPL:2161`, check 9's *Against*) and the byte-wide form are those rows' |
 | 9 | Where check 7's inverses live | not this row's | `records/author-calls.md:674` stays unanswered. This row reads check 7's *inputs*, E205's fixed samples (`docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:135-136`), and no inverse |
-| 10 | The SPEC-dependent uniqueness of the byte-order mutant (§3) | DEFERRED(E205) | whether E205's dump fixture prints bytes or lanes is its SPEC's. This row prints `S` as bytes either way |
+| 10 | The SPEC-dependent uniqueness of the byte-order mutant (§3) | RESOLVED: not unique, and not a module mutant | ⚑ *Audit 2026-10-04, was DEFERRED(E205):* E205's SPEC settles lanes (`docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:65-67`, `:124`), and byte order is the `Bits n` family's (`:288`). This row prints `S` as bytes either way |
+| 11 | Is check 9's bit-indexed half built, when it convicts no module mutant checks 1 to 8 and 10 miss and its ratio is one Rule 2 scores ✗? | NEEDS-AUTHOR | requirement 3 (`docs/arcs/crypto-primitives-arc.md:107-109`) and check 9's *Run* (`:1066`) name the bit-indexed form; `docs/definitions/testing-floors.md:106` and Rule 2 (`:115-124`) say a differential that convicts nothing new at 1:1.4 is not worth building. Two settled docs disagree, so the run does not choose. The question is in the audit's report |
 
 **What this row waits on, in order.** E208 built and its SPEC amended to `:698`'s
 form, before any native row runs. Nothing else blocks the reference and its
 calibration. The agreement rows also wait on E205 step 4, the round
-(`docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:229-235`), which waits on
+(`docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:191-204`), which waits on
 `records/author-calls.md:626` and `:668`. Until then the agreement rows are
 unbuilt and not `PEND`, since they land with E205 step 4.
 
-No question here needs the author. `:674` and `:700` are registered, and this
-design answers neither.
+Q11 needs the author, and Q5 folds into it. `:674` and `:700` are registered,
+and this design answers neither.
 
 ## 6. The mint packet
 
@@ -304,7 +317,10 @@ design answers neither.
   `:175`, `:187`, `:204`), since the per-bit form needs no rotate and no lane
   record. The two fixtures are about 80 lines. The judge is about 250 lines:
   calibration over 240 dumps plus check 10(a)'s span, agreement rows, and the
-  first-divergence report. The build half adds about 60 lines to
+  first-divergence report. The calibration rows compare against dumps given as
+  hex lanes, so the judge converts each lane to `S`'s eight bytes, least
+  significant first (FIPS202:35); that parser is about 40 of its lines unless
+  `crypto-primitives/K24`'s reader lands first. The build half adds about 60 lines to
   `tools/test/keccak-p.sh`. The basis is E205's per-step estimates and phase
   38's 221 lines for three rows and three mutants (`tools/test/keccak-p.sh`).
   The reference's run time per permutation is unmeasured (§4 Costs).
