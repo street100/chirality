@@ -698,3 +698,18 @@ A new session reads this block and `.planning/CRYPTO-COVERAGE.md`'s first sectio
 - A subagent may not mint. The orchestrator runs `pack.py <row> --mint` after a PASS.
 - Arcs, parts, the register and findings are cited by line. Edit a line in place, append at the end.
 - Runs cost 120k to 240k tokens each.
+
+## Enforcement calls track, resume here (written 2026-10-03, end of session)
+
+A new session on this track reads this block, then `.planning/protocol/dispatch.md`, then works. The crypto track has its own block above (§Crypto track, resume here); the two tracks share this file and `records/author-calls.md` and commit by pathspec.
+
+**In flight at handoff.** One `research` run, `CL16` (Spectre variant 1 against sealed memory, pin prefix `SP`), was dispatched and had not returned. On resume: `git status`; if `records/findings.md` holds an uncommitted `FD` row with `SP` pins, verify it against its pins (`tools/xlat/xlat.sh check`) and commit it by pathspec with only that row staged if another lane has rows in flight; if nothing landed, re-dispatch `CL16` from its queue row.
+
+**Next, in order.**
+1. The research queue, one agent at a time: `CL16` (if not landed), then `CI23` (tool budgets under the four-kind split), then the padding prior art still unpinned for `CL4` and `CL5` (Tor cells, Sphinx, QUIC, parity as padding, copy-on-write stores, fair queuing, truncated counters).
+2. Put back to the author once their research lands: `records/author-calls.md:656` (speculative reads; the session's reading was sealing canonical plus index masking as a second axis) and `:55` with `:54` and `:633` (budgets and the speed ratio, under the four kinds).
+3. The register's remaining calls on this track, one at a time with a plain summary, ids after: `:647` (the per-def typeability letter and where the module record lives), `:648` (a gate landing with most subjects declared failing), `:649` to `:652` (the verification map's level split, where a quorum of cores runs, the alignment register, a check below the typed assembly), `:653` (which optimization items first; the session recommended compiler-side over shell-side, since every gate ports), `:655` (canonical `F64` choices, phase 2). Display, file-type and phase-2 rows wait for their phase.
+4. Two questions put to the author and never answered: whether every element's derived test requirements also include type-generated inputs (`enforcement/N43`) and differential checks against the reference interpreter (`N13`, `N23`); and where `CL6`'s third row (machine code verified on the CPU) is homed, key custody or the boot and code floor.
+5. Then the integration pass, serial: `CI1` to `CI24`, `CI7`'s FD-78 rows, the `NG1` to `NG12` new-ground items each as its own pipeline item, and last `CI25`, the register's block-form conversion, which repoints every line citation once.
+
+**Ruled this stretch, each in its row.** The register reviewed whole (every open row on this track carries a plain summary and a recommendation); calls `:52`, `:74`, `:85`, `:115`, `:116`, `:119`, `:121`, `:545` to `:548`, `:552`, `:553`, `:555` to `:558`, `:564`, `:625`, `:626`, `:641` to `:646`, `:654` ruled; `:59`, `:93`, `:114` dissolved; `:561`, `:563` ruled from the program-kinds decision. Directions recorded in queue rows `CI13` to `CI25`, `CL1` to `CL16` (for the crypto lane) and `NG1` to `NG12`. Findings FD-76, FD-78 to FD-82, FD-84, FD-85, FD-87, FD-89, FD-90; [[bug-classes]] 66 to 101 classes with a crypto cell on every row (EN-45, EN-46).
