@@ -76,7 +76,7 @@ converting with `I64` and with `(List Str)` would make `I64` convert with
 | | shard | home | state |
 |---|---|---|---|
 | **A** | **quantity erasure**: a `q=0` binder has no runtime presence | `lib/typing/qtt.chiral`, with `Qty` at `:14`, `qmul` at `:24` whose zero arm annihilates, and `qfits` at `:40`; `lib/typing/kernel.chiral:852-853`, Pi formation binds the domain at `q0` and the comment reads *"Usage is empty at formation (types erase)"* | **built.** The conformance map's two E5 rows are both `CONFORMS`, and the second states the tie directly: *"linear-kind wired at on_binder (q=1), erasure forces q=0 pure"* |
-| **B** | **erased-position purity**: a `q=0` position must be pure | `erased-allow`, `lib/typing/effects.chiral:38-39`, the effect membrane's third seam | **written and unreached.** [[status-ledger]]'s Effects row measures it: the three seams *"have no caller anywhere in the tree"*, and the module's two importers take `row-join`/`row-sub`/`mem-str` only. The map classes the membrane `EXTEND` under E12. The caller is **E171**, `design` |
+| **B** | **erased-position purity**: a `q=0` position must be pure | `erased-allow`, `lib/typing/effects.chiral:38-39`, the effect membrane's third seam | **written and unreached.** [[status-ledger]]'s Effects row measures it: the three seams *"have no caller anywhere in the tree"*, and the module's two importers take `row-join`/`row-sub`/`mem-str` only. The map classes the membrane `EXTEND` under E12. **E171** is `built` and reaches the rule by another road: `seat-at` (`lib/typing/kernel.chiral:571`) sends every `q=0` position to the pure seat. `erased-allow` stays uncalled |
 | **C** | **proof irrelevance**: a refinement lowers as its base | the refine arm of the type peel, at `lib/lowering/compile-front.chiral:69`, whose own comment reads *"E125: a refinement is proof-irrelevant / erased at runtime"* | **built.** E125 is `built` in [[status-ledger]]. Map has no row |
 | **D** | **type-kinded capture drop**: a captured type variable becomes no closure field | `field-erased?` and `kept-count`, `lib/lowering/upper/closconv.chiral:716-722`; the predicate is `q=0` **or** the field's type is a `c-type` | **built**, E100, 2026-08-16. It exists because the earlier code word-ified type-kinded captures into `$clo` fields, a `t-type` field failed `term->ntalty`, and the whole `$apply` vanished. Map has no row |
 | **E** | **representation-shape erasure**: every non-arrow is one word, so a defunctionalization family merges | `shape-eq`, `lib/lowering/upper/closconv.chiral:335-356`; the design note at `:359-363` states the intent, that domains always erase while codomains stay concrete when ground: *"two families that return different ground types … must NOT merge"* | **built.** Map has no row |
@@ -119,7 +119,7 @@ tree is laid out.
   cut oracle's; the live home is `lib/typing/effects.chiral:38-39`, and the
   Effects row of the ledger measures those three seams as having no caller
   anywhere in the tree. The pattern is sound by construction at the type level
-  and unguarded at the seam. E171 is the row that closes the gap.
+  and unguarded at the seam. E171, now built, guards it at one bit by `seat-at`.
 - **`erased-allow` ([[banks/effect-and-alarm]]) is B, and it is the whole of B.**
   There it is one of three membrane rules beside `on-apply` and `on-binder`;
   here it is the subject, and the reason the other two are its neighbours is
@@ -247,12 +247,12 @@ arc's live blocker.**
    for the defect that forces shard I into three files and that blocks `ck-prog`
    from reaching the shipping path. Hand-patched at every prior instance;
    [[records/enforcement-arc]] EN-16 is the latest.
-5. **The caller for `erased-allow`. E171, `design`, unbuilt.** Shard B's rule is
-   in the tree and generalized to set-containment. What E171 owes is the reach
-   from the kernel's apply and binder judgments, so that a `->` body cannot
-   arrive at a crossing transitively. Until it lands, shard B constrains nothing
-   that runs, and [[banks/capability]]'s Shard H prerequisite is a type-level
-   argument rather than an enforced one.
+5. **The caller for `erased-allow`. None yet; E171 is `built` and took another
+   road.** `seat-at`, `lib/typing/kernel.chiral:571`, sends every `q=0` position
+   to the pure seat, so at the one bit [[banks/capability]]'s Shard H
+   prerequisite is enforced (Phase 36, [[status-ledger]]). Shard B's rule in
+   `effects.chiral` still constrains nothing that runs, and the effect row
+   beyond the one bit is E39.
 
 **Gradient, stated once.** Shards A, C, D, E, F, G and I are built and running on
 every compile. Shard B is written and unreached. Shard H runs and records
