@@ -228,6 +228,7 @@ reconcile leaves it standing:
 | 1, digest | `:700` DISSOLVED into [[decisions/decision-pin-digest]], its check HOLDS (§9): a SHA-256 test instrument in `lib/evidence/` under `crypto-primitives/K24`, the crypto lane's row. Two preconditions K24's design owes: 32-bit words as masked `I64` or a wait on the `Bits n` family (`:626`, `:668`), and how its constants are made before `SY6` lexes hex |
 | 1, spawn | `:703` NARROWED by its check (`59de0fc`): what to build is settled, which arc seats the row is with the author |
 | 1b | waits on the author's answer to `:703` |
-| 2 | waiting on wave 1 |
+| 1c | `tool-authority/TA1`, the read-only open E208's step 2 needs (SPEC :305-317, `O_RDWR` measured refused `EACCES` and `ETXTBSY`): its full pipeline on its own arc, landing before step 2. Design dispatched |
+| 2 | the SPEC revisit landed in two parts, AMEND, EN-55 (`4ecb3d1`): raw `.chiral` judges, no extern on the floor, four `gj-run` outcomes, step 2b `gj-edit`, `ex-has`, chunked read. SPEC audit dispatched |
 | 3 | waiting on wave 2's PASS |
 | 4 | waiting on wave 3 |
