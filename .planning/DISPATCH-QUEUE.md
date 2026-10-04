@@ -747,3 +747,20 @@ This block supersedes the one above. A new session reads it, then `.planning/pro
   - `:647` to `:655`
   - the two unanswered questions: `N43`'s generated inputs and differential checks, and `CL6`'s third row
   - what follows phase 1: phase 2, rung 2, or both
+
+## Crypto track, resume here (written 2026-10-04, end of the second session)
+
+Supersedes §Crypto track, resume here of 2026-10-03 above. A new session reads this block, then works. Up to three agents live (`docs/decisions/decision-dispatch-cadence.md`), model `opus`, one writer per file, commits by pathspec; the enforcement lane is live in the same tree and **holds `tools/test/run-tests.sh` until E208 lands**. No new gate is written in shell (`records/author-calls.md:546`); E208's session will send the native gate form when it is built.
+
+**Elements this session.** E205 step 1 built (`82f6ce0`, phase 38, 494 passed). Minted: E206 (`K4`, sponge, design `blocked` on `:675`), E207 (`K23`, domain separator, SPEC audited, both steps buildable but its gate waits on E208), E212 (`K27`, output length), E214 (`K36`, key-and-context index), E215 (`K18`, randomness), E216 (`K35`, derivation tree). Designed and blocked on calls: `K30` (`:682-683`), `K47` (`:676`), `K48` (`:677-679`), `K49` (`:680-681`), `K50` (`:685`). E206 SPEC `blocked`.
+
+**Findings.** FD-95 (64-bit tag on the duplex: S/2^tau, generic only), FD-96 (compression beside secrets, KO5), FD-97 (Linux entropy: restore repeats). **Lenses.** PRB-113 (q1 record not linear), PRB-114 (`and` guards learn nothing), GAP-28 (no private constructor), GAP-29 (a concrete index does not lower), GAP-30 (entropy by path), GAP-31 (`Secret` does not lower). These four language pieces, with PRB-112, gate most crypto builds: none has an owner or a roster row.
+
+**Calls registered this session, unput:** `:674` (inverses test-side), `:675` (E206 waits for L or ships N), `:676` (counter form on a lossy link), `:677-679` (codec pass, adaptive state, generator budget), `:680` (integrity on the label, now with option (d) per-span), `:681` (radio rounding unit), `:682-683` (counter across restart, forgery odds per key), `:684` (serial edges), `:685` (commitment for domain names). Plus CW13 still waits on the author's word. Readings awaiting veto: key derivation at capacity 512 (K4), exact labels for tags with no meet (K27 audit), `x-wrap` and the keyed name at 128 (K27).
+
+**Next runs, in order, none needing the author.**
+1. When E208 lands: rewrite the gate sections of the E205, E206, E207 SPECs against its native form, then build E207 (both steps). The stopped build's notes: the module printed every label right; the 8-byte-stop mutant needs a timeout harness expecting exit 124; M7 and M8 need multi-needle replacement; M8 reads `non-exhaustive case` on stderr; AUSP800185:469 carries a trailing period.
+2. Revisits owed: E214 for E216's `Node` (its `derive` and check 3); E207's SPEC for `d-stage s` and `d-epoch`; E207 for `x-seal`'s length (with K19); E215 for the root's min-entropy (at least 256 bits); `docs/arcs/parts/crypto-primitives-K23.md:67` (the data-term index checks today); the E206 SPEC's stale `:146` references after `:675`.
+3. Designs: `K19` after CW13, `K6`, `K44`, `K42` (publication record, a condition from K50), `K33`. Audits owed on K30, K47, K48, K49, K50 once their calls are ruled.
+4. Research owed: `K35-R1` (adaptive holder of inner nodes), vmgenid across hypervisors incl. libkrun (FD-97), robust declassification enforcement (K49), a Keccak duplex at tau = 64 instantiated (FD-95).
+5. Outside the lane, reported: `docs/banks/capability.md:282`, `:295-302`, `:506` do not credit E171; `records/conformance-map.md:100` Effect membrane row stale; `docs/elements/ledger.md:329` E185 body says spelling open.
