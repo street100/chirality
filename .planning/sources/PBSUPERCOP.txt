@@ -1,0 +1,806 @@
+<html>
+<head>
+<meta http-equiv="content-type" content="text/html; charset=utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style type="text/css">
+.C{display:inline-block;font-weight:bold;color:#000000;background-color:#ff9900}
+.T{display:inline-block;font-weight:bold;color:#000000;background-color:#ff3545}
+.measurements{padding:1px;border-radius:7px;background-color:#c0ffc0}
+.testresults{padding:1px;border-radius:7px;background-color:#ffe090}
+body,td,th{font-family:"Noto Sans","Droid Sans","DejaVu Sans","Arial",sans-serif;line-height:1.3}
+td,th{padding:1px}
+table{border-collapse:collapse}
+td,tt,pre{font-family:Consolas,Monaco,"Noto Sans Mono","DejaVu Sans Mono",monospace,sans-serif;font-size:1em;}
+.heading{font-size:1.2em;margin-top:1em;margin-bottom:1em;font-weight:bold;display:block;break-after:avoid}
+summary{color:#0000ff;text-decoration:underline;cursor:pointer}
+</style>
+<title>
+SUPERCOP
+</title>
+</head>
+<body>
+<table width="100%">
+<table width="100%">
+  <tr>
+    <th align=middle><img src="vampireLogo.gif" width="140" height="70"><br><a href="http://hyperelliptic.org/ECRYPTII/vampire/"><small>VAMPIRE</small></a></th>
+    <th align=middle><h1>eBACS: ECRYPT Benchmarking of Cryptographic Systems</h1></th>
+    <th align=middle><img src="ecrypt2-logo-trans.png" width="179" height="79"><br><a href="http://www.ecrypt.eu.org/"><small>ECRYPT II</small></a></th>
+  </tr>
+</table>
+<tr><td><table border width="100%" bgcolor="#EEEEEE">
+<tr>
+<th align=middle width="20%" bgcolor="#EEEEEE"><font color="#000000"><b>General information:</b></font></a></th>
+<td align=middle width="10%"><a href="index.html" style="text-decoration:none">Introduction</a></td>
+<td align=middle width="10%"><a href="ebash.html" style="text-decoration:none">eBASH</a></td>
+<td align=middle width="10%"><a href="ebasc.html" style="text-decoration:none">eBASC</a></td>
+<td align=middle width="10%"><a href="ebaead.html" style="text-decoration:none">eBAEAD</a></td>
+<td align=middle width="10%"><a href="ebats.html" style="text-decoration:none">eBATS</a></td>
+<td align=middle width="8%" bgcolor="#FFFF00"><b>SUPERCOP</b></td>
+<td align=middle width="7%"><a href="xbx.html" style="text-decoration:none">XBX</a></td>
+<td align=middle width="8%"><a href="computers.html" style="text-decoration:none">Computers</a></td>
+<td align=middle width="7%"><a href="archnotes.html" style="text-decoration:none">Arch</a></td>
+</tr></table><table border width="100%" bgcolor="#EEEEEE"><tr>
+<th align=middle width="15%" bgcolor="#EEEEEE"><font color="#000000"><b>How to submit new software:</b></font></a></th>
+<td align=middle width="5%"><a href="tips.html" style="text-decoration:none">Tips</a></td>
+<td align=middle width="18%"><a href="call-hash.html" style="text-decoration:none">hash</a></td>
+<td align=middle width="11%"><a href="call-stream.html" style="text-decoration:none">stream</a></td>
+<td align=middle width="18%"><a href="call-aead.html" style="text-decoration:none">aead</a></td>
+<td align=middle width="8%"><a href="call-dh.html" style="text-decoration:none">dh</a></td>
+<td align=middle width="8%"><a href="call-kem.html" style="text-decoration:none">kem</a></td>
+<td align=middle width="8%"><a href="call-encrypt.html" style="text-decoration:none">encrypt</a></td>
+<td align=middle width="8%"><a href="call-sign.html" style="text-decoration:none">sign</a></td>
+</tr></table><table border width="100%" bgcolor="#EEEEEE"><tr>
+<th align=middle width="20%" bgcolor="#EEEEEE"><font color="#000000"><b>List of primitives measured:</b></font></a></th>
+<td align=middle width="6%"><a href="primitives-nistlwc-hash.html" style="text-decoration:none">lwc</a></td>
+<td align=middle width="6%"><a href="primitives-sha3.html" style="text-decoration:none">sha3</a></td>
+<td align=middle width="6%"><a href="primitives-hash.html" style="text-decoration:none">hash</a></td>
+<td align=middle width="11%"><a href="primitives-stream.html" style="text-decoration:none">stream</a></td>
+<td align=middle width="6%"><a href="primitives-nistlwc-aead.html" style="text-decoration:none">lwc</a></td>
+<td align=middle width="6%"><a href="primitives-caesar.html" style="text-decoration:none">caesar</a></td>
+<td align=middle width="6%"><a href="primitives-aead.html" style="text-decoration:none">aead</a></td>
+<td align=middle width="8%"><a href="primitives-dh.html" style="text-decoration:none">dh</a></td>
+<td align=middle width="8%"><a href="primitives-kem.html" style="text-decoration:none">kem</a></td>
+<td align=middle width="8%"><a href="primitives-encrypt.html" style="text-decoration:none">encrypt</a></td>
+<td align=middle width="8%"><a href="primitives-sign.html" style="text-decoration:none">sign</a></td>
+</tr></table><table border width="100%" bgcolor="#EEEEEE"><tr>
+<th align=middle width="20%" bgcolor="#EEEEEE"><font color="#000000"><b>Measurements:</b></font></a></th>
+<td align=middle width="6%"><a href="results-nistlwc-hash.html" style="text-decoration:none">lwc</a></td>
+<td align=middle width="6%"><a href="results-sha3.html" style="text-decoration:none">sha3</a></td>
+<td align=middle width="6%"><a href="results-hash.html" style="text-decoration:none">hash</a></td>
+<td align=middle width="11%"><a href="results-stream.html" style="text-decoration:none">stream</a></td>
+<td align=middle width="6%"><a href="results-nistlwc-aead.html" style="text-decoration:none">lwc</a></td>
+<td align=middle width="6%"><a href="results-caesar.html" style="text-decoration:none">caesar</a></td>
+<td align=middle width="6%"><a href="results-aead.html" style="text-decoration:none">aead</a></td>
+<td align=middle width="8%"><a href="results-dh.html" style="text-decoration:none">dh</a></td>
+<td align=middle width="8%"><a href="results-kem.html" style="text-decoration:none">kem</a></td>
+<td align=middle width="8%"><a href="results-encrypt.html" style="text-decoration:none">encrypt</a></td>
+<td align=middle width="8%"><a href="results-sign.html" style="text-decoration:none">sign</a></td>
+</tr></table><table border width="100%" bgcolor="#EEEEEE"><tr>
+<th align=middle width="20%" bgcolor="#EEEEEE"><font color="#000000"><b>List of subroutines:</b></font></a></th>
+<td align=middle width="10%"><a href="primitives-verify.html" style="text-decoration:none">verify</a></td>
+<td align=middle width="10%"><a href="primitives-decode.html" style="text-decoration:none">decode</a></td>
+<td align=middle width="10%"><a href="primitives-encode.html" style="text-decoration:none">encode</a></td>
+<td align=middle width="10%"><a href="primitives-sort.html" style="text-decoration:none">sort</a></td>
+<td align=middle width="10%"><a href="primitives-core.html" style="text-decoration:none">core</a></td>
+<td align=middle width="10%"><a href="primitives-hashblocks.html" style="text-decoration:none">hashblocks</a></td>
+<td align=middle width="10%"><a href="primitives-xof.html" style="text-decoration:none">xof</a></td>
+<td align=middle width="10%"><a href="primitives-scalarmult.html" style="text-decoration:none">scalarmult</a></td>
+</tr>
+</table>
+</td></tr>
+<tr><td>
+<h1>SUPERCOP</h1>
+SUPERCOP
+was originally a toolkit developed by the VAMPIRE lab
+for measuring the performance of cryptographic software.
+SUPERCOP stands for
+<b>S</b>ystem for
+<b>U</b>nified
+<b>P</b>erformance
+<b>E</b>valuation
+<b>R</b>elated to
+<b>C</b>ryptographic
+<b>O</b>perations
+and <b>P</b>rimitives;
+the name was suggested by Paul Bakker.
+SUPERCOP has been extended into a broader testing toolkit for cryptographic software.
+<p>
+The latest release of SUPERCOP
+measures the performance of hash functions,
+secret-key stream ciphers (including authenticated ciphers),
+public-key encryption systems (including KEMs),
+public-key signature systems,
+and public-key secret-sharing systems.
+SUPERCOP integrates and improves upon
+<ul>
+<li>STVL's benchmarking suite for stream ciphers submitted to eSTREAM,
+the ECRYPT Stream Cipher Project (which finished in April 2008);
+<li>VAMPIRE's BATMAN
+(<b>B</b>enchmarking of <b>A</b>symmetric <b>T</b>ools
+on <b>M</b>ultiple <b>A</b>rchitectures,
+<b>N</b>on-interactively) suite
+for public-key systems submitted to the eBATS
+(<b>E</b>CRYPT <b>B</b>enchmarking
+of <b>A</b>symme<b>t</b>ric <b>S</b>ystems) project;
+and
+<li>additional tools developed for VAMPIRE's new eBASH
+(<b>E</b>CRYPT <b>B</b>enchmarking
+of <b>A</b>ll <b>S</b>ubmitted <b>H</b>ashes) project.
+</ul>
+<p>
+Specifically, SUPERCOP measures cryptographic primitives according to several criteria:
+<ul>
+<li>Time to hash a very short packet of data.
+<li>Time to hash a typical-size Internet packet.
+<li>Time to hash a long message.
+<li>Length of the hash output.
+<li>Time to encrypt a very short packet of data using a secret key and a nonce.
+<li>Time to encrypt a typical-size Internet packet.
+<li>Time to encrypt a long message.
+<li>Length of the secret key.
+<li>Length of the nonce.
+<li>Time for authenticated encryption of a short packet of data.
+<li>Time for authenticated encryption of a typical-size Internet packet.
+<li>Time for authenticated encryption of a long message.
+<li>Time to generate a key pair (a private key and a corresponding public key).
+<li>Length of the private key.
+<li>Length of the public key.
+<li>Time to generate a shared secret from a private key and another user's public key.
+<li>Length of the shared secret.
+<li>Time to encrypt a message using a public key.
+<li>Length of the encrypted message.
+<li>Time to decrypt a message using a private key.
+<li>Time to sign a message using a private key.
+<li>Length of the signed message.
+<li>Time to verify a signed message using a public key.
+</ul>
+"Time" refers to time on real computers:
+time on an ARM Cortex-A8,
+time on an Intel Sandy Bridge,
+time on an Intel Haswell,
+etc.
+The point of these cost measures
+is that they are directly visible to the cryptographic user.
+<h2>Contributing computer time to benchmarking</h2>
+Do you have a computer
+that has enough time to benchmark all the available cryptographic software,
+that has no other tasks consuming CPU power,
+and that will have time in the future for updated benchmarks?
+Would you like to contribute CPU cycles to benchmarking?
+Perhaps your favorite type of computer isn't included in the
+<a href="computers.html">current list</a> of benchmarking platforms.
+Even if all of your computers are similar to computers in the list,
+you can help by providing independent verification of the speed measurements.
+<p>
+To collect measurements,
+simply download, unpack, and run SUPERCOP:
+<pre>
+     wget <a href="supercop/supercop-20260831.tar.xz">https://bench.cr.yp.to/supercop/supercop-20260831.tar.xz</a>
+     unxz &lt; supercop-20260831.tar.xz | tar -xf -
+     cd supercop-20260831
+     nohup sh do &amp;
+</pre>
+Put the resulting <tt>supercop-20260831/bench/*/data.gz</tt> file on the web,
+and send the URL to the eBACS/eBATS/eBASC/eBASH mailing list.
+<p>
+Your computer's clock needs to be reasonably accurate.
+You need standard compilation tools
+(<tt>apt install build-essential</tt> on Debian).
+You should also install <tt>xsltproc</tt>
+(<tt>apt install xsltproc</tt>) to compile the Keccak Code Package,
+and OpenSSL
+(<tt>apt install libssl-dev</tt>) to benchmark implementations that use OpenSSL,
+but if these aren't installed then SUPERCOP will still benchmark other implementations.
+<p>
+Multiple computers that share filesystems
+can run SUPERCOP in the same directory.
+Each computer will create its own subdirectory of <tt>bench</tt>,
+labelled by the computer's name,
+and will perform all work inside that subdirectory.
+<p>
+SUPERCOP is a very large package,
+open to public contributions.
+It includes and uses code from questionable sources such as NSA.
+You should not run it on machines that have confidential data, special network access, etc.
+<h2>Alternative: Incremental benchmarks</h2>
+Here is a different method of collecting measurements:
+<pre>
+     wget <a href="supercop/supercop-20260831.tar.xz">https://bench.cr.yp.to/supercop/supercop-20260831.tar.xz</a>
+     unxz &lt; supercop-20260831.tar.xz | tar -xf -
+     cd supercop-20260831
+     nohup sh data-do &amp;
+</pre>
+Put the resulting <tt>supercop-data/*/data.gz</tt> file on the web,
+and send the URL to the eBACS/eBATS/eBASC/eBASH mailing list.
+<p>
+The disadvantage of this method is that it consumes extra disk space
+(typically 20 gigabytes or more, and many inodes).
+The big advantage of this method is incrementality:
+an updated version of SUPERCOP
+will automatically reuse
+most of the work from the <tt>supercop-20260831</tt> run,
+benchmarking only new code and changed code,
+so the new benchmark run will finish <i>much</i> more quickly.
+(However, if an OS update has changed the compiler version,
+everything will be automatically re-benchmarked.)
+<p>
+Another advantage of this method is parallelizability:
+on (e.g.) a 4-core machine you can run
+<pre>
+     nohup sh data-do 4 &
+</pre>
+to finish the benchmarks almost 4 times as quickly.
+<h2>Reducing randomness in benchmarks</h2>
+<p>
+<b>Heterogeneous cores.</b>
+ARM big.LITTLE systems
+have two different types of cores supporting the same instructions.
+Depending on the CPU load,
+the OS may decide to run jobs on the smaller, lower-power cores
+or on the larger, faster cores.
+It is also possible, although less common,
+to have heterogeneous cores on Intel/AMD systems.
+</p>
+<p>
+Running <tt>./data-do 4</tt> automatially pins tasks to cores 0, 1, 2, 3,
+but how do you figure out that cores 0, 1, 2, 3 all have the same type?
+And how do you benchmark the other types of cores?
+The simple answer is to instead run <tt>./data-do-biglittle</tt> (without a number).
+This script figures out which different types of cores there are,
+and separately benchmarks each type.
+The script should work on any Linux system with Python
+and with enough CPU data in <tt>/sys/devices/system/cpu</tt> and <tt>/proc/cpuinfo</tt>;
+if in doubt,
+try running <tt>./data-do-biglittle -d</tt> first
+for a quick overview of which cores it will use.
+</p>
+<p>
+<b>Interrupts and hyperthreading.</b>
+SUPERCOP checks the CPU's cycle counter, runs a computation,
+checks the cycle counter again, runs the computation again,
+etc.
+It records all the resulting measurements.
+It also runs the measuring program multiple times
+in case there are variations from one run to another
+(from, e.g., randomized memory layouts).
+Medians and quartiles are reported on the web pages
+(or <a href="https://cr.yp.to/papers.html#rsrst">stabilized quartiles</a>
+starting with <tt>supercop-20260214</tt>),
+and any severe discrepancies are flagged in red.
+</p>
+<p>
+An interrupt
+(for an incoming network packet, for example,
+or for an operating-system clock tick)
+will slow down a computation.
+This is much less important for SUPERCOP
+than it is for most benchmarking tools:
+a typical cryptographic operation measured by SUPERCOP
+completes quickly and is unlikely to be interrupted.
+</p>
+<p>
+However,
+the picture changes
+if interrupts are frequent enough to interrupt 25% or more of the computations.
+The most common way for this to happen is for the same CPU core to be busy doing something else.
+It is thus recommended to run SUPERCOP on an idle machine.
+</p>
+<p>
+On an otherwise idle machine,
+<tt>./data-do 4</tt> can interfere with itself,
+because what the OS calls cores 0, 1, 2, 3
+is actually 4 "hyperthreads" competing for resources on just 2 cores.
+On typical Linux machines,
+hyperthreading is indicated by dashes or commas in the files in
+<tt>/sys/devices/system/cpu/cpu*/topology/thread_siblings_list</tt>:
+for example, if <tt>cpu2</tt> and <tt>cpu6</tt> both say <tt>2,6</tt>
+then they are actually one physical core running two threads.
+</p>
+<p>
+<tt>./data-do-biglittle</tt>
+automatically checks for hyperthreading and runs on separate cores.
+An alternative is to turn off hyperthreading in the BIOS.
+</p>
+<p>
+Hyperthreading can gain performance for some mixes of applications.
+It would be interesting, although challenging,
+to robustly benchmark this effect.
+</p>
+<p>
+<b>Underclocking and overclocking.</b>
+A CPU that nominally runs at, e.g., 2GHz
+will often try to save power by running at a lower speed
+if it doesn't think it's busy enough to justify running at 2GHz.
+A computation then takes longer.
+A user who isn't satisfied with the resulting performance
+can and does tell the CPU to avoid this slowdown,
+so eBACS policy is to measure performance without this slowdown.
+</p>
+<p>
+Note that the slowdown is not necessarily proportional to CPU frequency:
+for example, if DRAM continues running at full speed
+then a computation that accesses DRAM
+can end up taking <i>fewer</i> CPU cycles.
+Furthermore,
+it is not safe to assume that SUPERCOP creates enough load to avoid underclocking.
+</p>
+<p>
+Inadequate cooling might force a CPU to reduce speed
+so as to avoid overheating.
+Standard cooling systems are designed so that the CPU can always
+run at its nominal frequency without overheating.
+Machines where cooling problems are detected
+are marked as unstable in eBACS tables.
+</p>
+<p>
+The same CPU might also <i>sometimes</i> be able to run at a higher speed:
+"Turbo Boost", "Turbo Core", etc.
+The reason the CPU's nominal speed isn't higher
+is that the CPU can't always run at a higher speed:
+some computations will make the CPU overheat with standard cooling systems
+or, even worse, draw too much power.
+The power and temperature depend on
+the mix of current and recent computations,
+requiring lengthy benchmarks for accurate measurements
+and raising the question of what mixes are appropriate.
+</p>
+<p>
+The current goal of eBACS is limited to
+measuring performance at the nominal CPU frequency.
+This is not meant to understate the importance of understanding
+the CPU frequencies that can be achieved in various environments,
+the performance of cryptographic software at higher frequencies,
+and the ability of software to sustain those frequencies.
+</p>
+<p>
+Given the above considerations,
+it is recommended that SUPERCOP users
+disable underclocking, disable overclocking, and check for adequate cooling.
+</p>
+<p>
+On current Linux systems,
+the system administrator can disable overclocking with
+</p>
+<pre>
+     echo 1 &gt; /sys/devices/system/cpu/intel_pstate/no_turbo
+</pre>
+<p>
+on Intel systems or
+</p>
+<pre>
+     echo 0 &gt; /sys/devices/system/cpu/cpufreq/boost
+</pre>
+<p>
+on AMD systems.
+This lasts until the next boot.
+For an effect that persists across reboots,
+the system administrator can do the same in boot scripts.
+An alternative is to disable overclocking in the BIOS.
+</p>
+<p>
+On current Linux systems,
+the system administrator can disable underclocking as follows
+(unless the BIOS is configured to limit OS control):
+</p>
+<pre>
+     for i in /sys/devices/system/cpu/cpu*/cpufreq
+     do
+       echo performance &gt; $i/scaling_governor
+     done
+</pre>
+<p>
+Some CPU-OS combinations provide more fine-grained control, such as
+</p>
+<pre>
+     for i in /sys/devices/system/cpu/cpu*/cpufreq
+     do
+       echo userspace &gt; $i/scaling_governor
+       echo 2000000 &gt; $i/scaling_setspeed
+     done
+</pre>
+<p>
+to set a fixed 2GHz frequency.
+On these machines,
+you can see the available frequencies listed in
+<tt>/sys/devices/system/cpu/cpu0/cpufreq/scaling_available_frequencies</tt>.
+When the top two frequencies are separated by just 1000,
+the larger is Turbo Boost; use the smaller.
+</p>
+<p>
+Beware that it is common for an OS to enable underclocking
+starting on the scale of a minute <i>after</i> boot,
+overriding a boot script that disables underclocking.
+The system administrator
+can disable the enable-underclocking script for future reboots,
+but details depend on the OS;
+<tt>update-rc.d ondemand disable</tt>
+works on some systems, and
+<tt>systemctl disable ondemand.service</tt>
+works on some systems.
+</p>
+<p>
+<b>Low-precision clocks and mis-timed clocks.</b>
+It is rare for a CPU to not provide a cycle counter.
+It is, however, common for a CPU to make its cycle counter
+available only to the OS kernel,
+at least by default.
+If the best clock that SUPERCOP can find ticks only 1000000 times per second,
+while the computation of interest finishes in 1.5 microseconds,
+then SUPERCOP's measurements will have tremendous variation:
+1 microsecond, then 2 microseconds, then 1 microsecond, then 2 microseconds, etc.
+SUPERCOP could increase the precision by measuring the clock only after, say,
+100 copies of the computation,
+but this would hide other variations of interest
+and would make the measurements less robust against frequent OS interrupts.
+It is better to give SUPERCOP access to a cycle counter.
+</p>
+<p>
+On Intel/AMD systems,
+SUPERCOP generally uses the RDTSC instruction.
+This instruction has always been documented to count clock cycles since CPU reset,
+and normally the OS makes it available to applications by default.
+Intel and AMD now creatively interpret "clock cycles"
+to mean not CPU cycles,
+but rather the cycles of an artificial clock always running at the nominal CPU frequency;
+this discrepancy does not matter if the CPU is running at the nominal CPU frequency.
+Beware that some Intel CPUs run the artificial clock
+at a different frequency from the nominal CPU frequency.
+</p>
+<p>
+Starting in 2021,
+SUPERCOP favors the RDPMC instruction on
+Linux systems that make RDPMC available to applications.
+The cycle counter provided through RDPMC
+runs at the actual CPU frequency,
+so accidental variations in the CPU frequency have much less effect on RDPMC results than on RDTSC results.
+There is still an effect
+from accesses to off-CPU resources such as full-speed DRAM,
+so controlling the CPU frequency is still recommended.
+</p>
+<p>
+If <tt>/proc/sys/kernel/perf_event_paranoid</tt> says <tt>3</tt>
+then the system administrator will need to set it to <tt>2</tt>
+to enable RDPMC.
+People who disable RDPMC are generally reacting to side-channel attacks that use RDPMC,
+but there is little reason to believe that the variable-time software targeted by those attacks
+would be secure against a competent attacker armed only with RDTSC or other clocks.
+</p>
+<p>
+Also,
+if <tt>/sys/devices/cpu/rdpmc</tt> says <tt>1</tt>
+then the system administrator will need to set it to <tt>2</tt>.
+Current kernels running on big-little devices rename
+<tt>/sys/devices/cpu/rdpmc</tt>
+as
+<tt>/sys/devices/cpu_core/rdpmc</tt>
+and
+<tt>/sys/devices/cpu_atom/rdpmc</tt>,
+where changing either one also affects the other.
+</p>
+<p>
+Xen systems similarly disable RDPMC by default,
+but it may be possible to enable RDPMC with <tt>vpmu=on</tt>.
+</p>
+<p>
+On current ARM systems under Linux,
+the following kernel modules enable the cycle counter on all cores
+(change <tt>SUBDIRS=</tt> to <tt>M=</tt> in <tt>ko/Makefile</tt> to compile with kernel versions after 5.3):
+<a href="https://github.com/thoughtpolice/enable_arm_pmu"><tt>https://github.com/thoughtpolice/enable_arm_pmu</tt></a> (32-bit)
+and
+<a href="https://github.com/rdolbeau/enable_arm_pmu"><tt>https://github.com/rdolbeau/enable_arm_pmu</tt></a> (64-bit).
+More variations are required for older systems, such as the following:
+<ul>
+<li><a href="cpucycles/netwalker.html">Sharp NetWalker PC-Z1, 800MHz Freescale i.MX515 (ARM Cortex A8), Ubuntu 9.04</a>
+<li><a href="cpucycles/sheevaplug.html">SheevaPlug, 1200MHz Marvell Kirkwood 88F6281 (ARM926EJ-S), Ubuntu 9.04</a>
+<li><a href="cpucycles/n810.html">Nokia N810, 400MHz TI OMAP 2420 (ARM1136J), Maemo Diablo</a>
+</ul>
+<p>
+<b>Further variations.</b>
+Some cryptographic computations naturally vary in run time.
+An obvious example is RSA key generation,
+using rejection sampling to generate primes.
+In theory SUPERCOP could perform these computations enough times
+to see that their time follows a stable distribution,
+and could then remove the red flags.
+</p>
+<p>
+Most computations run more slowly the first time
+because the code needs to be loaded into cache.
+SUPERCOP does not attempt to measure this effect
+(the effect disappears in medians, quartiles, and stabilized quartiles),
+but it has begun recording code size,
+which puts an upper bound on the effect.
+</p>
+<p>
+There are many other microarchitectural effects
+that create variations from one run of a computation
+to another run of the same computation,
+even when the inputs and randomness are identical:
+e.g., branch-predictor state.
+</p>
+<h2>Database format</h2>
+The output of SUPERCOP is an extensive database of measurements
+in a form suitable for easy computer processing.
+The database is currently stored as a separate compressed <tt>data.gz</tt> file for each machine.
+Version 20100702 of SUPERCOP,
+on a typical 2.4GHz Core 2 (two architectures, amd64 and x86, but with only 64-bit OpenSSL),
+produces a 94-megabyte <tt>data.gz</tt>
+that uncompresses to 734 megabytes.
+<p>
+The database, in uncompressed form, consists of a series of database entries.
+Each database entry is a line consisting of the following space-separated words:
+<ol>
+<li>SUPERCOP version; e.g., <tt>20100702</tt>.
+<li>Computer name; e.g., <tt>utrecht</tt>.
+There is a
+<a href="computers.html">separate page</a> providing more information about the computers:
+e.g., <tt>utrecht</tt>'s CPU is a 2400MHz Intel Core 2 Quad Q6600 (6fb).
+Benchmarks on multiple-CPU machines use just one CPU,
+and benchmarks on multiple-core CPUs use just one core.
+<li>Application Binary Interface (ABI); e.g., <tt>amd64</tt>.
+On a computer that supports multiple incompatible ABIs
+(e.g., 32-bit <tt>x86</tt> and 64-bit <tt>amd64</tt>),
+SUPERCOP automatically collects separate measurements for each ABI.
+Beware that the ABI names are not standardized.
+<li>Benchmark start date; e.g., <tt>20100703</tt>.
+<li>Operation (type of primitive) measured; e.g., <tt>crypto_hash</tt>.
+<li>Primitive measured; e.g., <tt>sha256</tt>.
+  In SUPERCOP releases starting 2020.08,
+  <tt>sha256/constbranchindex</tt>
+  is for measurements of <tt>sha256</tt> implementations
+  that report <tt>goal-constbranch</tt> and <tt>goal-constindex</tt>,
+  and <tt>sha256/timingleaks</tt>
+  is for other measurements.
+  Further extensions are possible.
+<li>Additional words giving details of the measurements.
+</ol>
+There are also database entries whose first word is a plus sign.
+These entries are meant for human consumption
+and are not in a documented format.
+<p>
+SUPERCOP automatically tries all available implementations of each primitive,
+and many compilers for each implementation,
+to select the fastest combination of implementation and compiler.
+Each try produces a database entry with the following words:
+<ol>
+<li>SUPERCOP version.
+<li>Computer name.
+<li>ABI.
+<li>Benchmark start date.
+<li>Operation measured.
+<li>Primitive measured.
+<li>The word <tt>try</tt>.
+<li>A checksum of various outputs of the implementation; e.g.,
+<tt>86df8bd202b2a2b5fdc04a7f50a591e43a345849c12fef08d487109648a08e05</tt>.
+<li>The word <tt>ok</tt> if the checksum is correct,
+or <tt>fails</tt> if the checksum is incorrect,
+or <tt>unknown</tt> if the correct checksum is not known.
+An implementation+compiler combination that produces an incorrect checksum is skipped.
+<li>The number of cycles used for a typical cryptographic operation; e.g., <tt>35289</tt>.
+This is actually the median of many measurements,
+or the <a href="https://cr.yp.to/papers.html#rsrst">stabilized second quartile</a>
+StQ2 starting in <tt>supercop-20260214</tt>.
+SUPERCOP selects the implementation+compiler combination that minimizes this number.
+For example, for hash functions, SUPERCOP selects the implementation+compiler combination
+that minimizes the time to hash 1536 bytes.
+<li>The number of cycles used for computing the checksum; e.g., <tt>220716990</tt>.
+<li>The number of cycles per second; e.g., <tt>2405453000</tt>.
+<li>The implementation used; e.g., <tt>crypto_hash/sha256/openssl</tt>.
+<li>The compiler used; e.g., <tt>gcc_-m64_-march=k8_-O3_-fomit-frame-pointer</tt>.
+<li>Starting in <tt>supercop-20260214</tt>: Individual measurements of the operation cycles expressed as + or - compared to StQ2,
+with no spaces in between;
+e.g. <tt>+12-5+0+0+0+0+0+0</tt> means that the first measurement was 12 cycles more than StQ2, the second was 5 cycles less than StQ2, and the rest were equal to StQ2.
+This word can be skipped for incorrect checksums.
+</ol>
+<p>
+If a compiler issues an error message (or a warning or any other output),
+SUPERCOP produces a database entry with the following words:
+<ol>
+<li>SUPERCOP version.
+<li>Computer name.
+<li>ABI.
+<li>Benchmark start date.
+<li>Operation measured.
+<li>Primitive measured.
+<li>The word <tt>fromcompiler</tt>.
+<li>The implementation used; e.g., <tt>crypto_hash/shavite3512/lower-mem</tt>.
+<li>The compiler used; e.g., <tt>gcc_-march=nocona_-Os_-fomit-frame-pointer</tt>.
+<li>The file being compiled; e.g., <tt>SHAvite3.c</tt>.
+<li>One or more words of output repeating the error message:
+e.g., 
+<tt>portable.h:109:2: warning: #warning NEITHER NESSIE_LITTLE_ENDIAN NOR NESSIE_BIG_ENDIAN ARE DEFINED!!!!!</tt>
+Several error messages will produce several database entries (in the same order).
+</ol>
+<p>
+If an implementation fails to run
+(for example, because it uses machine instructions not supported by the CPU),
+SUPERCOP produces a database entry with the following words:
+<ol>
+<li>SUPERCOP version.
+<li>Computer name.
+<li>ABI.
+<li>Benchmark start date.
+<li>Operation measured.
+<li>Primitive measured.
+<li>The word <tt>tryfails</tt>.
+<li>The implementation used; e.g., <tt>crypto_hash/fugue256/SSE4.1</tt>.
+<li>The compiler used; e.g., <tt>gcc_-m64_-march=core2_-msse4_-O3_-fomit-frame-pointer</tt>.
+<li>One or more words of output describing the failure;
+e.g., <tt>Illegal instruction</tt>.
+Several lines of output will produce several database entries (in the same order).
+</ol>
+<p>
+SUPERCOP then measures
+the performance of the selected implementation and compiler
+on a wider variety of specific operations;
+for example, hash functions are selected on the basis of 1536-byte hashing,
+but are then measured for hashing 0 bytes, 1 byte, 2 bytes, 3 bytes, etc.
+Each specific operation produces a database entry with the following words:
+<ol>
+<li>SUPERCOP version.
+<li>Computer name.
+<li>ABI.
+<li>Benchmark start date.
+<li>Operation measured.
+<li>Primitive measured.
+<li>One of the following words:
+  <ul>
+  <li><tt>cycles</tt>:
+        generating a shared secret (<tt>crypto_dh</tt>),
+        hashing (<tt>crypto_hash</tt>),
+        encrypting a message under a public key (<tt>crypto_encrypt</tt>),
+        signing a message (<tt>crypto_sign</tt>),
+        or generating a stream from a secret key (<tt>crypto_stream</tt>);
+  <li><tt>encrypt_cycles</tt>:
+        currently undocumented;
+  <li><tt>decrypt_cycles</tt>:
+        currently undocumented;
+  <li><tt>forgery_decrypt_cycles</tt>:
+        currently undocumented;
+  <li><tt>afternm_cycles</tt>:
+        currently undocumented;
+  <li><tt>base_cycles</tt>:
+        currently undocumented;
+  <li><tt>beforenm_cycles</tt>:
+        currently undocumented;
+  <li><tt>keypair_cycles</tt>:
+        generating a key pair (<tt>crypto_dh_keypair</tt>
+        or <tt>crypto_encrypt_keypair</tt> or <tt>crypto_sign_keypair</tt>);
+  <li><tt>forgery_open_afternm_cycles</tt>:
+        currently undocumented;
+  <li><tt>forgery_open_cycles</tt>:
+        currently undocumented;
+  <li><tt>open_afternm_cycles</tt>:
+        currently undocumented;
+  <li><tt>open_cycles</tt>:
+        decrypting a message (<tt>crypto_encrypt_open</tt>)
+        or verifying a signed message (<tt>crypto_sign_open</tt>);
+  <li><tt>verify_cycles</tt>:
+        currently undocumented;
+  <li><tt>xor_cycles</tt>:
+        encrypting a message under a secret key (<tt>crypto_stream_xor</tt>);
+  <li><tt>bytes</tt>:
+        the length of an encrypted or signed message;
+  <li><tt>beforenmbytes</tt>:
+        currently undocumented;
+  <li><tt>boxzerobytes</tt>:
+        currently undocumented;
+  <li><tt>bssbytes</tt>:
+	the number of bytes in the bss section;
+  <li><tt>constbytes</tt>:
+        currently undocumented;
+  <li><tt>databytes</tt>:
+	the number of bytes in the data section;
+  <li><tt>inputbytes</tt>:
+        currently undocumented;
+  <li><tt>keybytes</tt>:
+        currently undocumented;
+  <li><tt>noncebytes</tt>:
+        currently undocumented;
+  <li><tt>open_bytes</tt>:
+        the length of a decrypted or verified message;
+  <li><tt>outputbytes</tt>:
+        currently undocumented;
+  <li><tt>publickeybytes</tt>:
+        currently undocumented;
+  <li><tt>scalarbytes</tt>:
+        currently undocumented;
+  <li><tt>secretkeybytes</tt>:
+        currently undocumented;
+  <li><tt>statebytes</tt>:
+        currently undocumented;
+  <li><tt>textbytes</tt>:
+	the number of bytes in the text section;
+  <li><tt>zerobytes</tt>:
+        currently undocumented.
+  </ul>
+<li>The number of original message bytes hashed, encrypted, etc.; e.g., <tt>96</tt>.
+<li>The median of many successive measurements,
+or the second stabilized quartile StQ2 starting in <tt>supercop-20260214</tt>:
+e.g., <tt>3159</tt>.
+<li>The first measurement; e.g., <tt>4131</tt>.
+However, there is a different format for measurements starting in <tt>supercop-20260214</tt>:
+this and the subsequent words are replaced by
+individual measurements of the operation cycles expressed as + or - compared to StQ2,
+with no spaces in between.
+(To distinguish the formats, look for + or - as the first character of the word.)
+<li>The second measurement; e.g., <tt>3222</tt>.
+<li>...
+<li>The last measurement; e.g., <tt>3159</tt>.
+</ol>
+<p>
+SUPERCOP also records the selected implementation
+in a separate database entry with the following words:
+<ol>
+<li>SUPERCOP version.
+<li>Computer name.
+<li>ABI.
+<li>Benchmark start date.
+<li>Operation measured.
+<li>Primitive measured.
+<li>The word <tt>implementation</tt>.
+<li>The implementation used; e.g., <tt>crypto_hash/sha256/openssl</tt>.
+<li>The implementation version (the <tt>CRYPTO_VERSION</tt> macro)
+or <tt>-</tt> if no version number is defined by the implementation.
+</ol>
+<p>
+SUPERCOP also records the selected compiler
+in a separate database entry with the following words:
+<ol>
+<li>SUPERCOP version.
+<li>Computer name.
+<li>ABI.
+<li>Benchmark start date.
+<li>Operation measured.
+<li>Primitive measured.
+<li>The word <tt>compiler</tt>.
+<li>The compiler used; e.g., <tt>g++_-m64_-march=nocona_-O2_-fomit-frame-pointer</tt>.
+<li>The compiler version; e.g., <tt>4.3.3</tt>.
+</ol>
+<p>
+SUPERCOP also records the CPU identifier
+in a separate database entry with the following words:
+<ol>
+<li>SUPERCOP version.
+<li>Computer name.
+<li>ABI.
+<li>Benchmark start date.
+<li>Operation measured.
+<li>Primitive measured.
+<li>The word <tt>cpuid</tt>.
+<li>The CPU identifier; e.g., <tt>GenuineIntel-000006fb-bfebfbff_</tt>.
+</ol>
+<p>
+SUPERCOP also records the number of CPU cycles per second
+in a separate database entry with the following words:
+<ol>
+<li>SUPERCOP version.
+<li>Computer name.
+<li>ABI.
+<li>Benchmark start date.
+<li>Operation measured.
+<li>Primitive measured.
+<li>The word <tt>cpucycles_persecond</tt>.
+<li>The number of CPU cycles per second; e.g., <tt>2394000000</tt>.
+</ol>
+<p>
+SUPERCOP also records the cycle-counting mechanism
+in a separate database entry with the following words:
+<ol>
+<li>SUPERCOP version.
+<li>Computer name.
+<li>ABI.
+<li>Benchmark start date.
+<li>Operation measured.
+<li>Primitive measured.
+<li>The word <tt>cpucycles_implementation</tt>.
+<li>The mechanism; e.g., <tt>amd64cpuinfo</tt>.
+</ol>
+<p>
+</td></tr>
+</table>
+<h2>Version</h2>
+This is version 2026.08.31 of the supercop.html web page.
+This web page is in the public domain.
+</body>
+</html>

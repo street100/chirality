@@ -1,0 +1,869 @@
+<html>
+<head>
+<meta http-equiv="content-type" content="text/html; charset=utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style type="text/css">
+.C{display:inline-block;font-weight:bold;color:#000000;background-color:#ff9900}
+.T{display:inline-block;font-weight:bold;color:#000000;background-color:#ff3545}
+.measurements{padding:1px;border-radius:7px;background-color:#c0ffc0}
+.testresults{padding:1px;border-radius:7px;background-color:#ffe090}
+body,td,th{font-family:"Noto Sans","Droid Sans","DejaVu Sans","Arial",sans-serif;line-height:1.3}
+td,th{padding:1px}
+table{border-collapse:collapse}
+td,tt,pre{font-family:Consolas,Monaco,"Noto Sans Mono","DejaVu Sans Mono",monospace,sans-serif;font-size:1em;}
+.heading{font-size:1.2em;margin-top:1em;margin-bottom:1em;font-weight:bold;display:block;break-after:avoid}
+summary{color:#0000ff;text-decoration:underline;cursor:pointer}
+</style>
+<title>
+Tips for software development
+</title>
+</head>
+<body>
+<table width="100%">
+<table width="100%">
+  <tr>
+    <th align=middle><img src="vampireLogo.gif" width="140" height="70"><br><a href="http://hyperelliptic.org/ECRYPTII/vampire/"><small>VAMPIRE</small></a></th>
+    <th align=middle><h1>eBACS: ECRYPT Benchmarking of Cryptographic Systems</h1></th>
+    <th align=middle><img src="ecrypt2-logo-trans.png" width="179" height="79"><br><a href="http://www.ecrypt.eu.org/"><small>ECRYPT II</small></a></th>
+  </tr>
+</table>
+<tr><td><table border width="100%" bgcolor="#EEEEEE">
+<tr>
+<th align=middle width="20%" bgcolor="#EEEEEE"><font color="#000000"><b>General information:</b></font></a></th>
+<td align=middle width="10%"><a href="index.html" style="text-decoration:none">Introduction</a></td>
+<td align=middle width="10%"><a href="ebash.html" style="text-decoration:none">eBASH</a></td>
+<td align=middle width="10%"><a href="ebasc.html" style="text-decoration:none">eBASC</a></td>
+<td align=middle width="10%"><a href="ebaead.html" style="text-decoration:none">eBAEAD</a></td>
+<td align=middle width="10%"><a href="ebats.html" style="text-decoration:none">eBATS</a></td>
+<td align=middle width="8%"><a href="supercop.html" style="text-decoration:none">SUPERCOP</a></td>
+<td align=middle width="7%"><a href="xbx.html" style="text-decoration:none">XBX</a></td>
+<td align=middle width="8%"><a href="computers.html" style="text-decoration:none">Computers</a></td>
+<td align=middle width="7%"><a href="archnotes.html" style="text-decoration:none">Arch</a></td>
+</tr></table><table border width="100%" bgcolor="#EEEEEE"><tr>
+<th align=middle width="15%" bgcolor="#EEEEEE"><font color="#000000"><b>How to submit new software:</b></font></a></th>
+<td align=middle width="5%" bgcolor="#FFFF00"><b>Tips</b></td>
+<td align=middle width="18%"><a href="call-hash.html" style="text-decoration:none">hash</a></td>
+<td align=middle width="11%"><a href="call-stream.html" style="text-decoration:none">stream</a></td>
+<td align=middle width="18%"><a href="call-aead.html" style="text-decoration:none">aead</a></td>
+<td align=middle width="8%"><a href="call-dh.html" style="text-decoration:none">dh</a></td>
+<td align=middle width="8%"><a href="call-kem.html" style="text-decoration:none">kem</a></td>
+<td align=middle width="8%"><a href="call-encrypt.html" style="text-decoration:none">encrypt</a></td>
+<td align=middle width="8%"><a href="call-sign.html" style="text-decoration:none">sign</a></td>
+</tr></table><table border width="100%" bgcolor="#EEEEEE"><tr>
+<th align=middle width="20%" bgcolor="#EEEEEE"><font color="#000000"><b>List of primitives measured:</b></font></a></th>
+<td align=middle width="6%"><a href="primitives-nistlwc-hash.html" style="text-decoration:none">lwc</a></td>
+<td align=middle width="6%"><a href="primitives-sha3.html" style="text-decoration:none">sha3</a></td>
+<td align=middle width="6%"><a href="primitives-hash.html" style="text-decoration:none">hash</a></td>
+<td align=middle width="11%"><a href="primitives-stream.html" style="text-decoration:none">stream</a></td>
+<td align=middle width="6%"><a href="primitives-nistlwc-aead.html" style="text-decoration:none">lwc</a></td>
+<td align=middle width="6%"><a href="primitives-caesar.html" style="text-decoration:none">caesar</a></td>
+<td align=middle width="6%"><a href="primitives-aead.html" style="text-decoration:none">aead</a></td>
+<td align=middle width="8%"><a href="primitives-dh.html" style="text-decoration:none">dh</a></td>
+<td align=middle width="8%"><a href="primitives-kem.html" style="text-decoration:none">kem</a></td>
+<td align=middle width="8%"><a href="primitives-encrypt.html" style="text-decoration:none">encrypt</a></td>
+<td align=middle width="8%"><a href="primitives-sign.html" style="text-decoration:none">sign</a></td>
+</tr></table><table border width="100%" bgcolor="#EEEEEE"><tr>
+<th align=middle width="20%" bgcolor="#EEEEEE"><font color="#000000"><b>Measurements:</b></font></a></th>
+<td align=middle width="6%"><a href="results-nistlwc-hash.html" style="text-decoration:none">lwc</a></td>
+<td align=middle width="6%"><a href="results-sha3.html" style="text-decoration:none">sha3</a></td>
+<td align=middle width="6%"><a href="results-hash.html" style="text-decoration:none">hash</a></td>
+<td align=middle width="11%"><a href="results-stream.html" style="text-decoration:none">stream</a></td>
+<td align=middle width="6%"><a href="results-nistlwc-aead.html" style="text-decoration:none">lwc</a></td>
+<td align=middle width="6%"><a href="results-caesar.html" style="text-decoration:none">caesar</a></td>
+<td align=middle width="6%"><a href="results-aead.html" style="text-decoration:none">aead</a></td>
+<td align=middle width="8%"><a href="results-dh.html" style="text-decoration:none">dh</a></td>
+<td align=middle width="8%"><a href="results-kem.html" style="text-decoration:none">kem</a></td>
+<td align=middle width="8%"><a href="results-encrypt.html" style="text-decoration:none">encrypt</a></td>
+<td align=middle width="8%"><a href="results-sign.html" style="text-decoration:none">sign</a></td>
+</tr></table><table border width="100%" bgcolor="#EEEEEE"><tr>
+<th align=middle width="20%" bgcolor="#EEEEEE"><font color="#000000"><b>List of subroutines:</b></font></a></th>
+<td align=middle width="10%"><a href="primitives-verify.html" style="text-decoration:none">verify</a></td>
+<td align=middle width="10%"><a href="primitives-decode.html" style="text-decoration:none">decode</a></td>
+<td align=middle width="10%"><a href="primitives-encode.html" style="text-decoration:none">encode</a></td>
+<td align=middle width="10%"><a href="primitives-sort.html" style="text-decoration:none">sort</a></td>
+<td align=middle width="10%"><a href="primitives-core.html" style="text-decoration:none">core</a></td>
+<td align=middle width="10%"><a href="primitives-hashblocks.html" style="text-decoration:none">hashblocks</a></td>
+<td align=middle width="10%"><a href="primitives-xof.html" style="text-decoration:none">xof</a></td>
+<td align=middle width="10%"><a href="primitives-scalarmult.html" style="text-decoration:none">scalarmult</a></td>
+</tr>
+</table>
+</td></tr>
+<tr><td>
+<h1>Tips for software development</h1>
+<h2>Testing</h2>
+<p>
+Download and unpack <a href="supercop.html">SUPERCOP</a>
+on your development machine,
+and switch to the top <tt>supercop-...</tt> directory.
+</p>
+<p>
+During development you won't want to try every possible compiler option.
+Edit <tt>okcompilers/c</tt> to remove every line after the first.
+Currently the first line is
+<tt>gcc -march=native -mtune=native -O3 -fomit-frame-pointer -fwrapv</tt>.
+If this doesn't work on your machine,
+try just <tt>gcc -O3 -fomit-frame-pointer</tt>.
+You may also want to add <tt>-Wall -g</tt> for debugging.
+</p>
+<p>
+Similarly edit <tt>okcompilers/cpp</tt>.
+</p>
+<p>
+Inside the appropriate directory for the operation that you want to implement
+(e.g., <tt>crypto_hash</tt> or <tt>crypto_kem</tt> or <tt>crypto_sign</tt>),
+create a new subdirectory for your primitive:
+e.g., <tt>crypto_sign/square2048</tt>.
+The subdirectory name
+should consist solely of digits (0123456789) and lowercase ASCII letters (abcdefghijklmnopqrstuvwxyz);
+please omit dashes, dots, slashes, and other punctuation marks.
+</p>
+<p>
+Try compiling and testing an existing primitive
+to see what a successful test looks like.
+For example, the following commands test Ed25519,
+after first compiling the required subroutines:
+</p>
+<pre>
+     ./do-part init
+     ./do-part crypto_verify 32
+     ./do-part crypto_hash sha512
+     ./do-part crypto_stream chacha20
+     ./do-part crypto_rng chacha20
+     ./do-part crypto_sign ed25519
+</pre>
+<p>
+Starting with SUPERCOP 20250415,
+you can run
+</p>
+<pre>
+     echo crypto_sign ed25519 | ./subroutines-do-part
+</pre>
+<p>
+to see the chain of necessary subroutines.
+This is only lightly tested but seems to work in various examples.
+Please report any omissions:
+it's usually not difficult to figure out manually
+which subroutines are needed,
+but it's more convenient to have <tt>./subroutines-do-part</tt> say the subroutines.
+</p>
+<p>
+If you're not in a rush,
+there is a simpler alternative:
+</p>
+<pre>
+     ./do-part used
+     ./do-part crypto_sign ed25519
+</pre>
+<p>
+<tt>./do-part used</tt> takes a long time
+to compile various subroutines:
+basic modules that are required for the benchmarking framework;
+the <tt>keccak</tt>, <tt>gmp</tt>, <tt>ntl</tt>, and <tt>cryptopp</tt> libraries;
+and all cryptographic subroutines marked as "used",
+such as <tt>crypto_hash_sha512</tt>.
+</p>
+<p>
+Either way,
+running <tt>./do-part crypto_sign ed25519</tt>
+takes only 10 seconds.
+Look at the resulting <tt>data</tt> file:
+</p>
+<pre>
+     less bench/*/data
+</pre>
+<p>
+Now try testing your own primitive:
+</p>
+<pre>
+     ./do-part crypto_sign square2048
+</pre>
+<p>
+This will run instantaneously
+but will produce a "measure: not found" error message,
+since you don't have any implementations.
+</p>
+<p>
+Make a <tt>crypto_sign/square2048/ref</tt> directory
+with empty files <tt>api.h</tt>
+and <tt>sign.c</tt>,
+and try the test again.
+You'll again see "measure: not found",
+and more error messages
+coming from the fact that
+<tt>api.h</tt> doesn't define <tt>CRYPTO_PUBLICKEYBYTES</tt> etc.
+</p>
+<p>
+The basic development loop at this point is to edit files in <tt>crypto_sign/square2048/ref</tt>,
+run <tt>./do-part crypto_sign square2048</tt> again,
+and repeat until you're happy with the results.
+Then put a tarball of <tt>crypto_sign/square2048</tt> on the web
+and submit the URL to the eBATS mailing list.
+</p>
+<h2>Randomness</h2>
+<p>
+To generate random bytes in public-key software:
+</p>
+<pre>
+     #include "randombytes.h"
+     ...
+     randombytes(buf,len);
+</pre>
+<p>
+<tt>randombytes</tt> is a strong random-number generator (RNG) provided by SUPERCOP.
+</p>
+<p>
+Don't use the standard <tt>rand</tt> or <tt>random</tt> functions:
+they aren't cryptographically strong.
+If possible, don't use RNGs from other libraries,
+such as the OpenSSL RNG:
+SUPERCOP's automatic testing
+(see "Checksums" below)
+relies on all randomness
+coming from <tt>randombytes</tt>.
+</p>
+<h2><a name="constant-time"></a>Constant-time software</h2>
+<p>
+SUPERCOP versions starting 20200816
+track which subroutines are declared to
+follow the constant-time coding discipline.
+Warnings regarding all other subroutines
+will appear on the eBACS web pages.
+To declare that your implementation is constant-time:
+</p>
+<ul>
+<li>Create a <tt>goal-constbranch</tt> file
+  saying something like "Branches reviewed [date] by [name]."
+  The existence of this file
+  declares that there is no data flow
+  from secrets to branch conditions.
+</li>
+<li>Create a <tt>goal-constindex</tt> file
+  saying something like "Addresses reviewed [date] by [name]."
+  The existence of this file
+  declares that there is no data flow
+  from secrets to memory addresses
+  (e.g., array indices).
+</li>
+</ul>
+<p>
+Of course,
+you shouldn't do this if you aren't sure
+that the implementation is constant-time.
+If you're sure that the implementation
+<i>isn't</i> constant-time,
+you can create <tt>warning-varbranch</tt>
+or <tt>warning-varindex</tt> or both.
+</p>
+<p>
+For example,
+<tt>crypto_sort/int32/radix256ml</tt>
+is marked <tt>goal-constbranch</tt>
+but <tt>warning-varindex</tt>.
+Radix sort uses input-dependent indices.
+The type of radix sort used in this implementation
+has input-independent branches,
+but that's not enough for a constant-time implementation.
+</p>
+<p>
+If you've used TIMECOP (see below)
+to try to find violations of <tt>goal-constbranch</tt>
+and <tt>goal-constindex</tt>,
+copy the <tt>timecop_pass</tt> line
+into <tt>goal-constbranch</tt>
+and into <tt>goal-constindex</tt>.
+The word "reviewed" indicates a manual code review.
+Either way,
+you're taking responsibility for
+your <tt>goal-constbranch</tt> and <tt>goal-constindex</tt> declarations,
+just like any other security claims that you make.
+</p>
+<p>
+If a primitive has a constant-time implementation
+and a faster variable-time implementation,
+SUPERCOP will measure both.
+Both measurements will appear on the eBACS web pages,
+one with a warning and one without.
+</p>
+<h2><a name="timecop"></a>TIMECOP</h2>
+<p>
+SUPERCOP versions starting 20200816 include TIMECOP,
+which tries to find deviations from the constant-time coding discipline.
+To run TIMECOP on an implementation
+marked <tt>goal-constbranch</tt> and <tt>goal-constindex</tt>,
+use <tt>./do-part</tt> as above,
+but set the environment variable <tt>TIMECOP</tt> to <tt>1</tt>:
+</p>
+<pre>
+     env TIMECOP=1 ./do-part crypto_hash sha512
+</pre>
+<p>
+You can also set <tt>TIMECOP</tt> to a larger number to carry out that number of TIMECOP tests;
+one test catches most deviations, but not all.
+The database will say <tt>timecop_pass</tt>
+for implementations where TIMECOP did not detect problems,
+and <tt>timecop_fail</tt>
+for implementations where TIMECOP detected problems.
+The <tt>timecop_fail</tt> details
+will often let you rapidly pinpoint the code causing problems,
+especially if you add <tt>-g</tt> to the compiler options.
+</p>
+<p>
+TIMECOP can have false negatives:
+<tt>timecop_pass</tt> for code that is not actually constant-time.
+The most common reason for this
+is that the message lengths tried by TIMECOP take constant time
+but other message lengths take variable time.
+</p>
+<p>
+TIMECOP can also have false positives:
+<tt>timecop_fail</tt> for code that is actually constant-time.
+The most common reasons for false positives
+are (1) early aborts, such as authenticated encryption
+checking the authenticator first and returning immediately if authentication fails;
+and
+(2) rejection sampling, such as RSA key generation
+repeatedly generating secret integers until it finds a prime.
+To make TIMECOP happy, call
+</p>
+<pre>
+     #include "crypto_declassify.h"
+     ...
+     crypto_declassify(&condition,sizeof condition);
+</pre>
+<p>
+to mark an early-abort condition or a rejection-sampling condition
+(before the branch)
+as being public information.
+Of course, you shouldn't do this
+unless you're sure that the condition really is independent of secrets.
+</p>
+<p>
+TIMECOP relies on Valgrind,
+version 3.4.0 (from 2009) or later.
+To check whether you have Valgrind installed,
+type <tt>valgrind --version</tt>.
+If you see <tt>command not found</tt>,
+install <tt>valgrind</tt> as <tt>root</tt>:
+for example, <tt>apt install valgrind</tt> on Debian or Ubuntu.
+If you are compiling with <tt>-m32</tt>
+on a 64-bit Intel/AMD machine,
+you will also need
+<tt>apt install libc6-dbg:i386</tt>.
+</p>
+<p>
+TIMECOP will produce
+<tt>timecop_error</tt>
+if Valgrind fails in a way that is not clearly attributable to
+a branch or memory address based on secret data.
+This can indicate an implementation bug,
+or a lack of instruction support in Valgrind.
+Instructions not supported by Valgrind
+include AMD XOP instructions;
+32-bit AVX2 instructions;
+<tt>setend</tt> on ARM;
+cycle-counting coprocessor instructions on ARM;
+and <tt>rdpmc</tt> for cycle counting on Intel/AMD.
+If you run into cycle-counting problems,
+try disabling the problematic cycle counter:
+e.g., move <tt>cpucycles/armv8.c</tt> to <tt>cpucycles/armv8.c.disabled</tt>
+or move <tt>cpucycles/amd64rdpmc.c</tt> to <tt>cpucycles/amd64rdpmc.c.disabled</tt>,
+and then start over with <tt>./do-part init</tt>.
+In SUPERCOP versions starting 20210125,
+TIMECOP automatically skips cycle counters
+that don't work under Valgrind.
+</p>
+<p>
+Starting in SUPERCOP version 20240625
+(as a contribution from the
+<a href="https://kyberslash.cr.yp.to/papers.html">KyberSlash paper</a>),
+TIMECOP also runs as part of
+SUPERCOP's multi-core dependency-tracking <tt>data-do</tt> tool,
+so TIMECOP results are collected for SUPERCOP's central database of test results.
+Further differences from the
+<a href="https://www.post-apocalyptic-crypto.org/timecop/">original</a>
+version of TIMECOP from Moritz Neikes:
+the SUPERCOP version of TIMECOP
+automatically marks RNG output as secret;
+it supports declassification, as explained above;
+and it supports designation of public inputs, as explained above.
+To avoid confusion in situations where the differences matter,
+the SUPERCOP version of TIMECOP is called TIMECOP 2,
+and the original version of TIMECOP is called TIMECOP 1.
+</p>
+<h2>Existing cryptographic subroutines</h2>
+<p>
+The benchmarks allow cryptographic implementations
+to call subroutines that are
+listed earlier in <tt>OPERATIONS</tt>
+and marked as "used".
+Examples:
+</p>
+<ul>
+<li>
+Your <tt>crypto_sign_square2048</tt> software
+can <tt>#include "crypto_hash_sha256.h"</tt>
+and then call <tt>crypto_hash_sha256()</tt>.
+</li>
+<li>
+You can and should use <tt>crypto_verify</tt>
+for constant-time comparisons,
+rather than writing your own comparison code
+(or calling non-constant-time libraries
+such as <tt>memcmp</tt>).
+</li>
+</ul>
+<p>
+Including <tt>crypto_hash_sha256.h</tt>
+gives you access not only to the
+<tt>crypto_hash_sha256()</tt> function
+but also to a
+<tt>crypto_hash_sha256_BYTES</tt> macro,
+defined the same way as <tt>CRYPTO_BYTES</tt>
+in <tt>api.h</tt> in the implementation.
+Similar comments apply to other <tt>api.h</tt> macros.
+</p>
+<p>
+When you are implementing <tt>crypto_hash</tt>,
+including <tt>crypto_hash.h</tt>
+lets you use a <tt>crypto_hash_BYTES</tt> macro.
+For the moment SUPERCOP also lets you include <tt>api.h</tt>
+and use the <tt>CRYPTO_BYTES</tt> macro,
+but this is not guaranteed to continue to work.
+</p>
+<h2>Variable-time subroutines</h2>
+<p>
+When <tt>crypto_X</tt>
+calls subroutines <tt>crypto_Y</tt> and <tt>crypto_Z</tt>,
+the <tt>goal-constbranch</tt> and <tt>goal-constindex</tt>
+files for <tt>X</tt>
+say that <tt>X</tt> takes constant time
+<i>given</i> constant-time implementations
+of <tt>Y</tt> and <tt>Z</tt>.
+Variable branches and indices
+in an implementation of <tt>Y</tt> or <tt>Z</tt>
+are contrary to <tt>goal-constbranch</tt> and <tt>const-index</tt>
+for that implementation of <tt>Y</tt> or <tt>Z</tt>,
+but are <i>not</i>
+contrary to <tt>goal-constbranch</tt> and <tt>const-index</tt>
+for the implementation of <tt>X</tt>.
+</p>
+<p>
+For example,
+some <tt>crypto_stream_aes128ctr</tt> implementations
+are variable-time,
+and on some platforms
+these are the fastest <tt>crypto_stream_aes128ctr</tt> implementations.
+An implementation of <tt>X</tt>
+that is otherwise constant-time
+can declare <tt>goal-constbranch</tt> and <tt>goal-constindex</tt>
+even if it calls <tt>crypto_stream_aes128ctr</tt>.
+SUPERCOP will then report
+the fastest constant-time <tt>X</tt> implementation
+(using the fastest
+constant-time <tt>crypto_stream_aes128ctr</tt> implementation)
+and, with a warning,
+the fastest <tt>X</tt> implementation
+(using the fastest
+<tt>crypto_stream_aes128ctr</tt> implementation),
+if that is faster.
+</p>
+<p>
+When <tt>crypto_X</tt>
+calls subroutines from outside SUPERCOP,
+the <tt>goal-constbranch</tt> and <tt>goal-constindex</tt>
+files for <tt>X</tt>
+<i>do</i> say that those subroutines are also constant-time.
+For example,
+do not claim <tt>goal-constindex</tt>
+if you are directly calling OpenSSL's AES subroutines:
+OpenSSL does not promise, and on some platforms does not provide, constant-time AES.
+</p>
+<p>
+If you are calling <tt>crypto_stream_aes128ctr</tt>
+on public inputs,
+you can instead use
+<tt>crypto_stream_aes128ctr_publicinputs.h</tt>
+and <tt>crypto_stream_aes128ctr_publicinputs()</tt>.
+SUPERCOP will then allow your constant-time code
+to use a faster variable-time AES implementation
+without a warning.
+</p>
+<h2><a name="new-subroutines"></a>New subroutines</h2>
+<p>
+You can also write your own subroutines:
+for example,
+you might write a new <tt>crypto_stream_aey</tt>
+to be used inside a new <tt>crypto_aead_aey</tt>.
+This has advantages even when the subroutine has no other callers.
+The subroutine has its own automatic SUPERCOP tests;
+it has its own automatic SUPERCOP optimizations;
+and, since it is simpler, it is more likely to attract attention
+from people interested in further optimization and verification.
+(Also, this often reduces the time needed for benchmarking.)
+</p>
+<p>
+You need to create <tt>crypto_stream/aey/used</tt>
+to mark the subroutine as "used".
+You also need to be careful
+to have the <tt>crypto_stream/aey/ref</tt>
+implementation stay within
+an implementation-specific namespace,
+as explained in the following paragraphs,
+so that the implementation doesn't bump into other subroutines.
+</p>
+<p>
+For example,
+if your <tt>decrypt.c</tt>
+calls an internal function <tt>decoder</tt>
+declared in your <tt>decoder.h</tt>
+and defined in your <tt>decoder.c</tt>,
+then you're stepping outside your namespace,
+and crashing into anybody else
+defining another <tt>decoder</tt> function
+(or a <tt>decoder</tt> constant).
+With SUPERCOP versions starting 20200816,
+your implementation can even crash into itself,
+because SUPERCOP can compile
+a constant-time version of the implementation
+(if the implementation is marked as constant-time)
+and
+a variable-time version of the implementation
+(if a subroutine used in your implementation
+has a faster variable-time version).
+</p>
+<p>
+This problem does not arise for
+the SUPERCOP interface functions such as
+<tt>crypto_aead_decrypt</tt>,
+because SUPERCOP creates <tt>crypto_aead.h</tt>
+to automatically move those functions
+to an implementation-specific namespace.
+This problem also does not arise for
+<tt>static</tt> functions and <tt>static</tt> constants,
+since those functions and constants are not visible
+outside the files that define them.
+</p>
+<p>
+To fix, e.g.,
+the <tt>decoder</tt> namespacing violation,
+insert a line
+</p>
+<pre>
+     #define decoder CRYPTO_NAMESPACE(decoder)
+</pre>
+<p>
+into <tt>decoder.h</tt>.
+SUPERCOP automatically compiles your code
+with an appropriate <tt>CRYPTO_NAMESPACE</tt> macro,
+plus <tt>CRYPTO_NAMESPACETOP</tt>
+if you need to refer to the top of the namespace.
+</p>
+<p>
+Proper namespacing
+is also important for people
+considering deploying your code in applications.
+There are other workarounds
+(e.g., "hidden visibility" in shared libraries),
+but namespacing is more portable and often more robust.
+</p>
+<p>
+In older SUPERCOP versions,
+the namespace for the <tt>ref</tt> implementation
+of <tt>crypto_stream_aey</tt>
+was guaranteed to be <tt>crypto_stream_aey_ref</tt>.
+SUPERCOP versions starting 20200816
+have changed the namespace
+(for example, indicating <tt>constbranchindex</tt>
+or <tt>timingleaks</tt>),
+could make further changes to the namespace,
+and no longer allow implementations
+to make assumptions about the namespace.
+</p>
+<h2>Integer types</h2>
+<p>
+If you want a 32-bit unsigned integer type,
+you can
+<pre>
+     #include "crypto_uint32.h"
+</pre>
+and then use <tt>crypto_uint32</tt>.
+This is somewhat more portable
+than using <tt>stdint.h</tt> or <tt>inttypes.h</tt>.
+SUPERCOP provides similar facilities for
+<tt>uint8</tt>, <tt>uint16</tt>, <tt>uint32</tt>, <tt>uint64</tt>,
+<tt>int8</tt>, <tt>int16</tt>, <tt>int32</tt>, <tt>int64</tt>.
+</p>
+<h2>More implementations</h2>
+<p>
+Submitting a new implementation of an existing primitive
+is just like submitting a new primitive.
+You simply have to put the new implementation into a new third-level directory
+under the same second-level directory.
+</p>
+<p>
+For example,
+SUPERCOP already includes several AES-256-GCM implementations.
+One implementation,
+<tt>crypto_aead/aes256gcmv1/ref</tt>,
+is a (very slow) reference implementation.
+Another implementation,
+<tt>crypto_aead/aes256gcmv1/openssl</tt>,
+calls the OpenSSL library.
+You can submit another AES-256-GCM implementation such as
+<tt>crypto_aead/aes256gcmv1/smith/m4</tt>
+in the same way that the designer of AEY can submit
+<tt>crypto_aead/aey/ref</tt>;
+by using the existing name <tt>aes256gcmv1</tt> you indicate that your implementation
+computes the same AES-256-GCM cipher.
+</p>
+<p>
+Your implementation is allowed to be unportable.
+If it doesn't compile on a particular computer,
+SUPERCOP will skip it and select a different implementation for that computer.
+But if you're submitting a new primitive
+then you should start by submitting
+a portable reference implementation
+designed to be as easy as possible to read,
+even if you're also submitting
+an unportable (or portable) optimized implementation.
+Other people verifying your software
+and optimizing it for other platforms
+will want to start with the reference implementation.
+</p>
+<p>
+You can write internal subroutines in assembly language,
+using filenames <tt>*.S</tt> or <tt>*.s</tt>.
+<tt>*.S</tt> lets you use the preprocessor,
+including (in SUPERCOP versions starting 20200816)
+<tt>CRYPTO_NAMESPACE</tt>.
+</p>
+<h2>Architectures</h2>
+<p>
+If you write an implementation using, e.g.,
+AVX vector intrinsics or AVX assembly language,
+then you should create a file <tt>architectures</tt>
+in the implementation directory
+with two lines: <tt>amd64</tt> and <tt>x86</tt>.
+This saves time in benchmarking:
+it tells SUPERCOP to skip trying to compile the implementation
+on, e.g., ARM.
+</p>
+<p>
+Similarly, if you write an implementation that's ARM-specific,
+you should create a file <tt>architectures</tt>
+with three lines:
+<tt>aarch64</tt>, <tt>armeabi</tt>, and <tt>arm</tt>.
+</p>
+<h2>C++</h2>
+<p>
+You can write your implementation in C++ instead of C:
+simply use filenames <tt>*.cc</tt> or <tt>*.cpp</tt>
+instead of <tt>*.c</tt>.
+</p>
+<p>
+For <tt>used</tt> subroutines,
+SUPERCOP will ignore C++ implementations
+and use only C implementations.
+C++ compilers generally expect to be in control of program startup,
+causing problems when C++ libraries are called from other languages.
+</p>
+<p>
+<h2>Checksums</h2>
+<p>
+SUPERCOP automatically generates a deterministic list of inputs for your software,
+and hashes together the outputs
+into two checksums:
+a "small" checksum meant to very quickly weed out most bad implementations,
+and a "big" checksum that tries more inputs.
+</p>
+<p>
+These checksums appear (separated by slashes)
+on "try" lines in the SUPERCOP database.
+The word after the checksums
+is "ok" or "fails" or "unknown";
+"ok" means that the checksums match the files
+<tt>checksumsmall</tt> and <tt>checksumbig</tt>
+in the primitive directory,
+"fails" means that the checksums don't match
+(and then SUPERCOP will discard the implementation
+without benchmarking it),
+and
+"unknown" means that the files are absent.
+</p>
+<p>
+Of course it's possible for a bug to slip past both checksums,
+but many bugs are caught by checksums,
+so you should include checksums.
+</p>
+<h2>Description, designers, implementors</h2>
+<p>
+There's a file
+<tt>crypto_hash/sha1/description</tt>
+saying "SHA-1 with 160-bit output",
+and a file
+<tt>crypto_hash/sha1/designers</tt>
+saying "NSA".
+This information goes into the
+<a href="primitives-hash.html">online list of primitives</a>.
+Typically <tt>designers</tt> is a list of names,
+one per line.
+</p>
+<p>
+There's also a file
+<tt>crypto_hash/sha1/openssl/implementors</tt>
+saying "Daniel J. Bernstein (wrapper around OpenSSL)".
+This information goes into the
+<a href="primitives-hash.html">online list of implementations</a>.
+Typically <tt>implementors</tt> is a list of names,
+one per line.
+</p>
+<p>
+If these files don't exist,
+they're treated as blank.
+</p>
+<h2>Software versions</h2>
+<p>
+You can add a line
+<pre>
+     #define CRYPTO_VERSION "3.01a"
+</pre>
+to <tt>api.h</tt>
+indicating that this is version 3.01a of your software.
+SUPERCOP will report this information in its database of measurements.
+</p>
+<h2>Additional documentation</h2>
+<p>
+You are encouraged to include additional files
+such as <tt>README</tt> or <tt>documentation.pdf</tt>
+with references, intellectual-property information, descriptions of the software, etc.
+These files do not interact with SUPERCOP's benchmarking
+but are often of interest for human readers.
+</p>
+<p>
+In particular,
+you are encouraged
+to clearly specify one of the following levels of copyright protection:
+</p>
+<ul>
+<li>Level 0: There are no known present or future claims
+by a copyright holder
+that the distribution of this software infringes the copyright.
+In particular, the author of the software is not making such claims
+and does not intend to make such claims.
+</li>
+<li>Level 10: The author is aware of third parties making such claims,
+but the author disputes those claims.
+</li>
+<li>Level 20: The author is aware of third parties making such claims,
+and the author agrees with the claims,
+but the author has no financial connections to the copyright.
+</li>
+<li>Level 30: The author has financial connections to a copyright
+restricting distribution of this software.
+</li>
+</ul>
+<p>
+You are also encouraged
+to clearly specify one of the following levels of patent protection:
+</p>
+<ul>
+<li>Level 0: There are no known present or future claims
+by a patent holder that the use of this software infringes the patent.
+In particular, the author of the software is not making such claims
+and does not intend to make such claims.
+<li>Level 10: The author is aware of third parties making such claims,
+but the author disputes those claims.
+<li>Level 20: The author is aware of third parties making such claims,
+and the author agrees with the claims,
+but the author has no financial connections to the patent.
+<li>Level 30: The author has financial connections to a patent
+restricting use of this software.
+</ul>
+<p>
+No matter what the copyright status is,
+and no matter what the patent status is,
+all software included in SUPERCOP will be distributed to the public
+to ensure verifiability of benchmark results.
+You must ensure before submission that publication is legal.
+</p>
+<h2><a name="c-programming"></a>General C programming</h2>
+<p>
+For a non-<tt>static</tt> function used in multiple <tt>.c</tt> files,
+<i>define</i> the function in exactly one <tt>.c</tt> file,
+and <i>declare</i> the function in a <tt>.h</tt> file
+included by all of the <tt>.c</tt> files.
+For example:
+</p>
+<ul>
+<li>Put <tt>int triple(int x) { return x*3; }</tt> into <tt>triple.c</tt>.
+<li>Put <tt>extern int triple(int);</tt> into <tt>triple.h</tt>.
+<li>Put <tt>#include "triple.h"</tt> at the top of <tt>triple.c</tt>.
+<li>Put <tt>#include "triple.h"</tt> at the top of each other <tt>.c</tt> file that calls the <tt>triple</tt> function.
+</ul>
+<p>
+Similar comments apply to non-<tt>static</tt> variables and non-<tt>static</tt> constants.
+For example, in
+<tt>crypto_dh/hector/ref</tt>:
+<ul>
+<li>
+<tt>config.c</tt> says <tt>Kfield K;</tt> to define a <tt>K</tt> variable.
+<li>
+<tt>config.h</tt>, which is included in various <tt>.c</tt> files,
+says <tt>extern Kfield K;</tt> to declare the variable.
+</ul>
+(The original
+<tt>crypto_dh/hector/ref</tt>
+instead defined the variable in <tt>config.h</tt>;
+this doesn't work with current compilers.)
+</p>
+<p>
+It's okay to define a <tt>static</tt> function in a <tt>.h</tt> file.
+For example,
+instead of defining <tt>triple</tt> in <tt>triple.c</tt>
+and declaring it in <tt>triple.h</tt>,
+you can put
+<tt>static inline int triple(int x) { return x*3; }</tt>
+into <tt>triple.h</tt>.
+Other <tt>.c</tt> files will use <tt>triple.h</tt> and call <tt>triple</tt> the same way as before.
+</p>
+<p>
+For <tt>inline</tt> functions, always use <tt>static</tt>.
+(This is important because
+<tt>inline</tt> functions that aren't <tt>static</tt>
+can fail if they call <tt>static inline</tt> functions,
+so allowing usage of <tt>inline</tt> functions that aren't <tt>static</tt>
+is incompatible with making sure that called functions are free to switch to <tt>static inline</tt>.
+The second of these incompatible features has larger benefits than the first;
+ergo, never use the first.)
+</p>
+<p>
+Before calling a function,
+make sure to include the <tt>.h</tt> file
+that declares the function.
+(C traditionally supported implicit function declarations
+as returning <tt>int</tt>,
+but this will typically produce compiler warnings
+and will sometimes produce compiler errors.)
+</p>
+<p>
+If a function is defined but not necessarily used
+(see, e.g., the <tt>static inline</tt> functions
+in <tt>cryptoint/crypto_int32.h</tt>,
+or the <tt>static inline triple</tt> example above),
+mark the function definition as
+<tt>__attribute__((unused))</tt>.
+(The <tt>__attribute__</tt> mechanism
+is supported by both gcc and clang.
+It doesn't create any real portability problems
+to other compilers:
+a central
+<tt>#define __attribute__(x)</tt>
+will remove it.)
+</p>
+</td></tr>
+</table>
+<h2>Version</h2>
+This is version 2025.04.16 of the tips.html web page.
+This web page is in the public domain.
+</body>
+</html>

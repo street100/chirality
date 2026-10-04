@@ -1,0 +1,7 @@
+id: PBBENCHSTAT
+url: https://raw.githubusercontent.com/golang/perf/master/cmd/benchstat/main.go
+origin: raw
+pinned: 2026-10-04
+sha256: b43e6f48691e2b298afe8a8ebe79d70d179522192c4bb39d0d372ccd6db213c1
+lines: 538
+bytes: 23342

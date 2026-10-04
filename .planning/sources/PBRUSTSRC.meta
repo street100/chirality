@@ -1,0 +1,7 @@
+id: PBRUSTSRC
+url: https://raw.githubusercontent.com/rust-lang/rustc-perf/master/site/src/comparison.rs
+origin: raw
+pinned: 2026-10-04
+sha256: 1ad6446c970867f6f780ae17d72ae029f07c8eb8852d7129dfde4a22f8774417
+lines: 1788
+bytes: 59568
