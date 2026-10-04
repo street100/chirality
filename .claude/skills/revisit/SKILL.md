@@ -136,6 +136,7 @@ artifacts is three runs. Cadence is at most three agents live, one stage of one 
 
 ## Done
 
+- Prior art stated: how published systems met this fork, citing the `FD` rows that pin them, the queries run where nothing matched, and any source still unpinned returned as owed research (`.planning/protocol/workflow.md` §Every stage looks outward).
 - One verdict, from the closed set.
 - The `records/<arc>.md` row written, six fields, `checked:` today.
 - Any AMEND in place and marked `⚑`. Any RESCOPE or REOPEN reflected in the

@@ -151,6 +151,7 @@ artifact unbounded, which is what `revisit` exists to replace.
 
 ## Done
 
+- Prior art stated: how published systems met this fork, citing the `FD` rows that pin them, the queries run where nothing matched, and any source still unpinned returned as owed research (`.planning/protocol/workflow.md` §Every stage looks outward).
 - The artifact carries every FIX; nothing else in the repo changed.
 - The flip ran only on PASS, or the row was closed only on a verified CLOSED.
 - Final message: verdict, FIX summary, FLAG list with the questions verbatim,

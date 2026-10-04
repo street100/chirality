@@ -144,6 +144,7 @@ name a roster row, or open one in the arc and say that you did.
 
 ## Done
 
+- Prior art stated: how published systems met this fork, citing the `FD` rows that pin them, the queries run where nothing matched, and any source still unpinned returned as owed research (`.planning/protocol/workflow.md` §Every stage looks outward).
 - `docs/arcs/parts/<arc>-<id>.md` filled, six sections, every §2 claim cited at
   `file:line`.
 - Frontmatter `status: draft`, or `blocked` with the NEEDS-AUTHOR list.

@@ -133,6 +133,7 @@ row instead.
 
 ## Done
 
+- Prior art stated: how published systems met this fork, citing the `FD` rows that pin them, the queries run where nothing matched, and any source still unpinned returned as owed research (`.planning/protocol/workflow.md` §Every stage looks outward).
 - `docs/elements/specs/E<NN>-<slug>-SPEC.md` filled, five sections.
 - Frontmatter `status: draft`, or `blocked` where §2 found the code refusing the
   chosen shape.

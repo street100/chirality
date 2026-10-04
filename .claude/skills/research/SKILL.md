@@ -64,6 +64,9 @@ and pin it `raw`; a PDF converted by `pdftotext -layout` pins `transcribed`; a
 page only `WebFetch` reaches is saved as the verbatim text of the sections
 needed and pinned `transcribed`, and the row says so. The author can widen the
 environment's network access in its settings.
+⚑ *2026-10-04, under Hermes in the podman sandbox:* `curl` read
+`https://www.rfc-editor.org/rfc/rfc8439.txt` at HTTP 200 and `web_search`
+answered. Probe again per session; the reading is the date's.
 
 ## Step 3: read the pin
 

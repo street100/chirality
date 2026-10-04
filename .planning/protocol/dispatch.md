@@ -67,6 +67,7 @@ exist to prevent, and so is stalling the queue over a rule that was already met.
 | what it may not read or touch | the bundle replaces the glossary, `PRINCIPLES.md`, and the sibling artifacts |
 | every attempt already ruled out, with the trap that killed it | so a re-dispatch does not repeat what the last one learned |
 | every measured fact the prompt asserts, each with the file and line it was measured at | the next section. The agent re-verifies each one at that location and reports drift |
+| the `FD` rows the stage leans on for prior art, or the `research` run that went out first | `workflow.md` §Every stage looks outward. A prompt with neither sends an agent to choose a shape blind |
 | the exact verification command, and the expected output | the agent proves its own claim before returning |
 | the stop condition, spelled out | end by naming the next element, then stop |
 

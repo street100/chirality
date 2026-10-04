@@ -30,6 +30,29 @@ object**, and it is upstream of a roster row: an object can be translated before
 anyone decides which row builds it. `docs/translations/README.md` holds the nine
 sections and `tools/xlat/xlat.sh` pins the sources every quote resolves into.
 
+## Every stage looks outward
+
+The author, 2026-10-04, verbatim: *"also engrain web research as a habit for
+everything"*, and of the work it serves, *"No lazy shit. The goal is to make it
+nice and fully rounded"*.
+
+So every stage that chooses or judges a shape (design, reconcile, spec, audit,
+revisit, implement) states how published systems met the same problem, citing
+the `FD` rows in `records/findings.md` that pin them. The fetch is still a
+`research` run of its own, per `dispatch.md` §What forces a dispatch, so the
+habit is carried by the loop:
+
+| when | who | what |
+|---|---|---|
+| before a stage goes out | the orchestrator | greps `records/findings.md` for the stage's fork. Where no `FD` row pins a source, one `research` run goes out first, and the stage prompt carries the `FD` id it returned |
+| inside the stage | the agent | may run `web_search` to learn what exists, and quotes only from a pin. A source it needs and no row pins is returned as owed research, and the orchestrator dispatches it before the artifact is accepted, the loop `reconcile.md` step 6 runs |
+| when nothing outside matches | the agent | says so with the queries it ran. An empty search is a finding, and an unstated one reads as a search never made |
+| implement | the agent | a syscall, a format or a published algorithm the code relies on is checked against its pinned specification, cited beside the code's claim |
+
+Reach is measured, never assumed: on 2026-10-04 `web_search` answered and
+`curl` from the sandbox read `https://www.rfc-editor.org/rfc/rfc8439.txt` at
+HTTP 200. `research/SKILL.md` Step 2 carries the check.
+
 **Minting is the graduation.** A unit of work is named in the arc's roster when
 the arc opens, cited as `<arc>/<id>` per
 `docs/decisions/decision-work-ids.md`, worked up in `parts/`, and given an `E#`
