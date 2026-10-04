@@ -66,7 +66,10 @@ written in shell. Until step 3 lands, E219 is `built` and not `enforced`.
     then case folded. The design's `-` alone (`:178-179`) would never split a
     compound type name, and 172 of the 365 `data` names in `lib/` are
     compound CamelCase. Under this split a declared `KeyHolder` or `UserAcl`
-    is caught, and `ro-oracle` and `placeholder` still pass (P5, P8).
+    is caught, and `ro-oracle` and `placeholder` still pass. P8 measured the
+    `-` split passing both. P5's word check splits at `-` alone
+    (`p3-word` over `str-split "-"`), so the case-boundary split is read off
+    the name list and not yet run natively. Step 2's check owes that reading.
   - **The word list reads every name a crypto module declares:** each `def`,
     `extern`, `porttype`, `data` type, constructor and field. The design names
     types, constructors and fields (`:177`). Its own gate row *"a crypto module
@@ -94,7 +97,7 @@ blob given on stdin. None is in the tree.
 |---|---|---|---|
 | `lib/module/sig-derive.chiral:53` `scan-syms` | the reader reuses `scan-syms` over whole forms (design §2 P1, `:88`) | `sig-derive` imports `lowering/upper/closconv` and `lowering/tal/sys-linkage` (`:14`, `:16`). Its resolved blob is 206,965 B in 14 extents, 8 of them `lowering/`. A judge importing it carries compiler modules for a 13-line function | constrains: the reader carries its own symbol walk under the `bo-` prefix and imports nothing under `module/` or `lowering/` |
 | `lib/surface/sexp.chiral:269` `read-all` | the top-level reader (design §2, `:74`) | the blob of `surface/sexp` is 28,036 B: `prelude/prelude`, `prelude/ord`, `prelude/list` and `surface/sexp`. P3 reads every blob it was given with it, the 857,342 B compiler blob included | agrees. §2's last paragraph records that the module is in the compiler's closure |
-| `lib/surface/parse.chiral:181-191` | binders are `lam`, `let` and `case` (design Q10, `:217`) | the surface heads are `type`, `->`, `=>`, `lam`, `let`, `case`, `do`, `cond`, `the` and `refine`. `do` binds a name (`try-do-bind`, `:345-349`), and an arrow's `(q name T)` triple binds one | constrains: the binder set is lam, let, case-arm variables, arrow triples and do-bind. P5 handles all of them except do-bind, which is unmeasured and is owed by step 1 |
+| `lib/surface/parse.chiral:181-191` | binders are `lam`, `let` and `case` (design Q10, `:217`) | the surface heads are `type`, `->`, `=>`, `lam`, `let`, `case`, `do`, `cond`, `the` and `refine`. `do` binds a name (`try-do-bind` at `:100`, called by `parse-do-stmt` at `:345-349`), and an arrow's `(q name T)` triple binds one | constrains: the binder set is lam, let, case-arm variables, arrow triples and do-bind. P5 handles all of them except do-bind, which is unmeasured and is owed by step 1 |
 | the owner rule | *"a name declared twice resolves to its nearest earlier declaration"* (`:137-138`) | P6: a crypto module names `User`, defined after it in the root. It compiles and runs, exit 4. P7: a crypto module `declare`s `who-of`, defined in a later module. It compiles and runs, exit 7. A duplicate `def` is refused (`duplicate label ... a`), and a duplicate `data` is refused (`lib/module/loader.chiral:566`, `:587`; measured `load: data redeclared: St`) | constrains: the owner is the extent of the defining form, mapped over the whole blob. `declare` is not a definition. Two gate rows and two mutants are added (§4) |
 | data fields | fields are names a module carries | P9: a field name does not resolve as a global (`load: unknown name nn`) | constrains: fields are not owner-map entries. They are word-list targets only |
 | the root's extent | every form sits in a keyed extent | the root gets no `(end-module ...)` (`bin/chirality-resolve.sh:299-303`). Its forms run to EOF | constrains: the reader keys the tail extent `<root>`. A root is outside the allowed set, so a crypto module naming a root's type is refused (P6) |
@@ -103,12 +106,12 @@ blob given on stdin. None is in the tree.
 | the allowed set | `prelude/*`, `crypto/*`, `capability/secret`, E215's port (design Q4) | `lib/capability/secret.chiral:15-16` imports `prelude/prelude` and `ports/ports`. P10: a crypto fixture naming `Secret` and `secret-seal` resolves 14 extents and reads 0 refusals. E215 has no SPEC (`docs/elements/specs/` holds none), so its port has no key | agrees. The entropy port's entry waits on E215's SPEC |
 | the arc's ports | each `.port` an element of this arc declares (design Q5) | no such `.port` exists. P11: a fixture `.port` in its own extent (`e219fx/port`) splits and is read like a `.chiral` | constrains: the port list lands holding the fixture key alone, with its reason |
 | the run set | every root holding a crypto extent, plus fixtures (design Q6) | 134 roots under `prog/*.prog`, `prog/samples/*.prog`, `tools/test/samples/*.prog` and `tools/test/samples/*.chiral`, plus the three crypto modules as roots, 137 blobs and 34,751,855 B. **Only the three crypto-module roots carry a crypto extent.** `crypto.sh` and `keccak-p.sh` write their fixtures inline (`tools/test/crypto.sh:89-97`, `tools/test/keccak-p.sh:65`). `shape-census-unreadable.chiral` is malformed on purpose and reads `unclosed ( at 1:5` | constrains: the front end resolves every root. The judge skips a blob with no crypto extent, and a blob that does not read fails unless its root is on the judge's skip list with a reason. The list has one entry today |
-| cost | reader 40 to 60 lines, census 60 to 100 (design `:243-246`) | P5, the reader, census and word list in one file, is 231 lines including stdin and debug output. It builds to 78,200 B in 0.16 s, reads the compiler blob in 46 ms, and reads all 137 blobs in 1.93 s. Resolving the 137 roots in shell takes 10.4 s | agrees roughly. §3 sizes from P5 |
+| cost | reader 40 to 60 lines, census 60 to 100 (design `:243-246`) | P5, the reader, census and word list in one file, is 240 lines, 231 of them non-blank, including stdin and debug output. It builds to 78,200 B in 0.16 s, reads the compiler blob in 46 ms, and reads all 137 blobs in 1.93 s. Resolving the 137 roots in shell takes 10.4 s | agrees roughly. §3 sizes from P5 |
 | the judge floor | E208's floor | `lib/evidence/` holds `ddc`, `harness`, `interp` and `test-floor`, with no `gate-judge` and no `judge.sh`. E208's ledger row reads `design` (`docs/elements/ledger.md:479`) | constrains: step 3 **waits on E208** steps 1 to 3: `gj-read-path`, `gj-stdin-lines`, `gj-row`, `gj-tally` and `judge_build` |
 | the judge's file kind | native (`:546`) | `records/author-calls.md:698`: raw `.chiral` plus the `.port` files it imports, with its entry a def. No judge is a `.prog` | constrains: the judge is `.chiral`, placed and named as E208's landed form places judges |
 | the judge's imports | the judge never imports what it judges (`docs/arcs/parts/enforcement-N10.md:222`) | the judge judges `crypto/*` and the arc's ports. It imports none of them. It reads them as text inside blobs the front end resolved | agrees |
 | judge mutants | the mutants of the design's §6 (`:256-262`) are defects in the reader and the rule | they are mutants of the judge's own logic, as E208's M-F and M-D are of the floor (`docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md:274-276`, `:318-321`): a scratch `lib/` with one `sed`, built by `judge_build`. A child run inherits stdin already read to EOF (E208 SPEC §2), so a mutant judge cannot be run as a child on the same input. How a mutant judge's verdict is read is E208's to land | constrains: the mutant rows take E208's landed M-F and M-D form, and they wait on `:703` if that form spawns a child |
-| the compiler's closure | no file in it imports `evidence/` | the compiler blob holds 62 extents, none under `crypto/` and none under `evidence/` | agrees: no generations are owed. Every step re-runs this check |
+| the compiler's closure | no file in it imports `evidence/` | the compiler blob holds 61 `(end-module ...)` markers plus the root's tail, 62 extents as the reader splits it, none under `crypto/` and none under `evidence/` | agrees: no generations are owed. Every step re-runs this check |
 | names | the prefixes `bo-` and `ur-` | 0 top-level `bo-` or `ur-` names in `lib/`. `br-` is taken (`lib/lowering/mach/emit-core.chiral:315`) | agrees |
 | the phase number | a new phase | the last registered phase is 38 (`tools/test/run-tests.sh:395`). 39 and 40 are claimed by E206's, E207's and E208's SPECs | constrains: the first free number at step 3's commit |
 
@@ -232,7 +235,9 @@ or on a question the design handed to it.
       `ur-exempt` is an `ur-word`.
   - It prints nothing.
 - **Check:** the closure check, and the scratch root of step 1 rebuilt over
-  `ur-census`, with the same readings.
+  `ur-census`, with the same readings. It adds one blob, new: a crypto module
+  declaring `KeyHolder` and `UserAcl`, which must read `ur-word` for both,
+  since no probe has yet run the case-boundary split natively.
 - **Size:** S to M, about 70 lines.
 
 ### Step 3: the fixtures, the judge and the front end. **Waits on E208** steps 1 to 3. Its mutant rows also wait on E208's landed judge-mutant form (M-F, M-D), and on `records/author-calls.md:703` if that form spawns a child
