@@ -1,0 +1,2231 @@
+Designing Tweakable Enciphering Schemes Using Public
+Permutations
+1 2 1
+Debrup Chakraborty , Avijit Dutta , and Samir Kundu
+1
+Indian Statistical Institute
+203 B.T. Road, Kolkata-700108
+E-mail: debrup@isical.ac.in, samirkundu3@gmail.com
+2
+Institute for Advancing Intelligence, TCG-CREST
+Salt Lake, Kolkata-700091
+E-mail: avirocks.dutta13@gmail.com
+Abstract. A tweakable enciphering scheme (TES) is a length preserving (tweakable) en-
+cryption scheme that provides (tweakable) strong pseudorandom permutation security on
+arbitrarily long messages. TES is traditionally built using block ciphers and the security
+of the mode depends on the strong pseudorandom permutation security of the underlying
+block cipher. In this paper, we construct TESs using public random permutations. Pub-
+lic random permutations are being considered as a replacement of block cipher in several
+cryptographic schemes including AEs, MACs, etc. However, to our knowledge, a systematic
+study of constructing TES using public random permutations is missing. In this paper, we
+give a generic construction of a TES which uses a public random permutation, a length
+expanding public permutation based PRF and a hash function which is both almost xor
+universal and almost regular. Further, we propose a concrete length expanding public per-
+mutation based PRF construction. We also propose a single keyed TES using a public
+random permutation and an AXU and almost regular hash function.
+1 Introduction
+Permutation Based Cryptography. A cryptographic permutation is a key-less pub-
+lic permutation that is designed to behave as a random permutation. In recent years
+cryptographic permutations have started to evolve as a useful primitive in parallel to the
+block ciphers. The primary feature of a cryptographic permutation is that it does not
+use any key and hence separate processing of the key and the data input is not required
+as in a block cipher. This makes cryptographic permutations a more efficient primitive
+compared to block ciphers in certain scenarios. The use of cryptographic permutation
+gained popularity during the SHA-3 competition [1], as several submitted candidates in
+the competition were based on this type of primitive. Furthermore, the selection of the
+permutation-based Keccak sponge function as the SHA-3 standard has generated ample
+confidence within the community for using this primitive [49]. In 2007, Bertoni et al. de-
+fined the cryptographic permutation based sponge function [8], which was initially aimed
+for hashing. Soon after, several efficient modes for encryption, authentication and au-
+thenticated encryption were developed [45, 6, 7]. Today, permutation based sponge-based
+[page 1]
+2 Debrup Chakraborty, Avijit Dutta, and Samir Kundu
+constructions have become a successful and a full-fledged alternative to the block cipher-
+based modes. In fact, in the first round of the ongoing NIST lightweight competition [47],
+24 out of 57 submitted constructions are based on cryptographic permutations, and out
+of 24, 16 permutation based proposals have qualified for round 2. These statistics, beyond
+any doubt, clearly depict the wide adoption of permutation based schemes [4, 5, 10, 16,
+27, 33] in parallel to the block cipher based designs. Apart from the modes, several cryp-
+tographic permutations have also been designed which are claimed to be efficient than
+standard block ciphers [9, 14, 5].
+Besides the permutation based designs of encryption/authentication schemes, a long line
+of research has been carried out in the study of designing block cipher and tweakable
+block cipher out of public random permutations. Even Mansour (EM) [3] and Iterated
+Even Mansour (IEM) ciphers are notable approaches in this direction. EM cipher is de-
+∆
+fined as EM(x) = π(x ⊕ k ) ⊕ k , where π is a public random permutation and k , k
+1 2 1 2
+are two independent keys. Iterating EM cipher for r ≥ 2 times with r independent
+permutations and r + 1 independent round keys defines the r-round IEM cipher, i.e.
+∆
+r
+EM (x) = kr+1 ⊕ πr(kr ⊕ πr−1(. . . (π2(k2 ⊕ π1(k1 ⊕ x)) . . .)). A long line of research has
+studied the security of r-round IEM [15, 26, 32, 28]. Recently, Chen et al. have designed
+two public permutation based PRFs [25] which have been proven to be secure beyond the
+birthday bound.
+Tweakable Enciphering Schemes. A Tweakable Enciphering Scheme or in short TES
+is a deterministic length preserving encryption scheme which provides security against
+adaptive chosen plaintext and ciphertext attacks, i.e., no efficient adversary should be
+able to distinguish ciphertexts from random strings and should not be able to tamper a ci-
+phertext so that it gets decrypted to something meaningful. The security requirement of a
+TES is very similar to that of a deterministic authenticated encryption (DAE) scheme [2].
+However, DAE schemes are not length preserving; the ciphertext resulting from the DAE
+is always expanded by the expansion factor defined by a specific DAE scheme. It is thus
+the length preserving property that makes TES a separate cryptographic primitive from
+DAE. The length preserving feature of TES makes it a suitable candidate for low level
+disk encryption [21, 17]. One can see a tweakable enciphering scheme as a tweakable block
+cipher [43] with arbitrary block lengths and are thus sometimes called wide block modes.
+Over the years, there have been several proposals of TES constructions and most of them
+are build on top of block ciphers. Constructions like CMC [38], EME [39], EME* [37],
+FMix [12], AEZ [40] are build only using block ciphers whereas XCB [44, 18], HCTR [51],
+HCH [21] uses both block ciphers and universal hash functions. There are few construc-
+tions of TES using stream ciphers [19, 50].
+[page 2]
+Designing Tweakable Enciphering Schemes Using Public Permutations 3
+Most block cipher based schemes have been proven to be secure assuming the block
+cipher to be a strong pseudorandom permutation, as these constructions require the
+decryption functionality of the block cipher for deciphering the ciphertext. However, there
+are some constructions such as FMix [12], AEZ [40] and FAST [17], which do not require
+the decryption functionality of the block cipher and hence their security can be proved
+under the assumption that the underlying block cipher is a pseudorandom function. Such
+schemes are called inverse free TESs. Moreover, the security of all these constructions
+1
+caps at birthday bound . Dutta and Nandi [35] proposed a tweakable block cipher based
+2
+TES and proved its security beyond the birthday bound assuming the underlying block
+cipher to be a tweakable strong pseudorandom permutation.
+Our Contributions. Although several modes for authentication, hash function, and au-
+thenticated encryption, have been developed using public permutations till date, to our
+knowledge, the only work which describes a TES built using a public random permuta-
+tion is [6]. The construction in [6] uses four round Luby Rackoff construction using two
+pseudorandom functions and the pseudorandom functions are constructed using public
+permutations. Concrete security bounds and formal security proofs for the TES scheme
+are not provided in [6] and to the best of our knowledge, there is no provably secure
+public permutation based TES scheme. We initiate a study of such a construction in this
+paper. Our concrete contributions are the following.
+1. First, we propose a generic construction of a public permutation based TES, called
+ppTES. Our proposal closely resembles the HCTR construction. ppTES is designed
+using a public permutation π, a length expanding public permutation based pseudo-
+′
+π
+3 ′
+random function F , where π and π are two independent public random permu-
+k
+tations over the same space. Additionally, ppTES uses a keyed hash function H ,
+k
+h
+which is required to be both almost xor universal (AXU) and almost regular (AR)
+′
+π
+(we further call such functions as AXUAR functions). We prove that if F is a se-
+k
+cure length expanding public permutation based PRF and the hash function is a
+secure AXUAR function, then ppTES is secure against adaptive chosen plaintext and
+ciphertext adversaries.
+2. As our second contribution, we construct a length expanding public permutation
+based PRF which we call ppCTR. ppCTR essentially is a counter mode of encryption
+1
+A cryptographic construction is said to be birthday bound secure if its security retains as long as the
+n/2
+number of queries is upto 2 , where n is the block size of the underlying primitive. In literaure, there
+are plenty of constructions which are birthday bound secure [20, 22, 17, 23].
+2
+A cryptographic construction is said to be beyond birthday bound secure if its security retains even
+n/2
+if the number of queries exceeds 2 , where n is the block size of the underlying primitive. Examples
+of beyond birthday bound secure construction includes [29, 46, 30, 31, 36, 34].
+3
+Informally, a length expanding PRF takes an input x and the number of blocks b and outputs b many
+n
+blocks, where block refers to an element of {0, 1} , for some fixed n.
+[page 3]
+4 Debrup Chakraborty, Avijit Dutta, and Samir Kundu
+where the block ciphers are replaced by the single round Even Mansour [3] construc-
+tion. We show that ppCTR offers a tight n/2 bit security. We use ppCTR and the
+PolyHash [52] function in ppTES construction to realize a concrete TES which we call
+ppHCTR. ppHCTR requires two keys and two independent public permutations.
+3. Finally, we propose ppHCTR+, a public permutation based TES which uses a single
+key and a single public permutation. Along with the permutation, ppHCTR+ also
+requires an AXUAR hash function and the only key required in ppHCTR+ is the
+hash key of the AXUAR hash function. We prove that ppHCTR+ is a birthday bound
+secure public permutation based TES.
+We would like to mention that any block-cipher based TES can be converted to a public
+permutation based scheme by replacing the block ciphers with a single round EM con-
+struction. But such direct replacement of block cipher by the EM scheme will require
+multiple keys, for example a direct replacement of the block cipher with the single round
+EM construction in HCTR mode results in a three keyed (along with the hash key)
+construction with two independent permutations. Whereas our proposed construction
+ppHCTR+ requires only the hash key and a single random permutation. Additionally,
+ppHCTR+ saves a few XOR counts compared to the direct replacement of the block ci-
+pher with single round EM construction. Also, ppHCTR+ provides comparable security
+to the existing block cipher based TES schemes.
+2 Preliminaries
+Basic Notations. For a finite set X , X ←$ X denotes that X is sampled uniformly at
+random from X . For a sequence of r random variables (X , . . . , X ), X , . . . , X ←$ X
+1 r 1 r
+denotes that Xi’s are independently and uniformly sampled from X . For q ∈ N, we write
+n
+[q] to refer to the set {1, . . . , q}. For n ∈ N, {0, 1} denotes the set of all binary strings of
+≥n
+length n and {0, 1} denotes the set of all binary strings of length at least n. Therefore,
+≥0
+{0, 1} is the set of all binary strings of arbitrary length (including the empty string
+∗ n ∗
+ε) and denoted by {0, 1} . An element of {0, 1} is called a block. For x ∈ {0, 1} , |x|
+denotes the length of x in bits. For s ∈ N, first(s, x) denotes the first s bits of a binary
+∗
+string x whose length is at least s. For x, y ∈ {0, 1} , x‖y denotes the concatenation of
+n
+x followed by y. For x, y ∈ {0, 1} , we write x ⊕ y to denote their bitwise xor. For any
+∗
+x ∈ {0, 1} , parse (x) parses x as x ‖x ‖ . . . ‖x where each x , for i ∈ [` − 1], is a block
+n 1 2 ` i
+1 2 s ∗ i
+and 0 ≤ |x`| ≤ n. For a sequence of elements x , x , . . . , x ∈ {0, 1} , we write x to
+a
+i
+denote the a-th block of the i-th element x . 〈j〉 denotes the n-bit binary representation
+n
+of a non negative integer j < 2 . For integers 1 ≤ b ≤ a, we write P(a, b) to denote
+a(a − 1) . . . (a − b + 1), where P(a, 0) = 1 by convention.
+n
+The set of all functions from X to Y is denoted by Func(X , Y). When Y = {0, 1} ,
+n
+then we denote Func(X , {0, 1} ) simply as Func (n) and sometimes we write Func(n) by
+X
+[page 4]
+Designing Tweakable Enciphering Schemes Using Public Permutations 5
+omitting X when the domain of the function is understood from the context. We denote
+the set of all n bit permutations by Perm(n).
+2.1 Security Definitions
+In this paper, we adapt the definitions of PRF and TES in the random permutation
+model.
+PRF Based on Public Random Permutation. Let F : K × X → Y be a keyed
+∆
+function from X to Y constructed using d many n-bit permutations π = (π , . . . , π ),
+1 d
+where K is called the key space, X is called the input space and Y is called the output
+space. We consider the Pseudo Random Function (PRF) security of F under public per-
+mutation model where we assume that π , . . . , π ←$ Perm(n) and the distinguisher D is
+1 d
+π ± ± ± ±
+given access to either (F ; π , . . . , π ) for a random key K ←$ K or (RF; π , . . . , π ) for
+K 1 1
+d d
+RF ←$ Func(X , Y). The superscript ± for the πi’s denotes that the distinguisher can query
+π in both the forward and reverse directions. Query of the distinguisher to π is called
+i i
+π
+the primitive query and query to F or RF is called the construction query. We define
+K
+the PRF advantage of F in public permutation model with respect to the distinguisher
+D that makes q construction queries and total q primitive queries as
+p
+π ± ± ± ±
+∆
+PRF F ;π ,...,π RF;π ,...,π
+K 1 d 1 d
+Adv (D) = | Pr[D → 1] − Pr[D → 1] |,
+F
+where K ←$ K, π , . . . , π ←$ Perm(n) and RF ←$ Func(X , Y). F is said to be a (q, q , t)-
+1 d p
+∆
+PRF PRF
+secure PRF if Adv (q, q , t) = max Adv (D) ≤ , where the maximum is taken
+F p D F
+over all distinguishers D that makes q construction queries, total qp primitive queries and
+runs for time at most t.
+TES Based on Public Random Permutation. Let K, T and M be three non-empty
+finite sets. A tweakable enciphering scheme (TES) T is defined by a pair of efficient
+algorithms T = (Enc, Dec), where Enc : K × T × M → M and Dec : K × T × M →
+∆
+M. Let Enc and Dec be constructed by d many n-bit permutations π = (π , . . . , π ),
+1 d
+π π π
+then we call them by Enc and Dec . For all k ∈ K and all T ∈ T , Enc (T, ·) is a
+k
+π
+length preserving permutation over M, i.e., |Enc (T, M )| = |M | for all M ∈ M. For
+k
+the correctness, one requires that for all k ∈ K, for all T ∈ T , and for all M ∈ M,
+π π
+Dec (T, Enc (T, M )) = M . A tweakable permutation with tweak space T and domain
+k k
+˜ ˜
+M is a mapping Π : T × M → M such that for all tweak T ∈ T , M 7→ Π(T, M ) is a
+T
+˜ ˜
+permutation of M. We often write Π (M ) for Π(T, M ). TP(T , M) denotes the set of all
+such tweakable permutations.
+We consider the tweakable Strong Pseudo Random Permutation (tSPRP) security of
+T in public permutation model where we assume that π , . . . , π ←$ Perm(n) and the
+1 d
+π π ± ±
+distinguisher D is given access to either the oracles (T.Enc ; T.Dec ; π , . . . , π ) for a
+K K
+1 d
+[page 5]
+6 Debrup Chakraborty, Avijit Dutta, and Samir Kundu
+˜ ˜−1 ± ± ˜
+random key K ←$ K or the oracles (Π; Π ; π , . . . , π ) for Π ←$ TP(T , M). We call such
+1
+d
+a distinguisher as Chosen Ciphertext Attack (CCA) distinguisher. We define the tSPRP
+advantage of T in public permutation model with respect to the CCA distinguisher D
+that makes q encryption queries to the first oracle, q decryption queries to the second
+e d
+oracle and altogether q primitive queries as
+p
+∆ π π ± ± ˜ ˜−1 ± ±
+tSPRP T.Enc ;T.Dec ;π ,...,π Π;Π ;π ,...,π
+K K 1 d 1 d
+Adv (D) = | Pr[D → 1] − Pr[D → 1] |,
+T
+˜
+where K ←$ K, π , . . . , π ←$ Perm(n) and Π ←$ TP(T , M). T is said to be a (q , q , q , `, σ, t)-
+1 d e d p
+secure tSPRP if
+∆
+tSPRP tSPRP
+Adv (q , q , q , `, σ, t) = max Adv (D) ≤ ,
+T e d p T
+D
+where the maximum is taken over all CCA distinguishers D that run at most time t and
+make q encryption, q decryption and altogether q primitive queries with a maximum
+e d p
+of ` data blocks present in a single encryption or decryption queried message and total
+σ many data blocks queried throughout all the encryption and decryption queries.
+In all of the above definitions of security advantage, we omit the time parameter t for
+4
+information-theoretic distinguisher . In the rest of the paper, we assume information-
+theoretic non-trivial distinguishers, i.e., they do not ask duplicate queries or queries
+to which they already can compute the answers by themselves from the earlier query-
+response. Since, we assume the distinguishers are computationally unbounded, without
+loss of generality, we limit the distinguishers to be deterministic.
+Almost (XOR) Universal and Almost Regular Hash Function. Let K , X be
+h
+n
+two non-empty finite sets and H be an n-bit keyed function H : Kh × X → {0, 1} .
+Then, H is said to be an -Almost Xor Universal (AXU) hash function if for any distinct
+′ n
+X, X ∈ X and for any δ ∈ {0, 1} ,
+′
+Pr[K ←$ K : H (X) ⊕ H (X ) = δ] ≤ . (1)
+h h Kh Kh
+Moreover, H is said to be an -Almost Regular (AR) hash function if for any X ∈ X and
+n
+for any δ ∈ {0, 1} ,
+Pr[K ←$ K : H (X) = δ] ≤ . (2)
+h h K
+h
+A keyed hash function is said to be an ( ,  )-AXUAR hash function if it is  -AXU
+axu reg axu
+and  -AR hash function.
+reg
+PolyHash Function. PolyHash [52] is one of the popular examples of algebraic hash
+n ∗
+function, defined as follows: for a fixed key k ∈ {0, 1} and for a message M ∈ {0, 1} ,
+h
+∗
+we first apply a padding rule 0 i.e., pad the minimum number of zeros to the end of M ,
+4
+An information-theoretic distinguisher is the one who is computationally unbounded but can make a
+limited number of queries to its available oracles.
+[page 6]
+Designing Tweakable Enciphering Schemes Using Public Permutations 7
+so that the total number of bits in the padded message becomes a multiple of n. Let the
+∗
+padded message be M = M1‖M2‖ . . . ‖M where l = d|M |/ne and for each i, |Mi| = n.
+l
+Then,
+l+1 l 2
+Poly (M ) = M · k ⊕ M · k ⊕ . . . ⊕ M · k ⊕ 〈|M |〉 · k , (3)
+k 1 h 2 h l h h
+h
+∗
+where l is the number of blocks of M and the multiplications in Eqn. (3) are in the
+n 2
+field GF(2 ). If M = ε, the empty string, we define Poly (ε) = k ⊕ kh. Note that
+k h
+h
+∗
+the use of the non-injective padding rule (i.e., appending 0 at the end of the message)
+does not make the hash function insecure as the definition includes the message length
+information which is the safeguard against the xor universal attack. The following result
+n n
+says that the PolyHash defined in Eqn. (3) with an n-bit key, is an (`/2 , `/2 )-AXUAR
+hash function, where ` is the maximum number of message blocks. Proof of the lemma
+is straightforward and hence omitted.
+n n
+Lemma 1. PolyHash as defined in Eqn. (3) is (`/2 , `/2 )-AXUAR hash function.
+2.2 An Useful Result
+Let T be a public permutation based tweakable enciphering scheme over the message
+space M and the tweak space T . Let us assume that T is based on d many permuta-
+tions π , . . . , π . Let $ and $ are two functions sampled uniformly and independently
+1 d 0 1
+from Func(M, M) and π , . . . , π are d many n-bit random permutations sampled uni-
+1 d
+formly and independently from Perm(n). Then, the following result says that a uniform
+length-preserving random permutation is very close to a uniform length-preserving ran-
+dom function. More formally,
+∗
+Theorem 1. Let T be a public permutation based TES over a message space M ⊆ {0, 1}
+which is based on d many n-bit independent random permutations π , . . . , π . Let $
+1 d 0
+and $ are two functions sampled uniformly and independently from Func(M, M) and
+1
+π , . . . , π are d many n-bit random permutations sampled independently to $ and $ .
+1 d 0 1
+Then, for any information theoretic non-trivial CCA distinguisher D, making altogether
+q encryption and decryption queries and total q primitive queries, we have,
+p
+π π ± ± ± ±
+tSPRP T.Enc ;T.Dec ;π ,...,π $0;$1;π ,...,π
+K K 1 d 1 d
+Adv (D) ≤ | Pr[D → 1] − Pr[D → 1]|
+T
+︸ ︷︷ ︸
+±rnd
+Adv (D)
+T (4)
+q(q − 1)
+`
++ , where m = min{` : M ∩ {0, 1} 6= φ}.
+m+1
+2
+The above result has been already been used in the standard model in several places
+including in [13, 42]. The proof of Theorem 1 is very similar to the proof given in [42] and
+hence we omit it here.
+[page 7]
+8 Debrup Chakraborty, Avijit Dutta, and Samir Kundu
+2.3 H-Coefficient Technqiue
+In this section, we briefly discuss the H-Coefficient Technique, which was introduced by
+Patarin [48] and regained attention since the work of Chen and Steinberger [24] to analyze
+the security of iterated Even-Mansour [3] cipher. Since then, it has been successfully used
+as a tool to upper bound the statistical distance between the responses of two interactive
+systems and is typically used to prove the pseudo randomness of several constructions
+against information theoretic distinguishers. We consider a information theoretic deter-
+ministic distinguisher D with access to either the real oracle, i.e., the construction of our
+interest, or the ideal oracle which is usually considered to be a uniform random func-
+tion or permutation. The collection of all the queries made by D to the oracle and the
+responses received by D from the oracle, is called the attack transcript of D, denoted as
+τ . Sometimes, we allow the oracle to release more internal information to D only after it
+completes all its queries, but before it outputs the decision bit. In this case, the transcript
+of D includes the additional information about the oracle and clearly the maximum dis-
+tinguishing advantage of D in this setting can not be less than that of without additional
+information. The transcript τ is a random variable and the randomness of the distribution
+of τ comes only from the randomness of the oracle with which D interacts.
+Let T and T denote the random variable that takes the transcript τ resulting from the
+re id
+interaction between D and the real world or between D and the ideal world respectively.
+The probability of realizing a transcript τ in the real (resp. ideal) world is called the real
+(resp. ideal) interpolation probability. A transcript τ is said to be attainable with respect
+to D if its ideal interpolation probability is non-zero (i.e., Pr[T = τ ] > 0). We denote
+id
+the set of all attainable transcripts by V. Following these notations, we state the main
+theorem of H-Coefficient Technique [48, 24] as follows:
+Theorem 2 (H-Coefficient Technique). Let D be a fixed deterministic distinguisher
+that has access to either the real oracle O or the ideal oracle O . Let V = V ∪ V ,
+re id g b
+V ∩ V = ∅, be some partition of the set of all attainable transcripts of D. Suppose there
+g b
+exists  ≥ 0 such that for any τ ∈ V ,
+ratio g
+Pr[T = τ ]
+re
+≥ 1 − ratio,
+Pr[T = τ ]
+id
+and there exists  ≥ 0 such that Pr[T ∈ V ] ≤  . Then,
+bad id b bad
+∆
+Oid O O
+re id
+Adv (D) = | Pr[D → 1] − Pr[D → 1]| ≤  +  . (5)
+ratio bad
+O
+re
+3 HCTR Construction
+HCTR is one of the popular tweakable enciphering modes, proposed by Wang et al. [51],
+that turns an n-bit strong pseudorandom permutation into a variable length tweakable
+[page 8]
+Designing Tweakable Enciphering Schemes Using Public Permutations 9
+HCTR.Enck,k (T, M ) HCTR.Deck,k (T, C)
+h h
+1. M ‖ . . . ‖M ← parse (M ); 1. C ‖ . . . ‖C ← parse (C);
+1 l n 1 l n
+2. ML ← M1; MR ← (M2‖ . . . ‖Ml); 2. CL ← C1; CR ← (C2‖ . . . ‖Cl);
+3. U ← M ⊕ Poly (M ‖T ); 3. V ← C ⊕ Poly (C ‖T );
+L k R L k R
+h h
+−1
+4. V ← Ek (U ); Z ← U ⊕ V ; 4. U ← E (V ); Z ← U ⊕ V ;
+k
+5. for i = 1 to l
+5. for i = 1 to l
+6. S ← E (Z ⊕ i) ;
+i k 6. S ← E (Z ⊕ i) ;
+i k
+∆ ∆
+7. S = S ‖ . . . ‖S ;
+1 l 7. S = S1‖ . . . ‖Sl;
+8. CR ← first(|MR|, S) ⊕ MR; 8. M ← first(|C |, S) ⊕ C ;
+R R R
+9. C ← V ⊕ Poly (C ‖T );
+L k R 9. ML ← U ⊕ Poly (MR‖T );
+h k
+h
+10. return (M ‖M );
+10. return (CL‖CR); L R
+Fig. 3.1. HCTR construction based on an n-bit block cipher E and an n-bit Polyhash function. Left
+k
+part of the algorithm is the encryption function and right part is the decryption function.
+strong pseudorandom permutation. The encryption and decryption algorithm of HCTR
+is shown in Fig. 3.1 and its pictorial representation is shown in Fig. 3.2.
+We explain the encryption algorithm of HCTR using an example. The decryption
+algorithm can be understood in a similar way. Suppose the input message M = (M ‖M )
+1 2
+and for the sake of simplicity, we assume that |M | = |M | = n, i.e., M consists of two
+1 2
+full blocks. Therefore, in step (2) of the algorithm, the variable M is assigned to M
+L 1
+and M is assigned to M . In step (3) of the algorithm, we evaluate the poly hash Poly
+R 2
+kh
+3 2
+on (M ‖T ) which results to M · k ⊕ T · k ⊕ 〈|M | + |T |〉 · k which is xored with
+2 2 2 h
+h h
+the n-bit value M to produce U . In step (4), we take the xor of U and its encryption
+1
+V = E (U ) to produce Z. In step (6), we compute the key stream S = S ‖S where each
+k 1 2
+|S1| = |S2| = n. Since, |MR| = n, CR will be M2 ⊕ S1, which becomes the input along
+with tweak T to the poly hash function Poly . Evaluation of the poly hash on input
+kh
+3 2
+C ‖T results to C · k ⊕ T · k ⊕ 〈|C | + |T |〉 · k . Then the result is xored with V to
+R R R h
+h h
+produce C , which is returned along with C as the encryption of M = M ‖M .
+L R 1 2
+Wang et al. [51] have shown that HCTR is a secure TES against all adaptive chosen plain-
+n/3
+text and chosen ciphertext adversaries that make roughly 2 encryption and decryption
+2 n
+queries. Later Chakraborty and Nandi [20] improved its security bound to O(σ /2 ),
+where σ is the total number of message blocks among all q queries. Recently, Dutta and
+Nandi [35] proposed a tweakable block cipher based HCTR, called tweakable HCTR, and
+showed its security beyond the birthday bound.
+Remark 1. In [51], authors defined the output of the PolyHash to be the hash key k for
+h
+ε. But that definition of the PolyHash function leads to an attack on the construction
+[page 9]
+10 Debrup Chakraborty, Avijit Dutta, and Samir Kundu
+M1 M2M3 Ml T
+h
+K
+⊕
+Poly
+U
+Z
+E Ctr
+K ⊕ EK
+V
+h
+K
+⊕
+Poly
+C1 C2 C3 Cl
+Fig. 3.2. HCTR construction with tweak T and message M ‖M ‖ . . . ‖M and the corresponding cipher-
+1 2 l
+text C1‖C2‖ . . . ‖Cl. Poly is the polynomial hash function with hash key Kh. CtrE is the block cipher
+K K
+h
+based counter mode of encryption.
+as reported in [41]. This attack does not work if the message space contains messages of
+length at least n + 1. We redefine the output of the PolyHash for an empty input string
+2
+to be k ⊕ kh, which eliminates the message length restriction.
+h
+Motivated by HCTR, we first replace the block cipher based counter mode part of HCTR
+with a public permutation based length expanding PRF, and the block cipher E (see
+K
+Fig. 3.2) with a public permutation π. We show that such combination yields a secure
+public permutation based TES, which we call ppTES as described in section 4. In section
+6, we construct a public permutation based length expanding PRF, which we call ppCTR.
+Using ppCTR along with the the PolyHash function, we instantiate ppTES to realize a
+public permutation based TES, which we call ppHCTR. However, ppHCTR requires two
+independent public permutations, a key for the ppCTR and another independent hash
+key for the PolyHash function. Next, we go one step further to reduce the number of
+keys and permutations used in ppHCTR and come up with a single keyed (for the Poly-
+Hash function) and single permutation based TES construction, ppHCTR+. We describe
+ppHCTR+ in section 7.
+4 ppTES : A Generic Public Permutation Based TES
+ppTES is based on three cryptographic components: (i) an n-bit public random permuta-
+∗ n
+tion π , (ii) an AXUAR hash function H which maps {0, 1} to {0, 1} , and (iii) a public
+1 k
+h
+π2
+permutation based length expanding PRF F , where π is a n-bit independent public
+2
+k
+[page 10]
+Designing Tweakable Enciphering Schemes Using Public Permutations 11
+≥n
+random permutation independent of π . The message space of ppTES is {0, 1} and the
+1
+tw
+tweak space is {0, 1} . The working principle of ppTES is exactly same as HCTR where
+the block cipher is replaced by a public permutation π and the counter mode encryption
+1
+π2
+is replaced by a public permutation based length expanding PRF F . The algorithmic
+k
+description of encryption and decryption function of ppTES is shown in Fig. 4.1. The
+π
+2
+description in Fig. 4.1 mentions F , which is a length expanding PRF. We describe this
+k
+primitive next.
+π ,π π ,π
+1 2 1 2
+ppTES.Enc (T, M ) ppTES.Dec (T, C)
+k,kh k,kh
+1. M1‖ . . . ‖Ml ← parse (M ); 1. C1‖ . . . ‖Cl ← parse (C);
+n n
+2. M ← M ; M ← (M ‖ . . . ‖M ); 2. C ← C ; C ← (C ‖ . . . ‖C );
+L 1 R 2 l L 1 R 2 l
+3. U ← ML ⊕ Hk (MR‖T ); 3. V ← CL ⊕ Hk (CR‖T );
+h h
+−1
+4. V ← π (U ); Z ← U ⊕ V ; 4. U ← π (V ); Z ← U ⊕ V ;
+1 1
+∆ π ∆ π
+2 2
+5. S = S ‖ . . . ‖S ← F (Z, l); 5. S = S ‖ . . . ‖S ← F (Z, l);
+1 `−1 k 1 `−1 k
+6. CR ← first(|MR|, S) ⊕ MR; 6. MR ← first(|CR|, S) ⊕ CR;
+7. C ← V ⊕ H (C ‖T ); 7. M ← U ⊕ H (M ‖T );
+L kh R L kh R
+8. return (C ‖C ); 8. return (ML‖MR);
+L R
+Fig. 4.1. ppTES based on an n-bit public random permutations π , an AXUAR hash function H
+1 kh
+π
+2 ≥n
+and a public permutation based length expanding PRF F . M ∈ {0, 1} is the input message and
+k
+tw
+T ∈ {0, 1} is the tweak. Left part of the algorithm is the encryption function and right part is the
+decryption function.
+As in case of HCTR to explain the encryption algorithm we use a two block message
+M = (M ‖M ), where |M | = |M | = n. On input M , in step (2) of the algorithm, the
+1 2 1 2
+variable M is assigned to M and M is assigned to M . In step (3) of the algorithm,
+L 1 R 2
+we evaluate the hash value Hk on (M2‖T ) which is xored with the n-bit value M1 to
+h
+produce U . In step (4), we take the xor of U and its permuted value V = π (U ) to
+1
+produce Z. In step (5), we compute the key stream S = S using length expanding PRF
+1
+π
+2
+F where |S | = n. Since, |M | = n, C will be M ⊕ S , which becomes the input
+1 R R 2 1
+k
+along with tweak T to the hash function H . Then the resulting hash value is xored with
+kh
+V to produce C , which is returned along with C as the encryption of M = M ‖M .
+L R 1 2
+4.1 Length Expanding Pseudorandom Function
+n ni
+For an arbitrary large positive integer L, Let F ⊆ Func({0, 1} × N, ∪ {0, 1} ), such
+0<i≤L
+that F ∈ F if and only if the following two conditions are satisfied:
+[page 11]
+12 Debrup Chakraborty, Avijit Dutta, and Samir Kundu
+n
+1. For every x ∈ {0, 1} and every b ∈ [L], |F (x, b)| = nb.
+n ′ ′ ′ ′
+2. For every x ∈ {0, 1} and every b, b ∈ [L], b ≥ b , first(nb , F (x, b)) = F (x, b ).
+We call a uniform random element of F a length expanding random function.
+In Fig. 4.2 we give an algorithmic description of a length expanding random function
+ρ. The algorithm depicts ρ as a lazy sampler which gives as output ρ(x, b) upon receiving
+a query (x, b). For any input (x, b), it first checks whether x is a fresh element or not.
+nb
+If it is fresh, then it samples b many blocks uniformly at random from {0, 1} . If it is
+′
+not fresh, then it first checks whether the number of requested blocks b in the earlier
+query for input x is less than the number of requested blocks in the current query for the
+′
+same input. In that case, it first fetches b many blocks which are already stored at T[x],
+′
+and then samples the remaining blocks, i.e., b − b blocks independently and uniformly
+′
+n(b−b ) ′
+at random from {0, 1} which is appended with the first b many fetched blocks and
+finally updates the entry T[x] with the output of the current query. The final case is if
+the number of requested blocks in the current query for input x is less than the number
+of requested blocks in the earlier query with the same input. Then it fetches the first b
+′
+many blocks out of b many blocks which are already stored at T[x] and returns it.
+Informally, length expanding pseudorandom function is a function which is indistin-
+guishable from a length expanding random function by any efficient distinguisher. For
+the sake of our construction, we require a public permutation based length expanding
+PRF which we formally define next.
+Definition 1. Public Permutation Based Length Expanding PRF . Let L be an
+n ni
+arbitrary large positive integer and let F : K × {0, 1} × [L] → ∪ {0, 1} be a keyed
+1≤i≤L
+∆
+function based on d many n-bit permutations π = (π , . . . , π ) such that for any input
+1 d
+n π n
+(x, b) ∈ {0, 1} × [L], F (x, b) returns (y , . . . , y ) where each y ∈ {0, 1} . We consider
+1 b i
+k
+the length expanding PRF security of F under public permutation model where we assume
+that π1, . . . , πd ←$ Perm(n) and the distinguisher D is given access to either of the world
+π ± ± ± ±
+(F , π , . . . , π ) for a random key K ←$ K or (ρ, π , . . . , π ), where ρ works as shown in
+K 1 d 1 d
+Fig 4.2. We define the LENPRF advantage of F in public permutation model with respect
+to the distinguisher D that makes q construction queries and total q primitive queries as
+p
+∆ π ± ± ± ±
+LENPRF F ,π ,...,π ρ,π ,...,π
+K 1 d 1 d
+Adv (D) = | Pr[D → 1] − Pr[D → 1] |,
+F
+where K ←$ K, π1, . . . , π ←$ Perm(n). F is said to be a (q, qp, σ, t)-secure LENPRF if
+d
+∆
+LENPRF LENPRF
+Adv (q, q , σ, t) = max Adv (D) ≤ , where the maximum is taken over
+p D
+F F
+all distinguishers D that makes q construction queries with total σ = (b +. . .+b ) blocks,
+1 q
+where bi is the number of blocks requested at i-th construction query. It also makes total
+q primitive queries and runs for time at most t. As before, for information theoretic
+p
+distinguisher, we omit the time parameter t and in the rest of the paper, we assume the
+distinguisher is information theoretic.
+[page 12]
+Designing Tweakable Enciphering Schemes Using Public Permutations 13
+Algorithm for ρ
+1. initialize:
+n
+2. for all x ∈ {0, 1}
+3. T[x] ← ⊥; L[x] ← ⊥;
+4. end for;
+′ ′
+5. on input (x, b) 6= (x , b );
+′
+6. if x = x
+′
+7. if b > b , then
+′
+∆
+n(b−b )
+8. Y = (y ′ , y ′ , . . . , y ) ←$ {0, 1} ;
+b +1 b +2 b
+9. T[x] ← T[x]‖Y ; L[x] ← b; return T[x];
+′
+10. else return T[x ] ;
+1,...,b
+11. end if;
+12. else
+∆
+nb
+13. Y = (y1, . . . , yb) ←$ {0, 1} ;
+14. T[x] ← Y ; L[x] ← b;
+15. return T[x];
+16. end if;
+Fig. 4.2. Algorithm corresponding to a length expanding random function. T[x]1,...,b denotes the first b
+many blocks stored at the x-th entry of table T.
+Remark 2. The length expanding PRF is a weaker notion than the notion of variable
+output length PRF [11]. For a length expanding PRF, if two queries have the same input
+with different number of requesting blocks, then one output is a prefix of other. In case
+of variable output length PRF, outputs for two queries are completely random even if
+they have the same input with different number of requesting blocks.
+4.2 Security of ppTES
+In this section, we show that if π , π ←$ Perm(n) are two independently sampled n-bit
+1 2
+n
+public random permutations, K ←$ {0, 1} be a uniformly sampled n-bit key, H is an
+π
+2
+( ,  )-AXUAR n-bit keyed hash function and F is a secure public permutation
+axu reg
+K
+based length expanding PRF, then ppTES is a public permutation based secure TES
+against all (q , q , q + q , `, σ) information theoretic adaptive CCA distinguishers that
+e d p1 p2
+make q many encryption, q many decryption queries with total σ many blocks queried
+e d
+∆
+among all q = qe + q queries and ` is the maximum number of message blocks present
+d
+in a single encryption or decryption query. Moreover, it also makes q primitive queries
+p
+1
+to π and q primitive queries to π . Formally, the following result bounds the tSPRP
+1 p 2
+2
+advantage of ppTES in public permutation model.
+[page 13]
+14 Debrup Chakraborty, Avijit Dutta, and Samir Kundu
+Theorem 3. Let K be a finite and non-empty set, π , π ←$ Perm(n) be two indepen-
+h 1 2
+n
+dently sampled n-bit public random permutations and K ←$ {0, 1} be an n-bit random
+∗ n
+key. Let H : K × {0, 1} → {0, 1} be an ( ,  )-AXUAR n-bit keyed hash function.
+h axu reg
+π2
+Let F be a secure LENPRF. Then, for any (q , q , q + q , `, σ) information theoretic
+e d p p
+K 1 2
+adaptive CCA distinguisher D against the tSPRP security of ppTES[π , π , K, H] in the
+1 2
+public permutation model, there exists a LENPRF adversary B against the length expand-
+π
+2
+ing PRF security of F in the public permutation model, where σ is the total number of
+K
+message blocks queried, such that
+2
+q q(q − 1)
+tSPRP LENPRF 2
+Adv (D) ≤ Adv (B) + q  + 2qq  + + .
+axu p reg
+ppTES F 1
+n+1 n+1
+2 2
+The proof of this result is given in section 5.
+5 Proof of Theorem 3
+As a matter of convenience, we refer to the construction ppTES[π , π , K, H] as simply
+1 2
+ppTES when the underlying primitives are assumed to be understood.
+5.1 Initial Set Up
+By Theorem 1, we have
+q(q − 1)
+tSPRP ±rnd
+Adv (D) ≤ Adv (D) + , (6)
+ppTES ppTES
+n+1
+2
+where recall that n is the minimum message length allowed for ppTES. Therefore, we
+bound the ±rnd advantage of ppTES. Let D be any information theoretic non-trivial adap-
+tive deterministic CCA distinguisher with access to the oracles in either of the following
+π1,π2 π1,π2 ± ±
+two worlds: in the real world it interacts with O = (ppTES.Enc , ppTES.Dec , π , π )
+re
+K,K K,K 1 2
+h h
+for an n-bit random key K, a random hash key K and two independent n-bit random
+h
+± ±
+permutations π and π or in the ideal world it interacts with O = ($ , $ , π , π ),
+1 2 id 0 1 1 2
+where $0 and $1 are two independent random functions that output uniform random
+strings for every distinct input. Now, our goal is to upper bound the maximum advan-
+tage in distinguishing the real world from the ideal one.
+π1,π2
+For doing this, as the first step of the proof, we replace F with the function ρ as
+K
+∗
+described in Fig. 4.2. We call the resulting construction as ppTES . This replacement
+′
+π
+comes at the cost of the length expanding PRF security of F in the random permutation
+K
+model, where the PRF adversary B simulates D as follows: it first samples a hash key
+K ←$ K and an n-bit random permutation π ←$ Perm(n). Then, for any input (M, T ),
+h h
+it computes
+Z ← π (H (M ‖T ) ⊕ M ) ⊕ H (M ‖T ) ⊕ M .
+1 Kh R L Kh R L
+[page 14]
+Designing Tweakable Enciphering Schemes Using Public Permutations 15
+|M | |M |
+Then it calls its own oracle with (Z, d e) as input and receives the nd e bit output S.
+n n
+Then it masks the first |M | bits of S with M and produces the ciphertext blocks C
+R R R
+which is hashed along with T and the hash output is masked with π1(HK ((MR‖T )⊕ML)
+h
+to generate the first ciphertext block C . For any primitive query x made by D to π , B
+L 1
+accordingly returns the value π (x). Similarly, it returns the response for backard query
+1
+to π . For any primitive query x made by D to π , B forwards the query to its own oracle
+1 2
+and returns the received response. Similarly, it returns the response for backward query
+to π2. Finally B outputs the same bit as returned by D. Therefore, we have
+±rnd LENPRF ±rnd
+Adv (D) ≤ Adv (B) + Adv (D) . (7)
+∗
+ppTES F ppTES
+︸ ︷︷ ︸
+∗
+δ
+5.2 Attack Transcript
+∗
+Our main goal is to bound δ , i.e., we need to distinguish the two worlds: the real
+∗ π1,π2 ∗ π1,π2 ± ±
+world Ore = (ppTES .Enc , ppTES .Dec , π , π ) from the ideal world Oid =
+K,K K,K 1 2
+h h
+± ±
+($ , $ , π , π ), where K is an n-bit random key, K is a random hash key and π , π
+0 1 h 1 2
+1 2
+are two independent n-bit random permutations. Since, we consider the maximum distin-
+guishing advantage, let us assume that D be the information theoretic non-trivial adaptive
+CCA distinguisher for which the distinguishing advantage is maximum. Let D makes qe
+(resp. q ) encryption (resp. decryption) queries and q primitive queries to π and q
+d p 1 p
+1 2
+primitive queries to π . Since, our proof is in random permutation model, D can query
+2
+the primitive in forward and reverse direction. After the interaction is over, the real world
+returns the hash key K and the ideal world samples a dummy hash key K ←$ K and
+h h h
+∆
+1 1 1 2 2 2
+returns it to D. Finally, D outputs a single bit. Let τ = {(T , M , C ), (T , M , C ),
+q q q
+. . . , (T , M , C )} be the list of construction queries and responses (i.e., including en-
+∆ ∆
+cryption and decryption queries), τp = {(x1, y1), (x2, y2), . . . , (xq , yq )} and τp =
+1 p p 2
+1 1
+{(u , v ), (u , v ), . . . , (u , v )} be the two list of primitive queries and responses to
+1 1 2 2 q q
+p p
+2 2
+′
+π and π respectively made by D. The triplet τ = (τ, τ , τ , K ) constitutes the query
+1 2 p1 p2 h
+transcript of the attack.
+5.3 Definition and Probabilty of Bad Transcripts
+In this section, we define bad transcripts and bound their probability in the ideal world.
+′ i i i i
+From transcript τ , we derive the following notation: for i ∈ q, U = M ⊕H (M ‖ . . . ‖M ‖T ),
+i k
+1 h 2 l
+i
+i i i i
+V = C ⊕ H (C ‖ . . . ‖C ‖T ) and Z = U ⊕ V . Having set up the notation, we identify
+i 1 kh 2 l i i i
+i
+an event to be bad if for any two construction queries there is a collision in the Zi values
+or there is a non-trivial input or output collision of the permutation π .
+1
+∗ ′ ′
+Definition 2 (Bad Transcript for ppTES ). An attainable transcript τ = (τ, τ , τ , K )
+p h
+p
+∗
+is called bad for ppTES if any of the following conditions hold:
+[page 15]
+16 Debrup Chakraborty, Avijit Dutta, and Samir Kundu
+i j
+- B.1 : ∃ i 6= j ∈ [q] such that, U = U .
+i j
+- B.2 : ∃ i 6= j ∈ [q] such that V = V .
+i
+- B.3 : ∃ i ∈ [q] and j ∈ [q ] such that U = x .
+p j
+i
+- B.4 : ∃ i ∈ [q] and j ∈ [q ] such that V = y .
+p j
+i j
+- B.5 : ∃ i, j ∈ [q] such that Z = Z .
+Lemma 2. Let Tid be the random variable that takes the transcript resulting from the
+interaction between the distinguisher and the ideal world and V be the set of all attainable
+b
+∗
+bad transcripts for ppTES . Then we have,
+2
+q
+2
+Pr[T ∈ V ] ≤  = q  + 2qq  + .
+id b bad axu p reg
+n+1
+2
+Proof. By the union bound,
+4
+∑
+Pr[T ∈ V ] ≤ Pr[B.i] + Pr[B.5 | B.1 ∧ B.2 ∧ B.3 ∧ B.4]. (8)
+id b
+i=1
+In the following, we bound the probability of all the bad events individually. The lemma
+will follow by adding the individual bounds.
+Bounding B.1. For two fixed values of i and j, we compute the probability of the event
+j
+i j i j i i j
+U = U . Note that U = U implies the hash equation: H (M ‖T ) ⊕ H (M ‖T ) =
+Kh Kh
+R R
+i j
+M ⊕M . By fixing the value of all other random variables in the hash equation, the prob-
+1 1
+ability of this event is bounded by the AXU advantage of the hash function. Therefore,
+by summing over all possible choices of i and j, we have
+( )
+q
+Pr[B.1] ≤  . (9)
+axu
+2
+Bounding B.2. This event is similar to that of B.1 where we consider the output collision
+i j i i j j
+of π. Note that, V = V implies the hash equation: H (C ‖T ) ⊕ H (C ‖T ) =
+K K
+h R h R
+j
+i
+C ⊕ C . Similar to B.1, we bound the event using the AXU advantage of the the hash
+1 1
+function and thus we have ( )
+q
+Pr[B.2] ≤  . (10)
+axu
+2
+Bounding B.3. For two fixed values of i and j, we compute the probability of the event
+i i i i i
+U = xj . Note that U = xj implies the hash equation: HK (M ‖T ) = M ⊕ xj . By
+h R 1
+fixing the value of all other random variables in the hash equation, the probability of this
+event is bounded by the AR advantage of the hash function. Therefore, by summing over
+all possible choices of i and j, we have
+Pr[B.3] ≤ qq  . (11)
+p1 reg
+[page 16]
+Designing Tweakable Enciphering Schemes Using Public Permutations 17
+Bounding B.4. For two fixed values of i and j, we compute the probability of the event
+i i i i i
+V = yj . Note that V = yj implies the hash equation: H (C ‖T ) = C ⊕ yj . Similar
+Kh R 1
+to B.3, we bound the event using the AR advantage of the hash function and thus we
+have
+Pr[B.4] ≤ qq  . (12)
+p1 reg
+Bounding B.5 | B.1 ∧ B.2 ∧ B.3 ∧ B.4. To bound this event, we first fix the value of
+i j i i j j
+i and j. Note that Z = Z implies U ⊕ V = U ⊕ V . Now, due to the condition, we
+i j i j
+have U 6= U and V 6= V . Therefore, we obtain the following hash equation:
+j j
+i i i i j j
+H (M ‖T ) ⊕ H (C ‖T ) ⊕ H (M ‖T ) ⊕ H (C ‖T ) = W, (13)
+Kh R Kh R Kh Kh
+R R
+j j
+i i
+where W = M ⊕ M ⊕ C ⊕ C . W.l.o.g we assume that i < j. If the j-th query is an
+1 1 1 1
+j
+encryption query, then C is uniformly distributed in the ideal world and if the j-th query
+1
+j
+is a decryption query, then M is uniformly distributed in the ideal world. Combining
+1
+the above two arguments and by varying over all possible choices of indices, we have
+( )
+q
+2
+Pr[B.5] ≤ . (14)
+n
+2
+The proof follows from Eqn. (8)-Eqn. (12) and Eqn. (14). tu
+5.4 Analysis of Good Transcript
+′ ′
+In this section, we show that for a good transcript τ = (τ, τ , τ , k ), realizing τ is
+p1 p2 h
+almost as likely in the real world as in the ideal world.
+′
+Lemma 3. Let τ = (τ, τ , τ , k ) be a good transcript. Then
+p1 p2 h
+′
+Pr[Tre = τ ]
+≥ 1.
+′
+Pr[T = τ ]
+id
+Proof. Since, in the ideal world, the encryption and the decryption oracle behaves per-
+fectly random, we have
+1 1 1 1
+′
+Pr[T = τ ] = · · , (15)
+id
+n n nσ
+|K | P(2 , q ) P(2 , q ) 2
+h p p
+1 2
+where σ is the total number of blocks queried among all q construction queries that
+includes encryption and decryption queries.
+′
+Real Interpolation Probability. Since, τ is a good transcript, all the inputs and
+outputs of π are fresh. Moreover, all Z values are distinct. Therefore, the outputs of ρ
+1 i
+are all uniformly random. Since, there are total q + q many invocations of π , we have
+p1 1
+1 1 1 1
+′
+Pr[T = τ ] = · · . (16)
+re
+n n n σ−q
+|K | P(2 , q + q) P(2 , q ) (2 )
+h p1 p2
+[page 17]
+18 Debrup Chakraborty, Avijit Dutta, and Samir Kundu
+By doing a simple algebraic calculation, it is easy to see that the ratio of Eqn. (16) to
+Eqn. (15) is at least 1 and hence proves the result. tu
+By combining Lemma 2, Lemma 3, Theorem 2, Eqn. (6) and Eqn. (7), the result follows.
+tu
+6 ppCTR: Public Permutation Based Length Expanding PRF
+In this section, we propose ppCTR, a public permutation based length expanding PRF.
+Our proposed construction is a public permutation variant of the block cipher based
+standard counter mode encryption where the block cipher is replaced by a single round
+EM [3] cipher. The working principle of ppCTR is as follows: it takes an n-bit public
+random permutation π and an n-bit random key k. Then for any n-bit input value z and
+an integer b, it outputs b many blocks where the j-th block S is defined as follows:
+j
+∆
+j j
+S = π(z ⊕ γ k) ⊕ γ k, j ∈ [b],
+j
+n
+where γ is the root of a primitive polynomial of GF(2 ). In the following section, we
+z
+2 3
+γk γ k γ k
+⊕ ⊕ ⊕
+π π π
+2 3
+γk γ k γ k
+⊕ ⊕ ⊕
+S S S
+1 2 3
+Fig. 6.1. ppCTR construction with an n-bit input z and an integer b = 3 and corresponding output
+S ‖S ‖S . π is the public random permutation, k is the key and γ is the root of a primitive polynomial
+1 2 3
+n
+of GF(2 ).
+state and prove that ppCTR is a public permutation based secure LENPRF against all
+n/2
+adversaries that makes roughly 2 construction and primitive queries. It is needless to
+say that the above bound is tight as EM cipher is known to have a tight birthday bound
+security [3].
+6.1 Security Analysis of ppCTR
+In this section, we show that ppCTR is a public permutation based length expanding
+PRF.
+[page 18]
+Designing Tweakable Enciphering Schemes Using Public Permutations 19
+n
+Theorem 4. Let π ←$ Perm(n) be an n-bit public random permutation and let K ←$ {0, 1}
+be an n-bit random key. Then, for any (q, qp, σ) adversary D against the LENPRF security
+of ppCTR[π, K], we have
+2
+2σq
+σ p
+LENPRF
+Adv (D) ≤ + ,
+ppCTR n n
+2 2
+where σ is the total number of blocks queried across all q queries.
+Proof. Let Dmax be the distinguisher with maximum distinguishing advantage in dis-
+tinguishing the following two worlds: (a) in the real world it interacts with O =
+re
+±
+(ppCTR[π, K], π ) for a random n-bit key K and a random n-bit permutation π and
+±
+(b) in the ideal world it has access to O = (ρ, π ), where ρ works in the similar way
+id
+as shown in Fig. 4.2. It makes q construction queries and q primitive queries. After
+p
+the interaction is over, the real world returns K to D and the ideal world randomly
+max
+n
+samples a dummy key K ←$ {0, 1} and returns to D . Finally, D outputs a bit.
+max max
+∆
+1 2 q
+Let τ = {(z , b , S ), (z , b , S ), . . . , (z , b , S )} be the list of construction queries and
+1 1 2 2 q q
+∆
+i i i
+responses, where S = (S , . . . , S ) and τ = {(x , y ), (x , y ), . . . , (x , y )} be the
+1 p 1 1 2 2 qp qp
+bi
+list of primitive queries and responses to π made by D . Let σ = (b + . . . + b ) de-
+max 1 q
+′
+notes the total number of blocks queried across all q queries. The triplet τ = (τ, τ , K)
+p
+constitutes the query transcript of the attack. We define a relation ∼ over τ such that
+(z , b , S ) ∼ (z , b , S ) if and only if z = z . Thus, ∼ induces a partition on τ and let us
+i i i j j j i j
+assume we have r many such partitions. Each partition contains c many elements and
+i
+therefore, c1 + . . . + cr = q. Note that, there exists a total ordering among bi values in
+each component. This allows us to sort the elements of each component in the ascending
+order of their b values. After rearrangement, we have the following:
+
+1 1 1 1
+{(z , b , S ), . . . , (z , b , S )}
+1 1 c c
+ 1 1 1 1
+
+
+2 2 2 2
+
+{(z , b , S ), . . . , (z , b , S )}
+2 2
+1 1 c1 c2
+. . . .
+ . . . .
+ . . . .
+
+
+
+r r r r
+{(z , b , S ), . . . , (z , b , S )}
+r r
+1 1 c1 c1
+i i i i i
+Note that, for each i ∈ [r], b ≥ b ≥ . . . ≥ b and S is a prefix of S for all j ∈ [c ].
+i
+ci c −1 1 j j+1
+i
+6.2 Definition and Probability of Bad Transcripts
+In this section, we define bad transcripts and bound their probability in the ideal world.
+Informally, we define an event to be bad if it introduces any non-trivial input or output
+collision of the permutation π.
+′
+Definition 3. (Bad Transcript for ppCTR ) : An attainable transcript τ = (τ, τ , K)
+p
+is called a bad transcript for ppCTR if any of the following conditions hold:
+[page 19]
+20 Debrup Chakraborty, Avijit Dutta, and Samir Kundu
+α β
+- B.1 : ∃ i 6= j ∈ [r], α ∈ [` ] and β ∈ [` ] such that z ⊕ γ K = z ⊕ γ K.
+ci cj i j
+α
+- B.2 : ∃ i ∈ [r], j ∈ [q ] and α ∈ [` ] such that z ⊕ γ K = x .
+p ci i j
+j
+i α β
+- B.3 : ∃ i 6= j ∈ [r], α ∈ [` ] and β ∈ [` ] such that S ⊕ γ K = S ⊕ γ K.
+c c α
+i j β
+i α
+- B.4 : ∃ i ∈ [r], j ∈ [q ] and α ∈ [` ] such that S ⊕ γ K = y .
+p ci α j
+Lemma 4. Let T be the random variable that takes the transcript resulting from the
+id
+interaction between the distinguisher and the ideal world and Vb be the set of all attainable
+bad transcripts for ppCTR. Then we have,
+2
+σ 2σq
+p
+Pr[T ∈ V ] ≤  = + .
+id b bad
+n n
+2 2
+Proof. By the union bound,
+4
+∑
+Pr[Tid ∈ Vb] ≤ Pr[B.i]. (17)
+i=1
+In the following, we bound the probability of all the bad events individually. The lemma
+will follow by adding the individual bounds.
+Bounding B.1. To bound this event, we first fix a value of the indices i 6= j ∈ [r] and
+α ∈ [` ], β ∈ [` ]. For such a fixed choice of indices, we bound the probability of the
+c c
+i j
+α β
+event z ⊕ γ K = z ⊕ γ K. Now, if α = β, then the probability of the event is zero as
+i j
+z 6= z . Therefore, we assume that α 6= β. For this choice of indices, we write the event
+i j
+as
+α β −1 i j
+K = (γ ⊕ γ ) (z ⊕ z ). (18)
+−n
+The probability of Eqn. (18) is 2 , due to the randomness of the key K. Therefore, by
+varying over all possible choices of i, j, α and β, we have
+2
+σ
+Pr[B.1] ≤ . (19)
+n+1
+2
+Bounding B.2. For a fixed choice of i ∈ [r], j ∈ [q ] and α ∈ [` ], the probability of the
+p c
+i
+−α i −n
+event K = γ (z ⊕ x ) is bounded by 2 due to the randomness of K. Therefore, by
+j
+varying over all possible choices of i, j and α, we have
+q σq
+p p
+Pr[B.2] ≤ (b + · · · + b ) ≤ . (20)
+c1 cr
+n n
+2 2
+Bounding B.3. Bounding this event is similar to that of B.1. To bound this event, we
+first fix the value of the indices i 6= j ∈ [r] and α ∈ [` ], β ∈ [` ]. For such a fixed choice
+c c
+i j
+i α j β
+of indices, we bound the probability of the event S ⊕ γ K = S ⊕ γ K. Now we have
+α β
+the following two cases:
+[page 20]
+Designing Tweakable Enciphering Schemes Using Public Permutations 21
+- Case A. Let us consider that α = β. As i 6= j, without loss of generality, we assume
+j
+i −n
+that i < j. Therefore, the event boils down to S = Sα, which is bounded by 2 due
+α
+j
+to the randomness of S . Therefore, by varying over all possible choices of i, j and α,
+α
+we have
+2
+σ
+Pr[B.3] ≤
+n+1
+2
+- Case B. if α 6= β, then the event can be equivalently written as
+α β −1 i i
+K = (γ ⊕ γ ) (S ⊕ S ). (21)
+α β
+α β −n
+Since, α 6= β, we have γ ⊕ γ 6= 0 and therefore, the probability of Eqn. (21) is 2
+due to the randomness of the key K. Therefore, by varying over all possible choices
+of i, j, α and β, we have
+2
+σ
+Pr[B.3] ≤ .
+n+1
+2
+By taking the maximum of the above two, we have
+2
+σ
+Pr[B.3] ≤ . (22)
+n+1
+2
+Bounding B.4. Bounding this event is exactly identical to that of B.2, where we use the
+randomness of K to bound the event. Therefore, we have
+q σq
+p p
+Pr[B.4] ≤ (bc + · · · + bc ) ≤ . (23)
+1 r
+n n
+2 2
+The proof follows from Eqn. (17) and Eqn. (19)-Eqn. (23). tu
+6.3 Analysis of Good Transcript
+′ ′
+In this section, we show that for a good transcript τ = (τ, τ , k), realizing τ is almost as
+p
+likely in the real world as in the ideal world.
+′
+Lemma 5. Let τ = (τ, τ , k) be a good transcript. Then
+p
+′
+Pr[Tre = τ ]
+≥ 1.
+′
+Pr[T = τ ]
+id
+′
+Proof. Consider a good transcript τ = (τ, τ , k). In the ideal world, ρ randomly sam-
+p
+n
+ples nb bit output for i-th class and the key k is sampled uniformly from {0, 1} and
+ci
+independent to all other sampled random variables. Thus, we have
+r
+∏
+1 1 1
+′
+Pr[Tid = τ ] = · · . (24)
+n n nqbc
+2 P(2 , q ) i
+p 2
+i=1
+[page 21]
+22 Debrup Chakraborty, Avijit Dutta, and Samir Kundu
+′
+For computing the real interpolation probability, as τ is good, all the inputs and outputs
+of π are distinct. The total number of π invocations including the primitive queries is
+(b + . . . + b + q ). Therefore,
+c c p
+1 r
+1 1
+′
+Pr[T = τ ] = · . (25)
+re
+n n
+2 P(2 , b + . . . + b + q )
+c1 cr p
+It is trivial to see that the ratio of Eqn. (25) to Eqn. (24) is at least 1. Hence the result of
+Lemma 5 follows. Finally, by combining Lemma 4, Lemma 5 and Theorem 2, the result
+of Theorem 4 follows. tu
+6.4 ppHCTR : An Instantiation of ppTES with ppCTR and PolyHash
+π2
+We instantiate the public permutation based length expanding PRF F of ppTES[π , π , k,
+1 2
+k
+H] with ppCTR[π , k] and its underlying AXUAR hash function H with the PolyHash
+2 k
+h
+function Poly , as described in Eqn. (3), to realize a practical candidate of a public
+k
+h
+permutation based TES, referred to as ppHCTR[π , π , k, Poly ]. We assume that the
+1 2
+k
+h
+tweak is μ blocks long, i.e., tw = nμ and thus, for any i ∈ [q], the maximum degree of
+i
+|M |
+i i i ˆ ˆ R ˆ
+Poly (M ‖ . . . ‖M ‖T ) is li + μ, where li = d e. Since, li ≤ ` for all i ∈ [q], where
+k 2 l n
+h i
+` denotes the maximum number of message blocks among all q queries, therefore the
+n
+AXU and the AR advantage of the PolyHash function is (` + μ)/2 . Note that, ppHCTR
+requires two independent n-bit random permutations π and π , an n-bit random key K
+1 2
+and an independent n-bit random hash key K for the PolyHash function. Security result
+h
+of ppHCTR follows trivially from Theorem 3 and Theorem 4 which can be summarized
+as follows:
+Theorem 5. Let π , π ←$ Perm(n) be two independent n-bit public random permutations
+1 2
+n n
+and let K ←$ {0, 1} be an n-bit random key. Let K ←$ {0, 1} be an n-bit random hash
+h
+key of PolyHash function as described in Eqn. (3). Then, for any (q , q , q +q , `, σ) in-
+e d p1 p2
+formation theoretic non-trivial adaptive CCA distinguisher D against the tSPRP security
+of ppHCTR[π , π , K, Poly ], we have
+1 2
+Kh
+2 2 2 2
+σ 2σq q ` 2qq ` μq 2μqq q q(q − 1)
+tSPRP p2 p1 p
+Adv (D) ≤ + + + + + + + ,
+ppHCTR
+n n n n n n n+1 n+1
+2 2 2 2 2 2 2 2
+where q = q + q , ` is the maximum number of message blocks and μ is the number of
+e d
+tweak blocks.
+7 ppHCTR+ : A Single-Keyed Variant of ppHCTR
+In the last section, we have seen that ppHCTR, a public permutation based TES, requires
+two independent n-bit public random permutations and two independent n-bit keys. In
+[page 22]
+Designing Tweakable Enciphering Schemes Using Public Permutations 23
+this section, we propose a single permutation and single keyed variant of ppHCTR, referred
+to as ppHCTR+. The construction is based on an n-bit public random permutation π
+and an n-bit random hash key of the PolyHash function as described in Eqn. (3). We
+consider that the tweak size is μ blocks long. The encryption and decryption algorithm
+of ppHCTR+ is shown in Fig. 7.1.
+π π
+ppHCTR+.Enc (T, M ) ppHCTR+.Dec (T, C)
+kh kh
+1. (M ‖ . . . ‖M ) ← parse (M ); 1. (C ‖ . . . ‖C ) ← parse (C);
+1 l n 1 l n
+2. ML ← M1; MR ← (M2‖ . . . ‖Ml); 2. CL ← C1; CR ← (C2‖ . . . ‖Cl);
+3. U ← M ⊕ Poly (M ‖T ); 3. V ← C ⊕ Poly (C ‖T );
+L k R 1 k R
+h h
+−1
+4. V ← π(U ); Z ← U ⊕ V ; 4. U ← π (V ); Z ← U ⊕ V ;
+5. for j = 1 to l − 1
+5. for j = 1 to l − 1
+6. Zj ← Z ⊕ j; 6. Z ← Z ⊕ j;
+j
+7. S ← π(Z ) ⊕ Z ;
+j j j 7. Sj ← π(Zj ) ⊕ Zj ;
+∆
+∆
+8. S = (S1‖ . . . ‖Sl−1);
+8. S = (S1‖ . . . ‖Sl−1);
+9. C ← M ⊕ first(|M |, S);
+R R R 9. M ← C ⊕ first(|C |, S);
+R R R
+10. CL ← V ⊕ Poly (CR‖T );
+k 10. ML ← V ⊕ Poly (MR‖T );
+h kh
+11. return (C ‖C );
+L R 11. return (M ‖M );
+L R
+Fig. 7.1. ppHCTR+ based on an n-bit public random permutation π and an n-bit random hash key kh.
+Left part is the encryption algorithm and right part is its decryption algorithm.
+To see the dataflow of the encryption algorithm we consider an input message M =
+(M1‖M2), where |M1| = |M2| = n, i.e., M consists of two full blocks. Therefore, in step
+(2) of the algorithm, the variable M is assigned to M and M is assigned to M . In
+L 1 R 2
+step (3) of the algorithm, we evaluate the poly hash Poly on (M ‖T ) which results to
+k 2
+h
+3 2
+M · k ⊕ T · k ⊕ 〈|M | + |T |〉 · k which is xored with the n-bit value M to produce
+2 h h 2 h 1
+U . In step (4), we take the xor of U and V = π(U ) to produce Z. In step (6) and (7),
+we compute the key stream S = S where each |S | = n by S = π(Z ⊕ 1) ⊕ (Z ⊕ 1).
+1 1 1
+Since, |M | = n, C will be M ⊕ S , which becomes the input along with tweak T
+R R 2 1
+to the poly hash function Poly . Evaluation of the poly hash on input C ‖T results to
+k R
+h
+3 2
+C · k ⊕ T · k ⊕ 〈|C | + |T |〉 · k . Then the result is xored with V to produce C , which
+R h h R h L
+is returned along with C as the encryption of M = M ‖M . The decryption works in a
+R 1 2
+similar way.
+7.1 Security Result of ppHCTR+
+The security result of ppHCTR+ is as follows:
+[page 23]
+24 Debrup Chakraborty, Avijit Dutta, and Samir Kundu
+n
+Theorem 6. Let π ←$ Perm(n) be an n-bit public random permutation and let K ←$ {0, 1}
+h
+be an n-bit random hash key of PolyHash function as described in Eqn. (3). Then, for any
+(q , q , q , `, σ) information theoretic non-trivial adaptive CCA distinguisher D against the
+e d p
+tSPRP security of ppHCTR+[π, Poly ], we have
+Kh
+2 2
+9σ 6μσ 4q σ(μ + 1) q(q − 1)
+p
+tSPRP
+Adv (D) ≤ + + + ,
+ppHCTR+
+n n n n+1
+2 2 2 2
+∆
+where σ is the total number of message blocks for all q = q + q queries and μ is the
+e d
+number of tweak blocks.
+8 Proof of Theorem 6
+In section 6.4, we propose ppHCTR, which uses two independent random permutations
+and two independent random keys, which allowed us to use the generic security result of
+ppTES in order to derive the security result of ppHCTR. However, for the single keyed
+variant of it, we cannot use the generic result of ppTES due to the input / output
+dependency and that demands an independent security proof for ppHCTR+.
+For the sake of simplicity, we refer ppHCTR+[π, Poly ] as ppHCTR+ when the underlying
+K
+h
+primitives are assumed to be understood. By Theorem 1, we have
+q(q − 1)
+tSPRP ±rnd
+Adv (D) ≤ Adv (D) + , (26)
+ppHCTR+ ppHCTR+
+n+1
+2
+where recall that n is the minimum message length allowed for ppHCTR+. Therefore, we
+bound the ±rnd advantage of ppHCTR+. Let D be any information theoretic non-trivial
+adaptive deterministic CCA distinguisher with access to the oracles in either of the follow-
+π π
+ing two worlds: in the real world it interacts with O = (ppHCTR+.Enc , ppHCTR+.Dec ,
+re K K
+h h
+±
+π ) for an n-bit random hash key K and a random n-bit permutation π or in the ideal
+h
+±
+world it interacts with O = ($ , $ , π ), where $ and $ are two independent random
+id 0 1 0 1
+functions such that for any input, it responds with uniform values. Now, our goal is to
+upper bound the maximum advantage in distinguishing the real world from the ideal one.
+Let D be the maximum distinguishing advantage achieving distinguisher that makes q
+e
+(resp. q ) encryption (resp. decryption) queries and q primitive queries. After the in-
+d p
+teraction is over, the underlying hash key is revealed to D and finally, D outputs a bit.
+∆
+1 1 1 2 2 2 q q q
+Let τ = {(T , M , C ), (T , M , C ), . . . , (T , M , C )} be the list of construction queries
+∆
+and responses and τp = {(x1, y1), (x2, y2), . . . , (xq , yq )} be the list of primitive queries
+p p
+i ′
+and responses where each T is exactly μ blocks long. The triplet τ = (τ, τ , K ) consti-
+p h
+tutes the query transcript of the attack. Now, we characterize the set of bad transcripts
+and good transcripts.
+[page 24]
+Designing Tweakable Enciphering Schemes Using Public Permutations 25
+8.1 Definition and Probability of Bad Transcripts
+In this section, we define bad transcripts and bound their probabilities in the ideal world.
+The defining criterion of the bad event is any non-trivial collision in the input or output
+i i i i
+of the permutation. As defined in Fig. 7.1, M denotes M ‖ . . . ‖M and C denotes
+R 2 R
+li
+i i ′ i i i i i
+C ‖ . . . ‖C . Moreover, for a transcript τ , we denote U = Poly (M ‖T ) ⊕ M , V =
+2 l Kh R 1
+i
+i i i i i i
+Poly (C ‖T ) ⊕ C and Z = U ⊕ V ⊕ 〈α〉.
+K 1 α
+h R
+′
+Definition 4. (Bad Transcript for ppHCTR+ ) : An attainable transcript τ = (τ, τp, K )
+h
+is called a bad transcript for ppHCTR+ if any of the following conditions hold:
+i j
+- B.1 : ∃ i 6= j ∈ [q] such that, U = U .
+j
+i
+- B.2 : ∃ i, j ∈ [q] and α ∈ [lj − 1] such that, U = Zα.
+i j
+- B.3 : ∃ i, j ∈ [q], α ∈ [l − 1] and β ∈ [l − 1] with (i, α) 6= (j, β) such that Z = Z ,
+i j
+α β
+where (i, α) 6= (j, β).
+i j
+- B.4 : ∃ i 6= j ∈ [q] such that V = V .
+j j j
+i
+- B.5 : ∃ i, j ∈ [q] and α ∈ [l − 1] such that V = Zα ⊕ M ⊕ C .
+j α+1 α+1
+i
+- B.6 : ∃ i, j ∈ [q], α ∈ [li − 1] and β ∈ [lj − 1] with (i, α) 6= (j, β) such that Z ⊕
+α
+j j j
+i i
+M ⊕ C = Z ⊕ M ⊕ C .
+α+1 α+1
+β β+1 β+1
+i
+- B.7 : ∃ i ∈ [q] and j ∈ [q ] such that U = x .
+p j
+i
+- B.8 : ∃ i ∈ [q] , j ∈ [q ] and α ∈ [l − 1] such that Z = x .
+p i α j
+i
+- B.9 : ∃ i ∈ [q] and j ∈ [qp] such that V = yj .
+i i i
+- B.10 : ∃ i ∈ [q] , j ∈ [qp] and α ∈ [li − 1] such that Z ⊕ M ⊕ C = yj .
+α α+1 α+1
+Lemma 6. Let T be the random variable that takes the transcript resulting from the
+id
+interaction between the distinguisher and the ideal world and V be the set of all attainable
+b
+bad transcripts for ppHCTR+. Then, by assuming q ≤ σ, we have
+2 2
+9σ 6μσ 4q σ(μ + 1)
+p
+Pr[T ∈ V ] ≤  = + + .
+id b bad
+n n n
+2 2 2
+Proof. By the union bound,
+10
+∑
+Pr[Tid ∈ Vb] ≤ Pr[B.i]. (27)
+i=1
+In the following, we bound the probability of all the bad events individually. The lemma
+will follow by adding the individual bounds.
+Notation. We consider that the tweak is μ blocks long, i.e., tw = nμ. Therefore, for
+i
+∆ |M |
+i i
+ˆ ˆ R ˆ
+any i ∈ [q], the maximum degree of Poly (M ‖T ) is l + μ, where l = d e. Let `
+i i i,j
+kh R n
+ˆ ˆ ˆ ˆ
+denotes max{l , l } + μ and σˆ = qμ + (l + . . . + l ) denotes the total number of message
+i j 1 q
+[page 25]
+26 Debrup Chakraborty, Avijit Dutta, and Samir Kundu
+i
+blocks of M (including the tweak blocks) across all q queries. Therefore, σ = (ˆσ −qμ+q)
+R
+ˆ ˆ ˆ ˆ ˆ
+which implies that σ − q = l + . . . + l . Since, ` ≤ l + l + μ, we have
+1 q i,j i j
+( )
+∑ ∑
+q
+2
+ˆ ˆ ˆ
+` ≤ μ + (l + l ) ≤ (q − 1)ˆσ ≤ qσ + μq . (28)
+i,j i j
+2
+1≤i<j≤q 1≤i<j≤q
+Bounding B.1. Bounding this event is equivalent to bounding
+j j
+i i j i
+Poly (M ‖T ) ⊕ Poly (M ‖T ) = M ⊕ M .
+K R K 1 1
+h h R
+i i j j
+If M ‖T = M ‖T then the probability of this event is zero, otherwise it is bounded by
+R R
+the AXU advantage of the PolyHash and hence from Eqn. (28) and by assuming q ≤ σ,
+we have
+∑ ˆ 2 2
+` qσ + μq σ (μ + 1)
+i,j
+Pr[B.1] ≤ ≤ ≤ . (29)
+n n n
+2 2 2
+1≤i<j≤q
+Bounding B.2. To bound the probability of B.2, we first fix the value of i, j and α.
+j j
+j i i j j
+Note that Z = Z ⊕ 〈α〉. Therefore, U = Z implies U ⊕ U ⊕ V = 〈α〉. Now, this
+α α
+essentially implies the following hash equation:
+i i j j j j i j j
+Poly (M ‖T ) ⊕ Poly (M ‖T ) ⊕ Poly (C ‖T ) = M ⊕ M ⊕ C ⊕ 〈α〉. (30)
+Kh R Kh R Kh R 1 1 1
+Based on the values of i and j, we have the following two subcases:
+- Case A: If i 6= j, then we first assume that i < j. Then, if the j-th query is an
+j
+encryption query, then C is random and therefore by conditioning on the hash key
+1
+j −n
+and using the randomness of C , probability of Eqn. (30) can be bounded by 2
+1
+j
+as C is uniformly distributed in the ideal world. Similarly, if the j-th query is a
+1
+j
+decryption query, then M is random and therefore by conditioning on the hash key
+1
+j −n
+and using the randomness of M , probability of Eqn. (30) can be bounded by 2 as
+1
+j
+M is uniformly distributed in the ideal world. Therefore, by varying over possible
+1
+choices of i and (j, α), we have
+qσ
+Pr[B.2] ≤ .
+n
+2
+On the other hand if i > j, then by conditioning all other random variables, we
+bound the probability of the event using the AXU advantage of the PolyHash function.
+Therefore, we have
+2
+∑ ˆ
+` qσ + μq
+i,j
+Pr[B.2] ≤ ≤ .
+n n
+2 2
+1≤i<j≤q
+By considering the maximum of the above two, we have
+2
+qσ + μq
+Pr[B.2] ≤ . (31)
+n
+2
+[page 26]
+Designing Tweakable Enciphering Schemes Using Public Permutations 27
+- Case B: If i = j, then, Eqn. (30) boils down to the following hash equation:
+i i i
+Poly (C ‖T ) = C ⊕ 〈α〉. (32)
+K R 1
+h
+Note that for a fixed choice of i and α, Eqn. (32) can be bounded by the AR advantage
+of the PolyHash function. Therefore,
+ˆ
+q li q q
+2 2
+∑ ∑ ˆ ∑ ∑
+l + μ 1 1 σ + q μσ
+i 2
+ˆ ˆ
+Pr[B.2] = = l + l μ ≤ + . (33)
+i i
+n n n n n
+2 2 2 2 2
+i=1 α=1 i=1 i=1
+By considering both the cases and by assuming q ≤ σ, we have
+2 2 2 2
+σ + q + μσ qσ + μq 3σ (μ + 1)
+Pr[B.2] ≤ + ≤ . (34)
+n n n
+2 2 2
+Bounding B.3. To bound the probability of B.3, we first fix the value of i, j, α and β
+i j
+such that (i, α) 6= (j, β). Note that Z = Z implies the following hash equation:
+α β
+j j
+i i j i i j
+Poly (M ‖T ) ⊕ Poly (M ‖T ) ⊕ Poly (C ‖T ) ⊕ Poly (C ‖T ) = W,
+K R K K R K
+h h R h h R
+j j
+i i
+where W = M ⊕ M ⊕ C ⊕ C ⊕ 〈α〉 ⊕ 〈β〉. Note that for i = j, the probability of
+1 1 1 1
+this event is zero. For i 6= j, without loss of generality we assume that i < j, if the
+j
+j-th query is an encryption query, then C is uniformly distributed in the ideal world
+1
+which is used to bound the probability of the event by conditioning the hash key and
+j
+all other random variables. Similarly, if the j-th query is a decryption query, then M
+1
+is uniformly distributed in the ideal world which is used to bound the probability of the
+event by conditioning the hash key and all other random variables. Combining the above
+two arguments with the assumption q ≤ σ and by varying over all possible choices of
+indices, we have
+( )
+σ−q
+2 2 2
+σ + q σ
+2
+Pr[B.3] = ≤ ≤ . (35)
+n n+1 n
+2 2 2
+Bounding B.4. Bounding this event is equivalent to bounding
+j j
+i i j i
+Poly (C ‖T ) ⊕ Poly (C ‖T ) = C ⊕ C .
+K R K 1
+h h R 1
+i i j j
+If C ‖T = C ‖T then the probability of this event is zero, otherwise it is bounded
+R R
+by the AXU advantage of the PolyHash and hence from Eqn. (28) and by the assumpion
+q ≤ σ, we have
+∑ ˆ 2 2
+`i,j qσ + μq σ (μ + 1)
+Pr[B.4] ≤ ≤ ≤ . (36)
+n n n
+2 2 2
+1≤i<j≤q
+Bounding B.5. We first fix the values of i, j and α and compute the probability of
+i j j j
+V = M ⊕ C ⊕ Z . This event boils down to computing the probability of the
+α
+α+1 α+1
+j j
+i i j j
+following event: Poly (C ‖T ) ⊕ Poly (M ‖T ) ⊕ Poly (C ‖T ) = W ,
+K K K
+h R h R h R
+j j j j
+i
+where W = C ⊕ M ⊕ C ⊕ M ⊕ C ⊕ 〈α〉. Now, we have two subcases as follows:
+1
+α+1 α+1 1 1
+[page 27]
+28 Debrup Chakraborty, Avijit Dutta, and Samir Kundu
+i i i i i i i
+- Case A: if i = j, then we have Poly (M ‖T ) = C ⊕ M ⊕ C ⊕ M ⊕ C ⊕
+K 1 α+1 α+1 1 1
+h R
+〈α〉, which can be bounded using the AR advantage of the PolyHash function after
+conditioning all other random variables. Therefore, by assuming q ≤ σ, we have
+ˆ
+q l q q
+i
+∑ ∑ ˆ ∑ ∑ 2
+li + μ 1 1 2σ μσ
+2
+ˆ ˆ
+Pr[B.5] = = l + l μ ≤ + . (37)
+i
+n n i n n n
+2 2 2 2 2
+i=1 α=1 i=1 i=1
+- Case B: Now we consider the case when i 6= j and without loss of generality we
+assume that i < j. Then by fixing the hash key K , the probability of the above
+h
+j
+event is the probability over the random draw of C (if j-th query is an encryption
+1
+j −n
+query) or M (if j-th query is a decryption query), which is at most 2 . Therefore,
+1
+varying over all the possible choice of i, j and α and q ≤ σ, we have
+2
+qσ σ
+Pr[B.5] ≤ ≤ . (38)
+n n
+2 2
+Taking the maximum of Eqn. (37) and (38), we have
+2
+2σ μσ
+Pr[B.5] ≤ + . (39)
+n n
+2 2
+Bounding B.6. To bound this event we first fix i, j and α, β and then we compute the
+i i i j j j
+probability of M ⊕ C ⊕ Z = M ⊕ C ⊕ Z . Now, we have the following
+α+1 α+1 α β+1 β+1 β
+subcases based on the values of i and j.
+i
+- Case A: If i = j, then the above event boils down to the following event M ⊕
+α+1
+i i i
+C ⊕ M ⊕ C = 〈α〉 ⊕ 〈β〉. Since α 6= β, without loss of generality we assume
+α+1 β+1 β+1
+i
+that α < β. Therefore, using the randomness of C (if i-th query is encryption) or
+β
+i
+using the randomness of M (if i-th query is decryption), the probability of the event
+β
+−n
+is bounded by 2 . By summing over all possible values of i, α and β, we have
+( )
+q ˆ q
+li
+∑ ∑ 2 2 2
+1 (σ − q) σ + q
+2 2
+ˆ
+Pr[B.6] ≤ ≤ ( l ) = ≤ . (40)
+i
+n n+1 n+1 n+1
+2 2 2 2
+i=1 i=1
+- Case B: If i 6= j, then we bound the probability of the event similar to that of B.3,
+n
+that is 1/2 and therefore, by summing over all possible values of i, j, α and β, we
+have
+2 2
+σ + q
+Pr[B.6] ≤ . (41)
+n+1
+2
+By taking the maximum of Eqn. (40) and (41) and by assuming q ≤ σ, we have
+2 2 2
+σ + q σ
+Pr[B.6] ≤ ≤ . (42)
+n+1 n
+2 2
+[page 28]
+Designing Tweakable Enciphering Schemes Using Public Permutations 29
+i i i
+Bounding B.7. Bounding this event is equivalent to bounding Poly (M ‖T ) = M ⊕
+K 1
+h R
+xj . This event is bounded by the AR advantage of the PolyHash and hence from Eqn. (28)
+and by assuming q ≤ σ, we have
+q
+q p
+∑ ∑ ˆ
+l + μ (σ − q)q μqq q σ(μ + 1)
+i p p p
+Pr[B.7] ≤ ≤ + ≤ . (43)
+n n n n
+2 2 2 2
+i=1 j=1
+Bounding B.8. To bound the probability of B.8, we first fix the value of i, j and α. Note
+i i i i i
+that Z = x implies the following hash equation: Poly (M ‖T ) ⊕ Poly (C ‖T ) =
+α j K K
+h R h R
+i i
+M ⊕ C ⊕ 〈α〉 ⊕ xj . If the construction query comes after the primitive query then we
+1 1
+i
+can bound the probability of the event using the randomness of C (if the construction
+1
+i
+query is an encryption query) or using the randomness of M (if the construction query
+1
+is a decryption query). Therefore, by conditioning the hash key and all other random
+−n
+variables, the bound will be 2 . Therefore, we have
+(σ − q)qp σqp
+Pr[B.8] = ≤ .
+n n
+2 2
+On the other hand, if the primitive query comes after the construction query, then we
+condition every other random variables and bound the probability of this event by using
+the AR advantage of the PolyHash function. Therefore, we have
+q qp
+∑ ∑ ˆ
+l + μ (σ − q)qp μqqp qp(σ + qμ)
+i
+Pr[B.8] ≤ ≤ + ≤ .
+n n n n
+2 2 2 2
+i=1 j=1
+Therefore, by taking the maximum of the above two and by assuming q ≤ σ, we have
+q σ(μ + 1)
+p
+Pr[B.8] ≤ . (44)
+n
+2
+i i i
+Bounding B.9. Bounding this event is equivalent to bounding Poly (C ‖T ) = C ⊕y .
+K j
+h R 1
+This event is bounded by the AR advantage of the PolyHash and hence from Eqn. (28)
+and by assuming q ≤ σ, we have
+q qp
+∑ ∑ ˆ
+l + μ (σ − q)q μqq q σ(μ + 1)
+i p p p
+Pr[B.9] ≤ ≤ + ≤ . (45)
+n n n n
+2 2 2 2
+i=1 j=1
+Bounding B.10. To bound the probability of B.10, we first fix the value of i, j and
+i i i i i
+α. Note that M ⊕ C ⊕ Z = y implies the hash equation: Poly (M ‖T ) ⊕
+j K
+α+1 α+1 α h R
+i i i i i i
+Poly (C ‖T ) = W , where W = M ⊕ C ⊕ M ⊕ C ⊕ 〈α〉 ⊕ y . Similar to B.8,
+K α+1 α+1 1 1 j
+h R
+we bound the event as
+q σ(μ + 1)
+p
+Pr[B.10] ≤ . (46)
+n
+2
+The proof follows from Eqn. (27), Eqn. (29)-Eqn. (46) and q ≤ σ. tu
+[page 29]
+30 Debrup Chakraborty, Avijit Dutta, and Samir Kundu
+8.2 Analysis of Good Transcript
+′ ′
+In this section, we show that for a good transcript τ = (τ, τ , k ), realizing τ is almost
+p h
+as likely in the real world as in the ideal world.
+′
+Lemma 7. Let τ = (τ, τ , k ) be a good transcript. Then
+p h
+′
+Pr[T = τ ]
+re
+≥ 1.
+′
+Pr[T = τ ]
+id
+Proof. Since, in the ideal world, the encryption and the decryption oracle behaves per-
+fectly random, we have
+1 1 1
+′
+Pr[T = τ ] = , (47)
+id
+n nσ
+|Kh| P(2 , qp) 2
+where σ is the total number of message blocks queried among all q queries.
+′
+Real Interpolation Probability. Since τ is a good transcript, all the inputs and
+outputs of π are fresh as we have eliminated all the internal input and output collisions
+of π, including the primitive queries while defining the bad events. Since there are total
+σ + q invocation of π, including the primitive queries, therefore, the required probability
+p
+is,
+1 1 1
+′
+Pr[T = τ ] = . (48)
+re
+n n
+|K | P(2 , q ) P(2 − q , σ)
+h p p
+By doing a simple algebraic calculation, it is easy to show that the ratio of Eqn. (48) to
+Eqn. (47) is at least 1. This proves Lemma 7. tu
+By combining Lemma 6, Lemma 7, Theorem 2 and Eqn. (26), the result of Theorem 6
+follows. tu
+Discussion. We would like to note here that a simple birthday bound attack reveals
+the hash key of the Polyhash function for ppHCTR and ppHCTR+. This would allow an
+adversary to generate the ciphertext for any plaintext. The same attack also works for
+HCTR construction. A simple remedy of this problem is to introduce additional permu-
+tation calls after the hash evaluation in upper and bottom layers. This would resolve
+the problem of revealing the hash difference to any adversary, which in turn makes the
+recovery of the hash key difficult. A formal security analysis of this modified construction
+is beyond the scope of this paper.
+9 Conclusion
+Permutation based cryptography is a promising new addition in the cryptographic liter-
+ature. There has been a continued effort in building cryptographic schemes using public
+[page 30]
+Designing Tweakable Enciphering Schemes Using Public Permutations 31
+permutations as the base primitive. Permutation based designs are generally lightweight.
+The overwhelming number of candidates using permutation based designs in the ongoing
+NIST competition of lightweight ciphers bears a proof of the fact that permutation based
+designs are preferred for computationally constrained scenarios.
+There are permutation based designs available for various cryptographic schemes like
+authenticated encryption, authenticated encryption with associated data, message au-
+thentication codes, collision resistant hash etc., but to our knowledge there are no existing
+permutation based construction of tweakable enciphering schemes. Tweakable encipher-
+ing schemes are a class of encryption schemes which are length preserving and have thus
+found its use in low level disk encryption or encryption of any storage media which is
+organized as sectors. All the exisiting tweakable enciphering schemes are either build on
+top of block-ciphers, pesudorandom functions, or tweakable block ciphers [21, 38, 39, 51,
+12, 35, 17]. In this paper, we study the security of tweakable enciphering schemes built
+on a low level primitive like public random permutation. We initiate the study with a
+generic construction of a public permutation based TES, called ppTES. Then we con-
+struct ppCTR, a public permutation based length expanding PRF and finally, we propose
+a single keyed and single permutation based TES which we call ppHCTR+. To the best
+of our knowledge, this is the first provably secure public permutation based TES.
+Our constructions, both ppTES and ppHCTR+ requires both the forward and inverse
+calls of the permutation. Most existing public random permutations are more efficient
+in their forward calls compared to the inverse calls, thus a inverse free construction
+like [17, 12] is worth studying. Another direction of future research would be to construct
+a permutation based TES which is beyond birthday bound secure.
+References
+1. https://csrc.nist.gov/projects/hash-functions/sha-3-project.
+2. Mohammad Abbadi, M Bellare, R Canetti, H Krawczyk, M Bellare, P Rogaway, D Wagner, J Black,
+P Rogaway, D Boneh, et al. Deterministic authenticated-encryption: A provable-security treatment
+of the keywrap problem. Journal of Applied Sciences, 8(21):pp–1, 1996.
+3. Shimon Even andDove Cream Beauty Bathing Bar Yishay Mansour. A construction of a cipher from
+a single pseudorandom permutation. J. Cryptology, 10(3):151–162, 1997.
+4. Zhenzhen Bao, Avik Chakraborti, Nilanjan Datta, Jian Guo, Mridul Nandi, Thomas Peyrin, and
+Kan Yasuda. Photon-beetle authenticated encryption and hash family. NIST LWC, 2019.
+5. Daniel J. Bernstein, Stefan Kölbl, Stefan Lucks, Pedro Maat Costa Massolino, Florian Mendel, Kashif
+Nawaz, Tobias Schneider, Peter Schwabe, François-Xavier Standaert, Yosuke Todo, and Benoît Vigu-
+ier. Gimli : A cross-platform permutation. In Wieland Fischer and Naofumi Homma, editors, Cryp-
+tographic Hardware and Embedded Systems - CHES 2017 - 19th International Conference, Taipei,
+Taiwan, September 25-28, 2017, Proceedings, volume 10529 of Lecture Notes in Computer Science,
+pages 299–320. Springer, 2017.
+6. Guido Bertoni, Joan Daemen, Seth Hoffert, Michaël Peeters, Gilles Van Assche, and Ronny Van Keer.
+Farfalle: parallel permutation-based cryptography. IACR Trans. Symmetric Cryptol., 2017(4):1–38,
+2017.
+[page 31]
+32 Debrup Chakraborty, Avijit Dutta, and Samir Kundu
+7. Guido Bertoni, Joan Daemen, Michaël Peeters, and Gilles Van Assche. Sponge-based pseudo-random
+number generators. In Stefan Mangard and François-Xavier Standaert, editors, Cryptographic Hard-
+ware and Embedded Systems, CHES 2010, 12th International Workshop, Santa Barbara, CA, USA,
+August 17-20, 2010. Proceedings, volume 6225 of Lecture Notes in Computer Science, pages 33–47.
+Springer, 2010.
+8. Guido Bertoni, Joan Daemen, Michaël Peeters, and Gilles Van Assche. Sponge functions. In ECRYPT
+hash workshop, volume 2007. Citeseer, 2007.
+9. Guido Bertoni, Joan Daemen, Michaël Peeters, and Gilles Van Assche. Keccak. In Annual interna-
+tional conference on the theory and applications of cryptographic techniques, pages 313–314. Springer,
+2013.
+10. Tim Beyne, Yu Long Chen, Christoph Dobraunig, and Bart Mennink. Elephant. NIST LWC, 2019.
+11. Srimanta Bhattacharya and Mridul Nandi. Revisiting variable output length XOR pseudorandom
+function. IACR Cryptol. ePrint Arch., 2019:249, 2019.
+12. Ritam Bhaumik and Mridul Nandi. An inverse-free single-keyed tweakable enciphering scheme.
+In Tetsu Iwata and Jung Hee Cheon, editors, Advances in Cryptology - ASIACRYPT 2015 - 21st
+International Conference on the Theory and Application of Cryptology and Information Security,
+Auckland, New Zealand, November 29 - December 3, 2015, Proceedings, Part II, volume 9453 of
+Lecture Notes in Computer Science, pages 159–180. Springer, 2015.
+13. Ritam Bhaumik and Mridul Nandi. An inverse-free single-keyed tweakable enciphering scheme. In
+International Conference on the Theory and Application of Cryptology and Information Security,
+pages 159–180. Springer, 2015.
+14. Andrey Bogdanov, Miroslav Knezevic, Gregor Leander, Deniz Toz, Kerem Varici, and Ingrid Ver-
+bauwhede. spongent: A lightweight hash function. In Bart Preneel and Tsuyoshi Takagi, editors,
+Cryptographic Hardware and Embedded Systems - CHES 2011 - 13th International Workshop, Nara,
+Japan, September 28 - October 1, 2011. Proceedings, volume 6917 of Lecture Notes in Computer
+Science, pages 312–325. Springer, 2011.
+15. Andrey Bogdanov, Lars R. Knudsen, Gregor Leander, Francois-Xavier Standaert, John Steinberger,
+and Elmar Tischhauser. Key-alternating ciphers in a provable setting: Encryption using a small
+number of public permutations. In Advances in Cryptology – EUROCRYPT 2012, pages 45–62.
+Springer, 2012.
+16. Bishwajit Chakraborty and Mridul Nandi. Orange. NIST LWC, 2019.
+17. Debrup Chakraborty, Sebati Ghosh, Cuauhtemoc Mancillas-López, and Palash Sarkar. FAST: disk
+encryption and beyond. IACR Cryptology ePrint Archive, 2017:849, 2017.
+18. Debrup Chakraborty, Vicente Hernandez-Jimenez, and Palash Sarkar. Another look at XCB. Cryp-
+tography and Communications, 7(4):439–468, 2015.
+19. Debrup Chakraborty, Cuauhtemoc Mancillas-López, and Palash Sarkar. STES: A stream cipher
+based low cost scheme for securing stored data. IACR Cryptology ePrint Archive, 2013:347, 2013.
+20. Debrup Chakraborty and Mridul Nandi. An improved security bound for HCTR. In Fast Software
+Encryption, 15th International Workshop, FSE 2008, Lausanne, Switzerland, February 10-13, 2008,
+Revised Selected Papers, pages 289–302, 2008.
+21. Debrup Chakraborty and Palash Sarkar. HCH: A New Tweakable Enciphering Scheme Using the
+Hash-Counter-Hash Approach. IEEE Transactions on Information Theory, 54(4):1683–1699, 2008.
+22. Donghoon Chang, Nilanjan Datta, Avijit Dutta, Bart Mennink, Mridul Nandi, Somitra Sanadhya,
+and Ferdinand Sibleyras. Release of unverified plaintext: Tight unified model and application to
+ANYDAE. IACR Trans. Symmetric Cryptol., 2019(4):119–146, 2019.
+23. Donghoon Chang and Mridul Nandi. A short proof of the PRP/PRF switching lemma. IACR
+Cryptol. ePrint Arch., 2008:78, 2008.
+24. Shan Chen and John P. Steinberger. Tight security bounds for key-alternating ciphers. In EURO-
+CRYPT 2014. Proceedings, pages 327–350, 2014.
+[page 32]
+Designing Tweakable Enciphering Schemes Using Public Permutations 33
+25. Yu Long Chen, Eran Lambooij, and Bart Mennink. How to build pseudorandom functions from
+public random permutations. In Advances in Cryptology - CRYPTO 2019 - 39th Annual International
+Cryptology Conference, Santa Barbara, CA, USA, August 18-22, 2019, Proceedings, Part I, pages
+266–293, 2019.
+26. Benoit Cogliati and Yannick Seurin. On the provable security of the iterated even-mansour cipher
+against related-key and chosen-key attacks. In Annual International Conference on the Theory and
+Applications of Cryptographic Techniques, pages 584–613. Springer, 2015.
+27. Joan Daemen, Seth Hoffert, Michaël Peeters, Gilles Van Assche, and Ronny Van Keer. Xoodyak, a
+lightweight cryptographic scheme. NIST LWC, 2019.
+28. Yuanxi Dai, Yannick Seurin, John Steinberger, and Aishwarya Thiruvengadam. Indifferentiability
+of iterated even-mansour ciphers with non-idealized key-schedules: Five rounds are necessary and
+sufficient. In Annual International Cryptology Conference, pages 524–555. Springer, 2017.
+29. Nilanjan Datta, Avijit Dutta, Mridul Nandi, and Goutam Paul. Double-block hash-then-sum: a
+paradigm for constructing bbb secure prf. IACR Transactions on Symmetric Cryptology, pages
+36–92, 2018.
+30. Nilanjan Datta, Avijit Dutta, Mridul Nandi, Goutam Paul, and Liting Zhang. Single key variant of
+pmac_plus. IACR Transactions on Symmetric Cryptology, pages 268–305, 2017.
+31. Nilanjan Datta, Avijit Dutta, Mridul Nandi, and Kan Yasuda. Encrypt or decrypt? to make a single-
+key beyond birthday secure nonce-based mac. In Annual International Cryptology Conference, pages
+631–661. Springer, 2018.
+32. Itai Dinur, Orr Dunkelman, Nathan Keller, and Adi Shamir. Key recovery attacks on iterated
+even–mansour encryption schemes. Journal of Cryptology, 29(4):697–728, 2016.
+33. Christoph Dobraunig, Maria Eichlseder, Florian Mendel, and Martin Schläffer. Ascon v1.2. NIST
+LWC, 2019.
+34. Avijit Dutta. Minimizing the two-round tweakable even-mansour cipher. In Shiho Moriai and Huax-
+iong Wang, editors, Advances in Cryptology - ASIACRYPT 2020 - 26th International Conference
+on the Theory and Application of Cryptology and Information Security, Daejeon, South Korea, De-
+cember 7-11, 2020, Proceedings, Part I, volume 12491 of Lecture Notes in Computer Science, pages
+601–629. Springer, 2020.
+35. Avijit Dutta and Mridul Nandi. Tweakable HCTR: A BBB secure tweakable enciphering scheme.
+In Progress in Cryptology - INDOCRYPT 2018 - 19th International Conference on Cryptology in
+India, New Delhi, India, December 9-12, 2018, Proceedings, pages 47–69, 2018.
+36. Avijit Dutta, Mridul Nandi, and Suprita Talnikar. Beyond birthday bound secure mac in faulty
+nonce model. In Annual International Conference on the Theory and Applications of Cryptographic
+Techniques, pages 437–466. Springer, 2019.
+37. Shai Halevi. EME*: Extending EME to handle arbitrary-length messages with associated data.
+38. Shai Halevi and Phillip Rogaway. A Tweakable Enciphering Mode. In Dan Boneh, editor, CRYPTO,
+volume 2729 of Lecture Notes in Computer Science, pages 482–499. Springer, 2003.
+39. Shai Halevi and Phillip Rogaway. A Parallelizable Enciphering Mode. In Tatsuaki Okamoto, editor,
+CT-RSA, volume 2964 of Lecture Notes in Computer Science, pages 292–304. Springer, 2004.
+40. Viet Tung Hoang, Ted Krovetz, and Phillip Rogaway. Robust authenticated-encryption AEZ and
+the problem that it solves. In Elisabeth Oswald and Marc Fischlin, editors, Advances in Cryptology
+- EUROCRYPT 2015 - 34th Annual International Conference on the Theory and Applications of
+Cryptographic Techniques, Sofia, Bulgaria, April 26-30, 2015, Proceedings, Part I, volume 9056 of
+Lecture Notes in Computer Science, pages 15–44. Springer, 2015.
+41. Manish Kumar. Security of XCB and HCTR. In M.Tech.(Computer Science) Thesis. Indian Statis-
+tical Institute, Kolkata, 2018.
+42. Moses Liskov, Ronald L Rivest, and David Wagner. Tweakable block ciphers. In Annual International
+Cryptology Conference, pages 31–46. Springer, 2002.
+[page 33]
+34 Debrup Chakraborty, Avijit Dutta, and Samir Kundu
+43. Moses Liskov, Ronald L. Rivest, and David A. Wagner. Tweakable block ciphers. J. Cryptology,
+24(3):588–613, 2011.
+44. David A. McGrew and Scott R. Fluhrer. The Security of the Extended Codebook (XCB) Mode
+of Operation. In Carlisle M. Adams, Ali Miri, and Michael J. Wiener, editors, Selected Areas in
+Cryptography, volume 4876 of Lecture Notes in Computer Science, pages 311–327. Springer, 2007.
+45. Bart Mennink, Reza Reyhanitabar, and Damian Vizár. Security of full-state keyed sponge and
+duplex: Applications to authenticated encryption. In International Conference on the Theory and
+Application of Cryptology and Information Security, pages 465–489. Springer, 2015.
+46. Kazuhiko Minematsu. Beyond-birthday-bound security based on tweakable block cipher. In Inter-
+national Workshop on Fast Software Encryption, pages 308–326. Springer, 2009.
+47. NIST. Online: https://csrc.nist.gov/projects/lightweight-cryptography.
+48. Jacques Patarin. The “Coefficients H” Technique. In Selected Areas in Cryptography, SAC, pages
+328–345, 2008.
+49. Phillip Rogaway, Mihir Bellare, and John Black. Sha-3 standard. ACM Transactions on Information
+and System Security (TISSEC), 6(3):365–403, 2003.
+50. Palash Sarkar. Tweakable enciphering schemes from stream ciphers with IV. IACR Cryptol. ePrint
+Arch., 2009:321, 2009.
+51. Peng Wang, Dengguo Feng, and Wenling Wu. HCTR: A variable-input-length enciphering mode.
+In Information Security and Cryptology, First SKLOIS Conference, CISC 2005, Beijing, China,
+December 15-17, 2005,Proceedings, pages 175–188, 2005.
+52. Mark N Wegman and J Lawrence Carter. New classes and applications of hash functions. In 20th
+Annual Symposium on Foundations of Computer Science (sfcs 1979), pages 175–182. IEEE, 1979.
+[page 34]

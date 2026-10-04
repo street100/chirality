@@ -1,0 +1,7 @@
+id: RUSTCINCFF
+url: https://raw.githubusercontent.com/rust-lang/rust/master/compiler/rustc_incremental/src/persist/file_format.rs
+origin: raw
+pinned: 2026-10-04
+sha256: 8a1b82607d27b73f42880daad329cc30fea409dff241716e028b7e68cff4c60a
+lines: 199
+bytes: 7421

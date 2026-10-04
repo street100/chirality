@@ -1,0 +1,1564 @@
+Length-preserving encryption with HCTR2
+Paul Crowley, Nathan Huckleberry, and Eric Biggers
+Google
+November 1, 2023
+Abstract
+On modern processors HCTR[WFW05] is one of the most efficient
+constructions for building a tweakable super-pseudorandom
+permutation. However, a bug in the specification and another in
+Chakraborty and Nandi’s security proof[CN08] invalidate the
+claimed security bound. We here present HCTR2, which fixes
+these issues and improves the security bound, performance and
+flexibility. GitHub: https://github.com/google/hctr2
+1 Introduction
+A tweakable super-pseudorandom permutation (tweakable SPRP) is a
+family of permutations indexed by tweak and input length, which
+appear to be random permutations to an adversary without the key
+who can make encryption and decryption queries[HR03]. [CB18]
+includes a detailed history of length-preserving encryption. A
+tweakable SPRP is a highly general and flexible cryptographic
+construction. One common use is in disk sector encryption: if the
+ciphertext must be the same size as the plaintext, with no extra room
+for nonce or MAC, a tweakable SPRP represents an upper bound on the
+achievable security. If a variable-length tweak is accepted, it can also
+serve as a nonce-misuse-resistant AEAD mode: concatenate the nonce
+and the associated data to form the tweak, and authenticate the
+message by appending zeroes to the plaintext which will be checked on
+decryption[BR00a; HKR15].
+In this paper, we present a specification (section 2) and security bound
+(section 3) for HCTR2, a tweakable SPRP based on HCTR[WFW05]
+and inheriting the following advantages:
+1
+[page 1]
+M N
+H¯
+h
+MM
+S
+E XCTR
+k L k T
+UU
+H
+¯
+h
+U V
+Figure 1: HCTR2
+• simple
+• efficient on modern processors, using a single block cipher
+128
+invocation and two GF(2 ) multiplications per 16-byte block
+• naturally handles ciphertext of any length of 16 bytes or greater
+• tight quadratic security claim
+HCTR2 addresses these issues in HCTR:
+• [Kum18] observes that HCTR’s hash function is not
+almost-XOR-universal[Sti95] as claimed (subsection 4.1).
+HCTR2’s hash function fixes this property.
+• Separately, an error in the proof presented in [CN08] invalidates
+the quadratic security bound claimed in that paper
+(subsection 4.2); with our revised mode we can claim a tighter
+quadratic bound.
+• HCTR2 supports using tweaks of any length with a single key.
+• HCTR’s key is a block cipher key, plus an n-bit hash key. HCTR2’s
+key is simply the block cipher key.
+• We modify the hash function to allow more precomputation for
+greater performance.
+2
+[page 2]
+1: procedure Encrypt(k, T, P ) 1: procedure Decrypt(k, T, C)
+¯ ¯
+2: h ← E (bin(0)) 2: h ← E (bin(0))
+k k
+3: L ← Ek(bin(1)) 3: L ← Ek(bin(1))
+4: M ‖N ← P , |M | = n 4: U ‖V ← C, |U | = n
+5: MM ← M ⊕ H (T, N ) 5: UU ← U ⊕ H (T, V )
+¯ ¯
+h h
+−1
+6: UU ← E (MM ) 6: MM ← E (UU )
+k
+k
+7: S ← MM ⊕ UU ⊕ L 7: S ← MM ⊕ UU ⊕ L
+8: V ← N ⊕ XCTR (S)[0; |N |] 8: N ← V ⊕ XCTR (S)[0; |V |]
+k k
+9: U ← UU ⊕ H (T, V ) 9: M ← MM ⊕ H (T, N )
+¯ ¯
+h h
+10: C ← U ‖V 10: P ← M ‖N
+11: return C 11: return P
+12: end procedure 12: end procedure
+Figure 2: HCTR2 encryption Figure 3: HCTR2 decryption
+• We specify endianness and the like for interoperability.
+• We provide a sample implementation and test vectors.
+We discuss our design decisions (section 5) and report on its
+implementation on x86-64 and ARM64 (section 6). We know of no
+patents affecting HCTR2.
+2 Specification
+2.1 Notation
+∗
+• {0, 1} : set of binary strings
+∗
+• |X|: length of X ∈ {0, 1} in bits
+• λ: the empty string |λ| = 0
+• X[a; l]: the substring of X of length l starting at the 0-based index
+a
+• ‖: bitstring concatenation
+• ⊕: bitwise XOR
+• n: block size in bits
+l l
+• bin : {0 . . . 2 − 1} → {0, 1} : little-endian conversion of integers to
+l
+binary; bin(x) means bin (x)
+n
+3
+[page 3]
+v
+• pad(X) = X‖0 where v is the least integer ≥ 0 such that n
+divides |X| + v
+2 n
+• x, x , . . .: elements of the finite field GF(2 )
+n n
+• E : K × {0, 1} → {0, 1} : n-bit block cipher with keyspace K; our
+concrete proposal uses AES[Dwo+01], so n = 128 and K is
+128 192 256
+{0, 1} , {0, 1} , or {0, 1}
+⋃
+i
+• T : the set of permissible tweaks T = {0, 1}
+n−1
+i∈{0...2 −2}
+⋃
+i
+• M: the set of permissible messages M = {0, 1}
+n−1
+i∈{n...n+2 −2}
+We map bytes to bitstrings with bin . Subscripts may denote partial
+8
+application; if we define f : A × B → C and a ∈ A then f : B → C, and
+a
+−1 −1
+if f exists then f (f (b)) = b.
+a a a
+2.2 Polynomial hash function
+n
+We interpret n-bit blocks as little-endian field elements of GF(2 ), so
+n−3 2
+001‖0 is interpreted as the element x . Per [GLL17; GLL19] we
+define
+n
+¯
+POLYVAL(h, λ) = 0
+¯ ¯ ¯ −n
+POLYVAL(h, A‖B) = (POLYVAL(h, A) ⊕ B) ⊗ h ⊗ x
+∣ ∣
+∣¯∣
+where h = |B| = n and ⊗ is multiplication in the finite field. In our
+128 127 126 121
+concrete proposal, n = 128, we reduce by x + x + x + x + 1,
+−n
+and the value of the field element x is equal to
+127 124 121 114
+x + x + x + x + 1.
+¯ n
+For hash key h ∈ {0, 1} , tweak T and message M , we define:
+H¯(T, M )
+h
+{
+¯
+def POLYVAL(h, bin(2|T | + 2)‖ pad(T )‖M ) if n divides |M |
+=
+¯
+POLYVAL(h, bin(2|T | + 3)‖ pad(T )‖ pad(M ‖1)) otherwise
+2.3 XCTR mode
+HCTR and HCTR2 use an unusual mode of stream encryption, which
+we name XCTR mode:
+XCTRk(S) = Ek(S ⊕ bin(1))‖Ek(S ⊕ bin(2))‖Ek(S ⊕ bin(3))‖ · · ·
+4
+[page 4]
+Generating the first m bits XCTR (S)[0; m] takes dm/ne block cipher
+k
+calls.
+2.4 HCTR2
+HCTR2 encryption, defined in Figure 2, takes a tweak and a plaintext,
+and returns a ciphertext of the same length as the plaintext. HCTR2
+decryption (Figure 3) recovers the plaintext given the same tweak and
+the ciphertext, ie for k ∈ K, T ∈ T and P ∈ M,
+Decrypt(k, T, Encrypt(k, T, P )) = P .
+3 Security of HCTR2
+Following the approach described in [Bel+97], we prove that if the
+underlying block cipher is secure, then HCTR2 has good security
+properties. The security bound proven appears in subsection 3.5.
+3.1 Definitions
+We use x ←$ S to mean “x is sampled from S uniformly at random”, and
+′
+O,O
+we write A ⇒ 1 to refer to the event “adversary A, given access to
+′
+oracles O and O , returns 1”.
+n
+Let Perm(n) denote the set of all permutations on {0, 1} . Per [Bel+97],
+n n
+for a block cipher E : K × {0, 1} → {0, 1} the distinguishing
+advantage of an adversary A is:
+∣ [ ]
+−1
+±prp def ∣
+Ek ,E
+k
+Adv (A) = ∣Pr A ⇒ 1
+k←$K
+E
+[ ]∣
+−1
+π,π ∣
+− Pr A ⇒ 1 ∣
+π←$Perm(n)
+Define
+def
+±prp ±prp
+Adv (q, t) = max Adv (A)
+E E
+A∈A(q,t)
+where A(q, t) is the set of all adversaries that make at most q queries
+and take at most t time.
+T
+Let Perm (M) denote the set of all tweakable length-preserving
+permutations π : T × M → M such that for all T, M ∈ T × M,
+|π(T, M )| = |M |, and for all T ∈ T , πT is a permutation on M. In an
+5
+[page 5]
+−1
+abuse of notation we use π to refer to the function such that
+−1 −1 −1
+π (T, π(T, M )) = M ie (π ) = (π ) .
+T T
+Per [HR03], for a tweakable super-pseudorandom permutation
+E : K × T × M → M the distinguishing advantage of an adversary A
+is:
+∣ [ ]
+−1
+±prp˜ def ∣
+E ,E
+k k
+Adv (A) = ∣Pr A ⇒ 1
+k←$K
+E
+[ ]∣
+−1
+∣
+π,π
+− Pr T A ⇒ 1 ∣
+π←$Perm (M)
+Define
+±prp˜ def ±prp˜
+Adv (q, σ, t) = max Adv (A)
+E E
+A∈A(q,σ,t)
+where A(q, σ, t) is the set of all adversaries that make at most q queries
+and take at most t time, such that the total number of blocks sent in all
+queries is at most σ ie
+∑
+s s
+d|T |/ne + d|P |/ne ≤ σ
+s
+s s
+where |T |, |P | are the length of the tweak and the message presented
+in query s.
+We use HCTR2[π] to refer to HCTR2 in which invocation of the block
+cipher is replaced with invocation of the permutation π ∈ Perm(n).
+XCTR refers to a similar substitution. HCTR2[E] refers to HCTR2
+π
+using the block cipher E, ie HCTR2[E ] for k ←$ K, while
+k
+$
+HCTR2[Perm(n)] refers to HCTR2[π] for π ← Perm(n).
+3.2 Hash function
+Define poly(M ) to refer to the formal polynomial
+def
+l−1
+poly(M ‖ · · · ‖M ) = M h ⊕ · · · ⊕ M . While for example h + 2 and
+0 l−1 0 l−1
+2h + 1 can be equal in value if h = 1, they are not equal as formal
+polynomials; two formal polynomials are only equal if every coefficient
+′ ln ′
+is equal. Thus poly(M ) = poly(M ) only if M = 0 ‖M for some l or vice
+versa.
+Define H(T, M ) as the formal polynomial in h given by that tweak and
+−n¯
+message. H¯(T, M ) is then evaluation of this polynomial at h = x h;
+h
+6
+[page 6]
+POLYVAL evaluates at this point for performance reasons.
+H(T, M )
+{
+n
+poly(bin(2|T | + 2)‖ pad(T )‖M ‖0 ) if n divides |M |
+def
+=
+n
+poly(bin(2|T | + 3)‖ pad(T )‖ pad(M ‖1)‖0 ) otherwise
+We depend on the following properties of this map onto formal
+polynomials:
+• The map is injective
+n
+• The polynomial is never 0 or x h
+• The constant term is always zero
+• The polynomial is of degree at most
+def
+d(T, M ) = 1 + d|T |/ne + d|M |/ne
+For the first property, see Appendix A. For the second, observe that
+H(T, M ) can be of degree 1 only if |T | = |M | = 0, in which case the
+n−1 n
+polynomial is xh. Since x 6= 1 we have that x 6= x.
+n
+For any nonzero polynomial p(h) in GF(2 ), there are at most deg(p)
+values h such that p(h) = 0, and therefore
+n
+Pr n [p(h) = 0] ≤ deg(p)/2 . Since multiplication by a nonzero
+$
+h← {0,1}
+field element is a bijection of the field onto itself, it follows that
+[ ]
+−n n
+¯
+Pr¯ n p(x h) = 0 ≤ deg(p)/2 . From this we infer three
+h←${0,1}
+properties of H¯(T, M ):
+h
+n
+Property 1 For any T, M and any g ∈ {0, 1} ,
+n
+Pr n [H (T, M ) = g] ≤ d(T, M )/2
+¯ ¯
+h←${0,1} h
+Proof: since H(T, M ) is nonzero and has a zero constant term, the
+polynomial H(T, M ) ⊕ g is nonzero and has the same degree, at
+most d(T, M ).
+n
+Property 2 For any (T , M ) 6= (T , M ) and any g ∈ {0, 1}
+1 1 2 2
+Pr [H (T , M ) ⊕ H (T , M ) = g]
+¯ n ¯ 1 1 ¯ 2 2
+h←${0,1} h h
+n
+≤ max(d(T1, M1), d(T2, M2))/2
+7
+[page 7]
+Proof: H is injective onto polynomials and the constant term is
+zero, therefore H(T , M ) ⊕ H(T , M ) ⊕ g is not the zero
+1 1 2 2
+polynomial and has degree at most max(d(T , M ), d(T , M )).
+1 1 2 2
+This is the almost-XOR-universal property.
+n
+Property 3 For any T, M and any g ∈ {0, 1}
+[ ]
+¯ n
+Pr¯ n H¯(T, M ) ⊕ h = g ≤ d(T, M )/2
+h←${0,1} h
+Proof: H(T, M ) has a zero constant term and cannot be equal to
+n n
+¯
+the polynomial x h. H(T, M ) ⊕ g ⊕ h = H(T, M ) ⊕ g ⊕ x h thus
+cannot be the zero polynomial and has degree at most d(T, M ).
+3.3 H-coefficient technique
+The H-coefficient technique was introduced by Patarin in 1991 [Pat91;
+Pat09]. We highly recommend the exposition of [CS14] Section 3, “The
+H-coefficient Technique in a Nutshell”; we here present a simpler
+exposition that does not cover the technique in its full generality but
+only our use of it. Our use of the symbol T and the term “compatible”
+differ from [CS14].
+We wish to bound the adversary’s ability to distinguish between two
+“worlds”, world X (the “real world”) and world Y (the “ideal world”).
+Each world is a probability distribution over deterministic oracles the
+adversary interacts with.
+We consider only deterministic adversaries. A randomized adversary
+can be considered as a random draw from a population of deterministic
+adversaries, so a bound on the advantage achievable by a deterministic
+adversary bounds the whole population and therefore the advantage of
+the randomized adversary. In what follows we consider the adversary
+A fixed; only the world, and the particular oracles drawn from that
+world, vary.
+When the adversary interacts with the oracle, a transcript τ of queries
+and responses is created. T is the set of “compatible transcripts”: if
+c
+τ ∈ T then for the fixed adversary, there is some oracle that results in
+c
+its creation. For example, since the adversary is deterministic, the first
+query will always be the same; a transcript that does not start with
+this query is not a compatible transcript. For a given τ ∈ T , a
+c
+deterministic adversary must always return the same answer; call this
+answer A(τ ).
+8
+[page 8]
+Let random variables X and Y represent the distribution of transcripts
+in world X and world Y respectively, so that each transcript τ has a
+probability Pr[X = τ ] of arising in world X, and similarly Pr[Y = τ ] in
+world Y. The adversary’s distinguishing advantage is then
+|Pr[A(Y ) = 1] − Pr[A(X) = 1]|. Without loss of generality, we assume
+that Pr[A(Y ) = 1] ≥ Pr[A(X) = 1]. We further assume that A(τ ) is
+optimal: A(τ ) = 1 when Pr[Y = τ ] > Pr[X = τ ] and 0 otherwise.
+In subsection 3.4, we partition T into T and T , and prove
+c good bad
+that:
+• Pr[Y = τ ] ≤ Pr[X = τ ] for all τ ∈ T
+good
+• Pr[Y ∈ T ] ≤ 
+bad
+It follows that A(τ ) = 0 for all τ ∈ T , and therefore that
+good
+Pr[A(Y ) = 1] ≤ , from which we bound the distinguishing advantage:
+Pr[A(Y ) = 1] − Pr[A(X) = 1] ≤ .
+With this technique, only the first proof need consider the probability
+distribution of world X at all, and this proof need only consider good
+transcripts. The bulk of the work, proving Pr[Y ∈ T ] ≤ , involves
+bad
+only world Y, which is far simpler to reason about.
+3.4 Main lemma
+In what follows, we take world X (the “real world”) to be
+HCTR2[Perm(n)], ie HCTR with all calls to the block cipher replaced
+with calls to a random permutation, and world Y (the “ideal world”) to
+˜
+be ±rnd, which maps every query to a random response such that all
+responses of the appropriate length are equally likely; we then use the
+H-coefficient technique to bound the distinguishing advantage between
+them for a fixed adversary A ∈ A(q, σ, t) as defined in
+subsection 3.1.
+We use superscripts to distinguish between queries; where we refer to
+s s
+r, s, we assume that r < s. An encryption query (T , P ) yields
+s s s s
+ciphertext C while a decryption query (T , C ) yields plaintext P . We
+s s
+forbid “pointless queries”: encryption queries (T , P ) such that
+r r s s s s
+(T , P ) = (T , P ) for some r < s, or decryption queries (T , C ) such
+r r s s
+that (T , C ) = (T , C ) for some r < s, whether query r was an
+encryption or decryption query.
+9
+[page 9]
+def
+s s s
+For each query s, let m = d|P |/ne = d|C |/ne be the number of blocks
+def
+s s s
+in the response, and let d = m + d|T |/ne be the number of blocks in
+s
+the query. Note that d is the degree of the hash function polynomial
+used in query s (since all but one block of the message is hashed), and
+∑
+s
+that d ≤ σ. We give the adversary some extra information which is
+s
+included in the transcript. In world X, this information is:
+• the “leftover block” for each query: where a query has
+plaintext/ciphertext that is not a multiple of the block size, this is
+the extra output from the last block cipher call that is not used.
+For query s, this is
+s s s s s
+D = XCTR (S )[|P | − n; nm − |P |]
+π
+¯
+• the hash key h, given after all queries are complete
+• the mask L, given after all queries are complete
+In world Y, random output of the expected length is substituted. Since
+the adversary can always ignore this information, giving it to them
+cannot make their performance worse.
+3.4.1 Good and bad transcripts
+s s s
+For j ∈ {1 . . . m − 1} we define S = S ⊕ bin(j), the block cipher inputs
+j
+s
+used in XCTR, and Y the corresponding outputs, so that in world X
+j
+s s s s s s
+Y = π(S ) and Y ‖ · · · ‖Y = XCTR (S )[0; n(m − 1)].
+s π
+j j 1 m −1
+¯
+Given the full transcript, including h and L, we can infer all block
+cipher plaintexts and ciphertexts. For each query (omitting the query
+superscript s for readability) we know T , P , C and D and so can
+infer:
+M ‖N = P
+U ‖V = C
+MM = M ⊕ H (T, N )
+¯
+h
+UU = U ⊕ H¯(T, V )
+h
+S = MM ⊕ UU ⊕ L
+S = S ⊕ bin(j)
+j
+Y ‖ · · · ‖Y = (N ⊕ V )‖D
+1 m−1
+10
+[page 10]
+This gives us multisets D and R of inferred block cipher plaintexts and
+ciphertexts:
+⊎
+def
+s s s
+D = [bin(0), bin(1)]] [MM , S , . . . , S s ]
+1 m −1
+s
+⊎
+def
+s s s
+¯
+R = [h, L]] [UU , Y , . . . , Y s ]
+1 m −1
+s
+∑
+def
+s
+We therefore infer |D| = |R| = σm = 2 + m block cipher
+s
+plaintexts/ciphertexts from σ n bits of response (including the extra
+m
+s
+¯
+information D , h, L). A transcript is “bad” (τ ∈ T ) iff any entry in D
+bad
+or R has multiplicity greater than one, ie if any pair of inferred
+plaintexts are the same, or if any pair of inferred ciphertexts are the
+same.
+Since responses in world Y are coin flips, the probability of a particular
+−σ n
+m
+τ ∈ T , good or bad, in world Y is always simply 2 . For a transcript
+c
+τ ∈ T , the probability in world X is the probability of all of those
+good
+plaintext/ciphertext pairs being part of a given random permutation.
+∏
+σ −1
+m n
+This is 1/(2 − i). Thus Pr[Y = τ ] ≤ Pr[X = τ ] for all τ ∈ T as
+i=0 good
+required (subsection 3.3).
+3.4.2 Case analysis of collisions
+Next we bound Pr[Y ∈ T ]. We consider a case by case analysis of
+bad
+possible collisions, in either inferred plaintexts (D) or inferred
+ciphertexts (R), and bound the probability in world Y each case.
+Responses are random in world Y, but some caution is required. If we
+know the adversary’s query s, then conditioning on that, we cannot
+treat the response to query r < s as uniformly random; if the choice of
+later query depends on the earlier response, knowing the later query is
+information about the earlier response. However, conditioning on a
+¯
+query and all prior queries and responses, we still have that h, L, and
+the query response are uniformly random and independent, and so we
+can consider them in any order.
+?
+r s
+Consider for example the case S = MM : for a given r, s, i, we want to
+i
+s s
+r r
+evaluate Pr[S = MM ]. From subsubsection 3.4.1, S = MM iff
+i i
+r r r r r r s s s
+¯
+L = M ⊕ H (T , N ) ⊕ U ⊕ H (T , V ) ⊕ bin(i) ⊕ M ⊕ H (T , N ). h
+¯ ¯ ¯
+h h h
+and L are given at the end of the transcript and so are independent of
+11
+[page 11]
+s s
+s s
+1 MM S L UU Y
+j j
+s ¯ s
+0 0 d 1 h 1 d 1
+s
+1 d 1 L 1 1
+r r
+MM max 1 UU max 1
+r r s
+S 1 1 Y d 1
+i i
+s s
+MM 1 UU 1
+s s
+S 0 Y 1
+i i
+Figure 4: Block cipher plaintext Figure 5: Block cipher ciphertext
+collision cases (D) collision cases (R)
+all other queries and responses. If we knew the entire transcript except
+L, we would know the entire right hand side of this equation. In world
+¯
+X, we would also know for example that L 6= h, but in world Y,
+conditioning on the rest of the transcript, all values of L are equally
+n
+likely; therefore this equation holds with probability exactly 1/2 .
+There are twenty-two cases to consider, ten of which arise because we
+¯
+use the block cipher to generate h and L. In fourteen cases, the
+n
+probability of a collision between two specific blocks is 1/2 :
+? ? ? ? ? ?
+s s s s r s
+¯
+• h = L, L = UU , L = Y , bin(0) = S , bin(1) = S , S = MM ,
+j j j i
+r ? s ?
+s s ¯
+MM = S , MM = S : Given h and all queries and responses,
+j j
+there is exactly one value of L which causes the equation to hold.
+? ? ? ?
+s r s r s s s
+¯
+• h = Y , UU = Y , Y = Y , Y = Y where i < j: If query s is an
+j j i j i j
+¯
+encryption query, then given h, query s, all prior queries and
+s s
+responses, and C [0; jn], there is exactly one value of C [jn; n]
+that results in the equation holding. If s is a decryption query, the
+s s
+same reasoning holds with P , C swapped.
+?
+s s
+• UU = Y : If query s is a decryption query, the exact argument
+j
+¯ s s
+above applies. If it is an encryption query, then given h, T , P ,
+12
+[page 12]
+s s
+and V , there is exactly one value of U that results in the
+equation holding.
+?
+r s ¯ s s
+• S = S : If query s is an encryption query, then given h, L, T , P ,
+i j
+s
+V and all prior queries and responses, there is exactly one
+s
+response value U that results in the equation holding. For a
+s s s
+¯
+decryption query, given h, L, T , C , N and all prior queries and
+s
+responses, there is exactly one response value M that results in
+the equation holding.
+In two cases, a collision is impossible:
+?
+• bin(0) = bin(1): Trivially impossible.
+?
+s s s s
+• S = S : This is impossible; S ⊕ S = bin(i) ⊕ bin(j).
+i j i j
+n
+There are six cases where the probability may be greater than 1/2 .
+s
+Considering first collisions with MM where query s is an encryption
+query:
+?
+r s r r r s s s
+• MM = MM : This holds iff M ⊕ H (T , N ) = M ⊕ H (T , N ).
+¯ ¯
+h h
+Since pointless queries are forbidden, we have that
+r r r s s s r r s s r s
+(T , M , N ) 6= (T , M , N ). If (T , N ) = (T , N ) then M 6= M ,
+and the equation does not hold. Otherwise, by hash function
+property 2, the equation holds with probability at most
+r s n
+max(d , d )/2 .
+?
+s s s s
+• bin(0) = MM : This holds iff bin(0) = M ⊕ H (T , N ); by hash
+¯
+h
+s n
+function property 1, this holds with probability at most d /2 .
+?
+s
+• bin(1) = MM : As above.
+¯ s s s
+In each case, if query s is a decryption query, then given h, T , C , N ,
+s
+and all prior queries and responses, all values of M are equally likely
+and a single value causes the equation to hold, for a probability of
+n
+1/2 .
+s
+Similarly, considering collisions with UU where query s is a
+decryption query:
+?
+r s r r r s s s
+• UU = UU : This holds iff U ⊕ H¯(T , V ) = U ⊕ H¯(T , V ); as
+h h
+?
+r s
+with the case of MM = MM , this holds with probability at most
+r s n
+max(d , d )/2 .
+13
+[page 13]
+?
+r s r s s s
+• Y = UU : This holds iff Y = U ⊕ H (T , V ); by hash function
+¯
+i i h
+s n
+property 1, this holds with probability at most d /2 .
+?
+s s s s
+¯ ¯
+• h = UU : This holds iff h = U ⊕ H¯(T , V ); by hash function
+h
+s n
+property 3, this holds with probability at most d /2 .
+s s s
+¯
+As above, if query s is an encryption query, then given h, T , P , V , and
+s
+all prior queries and responses, all values of U are equally likely and a
+n
+single value causes the equation to hold, for a probability of 1/2 .
+Figure 4 illustrates the various cases we consider for inferred block
+cipher plaintext collisions. Rows represent the terms on the left hand
+side of the collision, while columns represent the terms on the right; for
+?
+example, the top left box represents bin(0) = bin(1). Where a square is
+left blank it is either because it represents comparing a term to itself
+?
+s s
+(eg MM = MM ) or because it represents something that is already
+?
+s
+handled elsewhere (eg considering bin(1) = MM handles the
+?
+r
+MM = bin(1) case). A square is colored red and marked 0 if the
+probability of a particular collision of that kind is zero, grey and
+n
+marked 1 if the probability is always 1/2 , and green if the probability
+n
+may be greater than 1/2 and depends on the number of solutions to a
+s s
+particular polynomial; d when there are at most d solutions, max
+r s
+where there are at most max(d , d ) solutions. Even where a square is
+green, if query s is a decryption query, the probability of a particular
+n
+collision of that kind is 1/2 . Figure 5 covers block cipher ciphertext
+collisions; in this case, it is only decryption queries where probabilities
+n
+may be above 1/2 .
+3.4.3 Summing collision bounds
+To establish an upper bound on the probability that any pair will
+collide, we sum collision probabilities for all pairs in the multiset D and
+all pairs in the multiset R. To make summing easier, we define a
+14
+[page 14]
+“correction” c:
+Pr[Y ∈ T ]
+bad
+= Pr[∃[a, b] ⊆ D : a = b ∨ ∃[a, b] ⊆ R : a = b]
+( ) ( )
+∑ ∑
+≤ Pr[a = b] + Pr[a = b]
+[a,b]⊆D [a,b]⊆R
+( ( ) )/
+σ
+m
+n
+= 2 + c 2
+2
+where
+( ) ( )
+∑ ∑
+def
+n n
+c = 2 Pr[a = b] − 1 + 2 Pr[a = b] − 1
+[a,b]⊆D [a,b]⊆R
+This rearrangement is so that the fourteen cases above which have a
+n
+probability of colliding of 1/2 make zero contribution to c and so need
+not be considered further; only the remaining eight need to be
+considered. Define c = c + c + c + c where
+b f w a
+¯
+• cb covers collisions within {bin(0), bin(1)} and within {h, L}
+• c covers collisions for all s between {bin(0), bin(1)} and
+f
+s s s
+¯
+{MM , S , . . . , S } and between {h, L} and
+s
+1 m −1
+s s s
+{UU , Y , . . . , Y }
+s
+1 m −1
+s s s
+• c covers collisions for all s within {MM , S , . . . , S } and
+w s
+1 m −1
+s s s
+within {UU , Y , . . . , Y s }
+1 m −1
+r r r
+• c covers collisions for all r < s between {MM , S , . . . , S } and
+a r
+1 m −1
+s s s r r r
+{MM , S , . . . , S s } and between {UU , Y , . . . , Y r } and
+1 m −1 1 m −1
+s s s
+{UU , Y , . . . , Y s }
+1 m −1
+?
+c = −1, since bin(0) = bin(1) is impossible.
+b
+For c : if query s is an encryption query, the only nonzero contributions
+f
+? ?
+s s
+come from the pairs bin(0) = MM and bin(1) = MM . In each of these
+n s n
+cases the probability bound is not 1/2 but d /2 , implying a correction
+s
+of at most 2(d − 1) for each encryption query. If query s is a decryption
+?
+s
+¯
+query, we need only consider the pair h = UU for a correction of at
+15
+[page 15]
+s
+most d − 1. Summing across all queries, we conclude that
+∑
+s s
+c ≤ max(2(d − 1), d − 1)
+f
+s
+∑
+s
+= 2(d − 1)
+s
+≤2σ
+?
+s s
+For c : we need only consider S = S , which is impossible:
+w
+i j
+( )
+∑ s
+m − 1
+c = −
+w
+2
+s
+≤0
+?
+r s
+For c : if query s is an encryption query, MM = MM gives a correction
+a
+?
+r s r s
+of at most max(d , d ) − 1; if it is a decryption query, UU = UU and
+?
+s
+r r s r s
+Y = UU give a correction of at most max(d , d ) − 1 + (m − 1)(d − 1).
+i
+Summing across queries, we find
+∑
+r s r s r s
+c ≤ max(max(d , d ) − 1, max(d , d ) − 1 + (m − 1)(d − 1))
+a
+r<s
+∑
+r s r s
+= max(d , d ) − 1 + (m − 1)(d − 1)
+r<s
+∑
+r s r s
+≤ d + d − 1 + (m − 1)(d − 1)
+r<s
+∑
+r s
+≤(q − 1)σ + (m − 1)(d − 1)
+r<s
+∑
+r s
+≤(q − 1)σ + (d − 1)(d − 1)
+r<s
+( )
+σ
+≤(q − 1)σ +
+2
+16
+[page 16]
+Applying the H-coefficient technique, we conclude that
+˜
+±rnd
+Adv (q, σ, t)
+HCTR2[Perm(n)]
+≤ Pr[Y ∈ T ]
+bad
+( ( ) )/
+σm
+n
+≤ 2 + c + c + c + c 2
+b f w a
+2
+( ( ) ( ))/
+σ σ
+m n
+≤ 2 − 1 + 2σ + (q − 1)σ + 2
+2 2
+( ( ) ( ))/
+σ + 2 σ
+n
+≤ 2 − 1 + 2σ + (q − 1)σ + 2
+2 2
+( (( ) ) ( ))/
+σ σ
+n
+= 2 + 2σ + 1 − 1 + 2σ + (q − 1)σ + 2
+2 2
+n
+= (3σ(σ − 1)/2 + qσ + 5σ + 1)/2
+( )/
+2 n+1
+= 3σ + 2qσ + 7σ + 2 2
+3.5 Security bound
+By a standard substitution argument [BKR94; Bel+97] we have
+that
+HCTR2[Perm(n)] ±prp
+′
+Adv (q, σ, t) ≤ Adv (σ + 2, t + σt )
+HCTR2[E] E
+′
+where t is a small constant representing the per-block cost of
+simulating HCTR2, and σ + 2 bounds the number of block cipher calls
+made by the simulator.
+Halevi and Rogaway’s PRP-RND lemma [HR03, Appendix C, Lemma 6]
+tells us that
+( )/
+q
+±prp˜ n 2 n+1
+Adv (q, σ, t) ≤ 2 ≤ q /2
+˜
+±rnd
+2
+Putting these together with our main lemma, we conclude
+±prp˜
+Adv (q, σ, t)
+HCTR2[E]
+±prp˜
+≤ Adv (q, σ, t)
+˜
+±rnd
+˜
+±rnd
++ Adv (q, σ, t)
+HCTR2[Perm(n)]
+HCTR2[Perm(n)]
++ Adv (q, σ, t)
+HCTR2[E]
+±prp ′
+≤ Adv (σ + 2, t + σt )
+E
+( )/
+2 2 n+1
++ 3σ + 2qσ + q + 7σ + 2 2
+17
+[page 17]
+4 HCTR issues
+Our presentation of HCTR2 uses names that differ from those used to
+present HCTR.
+• HCTR and HCTR2 use an unusual mode of stream encryption.
+[WFW05; CN08] refer to this mode as “CTR mode”, but note the
+differences between this mode and standard CTR mode[LRW00].
+For the avoidance of ambiguity we name this mode XCTR mode as
+per [Nan08].
+• What [WFW05; CN08] refer to as C, CC , D we refer to as U, UU , V
+so that we can use P, C to refer to plaintext and ciphertext. We
+will use our names in what follows.
+• Because of our use of POLYVAL, HCTR2 draws a distinction
+¯
+between the raw hash key h and the value at which the
+polynomial is evaluated h. HCTR has no such distinction and we
+use h in our discussion of HCTR.
+Two errors in previous work on HCTR are addressed in HCTR2.
+4.1 Hash function
+HCTR uses a hash function based on the polynomial
+n
+H(X) = poly(pad(X)‖ bin(|X|)‖0 )
+Because it assumes a fixed-length tweak it simply sets X = M ‖T .
+However, HCTR requires that the resulting polynomial be nonzero even
+when X = λ, so as a special case H(λ) = h.
+Unfortunately, as [Kum18] observes this is no longer an injective map
+from X—we also have H(0) = h. This breaks the almost-XOR-universal
+property relied on in the security bound and straightforwardly leads to
+an attack in which two encryption queries are presented, one of a block
+width, and the second extending the first with a single zero (and
+assuming a zero length tweak).
+4.2 Security bound
+HCTR was initially presented in [WFW05] with a security bound cubic
+in the total size of all queries combined. This is a little low for comfort;
+18
+[page 18]
+if a 128-bit block cipher is used, it suggests a distinguisher can be
+effective given tens of terabytes of queries, which can quickly be
+reached over a fast link. [CN08] presents a much more satisfactory
+quadratic bound, but the proof has an error that invalidates the
+claimed bound.
+While presented in a different way, the proof of [CN08] is very similar
+to that of this paper: in the game RAND2, all queries get random
+responses, the block cipher inputs are inferred, and a collision in either
+the inferred plaintext or inferred ciphertext of the block cipher sets the
+“bad” flag. Where HCTR2 has S = MM ⊕ UU ⊕ L, HCTR simply has
+S = MM ⊕ UU . HCTR uses a fixed-length tweak; for simplicity we
+assume a zero-length tweak in what follows.
+?
+r s
+For equation 17, the paper observes that the collision Y = UU occurs
+i
+r s s s
+iff h is one of the zeroes of the polynomial Y ⊕ U ⊕ H(T , V ). This
+i
+s
+polynomial has degree at most m , and so can have at most that many
+solutions. From this the paper infers a quadratic bound on the
+probability of any such collision given σ input blocks.
+?
+s
+r
+In equation 21, the paper considers collisions of the form S = MM
+i
+and asserts that they are quadratically bounded for the same reason.
+r
+However this equation is crucially different: unlike with Y , the value
+i
+r
+we infer for S depends on h. The values of h for which this collision
+i
+occurs are the zeroes of the polynomial
+r r r r r r s s s
+M ⊕ H(T , N ) ⊕ U ⊕ H(T , V ) ⊕ bin(i) ⊕ M ⊕ H(T , N )
+r s
+This polynomial can have degree up to max(m , m ), and so the bound
+of equation 17 does not apply. If queries are permitted to be of any
+length, this leads to a cubic security bound. Consider an adversary who
+sends a single query with x + 1 blocks, followed by x queries of one
+block. For each i ∈ {1 . . . x} and for each s ∈ {2 . . . x + 1}, we have at
+r s n
+best Pr[S = MM ] ≤ (x + 1)/2 . Summing all these bounds for each
+i
+such pair, we find that for queries with σ = 2x + 1 this technique yields
+an upper bound on the total probability of such a collision of
+3 2 n
+(x + x )/2 .
+[Nan21] observes that a quadratic bound can be recovered if a bound
+l is set on the maximum size of a single query; in this case we can
+max
+n
+prove a bound which is some small multiple of l qσ/2 .
+max
+19
+[page 19]
+5 Design of HCTR2
+HCTR2 is intended as a successor to HCTR and retains several of the
+features that make it an attractive design:
+• An unbalanced Feistel-like network based on universal hashing,
+with a single block encryption on the narrow side. This gives
+excellent performance and parallelizability, as well as natural
+handling of messages that are not a multiple of the block size. It
+also efficiently handles messages as small as the block size; our
+work on HCTR2 is motivated by filename encryption for Linux’s
+fscrypt module[21], where short messages will be commonplace.
+• Use of MM ⊕ UU in generating S, which means that an
+adversary’s control over S is very limited for both encryption and
+decryption queries; this is used in the proof of security to bound
+?
+r s
+S = S and avert a cubic term in the security bound.
+i j
+• The CTR mode variant XCTR. Because of the extra constant L, it
+would be straightforward to prove secure an HCTR2 variant that
+used CTR mode. However, unlike CTR, XCTR never needs to
+maintain a counter larger than needed for the message size; when
+a 128-bit nonce is used, CTR must use a 128-bit counter, and is at
+risk of implementations whose flaws only manifest on the rare
+occasions that a counter overflows into the next word.
+GCM[MV04] uses a variant of CTR in which only 32 bits are
+incremented for the same reason; XCTR seems a more elegant
+solution.
+HCTR2 differs from HCTR in the following ways:
+• We introduce the extra key-dependent constant L, so that where
+HCTR has S = MM ⊕ UU we have S = MM ⊕ UU ⊕ L, fixing the
+issue described in subsection 4.2 and restoring the quadratic
+security bound.
+• We redesign the polynomial hash input format, as described in
+subsubsection 5.2.2, fixing the issue described in subsection 4.1.
+• We accept a variable-length tweak. This increases flexibility, and
+eliminates the risk of attacks where two users of the same key
+have different ideas of what the tweak length is.
+20
+[page 20]
+¯
+• We derive h ← E (bin(0)) and L ← E (bin(1)) from the block
+k k
+cipher key; this makes HCTR2 more convenient to use.
+• We specify POLYVAL[GLL17; GLL19] as the polynomial
+evaluation function, for reasons set out in subsubsection 5.2.1.
+• We present a new proof, based on the H-coefficient technique,
+with a tighter bound.
+• We specify endianness and the like so that implementations can
+be interoperable. We use little-endian representation everywhere,
+since this is faster on nearly all modern platforms. This is
+another difference between XCTR and CTR, since CTR is defined
+to be big-endian.
+• We rename some variables in our exposition and proof to allow
+some more standard usage.
+• We provide a sample implementation and test vectors.
+5.1 Comparison of SPRP modes
+We considered a number of modes aiming to provide tweakable
+super-pseudorandom permutations as the basis for our design before
+settling on HCTR. HCTR is simpler than all of these modes except
+HHFHFH; each also has specific qualities that led us to choose an
+HCTR variant in preference.
+• CMC[HR03], EME[HR04], and EME*[Hal05] require two block
+cipher calls per input block.
+• PEP[CS06], TET[Hal07], and HEH[Sar07] are complex, and are
+either unable to handle messages that are not multiples of the
+block size, or require extra ciphertext-stealing like tricks to
+handle such messages. In addition, they require five passes over
+the data, or three if passes are combined. Thanks to the
+simplicity of the unbalanced Feistel network, HCTR and HCTR2
+require three passes, or two if combined.
+• HCH[CS08] is similar to HCTR but uses S = E (MM ⊕ UU ).
+k
+With this change the authors were able to prove a quadratic
+security bound. Our modification, S = MM ⊕ UU ⊕ E (bin(1)),
+k
+saves a block cipher call per invocation.
+21
+[page 21]
+• HSE[MM07] achieves similar performance to this mode, but is
+significantly more complicated, and accepts only an n-bit tweak.
+• HMC[Nan08] allows the encryption of the first block to run in
+parallel with subsequent blocks, but at a cost of significant
+complication of decryption, which does not gain this advantage; at
+key setup time, the multiplicative inverse of the hash key must be
+calculated. In addition, like HCTR (subsection 4.1) HMC’s hash
+function is not correctly injective onto polynomials.
+• FAST[Cha+20] uses only the encryption direction of the block
+cipher. However it is fairly complex, and the minimum message
+size is twice the width of the block cipher; for our application we
+need efficient handling of small messages.
+• HHFHFH[Ber16] is a particularly clean design based on a
+4n
+four-round Feistel network, but requires a 2 -bit message size for
+n-bit security; again this doesn’t meet our small-message needs.
+5.2 Hash function design
+5.2.1 POLYVAL
+We aim to specify HCTR2 in sufficient detail for implementations to be
+interoperable, so we must be precise about endianness and the like in
+128
+GF(2 ) polynomial evaluation. The most widely used convention is
+that of GCM’s GHASH[MV04]. However, GHASH is not consistent in
+its endianness conventions, which increases implementation
+complexity and reduces efficiency.
+Instead, we use the POLYVAL function defined in [GLL17; GLL19].
+POLYVAL incurs a small cost in specification and proof complexity
+−n
+¯ ¯
+because the polynomial is evaluated not at the parameter h but at x h
+so that Montgomery multiplication[Mon85] can be key-agile. However
+it is carefully designed, efficient on processors with carryless multiply
+instructions (1.2x faster than GHASH according to [GLL17]) and offers
+an efficient conversion between POLYVAL and GHASH hashing which
+allows code/hardware for one to be used for the other.
+22
+[page 22]
+5.2.2 Input formatting
+The formatting of inputs to the polynomial hash in HCTR2 is
+significantly different from that in HCTR. Our design goals are:
+• fix the flaw described in [Kum18]
+• allow a variable-length tweak
+¯ ¯
+• guarantee H(T, M ) 6= h, required because h ← E (bin(0))
+k
+• allow implementations to precompute as much as possible, to
+n
+reduce GF(2 ) multiplications
+See subsection 3.2 for the properties we require of the hash
+function.
+To fix the flaw described in [Kum18], we eliminate the zero-length
+special case by adding one to the length before encoding it.
+We process the tweak before the message, so that implementations
+need only process the tweak once for each encryption/decryption,
+instead of twice.
+With the introduction of the constant L our security proof no longer
+relies on the hash function having property 2 of [WFW05, Section 3.3].
+This allows us to move the length block first, so that implementations
+need only process it once per encryption/decryption. It is never zero, so
+its position in the polynomial can be inferred from the degree.
+This change means that d|T |/ne + d|M |/ne can be inferred from the
+degree of the polynomial. If we append a 1 to the message before
+padding with zeroes, we need only encode only the tweak length in the
+length block, and the message length can then be inferred. For users
+whose tweaks are always the same length this means the length block
+is always the same, so the multiplication with h can be
+precomputed.
+However, in the very common case where the message length is a
+multiple of the block size, we don’t want an extra multiplication for an
+extra block containing only the appended 1 bit. Borrowing
+from [BR00b], we don’t append a 1 bit to such messages. Instead, we
+indicate whether the message length is a multiple of the block size in
+the least significant bit of the length block. If all tweaks are of length t,
+implementations can cache bin(2t + 2)h and bin(2t + 3)h and use one of
+23
+[page 23]
+these to start hashing as appropriate, XORing this value directly with
+the first block of the tweak.
+5.2.3 Alternatives considered
+Like HCTR, HCTR2’s almost-XOR-universal hash function uses a
+n
+standard polynomial evaluation in GF(2 ). This uses an n-bit key and
+requires l field multiplications where l is the number of blocks. We
+considered several alternatives:
+BRW polynomials: BRW polynomials[Ber07][Sar09] are theoretically
+attractive since they only need bl/2c multiplications to evaluate.
+However, they pose a number of difficulties. [GS19] gives a
+nonrecursive algorithm that handles variable-length messages, but it
+is complex, uses temporary space that grows logarithmically with the
+message length, and does not handle incremental computation well.
+Standard polynomials avoid these issues; fast and correct
+implementations are easier to write, and implementers have much
+more control over code size, precomputation, instruction-level
+parallelism, number of reductions, and so forth. Finally, preserving our
+guarantees of injectivity on variable-length tweaks and messages, and
+the other hash function properties we need to guarantee, proved
+challenging.
+Hash2L: Hash2L[CGS17] solves two issues with BRW polynomials.
+First, it limits the depth of recursion, and thus the space needed, by
+replacing the uppermost levels by a simpler Horner based evaluation.
+This slightly increases the number of multiplications per block but
+solves several implementation issues. Secondly, it adds an extra
+multiplication at the end to include length information so that the
+whole construction is injective on variable-length messages. Where
+most messages are large, such as for disk encryption, a variant of
+HCTR2 that uses Hash2L could be attractive; however since
+performance on small messages is key to our application we prefer the
+simplicity and optimization potential of Horner evaluation.
+Polynomials over non-binary fields: When CPU instructions for
+carryless multiplication are unavailable, hashes using non-binary
+fields such as Poly1305[Ber05] tend to be faster than hashes using
+binary fields. However, HCTR2 primarily targets processors that
+support carryless multiplication, and on such processors hashes using
+24
+[page 24]
+binary fields tend to be faster and simpler.
+Multivariate hashes: Adiantum[CB18] builds an almost-∆-universal
+hash function using the multivariate hash NH[Bla+99] combined with
+polynomial evaluation. Where NH is faster than polynomial
+evaluation, this increases performance. However, this adds complexity,
+and NH requires a long key which needs to be derived and cached.
+HCTR2 primarily targets processors where polynomial evaluation is
+fast, so we do not add an NH layer.
+6 Implementation
+At https://github.com/google/hctr2 we provide a (very slow)
+reference implementation of HCTR2 in Python, a portable C
+implementation, and assembly implementations for x86-64 and ARM64
+making use of AES acceleration and carryless multiplication
+instructions. We adapted our assembly implementation of XCTR mode
+from the Linux kernel’s CTR mode implementation, retaining all
+parallelism.
+References
+[21] Filesystem-level encryption (fscrypt). Linux kernel
+documentation. 2021. url: https://www.kernel.org/doc/
+html/v5.15/filesystems/fscrypt.html.
+[Bel+97] Mihir Bellare et al. “A Concrete Security Treatment of
+Symmetric Encryption”. In: Proceedings of the 38th Annual
+Symposium on Foundations of Computer Science. FOCS ’97.
+Washington, DC, USA: IEEE Computer Society, 1997,
+pp. 394–. isbn: 0-8186-8197-7. doi:
+10.1109/SFCS.1997.646128. url: https:
+//web.cs.ucdavis.edu/~rogaway/papers/sym-enc.pdf.
+[Ber05] Daniel J. Bernstein. “The Poly1305-AES
+message-authentication code”. In: Fast Software
+Encryption: 12th International Workshop, FSE 2005, Paris,
+France, February 21–23, 2005, revised selected papers.
+Ed. by Henri Gilbert and Helena Handschuh. Vol. 3557.
+Lecture Notes in Computer Science. Springer, 2005,
+25
+[page 25]
+pp. 32–49. isbn: 3–540–26541–4. url:
+https://cr.yp.to/papers.html#poly1305.
+[Ber07] Daniel J. Bernstein. “Polynomial evaluation and message
+authentication”. In: Contemporary Mathematics (2007).
+url: https://cr.yp.to/antiforgery/pema-20071022.pdf.
+[Ber16] Daniel J. Bernstein. Some challenges in heavyweight cipher
+design. Tech. rep. University of Illinois at Chicago and
+Technische Universiteit Eindhoven, 2016. url:
+https://cr.yp.to/talks/2016.01.15/slides-djb-
+20160115-a4.pdf.
+[BKR94] Mihir Bellare, Joe Kilian, and Phillip Rogaway. “The
+Security of Cipher Block Chaining”. In: Advances in
+Cryptology — CRYPTO ’94. Ed. by Yvo G. Desmedt. Berlin,
+Heidelberg: Springer Berlin Heidelberg, 1994, pp. 341–358.
+isbn: 978-3-540-48658-9. doi: 10.1006/jcss.1999.1694.
+url: https://cseweb.ucsd.edu/~mihir/papers/cbc.pdf.
+[Bla+99] John Black et al. “UMAC: Fast and Secure Message
+Authentication”. In: Advances in Cryptology — CRYPTO’
+99. Ed. by Michael Wiener. Berlin, Heidelberg: Springer
+Berlin Heidelberg, 1999, pp. 216–233. isbn:
+978-3-540-48405-9. doi: 10.1007/3-540-48405-1_14. url:
+https://fastcrypto.org/umac/umac_proc.pdf.
+[BR00a] Mihir Bellare and Phillip Rogaway. “Encode-Then-Encipher
+Encryption: How to Exploit Nonces or Redundancy in
+Plaintexts for Efficient Cryptography”. In: Advances in
+Cryptology — ASIACRYPT 2000. Ed. by Tatsuaki Okamoto.
+Berlin, Heidelberg: Springer Berlin Heidelberg, 2000,
+pp. 317–330. isbn: 978-3-540-44448-0. doi:
+https://doi.org/10.1007/3-540-44448-3_24. url:
+https:
+//web.cs.ucdavis.edu/~rogaway/papers/encode.pdf.
+[BR00b] John Black and Phillip Rogaway. “CBC MACs for
+Arbitrary-Length Messages: The Three-Key
+Constructions”. In: Advances in Cryptology — CRYPTO
+2000. Ed. by Mihir Bellare. Berlin, Heidelberg: Springer
+Berlin Heidelberg, 2000, pp. 197–215. isbn:
+978-3-540-44598-2. url:
+https://www.cs.ucdavis.edu/~rogaway/papers/3k.pdf.
+26
+[page 26]
+[CB18] Paul Crowley and Eric Biggers. “Adiantum:
+length-preserving encryption for entry-level processors”. In:
+IACR Transactions on Symmetric Cryptology 2018.4
+(2018-12), pp. 39–61. doi: 10.13154/tosc.v2018.i4.39-61.
+url: https:
+//tosc.iacr.org/index.php/ToSC/article/view/7360.
+[CGS17] Debrup Chakraborty, Sebati Ghosh, and Palash Sarkar. “A
+Fast Single-Key Two-Level Universal Hash Function”. In:
+IACR Transactions on Symmetric Cryptology 2017.1
+(2017-03), pp. 106–128. doi:
+10.13154/tosc.v2017.i1.106-128. url: https:
+//tosc.iacr.org/index.php/ToSC/article/view/586.
+[Cha+20] Debrup Chakraborty et al. “FAST: Disk encryption and
+beyond”. In: Advances in Mathematics of Communications
+0.1930-5346_2019_0_92 (2020). issn: 1930-5346. doi:
+10.3934/amc.2020108. url:
+http://aimsciences.org//article/id/ac2cbcad-a848-
+4d90-9c63-981709c4f988.
+[CN08] Debrup Chakraborty and Mridul Nandi. “An Improved
+Security Bound for HCTR”. In: Fast Software Encryption.
+Ed. by Kaisa Nyberg. Berlin, Heidelberg: Springer Berlin
+Heidelberg, 2008, pp. 289–302. isbn: 978-3-540-71039-4.
+doi: 10.1007/978-3-540-71039-4_18. url: https://www.
+iacr.org/cryptodb/archive/2008/FSE/paper/15611.pdf.
+[CS06] Debrup Chakraborty and Palash Sarkar. “A New Mode of
+Encryption Providing a Tweakable Strong Pseudo-random
+Permutation”. In: Fast Software Encryption: 13th
+International Workshop, Graz, Austria, March 15–17, 2006,
+Revised Selected Papers. Ed. by Matthew Robshaw. Berlin,
+Heidelberg: Springer Berlin Heidelberg, 2006, pp. 293–309.
+isbn: 978-3-540-36598-3. doi: 10.1007/11799313_19. url:
+https://ia.cr/2006/275.
+[CS08] Debrup Chakraborty and Palash Sarkar. “HCH: A New
+Tweakable Enciphering Scheme Using the
+Hash-Counter-Hash Approach”. In: IEEE Transactions on
+Information Theory 54.4 (2008-04), pp. 1683–1699. issn:
+0018-9448. doi: 10.1109/TIT.2008.917623. url:
+https://ia.cr/2007/028.
+27
+[page 27]
+[CS14] Shan Chen and John Steinberger. “Tight Security Bounds
+for Key-Alternating Ciphers”. In: Advances in Cryptology –
+EUROCRYPT 2014. Ed. by Phong Q. Nguyen and
+Elisabeth Oswald. Berlin, Heidelberg: Springer Berlin
+Heidelberg, 2014, pp. 327–350. isbn: 978-3-642-55220-5.
+doi: 10.1007/978-3-642-55220-5_19. url:
+https://ia.cr/2013/222.
+[Dwo+01] Morris Dworkin et al. Advanced Encryption Standard
+(AES). en. 2001-11. doi:
+https://doi.org/10.6028/NIST.FIPS.197. url:
+https://www.nist.gov/publications/advanced-
+encryption-standard-aes.
+[GLL17] Shay Gueron, Adam Langley, and Yehuda Lindell.
+AES-GCM-SIV: Specification and Analysis. Cryptology
+ePrint Archive, Report 2017/168. 2017. url:
+https://ia.cr/2017/168.
+[GLL19] Shay Gueron, Adam Langley, and Yehuda Lindell.
+AES-GCM-SIV: Nonce Misuse-Resistant Authenticated
+Encryption. RFC 8452. RFC Editor, 2019-04. url:
+https://www.rfc-editor.org/rfc/rfc8452.txt.
+[GS19] Sebati Ghosh and Palash Sarkar. “Evaluating
+Bernstein-Rabin-Winograd polynomials”. In: Designs,
+Codes and Cryptography 87 (2019), pp. 527–546. doi:
+10.1007/s10623-018-0561-7. url:
+https://ia.cr/2017/328.
+[Hal05] Shai Halevi. “EME*: Extending EME to Handle
+Arbitrary-Length Messages with Associated Data”. In:
+Progress in Cryptology - INDOCRYPT 2004: 5th
+International Conference on Cryptology in India, Chennai,
+India, December 20-22, 2004. Proceedings. Ed. by
+Anne Canteaut and Kapaleeswaran Viswanathan. Berlin,
+Heidelberg: Springer Berlin Heidelberg, 2005, pp. 315–327.
+isbn: 978-3-540-30556-9. doi:
+10.1007/978-3-540-30556-9_25. url:
+https://ia.cr/2004/125.
+[Hal07] Shai Halevi. “Invertible Universal Hashing and the TET
+Encryption Mode”. In: Advances in Cryptology - CRYPTO
+2007: 27th Annual International Cryptology Conference,
+28
+[page 28]
+Santa Barbara, CA, USA, August 19-23, 2007. Proceedings.
+Ed. by Alfred Menezes. Berlin, Heidelberg: Springer Berlin
+Heidelberg, 2007, pp. 412–429. isbn: 978-3-540-74143-5.
+doi: 10.1007/978-3-540-74143-5_23. url:
+https://ia.cr/2007/014.
+[HKR15] Viet Tung Hoang, Ted Krovetz, and Phillip Rogaway.
+“Robust Authenticated-Encryption AEZ and the Problem
+That It Solves”. In: Advances in Cryptology – EUROCRYPT
+2015. Ed. by Elisabeth Oswald and Marc Fischlin. Berlin,
+Heidelberg: Springer Berlin Heidelberg, 2015, pp. 15–44.
+isbn: 978-3-662-46800-5. doi:
+https://doi.org/10.1007/978-3-662-46800-5_2. url:
+https://ia.cr/2014/793.
+[HR03] Shai Halevi and Phillip Rogaway. “A Tweakable
+Enciphering Mode”. In: Advances in Cryptology - CRYPTO
+2003: 23rd Annual International Cryptology Conference,
+Santa Barbara, California, USA, August 17-21, 2003.
+Proceedings. Ed. by Dan Boneh. Berlin, Heidelberg:
+Springer Berlin Heidelberg, 2003, pp. 482–499. isbn:
+978-3-540-45146-4. doi: 10.1007/978-3-540-45146-4_28.
+url: https://ia.cr/2003/148.
+[HR04] Shai Halevi and Phillip Rogaway. “A Parallelizable
+Enciphering Mode”. In: Topics in Cryptology – CT-RSA
+2004: The Cryptographers’ Track at the RSA Conference
+2004, San Francisco, CA, USA, February 23-27, 2004,
+Proceedings. Ed. by Tatsuaki Okamoto. Berlin, Heidelberg:
+Springer Berlin Heidelberg, 2004, pp. 292–304. isbn:
+978-3-540-24660-2. doi: 10.1007/978-3-540-24660-2_23.
+url: https://ia.cr/2003/147.
+[Kum18] Manish Kumar. “Security of XCB and HCTR”. MA thesis.
+Indian Statistical Institute, 2018-07. url:
+http://library.isical.ac.in:
+8080/jspui/handle/10263/6953.
+[LRW00] Helger Lipmaa, Phillip Rogaway, and David Wagner.
+CTR-Mode Encryption. Comments to NIST concerning AES
+modes of operation. 2000. url:
+https://www.cs.ucdavis.edu/~rogaway/papers/ctr.pdf.
+29
+[page 29]
+[MM07] Kazuhiko Minematsu and Toshiyasu Matsushima.
+“Tweakable Enciphering Schemes from
+Hash-Sum-Expansion”. In: Progress in Cryptology –
+INDOCRYPT 2007. Ed. by K. Srinathan, C. Pandu Rangan,
+and Moti Yung. Berlin, Heidelberg: Springer Berlin
+Heidelberg, 2007, pp. 252–267. isbn: 978-3-540-77026-8.
+doi: 10.1007/978-3-540-77026-8_19.
+[Mon85] Peter L. Montgomery. “Modular Multiplication Without
+Trial Division”. In: Mathematics of Computation 44 (1985),
+pp. 519–521. issn: 0025–5718. doi:
+https://doi.org/10.1090/S0025-5718-1985-0777282-X.
+url: https://www.ams.org/journals/mcom/1985-44-
+170/S0025-5718-1985-0777282-X/S0025-5718-1985-
+0777282-X.pdf.
+[MV04] David McGrew and John Viega. The Galois/Counter Mode
+of Operation (GCM). Submission to NIST Modes of
+Operation Process. 2004. url:
+https://csrc.nist.rip/groups/ST/toolkit/BCM/
+documents/proposedmodes/gcm/gcm-spec.pdf.
+[Nan08] Mridul Nandi. Improving upon HCTR and matching
+attacks for Hash-Counter-Hash approach. Cryptology
+ePrint Archive, Report 2008/090. 2008. url:
+https://ia.cr/2008/090.
+[Nan21] Mridul Nandi. Private communication. 2021-09.
+[Pat09] Jacques Patarin. “The “Coefficients H” Technique”. In:
+Selected Areas in Cryptography. Ed. by
+Roberto Maria Avanzi, Liam Keliher, and Francesco Sica.
+Berlin, Heidelberg: Springer Berlin Heidelberg, 2009,
+pp. 328–345. isbn: 978-3-642-04159-4. doi:
+10.1007/978-3-642-04159-4_21. url: http://citeseerx.
+ist.psu.edu/viewdoc/summary?doi=10.1.1.702.3488.
+[Pat91] Jacques Patarin. “Pseudorandom permutations based on
+the D.E.S. scheme”. In: EUROCODE ’90. Ed. by
+Gérard Cohen and Pascale Charpin. Berlin, Heidelberg:
+Springer Berlin Heidelberg, 1991, pp. 193–204. isbn:
+978-3-540-47546-0. doi: 10.1007/3-540-54303-1_131.
+30
+[page 30]
+[Sar07] Palash Sarkar. “Improving Upon the TET Mode of
+Operation”. In: Information Security and
+Cryptology—ICISC 2007: 10th International Conference,
+Seoul, Korea, November 29–30, 2007. Proceedings. Ed. by
+Kil-Hyun Nam and Gwangsoo Rhee. Berlin, Heidelberg:
+Springer Berlin Heidelberg, 2007, pp. 180–192. isbn:
+978-3-540-76788-6. doi: 10.1007/978-3-540-76788-6_15.
+url: https://ia.cr/2007/317.
+[Sar09] Palash Sarkar. “Efficient Tweakable Enciphering Schemes
+From (Block-Wise) Universal Hash Functions”. In: IEEE
+Transactions on Information Theory 55.10 (2009),
+pp. 4749–4760. doi: 10.1109/TIT.2009.2027487. url:
+https://ia.cr/2008/004.
+[Sti95] Douglas R. Stinson. “On the Connections Between
+Universal Hashing, Combinatorial Designs and
+Error-Correcting Codes”. In: Electronic Colloquium on
+Computational Complexity (ECCC) 2.52 (1995). url:
+http://eccc.hpi-web.de/eccc-reports/1995/TR95-
+052/index.html.
+[WFW05] Peng Wang, Dengguo Feng, and Wenling Wu. “HCTR: A
+Variable-Input-Length Enciphering Mode”. In: Information
+Security and Cryptology: First SKLOIS Conference, CISC
+2005, Beijing, China, December 15-17, 2005. Proceedings.
+Ed. by Dengguo Feng, Dongdai Lin, and Moti Yung. Berlin,
+Heidelberg: Springer Berlin Heidelberg, 2005, pp. 175–188.
+isbn: 978-3-540-32424-9. doi: 10.1007/11599548_15. url:
+https://citeseerx.ist.psu.edu/viewdoc/summary?doi=
+10.1.1.470.5288.
+A Injectivity of H onto polynomials
+To demonstrate injectivity, the following algorithm recovers T and M
+given a binary string X of length |X| = n(1 + deg(H(T, M )))
+representing the coefficients of the polynomial H(T, M ) in binary form,
+3
+starting with the greatest nonzero power; thus 13h would encode as
+4n−4
+1011‖0 .
+1: procedure GetTM(X)
+2: assert |X| mod n = 0
+31
+[page 31]
+3: assert |X| ≥ 2n
+n
+4: assert X[|X| − n; n] = 0
+−1
+5: t ← bin (X[1; n − 1])
+n−1
+6: assert t > 0
+7: t ← t − 1
+8: w ← n(1 + dt/ne)
+9: if X[0; 1] = 0 then
+10: assert w + n ≤ |X|
+11: M ← X[w; |X| − w − n]
+12: else
+13: assert w + 2n ≤ |X|
+n−1
+14: assert X[|X| − 2n + 1; n − 1] 6= 0
+15: i ← |X| − n − 1
+16: while X[i; 1] = 0 do
+17: i ← i − 1
+18: end while
+19: M ← X[w; i − w]
+20: end if
+21: T ← X[n; t]
+22: return T, M
+23: end procedure
+32
+[page 32]

@@ -1,0 +1,7 @@
+id: IMAPOLICY
+url: https://raw.githubusercontent.com/torvalds/linux/master/security/integrity/ima/ima_policy.c
+origin: raw
+pinned: 2026-10-04
+sha256: fba161cbff3b465de6791b8d19c299dd680879fb6ffb8d61f92144acdd2f225a
+lines: 2478
+bytes: 67123

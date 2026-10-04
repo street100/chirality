@@ -1,0 +1,2575 @@
+The proceedings version of this paper appears in EUROCRYPT 2015. This is the full paper.
+Robust Authenticated-Encryption
+AEZ and the Problem that it Solves
+1,2 3 4
+Viet Tung Hoang Ted Krovetz Phillip Rogaway
+1
+Dept. of Computer Science, University of Maryland, College Park, USA
+2
+Dept. of Computer Science, Georgetown University, USA
+3
+Dept. of Computer Science, California State University, Sacramento, USA
+4
+Dept. of Computer Science, University of California, Davis, USA
+March 31, 2017
+Abstract. With a scheme for robust authenticated-encryption a user can select an arbitrary value λ ≥ 0
+and then encrypt a plaintext of any length into a ciphertext that’s λ characters longer. The scheme
+must provide all the privacy and authenticity possible for the requested λ. We formalize and investigate
+this idea, and construct a well-optimized solution, AEZ, from the AES round function. Our scheme
+encrypts strings at almost the same rate as OCB-AES or CTR-AES (on Haswell, AEZ has a peak speed
+of about 0.7 cpb). To accomplish this we employ an approach we call prove-then-prune: prove security
+and then instantiate with a scaled-down primitive (e.g., reducing rounds for blockcipher calls).
+Keywords: AEZ, authenticated encryption, CAESAR competition, misuse resistance, modes of oper-
+ation, nonce reuse, provable security, prove-then-prune, robust AE.
+[page 1]
+Table of Contents
+1 Introduction . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 1
+2 Prior AE Definitions . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 4
+3 RAE Security . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 6
+4 Verified Redundancy Enhances Authenticity . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 8
+5 Robust AE from an Arbitrary-Input-Length TBC . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 9
+6 Wide-Block Enciphering: AEZ-core . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 10
+7 Definition of AEZ . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 12
+˜
+8 Security of AEZ[ E] and AEZ[E] . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 16
+9 Estimated Security of AEZ Itself . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 17
+10 Software Performance . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 18
+Acknowledgments . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 19
+References . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 19
+A More on Related Work . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 22
+B Deferred Proofs . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 23
+B.1 Proof of Theorem 1 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 23
+B.2 Proof of Theorem 2 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 24
+B.3 Proof of Theorem 3 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 25
+B.4 Proof of Theorem 4 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 25
+B.5 Proof of Theorem 5 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 30
+B.6 Proof of Theorem 6 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 31
+C Tweaking a Wide-Block Blockcipher . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 31
+D An Insecure Variant of AEZ-core . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 34
+[page 2]
+Robust Authenticated Encryption 1
+1 Introduction
+We expose the low cost and high benefit of building authenticated-encryption (AE) schemes that
+achieve the unprecedentedly strong goal we call robust AE (henceforth RAE). We explain why
+RAE is desirable, define its syntax and security, and explore its guarantees. Then we construct an
+RAE scheme, AEZ, from AES4 and AES10 (four- and ten-round AES). AEZ’s efficiency—nearly
+that of AES-based OCB [32] or CTR mode—flies in the face of a community’s collective work
+[4, 11–13, 22–25, 35, 38–40, 52–54, 60] in which wide-block enciphering schemes—a special case of
+RAE—were always far more expensive than conventional blockciphers. Achieving this efficiency
+has entailed using a design paradigm, the prove-then-prune approach, with implications beyond
+AE.
+Ciphertext expansion. One can motivate RAE from a syntactic point of view. Recall that in a
+N,A
+nonce-based AE scheme, a plaintext M is mapped to a ciphertext C = E (M ) under the control
+K
+of a key K, nonce N , and associated data (AD) A. Typically the ciphertext expansion (or stretch)
+λ = |C| − |M | is a constant or user-selectable parameter. For conventional AE, the stretch mustn’t
+be too small, as customary definitions would break: a trivial adversary can get large advantage. This
+is because AE definitions “give up” when the first forgery occurs. The issue isn’t only definitional:
+no prior AE scheme provides a desirable security guarantee when the ciphertext expansion is small.
+Still, we know that meaningful security is possible even for zero-stretch: a strong pseudorandom
+permutation buys significant security, even from an AE point of view [5]. What is more, it would
+seem to be useful to allow small stretch, as, for example, short tags can save significant energy in
+resource-constrained environments (as discussed, e.g., by Struik [58]).
+RAE takes a liberal approach towards ciphertext expansion, accommodating whatever stretch a
+user requests. This leads to schemes that deliver more than conventional AE even when the stretch
+is not small. Indeed we could have motivated RAE without considering small-λ, describing a desire
+to achieve nonce-reuse misuse-resistance [51], to automatically exploit novelty or redundancy in
+plaintexts [5], or to accommodate the release of unverified plaintexts [1, 21]. But our ideas are most
+easily understood by asking what it means, and what it takes, to do well for any stretch.
+∗
+Defining RAE. So consider an AE scheme that expands a plaintext M ∈ {0, 1} by a user-
+5
+selectable number of bits τ ≥ 0. We ask: what’s the best privacy and authenticity guarantee
+possible for some arbitrary, specified τ ? Robust AE formalizes an answer.
+Recall the definition of a pseudorandom-injection (PRI) [51]: for each nonce N and associated
+data A, for a fixed τ ≥ 0, the scheme’s encryption algorithm should resemble a uniformly chosen
+injective function π from binary strings to τ -bit longer ones. Decryption of an invalid ciphertext
+N,A,τ
+(one lacking a preimage under π) should return an indication of invalidity.
+PRIs were introduced as an alternative characterization of nonce-reuse misuse-resistant AE
+(henceforth MRAE). But PRIs only approximate MRAE schemes with large stretch. We recast the
+PRI notion as prescriptive: the user selects τ ≥ 0 and then the scheme must look like a PRI for the
+chosen value. This is our basic definition for RAE.
+RAE can be thought of as a bridge connecting blockciphers and AE. When τ = 0 an RAE scheme
+is a kind of blockcipher—a tweakable blockcipher (TBC) [34] that operates on messages and tweaks
+of arbitrary length and is secure as strong pseudorandom permutation (PRP). The nonce and AD
+5
+We’ll later permit arbitrary alphabets. To avoid confusion, we use λ to measure ciphertext expansion in characters
+(bits, bytes, etc.) and τ to measure it in bits.
+[page 3]
+2 Hoang, Krovetz, and Rogaway
+comprise the tweak. When τ & 128 an RAE scheme amounts to an MRAE scheme. An RAE scheme
+encompasses both objects, and everything in between.
+In defining RAE we are actually a bit more generous than what was sketched above, allowing
+an RAE’s decryption algorithm to return information about an invalid ciphertext beyond a single-
+valued indication of invalidity. The information just needs to be harmless. To formalize this the
+reference experiment uses a simulator S to provide responses to invalid decryption queries. It must
+do this without benefit of the family of random injections.
+Enciphering-based AE. We can achieve RAE with enciphering-based AE. The idea, rooted in
+folklore, was formalized by Bellare and Rogaway [5] and, in a different form, by Shrimpton and
+Terashima [56]. In its modern incarnation, enciphering-based AE works like this:
+Take the message you want to encrypt, augment it with τ bits of redundancy, and then encipher the resulting
+string by applying an arbitrary-input-length tweakable blockcipher. Tweak this using the nonce, AD, and an
+encoding of τ . On decryption, check for the presence of the anticipated redundancy and reject a ciphertext
+if it is not there.
+We will prove that this method achieves RAE. In fact, we’ll prove that this is so even if the
+decryption algorithm releases candidate plaintexts with incorrect redundancy.
+AEZ. We construct a highly optimized RAE scheme, AEZ. We use the same name to refer to the
+6
+arbitrary-input-length tweakable blockcipher from which it’s built. With the increasing ubiquity
+of hardware AES support, we choose to base AEZ on the AES round function.
+How AEZ works depends on the length of the input; see Fig. 1. To encipher a plaintext of fewer
+than 32 bytes we use AEZ-tiny, a balanced-Feistel scheme with a round function based on AES4,
+a four-round version of AES. The construction builds on FFX [6, 17]. The more interesting case,
+AEZ-core, is used to encipher strings of 32 bytes or more. It builds on EME [22, 24] and OTR [36].
+Look ahead to the top-left panel of Fig. 7. There are two enciphering layers, with consecutive pairs
+of blocks processed together using a two-round Feistel network. The round function for this is again
+based on AES4. The mask injected as the middle layer is determined, for each pair of consecutive
+blocks, using another AES4 call.
+Performance. AEZ-core is remarkably fast; as the description above implies, we need about five
+AES4 calls to encipher each consecutive pair of blocks, so ten AES rounds per block. Thus our
+performance approaches that of CTR-AES. An implementation of AEZ on Haswell using AES-NI
+has a peak speed of 0.72 cpb—about the same as OCB [32]. Look ahead to Fig. 8. Additionally,
+invalid strings can be rejected, and AD processed, in about 0.4 AES-equivalents per block, or
+0.29 cpb peak (again on Haswell). Only the forward direction of AES is used, saving chip area in
+hardware realizations. The context size, about 128 bytes, is small, and key setup, about 1.2 AES-
+equivalents for a 128-bit key, is fast.
+For a two-pass mode achieving MRAE, the cluster of performance characteristics described is
+unexpected. Part of the explanation as to how this is possible lies in the use of a design approach
+that benefits from both classical and provable-security design. Let us explain.
+Prove-then-prune design. We designed AEZ using an approach we call prove-then-prune. It
+works like this:
+6
+Since an RAE scheme trivially determines an arbitrary-input-length tweakable blockcipher (set τ = 0) it makes
+sense to use a single name for both objects.
+[page 4]
+Robust Authenticated Encryption 3
+τ
+N, A, τ M 0···0
+Tweak
+AEZ
+T
+T
+AEZ-tiny AEZ-core
+C
+Fig. 1. High-level structure of AEZ. After appending to the message a block of τ zero bits we encipher it using
+a tweak T comprising the nonce N , associated data A, and stretch τ . Enciphering depends on the length of the
+plaintext: usually we use AEZ-core, but strings shorter than 32 bytes are enciphered by AEZ-tiny. Both depend on
+the underlying key K, which is not shown in the diagram above.
+To achieve some complex cryptographic goal, design a scheme in the provable-security tradition, choosing
+an underlying primitive and demonstrably achieving the goal when it’s instantiated by an object achieving
+some standard assumption. Then, to improve speed, selectively instantiate some of the applications of the
+primitive using a scaled-down (e.g., reduced-round) construction. Use heuristic or cryptanalytic reasons to
+support the expectation that, despite scaling down, the scheme remains secure.
+Specifically, AEZ is designed in terms of a tweakable blockcipher (TBC). If this TBC had been
+instantiated in the “usual” way, say using AES and the XE construction [34, 49], we would have
+≥128
+a provably-sound design on message space {0, 1} . The cost would be about 2.5 times the cost
+of AES. But to speed things up, we instantiate most TBC calls with an AES4-based construction.
+Heuristics reasons to suggest that security nonetheless remains. Our design was specifically chosen
+so as to make a scaled-down instantiation plausible.
+The thesis underlying prove-then-prune approach is that it can be instrumental for devising
+highly efficient schemes for complex aims. We believe that if the instantiation is done judiciously,
+then the scaled-down scheme retains some assurance benefit. Still, it is important to emphasize
+the limitations of prove-then-prune. Naming an approach is not license to abuse it. The method
+is dangerous in the same sort of way that designing a confusion/diffusion primitive is: one has no
+guarantees for the object that will actually be used. Additionally, the set of people with provable-
+security competence is nearly disjoint from those with cryptanalytic competence. The authors think
+it essential that cryptanalysts study AEZ. This is all the more true because pruning was aggressive.
+In some way, prove-then-prune is implicit in prior work: schemes like ALRED [15] typify a trend
+in which reduced-round AES is used in contexts where full AES would demonstrably do the job.
+RAE benefits. What do we hope to gain with RAE? Our definition and scheme are meant
+to achieve all of the following: (1) If (M, A) tuples are known a priori not to repeat, no nonce is
+needed to ensure semantic security. (2) If there’s redundancy in plaintexts whose presence is verified
+on decryption, this augments authenticity. (3) Any authenticator-length can be selected, achieving
+best-possible authenticity for this amount of stretch. (4) Because of the last two properties, one can
+minimize length-expansion in many bandwidth-constrained applications. (5) If what’s supposed to
+be a nonce should accidentally get repeated, the privacy loss is limited to revealing repetitions in
+(N, A, M ) tuples, while authenticity is not damaged at all. (6) If a decrypting party leaks some
+[page 5]
+4 Hoang, Krovetz, and Rogaway
+or all of a putative plaintext that was supposed to be squelched because of an authenticity-check
+failure, this won’t compromise privacy or authenticity.
+The authors believe that the properties enumerated would sometimes be worth a considerable
+computational price. Yet the overhead we pay is low: AEZ is almost as fast as OCB.
+Discussion. AEZ’s name is meant to simultaneously suggest AE, AES, and EZ (easy), the last
+in the sense of ease of correct use. But the simplicity is for the user; we would not claim that the
+AEZ algorithm is simple.
+Since McOE and COPA [2, 20], some recent AE schemes have been advertised as nonce-reuse
+7
+misuse-resistant despite being online. But online schemes are never misuse-resistant in the sense
+8
+originally defined [51]. They never support automatic exploitation of novelty or verified redun-
+dancy [5] and are always vulnerable to a simple message-recovery attack [47]. We disagree with the
+presumption that two-pass AE schemes are routinely problematic; in fact, our work suggests that,
+on capable platforms, there isn’t even a performance penalty. Finally, short messages routinely
+dominate networking applications, and we know of no application setting where it’s important to
+limit latency to just a few bytes, the implicit expectation for proposed online schemes.
+This paper upends some well-entrenched assumptions. Before, AE-quality was always measured
+with respect to an aspirational goal; now we’re suggesting to employ an achievable one. Before,
+substantial ciphertext expansion was seen as necessary for any good AE; now we’re allowing an
+arbitrary, user-supplied input. Before, AE schemes and blockciphers were considered fundamentally
+different species of primitives; now we’re saying that, once the definitions are strengthened, they’re
+pretty much the same thing. Before, one could either give a provable-security design or one that
+follows a more heuristic tradition; now we’re doing the one and yet still finding need for the other.
+AEZ is one of 57 CAESAR submissions [7]. It’s distinguished by being the notionally strongest
+submission. We expect it to help clarify the potential cost and benefit of two-pass AE.
+2 Prior AE Definitions
+8
+Fix an alphabet Σ. Typically Σ is {0, 1} or {0, 1} , but other values, like Σ = {0, 1, . . . , 9}, are
+∗
+fine. For x ∈ Σ let |x| denote its length. We write ε for the empty string and x և X for uniformly
+sampling from a distribution X. If X is a finite set, it has the uniform distribution.
+Syntax. We formalize a nonce-based AE scheme as a triple Π = (K, E, D). The key space K
+is a set of strings with an associated distribution. The encryption algorithm E is deterministic
+N,A
+∗ 4
+and maps a four-tuple (K, N, A, M ) ∈ (Σ ) to a value C = E (M ) that is either a string in
+K
+∗ ∗ ∗
+Σ or the distinguished symbol ⊥. Later we will allow AD to be a vector of strings, A ∈ (Σ ) .
+The distinction is insignificant insofar as we can always encode a vector of strings as a string. We
+require the existence of sets N , A and M (the nonce space, AD space, and message space) such
+N,A
+that E (M ) 6= ⊥ iff (K, N, A, M ) ∈ K × N × A × M. The decryption algorithm D is deterministic
+K
+N,A ∗
+and takes a four-tuple (K, N, A, C) to a value D (C) ∈ Σ ∪ {⊥}. The length of a string-valued
+K
+N,A
+C = E (M ) is not allowed to depend on anything beyond |N |, |A| and |M |. In fact, usually
+K
+λ = |C| − |M | is a constant, in which case we call the scheme λ-expanding and refer to λ as the
+7
+By online we mean that the encryption algorithm can be realized in O(1) memory and a single pass over M .
+8
+If the first bit of ciphertext doesn’t depend on the last bit of plaintext an adversary easily wins the MRAE game.
+[page 6]
+Robust Authenticated Encryption 5
+initialize Ideal initialize Real initialize PRI
+Π Π Π
+K և K K և K for (N, A) ∈ N × A do π և Inj(λ)
+N,A
+oracle Enc(N, A, M ) oracle Enc(N, A, M ) oracle Enc(N, A, M )
+′
+C ← EK (N, A, M ) return EK (N, A, M ) return πN,A(M )
+′
+|C |
+C և Σ
+oracle Dec(N, A, C) oracle Dec(N, A, C)
+return C
+return DK (N, A, C) if ∃M ∈ M s.t. πN,A(M ) = C then return M
+return ⊥
+oracle Dec(N, A, C)
+return ⊥
+initialize REAL initialize RAE and RAE
+Π Π Π,S
+K և K ∗ ∗
+for (N, A, λ) ∈ Σ ×Σ ×N do πN,A,λ և Inj(λ)
+θ ← ε
+oracle Enc(N, A, λ, M )
+return E (N, A, λ, M )
+K
+oracle Enc(N, A, λ, M )
+return π (M )
+N,A,λ
+oracle Dec(N, A, λ, C)
+return DK (N, A, λ, C)
+oracle Dec(N, A, λ, C)
+if ∃M ∈ M s.t. πN,A,λ(M ) = C then return M
+M ← ⊥ ←− for RAE
+Π
+(M, θ) ← S(N, A, λ, C, θ) ←− for RAEΠ,S
+return M
+Fig. 2. Games for defining security. The top three games are the usual ones for defining the AE and MRAE
+notions. The bottom two games are used to define RAE.
+N,A N,A
+ciphertext expansion or stretch. We require that if C = E (M ) is a string then D (C) = M .
+K K
+N,A
+Algorithm D rejects ciphertext C if D (C) = ⊥ and accepts it otherwise.
+K
+AE and MRAE security. Both conventional-AE and MRAE security can be defined using a
+compact, all-in-one formulation [51]. Let Π = (K, E, D) be an AE-scheme. Consider an adversary A
+with access to an encryption oracle Enc and a decryption oracle Dec. We define the MRAE security
+mrae
+RealΠ IdealΠ
+of A as Adv (A) = Pr[A ⇒ 1] − Pr[A ⇒ 1], the difference in the probability that A
+Π
+outputs 1 when run in the Real and Ideal games of Fig. 2. Both begin by selecting K և K. Game
+N,A
+Real answers encryption queries (N, A, M ) with E (M ) and decryption queries (N, A, C) with
+K
+N,A
+D (C). Game Ideal answers Dec(N, A, C) queries with ⊥ and Enc(N, A, M ) queries with |C|
+K
+N,A
+uniformly chosen characters, where C ← E (M ). For games Real and Ideal, adversaries may
+K
+not repeat an Enc or Dec query, ask an Enc query (N, A, M ) 6∈ N × A × M, ask a Dec query
+∗
+(N, A, C) 6∈ N ×A×Σ , or ask a Dec query (N, A, C) after an Enc query of (N, A, M ) returned C.
+The above definition captures MRAE security because repeated nonces were allowed and were
+ae
+properly serviced. For the conventional AE notion, Adv (A), modify Real and Ideal by having
+Π
+′ ′
+an Enc(N, A, M ) query following an earlier Enc(N, A , M ) query return ⊥. This has the same effect
+as prohibiting repeated N -values to the Enc oracle.
+PRI security. We define security in the sense of a pseudorandom-injection (PRI) [51]. Fix a
+λ-expanding AE scheme Π = (K, E, D); for now, λ is a constant associated to a (well-behaved)
+pri Real PRI
+Π Π
+AE scheme. Let Adv (A) = Pr[A ⇒ 1] − Pr[A ⇒ 1] with the oracles again defined in
+Π
+∗ ∗
+Fig. 2. There Inj(λ) denotes the set of all one-to-one functions from Σ to Σ that increase the
+length of their inputs by λ characters. The same query restrictions apply as before.
+[page 7]
+6 Hoang, Krovetz, and Rogaway
+Besides defining PRI security, Rogaway and Shrimpton showed that, for large ciphertext expan-
+sion λ, the notion essentially coincides with MRAE security [51]. Below we clarify the role of the
+ciphertext expansion by giving a sharper extended version of their result. To state our bound, define
+the misuse count as follows. Initially, set r = 0. Then, for each encryption query Enc(N, A, M ), if
+′ ′
+there was a prior query (N, A, M ) such that |M | = |M |, increment r by 1. The final value of r
+is the misuse count. Below we show that good PRI security implies good MRAE security as long
+λ (λ+m )/2
+min
+as q is small compared to |Σ| and r is small compared to |Σ| (with all variables defined
+below). The proof is in Appendix B.1.
+pri
+mrae λ 2 λ+m +1
+min
+Theorem 1. |Adv (A) − Adv (A)| ≤ 2q/|Σ| + (r + r)/|Σ| for any λ-expanding
+Π
+Π
+AE scheme Π and adversary A, where r is the misuse count of A’s queries, q is the number of
+queries it asks, and mmin is the length of the shortest string in the message space.
+In short, the PRI definition captures best-possible security of a λ-expanding AE scheme, while
+the MRAE formulation captures an unreachable ideal. The gap between the realizable and the
+ideal is formalized by Theorem 1. It is small if the ciphertext expansion is large, and it is large if
+the ciphertext expansion is small. The latter is so because any actual encryption algorithm must
+′
+map distinct (N, A, M ) and (N, A, M ) to distinct ciphertexts, whence real encryption can’t return
+uniformly random characters. Similarly, for any infinite message space, some unqueried ciphertexts
+must be valid, whence a decryption oracle that always returns an indication of invalidity is hoping
+for too much. Building on the PRI notion, we will now look towards an even more precise way to
+capture best-possible AE security.
+3 RAE Security
+Syntax. The principle difference between a PRI and an RAE scheme is that, for the latter, the
+ciphertext expansion λ is no longer a property of a scheme: it’s an arbitrary input from the user.
+N,A,λ
+9
+All values λ ∈ N should be allowed. Corresponding to this change, we’ll write E (M ) and
+K
+N,A,λ
+D (C). The difference may look small, but its consequences are not.
+K
+Fix an alphabet Σ. Our formal definition again has an RAE scheme being a triple Π = (K, E, D),
+but with the signature of E and D updated. The encryption algorithm E is deterministic and maps a
+N,A,λ
+∗ 3 ∗
+five-tuple (K, N, A, λ, M ) ∈ (Σ ) ×N×Σ to a string C = E (M ) of length |M |+λ. For maximal
+K
+utility when realized, we are not permitting a return value of ⊥: an RAE scheme must be able to
+encrypt any M using any N , A, and λ. The decryption algorithm D is deterministic and takes a five-
+N,A,λ ∗ N,A,λ N,A,λ
+tuple (K, N, A, λ, C) to a value D (C) ∈ Σ ∪ {⊥}. We require that D (E (M )) = M
+K K K
+N,A,λ N,A,λ
+for all K, N, A, λ, M . If there’s no M such that C = E (M ) then D (C) = ⊥. Later in this
+K K
+section we will relax this requirement as a way to model the possibility of decryption algorithms
+that reveal information beyond an indication of invalidity.
+RAE security. Let Π = (K, E, D) be an RAE scheme over alphabet Σ. Its security is defined
+using the games REAL and RAE at the bottom of Fig. 2. (For the moment, ignore RAE .)
+Π Π Π,S
+The adversary A has two oracles, an encryption oracle Enc and a decryption oracle Dec. For game
+REAL, these are realized by the actual encryption and decryption algorithms, which now take
+in the argument λ. For game RAE we behave according to the family of random injections
+Π
+9
+It might be OK to set some reasonable upperbound λ ≤ λmax, but there shouldn’t be a nonzero lowerbound.
+[page 8]
+Robust Authenticated Encryption 7
+π chosen at the beginning of the game, responding to each encryption query (N, A, λ, M )
+N,A,λ
+−1
+with C = π (M ) and responding to each decryption query (N, A, λ, C) with π (C), if that
+N,A,λ
+N,A,λ
+rae REAL RAE
+Π Π
+inverse exists, and ⊥ if it does not. We let Adv (A) = Pr[A ⇒ 1] − Pr[A ⇒ 1].
+Π
+There are no restrictions on the kinds of queries the adversary may make.
+To gain some appreciation for the RAE definition, consider an adversary that asks to encrypt
+a message M using a single byte of stretch. Such a scheme would not be considered secure in the
+MRAE setting, as forging with probability 1/256 is easy. But under the RAE viewpoint, that isn’t
+a defect per se, as the user who requests one-byte expansion would expect 1/256 of all ciphertexts
+to have some preimage. If a user should try to decrypt such a ciphertext C using the same K, N, A
+but λ = 0, a plaintext will emerge, never an indication of invalidity, but that plaintext should be
+unrelated to the originally encrypted one.
+Decryption-call leakage. An AE scheme will fail to approximate the RAE abstraction if
+Π
+its decryption algorithm, when presented an invalid ciphertext, routinely returns anything beyond
+an indication of invalidity. We now explain how to relax this expectation so that it’s OK to return
+additional material as long as it is known to be useless.
+We said earlier that, for an RAE scheme Π = (K, E, D) and any N, A, λ, C, if there’s no M such
+N,A,λ N,A,λ
+that C = E (M ) then we expect D (C) to return ⊥. Let us relax this requirement so that
+K K
+N,A,λ
+D (C) may instead return a string, as long as its length is not |C|−λ. Any such string is trivially
+K
+recognized as invalid, so, in effect, we are having D return both ⊥ and an arbitrary piece of side
+information Y . We are not suggesting that the “real” decryption algorithm should return anything
+other than ⊥ when presented an invalid ciphertext; instead, we are effectively overloading D by
+folding into it a “leakage function” that captures which a decryption algorithm’s realization may
+leak about a presented ciphertext.
+Using this generalized syntax, we define a game RAE parameterized by a probabilistic algo-
+Π,S
+rithm S, the simulator. Again see Fig. 2. Simulator S is called upon to produce imitation ciphertexts
+when there’s no preimage under π . To accomplish this task S is provided nothing beyond the
+N,A,λ
+current oracle query and any saved state θ it wants to maintain. An RAE scheme is judged secure
+if there’s a simulator S—preferably an efficient one—such that (E, D) is indistinguishable from the
+rae
+pair of oracles defined in RAE . We refine the RAE advantage by asserting that Adv (A) =
+Π,S Π,S
+REAL RAE
+Π Π,S
+Pr[A ⇒ 1] − Pr[A ⇒ 1]. The “basic” RAE definition corresponds to the case where
+simulator S ignores its input and returns (⊥, ε).
+The RAE definition effectively captures that, while it may be “nice” for decryption to reveal
+nothing but ⊥ on presentation of an invalid ciphertext, there are plenty of other things we could
+return without damaging privacy or authenticity. In fact, it really doesn’t matter what is returned
+just so long as it’s recognizably invalid and doesn’t depend on the key.
+Illustration. Fig. 3 illustrates two possibilities for how an RAE scheme might encrypt 2-bit
+strings with 2-bit ciphertext expansion (λ = 2). The key K, nonce N , and AD A are all fixed. For
+encryption, the four possible plaintexts are bijectively paired with four of the 16 possible ciphertexts.
+For decryption we show two possibilities. On the left is a conventional decryption algorithm: the
+12 ciphertexts without a preimage decrypt to an indication of invalidity. One expects the simulator
+to always return (⊥, ε). On the right is a sloppy decryption algorithm. The 12 ciphertexts with no
+4
+preimage decrypt to 12 distinct strings, all recognizably invalid, all of the form abcd ∈ {0, 1} with
+cd 6= 00. Here the simulator S might sample without replacement from the named set of size 12.
+[page 9]
+8 Hoang, Krovetz, and Rogaway
+00 01 10 11 00 01 10 11
+N,A,λ N,A,λ
+E E
+K
+K
+0000000100100011010001010110011110001001101010111100110111101111 0000000100100011010001010110011110001001101010111100110111101111
+N,A,λ N,A,λ
+D D
+K K
+⊥
+00 01 10 11 00 01 10 11
+000101011001110100100110101011100011011110111111
+Fig. 3. Illustrating RAE. Two ways an RAE scheme might encrypt and decrypt a 2-bit string with 2-bit stretch.
+Discussion. The reader may have noticed that there is no distinction in the RAE security definition
+between the nonce N and associated data (AD) A. For this reason, either could be dropped—say
+A,λ A,λ
+the nonce—leaving us a signature E (M ) and D (C). There’s an especially good argument for
+K K
+doing this when the AD A is vector-valued: the user is already free to use one of its components
+as a nonce. Still, for greater uniformity in treatment across AE notions, and to encourage users to
+provide a nonce, we have retained both N and A.
+We gave our definition of RAE into two stages only for pedagogical purposes: this paper offers
+only one definition for RAE. The simulator S may be trivial or not; that is the only distinction.
+Andreeva et. al [1] recently provided several security definitions also meant to capture the
+requirement that a decryption algorithm releases only harmless information when presented an
+invalid ciphertext and a repeated nonce. Our own work is radically different from theirs insofar as
+we provide a single definition, RAE, that rolls into it this, among many, considerations.
+4 Verified Redundancy Enhances Authenticity
+If a plaintext contains redundancy, one naively expects that verifying its presence upon decryption
+should enhance the authenticity guarantee provided. For the case of enciphering-based encryption,
+which provides no authenticity guarantee on its own, this has been formally supported [5, 51]. But
+even in this case the existing results are with respect to conventional notions of AE, and such
+notions are too blunt to capture what one expects from verified redundancy. This is because the
+notions “give up” as soon as a single ciphertext forgery is made.
+∗
+Let Π = (K, E, D) be RAE scheme and let v : Σ → {0, 1} be a function for indicating the
+∗ ∗ ˜
+“valid” strings: it determines Mv ⊆ Σ by Mv = {M ∈ Σ : v(M ) = 1}. Let Πv = (K, E, D)
+N,A,λ
+˜
+be the AE scheme built from Π that declares messages invalid if v says so: D (C) = M if
+K
+N,A,λ N,A,λ
+˜
+|M | = |C| − λ and v(M ) = 1, or if |M | 6 = |C| − λ, where M = D (C), while D (C) = 0 ‖ M
+K K
+{ }
+ℓ ℓ
+otherwise, with 0 a canonical point in Σ. Let d = max (|M ∩ Σ |)/|Σ| be the density
+v ℓ∈N v
+of M .
+v
+[page 10]
+Robust Authenticated Encryption 9
+Suppose, for example, that Σ = {0, 1} and d = 1/256: there’s a byte worth of redundancy in
+v
+the message space. We’d like to be able to make statements about the authenticity of Π such as: the
+v
+−80
+chance that an adversary can forge 10 successive, distinct ciphertexts is negligibly more than 2 .
+λ
+Conventional AE definitions don’t let one say such a thing; they stop at the bound q/|Σ| where q
+is the number of queries and λ is the ciphertext expansion (assumed here to be a constant). One
+would like to obtain a much sharper bound via d and λ—in our example, the forgery probability
+v
+λ 10
+should be about about q(d /|Σ| ) . This way, even if, say, λ = 0 and d = 1/2, we are still able to
+v v
+make strong statements about the security of Π . Intuitively, for an RAE scheme Π, the scheme
+v
+Πv should have about (λmin + log(1/dv)) log(|Σ|) bits of authenticity, where λmin is the minimum
+ciphertext expansion of any query—even after multiple successful forgeries and even in the presence
+of decryption leakage, future forgeries still remain just as hard.
+To capture the intuition above, in Theorem 2 we show that Π itself is RAE-secure. The proof is
+v
+in Appendix B.2. Consequently, in game RAE, for any query (N, A, λ, C) with |C| = ℓ + λ to Dec,
+ℓ ℓ+λ λ
+the chance that this query is a successful forgery is about |Mv ∩ Σ |/|Σ| ≤ dv/|Σ| , despite
+any decryption leakage and past successful forgeries.
+Theorem 2. Let Π and Π be defined as above. There is an explicitly given reduction R with the
+v
+′
+following property. For any simulator S and any adversary A, there is a simulator S such that the
+rae rae
+adversary B = R(A) satisfies Adv (B) = Adv (A). Adversary B makes the same queries
+′
+Π,S Πv ,S
+as A and has essentially the same running time.
+Note that for good RAE security, we want the simulator S to be efficient. This is important for
+privacy, but when the concern is authenticity, it’s less of an issue: a computationally-unbounded
+simulator may give the adversary some information that it can’t compute itself, but as long as the
+adversary can’t forge, whatever the adversary learns from the simulator is irrelevant for authenticity.
+′
+Still, in the proof of Theorem 2, for each query (N, A, λ, C), the simulator S either runs S or samples
+ℓ
+from Σ ∩ Mv, where ℓ = |C| − λ. For functions v that arise from real-world usage, sampling from
+ℓ ′
+Σ ∩ M is likely to be simple and efficient, whence S will be about as fast as S itself.
+v
+5 Robust AE from an Arbitrary-Input-Length TBC
+We now show how to make an AE scheme that achieves RAE security. We begin with some basic
+∗ ˜
+definitions. Let M ⊆ Σ and T be sets. A blockcipher E : K × T × M → M is a mapping such that
+˜T ˜ ˜T
+E (·) = E(K, T, ·) is a length-preserving permutation on M for any K, T . Thus |E (X)| = |X|
+K K
+∗ T T
+˜ ˜ ˜
+and there’s a unique D : K × T × {0, 1} → M ∪ {⊥} such that E (M ) = C implies D (C) = M
+K K
+T T
+˜ ˜ ˜
+and D (C) = ⊥ when there’s no M such that E (M ) = C. We call T the tweak space of E.
+K K
+When |T | = 1 we make the tweak implicit, writing E : K × M → M, now with inverse D. We
+define Perm(M) as the set of all length-preserving permutations on M, and Perm(T , M) the set
+of all mappings π˜ : T × M → M where π˜(T, ·) ∈ Perm(M) for all T ∈ T . We usually use encipher
+instead of encrypt when speaking of applying a blockcipher, and similarly for decipher and decrypt.
+∗
+An arbitrary-input-length blockcipher is a blockcipher with message space M = Σ . To be
+maximally useful, we will want a rich tweak space as well. These are versatile objects. A bit less
+≥n
+general, a wide-block blockcipher has message space Σ for some fixed n. Again one prefers a rich
+n
+tweak space. A conventional blockcipher has message space {0, 1} for some fixed n.
+˜
+The strong, tweakable, PRP advantage of an adversary A attacking a blockcipher E is defined
+−1
+±prp˜ ˜ ˜
+E (·,·),D (·,·) π˜(·,·),π˜ (·,·)
+K K
+as Adv (A) = Pr[K և K : A ⇒ 1] − Pr[π˜ և Perm(T , M) : A ⇒ 1]. We’ll
+˜
+E
+[page 11]
+10 Hoang, Krovetz, and Rogaway
+−1
+±prp
+EK (·), DK (·) π(·), π (·)
+write Adv (A) = Pr[K և K : A ⇒ 1] − Pr[π և Perm(M) : A ⇒ 1] if there’s
+E
+no tweak. If we prohibit the adversary A from querying the second oracle we drop the word “strong”
+prp˜ prp
+and write Adv (A) and Adv (A) respectively.
+˜ E
+E
+∗ ∗
+˜
+Encode-then-encipher. Fix Σ. Let E : K×T ×Σ → Σ be an arbitrary-input-length tweakable
+∗ ∗ ∗ ∗
+˜
+blockcipher with tweak space T = Σ ×Σ × N. Let D be its inverse. Let Encode : Σ × N → Σ be
+an injective function satisfying |Encode(M, λ)| = |M |+λ. We write the second argument to Encode
+|M |+λ λ
+as a subscript, Encode (M ) ∈ Σ . An example encoding function is Encode (M ) = M ‖ 0 .
+λ λ
+∗ ∗
+For any encoding function Encode there’s a corresponding Decode : Σ × N → Σ ∪ {⊥} such
+that Decode (X) = M if there’s an M satisfying Encode (M ) = X, while Decode (X) = ⊥ if
+λ λ λ
+there’s no such M . We expect Encode and Decode to be trivially computable, as in the example.
+∗ ∗
+˜
+From E : K × T × Σ → Σ and Encode we define the encode-then-encipher construction as
+˜
+the RAE scheme EtE[Encode, E] = (K, E, D) where
+N,A,λ (N,A,λ)
+˜
+E (M ) = E (Encode (M )),
+λ
+K K
+N,A,λ (N,A,λ)
+˜
+D (C) = M if D (C) = X and M satisfies Encode (M ) = X,
+K K λ
+N,A,λ (N,A,λ)
+˜
+D (C) = X if D (C) = X and no M satisfies Encode (M ) = X.
+λ
+K K
+We stress that decryption does not simply return ⊥ when called on an invalid (N, A, λ, C), as is
+conventionally done; instead, we define decryption to “leak” the entire improperly encoded string X.
+˜ ˜
+Nonetheless, Theorem 3 shows that EtE[Encode, E] is RAE-secure when E is secure as a strong,
+tweakable PRP. Its proof appears in Appendix B.3.
+˜ ∗ ∗
+Theorem 3 (EtE is RAE-secure). Let Encode and E : K × T × Σ → Σ be defined as above.
+Then there’s an explicitly given reduction R and an efficient simulator S with the following property.
+rae ±prp˜
+For any adversary A, the adversary B = R(A) satisfies Adv (A) ≤ Adv (B). It
+˜ ˜
+EtE[Encode,E],S E
+makes at most q queries whose total length is at most that of A’s queries plus qλ , where q is
+max
+the number of A’s queries and λ is the largest stretch among them. The running time of B is
+max
+about that of A, plus the time associated to computations of Encode and Decode.
+6 Wide-Block Enciphering: AEZ-core
+≥2n ∗
+Let n ≥ 1 be an integer and let {0, 1} = {x ∈ {0, 1} : |x| ≥ 2n}. Define the block length of
+≥2n n
+a string x as ⌈|x|/n⌉. We show how to build a strong PRP on {0, 1} from a TBC on {0, 1} .
+We’ll use about 2.5 TBC calls per n-bit block. Later we’ll instantiate the TBC using mostly AES4,
+employing the prove-then-prune paradigm to selectively scale-down. This will reduce the amor-
+tized cost to about one AES call per block. Also see Appendix C for how to tweak a wide-block
+blockcipher.
+n
+We begin by recalling the definition of a pseudorandom function (PRF) f : K × M → {0, 1} .
+prf f (·)
+K
+For an adversary A attacking f , its PRF advantage is Adv (A) = Pr[K և K : A ⇒ 1] −
+f
+ρ(·) n
+Pr[ρ և Func(M, n) : A ⇒ 1] where Func(M, n) is the set of all functions from M to {0, 1} .
+AEZ-core. Let T = {a, u, uu, v, vv, x, xx, y, yy}∪({a, aa}×N) be the tweak space. Suppose we have
+n n n
+˜
+a PRF f : K × (T × {0, 1} ) → {0, 1} . One can instantiate this with a TBC E on {0, 1} by setting
+T
+˜
+f (K, (T, X)) = E (X). Consider the wide-block blockcipher AEZ-core[f ] defined and illustrated
+K
+K
+in Fig. 6. It loosely follows EME/EME2 [22, 24, 29], but avoids all doubling operations and only
+[page 12]
+Robust Authenticated Encryption 11
+’ ’
+M M M M M M M M
+1 1 m m u v x y
+X
+fa,1 fa,m
+X X
+u v
+f f f
+u v x
+f f
+a a
+fxx
+X X
+1 m
+S S
+S S
+...
+f f f f
+aa,1 aa,m uu vv
+S
+f
+Y Y yy
+1 m
+f f
+a a Y Y
+u v
+f f f
+u v y
+fa,1 fa,m
+Y
+’ ’
+C1 C1 Cm Cm Cu Cv Cx Cy
+10 algorithm AEZ-core(K, M ) //AEZ-core
+′ ′
+11 M1M · · · MmM Muv MxMy ← M
+1 m
+′
+12 where |M | = · · · = |M | = |M | = |M | = n and |M | < 2n
+1 x y uv
+m
+13 d ← |M |; if d < n then M ← M ; M ← ε
+uv u uv v
+14 else M ← M [1..n]; M ← M [n + 1..|M |] fi
+u uv v uv uv
+′ ′
+15 for i ← 1 to m do W ← M ⊕ f (M ); X ← M ⊕ f (W ) od
+i i a,i i i i a i
+16 if d = 0 then X ← X ⊕ · · · ⊕ X ⊕ 0
+1 m
+∗
+17 else if d < n then X ← X ⊕ · · · ⊕ X ⊕ f (M 10 )
+1 m u u
+∗
+18 else X ← X ⊕ · · · ⊕ X ⊕ f (M ) ⊕ f (M 10 ) fi
+1 m u u v v
+19 S ← M ⊕ X ⊕ f (M ); S ← M ⊕ f (S ); S ← S ⊕ S
+x x x y y y xx x x y
+20 for i ← 1 to m do
+′ ′ ′
+21 S ← f (S); Y ← W ⊕ S ; Z ← X ⊕ S
+aa,i i i i i
+′ ′
+22 C ← Y ⊕ f (Z ); C ← Z ⊕ f (C ) od
+i a i i i a,i
+i i
+23 if d = 0 then C ← C ← ε; Y ← Y ⊕ · · · ⊕ Y ⊕ 0
+u v 1 m
+∗
+24 else if d < n then Cu ← Mu ⊕ fuu(S); Cv ← ε; Y ← Y1 ⊕ · · · ⊕ Ym ⊕ fu(Cu10 )
+25 else C ← M ⊕ f (S); C ← M ⊕ f (S)
+u u u v v vv
+∗
+26 Y ← Y ⊕ · · · ⊕ Y ⊕ f (C ) ⊕ f (C 10 ) fi
+1 m u u v v
+27 C ← S ⊕ f (S ); C ← S ⊕ Y ⊕ f (C )
+y x yy y x y y y
+′ ′
+28 return C C · · · C C C C C C
+1 m u v x y
+1 m
+≥2n
+Fig. 4. The AEZ-core[f ] construction. The method builds a strong-PRP on {0, 1} from an n-bit-output PRF f
+that operates on its subscript and argument. Its key K is implicit. The PRF can be realized by a TBC.
+≥2n
+uses the forward direction of the underlying TBC. AEZ-core[f ] operates on M = {0, 1} and
+itself takes in no tweak. Theorem 4 shows that it’s a strong PRP. The proof is in Appendix B.4.
+Theorem 4. Let n ≥ 1 be an integer and let T and f be as above. There’s an explicitly given
+reduction R with the following property. For any adversary A, adversary B = R(A) satisfies
+±prp prf
+2 n
+Adv (A) ≤ Adv (B) + 2σ /2 where σ is the total block length of A’s queries. Ad-
+f
+AEZ-core[f ]
+versary B uses the same running time as A, and makes at most 2.5σ queries.
+Discussion. AEZ-core and its inverse are almost the same: the only change needed is to take
+the rightmost column of tweaks in reverse order. Given that one must have some asymmetry in
+[page 13]
+12 Hoang, Krovetz, and Rogaway
+an RAE scheme—an involution is certainly RAE-insecure—this is about as symmetric a design as
+one could hope for. A high degree of symmetry can help maximize efficiency of both hardware and
+′
+software. Symmetry is the reason for the wire-crossing just before each C C .
+i
+i
+Among the efficiency characteristics of AEZ-core is that one can selectively decrypt a chosen
+block about 2.5 times more quickly than decrypting everything. When AEZ-core is turned into an
+RAE scheme by the EtE construction, this observation is put to good use in achieving fast rejection
+τ
+of ciphertexts whose final 0 bits is plaintext is not correct. That it is undamaging to release this
+timing information is guaranteed by results already show—in particular, that it is ok to release the
+entire speculative plaintext.
+AEZ-core confines “specialized” processing to the final 2–4 blocks. This helps with efficiency
+and simplicity compared to having specialized processing at the beginning or at the beginning and
+τ
+end. In particular, the 0 authenticator used to make an RAE scheme will be put at the end of the
+message (adding a variable number of zero-bits at beginning could destroy word alignment) and,
+as long as τ ≤ 2n, it will be found in the final two blocks.
+Numerous alternatives to AEZ-core were considered before arriving at our design. Correct al-
+ternatives we know are slower or more complex, while most simplifications are wrong. For example,
+consider trying to cheapen the design by using c · f (S) instead of f (S) where each c is a
+i aa,1 aa,i i
+n
+public constant and the product is in GF(2 ). This fails for any choice of ci. See Appendix D.
+One variant of AEZ-core that does work is to eliminate the “left-hand” xor coming out of f .
+aa,i
+′
+(One then has to define X as the output of f instead of that output xor’ed with M , and change Y
+i a i
+1
+similarly.) We have kept this xor because it’s needed for symmetry.
+7 Definition of AEZ
+So far we have described two key elements of AEZ: the EtE construction and the AEZ-core[f ]
+wide-block blockcipher. Now we give AEZ’s complete description. First a bit of notation.
+Notation. The bit length of a string X is written |X|. For the bitwise xor of unequal-length
+strings, drop the necessary number of rightmost bits from the longer (10 ⊕ 0100 = 11). For X a
+∗ p ∗
+string, let X0 = X0 with p the smallest number such that 128 divides |X| + p. By X we denote
+∗ ∗
+the set of all strings over the alphabet X , including ε. By (X ) we denote the set of all vectors
+∗
+over X , including the empty vector.
+If |X| = n and 1 ≤ i ≤ j ≤ n then X(i) is the ith bit of X (indexing from the left starting at 1),
+t
+msb(X) = X(1), and X(i..j) = X(i) · · · X(j). Let [n] be the t-bit string representing n mod 2
+t
+16 16 128 16 16
+and let [n] be shorthand for [n] ; for example [0] = ([0] ) = 0 and [1] = (00000001) . A
+8 8
+128
+block is 128 bits. Let 0 = 0 . If X = a1 · · · a128 is a block (ai ∈ {0, 1}) then we define X ≪ 1 =
+128
+a · · · a 0. For n ∈ N and X ∈ {0, 1} define n · X by asserting that 0 · X = 0 and 1 · X = X
+2 128
+and 2 · X = (X ≪ 1) ⊕ [135 · msb(X)] and 2n · X = 2 · (n · X) and (2n + 1) · X = (2n · X) ⊕ X.
+128
+128
+For K, X ∈ {0, 1} we write aesenc(X, K) for a single round of AES: SubBytes, ShiftRows,
+MixColumns, then an AddRoundKey with K. For K = (K0, K1, K2, K3, K4) a list of five blocks, let
+AES4 (X) = AES4(K, X) be aesenc(aesenc(aesenc(aesenc(X ⊕ K , K ), K ), K ), K ). For K
+K 0 1 2 3 4
+a list of 11 blocks, K = (K , K , . . . , K ), define AES10 (X) = AES10(K, X) like we defined
+0 1 10 K
+AES4 but with ten rounds of aesenc. We do not omit the final-round MixColumns.
+AEZ definition. See Figs. 5 and 6 for the definition of AEZ, and Fig. 7 for an illustration. Most
+of it is self-explanatory. We briefly explain some of the algorithm’s more unusual elements.
+[page 14]
+Robust Authenticated Encryption 13
+100 algorithm Encrypt(K, N, A, τ, M ) //AEZ authenticated encryption
+τ
+101 X ← M ‖ 0 ; (A , . . . , A ) ← A
+1 m
+102 T ← ([τ ] , N, A , . . . , A )
+128 1 m
+103 if M = ε then return AEZ-prf(K, T, τ ) else return Encipher(K, T, X)
+110 algorithm Decrypt(K, N, A, τ, C) //AEZ authenticated decryption
+111 (A , . . . , A ) ← A; T ← ([τ ] , N, A , . . . , A )
+1 m 128 1 m
+112 if |C| < τ then return ⊥
+113 if |C| = τ then if C = AEZ-prf(K, T, τ ) then return ε else return ⊥ fi fi
+114 X ← Decipher(K, T, C); M ‖ Z ← X where |Z| = τ
+τ
+115 if (Z = 0 ) then return M else return ⊥
+200 algorithm Encipher(K, T, X) //AEZ enciphering
+201 if |X| < 256 then return Encipher-AEZ-tiny(K, T, X)
+202 if |X| ≥ 256 then return Encipher-AEZ-core(K, T, X)
+210 algorithm Encipher-AEZ-tiny(K, T, M ) //AEZ-tiny enciphering
+211 m ← |M |; n ← m/2; ∆ ← AEZ-hash(K, T )
+212 if m = 8 then k ← 24 else if m = 16 then k ← 16
+213 else if m < 128 then k ← 10 else k ← 8 fi
+214 L ← M (1 .. n); R ← M (n + 1 .. m); if m ≥ 128 then j ← 6 else j ← 7 fi
+215 for i ← 0 to k − 1 do
+0,j
+′ ∗ ′
+216 R ← L ⊕ ((E (∆ ⊕ R10 ⊕ [i]128))(1 .. n)); L ← R; R ← R od
+K
+0,3
+∗ ∗ ∗
+217 C ← R ‖ L; if m < 128 then C ← C ⊕ (E (∆ ⊕ (C0 ∨ 10 )) ∧ 10 ) fi
+K
+218 return C
+220 algorithm Encipher-AEZ-core(K, T, M ) //AEZ-core enciphering
+′ ′
+221 M M · · · M M M M M ← M
+1 1 m m uv x y
+′
+222 where |M1| = · · · = |M | = |Mx| = |My| = 128 and |Muv| < 256
+m
+223 ∆ ← AEZ-hash(K, T ); d ← |M |
+uv
+224 if d ≤ 127 then M ← M ; M ← ε
+u uv v
+225 else M ← M [1..128]; M ← M [129..|M |] fi
+u uv v uv uv
+1,i ′ ′ 0,0
+226 for i ← 1 to m do W ← M ⊕ E (M ); X ← M ⊕ E (W ) od
+i i i i
+K i i K
+227 if d = 0 then X ← X ⊕ · · · ⊕ X ⊕ 0
+1 m
+0,4 ∗
+228 else if d ≤ 127 then X ← X ⊕ · · · ⊕ X ⊕ E (M 10 )
+1 m u
+K
+0,4 0,5
+∗
+229 else X ← X1 ⊕ · · · ⊕ Xm ⊕ E (Mu) ⊕ E (Mv10 ) fi
+K K
+0,1 −1,1
+230 S ← M ⊕ ∆ ⊕ X ⊕ E (M ); S ← M ⊕ E (S ); S ← S ⊕ S
+x x y y y x x y
+K K
+231 for i ← 1 to m do
+2,i
+′ ′ ′
+232 S ← E (S); Y ← W ⊕ S ; Z ← X ⊕ S
+i i i i
+K
+′ 0,0 1,i ′
+233 C ← Y ⊕ E (Z ); C ← Z ⊕ E (C ) od
+i i i i
+i K K i
+234 if d = 0 then C ← C ← ε; Y ← Y ⊕ · · · ⊕ Y ⊕ 0
+u v 1 m
+235 else if d ≤ 127 then
+−1,4 0,4
+∗
+236 C ← M ⊕ E (S); C ← ε; Y ← Y ⊕ · · · ⊕ Y ⊕ E (C 10 )
+u u v 1 m u
+K K
+−1,4 −1,5
+237 else C ← M ⊕ E (S); C ← M ⊕ E (S)
+u u v v
+K K
+0,4 0,5
+∗
+238 Y ← Y1 ⊕ · · · ⊕ Ym ⊕ E (Cu) ⊕ E (Cv10 ) fi
+K K
+−1,2 0,2
+239 C ← S ⊕ E (S ); C ← S ⊕ ∆ ⊕ Y ⊕ E (C )
+y x y x y y
+K K
+′ ′
+240 return C C · · · C C C C C C
+1 m m u v x y
+1
+Fig. 5. Main routines of AEZ. The tweakable blockcipher E, the hash AEZ-hash, and the PRF AEZ-prf are
+defined in Fig. 6. The ciphertext expansion is τ = 8λ bits.
+[page 15]
+14 Hoang, Krovetz, and Rogaway
+300 algorithm AEZ-hash(K, T ) //AXU hash. T is a vector of strings
+301 (T , . . . , T ) ← T
+1 t
+302 for i ← 1 to t do
+303 m ← max(1, ⌈|Ti|/128⌉); X1 · · · Xm ← Ti //|X1| = · · · = |Xm−1| = 128
+2+i,1 2+i,m
+304 if |Xm| = 128 then ∆i ← E (X1) ⊕ · · · ⊕ E (Xm)
+K K
+305 if |X | < 128 then
+m
+2+i,1 2+i,m−1 2+i,0 ∗
+306 ∆i ← E (X1) ⊕ · · · ⊕ E (Xm−1) ⊕ E (Xm10 )
+K K K
+307 return ∆ ⊕ · · · ⊕ ∆ ⊕ 0
+1 t
+310 algorithm AEZ-prf(K, T, τ ) //PRF used when M = ε
+311 ∆ ← AEZ-hash(K, T )
+−1,3 −1,3 −1,3
+312 return (E (∆) ‖ E (∆⊕[1]128) ‖ E (∆⊕[2]128) ‖ · · · )[1..τ ]
+K K K
+i,j
+400 algorithm E (X) //Scaled-down TBC
+K
+401 I ‖ J ‖ L ← Extract(K) where |I| = |J| = |L| = 128
+402 k0 ← (0, I, J, L, 0); k1 ← (0, J, L, I, 0); k2 ← (0, L, I, J, I)
+403 K ← (0, I, L, J, I, L, J, I, L, J, I)
+404 if i = −1 and 0 ≤ j ≤ 7 then return AES10K (X ⊕ jJ)
+405 if i = 0 and 0 ≤ j ≤ 7 then return AES4 (X ⊕ jJ)
+k0
+⌊(j−1)/8⌋
+406 if 1 ≤ i ≤ 2 and j ≥ 1 then return AES4k (X ⊕ (j mod 8)J ⊕ 2 L)
+i
+407 if i ≥ 3 and j ≥ 1 then
+⌊(j−1)/8⌋
+408 return AES4 (X ⊕ (j mod 8)J ⊕ 2 · L ⊕ (i − 2)8J)
+k0
+409 if i ≥ 3 and j = 0 then return AES4k (X ⊕ (i − 2)8J)
+0
+Fig. 6. AEZ’s hash, PRF, and TBC. The last is the locus of prove-then-prune scaling-down. The key K is turned
+into 384 bits by a key-derivation function Extract.
+∗
+AEZ operates on arbitrary byte strings. Not only is the plaintext M ∈ Byte arbitrary, but
+∗ ∗
+so too the key Key ∈ Byte and nonce N ∈ Byte . The AD is even more general: an arbitrary-
+∗ ∗
+length vector of byte strings, A ∈ (Byte ) . The requested ciphertext expansion of λ ∈ N bytes is
+measured in τ = 8λ bits.
+At line 217, Encipher-AEZ-tiny may xor a bit into the ciphertext just before the algorithm’s
+conclusion. This is done to avoid a simple random-permutation distinguishing attacks, for very short
+strings, based on the fact that Feistel networks only generate even permutations [30]. A similar
+trick, conditionally swapping two fixed points, has been used before [45]. Our approach has the
+benefit that the natural implementation is constant-time.
+We define Decipher(K, T, Y ) as the unique X such that Encipher(K, T, X) = Y . Logically, this
+is all we need say for the specification to be well-defined. Still, the additional pseudocode is easy
+to describe. AEZ-tiny deciphering is identical to AEZ-tiny enciphering except we must count back-
+wards instead of forwards, and must do the even-cycles correction (line 217) at the beginning instead
+of the end. Specifically, Decipher-AEZ-tiny(K, T, M ) is identical to Encipher-AEZ-tiny(K, T, M )
+except that line 215 is changed to count from k − 1 down to 0, while line 217 has each C replaced
+by M before moving the line up to just after line 213. And AEZ-core deciphering is identical
+to AEZ-core enciphering except that we must take the xy-tweaks in reverse order. Specifically,
+Decipher-AEZ-core(K, T, M ) is identical to Encipher-AEZ-core(K, T, M ) except we swap tweaks
+(0, 1) and (0, 2), and we swap tweaks (−1, 1) and (−1, 2). These appear at lines 230 and 239.
+i,j
+The TBC E (X) takes a tweak (i, j) ∈ {−1, 0}×[0..7]∪{1, 2, 3}×N. The first component selects
+K
+between AES10 (when i = −1) and AES4 (when i ≥ 0). Either way, the construction is based on
+XE [34, 49]. We emphasize that E is not secure as a tweakable-PRP, since AES4 itself is completely
+[page 16]
+Robust Authenticated Encryption 15
+’ ’ M M
+M1 M1 Mm Mm Mu Mv x y
+X
+1, 1 1, m ∆ 0, 1
+X X
+u v
+0, 0 0, 0 0, 4 0, 5
+-1, 1
+X X
+1 m
+S S
+S S
+-1, 4 -1, 5
+2, 1 2, m
+...
+S
+Y Y
+1 m
+Y Y
+u v -1, 2
+0, 0 0, 0 0, 4 0, 5
+1, 1 1, m 0, 2 ∆
+Y
+C C ’ C C ’ C C C Cy
+1 1 m m u v x
+L R
+∆ ⊕ 0
+T1 Tm - 1 Tm
+0, 6
+∆⊕ 1
+0, 6
+i+2, 1 i+2, m −1 i+2, m
+∆ ⊕ 2
+0, 6
+...
+∆ ∆⊕ 3
+i
+0, 6
+∆ ⊕ 4
+0, 6
+∆⊕ 5
+0, 6
+T T T 10* ∆ ⊕ 6
+1 m - 1 m
+0, 6
+∆⊕ 7
+i+2, 1 i+2, m −1 i+2, 0 0, 6
+...
+∆
+i
+* *
+L R
+Fig. 7. Illustrating AEZ enciphering. Rectangles with pairs of numbers are TBCs, the pair being the tweak (the
+key, always K, is not shown). Top row: enciphering a message M of (32 or more bytes) with AEZ-core. The diagram
+shows processing a string that is (exclude the middle panel) or isn’t (include the middle panel) a multiple of 16 bytes.
+⊕
+Bottom left: AEZ-hash is an xor-universal hash built from AES4. It computes ∆ = ∆ from a vector-valued
+i
+tweak T comprising A, N , and τ . Its i-th component T1 · · · Tm is hashed as shown. Bottom right: AEZ-tiny, when
+operating on a string M = L ‖ R of 16–31 bytes. More rounds are used if M has 1–15 bytes.
+insecure as a PRP: it is easily broken by the “Square” attack [14]. Use of an AES4-based TBC
+despite this fact is where the scaling-down has been done in AEZ.
+∗
+The key K ∈ Byte is mapped to three 16-byte subkeys (I, J, L) using the key-derivation
+function (KDF) named Extract that is called at line 401. The definition of Extract is omitted
+from the figures and regarded as orthogonal to the rest of AEZ. See the AEZ spec [26] for the
+∗ 48
+current Extract : Byte → Byte . In our view, it is an unresolved matter what the security
+properties (and even what signature) of a good KDF should be. Work has gone off in very different
+directions [33, 46, 61], and the area is currently the subject of a Password Hashing Competition
+(PHC) running concurrently with CAESAR.
+Note the mod 8’s at lines 406 and 408. Unlike the offset sequence used for OCB [32], we
+limit ourselves to eight successive J values; after that, we add in the next power-of-two times L.
+j
+This allows a small table of 2 · J values to be precomputed and used regardless of the length of
+[page 17]
+16 Hoang, Krovetz, and Rogaway
+the message. In this way we limit the frequency of doublings yet avoid number-of-trailing-zeros
+calculations.
+48
+We impose a limit that AEZ be used for at most 2 bytes of data (about 280 TB); by that
+time, the user should rekey. This usage limit stems from the existence of birthday attacks on AEZ,
+as well as the use of AES4 to create a universal hash function.
+Cost accounting. Let us summarize the computational cost of AEZ in “AES-equivalents,”
+where 1 AES-equivalent is 10 AES rounds. Assume a message of m blocks, the last of which may
+be fragmentary. To encipher or decipher m ≥ 2 blocks takes at most m + 2.4 AES-equivalents
+(latency 3.6). This assumes K, N , τ , and A have already been processed. To encrypt or decrypt
+m ≥ 2 blocks: at most m + 3.8 AES-equivalents (latency 3.6). This assumes that K, A, and τ
+have already been processed and that |N | ≤ 128 and τ = 128. To reject an invalid ciphertext of
+m ≥ 2 blocks: at most 0.4m + 2.4 AES-equivalents (latency 2.8). Same assumptions. To setup an
+m block key: 1.2m AES-equivalents (latency 0.4). This assumes that needed constants have been
+precomputed. To setup a string-values AD: 0.4m (latency 0.4). To encipher or decipher messages
+of 1–15 bytes is somewhat slower: 10, 6.8, and 4.4 AES-equivalents for 1, 2, and 3 bytes.
+˜
+Parameterized counterparts. For a TBC-parameterized generalization of AEZ, let AEZ[ E]
+˜ 128 128
+be identical to AEZ except for using the TBC E : K × T × {0, 1} → {0, 1} in place of E
+aez
+˜
+(assume the correct tweak-space Taez). The key space of E is then taken as the key space for the
+constructed RAE scheme. Note that AEZ = AEZ[E] with E the algorithm defined by lines 400–409.
+128 128
+Taking the above a step further, given a conventional blockcipher E : K × {0, 1} → {0, 1}
+i,j
+˜ ˜
+we can define AEZ[E] as AEZ[ E] where E (X) = E (X ⊕ (i + 1)I ⊕ jJ) for I = E (0) and
+K K
+K
+J = E (1). The scheme AEZ[AES] can be regarded as a natural “scaled up” version of AEZ. We
+K
+emphasize that AEZ is not AEZ[AES], which is about 2.5 times as slow.
+˜
+Schemes AEZ[ E] and AEZ[E] are close to AEZ, but enjoy conventional provable-security guar-
+antees, as we now describe.
+˜
+8 Security of AEZ[ E] and AEZ[E]
+˜ ˜
+We show that if E is secure as a tweakable PRP then AEZ[ E] is RAE-secure. In fact, the statement
+holds even if the decryption algorithm is modified so as to leak the entire improperly encoded
+string obtained by deciphering an invalid ciphertext. So, for the remainder of this section, assume
+the modification of AEZ in which the else clause of line 115 returns the deciphered message X
+rather than ⊥. This change only makes our results stronger, explicitly modeling the possibility of
+a decryption implementation leaking some or all of X. The actual decryption algorithm returns ⊥.
+Our provable-security results for AEZ need to assume that the adversary avoids enciphering
+or deciphering extremely short strings—at least those under 16 bytes, say, for which AEZ-tiny, a
+Feistel-based construction, will not enjoy a desirable bound. While provably-secure options are now
+available for enciphering very short strings, they still do not have competitive efficiency.
+As the alphabet for AEZ is Σ = Byte, in this this section we write |x| for the byte length
+of x. For an encryption query (N, A, λ, M ), define the number of blocks processed as ⌈|N |/16⌉ +
+∑
+⌈|Ai|/16⌉ + ⌈(|M | + λ)/16⌉. This query is small if M 6= ε and 16 ≤ |M | + λ < 32, and tiny
+i
+if M 6= ε and |M | + λ < 16. Likewise, for a decryption query (N, A, λ, C), the number of blocks
+∑
+processed is ⌈|N |/16⌉ + ⌈|A |⌉ + ⌈(|C|)/16⌉. The query is small if 16 ≤ |C| < 32 and |C| 6 = λ,
+i
+i
+and tiny if |C| 6 = λ and |C| < 16. The proof for the following is in Appendix B.5.
+[page 18]
+Robust Authenticated Encryption 17
+˜ 128 128 ˜
+Theorem 5. Let E : K × T × {0, 1} → {0, 1} be a TBC and Π = AEZ[ E]. Then there are
+aez
+efficient, explicitly given algorithms R and S with the following property. Let A be an adversary for
+rae
+attacking Π. Assume it never asks any small or tiny query. Then B = R(A) satisfies Adv (A) ≤
+Π,S
+2 128 prp˜
+3.5s /2 +Adv (B), where s is the total number of processed blocks, plus 2 blocks per message.
+˜
+E
+Adversary B makes at most 2.5s queries and has about the same running time as A.
+An alternative approach to justifying the security of AEZ is to speak of the security of AEZ[E], the
+cousin of AEZ defined from a conventional blockcipher E using the XE construction to make the
+needed TBC. Its security can be captured by the following result. The proof is in Appendix B.6.
+128 128
+Theorem 6. Let E : K × {0, 1} → {0, 1} be a blockcipher and Π = AEZ[E]. Then there are
+efficient, explicitly given algorithms R and S with the following property. Let A be an adversary for
+rae
+attacking Π. Assume it never asks a small or tiny query. Then B = R(A) satisfies Adv (A) ≤
+Π,S
+prp
+2 128
+13s /2 + Adv (B), where s is the total number of processed blocks, plus 2 blocks per message.
+E
+Adversary B makes at most 2.5s queries and has about the same running time as A.
+If one wants to accommodate small queries then we still have a provable, albeit much inferior
+2n
+result. Let Feistel[r, n] denote an ideal r-round Feistel network on {0, 1} . The best known provable
+n
+2
+bound for Feistel networks [43, Theorem 7] states that if an adversary makes q ≤ queries then
+128n
+2
+±prp 8q q
+Adv (A) ≤ + . Translating this to our setting, one is bound to make at most
+n 2n+1
+Feistel[6,n] 2 2
+64
+2 51 61 2 128
+q ≤ = 2 small queries, and the security advantage is q/2 + 4s /2 . These restrictions
+128·64
+seem to be more of the artifacts of the analysis in [43, Theorem 7] than reflecting the actual security
+of Feistel networks: assuming that the round functions of Feistel[6, n] are instantiated from full AES,
+the fastest known attack, for n ≥ 64, is still the exhaustive key search on AES.
+9 Estimated Security of AEZ Itself
+Consider enciphering a message M , |M | ≥ 256, by AEZ[AES] (which, recall, is not AEZ, but a
+scaled-up version using an AES-based TBC). The design would seem excessive: each block Mi
+would be subjected to 30 rounds of AES (ten shared with a neighboring block), not counting the
+additional AES rounds to produce the highly unpredictable, M -dependent value S, a value derived
+from which gets injected into the process while 20 rounds yet remain. It is in light of such apparent
+overkill that AEZ selectively prunes some of the AES calls that AEZ[AES] would perform. In
+particular, we prune invocations where we aim to achieve computational xor-universal hashing.
+We leave enough AES rounds so that each block M is effectively processed with 12 AES rounds,
+i
+eight of these subsequent to injection of the highly-unpredictable S and four of them shared with a
+neighboring block. The key steps in calculating S are not pruned, nor are the TBCs used to mask
+u- and v-blocks.
+2 128
+To estimate the security of AEZ it seems appropriate to replace the s /2 term of Theorem 5 by
+2 113 2 113 128
+s /2 , resulting in the bound 4s /2 +t/2 , because of the higher maximal expected differential
+probability of AES4 [31] compared to an ideal hash or cipher, where t is the time (including the
+description size) in which the adversary runs.
+Moreover, we contend that the assumption that the adversary avoids asking tiny or small queries
+can be lifted. To justify this heuristically, consider a collection of independent, ideal, k-round Feistel
+2n
+networks on {0, 1} ; the round functions are all uniformly random and independent. The best
+[page 19]
+18 Hoang, Krovetz, and Rogaway
+Fig. 8. AEZ vs. OCB performance. The x-axis is message length, in bytes, and the y-axis is cycles per byte
+(cpb). The graph is best viewed in color: solid purple circles are for AEZ; unfilled yellow circles are for OCB3 [32].
+Performance of the two is close, both having peak speeds around 0.7 cpb and being similar on most shorter messages
+as well. The execution vehicle is an Intel Haswell processor using AES-NI.
+attack known, due to Patarin [41], that distinguishes them from a family of independent, truly
+(k−4)n
+random even permutations requires at least 2 plaintext/ciphertext pairs. From our choice of
+72
+the number of rounds, this attack needs at least 2 plaintext/ciphertext pairs, and thus doesn’t
+violate our up-to-the-birthday-bound security goal.
+AEZ was specifically designed so that scaling-down most of its AES calls would seem safe. This
+is design-specific; one cannot indiscriminately scale a scheme’s primitives. A previous design, where
+AEZ-core followed the NR approach [39, 40], could not be as effectively scaled-down.
+10 Software Performance
+The development of AEZ has generally presumed an instruction set architecture (ISA) with round-
+level support for AES, such as Intel’s AES-NI or ARM’s version 8 ISA. On these systems the AES
+unit can be kept busy processing several AES4 computations in parallel while idle processing units
+handle load, store, and xor overhead. On Intel’s Haswell architecture, for example, unrelated AES
+rounds can issue every cycle and take seven cycles to retire, so seven parallel AES4 calculations can
+complete in 34 CPU cycles, while idle superscalar processing units can handle other computations.
+This observation has led us to design AEZ to conveniently process eight blocks at a time.
+AEZ overhead beyond AES rounds has been minimized. As an example of this, our AES4 key
+schedule omits the final round key, allowing aesenc’s included xor operation to be used for other
+purposes. Such optimizations lead to AEZ peak speeds, on Haswell, of around 0.72 cpb—not far
+from the theoretical maximum for the number of rounds executed of 0.63 cpb.
+Fig. 8 compares the performance of AEZ and OCB on messages of all byte lengths up to 1600
+bytes. The two are not only similar for long messages but for short strings too. Only when messages
+are shorter than 16 bytes, where AEZ-tiny increases the number of AES4 calls used, does OCB
+become significantly faster.
+The performance of AEZ is on par with OCB even on processors that are not superscalar or do
+not support AES rounds at the assembly level. On a Marvell 88F6283 embedded CPU—a single-
+issue, 32-bit, ARM version 5 ISA—we see an experimental version of AEZ peaking at 86 cpb while
+[page 20]
+Robust Authenticated Encryption 19
+OCB’s optimized reference code runs at 84 cpb. For comparison, GCM, CCM and CTR run at 124,
+134 and 67 cpb, respectively. The figures use the OpenSSL libraries.
+One might expect the two-pass nature of AEZ to be a performance burden because data must
+be dragged into cache from memory twice. We have found that modern processors, like Intel’s
+Haswell, have such efficient hardware prefetching that bringing data into cache twice, in a sequential
+streaming fashion, is not expensive at all. It requires no explicit prefetching. Encrypting 1MB on
+Haswell is as efficient as encrypting 32KB despite 1MB exceeding the 256KB level-2 cache. Two
+passes may have a more significant cost on systems with poor prefetching facilities, although this
+might be mitigated by software prefetching.
+Another benefit of AEZ’s two passes is that the second pass is not needed to discover that a
+ciphertext is inauthentic, leading to message rejection costing as little as 0.28 cpb on Haswell. On
+long messages, approximately 2/5 of AES4 calls are performed during the first pass, which aligns
+perfectly with the peak times we’ve observed for encryption and fast-rejection.
+All Haswell timings reported in this paper were gathered on a 2.9 GHz Intel Core i5-4570S
+CPU using its time-stamp counter to gather elapsed CPU cycles over encryption calls. Our imple-
+mentation is written in C using “intrinsic” functions to access CPU-specific functionality. It was
+compiled using GCC 4.9 with options -march=native -O3. Our optimized implementation will be
+made publicly available and freely licensed.
+Acknowledgments
+Many thanks to Tom Shrimpton, who provided important interaction on RAE definitions and their
+implications. Liden Mu and Chris Patton proofread our specification document and did imple-
+mentations that helped verify our own. We received good comments and corrections from Danilo
+Gligoroski, Tom Ristenpart, Yusi (James) Zhang, and Damian Viz´ar. Thanks to Dustin Boswell
+for an April 2013 email on the importance of making AE easier to use, Stefan Lucks for a Jan 2012
+discussion on the problem unverified plaintexts, and Ren´e Struik for an August 2013 DIAC presen-
+tation on the utility of minimizing ciphertext expansion. Thanks to Terence Spies for catalyzing
+the idea of unifying AE and blockciphers both in definition and schemes.
+Part of this work was done when Tung was a postdoc at UC San Diego and Phil was visiting
+ETH Z¨urich. Many thanks to Mihir Bellare for that postdoc, and many thanks to Ueli Maurer for
+hosting that sabbatical.
+Hoang was supported by NSF grants CNS-0904380, CCF-0915675, CNS-1116800 and CNS-
+1228890; Krovetz was supported by NSF grant CNS-1314592; and Rogaway was supported by NSF
+grants CNS-1228828 and CNS-1314885. Many thanks to the NSF for their continuing support.
+References
+1. E. Andreeva, A. Bogdanov, A. Luykx, B. Mennink, N. Mouha, and K. Yasuda. How to securely release unverified
+plaintext in authenticated encryption. Cryptology ePrint report 2014/144. Feb 25, 2014.
+2. E. Andreeva, A. Bogdanov, A. Luykx, B. Mennink, E. Tischhauser, and K. Yasuda. Parallelizable and authen-
+ticated online ciphers. ASIACRYPT 2013. LNCS 8269, Springer, pp. 424–443, 2013.
+3. M. Bellare, A. Boldyreva, L. Knudsen, and C. Namprempre. Online ciphers and the Hash-CBC construction.
+CRYPTO 2001. LNCS 2139, pp. 292–309, 2001. Also Cryptology ePrint Archive 2007/197.
+4. M. Bellare and P. Rogaway. On the construction of variable-input-length ciphers. FSE 1999. LNCS 1636, Springer,
+pp. 321-344, 1999.
+[page 21]
+20 Hoang, Krovetz, and Rogaway
+5. M. Bellare and P. Rogaway. Encode-then-encipher encryption: how to exploit nonces or redundancy in plaintexts
+for efficient cryptography. ASIACRYPT 2000. LNCS 1976, Springer, pp. 317–330, 2000.
+6. M. Bellare, P. Rogaway, and T. Spies. The FFX mode of operation for format-preserving encryption. Draft 1.1.
+Submission to NIST. Feb 20, 2010.
+7. D. Bernstein. Cryptographic competitions: CAESAR call for submissions, final (2014.01.27). Available at
+http://competitions.cr.yp.to/caesar-call.html.
+8. J. Black and M. Cochran. MAC reforgeability. LNCS 5665, Springer, FSE 2009, pp. 345–362, 2009.
+9. J. Black and P. Rogaway. Ciphers with arbitrary finite domains. CT-RSA 2002. LNCS 2271, Springer, pp. 114–
+130, 2002.
+10. A. Boldyreva, J. Degabriele, K. Paterson, and M. Stam. On symmetric encryption with distinguishable decryption
+failures. Cryptology ePrint Report 2013/433, 2013.
+11. D. Chakraborty and M. Nandi. An improved security bound for HCTR. FSE 2008. LNCS 5086, Springer,
+pp. 289–302, 2008.
+12. D. Chakraborty and P. Sarkar. HCH: A new tweakable enciphering scheme using the hash-encrypt-hash approach.
+IEEE Transactions on Information Theory, 54(4), pp. 1683–1699, 2008.
+13. D. Chakraborty and P. Sarkar. A new mode of encryption providing a tweakable strong pseudorandom permu-
+tation. FSE 2006. LNCS 4047, Springer, pp. 293–309, 2006.
+14. J. Daemen and V. Rijmen. The Design of Rijndael: AES — The Advanced Encryption Standard. Springer-Verlag,
+2002.
+15. J. Daemen and V. Rijmen. A new MAC construction ALRED and a specific instance ALPHA-MAC. Fast
+Software Encryption. LNCS 3557, Springer, pp. 1–17, 2005.
+16. J. Daemen and V. Rijmen. The Pelican MAC function. Cryptology ePrint report 2005/088. 2005.
+17. M. Dworkin. Recommendation for block cipher modes of operation: methods for format-preserving encryption.
+NIST Special Publication 800-38G: Draft. July 2013.
+18. N. Ferguson. Authentication weaknesses in GCM. Manuscript. May 20, 2005.
+19. R. Fisher and F. Yates. Statistical tables for biological, agricultural and medical research. London: Oliver &
+Boyd, 1938.
+20. E. Fleischmann, C. Forler, S. Lucks, and J. Wenzel. McOE: A family of almost foolproof on-line authenticated
+encryption schemes. FSE 2012. LNCS 7549, Springer, pp. 196–215, 2011. Also Cryptology ePrint Report 211/644
+(29 Nov 2011; revised 5 Dec 2013).
+21. P. Fouque, A. Joux, G. Martinet, and F. Valette. Authenticated on-line encryption. SAC 2003. LNCS 3006,
+pp. 145–159, 2004.
+∗
+22. S. Halevi. EME : extending EME to handle arbitrary-length messages with associated data. INDOCRYPT 2004.
+LNCS 3347, Springer, pp. 315–327, 2004.
+23. S. Halevi. Invertible universal hashing and the TET encryption mode. Cryptology ePrint report 2007/014.
+24. S. Halevi and P. Rogaway. A parallelizable enciphering mode. CT-RSA 2004. LNCS 2964, Springer, pp. 292–304,
+2004.
+25. S. Halevi and P. Rogaway. A tweakable enciphering mode. CRYPTO 2003. LNCS 2729, Springer, pp. 482–499,
+2003.
+26. V. T. Hoang, T. Krovetz, and P. Rogaway. AEZ v3: authenticated encryption by enciphering. CAESAR submis-
+sion. 2014.
+27. J. Katz and M. Yung. Unforgeable encryption and chosen ciphertext secure modes of operation. FSE 2000,
+LNCS 1978, Springer, pp. 284–299, 2000.
+28. V. T. Hoang, T. Krovetz, and P. Rogaway. Robust authenticated-encryption: AEZ and the problem that it
+solves. Cryptology ePrint report 2014/793. Jan 2015. Full version of this paper.
+29. IEEE. 1619.2-2010 – IEEE standard for wide-block encryption for shared storage media. IEEE press, 2010.
+30. B. Kaliski, R. Rivest, and A. Sherman. Is DES a pure cipher? (Results of more cycling experiments on DES).
+CRYPTO 85. LNCS 218, Springer, pp. 212–226, 1986.
+31. L. Keliher and J. Sui. Exact maximum expected differential and linear probability for two-round Advanced
+Encryption Standard. IET Information Security, 1(2), pp. 53–57, 2007.
+32. T. Krovetz and P. Rogaway. The software performance of authenticated-encryption modes. FSE 2011.
+LNCS 6733, Springer, pp. 306–327, 2011.
+33. H. Krawczyk. Cryptographic extraction and key derivation: the HKDF scheme. CRYPTO 2010. LNCS 6223,
+Springer, pp. 631–648, 2010.
+34. M. Liskov, R. Rivest, and D. Wagner. Tweakable block ciphers. CRYPTO 2002. LNCS 2442, Springer, pp. 31–46,
+2002.
+[page 22]
+Robust Authenticated Encryption 21
+35. D. McGrew and S. Fluhrer. The security of the extended codebook (XCB) mode of operation. SAC 2007.
+LNCS 4876, Springer, pp. 311–327, 2007.
+36. K. Minematsu. Parallelizable rate-1 authenticated encryption from pseudorandom functions. EURO-
+CRYPT 2014. LNCS 8441, Springer, pp. 275–292, 2014.
+37. K. Minematsu and Y. Tsunoo. Provably secure MACs from differentially-uniform permutations and AES-based
+implementations. FSE 2006. LNCS 4047, Springer, pp. 226–241, 2006.
+38. M. Nandi. Improving upon HCTR and matching attacks for Hash-Counter-Hash approach. Cryptology ePrint
+report 2008/090. Feb 28, 2008.
+39. M. Naor and O. Reingold. On the construction of pseudo-random permutations: Luby-Rackoff revisited. Journal
+of Cryptology, 12(1), pp. 29-66, 1999.
+40. M. Naor and O. Reingold. The NR mode of operation. Undated manuscript realizing the mechanism of [39].
+41. J. Patarin. Generic attacks on Feistel schemes. ASIACRYPT 2001. LNCS 2248, Springer, pp. 222–238, 2001.
+Also see Cryptology ePrint report 2008/036.
+42. S. Patel, Z. Ramzan, and G. Sundaram. Efficient constructions of variable-input-length block ciphers. SAC 2004.
+LNCS 3357, Springer, 2004.
+43. J. Patarin. Security of balanced and unbalanced Feistel schemes with linear non equalities. Cryptology ePrint
+report 2010/293. May 2010.
+44. J. Patarin. Security of random Feistel schemes with 5 or more rounds. CRYPTO 2004. LNCS 3152, Springer,
+pp. 106–122, 2004.
+45. J. Patarin, B. Gittins, and J. Treger. Increasing block sizes using Feistel networks: the example of the AES.
+Cryptography and Security: From Theory to Applications. LNCS 6805, Springer, pp. 67–82, 2012.
+46. C. Percival. Stronger key derivation via sequential memory-hard functions. The BSD Conference (BSDCan),
+May 2009.
+47. R. Reyhanitabar and D. Viz´ar. Careful with misuse resistance of online AEAD. Unpublished manuscript dis-
+tributed on the crypto-competitions mailing list. August 24, 2014.
+48. P. Rogaway. Authenticated-encryption with associated-data. ACM CCS 2002. ACM Press, pp. 98–107, 2002.
+49. P. Rogaway. Efficient instantiations of tweakable blockciphers and refinements to modes OCB and PMAC.
+ASIACRYPT 2004. LNCS 3329, Springer, pp. 16–31, 2004.
+50. P. Rogaway, M. Bellare, J. Black, and T. Krovetz. OCB: A block-cipher mode of operation for efficient authen-
+ticated encryption. ACM CCS 2001, pp. 196–205.
+51. P. Rogaway and T. Shrimpton. A provable-security treatment of the key-wrap problem. EUROCRYPT 2006.
+LNCS 4004, Springer, pp. 373–390, 2006. Also Cryptology ePrint Report 2006/221, retitled Deterministic
+authenticated-encryption: a provable-security treatment of the key-wrap problem.
+52. P. Sarkar. Efficient tweakable enciphering schemes from (block-wise) universal hash functions. Cryptology ePrint
+report 2008/004.
+53. P. Sarkar. Improving upon the TET mode of operation. Information Security and Cryptology (ICISC 2007).
+LNCS 4817, Springer, pp. 180–192, 2007.
+54. P. Sarkar. Tweakable enciphering schemes using only the encryption function of a block cipher. Cryptology
+ePrint report 2009/216.
+55. R. Schroeppel. Hasty Pudding Cipher Specification. AES candidate submitted to NIST. June 1998 (revised
+May 1999). http://richard.schroeppel.name/hpc/hpc-spec
+56. T. Shrimpton and S. Terashima. A modular framework for building variable-input-length tweakable ciphers.
+ASIACRYPT (1) 2013. LNCS 8269, Springer, pp. 405–423, 2013.
+57. M. Simpl´ıcio, P. Barbuda, P. Barreto, T. Carvalho, and C. Margi. The MARVIN message authentication code and
+the LETTERSOUP authenticated encryption scheme. Security and Communications Networks, 2(2), pp. 165–
+180, 2009.
+58. R. Struik. AEAD ciphers for highly constrained networks. DIAC 2013 presentation. Aug 13, 2013.
+59. P. Wang, D. Feng, C. Lin, and W. Wu. Security of truncated MACs. Inscrypt 2008. LNCS 5487, Springer,
+pp. 96–114, 2009.
+60. P. Wang, D. Feng, and W. Wu. HCTR: a variable-input-length enciphering mode. Information Security and
+Cryptology (ICISC 2005). LNCS 3822, Springer, pp. 175–188, 2005.
+61. F. Yao and Y. L. Yin. Design and analysis of password-based key derivation functions. IEEE Trans. on Infor-
+mation Theory, 51(9), pp. 3292–3297, 2005.
+[page 23]
+22 Hoang, Krovetz, and Rogaway
+A More on Related Work
+RAE and AEZ build on a large body of related work. While we have summarized much of this
+throughout this paper, here we give some additional context and high points.
+Blockciphers accommodating truly arbitrary inputs were first realized by Schroeppel’s Hasty
+Pudding Cipher (HPC) [55]. Ahead of its time, the work not only built a blockcipher on all of
+∗
+{0, 1} , but also provided it a tweak. If one were to first overcome the problem that HPC’s tweak
+is limited in length, it could be used with the EtE construction to make an RAE scheme.
+The problem of constructing from conventional blockciphers those with arbitrary or near-
+arbitrary domains was first identified Bellare and Rogaway [4], who wanted to construct these
+objects with a conventional-looking mode. But the mechanism they suggested was somewhat slow,
+n +
+was limited to a domain of ({0, 1} ) , and only achieves conventional (not strong) PRP security.
+In a follow-up paper [5] the same authors evidenced the utility of arbitrary-input-length blockci-
+phers by explaining how semantic security could be achieved by enciphering messages with novelty,
+and they showed how authenticity could be achieved by enciphering messages with redundancy
+(this time using a strong PRP). These observations formed the basis for our work.
+Around the same time as the last two work, Naor and Reingold (NR) constructed a blockcipher
+n +
+on ({0, 1} ) by sandwiching a layer of ECB between layers of a “blockwise-universal” hashing [39,
+40]. The approach came to be used in many proposals, including XCB [35], which was standardized
+in the IEEE [29].
+The other method inspiring further wide-block blockciphers was EME [24], which involves two
+layers of blockcipher-based enciphering and a light layer of mixing in between. A follow-on design,
+EME2 [22], become the other wide-block blockcipher of IEEE 1619.2 [29], Both it and XCB are
+≥n
+tweakable and operate on a message space of {0, 1} . EME/EME2 provides the starting point for
+AEZ-core.
+As for extending blockciphers to short blocks, a different line of work was begun [9]. Format-
+preserving encryption aimed to deal not only with small domains but also those defined as arbitrary
+finite sets, sets of numbers [0..N − 1], or strings over arbitrary alphabets. Adapting Feistel designs
+to arbitrary alphabets, realizations of FFX [6], now a draft NIST standard [17], would form the
+basis of AEZ-tiny.
+Meanwhile, notions of AE were appearing. Probabilistic versions came first [5, 27], then a nonce-
+based version [50], then AD finally appeared [49]. Next the MRAE goal—RAE’s closest definition
+counterpart—was defined [51]. The main motivation for that work was to minimize the damage
+that could be done by nonce-reuse.
+Other authors had the same concern but weren’t willing to use two-pass schemes. Fleischmann
+et. al [20] built on Bellare et. al [3] to define a security notion for online-AE intended to confer some
+lower level of nonce-reuse misuse-resistance. The approach has gained popularity—many CAESAR
+submissions follow it, especially after COPA [2] made clear that one could achieve this weakened
+flavor of nonce-reuse misuse-resistance with a parallelizable scheme. The RAE definition goes a
+different direction, strengthening instead of weakening the original MRAE definition.
+Following up on directions from prior work [10, 20, 21], AE security in the face of decryption-
+algorithm leakage was studied by Andreeva et. al [1] in work concurrent with our own. A principle
+motivation for those authors has been to express when it is OK for an online decryption algorithm
+to be incrementally releasing unverified plaintext. For us, this is a direction not taken, for such
+[page 24]
+Robust Authenticated Encryption 23
+leakage can never be generically harmless [47]. In effect, leaking equality of message prefixes is
+leaking an enormous amount of information.
+Ferguson made clear early on that AE algorithms could fail badly when tags are too short [18].
+Still, no definitions for AE security were ever offered appropriate to the short-tag setting. But the
+general concern for making short MACs work well goes back to Black and Cochran [8] and Wang
+et. al [59].
+Some examples of using AES4 where AES itself would do include ALRED, LETTERSOUP,
+MARVIN, and Pelican [15, 16, 57]. These inspired our predilection to cut certain AES rounds even
+when provable security couldn’t promise this was fine. The approach should not be confused with
+that of Minematsu and Tsunoo [37], where AES4 provably does suffice for the protocol devised [37].
+The approach leverages the low MEDP for AES4, a line of work culminating in the bound of Keliher
+and Sui [31].
+Many authors have proposed ideas to eliminate use of the inverse-direction of a blockcipher in
+modes that previously needed this. The method we us in AEZ is inspired by Minematsu’s OTR [36].
+The CAESAR competition [7], organized by Dan Bernstein, was the proximal motivation to
+define RAE and to try to develop a nice scheme for achieving it.
+B Deferred Proofs
+B.1 Proof of Theorem 1
+It suffices to show that
+∣ ∣
+Ideal PRI 2 λ+m +1 λ
+∣ Π Π ∣ min
+Pr[A ⇒ 1] − Pr[A ⇒ 1] ≤ (r + r)/|Σ| + 2q/|Σ| .
+λ−1
+Without loss of generality, assume that q ≤ |Σ| ; otherwise the claim is trivial. Consider games
+G1–G4 in Fig. 9. Game G1 corresponds to game IdealΠ and game G4 corresponds to game PRIΠ .
+We explain the game chain up to the terminal one. Game G is identical to game G , except that
+2 1
+in procedure Enc, it ensures that ciphertexts C are distinct. Partition the encryption queries based
+on the nonce, the associated data, and the size of the message. Suppose that in game G we have p
+1
+partitions of size s , . . . , s ≥ 1. Games G and G are identical-until-bad, and thus
+1 p 1 2
+∣ ∣
+G1 G2 G1
+∣ ∣
+Pr[A ⇒ 1] − Pr[A ⇒ 1] ≤ Pr[A sets bad]
+p
+∑
+s (s − 1)
+i i
+≤
+m +λ+1
+min
+|Σ|
+i=1
+p
+∑ 2 2
+(s − 1) + (s − 1) r + r
+i i
+= ≤ ;
+mmin+λ+1 mmin+λ+1
+|Σ| |Σ|
+i=1
+the last inequality is due to the fact that (s1 − 1) + · · · + (sp − 1) = r. Game G3 is a simplified
+version of game G ; the change is conservative. Game G is identical to game G , except that in
+2 4 3
+λ
+procedure Dec, it samples a λ-character string v and returns a non-⊥ answer if v = 0 , where 0
+′
+is a canonical point in Σ. Let L be the multiset of |C| in A’s decryption queries in game G , and
+4
+[page 25]
+24 Hoang, Krovetz, and Rogaway
+proc Enc(N, A, M ) Games G / G proc Enc(N, A, M ) Games G / G
+1 2 3 4
+ℓ+λ ℓ+λ
+ℓ ← |M |; C և Σ ℓ ← |M |; C և Σ
+λ
+if C ∈ Ran then Dom ← Dom ∪ {(M, 0 )}
+N,A,ℓ N,A N,A
+ℓ+λ
+return C
+bad ← true; C և Σ \Ran
+N,A,ℓ
+Ran ← Ran ∪ {C}
+N,A,ℓ N,A,ℓ
+proc Dec(N, A, C)
+λ
+DomN,A ← DomN,A ∪ {(M, 0 )}
+if |C| < λ then return ⊥
+return C
+ℓ ← |C| − λ
+ℓ λ
+(M, v) և (Σ × Σ )\Dom
+N,A
+proc Dec(N, A, λ, C)
+DomN,A ← DomN,A ∪ {(M, v)}
+if |C| < λ then return ⊥
+λ
+if v = 0 then
+ℓ ← |C| − λ
+ℓ λ
+bad ← true; return M
+(M, v) և (Σ × Σ )\Dom
+N,A
+return ⊥
+DomN,A ← DomN,A ∪ {(M, v)}
+return ⊥
+Fig. 9. Games used to prove Theorem 1. Here 0 is a canonical element of Σ. Games G2 and G4 contain the
+boxed statements, but games G and G do not.
+1 3
+′
+let L be the multiset {ℓ | ℓ ≥ 0 and ℓ + λ ∈ L }. Then
+∣ ∣
+G G G
+∣ 3 4 ∣ 3
+Pr[A ⇒ 1] − Pr[A ⇒ 1] ≤ Pr[A sets bad]
+ℓ
+∑
+|Σ|
+≤
+ℓ+λ
+|Σ| − q
+ℓ∈L
+∑
+1
+=
+λ ℓ
+|Σ| − (q/|Σ| )
+ℓ∈L
+∑
+1 q 2q
+≤ ≤ ≤ ;
+λ λ λ
+|Σ| − q |Σ| − q |Σ|
+ℓ∈L
+λ−1
+the last inequality is due to the assumption that q ≤ |Σ| . Summing up,
+3
+∣ ∣ ∑∣ ∣
+IdealΠ PRIΠ Gi Gi+1
+∣ ∣ ∣ ∣
+Pr[A ⇒ 1] − Pr[A ⇒ 1] ≤ Pr[A ⇒ 1] − Pr[A ⇒ 1]
+i=1
+2
+r + r 2q
+≤ +
+λ+m +1 λ
+min
+|Σ| |Σ|
+as claimed.
+B.2 Proof of Theorem 2
+The reduction R creates from A the adversary B as follows. It runs A. When the latter makes an
+encryption query (N, A, λ, M ), if v(M ) = 1 then the former sends the same query to its encryption
+oracle and returns the answer to A; otherwise it returns ⊥. When A makes a query (N, A, λ, C),
+adversary B sends the same query to its decryption oracle to get M . If |M | = |C| − λ and v(M ) 6= 1
+then it returns 0 ‖ M to A, where 0 is a canonical point in Σ. Otherwise, it returns M . Finally, it
+outputs the same guess as A.
+′
+For any query (N, A, λ, C) that it receives, S stores (N, A, λ, |C|) in a set L . It also maintains,
+λ
+ℓ−λ ′
+for each (N, A, λ, ℓ) in L , a set B . Initially, B = Σ \M . The simulator S works by
+λ N,A,λ,ℓ N,A,λ,ℓ v
+[page 26]
+Robust Authenticated Encryption 25
+′
+running the simulator S. For each query (N, A, λ, C), the simulator S tosses a biased coin, heads
+ℓ ℓ−λ
+landing land with probability |B |/(|B | + |Σ| − |Σ| ), where ℓ = |C|. If heads shows
+N,A,λ,ℓ N,A,λ,ℓ
+′
+up, simulator S will sample M և B , remove M from B , and return M . Otherwise, it
+N,A,λ,ℓ N,A,λ,ℓ
+runs S on query (N, A, λ, C) and output whatever S returns. Then
+REAL ′ REALΠ,S
+Πv ,S
+Pr[A ⇒ 1] = Pr[B ⇒ 1], and
+RAE ′ RAE
+Πv ,S Π,S
+Pr[A ⇒ 1] = Pr[B ⇒ 1] .
+rae rae
+Subtracting, we get Adv (B) = Adv (A).
+′
+Π,S Πv ,S
+B.3 Proof of Theorem 3
+The reduction R creates from A the adversary B as follows. It runs A. Whenever A makes an
+encryption query (N, A, λ, M ), adversary B sends (T, Encode (M )) to its left oracle, with T =
+λ
+(N, A, λ), and returns the answer to A. When A makes a decryption query (N, A, λ, C), adversary
+sends (T, C), with T = (N, A, λ) to its right oracle to get answer X, and then returns Decode (X)
+λ
+to A. Finally, it outputs the same guess as A.
+∗
+˜ ˜
+Let Π = EtE[Encode, Perm(T , Σ )] be the variant of EtE[Encode, E] in which E is replaced
+K
+∗ ∗
+by an ideal tweakable, length-preserving random permutation π˜ : T × Σ → Σ . It suffices to build
+rae
+a simulator S such that Adv (A) = 0 for any adversary A. Wlog, assume that the simulator is
+Π,S
+given only queries (N, A, λ, C) of λ > 0, and assume that the adversary never repeats its queries.
++ ℓ
+For each λ ∈ Z and each ℓ ≥ λ, let V = Σ \R , where R is the range of Encode (·). Then
+ℓ,λ λ λ λ
+ℓ ℓ−λ 1 ℓ
+|V | = |Σ| − |Σ| ≥ |Σ| . For each query (N, A, λ, C) it receives, the simulator S stores
+ℓ,λ
+2
+(N, A, λ, |C|) in a set L . It also maintains, for each (N, A, ℓ, λ) ∈ L , an (initially empty) set
+λ λ
+B . On input (N, A, λ, C), if |B | < |V | then S picks M և V \B , adds M to
+N,A,ℓ,λ N,A,ℓ,λ ℓ,λ ℓ,λ N,A,ℓ,λ
+rae
+BN,A,ℓ,λ, and returns M , where ℓ = |C|. Otherwise, the simulator returns ⊥. Then Adv (A) = 0.
+Π,S
+What’s left is to show how to implement the sampling M և V \B efficiently, for ℓ > 5.
+ℓ,λ N,A,ℓ,λ
+1 ℓ ℓ
+If |V \B | > |Σ| then S keeps sampling in Σ until it hits a point M ∈ V \B . The
+ℓ,λ N,A,ℓ,λ ℓ N,A,ℓ
+4
+expected number of sampling operations is O(1), and each sampling runs in O(ℓ + λ) time. The set
+B is implemented via a hash, and thus the amortized cost of checking if M ∈ V \B is
+N,A,ℓ,λ ℓ,λ N,A,ℓ,λ
+1 ℓ
+O(ℓ+λ). At the moment |V \B | = |Σ| , the simulator stores the elements of V \B in
+ℓ,λ N,A,ℓ,λ ℓ,λ N,A,ℓ,λ
+4
+an array H , and then performs a Fisher–Yates shuffle [19] (commonly known as Knuth shuffle)
+N,A,ℓ,λ
+ℓ 1 ℓ
+over H . The running time of this shuffling is O(|Σ| ·(ℓ+λ)), but it’s done after |V |− |Σ| ≥
+N,A,ℓ,λ ℓ,λ
+4
+1 ℓ 1 ℓ
+|Σ| invocations of S, and thus the amortized cost is only O(ℓ+λ). If |V \B | ≤ |Σ| , since
+ℓ,λ N,A,ℓ,λ
+4 ⌊ ⌋ 4
+1
+ℓ
+the array HN,A,ℓ is already built, S picks M ← HN,A,ℓ,λ[m], where m = |Σ| + 1 − |Vℓ\BN,A,ℓ|.
+4
+B.4 Proof of Theorem 4
+The reduction R creates from adversary A the adversary B as follows. For each encryption query M
+(respectively, decryption query C) of A, adversary B runs the encryption of AEZ-core on M (re-
+spectively, decryption of AEZ-core on C), but each call to f (T, x) is replaced by querying (T, x)
+K
+to the oracle. It then outputs the same guess as A.
+n n
+Let Func(T , n) be the set of all functions ρ : T × {0, 1} → {0, 1} . Let AEZ-core[Func(T , n)]
+denote the ideal variant of AEZ-core[E], where f is replaced by ρ և Func(T , n). It suffices to show
+K
+that
+2
+2σ
+±prp
+Adv (A) ≤ (1)
+AEZ-core[Func(T ,n)] n
+2
+[page 27]
+26 Hoang, Krovetz, and Rogaway
+We now prove claim (1) for an even computationally unbounded adversary A. Without loss of
+n
+generality, assume that A is deterministic. Assume that σ ≤ 2 ; otherwise the theorem is trivial.
+Assume further that A doesn’t make redundant queries: it never repeats a prior query, once it
+makes an encryption query (T, M ) to get C then it won’t query (T, C) to the decryption oracle,
+and likewise, once it makes a decryption query (T, C) to get M then it won’t query (T, M ) to the
+encryption oracle. Let q ≤ 2σ be the number of queries of A and let q be the number of queries
+i
+∑
+that have at least 2i + 2 full blocks. We claim that 2 q ≤ σ. Let P be a q × σ matrix. For each
+i
+i∈N
+j ≤ q, let ℓ be the length of the ith query and color the first 2 · ⌊ℓ /2n⌋ entries of the jth column
+j j
+of P. Then the total number of colored entries in P is
+⌊ ⌋ ⌈ ⌉
+q q
+∑ ∑
+ℓ ℓ
+j j
+2 · ≤ = σ .
+2n n
+j=1 j=1
+On the other hand, each q is the number of colored entries in the (2i + 1)th row of P, and also the
+i
+∑
+number of colored entries in the (2i + 2)th row. Hence 2 q is the number of colored entries
+i∈N i
+of P, justifying the claim above.
+Consider games G and G in Fig. 10. Adversary can call Enc(·) for encryption queries, and
+1 2
+Dec(·) for decryption queries. Game G is the random game: Enc and Dec implements π and
+1
+−1 ≥2n
+π , where π is an ideal random length-preserving permutation on {0, 1} . In game G , for
+2
+′ ′
+each Enc(M ) query, we output a ciphertext C = (C , C , . . . , C , C , C , C , C , C ) uniformly
+1 1 m m u v x y
+|M |
+from {0, 1} \Ran, where Ran is the set of all prior ciphertexts, that is subject to the following
+conditions:
+′ ′ ′ ˜ ′ ˜′ ˜ ˜
+• C 6= M and C is also different from M and C produced by any prior ( M , C), for every
+i i i i i
+i ≤ m.
+˜ ˜ ˜ ˜
+• Cy 6= My and Cy is also different from My and Cy produced by any prior ( M , C).
+′ ′
+Likewise, for each Dec(C) query, we output a message M = (M , M , . . . , M , M , M , M ,
+1 1 m m u v
+|C|
+Mx, My) uniformly from {0, 1} \Dom, where Dom is the set of all prior messages, that is subject
+to the conditions that:
+′ ′ ′ ˜ ′ ˜′ ˜ ˜
+• M 6= C and M is also different from M and C produced by any prior ( M , C), for every
+i i i i i
+i ≤ m.
+˜ ˜ ˜ ˜
+• M 6= C and M is also different from M and C produced by any prior ( M , C).
+y y y y y
+Since the two games G and G are identical-until-bad, and thus
+1 2
+G G G
+1 2 1
+Pr[A ⇒ 0] − Pr[A ⇒ 0] ≤ Pr[A sets bad] .
+We now bound the chance that game G1 sets bad. Consider a query of the adversary. Due to
+symmetry, without loss of generality, suppose that this is an encryption query Enc(M ). Recall
+|M |
+that this query triggers bad to true only if when we sample C և {0, 1} \Ran, the ciphertext C
+|M |
+violates the conditions described above. Had we instead sampled C և {0, 1} , the chance that
+′ ′
+this query sets bad to true would have been higher, because for any C ∈ Ran, setting C ← C
+G1
+will certainly set bad to true. Thus in bounding Pr[A sets bad], we can pretend that ciphertexts
+|M |
+C in encryption queries are sampled uniformly from {0, 1} , and likewise, in decryption queries,
+|C|
+messages M are sampled uniformly from {0, 1} . Hence
+∑ ∑
+2qi(2qi − 1) 2q σq
+G
+1
+Pr[A sets bad] ≤ ≤ q ≤ .
+i
+n+1 n n
+2 2 2
+i∈N i∈N
+[page 28]
+Robust Authenticated Encryption 27
+proc Enc(M )
+proc Dec(C) Games G1 / G2
+′ ′
+(M , M , . . . , M , M , M , M , M , M ) ← M ′ ′
+1 1 m m u v x y
+(C1, C , . . . , Cm, C , Cu, Cv, Cx, Cy) ← C
+1 m
+|M |
+Dom ← Dom ∪ {M }; C և {0, 1} \Ran |C|
+y y y
+Domy ← Domy ∪ {Cy}; M և {0, 1} \Dom
+Dom ← Dom ∪ {M }; Ran ← Ran ∪ {C}
+Dom ← Dom ∪ {M }; Ran ← Ran ∪ {C}
+′ ′
+(C , C , . . . , C , C , C , C , C , C ) ← C ′ ′
+1 1 m m u v x y
+(M1, M 1, . . . , Mm, M m, Mu, Mv, Mx, My) ← M
+for i = 1 to m do
+for i = 1 to m do
+′
+Domi ← Domi ∪ {M } ′
+i Dom ← Dom ∪ {C }
+i i i
+′
+if C ∈ Dom then ′
+i i
+if M ∈ Domi then
+i
+′ n
+bad ← true; C և {0, 1} \Dom ′ n
+i i
+bad ← true; M և {0, 1} \Domi
+i
+′
+Dom ← Dom ∪ {C } ′
+i i i Dom ← Dom ∪ {M }
+i i i
+if Cy ∈ Domy then
+if My ∈ Domy then
+n
+bad ← true; C և {0, 1} \Dom n
+y y
+bad ← true; My և {0, 1} \Domy
+′ ′
+′ ′
+C ← (C1, C , . . . , Cm, C , Cu, Cv, Cx, Cy)
+1 m M ← (M , M , . . . , M , M , M , M , M , M )
+1 1 m m u v x y
+Dom ← Dom ∪ {C }; return C
+y y y
+Domy ← Domy ∪ {My}; return M
+Fig. 10. Games G and G in the proof of Theorem 4. Game G includes the corresponding boxed statement,
+1 2 2
+but game G1 does not.
+Let H be the game in which A is given oracle access to the encryption and decryption of
+2
+AEZ-core[Func(T , n)]. Because
+±prp
+G1 H2
+Adv (A) = Pr[A ⇒ 0] − Pr[A ⇒ 0]
+AEZ-core[Func(T ,n)]
+G1 G2 G2 H2
+≤ Pr[A ⇒ 0] − Pr[A ⇒ 0] + Pr[A ⇒ 0] − Pr[A ⇒ 0],
+it suffices to prove that
+2
+2σ − σq
+G H
+2 2
+Pr[A ⇒ 0] − Pr[A ⇒ 0] ≤ . (2)
+n
+2
+Since A is deterministic, for any i ≥ 0, the (i+1)th query of A is completely determined from the
+1 1 i i
+transcript (M , C , cmd1), . . . , (M , C , cmdi) of the interaction between A and the oracles up to
+1 1
+the ith queries, and A’s guess is uniquely determined from the full transcript (M , C , cmd ), . . . ,
+1
+q q
+(M , C , cmd ), with each cmd ∈ {‘enc’, ‘dec’}. Let S be the set of all possible transcripts in
+q j
+game G that makes A output 0. For each s ∈ S, let ℓ(s) be the total length of A’s queries,
+2
+−ℓ(s)
+according to s. In game G the chance that s is produced is at least 2 , and thus
+2
+∑
+−ℓ(s)
+2 ≤ 1
+s∈S
+because the left-hand side doesn’t exceed the probability that A outputs 0 in game G2. On the
+1 1 q q
+other hand, the chance that s = (M , C , cmd ), . . . , (M , C , cmd ) is produced in game G is at
+1 q 2
+most
+q−1 q−1
+∏ ∏ −ℓ(s) ( ) ( )
+1 1 2 σq σq
+−ℓ(s) −ℓ(s) −ℓ(s)
+≤ 2 ≤ ≤ 2 · 1 + ≤ 2 · 1 + ,
+i
+|M | 2n+1 2n+1 2n n
+1 − σ/2 1 − σq/2 2 2
+2 − σ/2
+i=0 i=0
+where the second inequality is due to the fact that (1 − x ) · · · (1 − x ) ≥ 1 − (x + · · · + x ) for
+1 q 1 q
+any 0 ≤ x , . . . , x ≤ 1. We claim that for any s ∈ S, the chance that s is produced in game H is
+1 q 2
+[page 29]
+28 Hoang, Krovetz, and Rogaway
+proc Validate(M, C, cmd)
+′ ′ ′ ′ n
+(M1, M 1, . . . , Mm, M m, Mu, Mv, Mx, My) ← M ; (C1, C1, . . . , Cm, Cm, Cu, Cv, Cx, Cy) ← C; X, Y ← 0
+for i = 1 to m do
+if cmd = ‘enc’ then
+′
+V ← ρ (M ) ⊕ M
+i a,i i i
+′
+if (H[i, MiM i ] = ⊥) ∧ (Vi ∈ Doma) then bad ← true else Doma ← Doma ∪ {Vi}
+′ ′ ′ ′ ′
+H[i, M M ] ← X ← ρ (V ) ⊕ M ; H[i, C C ] ← Y ← X ⊕ V ⊕ ρ (C ) ⊕ C ; U ← ρ (C ) ⊕ C
+i i i a i i i i i i i a,i i i i a,i i i
+if Ui ∈ Doma then bad ← true else Doma ← Doma ∪ {Ui}
+else
+′
+Ui ← ρa,i(Ci ) ⊕ Ci
+′
+if (H[i, CiC ] = ⊥) ∧ (Ui ∈ Doma) then bad ← true else Doma ← Doma ∪ {Ui}
+i
+′ ′ ′ ′ ′
+H[i, C C ] ← Y ← ρ (U ) ⊕ C ; H[i, M M ] ← X ← Y ⊕ U ⊕ ρ (M ) ⊕ M ; V ← ρ (M ) ⊕ M
+i i i a i i i i i i i a,i i i i a,i i i
+if Vi ∈ Doma then bad ← true else Doma ← Doma ∪ {Vi}
+X ← X ⊕ X ; Y ← Y ⊕ Y
+i i
+if Mu 6= ε then X ← X ⊕ ρu(pad(Mu)); Y ← Y ⊕ ρu(pad(Cu))
+if |M | = n then X ← X ⊕ ρ (pad(M )); Y ← Y ⊕ ρ (pad(C ))
+u u v v v
+A ← ρx(My) ⊕ X ⊕ Mx; B ← ρy(Cy) ⊕ Y ⊕ Cx; S ← A ⊕ B
+if (A ∈ Dom ) ∨ (B ∈ Dom ) then bad ← true
+xx yy
+Domxx ← Domxx ∪ {A}; Domyy ← Domyy ∪ {B}
+if S ∈ Set then bad ← true else Set ← Set ∪ {S}
+//Constraints for ρ if bad and coll are not set
+//ρ (A) = M ⊕ B; ρ (B) = C ⊕ A
+xx y yy y
+//ρaa,i(S) = Vi ⊕ Yi for every i = 1, . . . , m
+//ρ (S)[1..|M |] = C ⊕ M if M 6= ε
+vv v v v v
+//ρuu(S)[1..|Mu|] = Cu ⊕ Mu if Mu 6= ε
+′ ′
+//ρ (U ) = Y ⊕ C if cmd = ‘enc’, and ρ (V ) = X ⊕ M otherwise, for every i = 1, . . . , m
+a i i i a i i i
+Fig. 11. Procedure Validate to determine if ρ is valid. If ρ is indeed valid, the commented code dictates the
+1 1 q q
+constraints on ρ so that the real game results in the given transcript (M , C , cmdi), . . . , (M , C , cmdq ). Sets are
+initialized to ∅, and the flag bad is initialized to false. Function pad takes as input a string x with length |x| ≤ n, and
+n−|x|
+then returns x if |x| = n, and returns x10 otherwise.
+−ℓ(s) 2 n
+at least 2 (1 − (2σ − 2σq)/2 ), and thus
+( ) ( )
+∑ 2
+σq 2σ − 2σq
+G H −ℓ(s) −ℓ(s)
+2 2
+Pr[A ⇒ 0] − Pr[A ⇒ 0] ≤ 2 · 1 + − 2 1 −
+n n
+2 2
+s∈S
+2
+∑
+2σ − σq
+−ℓ(s)
+≤ 2 ·
+n
+2
+s∈S
+establishing (2). To justify the claim above, consider an arbitrary transcript s ∈ S. Let s =
+1 1 q q
+(M , C , cmd ), . . . , (M , C , cmd ). Recall that in game H , we use ρ և Func(T , n) instead of
+1 q 2
+f . We say that the function ρ is valid if it doesn’t trigger the flag bad to true when we run
+K
+1 1 q q
+Validate(M , C , cmd1), . . . , Validate(M , C , cmdq), where the code of Validate is specified
+in Fig. 11. If bad is not set then the commented code in Validate specifies the constraints for ρ
+1 1 q q
+so that game H results in the given transcript (M , C , cmd ), . . . , (M , C , cmd ). If ρ is valid
+2 i q
+then the constraints never give conflicting assignments, and thus the conditional probability that
+−ℓ(s)
+ρ satisfies the prescribed constraints, given that ρ is valid, is at least 2 . Hence the chance that
+−ℓ(s)
+H results in the transcript s is at least 2 times the probability that ρ և Func(T , n) is valid.
+2
+In other words, it suffices to prove that ρ և Func(T , n) sets bad to true with probability at most
+2 n
+(2σ − 2σq)/2 .
+[page 30]
+Robust Authenticated Encryption 29
+n n
+Code interpretation. In the code, we maintain a map H : N × {0, 1} → {0, 1} such that
+′ ′
+H[i, M M ] ← X and H[i, C C ] ← Y . Wlog, consider the case cmd = ‘enc’. First, the assignment
+i i i i
+i i
+′
+H[i, M M ] ← X doesn’t overwrite an existing point in H, because if there is a prior query
+i i
+i
+˜ ˜ ˜ ˜ ˜ ′ ′ ˜ ˜ ˜ ˜
+( M , C, cmd) such that Mi M = MiM then Xi = Xi, and if there is a prior query ( M , C, cmd) such
+i i
+′ ′ ′ ′
+˜ ˜ ˜
+that C C = M M then X = Y . When we run the assignment H[i, M M ] ← X ← ρ (V ) ⊕ M ,
+i i i i i i a i
+i i i i
+′
+if bad is not set and H[i, M M ] = ⊥ then ρ has never been evaluated on V , and thus X is
+i a i i
+i
+′
+a fresh random string. Next, the assignment H[i, C C ] ← Y doesn’t overwrite an existing point
+i i i
+′ ′ ′ ′
+˜ ˜ ˜ ˜
+in H, as C 6= M and C 6= C for any prior query ( M , C, cmd). Moreover, when we run the
+i i i i
+′ ′ ′
+assignment H[i, C C ] ← Y ← X ⊕ V + ρ (C ) ⊕ C , as ρ has never been evaluated on C , the
+i i i i a,i i a,i
+i i i
+′
+string Y is a fresh random string. In other words, H is a random oracle, and X ← H[i, M M ] and
+i i i
+i
+′
+Y ← H[i, C C ] for any query (M, C) and any i ≤ ⌊|M |/2n⌋ − 2.
+i i i
+˜ ˜ ˜
+A technical lemma . We show that for any two queries (M, C, cmd) and ( M , C, cmd), it’s unlikely
+˜ ˜ ˜ ˜
+that X ⊕ M = X ⊕ M , unless M [1..|M | − n] = M [1..| M | − n]. By symmetry, it’s unlikely that
+x x
+˜ ˜ ˜ ˜
+Y ⊕ Cx = Y ⊕ Cx, unless C[1..|C| − n] = C[1..| C| − n].
+˜ ˜ ˜ ˜ ˜
+Lemma 1. For any two queries (M, C, cmd) and ( M , C, cmd), (a) if M [1..|M |−n] 6= M [1..| M |−n]
+˜ ˜ −n ˜ ˜
+then Pr[X ⊕ M = X ⊕ M ] ≤ 2 , and (b) if C[1..|C| − n] 6= C[1..| C| − n] then Pr[Y ⊕ C =
+x x x
+˜ ˜ −n
+Y ⊕ Cx] ≤ 2 .
+Proof. We’ll give a proof for part (a); part (b) follows due to symmetry. If M [1..|M | − 2n] =
+˜ ˜ ˜ ˜ ˜ ˜
+M [1..| M | − 2n] then M 6= M and X = X. Hence X ⊕ M 6= X ⊕ M . Consider the case that
+x x x x
+˜ ˜ ′ ˜
+M [1..|M | − 2n] 6= M [1..| M | − 2n]. Let m = ⌊|M |/2n⌋ − 2 and m = ⌊| M |/2n⌋ − 2. Wlog, assume
+′
+that m ≥ m . We consider the following cases.
+′
+˜ ˜ ˜
+Case 1: m > m . Then X is independent of X, and thus the chance that X ⊕ M = X ⊕ M is
+m x x
+−n
+at most 2 .
+′ ′ ′
+˜ ˜ ˜
+Case 2: m = m and there is an index i ≤ m such that M M 6= M M , and thus X and X are
+i i i i
+i i
+′ ′ −n
+˜ ˜
+independent. Then X ⊕ M = X ⊕ M with probability at most 2 .
+0 0
+′ ′ ˜ ˜ ′ ˜
+Case 3: m = m and MiM = Mi M for every i ≤ m. If Mu 6= Mu then one of them must be
+i i
+˜
+nonempty; wlog, suppose that M 6= ε. Then X = ρ (M ) is independent of X, and X ⊕ M =
+u u u u x
+−n
+˜ ˜ ˜ ˜
+X ⊕ M with probability at most 2 . So suppose that M = M . Then M 6= M , and thus one of
+x u u v v
+∗ ˜
+them must be nonempty; wlog assume that M 6= ε. Then X = ρ (M 10 ) is independent of X,
+v v v v
+˜ ˜ −n
+and X ⊕ Mx = X ⊕ Mx with conditional probability at most 2 . ⊓⊔
+Accounting for bad events. The flag bad is set only if one of the following happens:
+˜ ˜ ˜ ˜ ˜
+• There are some (M, C, cmd) and ( M , C, cmd) such that (1) M [1..|M | − n] 6= M [1..| M | − n],
+˜ ˜
+but (2) X ⊕ M = X ⊕ M . From Lemma 1, this happens with conditional probability at most
+x x
+2 n+1
+q /2 .
+˜ ˜ ˜
+• There are some (possibly the same) queries (M, C, cmd) and ( M , C, cmd) and i, j ≥ 1 and
+′ ˜ ˜ ′ ′ ˜ ′ ˜
+such that (1) either i 6= j or M M 6= M M but (2) ρ (M ) ⊕ M = ρ ( M ) ⊕ M . Summing
+i i j j a,i i i a,j j j
+′ ˜ ˜ ′
+over for at most σ − 2q pairs MiM and Mj M , this event happens with probability at most
+i j
+2 n+1
+(σ − 2q) /2 .
+[page 31]
+30 Hoang, Krovetz, and Rogaway
+˜ ˜ ˜ ˜ ˜
+• There are some (M, C, cmd) and ( M , C, cmd) such that (1) X ⊕ Mx 6= X ⊕ Mx, but (2)
+2 n+1
+˜ ˜ ˜
+ρ (M ) ⊕ X ⊕ M = ρ ( M ) ⊕ X ⊕ M . This event happens with probability at most q /2 .
+x y x x y x
+• The dual of the bad events above, where Mi becomes Ci, X becomes Y , and so on. This
+2 2 n+1
+happens with probability at most (2q + (σ − q) )/2 .
+˜ ˜ ˜
+• There are some (possibly the same) queries (M, C, cmd) and ( M , C, cmd) and i, j ≥ 1 and
+′ ′ ′ ′
+˜ ˜ ˜ ˜
+such that (1) either i 6= j or M M 6= C C but (2) ρ (M ) ⊕ M = ρ ( C ) ⊕ C . Summing
+i j a,i i a,j j
+i j i j
+′ ˜ ˜′
+over for at most σ − 2q strings M M at most σ − 2q) strings C C , this event happens with
+i i j j
+2 n
+probability at most (σ − 2q) /2 .
+˜ ˜ ˜ ˜
+• There is a query (M, C, cmd) and a prior query ( M , C, cmd) such that S = S. As S =
+˜ ˜ ˜ ˜ ˜ ˜ ˜
+ρ (M ) ⊕ M ⊕ X ⊕ ρ (C ) ⊕ C ⊕ Y , S = ρ ( M ) ⊕ M ⊕ X ⊕ ρ ( C ) ⊕ C ⊕ Y , and either
+x y x y y x x y x y y x
+˜ ˜ ˜ ˜ 2 n+1
+Cy 6∈ {My, My, Cy} or My 6∈ {Cy, My, Cy}, this happens with probability at most q /2 .
+Summing up, the chance that bad is set is at most
+2 2 2 2 2
+2.5q + 2(σ − 2q) 2σ − 8σq + 10.5q 2σ − 2σq
+= ≤ ;
+n n n
+2 2 2
+the last inequality is due to the fact that σ ≥ 2q.
+B.5 Proof of Theorem 5
+The reduction R creates from A the adversary B as follows. It runs A. Each time the latter makes
+T
+˜ ˜
+an Enc query, the former runs the encryption procedure of AEZ[ E], but each E (X) is replaced
+K
+by querying (T, X) to the oracle of B. Likewise, for each Dec query of A, adversary B runs the
+˜ ˜T
+decryption procedure of AEZ[ E], but each E (X) is replaced by querying (T, X) to the oracle of B.
+K
+Finally, B outputs the same guess as A.
+˜ ˜
+Let AEZ[Perm(T , 128)] be the ideal variant of AEZ[ E] where E is replaced by an ideal TBC
+aez
+128 128
+π˜ : T × {0, 1} → {0, 1} . Let S be the simulator in Theorem 3. It suffices to show that
+aez
+2
+3s
+rae
+Adv (A) ≤ . (3)
+AEZ[Perm(Taez,128)],S 128
+2
+Let H be the ideal variant of AEZ-hash in which E is replaced by π˜. Note that s is the sum of
+the number of processed blocks from two sources: AEZ-core, and AEZ-prf; let these numbers be σ
+and t respectively. Equation (3) is obtained via the following results:
+– Theorem 3 in Section 5 to justify the RAE security from the EtE construction,
+– Theorem 4 in Section 6 to justify that AEZ-core is a secure length-preserving strong tweakable-
+≥32 2 128
+PRP on Byte , contributing 2σ /2 to the total advantage,
+2
+(σ/4)
+– Theorem 7 in Appendix C for tweaking AEZ-core. This part contributes at most +
+128
+2
+2
+axu 0.1σ axu
+Adv (σ) ≤ + Adv (σ) to the total advantage.
+H 128 H
+2
+What remains is to bound (i) the AXU advantage of H, (ii) the PRF-advantage of the ideal variant
+of AEZ-prf and (iii) the advantage in distinguishing AEZ-core on π˜ and AEZ-core on an ideal
+128 128 ′ 128
+random function f : T × {0, 1} → {0, 1} . For (i), note that Coll (m, m ) ≤ 1/(2 − 1) for
+aez H
+′
+every m, m ∈ N, and thus
+2
+0.5z(z − 1) 0.5z
+axu
+Adv (z) ≤ ≤
+H
+128 128
+2 − 1 2
+[page 32]
+Robust Authenticated Encryption 31
+128
+for any z ∈ {0, . . . , 2 }. For (ii), the PRF advantage of the ideal variant of AEZ-prf is at most
+2 128 (0,0)
+t /2 . For (iii), note that A’s queries results in calling π˜ at most σ times. Suppose that A’s
+queries result in calling π˜ on tweaks T , . . . , T 6= (0, 0) with q , . . . , q queries respectively. Note
+1 m 1 m
+that q , . . . , q ≤ σ/2 and q + · · · + q ≤ 1.5σ. By the PRP/PRF switching lemma, the advantage
+1 m 1 m
+in distinguishing π˜ and f on tweaks T1, . . . , Tm with q1, . . . , qm queries respectively, and on tweak
+(0, 0) with σ queries, is at most
+m m
+2 ∑ 2 2 ∑ 2
+σ q σ q σ 0.9σ
+i
+i
++ ≤ + ≤ .
+128 128 128 128 128
+2 · 2 2 · 2 2 · 2 4 · 2 2
+i=1 i=1
+Summing up,
+2 2 2
+3.5σ + t 3.5s
+rae
+Adv (A) ≤ ≤
+AEZ[Perm(Taez,128)],S 128 128
+2 2
+as claimed.
+B.6 Proof of Theorem 6
+128 128
+Let q be the number of calls to E. Then q ≤ 2.5s − 2. Let π : {0, 1} → {0, 1} be an ideal
+i,j
+random permutation, and let ˜π (X) = π(X ⊕ (i + 1)I ⊕ jJ) where I = π(0) and J = π(1) for every
+prp˜
+2 128
+(i, j) ∈ T . From Theorem 5, what remains is to show that, Adv (D) ≤ 1.5(q + 2) /2 for
+aez
+π˜
+any adversary D that makes at most q queries, which is implied by [49, Theorem 7]. (The theorem
+prp˜ 2 128
+statement of [49, Theorem 7] states that Adv (D) ≤ 4.5q /2 , but in our setting, the proof
+π˜
+prp˜ 2 128 2 128
+of [49, Theorem 7] actually yields Adv (D) ≤ 0.5q /2 + (q + 2) /2 and then upperbounds
+π˜
+q + 2 ≤ 2q.)
+C Tweaking a Wide-Block Blockcipher
+In Section 5 we have shown that RAE can be achieved from the EtE construction using a an
+∗ ∗
+arbitrary-input-length tweakable blockcipher with tweak space T = Σ × Σ × N. In AEZ, we
+consider Σ = Byte and then build an arbitrary-input-length tweakable blockcipher but without
+the tweaks, which is AEZ-core for messages at least 32 bytes, and AEZ-tiny for shorter messages.
+We now show how to tweak this arbitrary-input-length tweakable blockcipher. We’ll use the XEX
+processing [34, 49] to tweak AEZ-core. Recall that AEZ-tiny is a Feistel network whose round
+′ 128 128
+functions are derived from a TBC E : T × {0, 1} → {0, 1} . To tweak AEZ-tiny, we’ll expand
+−1
+′
+the tweak space of E to T × T via the XE processing [34, 49]. (Since there’s no query to E ,
+K
+we don’t need XEX processing.) In both cases, we’ll hash the tweak T ∈ T via an almost-xor
+universal (AXU) hash. To save the context size, AEZ-tiny and AEZ-core will use the same key for
+the AXU hash. To justify this sharing, we’ll extend the ±prp security as follows. The tweak space˜
+± +
+T is partitioned into two sets T and T . The adversary can only make decryption queries for
+±
+tweaks T ∈ T . This definition, put forward by Krovetz and Rogaway [32], aims at minimizing
+the overhead of tweaking a blockcipher. Below, we’ll extend the classic notion of AXU hash for a
+possibly infinite message space.
+[page 33]
+32 Hoang, Krovetz, and Rogaway
+n
+AXU hash. Let n ≥ 1 be an integer and let H : K × U → {0, 1} . For our application, each
+U ∈ U will be a vector whose components are string vectors. We write ‖U ‖ to denote the length
+′ ′
+of the string encoding of U . For each m, m ∈ N, define Coll (m, m ) as the maximum, taken
+H
+n ′ ′ ′
+over all y ∈ {0, 1} and distinct U, U ∈ U such that ⌈‖U ‖/n⌉ = m and ⌈‖U ‖/n⌉ = m , of
+′ ′ ′
+Pr[K և K : HK (U ) ⊕ HK (U ) = y]. If there are no such U and U then CollH (m, m ) = 0. For each
+s ∈ N, let
+{ }
+∑
+axu
+Adv (s) = max Coll (m , m )
+H i j
+H
+q,m1,...,mq
+m1+···+mq =s 1≤i<j≤q
+∗
+Expanding the tweak space. Let n ≥ 1 be an integer and M ⊆ {0, 1} be a set such that
+|x|
+(i) |x| ≥ n for every x ∈ M, and (ii) if x ∈ M then {0, 1} ⊆ M. Suppose that we have an
+n ˜ ′
+AXU hash H : K × U → {0, 1} and a tweakable blockcipher E : K × V × M → M, where V is
+± +
+˜
+partitioned to V and V . Consider the following way XT[H, E] to build a tweakable blockcipher
+′ ± ± + +
+˜
+E : (K × K ) × T × M → M, with T = U × V and T = U × V and T = U × V . On input M
+m |M |−m−n ±
+and tweak T = (U, V ), let S = 0 ‖ H (U ) ‖ 0 , where m = max{0, |M | − 2n}. If T ∈ T
+K
+T ˜V T ˜V
+˜ ˜ ˜
+then E ′ (M ) = S ⊕ E ′ (M ⊕ S), otherwise E ′ (M ) = E ′ (M ⊕ S). The following says that E
+K,K K K,K K
+achieves the extended ±prp security. This result is close to one of Liskov, Rivest, and Wagner [34].˜
+We can justify the key sharing of AEZ-tiny and AEZ-core by applying Theorem 7 for n = 128,
+(1,0) (0,T )
+16 ≥32 + ±
+˜ ˜
+M = Byte ∪ Byte , V = {0} × N × A, V = {(1, 0)}, E as AEZ-core, and E as the
+K K
+TBC implementing the round functions of AEZ-tiny with tweak T .
+′ n
+˜
+Theorem 7. Let E : K × M → M be a tweakable blockcipher and and H : K × T → {0, 1}
+be an AXU hash. There is an explicitly given reduction R with the following property. For any
+adversary A, adversaries B = R(A) satisfies
+±prp˜ 2 n ±prp˜ axu
+Adv (A) ≤ q /2 + Adv (B) + Adv (s),
+˜ ˜ H
+XT[H,E] E
+where s is the total block length of the string encodings of the tweaks in A’s queries and q is the
+number of A’s queries. Adversary B has about the same running time as A plus the time using H
+to process the tweaks in A’s queries. It makes q queries as A, and the total block length of its
+queries is the same as that of A.
+Proof. The reduction R creates from A the adversary B as follows. It samples K և K and
+1 1
+runs A. For each encryption query (T, M ) of A, with T = (U, V ), adversary B computes S ←
+m |M |−m−n
+0 ‖ HK (U ) ‖ 0 , where m = max{0, |M | − 2n}, and queries (V, M ⊕ S) to its left oracle to
+±
+gets answer C. It returns C ⊕ S to A if T ∈ T , and returns C to A otherwise. For each decryption
+m |C|−m−n
+query (T, C) of A, with T = (U, V ), adversary B computes S ← 0 ‖ H (U ) ‖ 0 , where
+K
+m = max{0, |C| − 2n}, and queries (V, C ⊕ S) to its right oracle to gets answer M , and returns
+M ⊕ S to A. Finally, it outputs the same guess as A.
+Let Perm(V, M) denote the set of all functions f : V × M → M such that each f (V, ·) is a
+length-preserving permutation on M, for every V ∈ V. Let XT[H, Perm(V, M)] denote the variant
+of XT[H, E] in which E ′ is replaced by an ideal π˜ և Perm(V, M). It suffices to show that
+K
+±prp˜ 2 n axu
+Adv (A) ≤ q /2 + Adv (s) .
+H
+XT[H,Perm(V,M)]
+Consider games G –G in Fig. 12. In each game, adversary A interrogates oracle Enc for encryption
+1 6
+queries, and oracle Dec for decryption queries. Without loss of generality, assume that the adversary
+[page 34]
+Robust Authenticated Encryption 33
+proc Enc(T, M )
+proc Dec(T, C) Games G1 / G2
+(U, V ) ← T ; m ← max{0, |M | − 2n}
+(U, V ) ← T ; m ← max{0, |C| − 2n}
+m |M |−m−n
+S ← 0 ‖ HK (U ) ‖ 0 m |C|−m−n
+S ← 0 ‖ H (U ) ‖ 0
+K
+|M |
+|C|
+x ← M ⊕ S; y և {0, 1}
+y ← C ⊕ S; x և {0, 1}
+± |M |
+if T ∈ T then Mask ← S else Mask ← 0
+if y ∈ Ran(V ) then (x ← R[V, y]; return x ⊕ S)
+if x ∈ Dom(V ) then
+if x ∈ Dom(V ) then
+y ← P [V, x]; return y ⊕ Mask
+|C|
+bad ← true; x և {0, 1} \Dom(V )
+if y ∈ Ran(V ) then
+P [V, x] ← y; Dom(V ) ← Dom(V ) ∪ {x}
+|M |
+bad ← true; y և {0, 1} \Ran(V )
+R[V, y] ← x; Ran(V ) ← Ran(V ) ∪ {y}
+P [V, x] ← y; Dom(V ) ← Dom(V ) ∪ {x}
+M ← x ⊕ S; return M
+R[V, y] ← x; Ran(V ) ← Ran(V ) ∪ {y}
+return y ⊕ Mask
+proc Enc(T, M )
+proc Dec(T, C) Games G3 / G4
+(U, V ) ← T ; m ← max{0, |M | − 2n}
+(U, V ) ← T ; m ← max{0, |C| − 2n}
+m |M |−m−n
+S ← 0 ‖ H (U ) ‖ 0 m |C|−m−n
+K
+S ← 0 ‖ HK (U ) ‖ 0
+|M |
+|C|
+x ← M ⊕ S; C և {0, 1}
+y ← C ⊕ S; M և {0, 1}
+± |M |
+if T ∈ T then Mask ← S else Mask ← 0
+if y ∈ Ran(V ) then bad ← true; M ← R[V, y] ⊕ S
+if x ∈ Dom then
+x ← M ⊕ S; P [V, x] ← y; Dom(V ) ← Dom(V ) ∪ {x}
+bad ← true; C ← P [V, x] ⊕ Mask
+R[V, y] ← x; Ran(V ) ← Ran(V ) ∪ {y}
+y ← C ⊕ Mask; P [V, x] ← y
+return M
+Dom(V ) ← Dom(V ) ∪ {x}
+R[V, y] ← x; Ran(V ) ← Ran(V ) ∪ {y}
+return C
+proc Enc(T, M )
+proc Dec(T, C) Games G5 / G6
+|M |
+|C|
+(U, V ) ← T ; C և {0, 1}
+(U, V ) ← T ; M և {0, 1}
+if C ∈ Ran(V ) then
+if M ∈ Dom(V ) then
+|M |
+|C|
+bad ← true; C և {0, 1} \Ran(V )
+bad ← true; M և {0, 1} \Dom(V )
+Dom(V ) ← Dom(V ) ∪ {M }
+Dom(V ) ← Dom(V ) ∪ {M }; Ran(V ) ← Ran(V ) ∪ {C}
+Ran(V ) ← Ran(V ) ∪ {C}
+return M
+return C
+Fig. 12. Games G1–G6 in the proof of Theorem 7. Games G1, G3, G6 include the corresponding boxed state-
+ments, but games G2, G4, G5 do not. In each game, there is an implicit procedure Initialize that samples K1 և K1.
+Sets are initialized to ∅. Every entry of all arrays is initialized to ⊥.
+doesn’t make redundant queries, that is, (i) it doesn’t repeat prior queries for each oracle, (ii) once
+it queries (T, M ) to Enc to get C, it won’t query (T, C) to Dec, and (iii) once it queries (T, C)
+to Dec to get M , it won’t query (T, M ) to Enc. Game G1 corresponds to the real setting and
+game G to the random setting.
+6
+We explain the game chain to the terminal one. Let Func(V, M) be the set of functions f :
+V × M → M such that each f (V, ·) is length-preserving, for every V ∈ V. Game G is identical
+2
+to G , except that instead of using an ideal π˜ և Perm(V, M) we’ll use an ideal f և Func(V, M).
+1
+Suppose that A uses ℓ tweaks T1, . . . , Tℓ, and makes qi queries for tweak Ti. Games G1 and G2 are
+identical-until-bad, and thus
+ℓ
+2 2
+∑
+q q
+G1 G2 G2 i
+Pr[A ⇒ 1] − Pr[A ⇒ 1] ≤ Pr[A sets bad] ≤ ≤ .
+n+1 n+1
+2 2
+i=1
+In game G , instead of sampling y at random and computing C as y ⊕ Mask, we sample C at
+3
+random at let y ← C ⊕ Mask. The change is conservative. In game G , both Enc and Dec always
+4
+[page 35]
+34 Hoang, Krovetz, and Rogaway
+return a fresh random answer. Games G and G are identical-until-bad, and thus
+3 4
+G G G
+3 4 4
+Pr[A ⇒ 1] − Pr[A ⇒ 1] ≤ Pr[A sets bad] .
+We now bound the chance that G sets bad. Without loss of generality, we can assume that the
+4
+adversary is non-adaptive, because the answers from the oracles are always independent, uniformly
+′ ′
+random strings. Game G4 sets bad only if the adversary can find distinct (U, M ) and (U , M ) such
+′
+that |M | = |M | and
+′
+m |M |−n−m m ′ |M |−m−n ′
+(0 ‖ H (U ) ‖ 0 ) ⊕ M = (0 ‖ H (U ) ‖ 0 ) ⊕ M , (4)
+K K
+′ ′ ′ ′
+where m = max{0, |M | − 2n}. If U = U then M 6= M because (U, M ) 6= (U , M ), and thus
+′
+Equation (4) won’t happen. If U 6= U then Equation (4) happens with probability at most
+′ G axu
+4
+Coll(⌈‖U ‖/n⌉, ⌈‖U ‖/n⌉). Hence Pr[A sets bad] ≤ Adv (s). Next, game G is the simplified
+5
+H
+version of game G . Game G is identical to G , except that we maintain the consistency among
+4 6 5
+the queries. Then
+ℓ
+2 2
+∑
+q q
+G G G
+5 6 5 i
+Pr[A ⇒ 1] − Pr[A ⇒ 1] ≤ Pr[A sets bad] ≤ ≤ .
+n+1 n+1
+2 2
+i=1
+±prp˜
+G G 2 n axu
+1 6
+Summing up, Adv (A) ≤ Pr[A ⇒ 1] − Pr[A ⇒ 1] ≤ q /2 + Adv (s). ⊓⊔
+H
+XT[H,Perm(V,M)]
+D An Insecure Variant of AEZ-core
+Numerous variants of AEZ-core were considered to arrive at AEZ-core. Most simplifications of the
+final version do not work. As an example, consider trying to cheapen the design by using c · f (S)
+i aa,1
+instead of faa,i(S) to whiten the middle of each Feistel network, where each ci is a public constant,
+n
+and the dot is the multiplication in GF(2 ). For example, one might hope this works for c = 1 or
+i
+c = i. But this modification is insecure for any choice of c values.
+i i
+For each L ⊆ {1, . . . , n + 1} let θ(L) = ⊕ c . Let D 6= ∅ be a subset of {1, . . . , n + 1}
+i∈L i
+n n
+such that θ(D) = 0 . Such a set D must exists. Assume to the contrary that θ(L) 6= 0 for all
+′
+nonempty L ⊆ {1, . . . , n + 1}. Then for any distinct nonempty subsets L, L ⊆ {1, . . . , n + 1}, we
+′ n+1
+have θ(L) 6= θ(L ). This means that for 2 − 1 nonempty subsets L ⊆ {1, . . . , n + 1} we have
+n+1 n n
+2 − 1 > 2 corresponding distinct elements θ(L) of GF(2 ), which is a contradiction.
+We now describe an attack to the modified AEZ-core. Our attack only uses strings of length
+˜
+ℓ = 2n(n + 3). Let M and M be arbitrary distinct ℓ-bit strings such that they agree everywhere
+˜ ˜
+except the last two blocks. Query M and M to the first oracle to get answers C and C respectively.
+˜ ˜ ˜
+In the real game, we’ll have X = X and Y = Y ⊕ (c · (S ⊕ S)) for every 1 ≤ i ≤ n + 2. Next, let
+i i i i i
+∗
+C be the “mixed” ciphertext such that, for every 1 ≤ i ≤ n + 3, the (2i − 1)’th and 2i’th blocks of
+∗ ˜ ∗
+C are the same as those of C if i ∈ D, otherwise C would borrow the corresponding two blocks
+∗ ∗
+of C. Query C to the second oracle to get an answer M . Let D = {1, . . . , n + 2}\D. In the real
+∗ ∗ ∗
+˜
+game, the query C will generate Y = Y for every i ∈ D, and Y = Y for every i ∈ D. Then
+i i
+i i
+⊕ ⊕ ⊕
+∗
+˜ ˜
+Y = Y ⊕ Y = Y ⊕ ((S ⊕ S) · c ) = Y .
+i j i
+i∈D j∈D i∈D
+∗ ∗
+Consequently, S = S and thus M and M agree at the (2n + 3)th and (2n + 4)th blocks. The
+−n
+latter event happens with probability at mos 2 in the random game. Hence this attack wins with
+−n
+advantage at least 1 − 2 .
+[page 36]
