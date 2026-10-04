@@ -407,3 +407,31 @@ One row per entry. The schema, the states and the two axes are in `README.md`.
 - checked:  2026-10-04
 - owner:    none. Suggested: the lowering arc, lowering at a concrete index and at a constructor over an erased variable. Every strict site in E212 waits on it, and `docs/arcs/parts/crypto-primitives-K23.md:67` owes a correction: the data-term index checks today, and what is unbuilt is its lowering and any use in `lib/`.
 - from:     none
+
+### GAP-30 a module holding `ports/file` reads the kernel's entropy by path, so "no module draws entropy directly" can be refused only for crypto modules, by import
+
+- state:    open
+- author:   unreviewed
+- note:     none
+- level:    arc
+- about:    lib/ports/, native-protocol/N2
+- claim:    The randomness discipline (`docs/arcs/parts/crypto-primitives-K18.md`, `6f6c283`) routes every draw through one linear `Entropy` cap crossing to the kernel's generator, and its law part 2 refuses a crypto module importing the entropy registry or `ports/file`.
+- measured: **2026-10-04, K18 probe P1.** A program reads `/dev/urandom` through `open-rw` and `read` and exits 32, a raw `I64` and plain `Bytes`, with no cap. `native-protocol/N2`, the entropy crossing, is "not started" (`docs/arcs/native-protocol-arc.md:61`), and `getrandom` does not lower (P2, `extern does not lower`). So any module that may open a file may draw entropy, and the import refusal reaches only the modules it names.
+- evidence: K18 §2 probes P1 and P2; `docs/arcs/native-protocol-arc.md:61`; `lib/ports/clock.port:35-38`, the profile handing out caps, which is the form that would close it everywhere.
+- checked:  2026-10-04
+- owner:    none. Suggested: `native-protocol/N2` with the profile handing out the entropy cap, as `clock.port` does for time.
+- from:     none
+
+### GAP-31 custody's `Secret` does not lower natively, so no drawn secret has a carrier that runs
+
+- state:    open
+- author:   unreviewed
+- note:     none
+- level:    arc
+- about:    key-custody/KC17, the `Secret` carrier
+- claim:    K18's law part 4 returns a secret draw only inside custody's linear carrier (`key-custody/KC17`), and E214 (`crypto-primitives/K36`) takes a root key from KC17.
+- measured: **2026-10-04, K18 probe P5.** A program using custody's `Secret` fails `extern does not lower: secret-seal`. PRB-113 adds that a record holding a `Secret` in a quantity-1 field is duplicable.
+- evidence: K18 §2 probe P5; `records/lenses/problems.md` PRB-113.
+- checked:  2026-10-04
+- owner:    none. Suggested: `key-custody/KC17`.
+- from:     none
