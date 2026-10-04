@@ -5,8 +5,8 @@ title: the gate tier becomes chirality: 10,719 lines of shell in `tools/test/` a
 kind: tool
 origin: new
 req: 5
-status: blocked
-updated: 2026-09-29
+status: draft
+updated: 2026-10-03
 ---
 
 # enforcement/N10: the gate tier becomes chirality
@@ -142,12 +142,12 @@ opposite: `run-tests.sh:93-96` builds `prog/test-runner.prog` with `$CC`, so in
 a mutant run the runner is built by the mutant. Whether that is a defect or the
 point of Phase 2 is outside this row.
 
-The criterion that would license a native comparator is
-`independent-judgment/J1` (`docs/arcs/independent-judgment-arc.md:96`), drafted
-and unruled. `PRB-66` reads that the gate tier's judgments wait on it and was
-re-measured 2026-09-06 at 421 call sites; the same command reads **502** today
-(`grep -hoE '(^|[|;( ])(grep|sed|awk|sort)' tools/test/*.sh | wc -l`), 41 in
-`matcher.sh`.
+`PRB-66` reads that the gate tier's judgments wait on `independent-judgment/J1`
+(`docs/arcs/independent-judgment-arc.md:105`), drafted and unruled. ⚑ 2026-10-03:
+this read J1 as the criterion that would license a native comparator. The author
+ruled that it holds no port back, since J1 judges distinct judgment cores and the
+tree has one (§5 Q5). `PRB-66` was re-measured 2026-09-06 at 421 call sites; the same
+command reads **502** today (`grep -hoE '(^|[|;( ])(grep|sed|awk|sort)' tools/test/*.sh | wc -l`), 41 in `matcher.sh`.
 
 ### Reading 5: cost of a native judge
 
@@ -181,7 +181,7 @@ tree does not have.
    `registration.sh` prints `PEND` for undispatched *shell* scripts and has no
    notion of a native judge.
 3. **The ports themselves.** 29 scripts. Each is a separate differential and a
-   separate deletion. Their judgments are gated on Reading 4's criterion.
+   separate deletion. J1 does not gate their judgments (§5 Q5).
 4. **The build half.** Resolving a blob, invoking `$CC`, generating mutant
    compilers in a scratch tree. This is the shell that does not judge, and it
    cannot move today: feeding a blob to a candidate compiler needs a child's
@@ -189,7 +189,7 @@ tree does not have.
 
 Items 1 and 2 constrain each other: the witness is the floor's first consumer,
 per [[decisions/decision-primitive-with-consumer]]. Items 3 and 4 wait on
-different things, an author ruling and three enablers. **Proposed cut:** this
+different things, item 3 on this element and item 4 on three enablers. **Proposed cut:** this
 row mints items 1 and 2 as one element; items 3 and 4 become roster rows the
 wave-1 revisit opens (residue table). The roster is unedited by this run.
 
@@ -217,10 +217,10 @@ wave-1 revisit opens (residue table). The roster is unedited by this run.
   1. **Judge floor.** A module beside the test floor (outside the compiler's
      closure, so no BUILD RULE cycle) that gives a judge: a child-stdout
      observation carried as bytes from `proc-spawn`, a run of a pre-built ELF
-     path, a comparison against constants the judge holds under an `ExProv`
-     label, and the tally line. A judge is built by `bin/chirality-bin`, the
-     promoted binary. `$CC` builds probes and nothing else; the front end that builds it says so
-     and the witness checks it.
+     path, a comparison against constants from a constant file under an `ExProv`
+     label (§5 Q7), and the tally line. A judge is built by `bin/chirality-bin`, the
+     promoted binary, and its import closure holds no module that defines what it judges (§5 Q5).
+     `$CC` builds probes and nothing else; the front end that builds it says so and the witness checks it.
   2. **Front end stays shell for the build half.** The script resolves blobs,
      builds probes and mutant compilers with `$CC` as today, and hands the judge
      a list of artifact paths on stdin, the input idiom `prose-lint.prog`
@@ -272,31 +272,31 @@ wave-1 revisit opens (residue table). The roster is unedited by this run.
 | 2 | How a child's stdout is observed | **RESOLVED → as bytes, compared byte for byte against a constant carrying an `ExProv` label** | `Obs`'s refusal of a text arm (`test-floor.chiral:83-87`) is aimed at a rendering deciding a verdict. The probe idiom already decides on printed values against constants (`apply-word.sh:33-35`), and moving the comparison native changes the judge's language and leaves what is observed alone. The SPEC names the arm |
 | 3 | Which phase number a ported gate takes | **RESOLVED → it keeps its number** | a port repoints a dispatch line. The numbering rule is ruled (`records/author-calls.md` row *"Which suite phase number a new gate takes"*, `ruled` 2026-09-06; `tools/test/run-tests.sh:348-351`) |
 | 4 | Whether this row is one element | **RESOLVED → one element now, two rows owed** | §3's cut. Opening the rows is the wave-1 revisit's (`.planning/DISPATCH-QUEUE.md` §Waves, E4) |
-| 5 | May a gate's judgment of compiler output move into a native judge on the building-binary axis alone, before `independent-judgment/J1` is ruled? | **NEEDS-AUTHOR** | `PRB-66` reads that the gate tier's judgments wait on J1; J1 is drafted and unruled (`docs/arcs/independent-judgment-arc.md:96`, `:114`). A yes lets the port row start after this element; a no holds every port but the witness until J1 |
-| 6 | Are new gates native from now on? | **NEEDS-AUTHOR, with a proposal** | proposed rule below |
-| 7 | How condition 5 counts the retained bucket | **NEEDS-AUTHOR** | `docs/goals/enforcement.md` keeps comparators holding constants outside the language on purpose. `mul-widen.sh`'s bash reference and `enforcement/N24`'s planned bash derivation are that bucket. Whether those lines leave the ratio's numerator is a goal condition's measure, which is the author's |
+| 5 | May a gate's judgment of compiler output move into a native judge on the building-binary axis alone, before `independent-judgment/J1` is ruled? | **RESOLVED → yes; J1 holds no port back** | ⚑ 2026-10-03: read NEEDS-AUTHOR until the author ruled it, *"im pretty sure all gates should be chirality"* (`records/author-calls.md:545`). J1 (`docs/arcs/independent-judgment-arc.md:105`) judges a pair of distinct judgment cores and the tree has one, so it has nothing to apply to yet. Two conditions stay, against mistakes and not an adversary: a judge is built by the promoted binary (Q1), and its import closure holds no module that defines what it judges. The ports, `enforcement/N39`, start after this element, on its floor. The independence from a backdoored chirality binary that a bash judge gave is given up; the tree claims its gates against error only (`docs/definitions/status-ledger.md:179-182`) |
+| 6 | Are new gates native from now on? | **RESOLVED → yes, by the rule below** | ⚑ 2026-10-03: read NEEDS-AUTHOR with a proposal until the author ruled it by the words that ruled Q5 (`records/author-calls.md:546`): every gate is chirality, new ones and existing ones, and a new gate's judgment half is native on this element's floor from the day the floor lands |
+| 7 | How condition 5 counts the retained bucket | **RESOLVED → no bucket; every comparator ports** | ⚑ 2026-10-03: read NEEDS-AUTHOR until the author ruled option (b), *"thats fine for now as long as theyre cleanly replaceable when we're pretty proven"* (`records/author-calls.md:547`). A reference computation is written in chirality along a path that never calls what it checks (`mul-widen.sh`'s identity uses add, subtract and compare and never the multiply), held by Q5's closure condition and proven by the gate's run mutants. Where no such path exists, the expected values are constants derived once outside the compiler under an `ExProv` label naming their origin, and the deriving script is a data tool, not a gate. Each outside derivation sits behind its constant file and label alone, so a chirality derivation later replaces it by swapping the producer and the label, with no gate changed. The row reads *"they"* as those outside derivations, the session's reading, open to the author's veto |
 
-**The new-gate rule this design proposes (question 6).** Refused as a blanket
-rule today: there is no judge floor, so a native gate written now invents its
-own judge, and one built with `$CC` is the common-mode defect of Reading 4.
-Proposed instead: **from the commit that dispatches this element's witness, a
-new gate's judgment half is a native judge on the floor, dispatched on the day
-it lands; its build half may stay shell until the build-half row closes.**
-Before that commit a new gate is shell and is counted. Applied to this week's
-two: `tools/test/shape-census.sh` already conforms in spirit, the census is
-native (`prog/shape-census.prog`) and the comparison shell, and it would be a
-port like any other. `enforcement/N24`'s planned `fold-rules.sh` lands before
-the witness and so stays shell under the rule; its bash-derived reference is
-question 7's bucket either way.
+**The new-gate rule (question 6), ruled at `records/author-calls.md:546`.** Every
+gate is chirality. With no judge floor, a native gate written now invents its
+own judge, and one built with `$CC` is the common-mode defect of Reading 4, so
+the rule binds from the floor: **from the commit that dispatches this element's
+witness, a new gate's judgment half is a native judge on the floor, dispatched on
+the day it lands; its build half may stay shell until the build-half row closes.**
+Before that commit a new gate is shell, is counted, and ports under `N39`. Applied
+to this week's two: `tools/test/shape-census.sh` already conforms in spirit, the
+census is native (`prog/shape-census.prog`) and the comparison shell, and it is a
+port like any other. `enforcement/N24`'s planned `fold-rules.sh` lands before the
+witness and so stays shell until ported; its bash-derived reference ports or
+becomes an `ExProv` constant file, by question 7.
 
-Three NEEDS-AUTHOR, so `status: blocked`. Each earns a row in
-[[records/author-calls]]; this run writes none, by its brief.
+No question stands open, so `status: draft`: Q5 to Q7 are ruled at
+`records/author-calls.md:545` to `:547`.
 
 ## 6. The mint packet
 
 - **Elements: one.** The judge floor and the native registration witness
   constrain each other: the witness is the floor's first consumer, and a floor
-  whose first consumer is anything else leaves the adoption check unwritten.
+  whose first consumer is anything else leaves the adoption check unwritten. `enforcement/N11`'s mutant witness is its second, native with no shell witness first (`records/author-calls.md:548`).
   The reach census rides the witness because both read the dispatch table.
   The port row and the build-half row are roster rows, listed in the residue.
 - **Band:** `E184-E189` is spent (`docs/decisions/decision-lane-split.md:31-35`).
