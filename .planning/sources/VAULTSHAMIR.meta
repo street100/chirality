@@ -1,0 +1,7 @@
+id: VAULTSHAMIR
+url: https://raw.githubusercontent.com/hashicorp/vault/main/shamir/shamir.go
+origin: raw
+pinned: 2026-10-04
+sha256: 6e3a43a2f97a7219074c0c20846dc720ab1273f3ed21414bc2ab6e507915a30e
+lines: 246
+bytes: 6510
