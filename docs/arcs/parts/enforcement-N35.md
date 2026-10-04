@@ -31,7 +31,7 @@ updated: 2026-10-03
   (`docs/arcs/parts/enforcement-N23.md:208-216`), and of
   `independent-judgment/J9` (`docs/arcs/independent-judgment-arc.md:113`).
 - **Goal:** [[goals/enforcement]], condition 3
-  (`docs/goals/enforcement.md:39-44`), observed in part "by the folder, the
+  (`docs/goals/enforcement.md:46-51`, ⚑ Audit 2026-10-04: was `:39-44`), observed in part "by the folder, the
   reference interpreter and native code computing one value".
 
 ## 2. What the tree holds
@@ -67,7 +67,7 @@ scratchpad by `bin/chirality-bin`; nothing under the tree was written.
 | the soundness cross-check the header names: no `ck-ok` program evaluates to `r-err` | `eval.chiral:10-11` | unrun | `independent-judgment/J9` |
 | the lowerable op names: 16 parsed by `op-parse`, 24 rows of `prim2lib-table`, and `bget`, `blen`, `str-len` admitted again by name. 40 distinct | `lib/lowering/tal/erase.chiral:91-108`, `:112-143`; `lib/lowering/compile-back.chiral:275-284` | IMPLEMENTED | `first-nonlowering-instr`, `compile-back.chiral:287-294` |
 | the op signatures | `lib/prelude/prelude.chiral:59-74` (I64), `:78-92` (Str), `:96-104` (Bytes), `:128-130` (`Cover`, `Pix`, `bover`); `Unit` `:17`, `Bool` `:18`; `lib/ports/fd.port:32` (`adopt-fd`); `prog/prapanca/backend.chiral:37-57` (`backend-open`, `be-base`, `backend-close`, `BePeekR`, `be-peek`) | IMPLEMENTED | the front |
-| the native routines: Str and Bytes are one cell (`bytes.chiral:8-10`); `nb-id` (`:23`) for `str->bytes`, `bytes->str`, `adopt-fd`, `backend-open`, `be-base`; `nb-be-peek` (`:26-39`); `nb-be-close` (`:41-51`); an inverted slice is empty and `j > len` faults (`:128-132`); pack is little-endian, domain non-negative (`:15-17`, `:188`); search answers -1 when absent (`:330`) | `lib/lowering/tal/bytes.chiral` | IMPLEMENTED | `native-lib` |
+| the native routines: Str and Bytes are one cell (`bytes.chiral:8-10`); `nb-id` (`:23`) for `str->bytes`, `bytes->str`, `adopt-fd`, `backend-open`, `be-base`; `nb-be-peek` (`:25-38`); `nb-be-close` (`:40-51`, ⚑ Audit 2026-10-04: were `:26-39`, `:41-51`); an inverted slice is empty and `j > len` faults (`:128-132`); pack is little-endian, domain non-negative (`:15-17`, `:188`); search answers -1 when absent (`:330`) | `lib/lowering/tal/bytes.chiral` | IMPLEMENTED | `native-lib` |
 | fold's two rules: `fold-prim` with `/` and `%` refusing `b = 0`; `fold-cmp` rendering a host comparison through `bool->cn`; a folded comparison becomes `(i-con dst "Bool" cn nil ty)` | `optimize.chiral:60-67`, `:68-73`, `:59`, `:92` | IMPLEMENTED | `opt-tfns`, `compile-back.chiral:243-247` |
 | the literal table: `CEnv`'s `lits (List Str)`; `lower-defs` threads `lits` and returns it in `br-ok`; a string literal lowers to `(i-const d (tt-str) ix)` | `lib/lowering/tal/ssa.chiral:50`; `compile-back.chiral:249-258`; `lib/lowering/upper/lower.chiral:241-244` | IMPLEMENTED | every compile |
 | the other `i-const` types the lowering emits: `tt-i64` (`lower.chiral:240`, `:257`, `:339`) and the `tt-word` placeholder `0` (`:405`, EN-14 at `:386`). None is `tt-bytes` or `tt-data` | `lib/lowering/upper/lower.chiral` | IMPLEMENTED | `expr`, `tail` |
@@ -163,11 +163,11 @@ of the 35 (C3) should answer a constructor where they answer an integer.
    `r-err`.
 9. **A gate**: a vector per op from the definition, a row tying the op list to
    the lowerable set, unknown-op and literal rows, a fold agreement row for the
-   eight ops `fold` rewrites, and one mutant per op class.
+   eight ops `fold` rewrites, and one mutant per op class. ⚑ Audit 2026-10-04: its judgment half is a native judge on E208's floor, no shell gate (`records/author-calls.md:546`, `docs/arcs/parts/enforcement-N10.md:279-284`).
 
 Nothing in the compiler's closure changes. `N23`'s verdict, corpus and placement
 stay `N23`'s; `N13`'s pairing stays `N13`'s; the native routines' own defects
-stay with `E176`, `N20` and PRB-78.
+stay with `E176`, `N20` and PRB-78. ⚑ Audit 2026-10-04, the seam: `r-halt` and `v-bytes` are new to what `N23`'s verdict (its §3 item 2) and `N13`'s relation read from `tal-eval`, and both are unbuilt; each SPEC owes an arm for the two, and `tal-spec.md:43-46` already keeps a halt apart from a value.
 
 **Verdict:** a real delta.
 
@@ -260,8 +260,8 @@ operation of which is in the `Op` sum.
 **Shape RB, a bash derivation**, `N24`'s choice for fold's eight
 (`docs/arcs/parts/enforcement-N24.md` §5 Axis 1).
 - **Costs:** the C1 to C6 arithmetic re-derived in `$(( ))` with the Euclidean
-  correction; C7 to C13 have no clean bash form. The lines are what
-  [[records/author-calls]] `:547` asks condition 5 to count.
+  correction; C7 to C13 have no clean bash form. ⚑ Audit 2026-10-04: refused by
+  [[records/author-calls]] `:547`, ruled (b): no reference computation stays in bash.
 - **Forbids:** a defect common to every executor, for C1 to C6 only.
 
 **Shape RC, constants written from the definitions**, one fixture, compared by
@@ -271,9 +271,9 @@ string equality.
   is silent (an empty needle, a negative pack operand) the row carries the
   native answer of §2 reading 3, labelled rank 4 under shard 7.
 - **Forbids:** a defect common to the evaluator and native, at every op class.
-  Bash holds constants and compares text, which the arc already keeps:
-  "A comparator holding constants cannot be fooled by a mutated compiler"
-  (`docs/arcs/enforcement-arc.md:363`).
+  ⚑ Audit 2026-10-04: a native judge holds the constants under `ExProv` and compares
+  bytes (`:547`, `enforcement-N10.md` Q2), on the arc's reason: "A comparator holding
+  constants cannot be fooled by a mutated compiler" (`docs/arcs/enforcement-arc.md:363`).
 
 **Shape RS, the same constants in `spec.chiral`.**
 - **Costs:** an edit of E71's module under this row, while E71 is on the `OT`
@@ -293,15 +293,15 @@ string equality.
 - **Axis 4: Shape W3.** Reading 2 and PRB-78 are the two places the host is
   measured unusable; everything else is the routine the evaluator models.
 - **Axis 5: Shape RC.** It is the only reference that covers all 13 classes and
-  sits outside both the evaluator and native. It holds under either answer to
-  `:547`, since it derives nothing in bash, and under either answer to `:602`,
+  sits outside both the evaluator and native. It meets `:547`, ruled (b), since
+  it derives nothing in bash, and holds under either answer to `:602`,
   since spec-as-golden would move the same constants into `spec.chiral` and
   change no value.
-- **The gate**, `not-a-phase:` with a reason, on `N23` decision 6's route:
+- **The gate**, ⚑ Audit 2026-10-04: a native judge on E208's floor, dispatched the day it lands (`enforcement-N10.md:279-284`, ruled `:546`), its number by `:73`'s rule; the shell keeps the build half only:
   - **G1** each op's vectors: the probe, generated into the gate's scratch from
     the fixture on `N24`'s Axis 2 choice, builds a one-instruction TFn per
-    vector, runs `tal-eval`, and prints the observable. Halt rows run in the
-    same process, since the evaluator no longer traps.
+    vector, runs `tal-eval`, and prints the observable, which the judge compares
+    with the constants. Halt rows run in the same process.
   - **G2** the op list: the set of ops with vectors equals the 40 read from
     `erase.chiral` `op-parse` and `prim2lib-table` and `compile-back.chiral`
     `lowerable-prim?`, so an op added later without vectors reddens.
@@ -316,7 +316,7 @@ string equality.
     measured), each pinned to the rows it must redden and those alone: one per
     class C1 to C13; `M-unknown` restoring `(v-i64 0)` at `:95`; `M-lit`
     restoring `:131`; `M-halt` dropping the zero-divisor guard, which must
-    redden as a dead probe. Sixteen.
+    redden as a dead probe; ⚑ Audit 2026-10-04, `M-oplist` adding one name to `prim2lib-table`, which G2 alone must redden, since by `:549` G2 owes one. Seventeen.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
@@ -326,25 +326,25 @@ string equality.
 | 4 | What an out-of-range index, slice or start means | **RESOLVED for the evaluator → `r-err`; DEFERRED for the floor → `E176`, `enforcement/N20`** | The native routine reads outside the cell (`docs/arcs/enforcement-arc.md:120-122`), so no observable is defined. When `E176` gives the floor a defined answer, a halt or a clamp, the evaluator's arm and its vectors follow it |
 | 5 | Whether `i64->str` uses the host routine | **RESOLVED → own arm** | PRB-78 (`records/lenses/problems.md:1094`); FD-57 §6 gives the route. Repairing `nb-i64s` belongs to the residue table |
 | 6 | The gate's reference | **RESOLVED → RC** | shard 7 (`docs/banks/verification.md:260-263`); `docs/arcs/enforcement-arc.md:363` keeps a constants comparator |
-| 7 | How condition 5 counts the gate's bash | **Existing call, `records/author-calls.md:547`, unreviewed. Does not block** | RC derives nothing in bash, so the design is the same under either answer; only the ratio moves |
+| 7 | How condition 5 counts the gate's bash | **RESOLVED → no bash comparator** (⚑ Audit 2026-10-04: was "unreviewed") | `records/author-calls.md:547`, ruled (b), confirmed at `959f22f`: every comparator ports, constants under an `ExProv` label; `:546`, no new shell gate |
 | 8 | Whether `eval.chiral` or the spec is the golden model | **Existing call, `records/author-calls.md:602`, unreviewed. Does not block** | Under spec-as-golden the fixture's constants become `spec.chiral` entries with the same values; under eval-as-golden the fixture stays the evaluator's regression net. No arm changes |
 | 9 | Whether the two evaluators share one prim dispatch | **DEFERRED → `lowering-and-emit/LE32`** | `LE32` gives `interp` "prims answered by a pure dispatch" (`docs/arcs/lowering-and-emit-arc.md:277`). This row writes `eval-prim`'s arms over host values with a thin `Val` wrapper so `LE32` can import them or not. `interp`'s `Value` (`interp.chiral:25-28`) differs from `Val`, and sharing trades away the independence `N13` counts on |
-| 10 | Whether this row runs `tal-eval` against native | **DEFERRED → residue** | Shape RN; the coverage map's tal to `Mach` row (`docs/banks/verification.md:485`) and no roster row |
+| 10 | Whether this row runs `tal-eval` against native | **RESOLVED → no; unrostered residue** (⚑ Audit 2026-10-04: was DEFERRED to no owner) | Shape RN; the coverage map's tal to `Mach` row (`docs/banks/verification.md:485`) and no roster row |
 | 11 | Whether this touches compiler source | **RESOLVED → no** | §2 reading 4. It becomes compiler source only if `N23`'s Arm A or `N43` brings `eval.chiral` into the closure; `N23` decision 7 carries the name collisions that would then bite |
 
-No question here is the author's alone, so `status` stays `draft`. Two
-existing author calls touch the row, and the design holds under each answer.
+No question here is the author's alone, so `status` stays `draft`. ⚑ Audit
+2026-10-04: of the two author calls that touch the row, `:547` is ruled.
 
-**Recommendations on the two existing calls, for the author.**
-- `:547`, condition 5 and outside comparators: count a comparator that holds
-  constants and compares text as gate tier, and count a comparator that
-  re-derives values in bash as outside the language. The arc already draws that
-  line at `docs/arcs/enforcement-arc.md:363-367`, and this row's gate is the
-  first kind.
+**Recommendations on the existing calls, for the author.**
+- `:547` (⚑ Audit 2026-10-04): ruled (b) at `959f22f`, so the recommendation
+  that stood here is withdrawn. The gate's constants carry `ExProv` labels and
+  a native judge compares them (decision 7), and no new gate is written in
+  shell (`:546`).
 - `:602`, the golden model: the spec. Under W3 most of `eval-prim` calls the
   host routine, so an evaluator-as-golden ratifies the host's accidents, which
   is the failure `tal-spec.md:99-102` names. PRB-78 is a measured instance: the
-  host `i64->str` crashes on a value the definition renders.
+  host `i64->str` crashes on a value the definition renders. ⚑ Audit 2026-10-04:
+  the row's own review of 2026-10-03 recommends both, required to agree.
 
 ## 6. The mint packet
 
@@ -356,12 +356,12 @@ existing author calls touch the row, and the design holds under each answer.
   defect in `lower.chiral`.
 - **Band:** `E184-E189` is spent (`docs/decisions/decision-lane-split.md`), so
   the next free number tree-wide. Measured over `docs/elements/catalog.md` and
-  `docs/elements/ledger.md`, the highest minted is 204; `E<NN>` below is what
+  `docs/elements/ledger.md`, the highest minted is 212 (⚑ Audit 2026-10-04, was 204); `E<NN>` below is what
   `pack.py --mint` recomputes.
 - **Catalog row:**
   `| E<NN> | **The reference tal interpreter computes every op the lowering emits, from its definition.** eval-prim answers the 40 lowerable op names by class (wrap arithmetic, Euclidean division with a halt on a zero divisor, comparisons as Bool constructors, high multiply, shifts mod 64, bitwise, length and index, build, search, conversion with INT_MIN rendered over the unsigned magnitude, pack, the port peels, bover), answers r-err naming an op outside them, carries a Bytes value and a halt result, and reads tt-str constants through the lowering's literal table. A gate checks each op against constants written from the definitions and runs one mutant per op class | Not built. eval-prim computes 5 of 40 and answers (v-i64 0) for the rest; tal-eval traps on a zero divisor and reads a string literal as its index (measured 2026-10-03) | OURS (docs/definitions/tal-spec.md observables; FD-57 §1 and §6 for the I64 promise and INT_MIN) | SH |`
 - **Ledger row:**
-  `| E<NN> | eval-ops | design | Reference tal interpreter's op table, halt and literal table; constants gate, sixteen mutants | enforcement/N35 | SH |`
+  `| E<NN> | eval-ops | design | Reference tal interpreter's op table, halt and literal table; constants judged natively on E208's floor, seventeen mutants | enforcement/N35 | SH |`
 - **Size.** Basis: `eval.chiral` is 187 lines with five arms in 11; the census
   is 40 ops in 13 classes; `tools/test/mul-widen.sh` (435 L) is the nearest
   gate with mutants and a generated probe.
@@ -369,15 +369,15 @@ existing author calls touch the row, and the design holds under each answer.
   | file | change | lines | inside `prog/compiler.prog`'s closure |
   |---|---|---|---|
   | `lib/lowering/tal/eval.chiral` | `Val`, `RunR`, `ER`, the prim sum, 35 arms, guards, `i64->str`, the literal parameter, `i-const` by type, the stale `tal.py` header | +180 to +240 | no |
-  | `tools/test/eval-ops.sh` (new) | generator, G1 to G5, sixteen mutants | 300 to 400 | no |
-  | `tools/test/samples/eval-ops-vectors.tsv` (new) | the constants | 180 to 260 rows | no |
+  | `prog/gate-eval-ops.prog` (new) and `tools/test/eval-ops.sh` (new) | ⚑ Audit 2026-10-04: the judge, G1 to G5 and the seventeen mutants' verdicts, on E208's floor; the shell the build half only, generator and scratch builds | 300 to 400 | no |
+  | `tools/test/samples/eval-ops-vectors.tsv` (new) | the constants, plain bytes, each row's `ExProv` rank named | 180 to 260 rows | no |
   | anything under `lib/` besides `eval.chiral` | none | 0 | |
 
   No BUILD RULE cycle is owed.
 - **Related:** [[banks/verification]] shards 7 and 9 · [[records/findings]]
   FD-57 · `records/lenses/problems.md` PRB-78 · `docs/definitions/tal-spec.md` ·
   `enforcement/N13`, `N20`, `N23`, `N24` · `independent-judgment/J9` ·
-  `lowering-and-emit/LE19`, `LE32` · E18, E71, E176, E189, E200
+  `lowering-and-emit/LE19`, `LE32` · E18, E71, E176, E189, E200, E208 (the judge floor; its gate waits for it, `:546`)
 
 Every `E#` named here is already minted.
 
@@ -390,14 +390,14 @@ Grepped 2026-10-03 over `docs/arcs/*-arc.md` for `PRB-78`, `native run`,
 
 | needed | evidence | arc it belongs to |
 |---|---|---|
-| `tal-eval` against a native run over this row's vector fixture, for the 32 ops outside fold's eight: the folder, the evaluator and native computing one value | `docs/goals/enforcement.md:39-44`; `docs/banks/verification.md:485`, `:643`; `N24` covers fold's eight only | enforcement, goal condition 3 |
+| `tal-eval` against a native run over this row's vector fixture, for the 32 ops outside fold's eight: the folder, the evaluator and native computing one value | `docs/goals/enforcement.md:46-51`; `docs/banks/verification.md:485`, `:643`; `N24` covers fold's eight only | enforcement, goal condition 3 |
 | `nb-i64s` correct on `I64` minimum, over the unsigned magnitude | PRB-78 `records/lenses/problems.md:1094`; FD-57 §6 and its `element:` item (e) | substrate-floor, as FD-57 proposes |
 
 ### Drift against the brief and the row
 
 - The row cites `docs/definitions/bug-classes.md:95` for "the repair as
-  unrostered". `:95` is the class about effectful code; the reading is at `:96`
-  and `:412`.
+  unrostered". ⚑ Audit 2026-10-04: the file moved; the reading is at `:104`
+  and the executor-disagreement class at `:420`.
 - The brief places the literal table at `eval.chiral:86-95`. Those lines are
   `eval-prim`. `eval.chiral` holds no table; the table is `CEnv`'s `lits`
   (`ssa.chiral:50`), threaded by `lower-defs` (`compile-back.chiral:249-258`).
