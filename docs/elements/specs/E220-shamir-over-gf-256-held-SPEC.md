@@ -41,7 +41,7 @@ Until step 3 lands, the module is `built` and not `enforced`.
     Each mutant the catalog row names turns at least one row red, M3 (283 → 27)
     included.
 - **Chosen shape:** Shape A, the design's §5 call
-  (`docs/arcs/parts/crypto-primitives-K59.md:278-284`). The element is the field
+  (`docs/arcs/parts/crypto-primitives-K59.md:264-272`). The element is the field
   plus split and join, with their native gate in this SPEC's §4.
   `native-protocol/N7` builds it.
 - **The calls the design handed to this SPEC, taken here:**
@@ -54,7 +54,7 @@ Until step 3 lands, the module is `built` and not `enforced`.
     Because the masked form computes the same product as the peasant form
     (design §2 table, rows 1 and 2), the design's lean is no loss.
   - **The M3 mutant is red, not equivalent.** The design's masked probe reduced
-    by `band p 255` (design `:136-137`), which makes 283 → 27 equivalent. The
+    by `band p 255` (design `:124-125`), which makes 283 → 27 equivalent. The
     form fixed here XORs the whole of `R283` into the shifted value, and it is
     bit 8 of `R283` that clears the bit the shift pushes out. Under 27 that bit
     survives, and the product leaves the byte. §2 measures this. The catalog row
@@ -88,10 +88,10 @@ Measured 2026-10-04 at `0338e4c`. The probes are scratch files under
 
 | target | the design assumed | the file admits | verdict |
 |---|---|---|---|
-| `lib/crypto/` | two new files, `prim.chiral` and `shamir.chiral` (design `:338-340`, N07:320-327) | `lib/crypto/` holds `chacha.chiral`, `keccak-p.chiral` and `poly1305.chiral`. `find lib prog -name 'prim.*' -o -name 'shamir.*' -o -name 'gf256*'` returns nothing | agrees |
+| `lib/crypto/` | two new files, `prim.chiral` and `shamir.chiral` (design `:326-328`, N07:320-327) | `lib/crypto/` holds `chacha.chiral`, `keccak-p.chiral` and `poly1305.chiral`. `find lib prog -name 'prim.*' -o -name 'shamir.*' -o -name 'gf256*'` returns nothing | agrees |
 | the module header | category A, pure (N07:141-143, :194-198) | `(module crypto/chacha (cat A) (alt upper))` at `lib/crypto/chacha.chiral:15` and the same form at `lib/crypto/keccak-p.chiral:14` | agrees |
 | the polynomial constant | `R283` (N07:163) | a hex literal does not lex (`lib/crypto/chacha.chiral:18`, `(def M32 I64 4294967295)` in decimal) | constrains: `(def R283 I64 283)`, in decimal |
-| the masked form and M3 | M3 is equivalent under the masked form (design `:115`, `:136-137`, reading `band p 255` at the probe's `gf.prog:25`) | probe W below: the masked form that XORs the whole polynomial into `(shl a 1)` equals the peasant form at 283 on all 65,536 pairs, with every product under 256. At 27 some product exceeds 255, and **every product's low byte equals the 283 product** | constrains: M3 is red only through the bits above the byte. The fixture prints each product unclipped, and §4 carries a range row |
+| the masked form and M3 | M3 is equivalent under the masked form (design `:115`, `:124-125`, reading `band p 255` at the probe's `gf.prog:23-25`) | probe W below: the masked form that XORs the whole polynomial into `(shl a 1)` equals the peasant form at 283 on all 65,536 pairs, with every product under 256. At 27 some product exceeds 255, and **every product's low byte equals the 283 product** | constrains: M3 is red only through the bits above the byte. The fixture prints each product unclipped, and §4 carries a range row |
 | the inverse | `a^254` by square-and-multiply (N07:184-188) | the exponent 254 is a public constant, so the branch on its bits is public. `gf-inv 0` is 0 (N07:185) | agrees: every caller refuses a colliding x before it inverts |
 | the byte primitives | `bget`, `blen`, `bslice`, `bcat` and `pack-u32` (N07:147-155) | all are prelude externs (`lib/prelude/prelude.chiral:96-101`) | agrees |
 | names | the prefixes `gf-`, `sh-` and `pm-` | `sh-msg` (`lib/module/loader.chiral:282`) and `pm-find`, `pm-mem` and `pm-isect` (`lib/lowering/upper/specialize-singleton.chiral:119`, `lib/lowering/compile-front.chiral:286-290`) are taken. No name N07 uses collides with them | agrees: the implement run greps every new top-level name before it lands |
@@ -99,10 +99,10 @@ Measured 2026-10-04 at `0338e4c`. The probes are scratch files under
 | the judge floor | E208's floor (design Q8) | `lib/evidence/` holds `ddc`, `harness`, `interp` and `test-floor`. No `expect`, no `gate-judge`, no `tools/test/judge.sh`. The E208 ledger row reads `design` (`docs/elements/ledger.md:479`) | constrains: steps 3 to 5 **wait on E208** steps 1 to 3 (`expect`, `gate-judge`, `judge_build`) |
 | the judge's file kind | native (`:546`) | `records/author-calls.md:698`: a judge is raw `.chiral` plus the `.port` files it imports, with no `.prog`, and its entry is a def. E208's SPEC still names `.prog` judges (`docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md:83-89`, `:132-139`). The ruling supersedes it | constrains: the judge is `.chiral`, built through whatever raw-entry form `judge_build` takes when E208 lands |
 | the judge's imports | none of what it judges (`docs/arcs/parts/enforcement-N10.md:222`) | the judge cannot import `crypto/prim` or `crypto/shamir`. A fixture that imports them prints, and the judge runs that ELF through `gj-run` (E208 SPEC §1) | constrains: two programs, a fixture built by `$CC` that asserts nothing (the `tools/test/crypto.sh:13-16` idiom) and a judge built by `judge_build` |
-| the fixture's output size | none | the product table printed unclipped as three hex digits per product is about 197 KB. A child's stdout is drained in 4,096-byte reads with `nb-bcat` and no cap appears in the routine (`lib/lowering/tal/sys.chiral:1238-1246`). Nothing has measured a capture of that size, and `gj-run` waits on `enforcement/N52` (`records/author-calls.md:703`, dissolved into [[decisions/decision-child-run-deadline]]) | constrains: step 3 measures the capture first. If it refuses, the fixture splits by row range into separate entry defs |
-| the TSSDRAFT tables | EXP and LOG read in place (design Q3) | `.planning/sources/TSSDRAFT.txt:290-321` holds 256 hex entries and `:340-371` holds 256 decimal entries, counted. Two entries are placeholders: EXP[255] prints `0x00` at TSSDRAFT:321 and LOG[0] prints `0` at TSSDRAFT:340. The product formula never reaches either, since `(LOG[X] + LOG[Y]) mod 255` is at most 254 and zero operands are taken out first (TSSDRAFT:269-270) | constrains: the generator row runs i from 0 to 253, and the table rows state both placeholders as unread |
-| the pin's integrity | read in place under `K24` (design Q7) | the `.meta` carries `sha256`, `lines: 1456` and `bytes: 45627`. No hash exists in `lib/`, so a native judge cannot check the digest, which is `records/author-calls.md:700`, open | constrains: a fallback row (step 3) checks line and byte counts natively, plus the tables' own structure. The digest row **waits on `:700`** |
-| the FIPS-197 anchors | the example's 87 · 131 = 193 and 83 · 202 = 1 (design `:114-115`) | the pin `FIPS197` (2001 edition) holds FIPS197:453 *"For example, {57} • {83} = {c1}, because"* and FIPS197:496 *"For example, {57} • {13} = {fe} because"*. `{53} · {ca} = {01}` is not in the pin (`docs/translations/shamir-gf256.md:378-381`) and is the tree's own computation | constrains: two `pv-fixed` anchors, 87 · 131 = 193 and 87 · 19 = 254. 83 · 202 is no row of its own, because the exhaustive inverse row covers it |
+| the fixture's output size | none | the product table printed unclipped as three hex digits per product is about 197 KB. A child's stdout is drained in 4,096-byte reads with `nb-bcat` and no cap appears in the routine (`lib/lowering/tal/sys.chiral:1238-1246`). Nothing has measured a capture of that size, and `gj-run` waits on the bounded child run of `records/author-calls.md:703`. That row reads `unreviewed`, narrowed by [[decisions/decision-child-run-deadline]] (`status: narrowed`): what to build is settled, and which roster row seats it, `enforcement/N52` or a new `concurrency` row, is open. No `N52` exists; the enforcement roster ends at `N51` (`docs/arcs/enforcement-arc.md:605`) | constrains: step 3 measures the capture first. If it refuses, the fixture splits by row range into separate entry defs |
+| the TSSDRAFT tables | EXP and LOG read in place (design Q3) | the pin TSSDRAFT:290-321 holds 256 hex entries and `:340-371` holds 256 decimal entries, counted. Two entries are placeholders: EXP[255] prints `0x00` at TSSDRAFT:321 and LOG[0] prints `0` at TSSDRAFT:340. The product formula never reaches either, since `(LOG[X] + LOG[Y]) mod 255` is at most 254 and zero operands are taken out first (TSSDRAFT:269-270) | constrains: the generator row runs i from 0 to 253, and the table rows state both placeholders as unread |
+| the pin's integrity | read in place under `K24` (design Q7) | the `.meta` carries `sha256`, `lines: 1456` and `bytes: 45627`. No hash exists in `lib/`, so a native judge cannot check the digest. `records/author-calls.md:700` is dissolved into [[decisions/decision-pin-digest]], `draft` until its check run: a SHA-256 in `lib/evidence/`, built inside `crypto-primitives/K24`, and unbuilt | constrains: a fallback row (step 3) checks line and byte counts natively, plus the tables' own structure. The digest row **waits on `:700`** |
+| the FIPS-197 anchors | the example's 87 · 131 = 193 and 83 · 202 = 1 (design `:102-103`) | the pin `FIPS197` (2001 edition) holds FIPS197:453 *"For example, {57} • {83} = {c1}, because"* and FIPS197:496 *"For example, {57} • {13} = {fe} because"*. `{53} · {ca} = {01}` is not in the pin (`docs/translations/shamir-gf256.md:378-381`) and is the tree's own computation | constrains: two `pv-fixed` anchors, 87 · 131 = 193 and 87 · 19 = 254. 83 · 202 is no row of its own, because the exhaustive inverse row covers it |
 | the phase number | a new phase | the last registered is 38 (`tools/test/run-tests.sh:395`). 39 is claimed by E206's SPEC, and 40 is claimed by both E207's SPEC (`:89`) and E208's (`:279`) | constrains: the gate takes the first free number at step 3's commit, under the 2026-09-06 ruling (`tools/test/run-tests.sh:347-351`) |
 
 **Probe X, exhaustive associativity and distributivity (design §3 item 5).**
@@ -115,7 +115,7 @@ Measured 2026-10-04 at `0338e4c`. The probes are scratch files under
 | `tassoc.chiral` | the judge's shape: a 65,536-byte product table built once, then lookups alone | associativity over 2^24 | exit 0 | **0.19 s**, the table build included |
 
 The exhaustive check is affordable. The design extrapolated about 30 s
-(`:197-198`). A judge that recomputes products takes 2 to 3 s per law. A judge
+(`:184-186`). A judge that recomputes products takes 2 to 3 s per law. A judge
 that reads the fixture's product table and checks by lookup takes 0.19 s per
 law. §3 takes the lookup form. It is also the form that keeps the judge from
 multiplying at all: the laws are checked on the module's own table, and the
@@ -136,6 +136,21 @@ So under this form M3 is convicted by the range row, and by the differential
 when the fixture prints products unclipped. A fixture that prints one byte per
 product would let M3 through. §4 names that as the mutant's own dependency.
 
+**Probe V, where the clip happens (added by the SPEC audit, 2026-10-04).** Two
+more scratch probes under step 1's form at 27:
+- `assoc-w27.chiral` recomputes associativity over 2^24 triples on unclipped
+  products: **exit 1, red**, 2.33 s.
+- `v1-w27.chiral` runs TSSDRAFT §9's join of (1, B9FA07E185) and
+  (2, F5409B4511), and the split's share 2 from a1 read back. It stores each
+  output byte by its low byte, as `pm-b1` does. Exit 15: both hold at 283, and
+  **both hold at 27**.
+
+Every output of `sh-split` and `sh-join` is `Bytes`, so the module's own clip
+hides M3 from every Shamir-level row: V1, V2 and R1 stay green. The judge's
+lookup table is 65,536 bytes, so it holds clipped products and L4 by lookup
+stays green as well. Only rows that read the unclipped `mul` section, T3, F1
+and F2, convict M3.
+
 - **Constraints carried into §3:**
   - `R283` is decimal, and the multiply reads all of it.
   - The fixture prints products unclipped, in hex text by nibble, and asserts
@@ -145,7 +160,8 @@ product would let M3 through. §4 names that as the mutant's own dependency.
   - The laws are checked by lookup.
   - The generator row skips EXP[255] and LOG[0].
   - The pin digest waits on `:700`.
-  - The gate steps wait on E208 and on `N52`'s `gj-run`.
+  - The gate steps wait on E208 and on the bounded child run `gj-run` needs
+    (`records/author-calls.md:703`, its row unseated).
 - **Refusals:** none. The live code admits Shape A. Choosing the masked form
   that reads bit 8 is within the catalog row's mutant clause and does not
   re-decide the design.
@@ -160,8 +176,10 @@ blob stops the step, and from then on the step owes the full recipe of
 [[working-discipline]] up to `C4`.
 
 **Open author calls this plan meets, none raised here:**
-- `records/author-calls.md:700`, the pin digest. Step 3 has a fallback, and the
-  digest row waits.
+- `records/author-calls.md:700`, the pin digest, dissolved into a `draft`
+  decision that `K24` builds. Step 3 has a fallback, and the digest row waits.
+- `:703`, which row seats the bounded child run `gj-run` needs. Step 3 waits
+  on the routine whichever row builds it.
 - `:704`, the one-use carrier. No step waits on it: the coefficients stay
   `Bytes` (design Q10).
 - `:660` and `:672`, the constant-time judgment, which is `K54`'s and comes last.
@@ -223,7 +241,7 @@ or on a document that hands the call to this SPEC.
   gate.
 - **Size:** M, about 170 lines.
 
-### Step 3: the fixture, the front end, the judge and the field differential. **Waits on E208** (steps 1 to 3) **and on `enforcement/N52`**
+### Step 3: the fixture, the front end, the judge and the field differential. **Waits on E208** (steps 1 to 3) **and on the bounded child run of `records/author-calls.md:703`**, whose roster row (`enforcement/N52` or a `concurrency` row) is not yet opened
 - **Target:**
   - `tools/test/samples/e220_shamir_fixture.chiral` (new), the raw fixture,
     which asserts nothing;
@@ -302,11 +320,13 @@ or on a document that hands the call to this SPEC.
 - **Mutants:**
   - M-101 must turn L3 red (design §2 table).
   - M-11D must leave L1 to L5 and S1 green. That is recorded as the measured
-    fact that the laws convict no irreducible polynomial (design `:176-177`),
+    fact that the laws convict no irreducible polynomial (design `:164-165`),
     and F1, F3 and step 5's TSS rows carry it.
-  - M3 must turn L4 red. Probe X ran this under the peasant form. Under the
-    form step 1 fixes, the implement run measures it and records the result.
-    The kill rests on F1 and F2.
+  - M3 must leave L1 to L5 green, printed as the expected reading. The judge's
+    table is bytes, so it holds M3's products clipped, and those equal the 283
+    products (probe W, statement 3). Recomputed unclipped, M3 does break
+    associativity (probe V, `assoc-w27`), but the judge does not multiply. The
+    kill rests on T3, F1 and F2.
 - **Size:** S to M, about 120 judge lines.
 
 ### Step 5: the vectors, the round trips and the refusals. Waits on step 4
@@ -349,10 +369,13 @@ or on a document that hands the call to this SPEC.
     holds the secret.
   - **M-K1, a join from k − 1.** `sh-take t` becomes `sh-take (- t 1)` in the
     join. R1 goes red, because every top coefficient is nonzero. The design
-    measured 0 of 65,536 rows surviving at a nonzero top term (`:149-152`).
+    measured 0 of 65,536 rows surviving at a nonzero top term (`:137-140`).
   - **M-DUP, the duplicate-x refusal skipped.** The `px-dup` arm returns
     `px-clean`. R2's duplicate row goes red.
-  - M-11D, M-101 and M3 must also turn V1 and V2 red.
+  - M-11D and M-101 must also turn V1 and V2 red (design §2 table).
+  - M3 must leave V1, V2 and R1 green, printed as the expected reading:
+    `pm-b1` clips each output byte, and the clipped bytes equal the 283 ones
+    (probe V, `v1-w27`).
 - **Size:** M, about 100 fixture lines and 150 judge lines.
 
 ### Owed alongside, by the implement run
@@ -360,9 +383,9 @@ or on a document that hands the call to this SPEC.
   `docs/definitions/status-ledger.md` are set at each step. The rung is `built`
   after step 2 and `enforced` after step 5.
 - The roster row moves from `specced` to `building` to `built`.
-- `native-protocol/N7`'s row cites E220 (design `:345`).
+- `native-protocol/N7`'s row cites E220 (design `:333-334`).
 - No `LIM` row is owed for secret branches, because the masked form carries
-  none (design `:346-347`).
+  none (design `:334-335`).
 
 ## 4. Conformance gate
 
@@ -377,10 +400,10 @@ or on a document that hands the call to this SPEC.
 | F3 | 87·131 = 193, 87·19 = 254 (FIPS197:453, :496) | 3 | pv-fixed | M-11D, M-101 |
 | L1, L2 | commutativity, identity, zero | 4 | pv-meaning | none named. A guard on the table's shape |
 | L3 | `a · a⁻¹ = 1`, all 255 | 4 | pv-meaning | M-101 |
-| L4, L5 | associativity, distributivity, all 2^24 triples | 4 | pv-meaning | M3 under the peasant form (probe X). Under step 1's form, measured at step 4 |
+| L4, L5 | associativity, distributivity, all 2^24 triples | 4 | pv-meaning | none named. M3 stays green by lookup on a byte table (probe V) |
 | S1, S0 | k = 2 secrecy for every x in 1..255; not at x = 0 | 4 | pv-meaning | none named. S0 records why M-X0 is a defect |
-| V1 | TSS §9 reconstruction, read in place | 5 | pv-fixed | M-11D, M-101, M3 |
-| V2 | TSS §9 split, a1 read back | 5 | pv-fixed, the tree's reading | M-11D, M-101, M3 |
+| V1 | TSS §9 reconstruction, read in place | 5 | pv-fixed | M-11D, M-101. M3 stays green, clipped by `pm-b1` (probe V) |
+| V2 | TSS §9 split, a1 read back | 5 | pv-fixed, the tree's reading | M-11D, M-101. M3 stays green (probe V) |
 | R1 | round trips, x in 1..n | 5 | pv-meaning | M-X0, M-K1 |
 | R2 | each refusal as its constructor | 5 | pv-meaning | M-DUP |
 
@@ -392,12 +415,13 @@ or on a document that hands the call to this SPEC.
     M-101 and M3 each killed on a named row.
   - After step 5, every row in the table prints `ok`, every mutant is killed on
     at least one named row, and the judge prints `shamir: <p> passed, 0 failed`.
-  - M-11D's green on L1 to L5 is printed as the expected reading and not as a
-    failure.
+  - M-11D's green on L1 to L5, and M3's on L1 to L5, V1, V2 and R1, are
+    printed as the expected reading and not as a failure. M3's only kills are
+    T3, F1 and F2, all on the unclipped `mul` section.
 - **Named phase:** "Shamir over GF(256) (E220)", `shamir.sh`, at the first free
   number when step 3 lands.
-- **Mutant:** six run module mutants, each a one-token `sed` in a scratch
-  `lib/`, built by `$CC` and run by the judge: M-11D, M-101, M3, M-X0, M-K1 and
+- **Mutant:** six run module mutants, each a one-site `sed` in a scratch
+  `lib/` (one token for the three polynomials and M-X0), built by `$CC` and run by the judge: M-11D, M-101, M3, M-X0, M-K1 and
   M-DUP. The judge refuses a mutant whose source equals the base. The catalog
   row's six mutants map one to one.
 - **Done when:** `tools/test/run-tests.sh` shows the E220 phase green. To get
@@ -447,15 +471,25 @@ or on a document that hands the call to this SPEC.
 **Revisits this run turned up, none blocking.**
 - **The design's M3 equivalence holds for the form it probed and not for every
   masked form.** The design reads *"equivalent in the masked form"*
-  (`:162-163`, `:238-239`, Q6) as if it held of the masked form in general.
+  (`:150-151`, `:226-227`, Q6) as if it held of the masked form in general.
   Probe W shows it holds only of a mask that drops bit 8. The catalog row's
   wording already allows for this, so nothing changes in the plan. The design's
   §3 item 1 is left for a `revisit` if wanted.
 - **`K54`'s cell names Shamir's field arithmetic as a limit.** Under this form
-  it carries no secret branch (design drift note `:316-317`). The arc's cell is
+  it carries no secret branch (design drift note `:304-305`). Confirmed
+  2026-10-04: the cell at `docs/arcs/crypto-primitives-arc.md:1205` still
+  lists *"Shamir's field arithmetic"* among the named limits. The arc's cell is
   owed that note.
 - **E208's SPEC names `.prog` judges,** which `records/author-calls.md:698`
-  superseded. That is E208's own revisit.
+  superseded. That is E208's own revisit. Confirmed 2026-10-04 at
+  `docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md:83-89`
+  and `:132-139`.
+- **E220's ledger row reads *"five named mutants"*** (`docs/elements/ledger.md:491`),
+  where the catalog row (`docs/elements/catalog.md:669`) and §4 name six.
+  The ledger is owed the count.
+- **The design's M3 reach, and the step 4 claim that M3 turns L4 red, assumed
+  a check that multiplies.** Probe V shows that under step 1's form M3 shows
+  only above the byte. Every `Bytes` output and the judge's byte table clip it.
 
 **Follow-on:** `native-protocol/N7` builds steps 1 to 5. The rows that consume
 this field and index are `K61`, `K62` / E221 and `key-custody/KC39`.
