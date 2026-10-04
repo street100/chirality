@@ -155,7 +155,7 @@ data format.** §5 draws the line.
 **Verdict: a real delta, three parts.**
 
 1. **A trace.** Each gate prints, from the helper that grades it, one base
-   line and one line per mutant carrying the mutant's name, whether it matched
+   line, each row with the line that grades it, and one line per mutant carrying the mutant's name, whether it matched
    and built, and the observed vector over the gate's row ids. Today 111 of
    196 mutant rows print no vector and 39 print a count, and row ids are
    unstable labels in about half the scripts.
@@ -196,8 +196,8 @@ fold reads both), deriving either set (`N48`, `N49`), and the `PEND` gates' disp
 - **Form:** Part 1's trace from every helper, Part 2's fold as a witness that
   runs after the table in `run-tests.sh` on registration's route (GA-24's
   reason: a witness under its own `run_phase` line cannot fire), Part 3's
-  in-file declaration.
-- **Trace, one grammar:** `trace base <row>:<ok|bad> …`;
+  in-file declaration. **The view** is `docs/decisions/decision-census-gates.md:48-51`'s, since the witness counts sites and accounts each as fixed or declared (`:32-34`): on failure a tree, directory, then gate script, then `file:line` (a row's grading line or a `no-mutant:` line; the script alone for a log with no trace or no tally; a derived-set item under the site `N48` and `N49` key it), holding only the blocking items, each with why it is iffy and its one fix, the `no-mutant:` line to add or delete, the field to fill, or the mutant or fixture owed; on a pass the full tree, each node's rows enforced and rows gated unproven with the change since the last dated reading, which the witness writes and no hand edits (`:44`). ⚑ 2026-10-03: the design printed verdict lines and no view until the revisit `decision-census-gates.md:64-68` owes every counting gate.
+- **Trace, one grammar:** `trace base <row>@<line>:<ok|bad> …`;
   `trace mutant <name> matched=<n> built=<yes|no> <row>:<ok|bad> … [class=<id>]`;
   printed from the observed vector, so a green run and the fold
   read the same evidence the gate graded.
@@ -268,16 +268,16 @@ No question stands open, so `status: draft`: Q5 to Q7 are ruled at
   as N10 §6 read it). The next free number tree-wide at mint. N10, N23 and N24
   draw on the same pool, so the number depends on mint order.
 - **Catalog row:**
-  `| E<NN> | **The mutant witness: every counted gate row is turned red by a mutant the suite ran, or reads gated and unproven with its reason in its own file** | Not built. Each gate's mutant helper prints a trace line per mutant carrying the observed per-row vector, from the function that graded the base; a native judge on `enforcement/N10`'s floor, beside its registration witness, run by `run-tests.sh` after the table, folds the phase logs of the same run and reddens on a row in no run mutant's red set, a phase with no trace, and a log with no parseable tally. It also blocks on a required gate absent, a required mutant unrun, and a live mutant with neither an owed fixture nor an equivalent entry, read from `enforcement/N48`'s and `enforcement/N49`'s derived sets. A row with no run mutant prints gated, unproven, and its `no-mutant:` line gives a reason and an owning row and exempts nothing; an undeclared row, a stale line or an unowned line blocks. Measured 2026-09-29: 34 counted rows uncovered in three phases where a vector is printed, 111 of 196 mutant rows printing no vector, and 50 rows missing from the assertion count | `OURS`; the hand audit `records/gate-audit.md` GA-04, GA-07, GA-21 | SH |`
+  `| E<NN> | **The mutant witness: every counted gate row is turned red by a mutant the suite ran, or reads gated and unproven with its reason in its own file** | Not built. Each gate's mutant helper prints a trace line per mutant carrying the observed per-row vector, from the function that graded the base; a native judge on `enforcement/N10`'s floor, beside its registration witness, run by `run-tests.sh` after the table, folds the phase logs of the same run and reddens on a row in no run mutant's red set, a phase with no trace, and a log with no parseable tally. It also blocks on a required gate absent, a required mutant unrun, and a live mutant with neither an owed fixture nor an equivalent entry, read from `enforcement/N48`'s and `enforcement/N49`'s derived sets. A row with no run mutant prints gated, unproven, and its `no-mutant:` line gives a reason and an owning row and exempts nothing; an undeclared row, a stale line or an unowned line blocks. On failure it prints the blocking items as a tree, directory, gate script, `file:line`, each with why and its one fix; on a pass, the full tree with each node's change since the last dated reading. Measured 2026-09-29: 34 counted rows uncovered in three phases where a vector is printed, 111 of 196 mutant rows printing no vector, and 50 rows missing from the assertion count | `OURS`; the hand audit `records/gate-audit.md` GA-04, GA-07, GA-21 | SH |`
 - **Ledger row:**
-  `| E<NN> | gate-witness | design | **The mutant witness.** Trace grammar with a reserved class column, coverage fold over one suite run's logs as a native judge on `enforcement/N10`'s floor, blocks on `enforcement/N48`'s and `enforcement/N49`'s derived sets, in-file `no-mutant:` declaration with its reason and owning row that explains a row and exempts none, blocking when stale or unowned, ten falsifiers W1 to W10, tally repair on five phases. The per-row vectors are the input `enforcement/N10`'s port protocol compares | →`enforcement/N10`, →`enforcement/N21`, ←`enforcement/N48`, ←`enforcement/N49`, ←E168 | SH |`
+  `| E<NN> | gate-witness | design | **The mutant witness.** Trace grammar with a reserved class column, coverage fold over one suite run's logs as a native judge on `enforcement/N10`'s floor, blocks on `enforcement/N48`'s and `enforcement/N49`'s derived sets, in-file `no-mutant:` declaration with its reason and owning row that explains a row and exempts none, blocking when stale or unowned, the census tree view against a dated reading, ten falsifiers W1 to W10, tally repair on five phases. The per-row vectors are the input `enforcement/N10`'s port protocol compares | →`enforcement/N10`, →`enforcement/N21`, ←`enforcement/N48`, ←`enforcement/N49`, ←E168 | SH |`
 - **Size.** Basis: `tools/test/registration.sh` is 300 lines for six rows and
   seven mutants; a helper edit is a `printf` of the vector the helper already
   computes.
 
   | file | change | lines |
   |---|---|---|
-  | the witness, a `.prog` judge on N10's floor (new) | trace parser, fold, derived-set blocks, gated-unproven report, W1 to W10 | unmeasured native; 250 to 350 was the shell estimate |
+  | the witness, a `.prog` judge on N10's floor (new), and the dated reading it writes | trace parser, fold, derived-set blocks, gated-unproven report, the tree view against the dated reading, W1 to W10 | unmeasured native; 250 to 350 was the shell estimate |
   | 20 gate scripts, 36 helpers | print the trace line | 2 to 8 each, 100 to 250 in all |
   | `tools/test/mutant.sh` | the library's trace line, reaching phases 3, 4, 6 | 5 to 10 |
   | 5 gate scripts | tally line to `N passed, M failed` | 1 each |
