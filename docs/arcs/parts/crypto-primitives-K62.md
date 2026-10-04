@@ -5,7 +5,7 @@ title: refreshing shares. **The problem**: B9 reseals under a fresh key, challen
 kind: primitive
 origin: new
 req: 1, 4, 8
-status: draft
+status: audited
 updated: 2026-10-04
 ---
 
@@ -67,9 +67,9 @@ Measured 2026-10-04. The bank comes first.
 | each share sealed in its own compartment; navigation under a register-held key | `records/author-calls.md:617`; `key-custody/KC81` (`docs/arcs/key-custody-arc.md:528`) | ruled | — |
 | freshness: *"each update derives the next key and shreds the last"*, so an older sealed share fails to open | `records/author-calls.md:619`, the session's reading for the author's veto | ruled, reading open | — |
 | what happens at a reseal to an absent factor | `records/author-calls.md:582`, `key-custody/KC33` (`docs/arcs/key-custody-arc.md:314`). Its crypto-lane note: *"Put to the author after `key-custody/KC9`'s research on share refresh"* | `unreviewed` | — |
-| B9: *"every open ends by resealing the bundle under a fresh key, a fresh `r` and fresh masks, answered by the factors still present"* | `.planning/KEY-STALL-CONTENTS.md:79`; `key-custody/KC31` (`docs/arcs/key-custody-arc.md:312`) | draft | — |
+| B9: *"every open ends by resealing the bundle under a fresh key, a fresh `r` and fresh masks, answered by the factors still present"* | `key-custody/KC31` (`docs/arcs/key-custody-arc.md:312`, *"every open reseals under a fresh key, challenge and masks"*); `.planning/KEY-STALL-CONTENTS.md:79`, agent tier, supporting only | draft | — |
 | the research rows | `KG5` (`docs/arcs/crypto-primitives-arc.md:1273`); `key-custody/KC9` (`docs/arcs/key-custody-arc.md:290`) | both unrun. No `FD` row answers either | — |
-| a published source on proactive sharing | none. `grep -rniE 'proactive\|herzberg\|shares? of zero\|reshar' --include=*.md` finds only the arc row, `KG5` and `secure-datum-model.md:93`. Nothing under `.planning/sources/` | absent | — |
+| a published source on proactive sharing | none. `grep -rniE 'proactive\|herzberg\|shares? of zero\|reshar' --include=*.md` finds only the arc row, `KG5` and `secure-datum-model.md:93`, beside one false match at `records/findings.md:253` (*"aresharedby"*). Nothing under `.planning/sources/` | absent | — |
 
 **Prior art, from memory and unpinned.** `KG5` has not run, so none of the
 following has a pin. Herzberg, Jarecki, Krawczyk and Yung (CRYPTO 1995)
@@ -119,13 +119,24 @@ argued from the measured identities.
   uniform among polynomials with constant term s. A fresh split of s is the
   same distribution. The two shapes differ only in where the work runs and
   who must be present. The output does not differ.
-- **In one stall, adding zero is not "never whole".** To add g(x_i) to share
-  i, the process must hold share i unmasked, so it needs every factor's
-  answer, all n and not k (`.planning/KEY-STALL-CONTENTS.md:77-78`). Any k
-  unmasked shares in one process determine s. The secrecy that adding zero
-  buys rests on the holders being separate parties. The stall's compartments
-  are places of one process under one ceremony (`records/author-calls.md:617`,
-  `KC81`), so in the stall that property is absent.
+- **In one stall, what adding zero costs depends on where the masks sit.**
+  `KC31` keeps a share at rest only as `mask_i = share_i ⊕ o_i`
+  (`docs/arcs/key-custody-arc.md:312`; `.planning/KEY-STALL-CONTENTS.md:77`,
+  supporting). Addition in GF(256) is XOR, so a sharing of zero adds to the
+  mask directly: mask_i ⊕ g(x_i) = (share_i ⊕ g(x_i)) ⊕ o_i. On the masks,
+  adding zero needs no factor answer and unmasks no share. Measured by the
+  design audit, `/root/.claude/hermes/cache/scratch/k62/mask.prog`, exit 7,
+  three checks green over all 65,536 (s, a1) at k = 2: the refreshed masks,
+  stripped, join to s; they strip to f + g; and the share at x = 1 changed on
+  every row. What it does not buy is a bound against a factor answer already
+  taken: o_i is unchanged and storage shows each mask's difference g(x_i).
+  Only a new challenge changes o_i, and that needs every factor's answer.
+  Shape B meets the same at the mask layer, since re-masking n new shares
+  needs n answers. Where a share sits unmasked under its compartment's seal
+  (`records/author-calls.md:617`, `KC81`), adding zero opens all n shares at
+  once in one process, any k of which determine s, so its never-whole
+  property rests on separate holders. Where the masks sit in `:617`'s
+  composition is `KC31`'s to settle (`docs/arcs/key-custody-arc.md:312`).
 
 ## 3. The delta
 
@@ -166,8 +177,9 @@ re-issued share reaches another device (the seal, `K64`, and the wire,
   at the device's index does that, which is item 2 here. A refresh keeps the
   secret only where custody keeps it, and that choice is `KC31`'s.
 - The cell says adding zero *"assumes the holders present"* and re-dealing
-  *"every holder reachable"*. In one stall, adding zero needs all n shares
-  unmasked at once. Re-dealing needs k present, then delivery to all n. Under
+  *"every holder reachable"*. In one stall, adding zero opens all n shares at
+  once where they sit under seals, and needs no factor where they sit as
+  `KC31`'s masks (§2). Re-dealing joins k, then delivers to all n. Under
   both, a missed holder needs item 2.
 
 **Verdict:** a real delta, items 1 to 4: one small element over E220. The
@@ -185,9 +197,11 @@ shape choice in §4 can be made without `KG5` for the consumer the tree has.
   the refresh, and a holder that misses it needs the recovery protocol. The
   published form verifies dealings with Feldman commitments, which fall to
   Shor. A post-quantum verifiable form would be `K61`'s hash-commitment VSS,
-  held at `records/author-calls.md:709`. Its whole guarantee rests on separate
-  holders, which the stall lacks (§2). In the stall it degenerates to Shape B
-  with all n factors present in place of k.
+  held at `records/author-calls.md:709`. In the stall, where shares sit
+  unmasked under their seals, it opens all n at once in one process and its
+  never-whole guarantee is gone. Where `KC31` keeps the masks, it runs on them
+  with no factor present and bounds nothing against an answer already taken
+  (§2). It re-issues no lost share without k shares joined at a point.
 - **Forbids:** the secret whole at any point, but only where the holders are
   separate. That is Q1's option (c), *"never whole"*, which
   `records/author-calls.md:604` did not take for the stall.
@@ -202,7 +216,9 @@ shape choice in §4 can be made without `KG5` for the consumer the tree has.
   runs, inside `KC82`'s ceremony.
 - **Costs:** one draw of k − 1 coefficients per byte per refresh, already
   E215's split row. One Lagrange evaluation at a point for re-issue, the same
-  weights as the join with 0 replaced by x_j (§2 bit 3). k present, not n. The
+  weights as the join with 0 replaced by x_j (§2 bit 3). k shares to join.
+  Where `KC31` keeps the masks, re-masking the n new shares needs each
+  factor's answer (§2), which is `records/author-calls.md:582`'s question. The
   secret is whole inside the ceremony, and every open already makes it whole
   there (`records/author-calls.md:605`), so a refresh run at an open adds no
   new whole moment. Delivery to every holder stays, and a missed holder is
@@ -229,18 +245,24 @@ shape choice in §4 can be made without `KG5` for the consumer the tree has.
 - **Form:** E220's SPEC, not yet written, gains the two operations.
 - **Costs:** it widens a minted element whose catalog row and mutant list are
   fixed (`docs/elements/catalog.md:669`). That needs a `revisit` of E220 in
-  place of a mint. `K61` minted its join beside E220 and did not widen it
-  (`docs/arcs/parts/crypto-primitives-K61.md:305-311`).
+  place of a mint. E220's own design put refresh outside it, K59 Q16:
+  *"refresh | not this row's: `K61`, `K62`"*
+  (`docs/arcs/parts/crypto-primitives-K59.md:291`). `K61`'s packet also keeps
+  its join as its own element beside E220
+  (`docs/arcs/parts/crypto-primitives-K61.md:305-311`). That is a design
+  precedent only: `K61` is blocked on `records/author-calls.md:709` and
+  unminted.
 - **Forbids:** nothing B allows. It moves the same work into another
   element's scope.
 
 **Does the tree settle it?** For the consumer that exists, yes:
 `records/author-calls.md:604` and `:605` put every recombination in the
-ceremony and take Q1's option (b), and §2 shows that Shape A gains nothing
-over B where the holders share one ceremony. Which shape a set of separate
-holders would need is not settled. No row today names such holders as
-refreshing a split (`native-protocol/N8`'s store, `crypto-primitives/K40`'s
-routes), so that half waits on `KG5`.
+ceremony and take Q1's option (b). §2 shows that Shape A's gain in one stall
+exists only on the masks, which `KC31` has not placed, and that it reaches no
+lost share. Which shape a set of separate holders would need is not settled.
+No row today names such holders as refreshing a split (`native-protocol/N8`'s
+store, `crypto-primitives/K40`'s routes), so that half waits on those rows,
+with research `KG5` owed.
 
 ## 5. The call
 
@@ -248,22 +270,27 @@ routes), so that half waits on `KG5`.
   minted as its own element over E220 (not D). The tree's one dealer is the
   owner's ceremony (`KC82`; `records/author-calls.md:605`). Its shares are
   sealed per compartment of one stall (`:617`). In that setting the new shares
-  of A and B have the same distribution (§2), A needs n factors present where
-  B needs k, and A's never-whole property does not hold in one process. B
-  adds no whole moment that an open does not already make (`:604`, `:605`).
+  of A and B have the same distribution (§2). A's one gain in the stall, a
+  refresh with no share unmasked, exists only on the masks, whose place is
+  `KC31`'s, and even there it bounds nothing against an answer already taken
+  (§2). Re-issue to a holder that lost its share is a Lagrange evaluation over
+  k shares under any shape, so the ceremony is needed for it in any case. Run
+  at an open, B adds no whole moment that the open does not already make
+  (`:604`, `:605`). Run apart from an open (Q6), it is a ceremony of its own,
+  whole only inside it, as `:599` and `:605` allow.
   It meets the no-root ruling (`:599`) on the path the tree took and named
   (R36). C gives no bound across epochs (§2 bit 2). Choosing B needs no
   attribution to HJKY, since its correctness is a fresh Shamir split, pinned
   at SHAMIR79:97-99 through FD-106, and re-issue is the same Lagrange
   interpolation at a nonzero point. Shape A is held for separate holders
-  under Q2.
+  under Q2, and on the masks under Q15.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 1 | Shape for the tree's one dealer: re-split in the ceremony, or shares of zero | RESOLVED: Shape B | `records/author-calls.md:599`, `:604`, `:605`; §2's equal-distribution and one-process readings. Supporting only: `.planning/ROOT-AUDIT.md:228` (R36), `:107` (R40, recovery as a re-sharing ceremony) |
-| 2 | Shape for separate holders (other devices as parties, `N8`'s holders, `K40`'s routes): shares of zero, its recovery, and its verifiability | DEFERRED(`KG5`, `docs/arcs/crypto-primitives-arc.md:1273`; `native-protocol/N8`) | every attribution in §2's prior art is from memory and unpinned. No row names separate holders refreshing a split. Its verifiable form meets `K61`'s VSS question at `records/author-calls.md:709`, unanswered and not answered here |
+| 1 | Shape for the tree's one dealer: re-split in the ceremony, or shares of zero | RESOLVED: Shape B | `records/author-calls.md:599`, `:604`, `:605`; §2's equal-distribution reading and its mask reading, measured by the audit's probe. Supporting only: `.planning/ROOT-AUDIT.md:228` (R36), `:107` (R40, recovery as a re-sharing ceremony) |
+| 2 | Shape for separate holders (other devices as parties, `N8`'s holders, `K40`'s routes): shares of zero, its recovery, and its verifiability | DEFERRED(`native-protocol/N8`; `crypto-primitives/K40`) | research `KG5` (`docs/arcs/crypto-primitives-arc.md:1273`) is owed first and named in §6. It is a research row and not a roster row, so it owns no deferral. Shape B does not depend on it: its correctness is SHAMIR79:97-99. Every attribution in §2's prior art is from memory and unpinned. No row names separate holders refreshing a split. Its verifiable form meets `K61`'s VSS question at `records/author-calls.md:709`, unanswered and not answered here |
 | 3 | Whether B9 keeps the bundle key across an open or rotates it | DEFERRED(`key-custody/KC31`) | `.planning/KEY-STALL-CONTENTS.md:79` rotates. A refresh keeps the secret only where custody does (§3 drift) |
-| 4 | What a reseal does with an absent factor | DEFERRED(`key-custody/KC33`), the open call at `records/author-calls.md:582` | not answered here. This row supplies `reissue`, which any of `:582`'s options can call. The note there waits on `KC9`'s research, which `KG5` shares |
+| 4 | What a reseal does with an absent factor | DEFERRED(`key-custody/KC33`), the open call at `records/author-calls.md:582` | not answered here. This row supplies `reissue`, which any of `:582`'s options can call. The note there waits on `KC9`'s research, which `KG5` shares. Where `KC31` keeps the masks, a refresh re-masks each new share under each factor's answer (§2), the same absence |
 | 5 | The recovery path after a lost device | DEFERRED(`key-custody/KC55`) | `reissue` is the arithmetic. Who may call it, with which factors, is the ceremony's (`KC82`, `KC83`) |
 | 6 | When a refresh runs: at every open, on a schedule, or on an alarm | DEFERRED(`key-custody/KC82`) | a refresh is a recombination, so it is a ceremony with factors present (`records/author-calls.md:605`), and its period is a profile setting. A schedule apart from opens costs a factor round each period. `secure-datum-model.md:93` prices the multiplier as refresh rate over scrape rate |
 | 7 | The coefficients as one-use material | DEFERRED(`crypto-primitives/K55`; `E215`) | `K55` is blocked on `records/author-calls.md:704`. Until its carrier lands, coefficients are an argument as in E220. Reuse across a refresh is the K59 leak (`docs/arcs/parts/crypto-primitives-K59.md:141-143`), and the gate holds it as a mutant |
@@ -274,6 +301,7 @@ routes), so that half waits on `KG5`.
 | 12 | The translation (requirement 1) | owed: a `translate` run, folded into K59's owed `docs/translations/shamir-gf256.md` if `KG5` pins nothing new | Shape B quotes only SHAMIR79 (FD-106). If Q2 ever takes Shape A, HJKY needs its own pin and translation first |
 | 13 | Constant time | DEFERRED(`crypto-primitives/K54`) | re-issue's weights read only public indices. The field is E220's, and so is its form |
 | 14 | Position (requirement 7) | not claimed | per ceremony, declared under `K33` where `KC82` runs it |
+| 15 | A sharing of zero added to the masks with no factor present, for a refresh run apart from an open | DEFERRED(`key-custody/KC31`; `key-custody/KC82`) | it exists only if `KC31` keeps masks under `:617`'s seals (§2, the audit's probe). It makes no whole moment, where B run apart from an open makes one inside a ceremony (`:605`), and it bounds nothing against a factor answer already taken. When a refresh runs is `KC82`'s (Q6) |
 
 No question here is the author's. Every RESOLVED row rests on a cited ruling
 or on this run's measurement. Q4 is an open author call, `:582`, which this run
@@ -291,9 +319,9 @@ does not answer.
   element block: **none**"*), so the mint takes the next free number
   tree-wide. E220 is the highest at `docs/elements/catalog.md:669`.
 - **Catalog row:**
-  `| E<NN> | **Shares refreshed and re-issued over E220: refresh consumes k shares of one split, rebuilds inside the ceremony, and splits the same secret under fresh coefficients and a new split index; reissue evaluates the split at one holder's nonzero index for a holder that missed a refresh, refusing x = 0 and undeclared indices.** Measured over GF(256): the secret kept at k = 2 and k = 3, an old share joined with a new one wrong on every row (a wrong secret, not a refusal), re-issue exact, one old and one new share uniform whatever the secret. Mutants: coefficients reused across the refresh, the old split index kept, reissue at x = 0, reissue at a wrong x, the old set still accepted after refresh | primitive | Shamir 1979 (SHAMIR79:97-99) through FD-106; proactive sharing (Herzberg, Jarecki, Krawczyk, Yung 1995) named as the separate-holder alternative, unpinned, KG5 | SPEC | E220 splits and joins and has no refresh or re-issue. Under records/author-calls.md:604-605 every recombination is in the ceremony, so a re-split there adds no whole moment, and shares of zero in one stall need all n factors and stay whole-equivalent. Built by native-protocol/N7 beside E220 | SH |`
+  `| E<NN> | **Shares refreshed and re-issued over E220: refresh consumes k shares of one split, rebuilds inside the ceremony, and splits the same secret under fresh coefficients and a new split index; reissue evaluates the split at one holder's nonzero index for a holder that missed a refresh, refusing x = 0 and undeclared indices.** Measured over GF(256): the secret kept at k = 2 and k = 3, an old share joined with a new one wrong on every row (a wrong secret, not a refusal), re-issue exact, one old and one new share uniform whatever the secret. Mutants: coefficients reused across the refresh, the old split index kept, reissue at x = 0, reissue at a wrong x, the old set still accepted after refresh | primitive | Shamir 1979 (SHAMIR79:97-99) through FD-106 | SPEC | E220 splits and joins and has no refresh or re-issue. Under records/author-calls.md:604-605 every recombination is in the ceremony, so a re-split at an open adds no whole moment, and re-issue to a lost holder joins k shares under any shape. Shares of zero for separate holders wait on native-protocol/N8 and K40, with research KG5 owed and unpinned; on the stall's masks they wait on KC31. Built by native-protocol/N7 beside E220 | SH |`
 - **Ledger row:**
-  `| E<NN> | shamir-refresh | design | refresh (join, fresh split, new split index, old set consumed) and reissue at a nonzero index over E220, inside KC82's ceremony; its native gate holds the round trip at k = 2 and 3, the stale-mix row, re-issue against the refreshed set, and five named mutants; shares of zero for separate holders wait on KG5 | E220, E214, E215, E208, K55, K61, KC82, N7 | SH |`
+  `| E<NN> | shamir-refresh | design | refresh (join, fresh split, new split index, old set consumed) and reissue at a nonzero index over E220, inside KC82's ceremony; its native gate holds the round trip at k = 2 and 3, the stale-mix row, re-issue against the refreshed set, and five named mutants; shares of zero for separate holders wait on N8 and K40, research KG5 owed | E220, E214, E215, E208, K55, K61, KC82, N7 | SH |`
 - **Size:** about 40 to 80 lines of module and 120 to 200 of judge and
   fixture. Basis: this run's probe holds the refresh, the stale mix, re-issue
   at a point and the cross-epoch check in 105 lines, of which about 20 are the
