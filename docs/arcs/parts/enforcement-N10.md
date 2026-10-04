@@ -6,7 +6,7 @@ kind: tool
 origin: new
 req: 5
 status: draft
-updated: 2026-10-03
+updated: 2026-10-04
 ---
 
 # enforcement/N10: the gate tier becomes chirality
@@ -220,6 +220,7 @@ wave-1 revisit opens (residue table), open since as `N39` and `N40`. The roster 
      path, a comparison against constants from a constant file under an `ExProv`
      label (§5 Q7), and the tally line. A judge is built by `bin/chirality-bin`, the
      promoted binary, and its import closure holds no module that defines what it judges (§5 Q5).
+     A judge is raw source: `.chiral` modules and the `.port` files they import, its entry a def (§5 Q8). ⚑ *Added 2026-10-04 under `records/author-calls.md:698`.*
      `$CC` builds probes and nothing else; the front end that builds it says so and the witness checks it.
   2. **Front end stays shell for the build half.** The script resolves blobs,
      builds probes and mutant compilers with `$CC` as today, and hands the judge
@@ -227,8 +228,8 @@ wave-1 revisit opens (residue table), open since as `N39` and `N40`. The roster 
      already uses.
   3. **The witness.** Registration moves native as the floor's first consumer.
      It reads `run-tests.sh` and the script list on stdin, carries G1 to G6,
-     and adds a row: every judge `.prog` is reached by a dispatch line or
-     declares itself out with a reason, else `PEND`. Its mutants M1 to M7 are
+     and adds a row: every judge entry module is reached by a dispatch line or
+     declares itself out with a reason, else `PEND`. ⚑ *Read "every judge `.prog`" until 2026-10-04; a judge is no `.prog` under `records/author-calls.md:698` (§5 Q8).* Its mutants M1 to M7 are
      edits of the table's text, done in memory by the judge, so the scratch-tree
      copy `registration.sh` makes today goes away.
   4. **The reach census.** The same judge prints condition 5's observation:
@@ -275,22 +276,30 @@ wave-1 revisit opens (residue table), open since as `N39` and `N40`. The roster 
 | 5 | May a gate's judgment of compiler output move into a native judge on the building-binary axis alone, before `independent-judgment/J1` is ruled? | **RESOLVED → yes; J1 holds no port back** | ⚑ 2026-10-03: read NEEDS-AUTHOR until the author ruled it, *"im pretty sure all gates should be chirality"* (`records/author-calls.md:545`). J1 (`docs/arcs/independent-judgment-arc.md:105`) judges a pair of distinct judgment cores and the tree has one, so it has nothing to apply to yet. Two conditions stay, against mistakes and not an adversary: a judge is built by the promoted binary (Q1), and its import closure holds no module that defines what it judges. The ports, `enforcement/N39`, start after this element, on its floor. The independence from a backdoored chirality binary that a bash judge gave is given up; the tree claims its gates against error only (`docs/definitions/status-ledger.md:179-182`) |
 | 6 | Are new gates native from now on? | **RESOLVED → yes, by the rule below** | ⚑ 2026-10-03: read NEEDS-AUTHOR with a proposal until the author ruled it by the words that ruled Q5 (`records/author-calls.md:546`): every gate is chirality, new ones and existing ones, and a new gate's judgment half is native on this element's floor from the day the floor lands |
 | 7 | How condition 5 counts the retained bucket | **RESOLVED → no bucket; every comparator ports** | ⚑ 2026-10-03: read NEEDS-AUTHOR until the author ruled it, *"thats fine for now as long as theyre cleanly replaceable when we're pretty proven"* (`records/author-calls.md:547`), read as option (b). A reference computation is written in chirality along a path that never calls what it checks (`mul-widen.sh`'s identity uses add, subtract and compare and never the multiply), held by Q5's closure condition and proven by the gate's run mutants. Where no such path exists, the expected values are constants derived once outside the compiler under an `ExProv` label naming their origin, and the deriving script is a data tool, not a gate. Each outside derivation sits behind its constant file and label alone, so a chirality derivation later replaces it by swapping the producer and the label, with no gate changed. The row reads *"that"* as option (b) and *"they"* as those outside derivations, both the session's reading, open to the author's veto (⚑ Audit 2026-10-03: `:547` marks both; this cell marked *"they"* alone) |
+| 8 | What file kind a native judge is written in | **RESOLVED → raw `.chiral` plus `.port`; no judge is a `.prog`** | ⚑ Added 2026-10-04 from the ruling at `records/author-calls.md:698`, verbatim *"no how about writing them in proper .chiral .port split forms..."*, on the session's reading open to veto. A judge's logic and its entry def sit in `.chiral` modules that hold no `extern` or `porttype`, the raw layer's two shapes (`docs/decisions/decision-program-kinds.md:124-138`). Every crossing it uses is imported from a `.port`: `lib/ports/file.port:14-15` opens a path, and no judge redeclares `openat`. The entry is a def in a raw module (`records/author-calls.md:561`), named today at build by `--entry NAME`, which appends a `compile-main` alias of type `(=> I64 I64)` (`bin/chirality:91-97`), until a `.profile` names it (`file-types/M3`). `bin/chirality` compiles with `CHIRALITY_COMPILE` when it is set (`:56`), so a judge built through `chirality compile` in a mutant run is built by the mutant; the build Q1 requires names `bin/chirality-bin` and reads no `CHIRALITY_COMPILE` |
 
 **The new-gate rule (question 6), ruled at `records/author-calls.md:546`.** Every
-gate is chirality. With no judge floor, a native gate written now invents its
-own judge, and one built with `$CC` is the common-mode defect of Reading 4, so
-the rule binds from the floor: **from the commit that dispatches this element's
-witness, a new gate's judgment half is a native judge on the floor, dispatched on
-the day it lands; its build half may stay shell until the build-half row closes.**
-Before that commit a new gate is shell, is counted, and ports under `N39`. Applied
-to this week's two: `tools/test/shape-census.sh` already conforms in spirit, the
-census is native (`prog/shape-census.prog`) and the comparison shell, and it is a
-port like any other. `enforcement/N24`'s planned `fold-rules.sh` lands before the
-witness and so stays shell until ported; its bash-derived reference ports or
-becomes an `ExProv` constant file, by question 7.
+gate is chirality, and no new gate is written in shell. With no judge floor, a
+native gate written now invents its own judge, and one built with `$CC` is the
+common-mode defect of Reading 4. So **a new gate's judgment half is a native judge
+on this element's floor, dispatched on the day it lands; its build half may stay
+shell until `enforcement/N40` closes. A gate that work needs before this element
+lands waits for it.** Gates already in shell, `tools/test/keccak-p.sh` among them,
+port under `N39`. Applied to this week's two: `tools/test/shape-census.sh` already
+conforms in spirit, the census is native (`prog/shape-census.prog`) and the
+comparison shell, and it is a port like any other. `enforcement/N24`'s planned
+`tools/test/fold-rules.sh` (`docs/arcs/parts/enforcement-N24.md:240`, absent from
+the tree) waits for this element and lands as a native judge; its bash-derived
+reference ports or becomes an `ExProv` constant file, by question 7.
+⚑ *Read until 2026-10-04 that before the commit dispatching this element's
+witness a new gate was shell, counted and ported under `N39`, and that
+`fold-rules.sh` landed before the witness and stayed shell until ported. The
+author struck that clause 2026-10-03 (`records/author-calls.md:546`), verbatim:
+"no stupid why would we rule that if we're doing 208 now so we dont have to
+write gates in shell".*
 
 No question stands open, so `status: draft`: Q5 to Q7 are ruled at
-`records/author-calls.md:545` to `:547`.
+`records/author-calls.md:545` to `:547`, and Q8 at `:698`.
 
 ## 6. The mint packet
 
@@ -313,11 +322,13 @@ No question stands open, so `status: draft`: Q5 to Q7 are ruled at
 
   | file | change | lines | inside `prog/compiler.prog`'s closure |
   |---|---|---|---|
-  | `lib/evidence/gate-judge.chiral` (new) | stdout observation, pre-built-ELF run, constant comparison under `ExProv`, tally | 150 to 250 | no |
-  | `prog/gate-registration.prog` (new) | G1 to G6, the reach row, in-memory M1 to M7, the census | 300 to 450 | no |
+  | `lib/evidence/gate-judge.chiral` (new) | stdout observation, pre-built-ELF run, constant comparison under `ExProv`, tally; no `extern` or `porttype`, its crossings imported from `lib/ports/` (§5 Q8) | 150 to 250 | no |
+  | `prog/gate-registration.chiral` (new) | G1 to G6, the reach row, in-memory M1 to M7, the census; its entry def named by `--entry` (§5 Q8) | 300 to 450 | no |
   | `tools/test/registration.sh` | reduced to the front end: script list on stdin, judge built by `bin/chirality-bin` | 300 → 40 to 60 | no |
   | `tools/test/run-tests.sh` | the witness block builds the judge with the promoted binary | 5 to 15 | no |
   | `records/` | the port-protocol differential row for the witness itself | 1 row | no |
+
+  ⚑ *The registration judge read `prog/gate-registration.prog` until 2026-10-04; a judge is no `.prog` under `records/author-calls.md:698` (§5 Q8).*
 
   About 500 to 700 chirality lines in, about 250 shell lines out. No closure
   file changes, so the BUILD RULE owes no cycle. `lowering-and-emit/LE22`,

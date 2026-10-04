@@ -1,0 +1,7 @@
+id: KSRUNNER
+url: https://raw.githubusercontent.com/torvalds/linux/master/tools/testing/selftests/kselftest/runner.sh
+origin: raw
+pinned: 2026-10-04
+sha256: 50bc5ebdae4f6fc2705d16ebbf970d74a3bb831cb3965f897d6b1cca0cdf757b
+lines: 228
+bytes: 5591
