@@ -3,7 +3,7 @@ element: E207
 slug: domain-separator
 title: "**The use label: every input to the sponge and the duplex opens with a label from a closed set, SHAKE256's suffix left as published**"
 design: arcs/parts/crypto-primitives-K23.md
-status: draft
+status: audited
 updated: 2026-10-03
 ---
 
