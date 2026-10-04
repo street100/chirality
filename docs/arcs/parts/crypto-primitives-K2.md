@@ -269,7 +269,7 @@ Three forms answer it and the tree settles none of them.
   `(Region n)` idiom at `lib/memory/mem-region.chiral:23-27`. Five defs
   `(-> (0 w I64) (-> (St w) (St w)))`, one per step mapping, and a round that
   composes them. The round count rides as a second index with a runtime witness
-  beside it, the same two-part shape `region-open` uses for its capacity. ⚑ 2026-10-03, CP-14: the `w` index lapses (`records/author-calls.md:661`, the session's reading). The record is one type and the round count is its one index.
+  beside it, the same two-part shape `region-open` uses for its capacity. ⚑ 2026-10-03, CP-14: the `w` index lapses (`records/author-calls.md:661`, the session's reading). The record is one type and the round count is its one index. ⚑ 2026-10-03, CP-15: the runtime witness beside the index lapses, and one binder carries the round count as index and value (`records/author-calls.md:671`). §One width states the carrier.
 - **Costs:** §2's 2.93x, and the five calls and five 208-byte records per round it
   decomposes into. A 25-lane record is destructured and rebuilt five times per
   round, which is the shape `lib/crypto/chacha.chiral:59-72` already writes for
@@ -447,7 +447,7 @@ The step formulas stay as published (`records/author-calls.md:621`).
 
 **The session's readings this design relies on, for the author's veto.** Two of the three at `records/author-calls.md:661`: the module carries no width index and a lane is 64 bits; and bijectivity over every state is shown by no check, the limit `records/lenses/limits.md` LIM-24 names.
 
-**The state and the steps.** The state is one record type of 25 named lanes holding no array, with no width index. θ, ρ, π, χ and ι are five defs from that record to that record, each with its own signature (`T1`). The round applies them in that order, and the permutation runs the round over the rounds its count selects. The round count is the module's one type index, with a runtime witness beside it on the two-part shape §4 Shape A gives it.
+**The state and the steps.** The state is one record type of 25 named lanes holding no array, with no width index. θ, ρ, π, χ and ι are five defs from that record to that record, each with its own signature (`T1`). The round applies them in that order, and the permutation runs the round over the rounds its count selects. The round count is the module's one type index, carried by one binder that is both index and value, `(w k Nr)` over the two-member sum `(data Nr () (n12) (n24))`, and the round window is a two-arm case on that binder. ⚑ **Amended 2026-10-03 against `records/author-calls.md:671`, record `records/crypto-primitives.md` CP-15:** this line said the index carried a runtime witness beside it, on the two-part shape §4 Shape A gave it. The E205 SPEC measured that a quantity-0 index cannot be cased on and that nothing ties it to a separate witness, so a 12-round index beside a 24-round witness type-checks (`docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:93-107`). The author ruled the one binder, which refuses a state at one count where the other is named, on the precedent `(w n I64)` at `lib/protocol/grid.chiral:131`.
 
 **The lane's carrier is unbuilt.** A lane is `Bits 64`, the 64-bit member of the spelled-width family `records/author-calls.md:626` rules, whose rotate is a primitive at the width and whose byte order is a named operation at every load and store. `:626` places that family in phase 1 ahead of crypto, so the module's build follows the family's roster row, which `:626` owes. The `I64` lanes of §2's probes measured the lowering and are no part of the module's signature.
 
@@ -468,7 +468,7 @@ The step formulas stay as published (`records/author-calls.md:621`).
 
 | placement | the permutation module |
 |---|---|
-| type indices | the round count, at 12 and 24 (`records/author-calls.md:639`). No width index, on the session's reading at `:661`. No key, context, use label, peer or channel: the module takes FIPS202:26 "Input: string S of length b; number of rounds nr." and nothing more |
+| type indices | the round count, at 12 and 24 (`records/author-calls.md:639`). ⚑ 2026-10-03, CP-15: the index is a binder that is also the value, over a two-member sum, and no witness rides beside it (`records/author-calls.md:671`). No width index, on the session's reading at `:661`. No key, context, use label, peer or channel: the module takes FIPS202:26 "Input: string S of length b; number of rounds nr." and nothing more |
 | grades in and out | owed. The grade carrier (queue row GS2) and the secrecy label on `Bits n` (`records/author-calls.md:626`, expansion 4) are unbuilt, and where the constant-time judgment lives is `records/author-calls.md:660`, open. The steps are XOR, AND, NOT and rotation by public amounts (`records/author-calls.md:78`), and the named lanes give a secret no index to drive (`.planning/CRYPTO-MODEL.md:230-243`) |
 | witness | none. The module maps a state to a state and makes no check |
 | effects | none in the published definition, which returns FIPS202:26 "Output: string S of length b." The state updated in place is `K52`'s |
