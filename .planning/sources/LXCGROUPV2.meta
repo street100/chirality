@@ -1,0 +1,7 @@
+id: LXCGROUPV2
+url: https://raw.githubusercontent.com/torvalds/linux/master/Documentation/admin-guide/cgroup-v2.rst
+origin: raw
+pinned: 2026-10-04
+sha256: 2750c11a6324e18f4d3a9bb63032b55f3268bd7077b80897af2f15a712611b68
+lines: 3581
+bytes: 135851

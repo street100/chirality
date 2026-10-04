@@ -1,0 +1,7 @@
+id: SDKILL
+url: https://raw.githubusercontent.com/systemd/systemd/main/man/systemd.kill.xml
+origin: raw
+pinned: 2026-10-04
+sha256: 448322830dbbd02c64cca99941ba92705afe9648241fc917db7a8d6ae7910e72
+lines: 209
+bytes: 11224

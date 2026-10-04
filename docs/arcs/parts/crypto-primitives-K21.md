@@ -5,7 +5,7 @@ title: materialization as the third memory dial beside `budget` and `access`: ho
 kind: decision
 origin: new
 req: 5
-status: draft
+status: audited
 updated: 2026-10-04
 ---
 
@@ -51,7 +51,7 @@ in the census are derived from the source and run nowhere.
 | two memory dials, `budget` (bytes, `planes` derived from it) and `access` (`full` or `windowed k`) | `.planning/CRYPTO-MODEL.md:199-204` | DESIGNED, agent tier only | nothing |
 | a third, `materialization`, beside them, all three independent | `.planning/CRYPTO-TRANSLATION.md:496-504` | DESIGNED, agent tier only | nothing |
 | `access = windowed` as "the genuine footprint dial" | `.planning/CRYPTO-TRANSLATION.md:124` | DESIGNED | no roster row in the arc names `windowed` |
-| `budget` through `planes` | `.planning/CRYPTO-MODEL.md:201-202` | **withdrawn**. Requirement 2 refuses a plane count and `records/author-calls.md:661` leaves no width index, so a lane is 64 bits and the one state is Keccak-f[1600]'s 200 B (`docs/arcs/crypto-primitives-arc.md:203`, `:78` ruling) | nothing |
+| `budget` through `planes` | `.planning/CRYPTO-MODEL.md:203` | **withdrawn**. Requirement 2 refuses a plane count and `records/author-calls.md:661` leaves no width index, so a lane is 64 bits and the one state is Keccak-f[1600]'s 200 B (`docs/arcs/crypto-primitives-arc.md:203`; the ruling at `records/author-calls.md:78`) | nothing |
 | the profile's memory clause | `lib/surface/parse.chiral:717-721`, `:773-774` | parsed and judged, Phase 4 | admits `linear` and `region` alone. No budget, access or materialization term |
 | `budget` anywhere in `lib/` | `lib/lowering/mach/emit-core.chiral:171`, `:425-426` (register budget); `lib/text/matcher.chiral:51`; `lib/crypto/poly1305.chiral:72`, `:82` (limb bounds) | n/a | no hit is a memory dial. `windowed`: zero hits in `lib/` |
 | the memory-discipline arc | `docs/arcs/memory-discipline-arc.md` | n/a | zero hits for `budget`, `access` or `materializ` |
@@ -70,7 +70,7 @@ No dial exists in the tree for `materialization` to sit beside.
 | ρ's 25 offsets | at build | `rho-off`, `lib/crypto/keccak-p.chiral:25-35` | recomputed at run time by a walk of up to 24 steps per lane (`:25-29`) | `K2` (E205), `K24`, `:629` |
 | π | at build | a reindexing of named lanes, no operation (`docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:168-169`) | neither: no table and no work | `K2` |
 | ChaCha20's four constant words | published literals | `lib/crypto/chacha.chiral:83-86` | stored. Not derived: they are the ASCII of a fixed string | `N1`, `K57` |
-| GF(256) log and antilog | at build, public | absent | **refused** as a form, since the lookup is indexed by a secret byte (`docs/elements/specs/E220-shamir-over-gf-256-held-SPEC.md:48-55`, `K54`'s cell at `docs/arcs/crypto-primitives-arc.md:1205`). E220 multiplies in the masked form | `K59` (E220), `K54` |
+| GF(256) log and antilog | at build, public | absent | **refused** as a form, since the lookup is indexed by a secret byte (`docs/elements/specs/E220-shamir-over-gf-256-held-SPEC.md:48-55`; the secret-indexed lookup dropped at `docs/arcs/crypto-primitives-arc.md:826-828`, under `K54` at `:1205`). E220 multiplies in the masked form | `K59` (E220), `K54` |
 | a 64 KiB GF(256) product table | at build | the gate's judge only, built once per run (`docs/elements/specs/E220-shamir-over-gf-256-held-SPEC.md:115`, 0.19 s for associativity over 2^24) | stored on the judge's side, and never in the module | E220's gate |
 | Lagrange weights for one join | at run time, public x-set | `sh-join`, computed once per call (`docs/elements/specs/E220-shamir-over-gf-256-held-SPEC.md:63-67`) | recomputed per join, `t²` to `t` products per byte inside the join | E220 |
 | Lagrange weights across joins, per fixed factor set | at run time, public | absent | — | "`key-custody/KC83`'s use, with no row" (`docs/elements/specs/E220-shamir-over-gf-256-held-SPEC.md:450`; `docs/arcs/crypto-primitives-arc.md:825-831`) |
@@ -85,7 +85,7 @@ No dial exists in the tree for `materialization` to sit beside.
 | row | what it says about K21 | where | state |
 |---|---|---|---|
 | `K13`, the cost model | Shape M2: selection "runs at build over the representations `K14` admits for the declared facts and the choices `K21`'s dial offers". Question 9, the candidates it ranks, is DEFERRED to `K14` and `K21` | `docs/arcs/parts/crypto-primitives-K13.md:214-226`, `:261` | design `blocked` (`:8`) on `records/author-calls.md:688-691` |
-| `K14`, the registry | "the same object encoded differently per target, proven equivalent", admitted by agreement under `K15` | `docs/arcs/crypto-primitives-arc.md:215` | open |
+| `K14`, the registry | a `representation` is "the same object encoded differently per target, proven equivalent" (`docs/arcs/crypto-primitives-arc.md:78`), admitted by agreement under `K15` | `docs/arcs/crypto-primitives-arc.md:215` | open |
 | `K2` and `K24` | constants derived at build from their formulas and checked against their vectors | `docs/arcs/crypto-primitives-arc.md:203`, `:225` | E205 building; `K24` designed |
 | `.planning/CRYPTO-OPTIMIZATION.md` Q1 | option (c) splits by when a value is known: the compiler for anything known at build, and "the library's materialization dial (`crypto-primitives/K21`)" for anything known only at run time | `.planning/CRYPTO-OPTIMIZATION.md:378-386`; `records/author-calls.md:629` | `unreviewed`, open |
 | the seven levels of caching | "derivation to materialization: `K21`; the Lagrange coefficient cache is unrostered" | `docs/arcs/crypto-primitives-arc.md:728` | — |
@@ -96,7 +96,7 @@ object, with its own safeguard. The seed `(d, z)` "can be stored for later
 expansion" and is "sensitive data" (`FIPS203:2128-2138`). The matrix `Â` "can
 be stored so that it need not be recomputed in later operations" (`:2147`),
 since it "is data that is easily computed from the public encapsulation key"
-(`:2159-2160`). The NTT's ζ powers "may be precomputed and stored in an array"
+(`:2162`). The NTT's ζ powers "may be precomputed and stored in an array"
 (`:3458`). The published 8-bit Keccak keeps ι's constants in full at 8 B per
 round (`records/findings.md` FD-83, quoted in `K51`'s cell at
 `docs/arcs/crypto-primitives-arc.md:936`). pqm4's three ML-KEM-1024 builds,
@@ -168,7 +168,7 @@ The shapes weighed before §3 closed the row, kept for the audit:
   security condition: a stored secret needs custody (`K44`'s condition) and a
   stored public constant does not.
 - **Forbids:** a per-structure choice under a per-structure condition, which is
-  what FIPS 203 does (`FIPS203:2128-2160`). That is unwanted.
+  what FIPS 203 does (`FIPS203:2128-2163`). That is unwanted.
 
 ### Shape B: a materialization law every stored derivation cites, after `K45`
 - **Form:** one law row. A stored derivation is byte-identical to its
@@ -203,9 +203,9 @@ The shapes weighed before §3 closed the row, kept for the audit:
 | 4 | Who evaluates the constants known at build, ι and ρ, a compiler pass or the module | DEFERRED(`crypto-primitives/K2`) | `records/author-calls.md:629`, open and not answered here. E205 recomputes at run time until it is ruled (`docs/elements/specs/E205-keccak-p-1600-nr-five-SPEC.md:63`). The derived 14,028 and 10,542 LFSR steps per permutation in §2 are that call's evidence, and unmeasured |
 | 5 | Whether a representation, a stored form included, is fixed per target or picked at run time | DEFERRED(`crypto-primitives/K14`) | `records/author-calls.md:632` (Q4, and `T8`), open and not answered here |
 | 6 | The keyed snapshot as a stored derivation | DEFERRED(`crypto-primitives/K44`) | `records/author-calls.md:686-687`, open |
-| 7 | GF(256) tables in the module | RESOLVED: refused | `docs/elements/specs/E220-shamir-over-gf-256-held-SPEC.md:48-55`, under `K54`'s cell (`docs/arcs/crypto-primitives-arc.md:1205`) |
+| 7 | GF(256) tables in the module | RESOLVED: refused | `docs/elements/specs/E220-shamir-over-gf-256-held-SPEC.md:48-55`; the secret-indexed lookup dropped at `docs/arcs/crypto-primitives-arc.md:826-828`, under `K54` (`:1205`) |
 | 8 | The Lagrange weight cache across joins, and the cached working key | not this row's | Both are listed as needed and unrostered at `docs/arcs/crypto-primitives-arc.md:802-808` and `:825-831`, with homes outside this arc (`key-custody/KC83`, and `KC62`/`KC82`). No row is opened here |
-| 9 | `Â` and the expanded decapsulation key | DEFERRED(`crypto-primitives/K10`) | `FIPS203:2128-2160` makes each one a storable choice per object, which is `K10`'s to state. pqm4's figures are owed a pin before that row cites them |
+| 9 | `Â` and the expanded decapsulation key | DEFERRED(`crypto-primitives/K10`) | `FIPS203:2128-2163` makes each one a storable choice per object, which is `K10`'s to state. pqm4's figures are owed a pin before that row cites them |
 
 No NEEDS-AUTHOR. Questions 2 to 6 rest on open calls, `:629`, `:632`,
 `:686-687` and `:691`, and this run answers none of them.

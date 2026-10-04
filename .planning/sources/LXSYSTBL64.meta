@@ -1,0 +1,7 @@
+id: LXSYSTBL64
+url: https://raw.githubusercontent.com/torvalds/linux/master/arch/x86/entry/syscalls/syscall_64.tbl
+origin: raw
+pinned: 2026-10-04
+sha256: 37794e7f9eb8dde12f95257c9414b0255fb008a8767be010b77717379aaa37c2
+lines: 444
+bytes: 15906

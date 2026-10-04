@@ -1,0 +1,7 @@
+id: SDSYSCONF
+url: https://raw.githubusercontent.com/systemd/systemd/main/man/systemd-system.conf.xml
+origin: raw
+pinned: 2026-10-04
+sha256: 161359987affadc8e4a533bc9117bbbd98053cb807808b623eb24794b49b0c58
+lines: 919
+bytes: 49977

@@ -1,0 +1,7 @@
+id: SDMESON
+url: https://raw.githubusercontent.com/systemd/systemd/main/meson_options.txt
+origin: raw
+pinned: 2026-10-04
+sha256: 3fc0cb52e97bbbc283849bb410720c0cc3d51413247f8922cb86676cd7501012
+lines: 582
+bytes: 33974
