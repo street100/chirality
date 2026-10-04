@@ -1,0 +1,7 @@
+id: KEVDSOC
+url: https://raw.githubusercontent.com/torvalds/linux/v6.11/lib/vdso/getrandom.c
+origin: raw
+pinned: 2026-10-04
+sha256: 79809c6e93cd4f930282c84b0ffa771998080191da82bd49415c5d8cf70d7528
+lines: 255
+bytes: 9646

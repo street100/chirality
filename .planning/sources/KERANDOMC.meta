@@ -1,0 +1,7 @@
+id: KERANDOMC
+url: https://raw.githubusercontent.com/torvalds/linux/v6.11/drivers/char/random.c
+origin: raw
+pinned: 2026-10-04
+sha256: 2a32b14d6bb13aeac2ec1fbd1259cd0385bcc6e702c3f42a345721cee247fb48
+lines: 1712
+bytes: 53462

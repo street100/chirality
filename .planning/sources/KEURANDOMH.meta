@@ -1,0 +1,7 @@
+id: KEURANDOMH
+url: https://raw.githubusercontent.com/torvalds/linux/v6.11/include/uapi/linux/random.h
+origin: raw
+pinned: 2026-10-04
+sha256: 7afc3eb7ff6b48ae8d1474ca0f0d53022c3a4740e43973af03b257fefcca83db
+lines: 73
+bytes: 1912
