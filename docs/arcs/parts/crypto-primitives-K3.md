@@ -5,7 +5,7 @@ title: translate the sponge: absorb, squeeze, padding, domain separation, and th
 kind: law
 origin: new
 req: 1
-status: blocked
+status: draft
 updated: 2026-10-03
 ---
 
@@ -231,7 +231,7 @@ author on artifact count; `:639` says nothing on it.
 | use | object | nr | c | rate | traced to |
 |---|---|---|---|---|---|
 | sealing, tags, keystream, key wraps | `keyak` | 12 | 256 | 1344 bits, 168 B | the count and the mode, `records/author-calls.md:639`. The capacity is Lake Keyak's published parameter, FSKDUPLEX:230, adopted unchanged under `:621`, and `:78`'s cost text works at 168 B a call. No ruling states 256 in words |
-| the collision commitment | `keccak-sponge` | 24 | 512, NEEDS-AUTHOR against 1024 | 1088 bits, 136 B | the count, `:639`. The 64 bytes and 256-bit collision resistance, `:638`. The capacity is the session's arithmetic at `:667` and `:78`. Question 2 |
+| the collision commitment | `keccak-sponge` | 24 | 512, ⚑ ruled 2026-10-03 (`records/author-calls.md:670`) | 1088 bits, 136 B | the count, `:639`. The 64 bytes and 256-bit collision resistance, `:638`. The capacity is the session's arithmetic at `:667` and `:78`. Question 2 |
 | key derivation | `keccak-sponge`, the sponge keyed by its input | 24 | `K4`'s | | the count, `:639`; the module, `K4`'s cell at `docs/arcs/crypto-primitives-arc.md:205` |
 
 The keyed bound holds at that capacity only under its preconditions. FSKDUPLEX's
@@ -325,7 +325,7 @@ plaintext through the compare. This design settles nothing on either.
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
 | 1 | One artifact or two | RESOLVED | Shape B, on `docs/translations/README.md:11` and the three reasons above |
-| 2 | **The commitment's capacity: 512 or 1024** | **NEEDS-AUTHOR** | Put below. `:638` fixes 64 bytes and 256-bit collision resistance and fixes no capacity; `:667`'s 512 is session arithmetic; `K50`'s cell names SHA3-512, whose capacity is 1024 (§3 item 6) |
+| 2 | **The commitment's capacity: 512 or 1024** | ⚑ **RESOLVED** 2026-10-03, having been NEEDS-AUTHOR: 512, `records/author-calls.md:670` | Put below. `:638` fixes 64 bytes and 256-bit collision resistance and fixes no capacity; `:667`'s 512 is session arithmetic; `K50`'s cell names SHA3-512, whose capacity is 1024 (§3 item 6) |
 | 3 | The keyed capacity | RESOLVED | 256, Lake Keyak's published parameter (FSKDUPLEX:230), adopted unchanged under `:639` and `:621`. Any other value is an arrangement owing its own evidence (`:621`) |
 | 4 | The key derivation's construction | RESOLVED | the sponge keyed by its input (SPONGEFUNCS:598), since `:639` runs key derivation at 24 rounds and `K4`'s cell keeps it in the sponge module. Its capacity is DEFERRED to `K4` |
 | 5 | Which arrangement the duplex follows | RESOLVED, text owed | Keyak's, `:639`. Its specification and vectors are unpinned, and two `research` runs owe them before `keyak` is translated |
