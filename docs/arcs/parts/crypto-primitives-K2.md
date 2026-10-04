@@ -80,7 +80,7 @@ first-hand and carries its own `file:line` or its own command. ⚑ 2026-10-03, C
 | the 32-bit lane idiom, `M32`, `add32` and `rotl32` inside signed `I64` | `lib/crypto/chacha.chiral:18-25` | ENFORCED | every quarter round |
 | a named-lane state record holding no array, sixteen lanes | `lib/crypto/chacha.chiral:42-46` | ENFORCED | `qround`, `dround`, `st-add` |
 | the round count as a runtime `I64` argument on a decreasing counter | `lib/crypto/chacha.chiral:76-80` | ENFORCED | `chacha-block` |
-| the closed `Op` sum, sixteen constructors and no rotate | `lib/prelude/prelude.chiral:35-39` | ENFORCED | the tal emitter, exhaustively |
+| the closed `Op` sum, sixteen constructors and no rotate | `lib/prelude/prelude.chiral:36-39` | ENFORCED | the tal emitter, exhaustively |
 | the erased index: an erased `(0 n I64)` binder beside a value-indexed datum | `lib/memory/mem-region.chiral:23-27` | ENFORCED | `region-open`, `mem-alloc` |
 | the refinement carrier, `(refine I64 (>= 0) (< n))` against an erased capacity | `lib/memory/mem-linear.chiral:26-28` | ENFORCED | `mem-put-checked` |
 | what a refinement predicate may say: five `SymOp`s over a constant or an operand level | `lib/typing/refine.chiral:11-18` | ENFORCED | the entailment decision |
@@ -104,7 +104,7 @@ anything indexed by a key, a domain or a step is new carrier work, which is what
 **A `(Region n)` has the same three fields at every `n`**, which is the property
 that decides §4. The index changes how a field is read and never how many fields
 there are. `(Grid n)` is the case that shows the alternative: it holds a
-`(Pool n)` byte pool at `lib/protocol/grid.chiral:131`, so a collection whose
+`(Pool n)` byte pool at `lib/protocol/grid.chiral:28-30`, so a collection whose
 size varies is carried as bytes behind an index rather than as fields.
 
 ### Four measurements this run took of the lowering, because FD-49's conclusion is conditional on them
@@ -134,7 +134,7 @@ The round body at `0x407ef6` reads `call 0x408726`, `call 0x408485`,
 the tail jump are the five step mappings, standing in the machine code exactly as
 they stand in the source. **There is no inlining pass in the lowering.**
 `lib/lowering/upper/optimize.chiral` holds `specialize` and `fold`, and
-`docs/definitions/status-ledger.md:177` records that
+`docs/definitions/status-ledger.md:212` records that
 `lib/lowering/compile-back.chiral` "calls `fold` alone, so `specialize` is built
 and unadopted"; neither is an inliner. A grep for the word over `lib/` and
 `prog/` returns comments about hand-inlined helpers and no pass.
@@ -204,13 +204,13 @@ on `C34`. At `w = 32` the idiom is correct for a third reason,
 nothing above bit 31. ⚑ 2026-10-03, CP-14: no 32-bit lane exists (`records/author-calls.md:78`). The 32-bit bit-interleaved form is a representation under `crypto-primitives/K14`.
 
 **What the language still does not name is the rotate itself.**
-`lib/prelude/prelude.chiral:35-39` has `op-shl`, `op-shr` and `op-sar` and no
+`lib/prelude/prelude.chiral:36-39` has `op-shl`, `op-shr` and `op-sar` and no
 constructor that turns a word, which is the shape
-`docs/definitions/working-discipline.md:134-142` names for `op-mulhi`: an
+`docs/definitions/working-discipline.md:134-147` names for `op-mulhi`: an
 operation the backend emits that the language does not name is a hole one level
 down, and a constant-time judgment can reason about a rotate and cannot reason
 about a shift and a shift and an or that an emitter happens to fuse. That is
-owned, by `emitted-speed/X8` at `docs/arcs/emitted-speed-arc.md:278`, `designed`
+owned, by `emitted-speed/X8` at `docs/arcs/emitted-speed-arc.md:333`, `designed`
 and `unminted`, whose own §6 at `docs/arcs/parts/emitted-speed-X8.md:358` names
 "the one scheduled consumer is `crypto-primitives/K2`".
 
@@ -219,7 +219,7 @@ this arc.** `i64->str` faults on the minimum `I64`: `(i64->str (- (- 0
 9223372036854775807) 1))` segfaults at exit 139 while
 `(i64->str (- 0 9223372036854775807))` prints. A 64-bit permutation produces that
 lane value, and requirement 3's vector gate prints lanes, so the defect is on the
-path this arc walks. It is reported and not repaired here.
+path this arc walks. It is reported and not repaired here. ⚑ Audit 2026-10-03: the problems lens already held it as PRB-78 (`records/lenses/problems.md:1094`), measured 2026-09-08 with owner none.
 
 ## 3. The delta
 
@@ -229,7 +229,7 @@ things are missing and the fourth is the one this run discovered.
 **1. The state type.** `lib/crypto/chacha.chiral:42-46` is the only named-lane
 record in the tree and it is sixteen `I64` fields at one fixed width. A Keccak
 state is 25 lanes at a width the target supplies, so the record is new and the
-index it carries is new beside it. ⚑ 2026-10-03, CP-14: the state is 25 lanes of 64 bits and the record carries no width index.
+index it carries is new beside it. ⚑ 2026-10-03, CP-14: the state is 25 lanes of 64 bits and the record carries no width index, on the session's reading at `records/author-calls.md:661`.
 
 **2. The five step mappings and the family over them.** `T1` fixes that these are
 five signatures, and `.planning/CRYPTO-MODEL.md:135-141` fixes what each one
@@ -302,7 +302,7 @@ Three forms answer it and the tree settles none of them.
 ### Shape C: the state as bytes behind a `(Pool n)`
 
 - **Form:** `(data St ((n I64)) (st (1 pool (Pool n)) (w I64) (planes I64)))` on
-  the `(Grid n)` precedent at `lib/protocol/grid.chiral:131`. One type reaches
+  the `(Grid n)` precedent at `lib/protocol/grid.chiral:28-30`. One type reaches
   every member of the family, the lane count and the width are both real indices,
   and `planes` becomes the derived dial requirement 2 and
   `.planning/CRYPTO-MODEL.md` §8 both want. ⚑ 2026-10-03, CP-14: one width and no plane count leave this form no dial to gain, and its Forbids line stands.
@@ -361,17 +361,17 @@ pays instead. ⚑ 2026-10-03, CP-14: no cost remains, as the ⚑ under §4 Shape
 | 1 | What carries the state between two step mappings | RESOLVED | Shape A, on the three reasons above and on §2's probes 2 and 3 |
 | 2 | Whether the factoring itself is re-opened by §2's 2.93x | RESOLVED | No. `T1` at `.planning/CRYPTO-TRANSLATION.md:582` is ruled and this design takes it as input. FD-49's `element:` field states the same, "it does not reopen `T1`" |
 | 3 | Whether a shift by the full width is defined, which ρ's zero offset reaches at `w = 64` | ⚑ **RESOLVED**, having been DEFERRED to this row by `docs/arcs/parts/crypto-primitives-K1.md` §5 question 8 | §2's probe 4 measured it in the emitted code: the count is masked to six bits, so a shift by 64 is the identity. **The narrower question ρ raises is answered under either semantics**, because `(bor (shl x 0) (shr x 64))` is `x` whether the second term is `x` or `0`, so this row is unblocked. `.planning/CRYPTO-MODEL.md:522-525` carries it as owed and this measurement discharges the half that belongs to this arc. What the shift **ought** to mean stays open as `C34` at `docs/benchmarks/OPT-CANDIDATES-2026-09.md:350`, and this row neither settles it nor needs it |
-| 4 | Whether the rotate is named in the language or left to the shift-shift-or idiom | DEFERRED | `emitted-speed/X8` at `docs/arcs/emitted-speed-arc.md:278`, `designed` and `unminted`, which owns "the rotate's name and its width" and whose §6 already names this row as its one scheduled consumer. Its §5 question 3 resolves the out-of-range amount at `docs/arcs/parts/emitted-speed-X8.md:307`, "`rot x n` equals `rot x (n mod 64)`, and the machine implements it with no fixup". This element ships on the shift-shift-or idiom and adopts `rotl` when `X8` lands. The cost in the meantime is stated at `.planning/CRYPTO-MODEL.md:225`, where ρ's "rotation itself stays three ops, because the closed `Op` sum has no rotate and the backend emits shift, shift, or", once per lane at `:138`'s "one rotation per lane, offsets taken mod `w`" ⚑ 2026-10-03, CP-14: `records/author-calls.md:626` makes rotate a primitive at each `Bits n` width and places that family ahead of crypto, so the rotate this module calls is the one at `Bits 64`, and which row builds it is open between `X8` and the family's row. |
-| 5 | Whether Ascon-p is a second instance of this family or a second design | DEFERRED, and it does not block | `C2` at `.planning/CRYPTO-MODEL.md:508`, open. `K1` §5 question 4 deferred it here and it is carried rather than answered. **It does not gate Shape A**, because `.planning/CRYPTO-MODEL.md:181-190` already measured that Ascon's round drops θ and π and so is a composition at the family layer owing an equality proof. Shape A's five step defs are what such a composition would be written from, so the module's form is the same under either answer and only the instance table moves ⚑ 2026-10-03, CP-14: `records/author-calls.md:639` rules one permutation, and whether that leaves Ascon-p never a second instance is put to the author at §One width. | ⚑ **RESOLVED 2026-10-03 by `records/author-calls.md:667`:** Ascon-p is no second permutation.
-| 6 | What carries `planes`, given that a record's field count is fixed at its declaration | DEFERRED | `crypto-primitives/K13`, the target declaration row, whose cell reads "what a target states beyond width, and the cost model that gives `best` a meaning". §4 Shape A forbids a derived `planes` and `.planning/CRYPTO-MODEL.md:320-325` promises one, and which side moves is a statement about what a target declares ⚑ **LAPSED** 2026-10-03, CP-14: `planes` left the arc with the one-plane state (`records/crypto-primitives.md` CP-10). |
-| 7 | Whether Keccak-f[25] is a real module or a test-only instance, which decides what the smallest member is | DEFERRED | `crypto-primitives/K16`, the law gate row, which owns "run exhaustively at the smallest member of each family". `T7` at `.planning/CRYPTO-TRANSLATION.md:588` is the open decision and `K1` §5 question 7 already routed it there ⚑ **RESOLVED** 2026-10-03 by `records/author-calls.md:661`: the small members do not exist, as modules or as test instances. |
-| 8 | Whether the arc's requirement 8 index reaches this module | RESOLVED | No. `docs/arcs/crypto-primitives-arc.md:138-156` scopes requirement 8 to a keyed module's output, and this row is unkeyed: the permutation takes a state and returns a state with no key anywhere in either. `crypto-primitives/K19` and `crypto-primitives/K4` are the keyed rows over this one and they carry the `8` cell, which this row does not |
-| 9 | ⚑ Whether `i64->str` faulting on the minimum `I64` is this row's | RESOLVED, with residue | No. It is a defect in `lib/prelude/prelude.chiral`'s `i64->str`, measured by §2 and reachable from every program in the tree, and this element neither causes it nor repairs it. **It belongs to no roster row anywhere**, and `docs/definitions/working-discipline.md:76-86` forbids opening a follow-on `E#` for it, so it is reported here and left for the arc to route. Requirement 3's vector gate is what meets it first, because a 64-bit lane takes that value |
+| 4 | Whether the rotate is named in the language or left to the shift-shift-or idiom | DEFERRED | `emitted-speed/X8` at `docs/arcs/emitted-speed-arc.md:333`, `designed` and `unminted`, which owns "the rotate's name and its width" and whose §6 already names this row as its one scheduled consumer. Its §5 question 3 resolves the out-of-range amount at `docs/arcs/parts/emitted-speed-X8.md:307`, "`rot x n` equals `rot x (n mod 64)`, and the machine implements it with no fixup". This element ships on the shift-shift-or idiom and adopts `rotl` when `X8` lands. The cost in the meantime is stated at `.planning/CRYPTO-MODEL.md:225`, where ρ's "rotation itself stays three ops, because the closed `Op` sum has no rotate and the backend emits shift, shift, or", once per lane at `:138`'s "one rotation per lane, offsets taken mod `w`" ⚑ 2026-10-03, CP-14: `records/author-calls.md:626` makes rotate a primitive at each `Bits n` width and places that family ahead of crypto, so the rotate this module calls is the one at `Bits 64`, and which row builds it is open between `X8` and the family's row. |
+| 5 | Whether Ascon-p is a second instance of this family or a second design | ⚑ **RESOLVED** 2026-10-03, having been DEFERRED | `records/author-calls.md:667` rules Ascon-p never a second permutation beside Keccak-f[1600], for small devices or anything else, so neither a second instance nor a second design is carried. It was `C2` at `.planning/CRYPTO-MODEL.md:508`, deferred here by `K1` §5 question 4, and `records/author-calls.md:639` had ruled one permutation. The module's form never depended on the answer, because `.planning/CRYPTO-MODEL.md:181-190` measured Ascon's round as a composition at the family layer, CP-14 |
+| 6 | What carries `planes`, given that a record's field count is fixed at its declaration | ⚑ **LAPSED** 2026-10-03, having been DEFERRED | `crypto-primitives/K13`, the target declaration row, whose cell reads "what a target states beyond width, and the cost model that gives `best` a meaning". §4 Shape A forbids a derived `planes` and `.planning/CRYPTO-MODEL.md:320-325` promises one, and which side moves is a statement about what a target declares ⚑ **LAPSED** 2026-10-03, CP-14: `planes` left the arc with the one-plane state (`records/crypto-primitives.md` CP-10). |
+| 7 | Whether Keccak-f[25] is a real module or a test-only instance, which decides what the smallest member is | ⚑ **RESOLVED** 2026-10-03, having been DEFERRED | `crypto-primitives/K16`, the law gate row, which owns "run exhaustively at the smallest member of each family". `T7` at `.planning/CRYPTO-TRANSLATION.md:588` is the open decision and `K1` §5 question 7 already routed it there ⚑ **RESOLVED** 2026-10-03 by `records/author-calls.md:661`: the small members do not exist, as modules or as test instances. |
+| 8 | Whether the arc's requirement 8 index reaches this module | RESOLVED | No. `docs/arcs/crypto-primitives-arc.md:162-180` scopes requirement 8 to a keyed module's output, and this row is unkeyed: the permutation takes a state and returns a state with no key anywhere in either. `crypto-primitives/K19` and `crypto-primitives/K4` are the keyed rows over this one and they carry the `8` cell, which this row does not |
+| 9 | ⚑ Whether `i64->str` faulting on the minimum `I64` is this row's | RESOLVED, with residue | No. It is a defect in `lib/prelude/prelude.chiral`'s `i64->str`, measured by §2 and reachable from every program in the tree, and this element neither causes it nor repairs it. **It belongs to no roster row anywhere**, and `docs/definitions/working-discipline.md:76-86` forbids opening a follow-on `E#` for it, so it is reported here and left for the arc to route. Requirement 3's vector gate is what meets it first, because a 64-bit lane takes that value. ⚑ Audit 2026-10-03: it is PRB-78 at `records/lenses/problems.md:1094`, owner none, so the routing owed is that row's |
 
 No question here is NEEDS-AUTHOR, the frontmatter reads `draft`, and no row is
 owed in [[records/author-calls]]. Question 5 is an author call that stands open
 in `.planning/CRYPTO-MODEL.md` §13 and this design carries it rather than
-settling it. ⚑ 2026-10-03, CP-14: question 5 now goes to the author, in plain words at §One width.
+settling it. ⚑ 2026-10-03, CP-14: question 5 now goes to the author, in plain words at §One width. ⚑ Audit 2026-10-03: the author ruled it the same day at `records/author-calls.md:667`, and the table's row 5 reads RESOLVED.
 
 ## 6. The mint packet
 
@@ -382,7 +382,7 @@ settling it. ⚑ 2026-10-03, CP-14: question 5 now goes to the author, in plain 
   2's observable land inside it, the erased width on the state type, the absent
   extra parameter on the family layer, and the refusal on the construction of a
   configuration below its floor. `crypto-primitives/K15` and
-  `crypto-primitives/K16` carry the instruments and are separate rows already. ⚑ 2026-10-03, CP-14: requirement 2 as amended at `docs/arcs/crypto-primitives-arc.md:106` leaves this element no erased width and no member below a floor. §One width states what lands here and what is owed.
+  `crypto-primitives/K16` carry the instruments and are separate rows already. ⚑ 2026-10-03, CP-14: requirement 2 as amended at `docs/arcs/crypto-primitives-arc.md:106` leaves this element no erased width and no member below a floor. §One width states what lands here and what is owed. ⚑ Audit 2026-10-03: the one-element reason holds without `w`, since each step's signature is the one state record to itself, so the state type and the five steps still settle together.
 - **Band:** `UNASSIGNED`. The arc reserves none, per
   `docs/arcs/crypto-primitives-arc.md:14-16` and
   [[decisions/decision-lane-split]], which rules at `:48` that an arc without a
@@ -394,14 +394,14 @@ settling it. ⚑ 2026-10-03, CP-14: question 5 now goes to the author, in plain 
   on purpose.** `ledger-lint` check AJ enforces the deferral rule on the
   spelling, so writing them as element ids in this artifact would name two
   elements that do not exist, which is the defect the rule is for. The mint takes
-  what the allocator gives.
+  what the allocator gives. ⚑ Audit 2026-10-03: the allocator takes the highest taken number plus one (`tools/pack/pack.py:1343-1344`), so it never reaches 191 to 195 or 264; today the highest taken is `E204` and it gives 205.
 - **Catalog row**, five columns on the header at `docs/elements/catalog.md:93`,
   `| E# | Element | State / location | Reference (class) | Track |`: ⚑ 2026-10-03, CP-14: the row below was written over an erased width, `R = 12 + 2l` and a refusal below the floor, and is restated at one width.
 
-  `| E<NN> | **Keccak-p[1600, nr] as five step primitives and the round over them.** The state is a record of 25 named 64-bit lanes holding no array, so π is which field is read next and a secret-dependent index has no spelling (`.planning/CRYPTO-MODEL.md:230-243`). The round count is a type index at 12 for the keyed duplex and 24 for Keccak-f[1600] (`records/author-calls.md:639`), and no lane width is indexed. ρ's offsets and ι's constants are computed at build from their formulas by total functions. `T1` fixes the five signatures and `docs/arcs/parts/crypto-primitives-K1.md` fixes the object at Keccak-p[1600, nr]. **Measured before it was designed**: the lowering erases no call, so the five step boundaries stand in the emitted code and each step's state is a 208-byte heap record, 2.93x against a fused round on a five-lane probe, of which 95% is allocation and belongs to `crypto-primitives/K20` | Not built | FIPS 202 Keccak-p[1600, nr] (`SPEC`) | SH |`
+  `| E<NN> | **Keccak-p[1600, nr] as five step primitives and the round over them.** The state is a record of 25 named 64-bit lanes holding no array, so π is which field is read next and a secret-dependent index has no spelling (`.planning/CRYPTO-MODEL.md:230-243`). The round count is a type index at 12 for the keyed duplex and 24 for Keccak-f[1600] (`records/author-calls.md:639`), and no lane width is indexed, on the session's reading at `records/author-calls.md:661`. ρ's offsets and ι's constants are computed at build from their formulas by total functions. `T1` fixes the five signatures and `docs/arcs/parts/crypto-primitives-K1.md` fixes the object at Keccak-p[1600, nr]. **Measured before it was designed**: the lowering erases no call, so the five step boundaries stand in the emitted code and each step's state is a 208-byte heap record, 2.93x against a fused round on a five-lane probe, of which 95% is allocation and belongs to `crypto-primitives/K20` | Not built | FIPS 202 Keccak-p[1600, nr] (`SPEC`) | SH |`
 
 - **Ledger row**, six columns under `## CRY · Cryptography` at
-  `docs/elements/ledger.md:349`, on the shape `docs/elements/ledger.md:184` uses: ⚑ 2026-10-03, CP-14: the row below was written over an erased width and a refusal below the floor, and is restated at one width.
+  `docs/elements/ledger.md:349`, on the shape `docs/elements/ledger.md:184` uses: ⚑ 2026-10-03, CP-14: the row below was written over an erased width and a refusal below the floor, and is restated at one width. ⚑ Audit 2026-10-03: the `## CRY` heading is now at `:352` over a four-column slot table, and the mint appends this row at the ledger's end (`tools/pack/pack.py:1378`), where the tail rows carry the six columns below.
 
   `| E<NN> | keccak-p | design | Keccak-p[1600, nr] as five step primitives: 25 named 64-bit lanes, no array, the round count indexed at 12 and 24, and ρ's offsets and ι's constants computed at build | — | SH |`
 
@@ -433,7 +433,7 @@ Every `E#` named here is already minted. Where one is owed, this names a roster
 row instead. Five rows carry this design's deferrals and every one of them exists
 today: `crypto-primitives/K13`, `K15`, `K16` and `K20` in
 `docs/arcs/crypto-primitives-arc.md`'s roster, and `emitted-speed/X8` at
-`docs/arcs/emitted-speed-arc.md:278`, which names this row as its own scheduled
+`docs/arcs/emitted-speed-arc.md:333`, which names this row as its own scheduled
 consumer. ⚑ 2026-10-03, CP-14: question 6 lapsed and question 7 is resolved, so `K13` and `K16` carry no deferral of this design. `K15`, `K20` and `X8` still do.
 
 ## One width, Keccak-f[1600]
@@ -456,7 +456,7 @@ The step formulas stay as published (`records/author-calls.md:621`).
 - ι's constants come from the LFSR, KECCAKREF:205 "RC[ir][0][0][2j −1] =rc[j + 7ir] for all0 ≤j ≤ℓ," over KECCAKREF:210 "xt mod x8 + x6 + x5 + x4 + 1", for the 24 rounds.
 - π is a reindexing of the named lanes, KECCAKREF:189 "p : a[x][y] ←a[x′][y′], with": its body states which lane each field is read from, so it runs no operation and reads no table, `unmeasured`.
 - Each formula is a total function over a finite domain, 25 positions or 24 rounds, and the security condition the cell states binds as written there. The gate's checks 4 and 5 compare what the functions compute with the published offsets and constants.
-- **Owed:** who evaluates them, a compiler pass or the module, is `.planning/CRYPTO-OPTIMIZATION.md` Q1 at `:367-386`, unruled. The module writes each formula as a total function under either answer, and the evaluation site waits on Q1.
+- **Owed:** who evaluates them, a compiler pass or the module, is `.planning/CRYPTO-OPTIMIZATION.md` Q1 at `:367-386`, unruled. The module writes each formula as a total function under either answer, and the evaluation site waits on Q1. ⚑ Audit 2026-10-03: Q1 is registered at `records/author-calls.md:629`, `unreviewed`.
 
 **Requirement 2's refusal.** The module takes a state and a round count and no capacity (the type indices row below), so no configuration of this module holds a state below its capacity. Requirement 2 at `docs/arcs/crypto-primitives-arc.md:106` keeps the refusal, and the capacity is a parameter of the sponge and the duplex over this module, `crypto-primitives/K4` and `K19`. Which row carries the refusal is owed to a revisit of the arc's requirement 2.
 
@@ -473,6 +473,6 @@ The step formulas stay as published (`records/author-calls.md:621`).
 | witness | none. The module maps a state to a state and makes no check |
 | effects | none in the published definition, which returns FIPS202:26 "Output: string S of length b." The state updated in place is `K52`'s |
 
-**Put to the author.** Question 5 in plain words: `records/author-calls.md:639` rules one permutation and one keyed mode, so is Ascon-p never carried as a second permutation, or may it return as a profile's option on a measured need, the way `:639` holds Farfalle? The module's form is the same under either answer.
+**Put to the author.** Question 5 in plain words: `records/author-calls.md:639` rules one permutation and one keyed mode, so is Ascon-p never carried as a second permutation, or may it return as a profile's option on a measured need, the way `:639` holds Farfalle? The module's form is the same under either answer. ⚑ Audit 2026-10-03: answered the same day at `records/author-calls.md:667`, which rules Ascon-p never a second permutation, so nothing here is put to the author.
 
 The part is ready for its `pipeline-audit` run at DESIGN level.
