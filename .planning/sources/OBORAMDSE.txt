@@ -1,0 +1,940 @@
+           Design Space Exploration and Optimization of Path
+                 Oblivious RAM in Secure Processors
+
+      Ling Ren, Xiangyao Yu, Christopher W. Fletcher ∗, Marten van Dijk and Srinivas Devadas
+                                MIT CSAIL, Cambridge, MA, USA
+                       {renling, yxy, cwfletch, marten, devadas}@mit.edu
+
+
+ABSTRACT                                                                             1.    INTRODUCTION
+Keeping user data private is a huge problem both in cloud
+computing and computation outsourcing. One paradigm to                               1.1    Motivation
+achieve data privacy is to use tamper-resistant processors,
+                                                                                        Security of private data when outsourcing computation
+inside which users’ private data is decrypted and computed
+                                                                                     to an untrusted server is a huge security problem. When
+upon. These processors need to interact with untrusted ex-
+                                                                                     an untrusted server receives private data from a user, the
+ternal memory. Even if we encrypt all data that leaves the
+                                                                                     typical setup places the private/encrypted data along with
+trusted processor, however, the address sequence that goes
+                                                                                     the program in a tamper-proof environment (e.g., secure pro-
+off-chip may still leak information. To prevent this address
+                                                                                     cessor or coprocessor attached to the server), at which point
+leakage, the security community has proposed ORAM (Obliv-
+                                                                                     the data is decrypted and the program is run [13, 23]. Secure
+ious RAM). ORAM has mainly been explored in server/file
+                                                                                     coprocessors such as Aegis [23] and XOM [13] or Trusted
+settings which assume a vastly different computation model
+                                                                                     Platform Module (TPM) based systems generally assume
+than secure processors. Not surprisingly, naı̈vely applying
+                                                                                     the program being run is trusted–that is, not intentionally
+ORAM to a secure processor setting incurs large performance
+                                                                                     malicious and believed to be free of bugs that could leak
+overheads.
+                                                                                     information about the private data, through pin traffic for
+   In this paper, a recent proposal called Path ORAM is
+                                                                                     example.
+studied. We demonstrate techniques to make Path ORAM
+                                                                                        Having a trusted program is a lofty and sometimes im-
+practical in a secure processor setting. We introduce back-
+                                                                                     practical assumption; the program’s source code may be
+ground eviction schemes to prevent Path ORAM failure and
+                                                                                     complex or even hidden and therefore not certified by the
+allow for a performance-driven design space exploration. We
+                                                                                     user. For example, the user may request that a program
+propose a concept called super blocks to further improve Path
+                                                                                     (e.g., medical diagnosis software) be run on the data, but
+ORAM’s performance, and also show an efficient integrity
+                                                                                     not know the details of the software. The server itself may
+verification scheme for Path ORAM. With our optimizations,
+                                                                                     be honest-but-curious or even malicious. Security is bro-
+Path ORAM overhead drops by 41.8%, and SPEC bench-
+                                                                                     ken when the server can learn something about the private
+mark execution time improves by 52.4% in relation to a
+                                                                                     data by applying the client program or some other curious
+baseline configuration. Our work can be used to improve the
+                                                                                     program to the encrypted data and monitoring the secure
+security level of previous secure processors.
+                                                                                     processor’s side channels such as external pin traffic.
+                                                                                        We note that some efforts to limit leakage through memory
+                                                                                     access patterns (e.g., HIDE [30]) have applied random shuf-
+                                                                                     fling to small chunks of memory. While HIDE and related
+                                                                                     techniques are quite efficient, obfuscation over small chunks
+∗
+  Christopher Fletcher was supported by a National Sci-                              does not achieve security when the untrusted server specifies
+ence Foundation Graduate Research Fellowship, Grant No.                              the client program (see Section 6.2).
+1122374, and a DoD National Defense Science and Engi-                                   Completely stopping information leakage through memory
+neering Graduate Fellowship. This research was partially                             access patterns requires the use of Oblivious RAMs (ORAMs)
+supported by the DARPA Clean-slate design of Resilient,                              [7, 15, 8]. ORAMs make the sequence of memory locations
+Adaptive, Secure Hosts (CRASH) program under contract                                accessed indistinguishable from a random sequence of ac-
+N66001-10-2-4089. The opinions in this paper don’t neces-
+sarily represent DARPA or official US policy.                                        cesses, from a cryptographic standpoint. There has been
+                                                                                     significant follow-up work that has resulted in more efficient
+                                                                                     ORAM schemes [19, 21]. But till recently, ORAM has been
+                                                                                     assumed to be too expensive to integrate into a processor
+Permission to make digital or hard copies of all or part of this work for            from a performance overhead standpoint.
+personal or classroom use is granted without fee provided that copies are               Our focus in this paper is on Path ORAM, a recent ORAM
+not made or distributed for profit or commercial advantage and that copies           construction introduced in [20]. A recently-proposed secure
+bear this notice and the full citation on the first page. To copy otherwise, to      processor architecture called Ascend performs encrypted
+republish, to post on servers or to redistribute to lists, requires prior specific   computation assuming untrusted programs and furthermore
+permission and/or a fee.
+ISCA ’13 Tel-Aviv, Israel                                                            uses Path ORAM to obfuscate memory access patterns [3,
+Copyright 2013 ACM 978-1-4503-2079-5/13/06 ...$15.00.                                4]. We use the Path ORAM configuration in [3] as a baseline
+in this paper. Our focus here is on optimizing the Path              mode), which means that with overwhelming probability
+ORAM primitive in a secure processor setting, so it can be           the bitstring making up each block in memory will change.
+more efficiently integrated into all types of secure processors,     With this scheme, the access pattern is independent of the
+including Ascend.                                                    program or its data but clearly it will have unacceptable
+                                                                     overheads (on order the size of the memory). Modern ORAM
+1.2    Our Contribution                                              schemes achieve the same level of security through being
+  We believe ORAM is a useful cryptographic primitive in             probabilistic. In this work, we focus on a recent proposal
+many secure architecture settings, but it has not received           called Path ORAM [20] because of its practical performance
+much attention from the architecture community thus far.             and simplicity.
+In this paper, we make the following contributions:                     ORAM assumes that the adversary sees transcriptT (P (M ))
+   1. We present optimizations to Path ORAM to make it               as opposed to other program state for P (M ). A trusted
+      more suitable for implementation in a secure processor         ORAM client algorithm, which we refer to as the ORAM
+      setting;                                                       interface, translates program memory requests into random-
+   2. We give a provably-secure background eviction scheme           looking requests that will be sent to an untrusted external
+      that prevents so-called Path ORAM failure (defined in          memory where data is actually stored. (In our secure proces-
+      Section 2) and enables more efficient ORAM configura-          sor setting, the ORAM interface is analogous to a memory
+      tions;                                                         controller.) Note that the ORAM interface’s job is only to
+   3. We shrink the dimensions of failure probability and            protect against leakage through transcriptT (P (M )), given a
+      performance overhead to a single dimension, allowing           T fixed across all transcripts. If the adversary compares two
+      for easy design space exploration;                             transcripts of different length, clearly the adversary can tell
+   4. We propose the notion of super blocks, further improv-         them apart. Furthermore, when each access in the transcript
+      ing Path ORAM performance;                                     is made can leak information. Ascend [3, 4] deals with these
+   5. We show how to efficiently implement Path ORAM on              leakage channels by forcing periodic requests of ORAM and
+      commodity DRAM;                                                predetermined program running time. However, this paper
+   6. We show that combining all of our optimizations results        will focus only on making the ORAM primitive as efficient
+      in a 41.8% reduction in Path ORAM overhead and a               as possible since it is a least-common-denominator in any
+      52.4% improvement on SPEC benchmarks execution                 scheme.
+      time in relation to a baseline Path ORAM configuration;
+      and                                                            2.1    Basic Path ORAM
+   7. We propose an efficient integrity verification layer for          In Path ORAM, the external memory is structured as a
+      Path ORAM.                                                     balanced binary tree, where each node is a bucket that can
+  Integrity verification [6] and encryption [13] [23] of mem-        hold up to Z blocks. The root is referred to as level 0, and the
+ory contents were initially considered difficult to do without       leaves as level L. This gives a tree with L + 1 levels, holding
+serious performance degradation prior to architectural re-           up to N = Z(2L+1 − 1) data blocks (which are analogous to
+search (e.g., [22], [28], [26], [10]) that addressed processor       processor cache lines in our setting). The remaining space
+performance bottlenecks. We take a similar first step for            is filled with dummy blocks that can be replaced with real
+Oblivious RAM in this paper.                                         blocks as needed. As with data blocks in the naı̈ve memory
+                                                                     scan scheme, each block in the ORAM tree is encrypted with
+1.3    Paper Organization                                            randomized encryption.
+   We give background on ORAM and describe Path ORAM                    The ORAM interface for Path ORAM is composed of two
+in Section 2. Our improvements to Path ORAM are described            main structures, a stash 1 and a position map, and associated
+in Section 3, and evaluation results are provided in Section 4.      control logic. The position map is an N -entry lookup table
+Section 5 introduces a efficient integrity verification scheme       that associates the program address of each data block with
+for Path ORAM. Related work is described in Section 6, and           a leaf in the ORAM tree. The stash is a memory that stores
+we conclude the paper in Section 7.                                  up to a small number, C, of data blocks from the ORAM
+                                                                     tree at a time. Now we describe how Path ORAM works.
+2.    OBLIVIOUS RAM                                                  Readers can refer to [20] for a more detailed description.
+                                                                        At any time, each data block stored in the ORAM is
+   Suppose we are given program P with input M and any
+                                                                     mapped (at random) to one of the 2L leaves in the ORAM
+other program P 0 with input M 0 and compare the first T
+                                                                     tree via the position map (i.e., ∀ leaves l and blocks b,
+memory requests made by each (denoted transcriptT (P (M ))
+                                                                     Prob(b is mapped to l) = 1/2L ). Path ORAM’s invariant
+and transcriptT (P 0 (M 0 ))). A transcript is a list of requests:
+                                                                     (Figure 1) is: If l is the leaf currently assigned to some block
+each request is composed of an address, operation (read
+                                                                     b, then b is stored (a) in some bucket on the path from the
+or write) and data (if the operation is a write). Oblivi-
+                                                                     root of the ORAM tree to leaf l, or (b) in the stash within
+ous RAM (ORAM) guarantees that transcriptT (P (M )) and
+                                                                     the ORAM interface. The path from the root to leaf l is also
+transcriptT (P 0 (M 0 )) are computationally indistinguishable.
+                                                                     referred to as path l.
+Crucially, this is saying that the access pattern is independent
+                                                                        Initially, the ORAM is empty and the position map asso-
+of the program and data being run.
+                                                                     ciates each program address with a random leaf. Suppose a
+   A simple ORAM scheme that satisfies the above property
+                                                                     program wants to access some block b with program address
+is to read/write the entire contents of the program memory
+                                                                     u. It makes the request through the ORAM interface via
+to perform every load/store. To hide whether a particular
+                                                                     accessORAM(u, op, b0 ):
+block was needed in the memory scan (and if it was, whether
+the operation was a read or a write), every block must be            1
+                                                                       This is the local cache in [20]. We changed the term to
+encrypted using randomized encryption (e.g., AES in CTR              distinguish it from a processor’s on-chip cache.
+                                                                       L
+                  Leaf 1                         Leaf l = 6    Leaf 2 = 8    2.2     Randomized Encryption for Path ORAM
+    Level L = 3                                                                 The Path ORAM tree and stash have to store a (leaf,
+                                                                             program address, data) triplet for each data block. Let B be
+       Level 2                                                               the data block size in bits. Each leaf is labeled by L bits and
+                                                                             the program address is stored in U = dlog2 N e bits. Then
+       Level 1                                      fl        Z = 4 blocks   each bucket contains Z(L + U + B) bits of plaintext. As
+                                              to lea
+                                         Path                                mentioned, the protocol requires randomized encryption over
+       Level 0                                                               each block (including dummy blocks) in external memory,
+       External memory                                                       adding extra storage to each bucket. We first introduce a
+       ORAM interface       Stash stores up to C blocks                      strawman randomized encryption scheme, and then propose
+                                      Stash                                  a counter-based randomized encryption scheme to reduce the
+                                                                             bucket size.
+Figure 1: A Path ORAM of L = 3 levels. At any                                2.2.1    Strawman scheme
+time, blocks mapped to leaf l = 6 can be located in
+                                                                                A strawman scheme to fully encrypt a bucket (used in
+any of the shaded structures (i.e., on path 6 or in
+                                                                             [3]) is based on AES-128: On a per-bucket basis, apply the
+the stash).
+                                                                             following operation to each block in the bucket:
+                                                                                1. Generate a random 128-bit key K 0 and encrypt K 0
+    1. Look up the position map with u, yielding leaf label l.                      using the processor’s secret key K (i.e., AESK (K 0 )).
+    2. Read and decrypt all the blocks along path l. Add all                    2. Break up the B plaintext bits into 128-bit chunks (for
+       the real blocks to the stash. Path ORAM’s invariant                          AES) and apply a one-time-pad (OTP) to each chunk
+       guarantees that if block b exists, it must be in the stash                   that is generated through K 0 (i.e., to encrypt chunki ,
+       at this point.                                                               we form the ciphertext AESK 0 (i) ⊕ chunki ).
+    3. If op = read, return b if it exists; otherwise return nil.            The encrypted block is the concatenation of AESK (K 0 ) and
+       If op = write, replace b with b0 if it exists; otherwise              the OTP chunks, and the encrypted bucket is the concate-
+       add a new block b0 to the stash.                                      nation of all of the Z encrypted blocks. Thus, this scheme
+    4. Replace l with a new randomly-selected label l0 .                     gives a bucket size of M = Z(128 + L + U + B) bits where
+    5. Evict and encrypt as many blocks from the updated                     Z(L + U + B) is the number of plaintext bits per bucket from
+       stash into path l in the ORAM tree. If there is space                 the previous section. Note that since we are using OTPs,
+       in any of the buckets along the path that cannot be                   each triplet of (L + U + B) bits does not have to be padded
+       filled with data blocks, fill that space with encryptions             to a multiple of 128 bits.
+       of dummy blocks.
+We will refer to steps 2-5 as accessPath(u, l, l0 , op, b0 ) later in        2.2.2    Counter-based scheme
+the paper.                                                                     The downside to the strawman scheme is the extra 128 bits
+   On a path read, all the blocks (including dummy blocks)                   of overhead per block that is used to store AESK (K 0 ). We
+are read and decrypted, but only real blocks are stored into                 can reduce this overhead by a factor of 2 · Z by introducing
+the stash. For example in Figure 2, the dummy block in leaf                  a 64-bit counter per bucket (referred to as BucketCounter).
+3 is not put into the stash. Address u = 0 is reserved for                   To encrypt a bucket:
+dummy blocks.                                                                   1. BucketCounter ← BucketCounter + 1.
+   Step 4 is the key to Path ORAM’s security: whenever                          2. Break up the plaintext bits that make up the bucket into
+a block is accessed, that block is randomly remapped to a                          128-bit chunks. To encrypt chunki , apply the following
+new leaf in the ORAM tree (see Figure 2 for an example).                           OTP: AESK (BucketID||BucketCounter||i) ⊕ chunki ,
+accessORAM() leaks no information on the address accessed,                         where BucketID is a unique identifier for each bucket
+because a randomly selected path is read and written on every                      in the ORAM tree.
+access regardless of the program memory address sequence.                    The encrypted bucket is the concatenation of each
+Furthermore, since data/dummy blocks are put through                         chunk along with the BucketCounter value in the clear.
+randomized encryption, the attacker will not be able to tell                 BucketCounter is set to 64 bits so that the counter will not
+which block (if any) along the path is actually needed.                      roll over. BucketCounter does not need to be initialized; it
+   Step 5 is the ORAM ‘shuffle’ operation from the litera-                   can start with any value.
+ture [8]. The idea is that as blocks are read into the stash,                  This scheme works due to the insight that buckets are
+in order to keep the stash size small, step 5 tries to write as              always read/written atomically. Seeding the OTP with
+many blocks to the tree as possible, and tries to put each                   BucketID is important: it ensures that two distinct buckets
+block as close to the leaves as possible. In the top right box               in the ORAM tree will not have the same OTP. A new ran-
+(# 3) in Figure 2: (b, 1) can only go to the root bucket since               dom key K is picked each time a program starts, so that the
+it only shares the root bucket in common with the path 3;                    OTPs used across different runs will be different to defend re-
+(c, 2) can no longer be written back to the tree at all since it             play attacks. With this scheme, M = Z(L + U + B) + 64 bits
+only shares the root bucket with path 3, and the root bucket                 which we assume for the rest of the paper.
+is now full; (d, 4) can be mapped back to the bucket between
+the leaf and the root; no block goes to leaf 3, so that bucket               2.3     Hierarchical Path ORAM
+needs to be filled up with the encryption of a dummy block.                    The N · L-bit position map is usually too large, especially
+After all of the above computation is done, the ORAM inter-                  for a secure processor’s on-chip storage. For example, a 4 GB
+face writes back the path in a data-independent order (e.g.,                 Path ORAM with a block size of 128 bytes and Z = 4 has
+from the root to the leaf).                                                  a position map of 93 MB. The hierarchical Path ORAM
+      Leaf 1          Leaf 2             Leaf 3          Leaf 4   Leaf 1          Leaf 2            Leaf 3             Leaf 4   Leaf 1          Leaf 2            Leaf 3          Leaf 4
+       f, 1                                               a, 4     f, 1                                                          f, 1                                              a, 4
+
+               e, 1                               b, 3                     e, 1                                                          e, 1                              d, 4
+                                                                  Remap block B to
+     Read path 3 into stash       c, 2                                                                                           Write back path 3         b, 1
+                                                                  a new random leaf
+          Stash       d, 4                                   1                     d, 4 c, 2 b, 1                          2                            c, 2                          3
+      Leaf 1          Leaf 2             Leaf 3          Leaf 4   Leaf 1          Leaf 2            Leaf 3             Leaf 4   Leaf 1          Leaf 2            Leaf 3          Leaf 4
+       f, 1                                               a, 4                                                          a, 4     f, 1                                              a, 4
+
+               e, 1                               d, 4                                                         d, 4                      e, 1                              d, 4
+                                                                  Remap block B and                                              Write back path 1
+     Read path 1 into stash       b, 1                                                                                                                     c, 2
+                                                                  replace data with B’
+                               c, 2                          4                    b’, 4   c, 2   e, 1   f, 1               5                    b’, 4                                 6
+
+Figure 2: An example Path ORAM operation (Z = 1 and C = 4) for reading block b and then updating b to
+be b0 . Each block has the format: ‘block identifier’,‘leaf label’ (e.g., (b, 3)). If the program address for b is u,
+steps 1-3 correspond to accessORAM(u, read, −) and steps 4-6 are accessORAM(u, write, b0 ) from Section 2.1. An
+adversary only sees the ORAM interface read/write two random paths (in this case path 3 and path 1).
+
+
+addresses this problem by storing the position map in an                                              4. Perform accessPath(u1 , l1 , l10 , op, b01 ) on ORAM1 . This
+additional ORAM (this idea was first mentioned in [21]).                                                 completes the operation.
+  We will refer to the first ORAM in a hierarchy as the                                            accessPath() is defined in Section 2.1.
+data (Path) ORAM or ORAM1 . ORAM1 ’s position map                                                    A hierarchical Path ORAM requires an additional state ma-
+will now be stored in a second ORAM ORAM2 . If ORAM2 ’s                                            chine to decide which ORAM is being accessed and requires
+position map is still too large, we can repeat the pro-                                            additional storage for each ORAM’s stash.
+cess with an ORAM3 or with however many ORAMs are
+needed. ORAMi , (i ≥ 1) are referred to as position map                                            2.4         Path ORAM Storage & Access Overhead
+ORAMs. To perform an access to the data ORAM in                                                       To store up to N · B data bits, the Path ORAM tree uses
+a hierarchy of H ORAMs, we first look up the on-chip                                               (2L+1 − 1) · M bits, where M = Z(L + U + B) + 64 as defined
+position map for ORAMH , then perform an access to                                                 in Section 2.2.2. In practice, the Path ORAM tree would be
+ORAMH , ORAMH−1 , . . . , ORAM1 . Each ORAM lookup                                                 stored in DRAM. In that case M should be rounded up to
+yields the path to access in the next ORAM.                                                        a multiple of DRAM access granularity (e.g. 64 bytes). For
+  To be concrete, we give an example with a 2-level hier-                                          a hierarchical ORAM with H ORAMs,      P the on-chip storage
+archical Path ORAM. Let Nh , Lh , Bh , Mh , Ch , and Zh                                            includes the stash for each ORAM, H       i=1 Ci (Li + Ui + Bi )
+be the parameters for ORAMh (h = 1, 2, variable names                                              bits in total, and the NH · LH -bit position map for ORAMH .
+are analogous to Section 2.1). Since the position map of                                              We define Path ORAM Access Overhead as the ratio
+ORAM1 has N1 entries and each block in ORAM2 is able                                               between the amount of data moved and the amount of useful
+to store k2 = bB2 /L1 c labels, ORAM2 ’s capacity must be at                                       data per ORAM access. In order to access B bits (one
+least N2 = dN1 /k2 e ≈ N1 · L1 /B2 . The number of levels in                                       data block) in Path ORAM, (L + 1)M bits (an entire path)
+ORAM2 is L2 = dlog2 N2 e − 1.                                                                      have to be read and written, giving Access Overhead =
+  The invariant is, if some data block b1 in ORAM1 has                                              2(L + 1)M
+                                                                                                                . The access overhead of hierarchical Path ORAM
+program address u1 , then                                                                                B                 PH
+   1. there exists a block b2 in ORAM2 with program address                                                                   i=1 2(Li + 1)Mi
+                                                                                                   is similarly defined as                     . The denominator
+      u2 = bu1 /k2 c + 12 ; the i = u1 − (u2 − 1)k2 -th leaf label                                                                  B1
+      stored in b2 equals l1 .                                                                     is B1 because only the block in data ORAM is needed by
+   2. For h = 1, 2, bh is mapped to a uniformly random leaf                                        the processor.
+      lh ∈ {1, . . . , 2Lh } in ORAMh ’s tree; bh is either in some
+      bucket along path lh in ORAMh ’s tree, or in ORAMh ’s                                        2.5         Limitations of Path ORAM for Secure
+      stash (the Path ORAM invariant holds for each ORAM                                                       Processors
+      in the hierarchy).                                                                             As mentioned, Path ORAM was not originally designed
+  Given the above invariants, accessHORAM(u1 , op, b01 ) be-                                       for secure processors. Below we list the limiting factors for
+low describes a complete 2-level hierarchical ORAM access:                                         Path ORAM in a secure processor setting, and briefly talk
+   1. Generate random leaf labels l10 and l20 . Determine i and                                    about how we will address them.
+      u2 as described in the invariant.
+   2. Lookup ORAM2 ’s position map with u2 , yielding l2 .                                          2.5.1             Stash overflow
+   3. Perform accessPath(u2 , l2 , l20 , write, b02 ) on ORAM2 ,                                     Path ORAM fails when its stash overflows. Despite the
+      yielding block b2 (as described in the invariant). Record                                    write-back operation, blocks can still accumulate in Path
+      l1 , the ith leaf label in b2 . Replace l1 with l10 to get b02 .                             ORAM’s stash. When a block is remapped on an access, the
+                                                                                                   probability that it can be written back to the same path is
+2                                                                                                  low. This may cause the total number of blocks in the stash
+  The +1 offset is because address u2 = 0 is reserved for
+dummy blocks in ORAM2 .                                                                            to increase by one after an access.
+                               1.0E+00
+                                                                              3.1     Background Eviction
+     P(blocks in stash >= m)   1.0E-02
+
+                               1.0E-04
+                                                                              3.1.1    Proposed background eviction scheme
+                                                           Z=1   Z=2             To be usable, a background eviction scheme must (a) not
+                               1.0E-06                                        change the ORAM’s security guarantees, (b) make the prob-
+                                                           Z=3   Z=4
+                               1.0E-08                                        ability of stash overflow negligible and (c) introduce as little
+                                         1       10        100         1000   additional overhead to the ORAM’s normal operation as
+                                                       m
+                                                                              possible. For instance, a strawman scheme could be to
+                                                                              read/write every bucket in the ORAM tree when stash oc-
+Figure 3: The probability that the number of blocks                           cupancy reaches a threshold—clearly not acceptable from a
+in the stash exceeds a certain threshold for different                        performance standpoint.
+Z, in a 4 GB Path ORAM with 2 GB working set                                     Unfortunately, the strawman scheme is also not secure.
+and an infinitely large stash.                                                We make a key observation that if background evictions
+                                                                              occur when stash occupancy reaches a threshold, the fact
+  Figure 3 gives the cumulative distribution of stash oc-                     that background evictions occurred can leak privacy because
+cupancy for a 4 GB Path ORAM with 2 GB working set                            some access patterns fill up the stash faster than others. For
+and different Z, assuming an infinitely large stash. In this                  example, if a program keeps accessing the same block over
+experiment, we take a data point after every access and                       and over again, the requested block is likely to be already in
+show the histogram. In particular, Figure 3 shows the prob-                   the stash—not increasing the number of blocks in the stash.
+ability that the number of blocks in the stash exceeds a                      In contrast, a program that scans the memory (i.e., accesses
+certain threshold C, which is equivalent to the failure prob-                 all the blocks one by one) fills up the stash much faster. If an
+ability with a stash of size C. Even with a stash size of                     attacker realizes that background evictions happen frequently,
+1000 blocks, Path ORAM with Z ≤ 2 always fails and Path                       the attacker can infer that the access pattern of the program
+ORAM with Z = 3 fails with ∼ 10−5 probability. This                           is similar to a memory scan and can possibly learn something
+problem can be alleviated by making Z ≥ 4. However, a                         about private data based on the access pattern.
+larger Z increases Access Overhead (Section 2.4). We will                        One way to prevent attacks based on when background
+introduce background eviction—a scheme to empty the stash                     evictions take place is to make background evictions indis-
+when it fills—to eliminate Path ORAM failure probability                      tinguishable from regular ORAM accesses. Our proposed
+in Section 3.1.                                                               background eviction scheme prevents Path ORAM stash over-
+                                                                              flow using dummy load/stores. To prevent stash overflow,
+2.5.2                           Access latency                                we stop serving real memory requests and issue dummy re-
+   To access a data block/cache line, a normal processor will                 quests whenever the number of blocks in the stash exceeds
+initiate a fast page or burst command to a DRAM to access                     C − Z(L + 1). (Since there can be up to Z(L + 1) real blocks
+specifically the cache line of interest (B bits). By contrast,                on a path, the next access has a chance to overflow the stash
+Path ORAM moves hundreds of times more data (given by                         at this point.) A dummy access reads and decrypts a random
+Access Overhead) than a normal processor does per access,                     path and writes back (after re-encryption) as many blocks
+significantly increasing the memory access latency.3                          from the path and stash as possible. A dummy access will at
+   Decreasing Z can proportionally decrease Path ORAM’s                       least not add blocks to the stash because all the blocks on
+access overhead. However, such configurations are precluded                   that path can at least go back to their original places (note
+because they significantly increase the failure probability                   that no block is remapped on a dummy access). Furthermore,
+(Figure 3). In Section 4.1 we will use our background eviction                there is a possibility that some blocks in the stash will find
+technique to make these higher performance configurations                     places on this path. Thus, the stash cannot overflow and
+possible in a secure processor setting.                                       Path ORAM cannot fail, by the definition of ORAM fail-
+                                                                              ure we have presented so far, with our background eviction
+2.5.3                           Low DRAM utilization                          scheme. We keep issuing dummy accesses until the number
+  In the original Path ORAM paper [20], the authors suggest                   of blocks in the stash drops below the C − Z(L + 1) threshold,
+setting the maximum number of data blocks in the ORAM                         at which point the ORAM can resume serving real requests
+to the number of buckets, which means only 1/Z of blocks                      again.
+contain valid data (the rest is made up of dummy blocks). As                     Our background eviction scheme can be easily extended to
+with trying to reduce latency, increasing the number of valid                 a hierarchical Path ORAM. If the stash of any of the ORAMs
+blocks in the ORAM, while keeping the ORAM capacity and                       in the hierarchy exceeds the threshold, we issue a dummy
+Z fixed, leads to a larger failure probability. In Section 4.1.3              request to each of the path ORAMs in the same order as a
+we show DRAM utilization can be improved.                                     normal access, i.e., the smallest Path ORAM first and the
+                                                                              data ORAM last.
+                                                                                 Livelock. Our proposed background eviction scheme does
+3.        PATH ORAM OPTIMIZATION                                              have an extremely low probability of livelock. Livelock occurs
+  We now describe techniques to improve Path ORAM in a                        when no finite number of background evictions is able to
+secure processor context.                                                     reduce the stash occupancy to below C −Z(L+1) blocks. For
+                                                                              example, all blocks along a path may be mapped to the same
+                                                                              leaf l and every block in the (full) stash might also map to
+                                                                              leaf l. In that case no blocks in the stash can be evicted, and
+3                                                                             dummy accesses are continually performed (this is similar
+  In fact, Path ORAM latency accounts for most of the per-
+formance overhead in the Ascend secure processor [3, 4].                      to a program hanging). However, the possibility of such a
+                                                                                                        2.2
+scenario is similar to that of randomly throwing 32 million                                                       Insecure eviction     Proposed Background Eviction
+
+
+
+
+                                                                                 Average CPL between
+                                                                                 consecutive accesses
+balls (blocks) to 16 million bins (leafs) with more than 200                                            2.1
+balls (stash size) landing into the same bin—astronomically                                              2
+small (on the 10−100 scale). Therefore, we do not try to detect                                         1.9
+or deal with this type of livelock. We note that livelock does                                          1.8
+not compromise security.                                                                                1.7
+
+3.1.2    Security of the proposed background eviction                                                   1.6
+                                                                                                              0         20            40        60       80        100
+   Our background eviction scheme does not leak any informa-                                                                           Experiment
+tion. Recall that the original Path ORAM (with an infinite
+stash and no background eviction) is secure because, inde-                 Figure 4: Average Common Path Length between
+pendent of the memory requests, an observer sees a sequence                consecutively-accessed paths with the insecure evic-
+of random paths being accessed, denoted as                                 tion scheme and the proposed background eviction
+                                                                           scheme. This attack compromises the insecure evic-
+                     P = {p1 , p2 , . . . , pk , . . . } ,
+                                                                           tion scheme.
+where pk is the path that is accessed on kth memory ac-
+cess. Each pk , (k = 1, 2, . . . ) follows a uniformly random
+distribution and is independent of any other pj in the se-                 favor of the eviction of um . So if this eviction scheme is
+quence. Background eviction interleaves another sequence of                used, the average CPL between consecutive paths in Q will
+random paths qm caused by dummy accesses, producing a                      be significantly smaller than the expected value 2 − 21L . We
+new sequence                                                               mount this attack 100 times on a Path ORAM with L = 5,
+                                                                           Z = 1 and C − Z(L + 1) = 2. Figure 4 shows that our attack
+          Q = {p1 , p2 , . . . , pk1 , q1 , . . . , pk2 , q2 , . . . } .   can detect the insecure evictions. The average CPL of our
+                                                                           proposed background eviction scheme is 1.979, very close to
+Since qm follows the same uniformly random distribution                    the expected value 2 − 215 ≈ 1.969, while the average CPL of
+with pk , and qm is independent of any pk and any qn (n 6=                 the insecure eviction scheme is 1.79.
+m), Q also consists of randomly selected paths, and thus                     There are other eviction schemes that are harder to break.
+is indistinguishable from P . This shows the security of the               For example, an eviction scheme can randomly remap one
+proposed background eviction.                                              of the blocks in the stash and access a random path. This
+                                                                           scheme creates no dependency between consecutive accesses
+3.1.3    Examples of insecure eviction schemes
+                                                                           and thus can defeat the above attack. However, it still tends
+   We point out that attempts to eliminate livelock (Sec-                  to remap blocks from congested paths to less congested paths,
+tion 3.1.1) are likely to break security. We examine the                   and hence may be broken through more sophiscated attacks.
+following potentially insecure eviction scheme: When the                   We do not discuss these schemes and the corresponding
+number of blocks in the stash reaches the threshold, we                    attacks since they are tangential to the main topic of this
+randomly access a block that is in the stash (referred to as               paper.
+the block remapping scheme). This scheme will not livelock
+because the blocks in the stash will gradually get remapped                3.1.4                        Impact on performance
+and ‘escape’ the congested path. Unfortunately, this is also                 We modify the definition of access overhead defined in
+why security breaks.                                                       Section 2.4, taking into account dummy accesses introduced
+   We first define CPL(p, p0 ), the Common Path Length of                  by background eviction,
+path p and p0 , which is the number of buckets shared by
+the two paths. Given arbitrary p and p0 , CPL(p, p0 ) may                                                                              RA + DA 2(L + 1)M
+                                                                                                   Access Overhead =                                                     (1)
+be between 1 and L + 1 (two paths at least share the root                                                                                RA        B
+bucket, and there are L + 1 levels in total). Using Figure
+                                                                           where RA is the number of real accesses and DA is the num-
+1 as an example, CPL(1, 2) = 3 and CPL(3, 8) = 1. Given
+                                                                           ber of dummy accesses. The access overhead of hierarchical
+an ORAM tree of L + 1 levels, if p and p0 are drawn from a
+                                                                           Path ORAM is defined similarly as
+uniform distribution, then
+                                                                                                             PH
+                                
+                                    1
+                                                                                                 RA + DA i=1 2(Li + 1)Mi
+                                 l, 1 ≤ l ≤ L 
+                                                                             Access Overhead =                                . (2)
+                                                                                                     RA              B1
+                                                 
+         P CPL(p, p0 ) = l =
+                                  2                ,
+                                 1 , l =L+1 
+                                                                           Though dummy accesses waste some cycles, background
+                                   2 L
+                                                                           eviction now allows more efficient parameter settings that
+                    0          1                                         were previously prohibited due to high failure probability.
+         E CPL(p, p ) = 2 − L .
+                                2                                          We will show that background eviction improves the overall
+  For the proposed secure background eviction scheme, the                  performance in Section 4.1.
+average CPL should be very close to the expectation. How-
+ever, for the sequence Q with the block remapping eviction                 3.2             Super Blocks
+scheme, each qm (an access for eviction) is the leaf label of                 So far, we have tried to reduce the amount of data moved
+block um that is in the stash at that point. Note that a block             per ORAM access through background eviction and design
+mapped to path p is less likely to be evicted to the ORAM                  space exploration. Another way to improve Path ORAM’s
+tree if the accessed path p0 shares a shorter common path                  efficiency is to increase the amount of useful data per ORAM
+with p. Therefore, the fact that block um is in the stash                  access, by loading multiple useful blocks on an ORAM ac-
+suggests that the access prior to it, which is pkm , is not in             cess. However, this is almost impossible in the original Path
+ORAM, since blocks are randomly dispersed to all the leaves               read read path   write write path       D decrypt         E encrypt
+and are unlikely to reside on the same path.                         ORAM
+   To load a group of blocks on a single access, these blocks          H     read D E write                                       return   finish
+                                                                      H-1                      read D E write                      data    access
+have to be intentionally mapped to the same leaf in the               …                                               …
+ORAM tree. We call such a group of blocks a super block. It            1                                                      read D E write
+is important to note that the blocks within a super block S                                         (a)
+                                                                       H     read D     E                     write
+do not have to reside in the same bucket. Rather, they only           H-1             read D    E                     write
+have to be along the same path so that an access to any of            …                        …                                …
+                                                                       1                            read D                E         write
+them can load all the blocks in S.
+   When a block b ∈ S is evicted from on-chip cache, it is                                           (b) return                        finish
+                                                                                                          data                        access
+put back into the ORAM stash without waiting for other
+blocks in S. At this point it can find its way to the ORAM          Figure 5: The access order in (b) hides encryption
+tree alone. When other blocks in S get evicted from on-chip         latency and can return data earlier than (a).
+cache at a later time, they will be assigned and evicted to the
+same path as b. We remark that this is the reason why super
+blocks are not equivalent to having larger blocks (cache lines):    3.3     Other Optimizations
+a cache line is either entirely in on-chip cache, or entirely in
+main memory.                                                        3.3.1     Exclusive ORAM
+                                                                       When connected to a processor, we design ORAM to be
+3.2.1    Merging scheme                                             exclusive, i.e., any block in on-chip cache is not in ORAM.
+  Super blocks create other design spaces for Path ORAM,            When a block (cache line) in ORAM is requested, the ORAM
+such as super block size, which blocks to merge, etc. In            interface returns the block to on-chip cache and removes the
+this paper, we only merge adjacent blocks in the address            block from ORAM. If the target block belongs to a super
+space into super blocks. We believe this can exploit most           block, then the entire super block is removed from ORAM
+of the spatial locality in an application, while keeping the        and put into on-chip cache. This guarantees that ORAM
+implementation simple. We use the following simple scheme.          never has a stale copy of a block. So when a dirty cache
+  Static merging scheme: only merge adjacent blocks                 line is evicted from on-chip cache, it can be directly put
+(cache lines) into super blocks of a fixed size. The super          into the Path ORAM’s stash without accessing any path. In
+block size is determined and specified to the ORAM interface        contrast, if the ORAM is inclusive, it may contain a stale
+before the program starts. At initialization stage, data blocks     copy of the evicted block (if the block has been modified by
+are initially written to ORAM, and the ORAM interface               the processor). Then the ORAM interface needs to make an
+simply assigns the same leaf label to the blocks from the           access to update the stale copy in the ORAM.
+same super block. The additional hardware required is small.           Let us consider the scenario that most favors an inclusive
+  We believe dynamically splitting/merging super blocks             ORAM: a program that scans memory and never modifies
+based on temporal locality would yield better performance.          any block (all blocks are read-only). In this case, all the
+We leave such schemes to future work.                               blocks evicted from the last-level cache are clean. In the
+                                                                    inclusive ORAM, each last-level cache miss randomly remaps
+3.2.2    Security of super blocks                                   the requested block. In the exclusive ORAM, the requested
+   For the same reasons as background eviction, an access to        block is removed after being read into the stash. Another
+a super block must be indistinguishable from an access to           block, which is mapped to a random leaf, is evicted from
+a normal block for security reasons. In our scheme, a super         the last-level cache and put into the stash to make space for
+block is always mapped to a random leaf in the ORAM tree            the requested block. So the inclusive ORAM and exclusive
+in the same way as a normal block. If any block in the super        ORAM still add the same number of blocks to the stash, per
+block is accessed, all the blocks are moved from ORAM to            access. Note that an exclusive ORAM should perform better
+on-chip cache and also remapped to a new random leaf. A             when there are dirty cache lines evicted from on-chip cache.
+super block access also reads and writes a path, which is              It is also worth pointing out that in a conventional proces-
+randomly selected at the previous access to this super block.       sor, a DRAM access is required if a dirty block needs to be
+This is exactly the Path ORAM operation. Splitting/merging          written back to main memory. In that case, the access over-
+super blocks is performed on-chip and is not revealed to an         head of Path ORAM would be lower than what we defined
+observer.                                                           in Equations 1 and 2.
+3.2.3    Impact on performance                                      3.3.2     Hierarchical ORAM access order
+   The super block scheme improves the access overhead by
+                                                                       For a hierarchical ORAM {ORAM1 , ORAM2 , . . . ,
+a factor of |S| (the super block size in terms of blocks), if the
+                                                                    ORAMH } (ORAM1 is the data ORAM and ORAMH is
+|S| blocks returned to the processor on a single access do have
+                                                                    the smallest position map ORAM), instead of perform-
+locality. In this case, performance is improved by reducing
+                                                                    ing accessHORAM() as described in Section 2.3 where each
+on-chip cache miss rate. The overhead of super blocks is
+                                                                    ORAM is read and written one by one, we propose the
+more dummy accesses. For example, statically merging super
+                                                                    following more efficient access order, shown in Figure 5.
+blocks of size |S| has similar effects as reducing the Z by a
+                                                                       We first read a path from each ORAM, starting from
+factor of |S|. We investigate the potential performance gain
+                                                                    ORAMH to ORAM1 . While reading ORAMh , the ORAM
+of super blocks in Section 4.3.
+                                                                    interface re-encrypts blocks in ORAMh+1 ’s stash and pre-
+                                                                    pares those blocks to be written back. When ORAM1 is
+                                                                    read, the program data of interest is forwarded to the proces-
+                   Leaf 1
+                                                         L
+                                                   Leaf 2 = 8                                            12
+
+
+
+
+                                                                                      Dummy/Real Ratio
+     Level L = 3                                                                                         10
+                                                                                                          8
+        Level 2                                                                                           6
+                                                                                                          4                      Z=1               Z=2               Z=3
+        Level 1                                                                                           2
+                                                                                                          0
+        Level 0                                                                                                          100           200               400               800
+                                                                                                                                       Stash Size
+        Figure 6: Illustration of subtree locality.
+                                                                   Figure 7: Dummy Accesses / Real Accesses vs.
+sor. Finally, the ORAM interface performs path writeback           Stash Size (in blocks) in a 4 GB Path ORAM with
+operations for each ORAM.                                          2 GB working set.
+  This strategy is better than a read/write each ORAM one                                                                                          802                           921
+by one strategy in the following two aspects. First, it hides                         600
+                                                                                                                   Z=1         Z=2           Z=3         Z=4           Z=8
+the encryption latency by postponing the path writes, leaving                         500
+
+
+
+
+                                                                    Access Overhead
+the ORAM interface enough time to re-encrypt the blocks to                            400
+evict. Second, the ORAM interface can return the requested                            300
+data block after decrypting ORAM1 so that the processor                               200
+can start making forward progress earlier. Note that ORAM                             100
+throughput does not change: the writeback operations must
+                                                                                                0
+occur before the next set of reads.
+                                                                                                              2%         5%    12.5% 25%        50%            67%     75%       80%
+                                                                                                                                    Utilization
+3.3.3      Block size for position map ORAMs
+   Although we set the block size of data ORAM to be 128           Figure 8: Access overhead of different ORAM sizes
+bytes to utilize spatial locality in the programs, all the posi-   for 2 GB working set (e.g., 25% utilization corre-
+tion map ORAMs should use a smaller block size, since all          sponds to 8 GB ORAM).
+we need from a position map ORAM on an access is a leaf
+label, which is typically smaller than 4 bytes. The trade-off
+of a smaller block size is that as block size decreases, the       4.                    EVALUATION
+number of blocks increases and hence the new position map
+grows, and thus more ORAMs may be needed to reduce the             4.1                               Path ORAM Design Space Exploration
+final position map to fit in on-chip storage.                         We first explore the design space of Path ORAM to find
+   The block size for position map ORAMs should not be too         configurations that minimize access overhead in Equations 1
+small because in that case: (1) other storage in a bucket (the     and 2. Background eviction plays an important role: since
+addresses, the leaf labels and the 64-bit counter) dominate;       it eliminates stash overflow, we can perform design space
+and (2) adding an ORAM into the hierarchy introduces one           exploration with a single metric without worrying about Path
+decryption latency and one DRAM row buffer miss latency            ORAM failure probability.
+as discussed in Section 3.3.2.
+                                                                   4.1.1                                 Methodology
+3.3.4      Building Path ORAM on DRAM                                 In all experiments, we use a 128-byte cache line size (= the
+   Previous work on ORAM (and this paper so far) only              block size for the data ORAM), the counter-based random-
+focused on ORAM’s theoretical overhead, the amount of              ized encryption in Section 2.2.2, and assume that each bucket
+extra data moved per access or similar metrics. ORAM has           is padded to a multiple of 64 bytes. In each experiment, 10·N
+to be eventually implemented on commodity DRAM in order            (N is the number of blocks in the ORAM) random accesses
+to be used in secure processors. However, if not properly          are simulated, excluding dummy accesses by background
+done, Path ORAM can incur significantly larger overhead            eviction.
+than the theoretical results when actually built on DRAM.
+For example, DRAM latency is much higher on a row buffer           4.1.2                                 Stash size
+miss than on a row buffer hit. When naı̈vely storing the              Figure 7 shows that for Z ≥ 2, the percentage of dummy
+Path ORAM tree into an array, two consecutive buckets              accesses is low to start, and only drops slightly as the stash
+along the same path hardly have any locality, and it can be        size increases from 100 blocks to 800 blocks. The percentage
+expected that row buffer hit rate would be low. We propose         of dummy accesses for Z = 1 is high—making Z = 1 a bad
+an efficient memory placement strategy to improve Path             design point. We set stash size C = 200 for the rest of the
+ORAM’s performance on DRAM.                                        evaluation.
+   We pack each subtree with k levels together, and treat
+them as the nodes of a new tree, a 2k -ary tree with L+1
+                                                            
+                                                                   4.1.3                                 Utilization
+                                                          k
+levels. Figure 6 is an example with k = 2. We adopt the               In Figure 8 we fix the working set (amount of valid data
+address mapping scheme in which adjacent addresses first           blocks) to be 2 GB and explore how other parameters impact
+differ in channels, then columns, then banks, and lastly rows.     access overhead. ORAM utilization is defined as the number
+We set the node size of the new tree to be the row buffer          of valid data blocks out of the N total blocks in the ORAM.
+size times the number of channels, which together with the         This metric is directly related to DRAM utilization from
+original bucket size determines k.                                 Section 2.5.3.
+                                         371   519   698   802    908                                    600
+                   300                                                                                           ORAM 1   ORAM 2   ORAM 3    ORAM 4     ORAM 5    ORAM 6
+
+
+
+
+                                                                                Access Overhead
+                          Z=1   Z=2                                                                      500
+                   250
+ Access Overhead
+                          Z=3   Z=4                                                                      400
+                   200
+                                                                                                         300
+                   150                                                                                   200
+                   100                                                                                   100
+                    50                                                                                     0
+                     0
+                          1M    4M    16M 64M 256M 1G        2G     4G   16G
+                                          Working Set
+
+Figure 9: Access overhead of different ORAM sizes                              Figure 10: Overhead breakdown for 8 GB hierarchi-
+at 50% Utilization.                                                            cal ORAMs with 4 GB working set. DZ3Pb12 means
+                                                                               data ORAM uses Z=3 and position map ORAMs
+                                                                               have 12-byte block. The final position map is smaller
+   The best performance occurs at Z = 3 with 50% utilization.                  than 200 KB.
+Access overhead increases slightly when utilization is too low
+                                                                                                         4500
+because the path gets longer. But it is not very sensitive to                                                                      naïve      subtree     theoretical
+
+
+
+
+                                                                                Latency in DRAM Cycles
+                                                                                                         4000
+low utilization since doubling the ORAM size only increases                                              3500
+                                                                                                                   1 channel         2 channels           4 channels
+the path length by one. Access overhead also increases when                                              3000
+                                                                                                         2500
+utilization is too high because high utilization results in lots                                         2000
+of dummy accesses. Smaller Z configurations (e.g., Z = 1, 2)                                             1500
+are more sensitive to high utilization: their performance                                                1000
+                                                                                                          500
+deteriorates more rapidly as utilization goes up. In fact, we                                               0
+do not have the results for Z = 1 at utilization ≥ 67% or
+Z = 2 at utilization ≥ 75% because these configurations are
+so inefficient that we cannot finish 10 · N accesses for them.
+   Z = 3 at 67% utilization and Z = 4 at 75% utilization
+still have reasonable performance. This shows that the 1/Z                     Figure 11: Hierarchical ORAM latency in DRAM
+utilization suggested in [21] was too pessimistic.                             cycles assuming 1/2/4 channel(s). Same notations
+                                                                               as with Figure 10.
+4.1.4                    ORAM capacity
+  Figure 9 sweeps ORAM capacity with utilization fixed at
+50%. For ORAMs larger than 256 MB, Z = 3 achieves the                          the 32-byte one. 32-byte position map ORAM block size
+best performance. As the ORAM shrinks in size, the amount                      with Z = 3, 4 reduces access overhead by 41.8% and 35.0%
+of dummy accesses decreases, and the benefit of smaller Z                      compared with the baseline.
+begins to show. For ORAMs between 1 MB to 64 MB, Z = 2
+has the lowest overhead. This suggests that smaller Path                       4.2                             Path ORAM on DRAM
+ORAMs should use smaller Z. Figure 9 also shows that Path                         We use DRAMSim2 [17] to simulate ORAM performance
+ORAM has good scalability; latency increases linearly as                       on commodity DRAM. We assume the data ORAM is 8 GB
+capacity increases exponentially.                                              with 50% utilization (resulting in 4 GB working set); position
+                                                                               map ORAMs combined are less than 1 GB. So we assume a
+4.1.5                    Position map ORAM block size                          16 GB DRAM. We use DRAMSim2’s default DDR3 micron
+   Figure 10 shows the benefits of a small block size for                      configuration with 16-bit device width, 1024 columns per
+position map ORAMs. We vary the block size of position                         row in 8 banks, and 16384 rows per DRAM-chip. So the size
+map ORAMs and give the overhead breakdown. For each                            of a node in our 2k -ary tree (Section 3.3.4) is ch × 128 × 64
+configuration, the number of ORAMs is chosen to get a final                    bytes, where ch is the number of independent channels. We
+position map less than 200 KB. In the figure, DZ3Pb12 means                    evaluate the four best configurations in Figure 10, i.e., data
+the data ORAM uses Z = 3 and position map ORAMs have                           ORAM Z = 3 and 4, and 12-byte/32-byte position map
+12-byte blocks. We show results with both Z = 3 and 4                          ORAM blocks.
+for the data ORAM because static super blocks may need                            Figure 11 shows the data latency (not counting decryption
+Z = 4 to reduce dummy accesses. We fix block size to be 128                    latency) of hierarchical Path ORAMs using the naı̈ve memory
+bytes for data ORAMs and Z = 3 for position map ORAMs                          placement and our subtree strategy, and compares these with
+(except baseORAM). baseORAM is the configuration used in                       the theoretical value, which assumes DRAM always works
+[3]: a 3-level hierarchical Path ORAM where all the three                      at its peak bandwidth. The figure shows that ORAM can
+ORAMs use 128 byte blocks, assume Z = 4, and use the                           benefit from multiple independent channels, because each
+strawman encryption scheme (Section 2.2.1).                                    ORAM access is turned into hundreds of DRAM accesses.
+   Note that buckets are padded to a multiple of 64 bytes.                     But this also brings the challenge of how to keep all the
+This is why a 16-byte block size does not achieve good                         independent channels busy. On average, the naı̈ve scheme’s
+performance: both 16-byte and 32-byte block sizes result in a                  performance becomes 20% worse than the theoretical result
+bucket size of 128 bytes. The optimal block size for position                  when there are two independent channels and 60% worse
+map ORAMs seems to be 12 bytes, followed by 32 bytes.                          when we have four. Our subtree memory placement strategy
+However, Section 4.2 will show that the 12-byte design turns                   is only 6% worse than the theoretical value with two channels
+out to have larger overhead when actually implemented since                    and 13% worse with four. The remaining overhead comes
+it requires two more levels of ORAMs in the hierarchy than                     from the few row buffer misses and DRAM refresh.
+                                                                                                    14.5 10.2 13.1
+                                                                                 10                                  baseORAM
+Table 1: System configuration for the baseline and                                8                                  DZ3Pb32
+                                                                                                                     DZ3Pb32 + super block
+secure processor. On a cache miss, the processor
+
+
+
+
+                                                                    Slowdown X
+                                                                                  6                                  DZ4Pb32 + super block
+incurs the cache hit plus miss latency.
+                                                                                  4
+              Core model: in order, single issue                                  2
+  Cycle latency per Arith/Mult/Div instr       1/4/12
+                                                                                  0
+  Cycle latency per FP Arith/Mult/Div instr 2/4/10
+                           Cache
+  L1 exclusive I/D Cache                       32 KB, 4-way
+  L1 I/D Cache hit+miss latencies              1+0/2+1
+  L2 exclusive Cache                           1 MB, 16-way     Figure 12: SPEC benchmark performance with op-
+  L2 hit+miss latencies                        10+4
+  Cache block size                             128 bytes
+                                                                timized Path ORAM.
+
+
+                                                                reduces the average execution time by 43.9% compared with
+Table 2: Path ORAM latency and on-chip storage
+                                                                the baseline ORAM. As expected, the performance improve-
+of the configurations evaluated in Section 4.3. All
+                                                                ment is most significant on memory bound benchmarks (mcf,
+cycle counts refer to CPU cycles.
+                                                                bzip2 and libquantum).
+      ORAM config.         baseORAM    DZ3Pb32    DZ4Pb32          In this experiment, we only statically form super blocks
+   return data (cycles)       4868      1892       2084         of size two (consisting of two blocks). On average, DZ4Pb32
+  finish access (cycles)      6280      3132       3512         with super blocks outperforms DZ3Pb32 without super blocks
+     stash size (KB)           77        47         47          (the best configuration without super blocks) by 5.9%, and
+ position map size (KB)        25        37         37          is 52.4% better than the baseline ORAM. There is a sub-
+                                                                stantial performance gain on applications with good spatial
+                                                                locality (e.g., mcf) where the prefetched block is likely to
+   Even though a 12-byte position map ORAM block size           be accessed subsequently. Using static super blocks with
+has lower theoretical overheads, it is worse than the 32-byte   DZ3Pb32 slightly improves the performance on most bench-
+design.                                                         marks, but has worse performance on certain benchmarks
+   We remark that it is hard to define Path ORAM’s slowdown     because it requires too many dummy accesses, canceling the
+over DRAM. On one hand, DDR3 imposes a minimum ∼ 26             performance gain on average.
+(DRAM) cycles per access, making Path ORAM’s latency
+∼ 30× over DRAM assuming 4 channels. On the other hand,
+our Path ORAM consumes almost the entire bandwidth of           5.                    INTEGRITY VERIFICATION
+all channels. Its effective throughput is hundreds of times        Orthogonal to performance optimizations, we can build
+lower than DRAM’s peak bandwidth (≈ access overhead).           an integrity verification layer on top of Path ORAM so
+But the actual bandwidth of DRAM in real systems varies         that a secure processor can verify that the retrieved blocks
+greatly and depends heavily on the applications, making the     from Path ORAM are authentic, i.e., they were produced by
+comparison harder.                                              the secure processor, and fresh, i.e., a block in the ORAM
+                                                                corresponds to the latest version that the processor wrote.
+4.3    Path ORAM in Secure Processors                              A strawman approach to implementing the integrity layer
+  We connect Path ORAM to a processor and evaluate our          is to store a Merkle tree in external memory. Each leaf of
+optimizations over a subset of the SPEC06-int benchmarks.       the Merkle tree stores a 128-bit hash of a data block in the
+The processors are modeled with a cycle-level simulator based   ORAM. We note that this scheme would work with any kind
+on the public domain SESC [16] simulator that uses the MIPS     of ORAM, and similar ideas are used in [14]. To verify a
+ISA. Instruction/memory address traces are first generated      block, a processor needs to load its corresponding path and
+through SESC’s rabbit (fast forward) mode and then fed          siblings in the Merkle tree and check the consistency of all
+into a timing model that represents a processor chip with the   the hash equations. This scheme has large overheads for
+parameters given in Table 1. Each experiment uses SPEC          Path ORAM, because all the Z(L + 1) data blocks on a path
+reference inputs, fast-forwards 1 billion instructions to get   have to be verified on each ORAM access. So Z(L + 1) paths
+out of initialization code and then monitors performance for    through the Merkle tree must be checked per ORAM access,
+3 billion instructions.                                         which contain Z(L + 1)2 hashes in total. (Z and L are given
+  Table 2 lists the parameters for configurations DZ3Pb32,      in Section 2.1.)
+DZ4Pb32 and baseORAM, including the latency (in CPU                To implement integrity verification with negligible over-
+cycles) to return data and finish access, as well as the on-    head, we exploit the fact that the basic operation of both the
+chip storage requirement for the stash and position map.        Merkle tree and Path ORAM is reading paths through their
+Assuming CPU frequency is 4× of DDR3 frequency,                 tree structures. In particular, we create an authentication
+                                                                tree that has exactly the same structure with Path ORAM
+ latencyCP U = 4 × latencyDRAM + H × latencydecryption .        (shown mirrored in Figure 13). (We describe ideas and give
+We also compare against a conventional processor that uses      an example here; additional details can be found in [4].)
+DRAM. Path ORAMs and DRAMs are both simulated using                To avoid having to initialize the authentication tree at
+DRAMSim2.                                                       program start time,4 we add two bits to each bucket—labeled
+  Figure 12 shows the SPEC benchmark running time us-           4
+                                                                 We assume that at start-up time, the authentication and
+ing different Path ORAM configurations and super blocks,        ORAM trees consist of random bits corresponding to the
+normalized to the insecure processor with DRAM. DZ3Pb32         uninitialized DRAM state.
+                                                                       (h0 stored inside processor)
+                             Level 0                                                                                                 via the Path ORAM operation concatenated to the sibling
+       Authentication Tree
+                                                                       depends on h1, h2, B0, f 00 , f 01
+                                                                                                                                     hashes. We point out that since hashes are computed from
+                             Level 1            h1 depends on h3, h4, B1, f 01, f 11        h2 depends on h5, h6, B2, f 02, f 12     the leaves to the root, only the reachable portion of the path
+                                                                                                                                     in the authentication tree needs to be read per access. That
+                             Level 2              h3 = H(B3)             h4 = H(B4)           h5 = H(B5)              h6 = H(B6)     is, if the path to B5 is being accessed (see above) and f00 =
+                                                    Leaf 1                    Leaf 2            Leaf 3                      Leaf 4
+                                                                                                                                     f10 = 0 at the time of the access, h00 = H(0||0||0||0||0) = H(0),
+                             Level 2                    B3                     B4                 B5                         B6      which is independent of any values in the authentication tree.
+                                                                                                                                     Conceptually, the child valid flags indicate a frontier in the
+       Path ORAM
+
+
+
+
+                             Level 1                         B1 ,f 10, f 11                                B2 ,f 20, f 21            ORAM/authentication trees that has been touched at an
+                                                                                                                                     earlier time.
+                             Level 0                                                   B0                                               In summary, on each ORAM access at most L  (L +
+                                       Processor pins                                                              Reads             1)2 Z (sibling) hashes need to be read into the processor
+  Interface
+
+
+
+
+                                                                                                                                     and L hashes (along the path) need to be written back to
+   ORAM
+
+
+
+
+                                                                   Writes
+                                                                                                                                     the external authentication tree. This operation causes low
+                                                             Stash                                                 h0 ,f 00 , f 01
+                                                                                                                                     performance overhead beyond accessing ORAM.
+
+  Figure 13: Integrity verification of Path ORAM.
+                                                                                                                                     6.    RELATED WORK
+                                                                                                                                     6.1    Secure Hardware
+f0i and f1i for bucket i and stored in external memory along
+with bucket i—that are conceptually valid bits for bucket i’s                                                                           The TPM [25, 1, 18] is a small chip soldered onto a mother-
+children. We say bucket i is reachable from the root bucket                                                                          board capable of performing a limited set of secure operations;
+if all valid bits on the path, from the root bucket to bucket                                                                        the TPM assumes trust in the OS, RAM, Disk, connecting
+i, equal 1. We define reachable(Bi ) = 1 if Bi was reachable                                                                         bus and the user application. The TPM, and user systems
+at the start of a particular ORAM access and = 0 otherwise.                                                                          such as Intel’s TPM+TXT [9], do not consider address bus
+We maintain the invariant that all reachable buckets from the                                                                        leakage in their threat model and therefore ORAM can be
+root bucket have been written to through ORAM operations                                                                             used in conjunction with them to achieve higher security.
+at some point in the past.                                                                                                           Aegis [23, 24] is a single-chip processor and the first to pro-
+   Each intermediate node in the authentication tree now                                                                             vide memory integrity verification and encryption, which
+stores the hash of the concatenation of (a) child bucket                                                                             allows memory to not be trusted, but assumes trust in the
+valid flags, (b) the corresponding bucket in the Path ORAM                                                                           OS kernel and user application. eXecute Only Memory
+tree, and (c) the sibling hashes for that intermediate node.                                                                         (XOM) [11, 12, 13] trusts only the user application and the
+Authentication works as follows: Suppose the root bucket                                                                             processor chip but needs to be protected against replay at-
+is labeled B0 and the root hash/child valid flags (stored                                                                            tacks. Aegis and XOM need additional functionality to be
+inside the ORAM interface) are h0 /f00 /f01 respectively. We                                                                         protected against attacks based on memory access patterns
+initialize h0 = H(0) and f00 = f10 = 0 at program start time.                                                                        of badly-written programs or programs with bugs, and our
+Following the figure: to perform an ORAM access to block                                                                             work in this paper can be used to guarantee security in these
+B5 mapped to leaf l = 3, the ORAM interface performs the                                                                             scenarios.
+following operations:                                                                                                                   The Trusted Execution Module TEM [2] is a secure co-
+    1. ORAM path read: read B0 , B2 and B5 and child valid                                                                           processor capable of securely executing partially-encrypted
+       flags f02 , f12 .                                                                                                             procedures/closures expressing arbitrary computations which
+    2. Read sibling hashes for the path (h1 and h6 ).                                                                                fit inside the TEM. ORAM would enable TEM to use external
+    3. Compute h05 = H(B5 ), h02 = H(f02 ||f12 ||(f02 ∨ f12 ) ∧                                                                      memory without sacrificing security.
+       B2 ||f02 ∧h05 ||f12 ∧h6 ), h00 = H(f00 ||f10 ||(f00 ∨f10 )∧B0 ||f00 ∧                                                            Ascend [3] (followed up in the more comprehensive [4]) uses
+       h1 ||f10 ∧ h02 ), where ‘∨’ and ‘∧’ are logical OR/AND                                                                        Path ORAM to perform encrypted computation assuming
+       operators.5                                                                                                                   untrusted programs. We have compared our ORAM configu-
+    4. If h0 = h00 , the path is authentic and fresh!                                                                                rations and associated architectural optimizations to those
+    5. Update child valid flags: f00 0 = f00 , f10 0 = f02 0 = 1 and                                                                 used in a preliminary publication on Ascend [3] and shown
+       f12 0 = f12 ∧ reachable(B2 ). Update the root bucket child                                                                    significant improvements. We note again that Ascend per-
+       valid flags (inside the ORAM interface) to f00 0 ,f10 0 .                                                                     forms ORAM accesses strictly periodically which increases
+    6. ORAM path writeback: evict as many blocks as possi-                                                                           overhead slightly; our focus here is on the efficiency of the
+       ble from the stash to the path 3 (forming B00 , B20 and                                                                       ORAM primitive as opposed to a specific usage scenario,
+       B50 ). Write f02 0 ,f12 0 as the new child valid flags for B20 .                                                              and therefore we have not assumed periodic accesses for the
+    7. Re-compute h5 , h2 and h0 ; write back h5 and h2 .                                                                            Ascend baseline or for our ORAMs.
+All data touched in external memory is shaded in Figure 13.                                                                          6.2    Memory Access Pattern Leakage
+   Note that only the sibling hashes need to be read in from
+the authentication tree. The hashes on the path of interest                                                                            HIDE [30] (and follow-on work [5], [27]) has architectural
+are computed by the processor, by hashing the buckets read                                                                           support to obfuscate memory access patterns through the
+                                                                                                                                     idea of randomly shuffling memory locations between consec-
+5                                                                                                                                    utive accesses (similar to ORAM). However, to have small
+  Note that (f0i ∨ f1i ) ∧ Bi = Bi if reachable(Bi ) = 1 and
+is only needed to get the correct value for h00 before the                                                                           performance overheads, HIDE only applies this technique
+first access is made. This OR-AND operation is applied to                                                                            within small chunks of memory (usually 8 KB to 64 KB).
+other non-leaf buckets for the sake of consistency, but is not                                                                       In our threat model, obfuscation over small chunks breaks
+required.                                                                                                                            security because the server can engineer a data placement for
+a client program, or engineer a curious program to perform                   Proceedings of the Nineteenth ACM Symposium on Operating
+inter-chunk accesses based on private data, and decipher all                 Systems Principles, 2003, pp. 178–192.
+                                                                        [13] D. Lie, C. Thekkath, M. Mitchell, P. Lincoln, D. Boneh,
+the encrypted data. If HIDE were to apply shuffling over                     J. Mitchell, and M. Horowitz, “Architectural Support for Copy
+4 GB memory, the on-chip storage requirements would cor-                     and Tamper Resistant Software,” in Proceedings of the 9th
+respond to an untenable amount of cache memory on-chip.                      Int’l Conference on Architectural Support for Programming
+                                                                             Languages and Operating Systems (ASPLOS-IX), November
+Therefore, to achieve cryptographic-grade security, it is much               2000, pp. 168–177.
+better to use our optimized Path ORAM.                                  [14] J. R. Lorch, J. W. Mickens, B. Parno, M. Raykova, and
+                                                                             J. Schiffman, “Toward practical private access to data centers
+                                                                             via parallel oram.” IACR Cryptology ePrint Archive, vol. 2012,
+7.    CONCLUSIONS                                                            p. 133, 2012, informal publication. [Online]. Available:
+   Traffic from processor chip pins to DRAM memory is a                      http://dblp.uni-trier.de/db/journals/iacr/iacr2012.html#
+                                                                             LorchMPRS12
+side channel that can be easily monitored by software, and              [15] R. Ostrovsky, “Efficient computation on oblivious rams,” in
+is hard to enclose in a tamper-resistant package. Therefore,                 STOC, 1990.
+it is important to thwart attackers who try to exploit this             [16] J. Renau, “Sesc: Superescalar simulator,” university of illinois
+side channel to discover private data. Oblivious RAM can                     urbana-champaign ECE department, Tech. Rep., 2002. [Online].
+                                                                             Available: http://sesc.sourceforge.net/index.html
+guarantee security by blocking this side channel; this requires         [17] P. Rosenfeld, E. Cooper-Balis, and B. Jacob, “Dramsim2: A
+that an ORAM interface be built into the chip, which in-                     cycle accurate memory system simulator,” Computer
+creases the amount of off-chip traffic logarithmically in the                Architecture Letters, vol. 10, no. 1, pp. 16 –19, jan.-june 2011.
+worst case.                                                             [18] L. F. G. Sarmenta, M. van Dijk, C. W. O’Donnell, J. Rhodes,
+                                                                             and S. Devadas, “Virtual Monotonic Counters and
+   ”Default” configurations of Path ORAM can result in over                  Count-Limited Objects using a TPM without a Trusted OS,” in
+10× performance degradation for benchmarks such as SPEC                      Proceedings of the 1st ACM CCS Workshop on Scalable
+if all data is considered private. Through novel architectural               Trusted Computing (STC’06), Nov. 2006.
+                                                                        [19] E. Shi, T.-H. H. Chan, E. Stefanov, and M. Li, “Oblivious ram
+mechanisms such as background eviction and super blocks,                     with o((log n)3 ) worst-case cost,” in Asiacrypt, 2011, pp.
+as well as comprehensive design space exploration, we have                   197–214.
+shown that this overhead can be significantly reduced. On-              [20] E. Stefanov and E. Shi, “Path O-RAM: An Extremely Simple
+going improvements include using different kinds of ORAMs                    Oblivious RAM Protocol,” Cornell University Library,
+                                                                             arXiv:1202.5150v1, 2012, arxiv.org/abs/1202.5150.
+for streaming data [29] and optimizing benchmarks with high             [21] E. Stefanov, E. Shi, and D. Song, “Towards practical oblivious
+locality using dynamic super block schemes.                                  ram,” in NDSS, 2012.
+                                                                        [22] G. E. Suh, D. Clarke, B. Gassend, M. van Dijk, and S. Devadas,
+                                                                             “Efficient Memory Integrity Verification and Encryption for
+                                                                             Secure Processors,” in Proceedings of the 36th Int’l Symposium
+8.    REFERENCES                                                             on Microarchitecture, Dec 2003, pp. 339–350.
+ [1] W. Arbaugh, D. Farber, and J. Smith, “A Secure and Reliable        [23] ——, “ aegis: Architecture for Tamper-Evident and
+     Bootstrap Architecture,” in Proceedings of the 1997 IEEE                Tamper-Resistant Processing,” in Proceedings of the 17th Int’l
+     Symposium on Security and Privacy, May 1997, pp. 65–71.                 Conference on Supercomputing (MIT-CSAIL-CSG-Memo-474
+     [Online]. Available: citeseer.nj.nec.com/arbaugh97secure.html           is an updated version). New-York: ACM, June 2003. [Online].
+ [2] V. Costan, L. F. G. Sarmenta, M. van Dijk, and S. Devadas,              Available: http://csg.csail.mit.edu/pubs/memos/Memo-474/
+     “The trusted execution module: Commodity general-purpose                Memo-474.pdf(revisedone)
+     trusted computing,” in CARDIS, 2008.                               [24] G. E. Suh, C. W. O’Donnell, I. Sachdev, and S. Devadas,
+ [3] C. Fletcher, M. van Dijk, and S. Devadas, “Secure Processor             “Design and Implementation of the aegis Single-Chip Secure
+     Architecture for Encrypted Computation on Untrusted                     Processor Using Physical Random Functions,” in Proceedings of
+     Programs,” in Proceedings of the 7th ACM CCS Workshop on                the 32nd Annual International Symposium on Computer
+     Scalable Trusted Computing, Oct. 2012, pp. 3–8.                         Architecture. New-York: ACM, June 2005. [Online]. Available:
+ [4] C. W. Fletcher, “Ascend: An architecture for performing secure          http:
+     computation on encrypted data,” in MIT CSAIL CSG                        //csg.csail.mit.edu/pubs/memos/Memo-483/Memo-483.pdf
+     Technical Memo 508, April 2013. [Online]. Available: http:         [25] Trusted Computing Group, “TCG Specification Architecture
+     //csg.csail.mit.edu/pubs/memos/Memo-508/Memo-508.pdf                    Overview Revision 1.2,”
+ [5] L. Gao, J. Yang, M. Chrobak, Y. Zhang, S. Nguyen, and                   http://www.trustedcomputinggroup.com/home, 2004.
+     H.-H. S. Lee, “A low-cost memory remapping scheme for              [26] C. Yan, D. Englender, M. Prvulovic, B. Rogers, and Y. Solihin,
+     address bus protection,” in Proceedings of the 15th PACT, ser.          “Improving cost, performance, and security of memory
+     PACT ’06. ACM, 2006. [Online]. Available:                               encryption and authentication,” in Proceedings of the 33rd
+     http://doi.acm.org/10.1145/1152154.1152169                              annual international symposium on Computer Architecture,
+ [6] B. Gassend, G. E. Suh, D. Clarke, M. van Dijk, and S. Devadas,          ser. ISCA ’06, 2006, pp. 179–190.
+     “Caches and Merkle Trees for Efficient Memory Integrity            [27] J. Yang, L. Gao, Y. Zhang, M. Chrobak, and H. Lee, “A
+     Verification,” in Proceedings of Ninth International                    low-cost memory remapping scheme for address bus protection,”
+     Symposium on High Performance Computer Architecture.                    Journal of Parallel and Distributed Computing, vol. 70, no. 5,
+     New-York: IEEE, February 2003.                                          pp. 443–457, 2010.
+ [7] O. Goldreich, “Towards a theory of software protection and         [28] J. Yang, Y. Zhang, and L. Gao, “Fast secure processor for
+     simulation on oblivious rams,” in STOC, 1987.                           inhibiting software piracy and tampering,” in Microarchitecture,
+ [8] O. Goldreich and R. Ostrovsky, “Software protection and                 2003. MICRO-36. Proceedings. 36th Annual IEEE/ACM
+     simulation on oblivious rams,” in J. ACM, 1996.                         International Symposium on, dec. 2003, pp. 351 – 360.
+ [9] D. Grawrock, The Intel Safer Computing Initiative: Building        [29] X. Yu, C. Fletcher, L. Ren, M. van Dijk, and S. Devadas,
+     Blocks for Trusted Computing. Intel Press, 2006.                        “Efficient private information retrieval using secure hardware,”
+[10] R. Huang and G. E. Suh, “Ivec: off-chip memory integrity                in MIT CSAIL CSG Technical Memo 509, April 2013. [Online].
+     protection for both security and reliability,” in Proceedings of        Available: http:
+     the 37th annual international symposium on Computer                     //csg.csail.mit.edu/pubs/memos/Memo-509/Memo-509.pdf
+     architecture, ser. ISCA ’10, 2010, pp. 395–406.                    [30] X. Zhuang, T. Zhang, and S. Pande, “HIDE: an infrastructure
+[11] D. Lie, J. Mitchell, C. Thekkath, and M. Horwitz, “Specifying           for efficiently protecting information leakage on the address
+     and verifying hardware for tamper-resistant software,” in               bus,” in ASPLOS-XI: Proceedings of the 11th international
+     Proceedings of the IEEE Symposium on Security and Privacy,              conference on Architectural support for programming
+     2003.                                                                   languages and operating systems. New York, NY, USA: ACM
+[12] D. Lie, C. Thekkath, and M. Horowitz, “Implementing an                  Press, 2004, pp. 72–84.
+     untrusted operating system on trusted hardware,” in
+

@@ -1,0 +1,540 @@
+      A Low-Latency, Low-Area Hardware Oblivious
+                   RAM Controller
+                                    Christopher W. Fletcher† , Ling Ren† , Albert Kwon† ,
+                          Marten van Dijk‡ , Emil Stefanov◦ , Dimitrios Serpanos , Srinivas Devadas†
+
+                  † Massachusetts Institute of Technology − {cwfletch, renling, kwonal, devadas}@mit.edu
+                                  ‡ University of Connecticut − vandijk@engr.uconn.edu
+                                 ◦ University of California, Berkeley − emil@berkeley.edu
+                            Qatar Computing Research Institute, Doha − dserpanos@qf.org.qa
+
+
+   Abstract—We build and evaluate Tiny ORAM, an Oblivious            (the atomic unit of data a client may request), ORAM moves
+RAM prototype on FPGA. Oblivious RAM is a cryptographic              a logarithmic number of blocks, with respect to the size of the
+primitive that completely obfuscates an application’s data, access   untrusted memory, over the chip pins.
+pattern, and read/write behavior to/from external memory (such
+as DRAM or disk).
+   Tiny ORAM makes two main contributions. First, by removing
+an algorithmic bottleneck in prior work, Tiny ORAM is the
+first hardware ORAM design to support arbitrary block sizes                                ORAM (DRAM)
+(e.g., 64 Bytes to 4096 Bytes). With a 64 Byte block size, Tiny
+ORAM can finish an access in 1.4µs, over 40× faster than the
+                                                                            Untrusted
+prior-art implementation. Second, through novel algorithmic and               cloud           Memory bus
+engineering-level optimizations, Tiny ORAM reduces the number
+of symmetric encryption operations by ∼ 3× compared to a                               Secure FPGA/processor
+prior work. Tiny ORAM is also the first design to implement
+and report real numbers for the cost of symmetric encryption in                      ORAM controller (hardware)
+hardware ORAM constructions. Putting it together, Tiny ORAM
+requires 18381 (5%) LUTs and 146 (13%) Block RAM on a Xilinx
+                                                                                                                TCB
+                                                                                             Initialization,
+XC7VX485T FPGA, including the cost of encryption.
+                                                                                             Key exchange
+                       I. I NTRODUCTION
+   With cloud computing becoming increasingly popular, pri-
+vacy of users’ sensitive data has become a huge concern in
+                                                                                                 Client
+computation outsourcing. Ideally, users would like to “throw                                               TCB
+their encrypted data over the wall” to a cloud service that          Fig. 1: ORAM in the secure FPGA/processor setting.
+performs computation on that data, but cannot obtain any
+information from within that data. It is well known, however,           An important use case for ORAM is in trusted hard-
+that encryption is not sufficient to enforce privacy in this         ware [15], [7], [21], [22], [19], [6]. Figure 1 shows an example
+environment, because a program’s memory access pattern               target cloud configuration. Here, a client communicates with
+reveals a large percentage of its behavior [27] or the encrypted     a trusted secure cloud processor that is attached to untrusted
+data it is computing upon [13], [15].                                external memory such as disk, DRAM or flash. In this config-
+   Oblivious RAM (ORAM), introduced by Goldreich and Os-             uration, the ORAM client logic (called the ORAM controller)
+trovsky [10], [11], is a cryptographic primitive that completely     is typically implemented in hardware and, thus, needs to be
+eliminates the information leakage from a program’s memory           simple. Therefore, most secure processor proposals [15], [7],
+access trace, i.e. the sequence of memory accesses. ORAM             [22], [19], [6] have adopted Path ORAM due to its algorithmic
+is made up of trusted client logic (who runs the ORAM                simplicity and small client storage. For the rest of this paper,
+algorithm and maintains some trusted state) that interacts with      we assume the untrusted memory is implemented in DRAM
+an untrusted storage provider. Conceptually, ORAM blocks             and that the adversary is passive: it observes but does not
+information leakage by maintaining all memory contents en-           tamper with the memory. As in virtually all prior ORAM work,
+crypted and memory locations randomly shuffled. On each              we don’t consider leakage over timing, power, RF or other side
+access, memory is read and then reshuffled. Under ORAM, any          channels.
+memory access pattern is computationally indistinguishable
+from any other access pattern of the same length. Since the          A. Opportunities for ORAM on FPGA
+original proposal, there has been significant work that has            Because of their programmability and high performance,
+resulted in more efficient and cryptographically-secure ORAM         FPGAs have attracted significant attention as accelerators for
+schemes [17], [16], [5], [4], [12], [14], [24], [20], [22]. The      cryptographic primitives. FPGAs have a key advantage over
+cost for ORAM security is performance: to read/write a block         ASICs, namely programmability: it is easy to patch FPGA
+designs in the event that a security bug is discovered or a                   TABLE I: ORAM parameters and notations.
+cryptographic primitive is rendered obsolete [25]. Partly for                  Notation                          Meaning
+this reason, major FPGA vendors have added dedicated crypto-                      L                     Depth of Path ORAM tree
+graphic key management logic into their mainstream FPGAs to                       Z                Data blocks per ORAM tree bucket
+support secure sessions and bitstream reconfiguration [26],                       N                Number of real data blocks in tree
+[23]. At the same time, FPGAs have a key performance ad-
+                                                                                  B                      Data block size (in bits)
+vantage over software, due to hardware-level optimization. For
+                                                                                  C       Stash capacity (in blocks, excluding transient storage)
+example an FPGA implementation of Keccak [3], chosen by
+                                                                                  K           Session key (controlled by trusted processor)
+NIST as SHA-3, has been shown to outperform an optimized
+                                                                                 P(l)                  Path to leaf l in ORAM tree
+software implementation by over 5× [8], [2].
+                                                                                P(l)[i]                  i-th bucket on Path P(l)
+   Following this trend, we argue that FPGAs are also very
+appealing as target platforms for ORAM. Beyond the points                                        RAW ORAM (§ IV) only
+we have already made, modern FPGAs are often designed                             A            The number of AO accesses per EO access
+with dedicated memory controllers to achieve high memory
+bandwidth. For example, the Xilinx Virtex-7 VC709 board                       encryption bandwidth, and to carefully engineer the system to
+can achieve a memory bandwidth of 25 GByte/second using                       save hardware area.
+dual DDR3 channels, which is similar to midrange desktop
+systems like the Intel Core i7 processor family. Meanwhile,                   C. Contributions
+FPGA designs typically run in 100-300 MHz range. This
+fabric/memory clock disparity means the performance cost                         In this paper, we present Tiny ORAM, a complete hard-
+of ORAM is significantly dampened on FPGA. Indeed, our                        ware ORAM controller prototype implemented on an FPGA.
+Tiny ORAM’s latency to access a block is approximately 250                    Through novel algorithmic improvements and careful hard-
+cycles, compared to over 1000 cycles estimated on ASIC [19],                  ware design, Tiny ORAM makes two main contributions:
+[6].                                                                             Bit-based stash management to enable small block sizes
+                                                                              (§ III). We develop a new stash management scheme using
+B. Design Challenges for ORAM on FPGA                                         efficient bit operations that, when implemented in hardware,
+                                                                              removes the block size bottleneck in the Phantom design [15].
+    The challenge in designing ORAM for FPGA is exactly how                   In particular, our scheme can support any reasonable block
+to saturate this plentiful memory bandwidth. For instance, the                size (e.g., from 64-4096 Bytes) without sacrificing system
+Virtex-7 VC709’s 25 GByte/second bandwidth translates to                      performance. With a 64 Byte block size, Tiny ORAM im-
+1024 bits/FPGA cycle (512 bits/cycle per Xilinx MIG memory                    proves access latency by ≥ 40× in the best case compared to
+controller), forcing the ORAM algorithm and implementation                    Phantom.
+to have 1024 bits/FPGA cycle throughput. Recently Maas                           RAW ORAM to reduce the required encryption engines
+et al. [15] implemented Phantom, the first hardware ORAM                      (§ IV). We propose a new ORAM scheme called RAW ORAM
+prototype for the trusted hardware setting. Their design iden-                which, through algorithmic and engineering techniques, re-
+tifies several performance and resource bottlenecks which we                  duces the number of encryption units by ∼ 3× while main-
+address in this paper.                                                        taining comparable bandwidth to basic Path ORAM.
+    The first bottleneck occurs when the application block size
+is small. Phantom was parameterized for 4-KByte blocks and
+                                                                              D. Design and Availability
+will incur huge pipeline stalls with small blocks (§ III). This
+minimum block size they can support without penalty grows                        We implement the above ideas in hardware, and evaluate our
+with FPGA memory bandwidth. While benefiting applications                     design for performance and area on a Virtex-7 VC707 FPGA
+with good data locality, a large block size (like 4KBytes in                  board. With the VC707 board’s 12.8 GByte/s DRAM band-
+Phantom) severely hurts performance for applications with                     width, Tiny ORAM can complete an access for a 64 Byte block
+erratic data locality1 . The first goal in this paper is to develop           in 1.4µs. This design (with encryption units) requires 5% of
+schemes that flexibly support any block size (e.g., we evaluate               the XC7VX485T FPGA’s logic and 13% of its on-chip mem-
+64-Byte blocks) without incurring performance loss.                           ory. We additionally implemented the ORAM Position Map
+    The second bottleneck is that to keep up with an FPGA’s                   management techniques due to Fletcher et al. [6] — which
+large memory bandwidth, an ORAM controller requires many                      increases logic/memory area by only 1%. Thus, the combined
+encryption units, imposing large area overheads. This is be-                  design significantly reduces hardware footprint relative to
+cause in prior art ORAM algorithms, all blocks transferred                    existing alternatives. Our design is open source and available
+must be decrypted/re-encrypted, so encryption bandwidth must                  to the community at http://kwonalbert.github.io/oram.
+scale with memory bandwidth. To illustrate the issue, Phantom
+projects that AES units alone would take ∼ 50% of the logic of                                      II. BACKGROUND
+a state-of-the-art FPGA device. The second goal in this paper
+is to develop new ORAM schemes that reduce the required                         As did Phantom, Tiny ORAM originates from and extends
+                                                                              Path ORAM [22]. We now explain Path ORAM in detail.
+  1 Most modern processors have a 64-Byte cache block size for this reason.   Parameters and notations are summarized in Table I.
+               ORAM tree: external memory (untrusted)                      1) Look up PosMap with a, yielding the corresponding leaf
+           0      1     2       3       4   5    6      7                      label l. Randomly generate a new leaf l0 and replace the
+                                                                               PosMap entry for a with l0 .
+                                                                           2) Read and decrypt all the blocks along path l. Add all the
+                                                                               real blocks to the stash (dummies are discarded). Due to
+                                                                               the Path ORAM invariant, block a must be in the stash
+                             2                   DRAM addrs                    at this point.
+                         5                        for Leaf 1               3) Update block a in the stash to have leaf l0 .
+                                                                           4) If op = read, return block a to the LLC. If op = write,
+           FPGA pins
+                                                                               replace the contents of block a with data d0 .
+               (Unmodified) FPGA Memory controller                         5) Evict and encrypt as many blocks as possible from the
+                                                                               stash to path l in the ORAM tree while keeping the
+       ORAM                                                                    invariant for each block. Fill any remaining space on the
+                        Stash       3       Address logic
+       Backend                                                                 path with encrypted dummy blocks.
+                                            a, Leaf 1                       Path ORAM security. The intuition for Path ORAM’s
+       ORAM Frontend                        1 PosMap                     security is that every PosMap lookup (Step 1) will yield a fresh
+       Return block                                                      random leaf that has never been revealed before. This makes
+                                From client: Req for addr a              the sequence of ORAM tree paths accessed (which is visible to
+       to client 4
+                                                                         an observer) independent of the program’s access pattern. Fur-
+Fig. 2: A Path ORAM of L = 3 levels and Z = 4 slots per bucket.          ther, probabilistic encryption ensures that no computationally-
+Suppose block a, shaded black, is mapped to path l = 1. At any
+time, block a can be located in any of the shaded structures (i.e., on
+                                                                         bounded adversary can determine which block was requested
+path 1 or in the stash).                                                 on each path.
+                                                                            Stash size and eviction. The stash capacity is the maximum
+                                                                         number of data blocks on a path plus a small number, i.e.,
+A. Basic Path ORAM                                                       (L + 1)Z + C. We say that the stash has overflowed if, at the
+                                                                         beginning of an ORAM access, the number of blocks in the
+   Path ORAM organizes untrusted external DRAM as a binary               stash is > C. If the stash overflows, some data blocks may be
+tree which we refer to as the ORAM tree. The root node of                lost, causing ORAM to be functionally incorrect. Therefore,
+the ORAM tree is referred to as level 0, and the leaf nodes as           we need to keep stash overflow probability negligible. At the
+level L. We denote each leaf node with a unique leaf label l             same time, we would like the stash size to be small because
+for 0 ≤ l ≤ 2L − 1. We refer to the list of buckets on the path          on-chip storage is a scarce resource.
+from the root to leaf l as P(l).                                            Step 5, the eviction step, in the Path ORAM algorithm is
+   Each node in the tree is called a bucket and can hold up to a         essential in keeping the stash size small. This operation tries
+small constant number of blocks denoted Z (typically Z = 4).             to move as many blocks as possible from the stash back to the
+We denote the block size in bits as B. In this paper, each block         ORAM tree without violating the invariant that each block is
+is a processor cache line (so we correspondingly set B = 512).           somewhere on the path it is mapped to. Intuitively, the more
+Buckets that have less than Z blocks are padded with dummy               slots there are on each path (i.e., a larger bucket size Z),
+blocks. Each bucket is encrypted using symmetric probabilistic           the more blocks we can put back to the ORAM tree, and
+encryption (AES-128 counter mode in our design). Thus, an                the less likely the stash overflows. Yet, a larger bucket size
+observer cannot distinguish real blocks from dummy blocks.               hurts performance (more blocks on a path to read and write).
+   The Path ORAM controller (trusted hardware) contains a                Prior work has shown that the minimum bucket size to ensure
+position map, a stash and associated control logic. The position         negligible stash overflow probability is Z = 4 [22], [15]. In
+map (PosMap for short) is a lookup table that associates each            this paper, we adopt Z = 4 and C = 78, which gives 2−80
+data block’s logical address with a leaf in the ORAM tree. The           stash overflow probability (using the methodology from [15]).
+stash is a random access memory (e.g., a BRAM) that stores                  Not surprisingly, designing efficient logic for the eviction
+up to a small number of data blocks. Together, the PosMap                step is non-trivial (more details will be given in § III) and has
+and stash make up Path ORAM’s client storage.                            been a big challenge for hardware Path ORAM designs [15].
+   Path ORAM invariant. At any time, each data block in                  One contribution in this paper is a simple and efficient
+Path ORAM is mapped to a random leaf via the PosMap.                     implementation of the eviction logic (see § III).
+Path ORAM maintains the following invariant: If a block is                  Bucket header. Implicit in the Path ORAM algorithm, each
+mapped to leaf l, then it must be either in some bucket on path          block is stored alongside some metadata in the ORAM tree.
+l or in the stash.                                                       Specifically, each bucket stores a bucket header, which tracks
+   Path ORAM access. To make a request for a block                       the program address and leaf for each of the Z blocks, and an
+with address a (block a for short), the Last Level Cache                 initialization vector (abbreviated IV later on) for probabilistic
+(LLC) or FPGA user design calls the ORAM controller via                  encryption (e.g., the counter in AES counter mode). Dummy
+accessORAM(a, op, d0 ), where op is either read or write and             blocks are marked with a special program address ⊥. Each
+d0 is the new data if op is write. The steps are also shown in           program address and leaf is roughly L bits and the initializa-
+Figure 2.                                                                tion vector is 64 bits to avoid counter overflow.
+ 1       A               Root (b3)     1      A                     1      A                     bottlenecked by the heap-sort-based eviction logic and not by
+ 0       B                             0      B                     0      B
+                                                                                         0   B
+                                                                                                 memory bandwidth.2
+     Stash b2                              Stash                        Stash                       In this section, we propose a new and simple stash eviction
+Assigned                      Block
+                                                   1   A                        1   A            algorithm based on bit-level hardware tricks that takes a single
+                 0   C                             0   C                        0   C
+  leaf                         ID                                                                cycle to evict a block and can be implemented efficiently in
+                          1     D                           1   D                        1   D
+                                                                                                 FPGA logic. This eliminates the above performance overhead
+     0       F            1     E                           1   E                        1   E   for any practical block size and memory bandwidth.
+ Leaf 0 (b0)             Leaf 1 (b1)
+             Initial state                         Step 1                       Step 2
+                                                                                                 A. PushToLeaf With Bit Tricks
+Fig. 3: Stash eviction example for Z = 2 slots per bucket. Buckets                                  Our proposal, the PushToLeaf() routine, is shown in Al-
+are labeled b0, b1, . . . etc. We evict to the path to leaf 1, which
+includes buckets b1, b2 and b3. Each block is represented as a tuple                             gorithm 1. PushToLeaf(Stash, l) is run once during each
+(leaf, block ID), where leaf indicates which leaf the block is mapped                            ORAM access and populates an array of pointers S. Stash
+to.                                                                                              can be thought of as a single-ported RAM that stores data
+                                                                                                 blocks and their metadata. Once populated, S[i] points to
+                                                                                                 the block in Stash that will be written back to the i-th
+B. Recursive Path ORAM                                                                           position along P(l). Thus, to complete the ORAM eviction, a
+   In basic Path ORAM, the number of entries in the PosMap                                       hardware state machine sends each block given by Stash[S[i]]
+scales linearly with the number of data blocks in the ORAM.                                      for i = 0, . . . , (L + 1) ∗ Z − 1 to be encrypted and written to
+This results in a significant amount of on-chip storage —                                        external memory.
+indeed, Phantom [15] required multiple FPGA’s just to store                                         Notations. Suppose l is the current leaf being accessed. We
+the PosMap for sufficiently large ORAMs. Recursive ORAM                                          represent leaves as L-bit words which are read right-to-left:
+was proposed by Shi et al. [20] to solve this problem. The                                       the i-th bit indicates whether path l traverses the i-th bucket’s
+idea is to store the PosMap in a separate ORAM, and store                                        left child (0) or right child (1). On Line 3, we initialize each
+the new ORAM’s (smaller) PosMap on-chip. This trick can be                                       entry of S to ⊥, to indicate that the eviction path is initially
+recursively applied until the final PosMap is small enough.                                      empty. Occupied is an L + 1 entry memory that records the
+   Freecursive ORAM [6] demonstrates how to make ORAM                                            number of real blocks that have been pushed back to each
+recursion basically free with very small area overhead. That                                     bucket so far.
+paper calls the recursion part Frontend (Step 1 in the above
+algorithm) and the underlying ORAM Backend (Steps 2-5).                                          Algorithm 1 Bit operation-based stash scan. 2C stands for
+Following that terminology, this paper’s focus is to optimize                                    two’s complement arithmetic.
+the Backend only. Our optimizations can be combined with                                          1: Inputs: The current leaf l being accessed
+[6], since techniques of Freecursive ORAM apply to any                                            2: function P USH T O L EAF(Stash, l)
+underlying ORAM Backend. We will evaluate a combined                                              3:    S ← {⊥ for i = 0, . . . , (L + 1) ∗ Z − 1}
+                                                                                                  4:    Occupied ← {0 for i = 0, . . . , L}
+system, using the optimized Frontend of [6], in § V-E for                                         5:    for i ← 0 to C + L ∗ Z − 1 do
+completeness.                                                                                     6:        (a, li , D) ← Stash[i]      . Leaf assigned to i-th block
+                                                                                                  7:        level ← PushBack(l, li , Occupied)
+                   III. S TASH M ANAGEMENT                                                        8:        if a 6= ⊥ and level > −1 then
+   As mentioned in § II-A, deciding where to evict each block                                     9:            of f set ← level ∗ Z + Occupied[level]
+in the stash is a challenge for Path ORAM hardware designs.                                      10:            S[of f set] ← i
+                                                                                                 11:            Occupied[level] ← Occupied[level] + 1
+Conceptually, this operation tries to push each block in the
+                                                                                                 12: function P USH BACK(l, l0 , Occupied)
+stash as deep (towards the leaves) into the ORAM tree as                                         13:    t1 ← (l ⊕ l0 )||0                            . Bitwise XOR
+possible while keeping to the invariant that blocks can only                                     14:    t2 ← t1 & −t1                  . Bitwise AND, 2C negation
+live on the path to their assigned leaf.                                                         15:    t3 ← t2 − 1                                 . 2C subtraction
+                                                                                                                                 ?
+   Figure 3 works out a concrete example for the eviction logic.                                 16:    full ← {(Occupied[i] = Z) for i = 0 to L}
+In Step 1 of Figure 3, block A is mapped to leaf 1 and therefore                                 17:    t4 ← t3 & ∼full                    . Bitwise AND/negation
+may be placed in buckets b1, b2, and b3. It gets placed in                                       18:    t5 ← reverse(t4 )                          . Bitwise reverse
+                                                                                                 19:    t6 ← t5 & −t5
+bucket b2 because bucket b1 is full and b2 is deeper than b3.                                    20:    t7 ← reverse(t6 )
+In Step 2, block B could be placed in b2 and b3 and gets                                                        ?
+                                                                                                 21:      if t7 = 0 then
+placed in b3 because b2 is full (since block A moved there                                       22:          return −1                         . Block is stuck in stash
+previously).                                                                                     23:      return log2 (t7 )                   . Note: t7 must be one-hot
+   To decide where to evict blocks, Phantom constructs an
+FPGA-optimized heap sort on the stash [15]. Unfortunately,
+this approach creates a performance bottleneck because the                                          Details for PushBack(). The core operation in our proposal
+initial step of sorting the stash takes multiple cycles per block.                               is the PushBack() subroutine, which takes as input the path l
+For example, in the Phantom design, adding a block to the                                        we are evicting to, the path l0 a block in the stash is mapped to,
+heap takes 11 cycles (see Appendix A of [15]). If the ORAM                                         2 Given the 1024 bits/cycle memory bandwidth assumed by the Phantom
+block size and memory bandwidth is such that writing a block                                     system, the only way for Phantom to avoid this bottleneck is to set the ORAM
+to memory takes less than 11 cycles, system performance is                                       block size to be ≥ 1408 Bytes.
+and outputs which level on path l that block should get written                                                         B = 512 bits
+                                                                         RAW ORAM                       Block                     Block
+back to. In Line 13, t1 represents in which levels the paths P (l)      Bucket Header
+                                                                                           IV2
+                                                                                                      Addresses
+                                                                                                                           IV1
+                                                                                                                                 Leaves
+                                                                                                                                          Unused space
+and P (l0 ) diverge. In Line 14, t2 is a one-hot bus where the                                      Z * L = 160 bits
+                                                                        RAW                                                                       Path
+set bit indicates the first level where P (l) and P (l0 ) diverge.                               Encrypted under IV2
+                                                                        ORAM                                                                     ORAM
+Line 15 converts t2 to a vector of the form 000 . . . 111, where
+                                                                                   Requested
+set bits indicate which levels the block can be pushed back to.                      block
+Line 17 further excludes buckets that already contain Z blocks
+(due to previous calls to PushBack()). Finally, Lines 18-20
+turn all current bits off except for the left-most set bit, which                       Read from memory                    Read from memory & decrypted
+now indicates the level furthest towards the leaves that the
+                                                                     Fig. 4: Data read vs. data decrypted on a RAW ORAM AO read
+block can be pushed back to.                                         (left) and Path ORAM access (right) with Z = 3. IV1 and IV2 are
+   Security. We remark that while our stash eviction procedure       initialization vectors used for encryption.
+is highly-optimized for hardware implementation, it is algo-
+rithmically equivalent to the original stash eviction procedure
+described in Path ORAM [22]. Thus, security follows from             A. RAW ORAM Algorithm
+the original Path ORAM analysis.
+                                                                         First, we split ORAM Backend operations into two flavors:
+B. Hardware Implementation and Pipelining                            access-only (AO) and eviction-only (EO) accesses. AO ac-
+                                                                     cesses perform the minimal amount of work needed to service
+   Algorithm 1 runs C + (L + 1)Z iterations of PushBack()            a client processor’s read/write requests (i.e., last level cache
+per ORAM access. In hardware, we pipeline Algorithm 1 in             misses/writebacks) and EO accesses perform evictions (to
+three respects to hide its latency:                                  empty the stash) in the background. To reduce the number of
+   First, the PushBack() circuit itself is pipelined to have 1       encryption units needed by ORAM, we optimize AO accesses
+block / cycle throughput. PushBack() itself synthesizes to sim-      to only decrypt the minimal amount of data needed to retrieve
+ple combinational logic where the most expensive operation           the block of interest, as opposed to the entire path. EO accesses
+is two’s complement arithmetic of (L + 1)-bit words (which           require more encryption/decryption, but occur less frequently.3
+is still relatively cheap due to optimized FPGA carry chains).       We now describe the protocol in detail:
+reverse() costs no additional logic in hardware. The other bit           Parameter A. We introduce a new parameter A, set at
+operations (including log2 (x) when x is one-hot) synthesize         system boot time. For a given A, RAW ORAM obeys a strict
+to LUTs. To meet our FPGA’s clock frequency, we had to add           schedule that the ORAM controller performs one EO access
+2 pipeline stages after Lines 14 and 15. An important subtlety       after every A AO accesses.
+is that we don’t add pipeline stages between when Occupied               An AO access reads an ORAM tree path (as does Path
+is read and updated. Thus, a new iteration of PushBack() can         ORAM) but only performs the minimal number of on-chip
+be started every cycle.                                              operations (e.g., decryption) needed to decrypt/move the re-
+   Second, as soon as the leaf for the ORAM access is                quested block into the stash and logically remove that block
+determined (i.e., concurrent with Step 2 in § II-A), blocks          from the ORAM tree. This corresponds to Steps 2-4 in § II-A
+already in the stash are sent to the PushBack() circuit “in the      with three important changes. First, we will only decrypt the
+background”. Following the previous paragraph, C + 2 is the          minimum amount of information needed to find the requested
+number of cycles it takes to perform the background scan in          block and add it to the stash. Precisely, we decrypt the Z block
+the worst case.                                                      addresses stored in each bucket header (§ II-A), to identify the
+   Third, after cycle C +2, we send each block read on the path      requested block, and then decrypt the requested block itself (if
+to the PushBack() circuit as soon as it arrives from external        it is found). The amount of data read vs. decrypted is illustrated
+memory. Since a new block can be processed by PushBack()             in Figure 4.
+each cycle, eviction logic will not be the system bottleneck.            Second, we add only the requested block to the stash (as
+                                                                     opposed to the whole path). Third, we update the bucket
+               IV. M INIMIZING D ESIGN A REA                         header containing the requested block to indicate a block was
+                                                                     removed (e.g., by changing its program address to ⊥), and
+   Another serious problem for ORAM design is the area
+                                                                     re-encrypt/write back to memory the corresponding state for
+needed for encryption units. Recall from § II-A that all data
+                                                                     each bucket. To re-encrypt header state only, we encrypt that
+touched by ORAM must get decrypted and re-encrypted to
+                                                                     state with a second initialization vector denoted IV2 . The rest
+preserve privacy. Encryption bandwidth hence scales with
+                                                                     of the bucket is encrypted under IV1 . A strawman design may
+memory bandwidth and quickly becomes the area bottleneck.
+                                                                     store both IV1 and IV2 in the bucket header (as in Figure 4).
+Indeed, Phantom [15] did not implement real encryption units
+                                                                     We describe an optimized design in § IV-D.
+in their design but predicted that encryption would take 50%
+area of a high-end Virtex 6 FPGA.
+                                                                       3 We remark that Ring ORAM [18] also breaks ORAM into AO/EO and
+   To address this problem we now propose a new ORAM
+                                                                     uses a predictable access pattern for EO accesses. That work, however, does
+design, which we call RAW ORAM, optimized to minimize                not aim to reduce encryptions on AO accesses and does not recognize or
+encryption bandwidth at the algorithmic and engineering level.       exploit path eviction predictability.
+                                                                    Relative memory overhead
+      G=0             G=1             G=2             G=3
+                                                                                               12
+                                                                                                    Z7A8
+                                                                                                      Z6A6                 Z2A1          Z4
+                              Time
+                                                                                               10     Z5A5 Z4A3
+                                                                                                              Z3A2
+Fig. 5: Reverse lexicographic order of paths used by EO accesses.
+After the G = 3 path is evicted to, the order repeats.
+                                                                                               82        4            6            8     10
+                                                                                                          Relative encryption overhead
+   An EO access performs a normal but dummy Path ORAM               Fig. 6: The relative memory and encryption bandwidth over-
+access to a static sequence of leaves corresponding to a reverse    head of RAW ORAM with different parameter settings.
+lexicographic order of paths (first proposed in [9]). By dummy
+access, we simply mean reading and evicting a path to push
+out blocks in the stash that have accumulated over the A AO         bucket, the AES units can’t start working on a new EO access
+accesses (as described in [19]).                                    until that access starts.
+   We give a visual example for the reverse lexicographic order
+in Figure 5. Here, G is a counter that tracks the number            D. Path Eviction Predictability
+of EO accesses made so far. Notice that the leaf (and its              To remove the above bottleneck while maintaining the AES
+corresponding path) being evicted to next is given precisely        unit reduction, we make the following key observation: Since
+by G mod 2L if we encode leaves as described in § III-A.            EO accesses occur in a predictable, fixed order, we can
+   Security. We note that AO accesses always read paths in          determine exactly how many times any bucket along any path
+the ORAM tree at random, just like Path ORAM. Further, EO           has been written in the past.
+accesses occur at predetermined times (always after A AO               Recall that G indicates the number of EO accesses made so
+accesses) and are to predictable/data-independent paths.            far. (We allocate a 64-bit counter in the ORAM controller to
+                                                                    store G.) Now, due to load-balancing nature of reverse lexi-
+B. Performance and Area Characteristics                             cographic order, if P(l)[i] has been evicted to gi times in the
+   Assume for simplicity that the bucket header is the same         past, then P(l)[i+1] has been evicted gi+1 = b(gi +1−li )/2c
+size as a data block (which matches our evaluation). Then,          where li is the i-th bit in leaf l. This can be easily computed
+each AO access reads (L + 1)Z blocks on the path, but only          in hardware as gi+1 = (gi + ∼li )  1, where  is a right
+decrypts 1 block; it also reads/writes and decrypts/re-encrypts     bit-shift and ∼ is bit-wise negation.
+the L + 1 headers/blocks. An EO access reads/writes and                Using eviction predictability, we will pre-compute the AES-
+decrypts/re-encrypts all the (L + 1)(Z + 1) blocks on a path.       CTR initialization vector IV1 (§ IV-A). Simply put, this means
+Thus, in RAW ORAM the relative memory bandwidth per                 the AES units can do all decryption/encryption work for EO
+bucket is Z +2+ 2(Z+1)   , and the relative encryption bandwidth    accesses “in the background” during concurrent AO accesses.
+                    A                                                  To decrypt the i-th 128-bit ciphertext chunk of the bucket
+per bucket is roughly 1 + 2(Z+1)A   .                               with unique ID BucketID at level j in the tree, as done
+   The remaining question for RAW ORAM is: what A and               on an EO ORAM path read, we XOR it with the following
+Z combinations result in a stash that will not overflow, yet at     mask: AESK (gj || BucketID || i) where gj is the bucket
+the same time minimize encryption and memory bandwidth?             eviction count defined above. Correspondingly, re-encryption
+In Figure 6, we visualize the relative memory and encryption        of that chunk is done by generating a new mask where the
+bandwidth of RAW ORAM with different parameter settings             write count has been incremented by 1. We note that with this
+that have been shown [18] to give negligible stash overflow         scheme, gj takes the place of IV1 and since gj can be derived
+probability. We find Z = 5, A = 5 (Z5A5) to be a good               internally, we need not store it externally.
+trade-off as it achieves 6% memory bandwidth improvement               On both AO and EO accesses, we must decrypt the program
+and ∼ 3× encryption reduction over Path ORAM. We will               addresses and valid bits of all blocks in each bucket (§ IV-A).
+use Z5A5 in the evaluation and remark that this configuration       For this we apply the same type of mask as in Ren et al. [19],
+requires C = 64 for a 2−80 stash overflow probability.              namely AESK (IV2 || BucketID || i), where IV2 is stored
+                                                                    externally as part of each bucket’s header.
+C. Design Challenges In Practice
+                                                                       At the implementation level, we time-multiplex an AES core
+   Despite RAW ORAM’s theoretic area savings for encryption         between generating masks for IV1 and IV2 . The AES core
+units, careful engineering is needed to prevent that savings        prioritizes IV2 operations; when the core is not servicing IV2
+from turning into performance loss. The basic problem is that       requests, it generates masks for IV1 in the background and
+by reducing encryption units (we say AES from now on) to            stores them in a FIFO.
+provide “just enough” bandwidth for AO accesses, we are
+forced to wait during EO accesses for that reduced number of                                                V. E VALUATION
+AES units to finish decrypting/re-encrypting the entire path.         We now describe our hardware prototype of Tiny ORAM on
+Further, since all AES IVs are stored externally with each          a Virtex-7 VC707 FPGA board and analyze its area and perfor-
+mance characteristics. Our complete design, built on top of the   a single tiny aes core. Basic Path ORAM would require 3 tiny
+Recursive ORAM design due to [6], is open source and avail-       aes cores clocked at 300 MHz, which matches our 3× AES
+able to the community at http://kwonalbert.github.io/oram.        saving in the analysis from § IV-B. We did not optimize the
+                                                                  tiny aes clock for basic Path ORAM, and use 4 of them running
+A. Metrics and Baselines                                          at 200 MHz.
+   We evaluate our design in terms of performance and area.
+Performance is measured as the latency (in FPGA cycles or         C. Access Latency Comparison
+real time) between when an FPGA user design requests a               For the rest of the evaluation, all access latencies are
+block and Tiny ORAM returns that block. Area is calculated        averages when running on a live hardware prototype. Our
+in terms of FPGA lookup-tables (LUT), flip-flops (FF) and         RAW ORAM Backend can finish an access in 276 cycles
+Block RAM (BRAM), and is measured post place-and-route            (1.4µs) on average. This is very close to basic Path ORAM;
+(i.e., represents final hardware area numbers). For the rest of   we did not get the 6% theoretical performance improvement
+the paper we count BRAM in terms of 36 Kb BRAM. For all           because of the slightly more complicated control logic of RAW
+experiments, we compiled with Xilinx Vivado version 2013.4.       ORAM.
+   We compare Tiny ORAM with two baselines shown in                  After normalizing to our DRAM bandwidth and ORAM
+Table II. The first one is Phantom [15], which we normal-         capacity, Phantom should be able to fetch a 4 KByte block
+ize to our ORAM capacity and the 512 bits/cycle DRAM              in ∼ 60µs. This shows the large speedup potential for small
+bandwidth of our VC707 board. We further disable Phantom’s        blocks. Suppose the program running has bad data locality
+tree top caching. Phantom’s performance/area numbers are          (i.e., even though Phantom fetches 4 KBytes, only 64 Bytes
+taken/approximated from the figures in their paper, to our best   are touched by the program). In this case, Tiny ORAM using
+efforts. The second baseline is a basic Path ORAM with our        a 64 Byte block size improves ORAM latency by 40× relative
+stash management technique, to show the area saving of RAW        to Phantom with a 4 KByte block size. We note that Phantom
+ORAM.                                                             was run at 150 MHz: if optimized to run at 200 MHz like our
+                                                                  design, our improvement is ∼ 32×. Even with perfect locality
+B. Implementation                                                 where the entire 4 KByte data is needed, using a 64 Byte
+   Parameterization. Both of our designs (Path ORAM and           block size introduces only 1.5 − 2× slowdown relative to the
+RAW ORAM) use B = 512 bits per block and L = 20 levels.           4 KByte design.4
+We chose B = 512 (64 Bytes) to show that Tiny ORAM can
+run even very small block sizes without imposing hardware         D. Hardware Area Comparison
+performance bottlenecks. We are constrained to set L = 20            In Table II, we also see that the RAW ORAM Backend
+because this setting fills the VC707’s 1 GByte DRAM DIMM.         requires only a small percentage of the FPGA’s total area.
+   Clock regions. The DRAM controller on the VC707 board          The slightly larger control logic in RAW ORAM dampens the
+runs at 200 MHz and transfers 512 bits/cycle. To ensure           area reduction from AES saving. Despite this, RAW ORAM
+that DRAM is Tiny ORAM’s bottleneck, we optimized our             achieves an ≥ 2× reduction in BRAM usage relative to Path
+design’s timing to run at 200 MHz.                                ORAM. Note that Phantom [15] did not implement encryption:
+   DRAM controller. We interface with DDR3 DRAM                   we extrapolate their area by adding 4 tiny aes cores to their
+through a stock Xilinx on-chip DRAM controller with 512           design and estimate a BRAM savings of 4× relative to RAW
+bits/cycle throughput. From when a read request is presented      ORAM.
+to the DRAM controller, it takes ∼ 30 FPGA cycles to return
+                                                                  E. Full System Evaluation
+data for that read (i.e., without ORAM). The DRAM controller
+pipelines requests. That is, if two reads are issued in consec-      We now evaluate a complete ORAM controller by con-
+utive cycles, two 512 bit responses arrive in cycle 30 and 31.    necting our RAW ORAM Backend to the optimized ORAM
+To minimize DRAM row buffer misses, we implemented the            Frontend (called ‘Freecursive ORAM’) proposed in [6]. For
+subtree layout scheme from [19] which allows us to achieve        completeness, we also implemented and evaluated a baseline
+near-optimal DRAM bandwidth (i.e., > 90%, which is similar        Recursive Path ORAM. (To our knowledge, we are the first to
+to Phantom) for our 64 Byte block size.                           implement any form of Recursive ORAM in hardware.) For
+   Encryption. We use “tiny aes,” a pipelined AES core that is    our L = 20, we add 2 PosMap ORAMs, to attain a small
+freely downloadable from Open Cores [1]. Tiny aes has a 21        on-chip position map (< 8 KB).
+cycle latency and produces 128 bits of output per cycle. One         Figure 7 shows the average memory access latency of
+tiny aes core costs 2865/3585 FPGA LUT/FF and 86 BRAM.            several real SPEC06-int benchmarks. Due to optimizations in
+To implement the time-multiplexing scheme from § IV-D, we         [6], performance depends on program locality. For this reason,
+simply add state to track whether tiny aes’s output (during       we also evaluate two synthetic traces: scan which has perfect
+each cycle) corresponds to IV1 or IV2 .                           locality and rand which has no locality. We point out two
+   Given our DRAM bandwidth, RAW ORAM requires 1.5                extreme benchmarks: libq is known to have good locality, and
+(has to be rounded to 2) tiny aes cores to completely hide        on average our ORAM controller can access 64 Bytes in 490
+mask generation for EO accesses at 200 MHz. To reduce area           4 We remark that this slowdown is due to the Path ORAM algorithm: with
+further, we optimized our design to run tiny aes and associated   a fixed memory size, a larger block size results in a shorter ORAM tree (i.e.,
+control logic at 300 MHz. Thus, our final design requires only    L decreases which improves performance).
+       TABLE II: Parameters, performance and area summary of different                                   supported by a DoD National Defense Science and Engineer-
+       designs. Access latencies for Phantom are normalized to 200 MHz.
+       All %s are relative to the Xilinx XC7VX485T FPGA. For Phantom                                     ing Graduate Fellowship.
+       area estimates, “∼ 235 + 344” BRAM means 235 BRAM was                                                                            R EFERENCES
+       reported in [15], plus 344 for tiny aes.
+                                                                                                          [1] Open cores. http://opencores.org/.
+                                      Design                Phantom           Path ORAM     RAW ORAM      [2] D. J. Bernstein and T. Lange. The new sha-3 software shootout. Cryp-
+                                                                 Parameters                                   tology ePrint Archive, Report 2012/004, 2012. http://eprint.iacr.org/.
+                                                                                                          [3] G. Bertoni, J. Daemen, M. Peeters, and G. Van Assche. Keccak sponge
+                               Z, A                          4, N/A             4, N/A         5, 5           function family main document. Submission to NIST (Round 2), 3, 2009.
+                            Block size                      4 KByte             64 Byte      64 Byte      [4] D. Boneh, D. Mazieres, and R. A. Popa.                  Remote oblivious
+                        # of tiny aes cores                     4                  4            1             storage: Making oblivious RAM practical.                       Manuscript,
+                                                                                                              http://dspace.mit.edu/bitstream/handle/1721.1/62006/MIT-CSAIL-
+                                                           Performance (cycles)
+                                                                                                              TR-2011-018.pdf, 2011.
+                                   Access 64 B             ∼ 12000              270            276        [5] I. Damgård, S. Meldgaard, and J. B. Nielsen. Perfectly secure oblivious
+                                   Access 4 KB             ∼ 12000             17280          17664           RAM without random oracles. In TCC, 2011.
+                                                          ORAM Backend Area                               [6] C. Fletcher, L. Ren, A. Kwon, M. van Dijk, and S. Devadas. Freecursive
+                                                                                                              oram: [nearly] free recursion and integrity verification for position-based
+                                     LUT (%)            ∼ 6000 + 11460 18977 (7%)           14427 (5%)        oblivious ram. In ASPLOS, 2015.
+                                      FF (%)             not reported  16442 (3%)           11359 (2%)    [7] C. Fletcher, M. van Dijk, and S. Devadas. Secure Processor Architecture
+                                    BRAM (%)             ∼ 172 + 344    357 (34%)           129 (13%)         for Encrypted Computation on Untrusted Programs. In STC, 2012.
+                                                                                                          [8] K. Gaj, E. Homsirikamol, M. Rogawski, R. Shahid, and M. U. Sharif.
+                                                    Total Area (Backend+Frontend)                             Comprehensive evaluation of high-speed and medium-speed implemen-
+                                     LUT (%)          ∼ 10000 + 11460    22775 (8%)         18381 (6%)        tations of five sha-3 finalists using xilinx and altera fpgas. Cryptology
+                                      FF (%)             not reported    18252 (3%)         13298 (2%)        ePrint Archive, Report 2012/368, 2012. http://eprint.iacr.org/.
+                                    BRAM (%)            ∼ 235 + 344       371 (36%)         146 (14%)     [9] C. Gentry, K. A. Goldman, S. Halevi, C. S. Jutla, M. Raykova,
+                                                                                                              and D. Wichs. Optimizing oram and using it efficiently for secure
+                                                                                                              computation. In PET, 2013.
+                                               Recursive Path ORAM              Freecursive RAW ORAM     [10] O. Goldreich. Towards a theory of software protection and simulation
+Average access latency (cycles)
+
+
+
+
+                                  1200         Freecursive Path ORAM                                          on oblivious rams. In STOC, 1987.
+                                                                                                         [11] O. Goldreich and R. Ostrovsky. Software protection and simulation on
+                                  1000                                                                        oblivious rams. In Journal of the ACM, 1996.
+                                   800                                                                   [12] M. T. Goodrich, M. Mitzenmacher, O. Ohrimenko, and R. Tamassia.
+                                                                                                              Privacy-preserving group data access via stateless oblivious RAM sim-
+                                   600                                                                        ulation. In SODA, 2012.
+                                   400                                                                   [13] M. Islam, M. Kuzu, and M. Kantarcioglu. Access pattern disclosure on
+                                                                                                              searchable encryption: Ramification, attack and mitigation. In NDSS,
+                                   200                                                                        2012.
+                                                        Baseline DRAM latency = 30 cycles
+                                     0scan       rand        libq       bzip2       gcc      sjeng
+                                                                                                         [14] E. Kushilevitz, S. Lu, and R. Ostrovsky. On the (in) security of hash-
+                                                            Memory access pattern                             based oblivious ram and a new balancing scheme. In SODA, 2012.
+                                                                                                         [15] M. Maas, E. Love, E. Stefanov, M. Tiwari, E. Shi, K. Asanovic,
+                                                                                                              J. Kubiatowicz, and D. Song. Phantom: Practical oblivious computation
+       Fig. 7: Average number of FPGA clock cycles needed to complete                                         in a secure processor. In CCS, 2013.
+       an ORAM access.                                                                                   [16] R. Ostrovsky. Efficient computation on oblivious rams. In STOC, 1990.
+                                                                                                         [17] R. Ostrovsky and V. Shoup. Private information storage (extended
+                                                                                                              abstract). In STOC, 1997.
+                                                                                                         [18] L. Ren, C. W. Fletcher, A. Kwon, E. Stefanov, E. Shi, M. V. Dijk, and
+       cycles. sjeng has bad (almost zero) locality and fetching a                                            S. Devadas. Ring oram: Closing the gap between small and large client
+       64 Byte block requires ∼ 950 cycles (4.75 µs at 200 MHz).                                              storage oblivious ram. Cryptology ePrint Archive, Report 2014/997,
+       Benchmarks like sjeng reinforce the need for small blocks:                                             2014. http://eprint.iacr.org/.
+                                                                                                         [19] L. Ren, X. Yu, C. Fletcher, M. van Dijk, and S. Devadas. Design space
+       setting a larger ORAM block size will strictly decrease system                                         exploration and optimization of path oblivious ram in secure processors.
+       performance since the additional data in larger blocks won’t                                           In ISCA, 2013.
+       be used.                                                                                          [20] E. Shi, T.-H. H. Chan, E. Stefanov, and M. Li. Oblivious ram with
+                                                                                                              o((log n)3 ) worst-case cost. In Asiacrypt, 2011.
+                                                                                                         [21] E. Stefanov and E. Shi. Oblivistore: High performance oblivious cloud
+                                                         VI. C ONCLUSION                                      storage. In S&P, 2013.
+          In this paper we have presented Tiny ORAM, a low-latency                                       [22] E. Stefanov, M. van Dijk, E. Shi, C. Fletcher, L. Ren, X. Yu, and
+                                                                                                              S. Devadas. Path oram: An extremely simple oblivious ram protocol.
+       and low-area hardware ORAM controller. We propose a novel                                              In CCS, 2013.
+       stash management algorithm to unlock low latency and RAW                                          [23] Altera Corporation. Protecting the fpga design from common threats.
+       ORAM to decrease design area. We demonstrate a working                                                 Whitepaper.
+                                                                                                         [24] P. Williams and R. Sion. Single round access privacy on outsourced
+       prototype on a Virtex-7 VC707 FPGA board which can return                                              storage. In CCS, 2012.
+       a 64 Byte block in ∼ 1.4 µs and requires 5% of the FPGA                                           [25] T. Wollinger, J. Guajardo, and C. Paar. Cryptography on fpgas: State of
+       chip’s logic, including the cost of symmetric encryption.                                              the art implementations and attacks. ACM Transactions in Embedded
+                                                                                                              Computing Systems (TECS), 2004.
+          Taken as a whole, our work is an example of how ideas                                          [26] Xilinx. Developing tamper resistant designs with xilinx virtex-6 and 7
+       from circuit design and cryptographic protocol design, coupled                                         series fpgas. Whitepaper.
+       with careful engineering, can lead to significant efficiencies in                                 [27] X. Zhuang, T. Zhang, and S. Pande. HIDE: an infrastructure for
+                                                                                                              efficiently protecting information leakage on the address bus. In
+       practice.                                                                                              ASPLOS, 2004.
+          Acknowledgments: We thank the anonymous reviewers
+       for many constructive comments. This research was partially
+       supported by QCRI under the QCRI-CSAIL partnership and
+       by the National Science Foundation. Christopher Fletcher was
+

@@ -1,0 +1,549 @@
+                                           A Multiple Snapshot Attack on Deniable Storage
+                                                              Systems
+                                                                          Kyle Fredrickson, Austen Barker, and Darrell D. E. Long
+                                                                                        University of California, Santa Cruz
+
+
+                                           Abstract—While disk encryption is suitable for use in most            abnormalities that could imply the existence of a hidden volume.
+                                        situations where confidentiality of disks is required, stronger          In many circumstances where a deniable volume may be used
+                                        guarantees are required in situations where adversaries may              multiple snapshot attacks are feasible. As an example, suppose
+                                        employ coercive tactics to gain access to cryptographic keys.
+                                        Deniable volumes are one such solution in which the security             a journalist is entering a repressive country with the intent
+arXiv:2110.04618v1 [cs.CR] 9 Oct 2021
+
+
+
+
+                                        goal is to prevent an adversary from discovering that there is an        to exfiltrate some data. The adversary first takes a snapshot
+                                        encrypted volume. Multiple snapshot attacks, where an adversary          of all devices entering the country, the journalist collects the
+                                        is able to gain access to two or more images of a disk, have often       data to be exfiltrated and constructs a hidden volume to hide
+                                        been proposed in the deniable storage system literature; however,        it, then the adversary takes another snapshot when the device
+                                        there have been no concrete attacks proposed or carried out. We
+                                        present the first multiple snapshot attack, and we find that it          leaves the country. This leaves the pattern of changes on the
+                                        is applicable to most, if not all, implemented deniable storage          file system as a new source of information leakage.
+                                        systems. Our attack leverages the pattern of consecutive block              While multiple snapshot attacks on hidden volumes have
+                                        changes an adversary would have access to with two snapshots,
+                                        and demonstrate that with high probability it detects moderately         been described in the literature and defenses against them
+                                        sized and large hidden volumes, while maintaining a low false            proposed [1]–[4], to our knowledge there has never been a
+                                        positive rate.                                                           thoroughly described or attempted example of this class of
+                                           Index Terms—Security, Steganography, Storage                          attack. Among the reasons for this are not only the difficulty
+                                                                                                                 in obtaining enough disk images to establish what a normal
+                                                               I. I NTRODUCTION                                  pattern of changes is, but also the difficulty in identifying
+                                           Conventional disk encryption has been very successful at              meaningful features in observed change patterns that would be
+                                        ensuring the confidentiality and integrity of disks. In many             invariant across normal use cases.
+                                        applications reducing these properties to corresponding key                    Using features derived from the change patterns on disks, we
+                                        management problems is sufficient to ensure security. However, have defined and implemented the first multiple snapshot attack
+                                        when faced with adversaries capable of using coercive tactics against deniable storage systems. The main contribution of our
+                                        to reveal keys, conventional encryption comes up short. In work is to affirm the relevance of multiple snapshot attacks to
+                                        these situations the possession of an encrypted drive can deniable storage systems by demonstrating a practical attack,
+                                        be considered suspicious enough to justify coercive attacks while also identifying the limitations of our techniques. We
+                                        euphemistically known as rubber hose attacks. These situations propose analyzing the distribution on the lengths of consecutive
+                                        require that the mere presence of encrypted data be unknown block changes, which we call chains, as a new metric for
+                                        to the adversary to avoid the use of coercive tactics. Deniable quantifying disk behavior, and leverage this information to
+                                        storage systems have been developed in response to this threat. distinguish between disks containing hidden volumes and those
+                                        These systems are used to create a hidden volume on the that do not. Specifically we attack Artifice [5], a deniable
+                                        user’s device, the existence of which is plausibly deniable. One storage system, but our attack if broadly applicable, and is
+                                        common strategy among deniable storage systems is to encrypt able to reveal most, if not all, implemented deniable storage
+                                        data and randomly write it throughout the disk’s free space. systems. In response to this attack we propose additional design
+                                        Assuming that the free space is filled with pseudorandom bytes, requirements for deniable systems, and discuss the implications
+                                        this renders hidden data indistinguishable from unallocated of these requirements on Artifice. Through this work we hope
+                                        blocks. This achieves the goal of deniability when an adversary to guide the design and implementation of future systems,
+                                        is restricted to viewing the disk at one point in time and there improving their security even against powerful adversaries
+                                        are no other sources of information leakage.                                with the ability to gain access to devices at several points in
+                                           A multiple snapshot attack is an attack on a hidden volume time.
+                                        where an adversary is able to gain access to a machine and make                We first give background on deniable storage systems,
+                                        observations at two or more points in time. Information gained going into detail on Artifice, and describe past attacks on
+                                        from comparing these snapshots would then be analyzed for these systems. We then propose our attack, describe our data
+                                                                                                                    collection and simulation methods, and give results of the
+                                          This research was supported in part by the National Science Foundation
+                                        grant number IIP-1266400, award CNS-1814347, and by the industrial partners attack on our dataset. Finally, we describe mitigation schemes
+                                        of the Center for Research in Storage Systems.                              and conclude.
+
+
+
+                                                                                                             1
+          II. BACKGROUND AND R ELATED W ORK                        previous work [1], [2] has categorized adversary capabilities
+   As previously stated, the goal of a deniable storage system into three general categories.
+is to conceal the existence of a volume from an adversary             • Single snapshot A single snapshot adversary can only
+that would otherwise view an encrypted volume as suspicious             view a device once. All existing deniable systems have
+and consequently coerce the user to disclose their secret keys.         some level of resilience against this sort of attack.
+With a hidden volume the user is able to reveal keys to known         • Multiple snapshot In this case the adversary can view
+encrypted drives while allowing the user to deny that hidden            the device two or more times. These snapshots can be
+volumes exist on the device.                                            compared, and the changes analyzed for anomalies that
+   Many deniable or steganographic storage systems have been            could reveal a hidden volume on the user’s device. It is
+proposed in past years. One of the key concerns of these                important to note that in this class of attack the adversary
+systems has been defending against multiple snapshot attacks.           is only able to view static snapshots of the disk a limited
+In this section we will describe existing deniable storage              number of times.
+systems and attacks against those systems.                            • Continuous observation This is when an adversary
+                                                                        has the ability to continuously observe writes to the
+A. Deniable and Steganographic Storage Systems                          user’s device or make a snapshot of the device for each
+   Anderson, et al. [6] were the first to propose a steganographic      write. This adversary capability is sometimes also called
+file system and described two possible approaches. The first            continuous traffic analysis. This sort of attack would likely
+approach consists of a set of cover files filled with random            require a form of malware to be installed on the user’s
+information, of which a subset are combined with hidden                 device for the purposes of information gathering. OS level
+files using an additive secret sharing scheme. The second               spyware would be able to monitor writes to the user’s
+construction hides data within the unallocated space of another         device.
+file system. Although the proposal lacked an implementation           Proposed attacks and serious attempts to break deniable
+of the two ideas, most deniable storage systems follow the storage systems are limited when compared to the variety
+second approach.                                                   of proposed systems. One vulnerability found by Czeskis
+   McDonald and Kuhn implemented Anderson et al.’s second et al. when analyzing TrueCrypt was its susceptibility to
+scheme as a Linux file system based on ext2 known as leaking information from the hidden to public volumes through
+StegFS [7]. Although the scheme provides deniability when operating system utilities and common applications such as
+the adversary can only view the device once, McDonald et al.’s word processors. Another work by Troncoso et al. describes and
+StegFS and similar systems like TrueCrypt [8] or Mobiflage [9] implements a continuous traffic analysis attack against Pang’s
+cannot provide a reasonable defense against an adversary that StegFS that exploits repeated write patterns that correspond
+can view the disk multiple times and compare snapshots.            to writes made to a hidden volume. While this attack shows
+   Pang, et al. [1], [10] implemented a variant of StegFS that the effectiveness of monitoring disk operations in finding a
+attempts to defend against multiple snapshot adversaries by hidden volume, it is assumed that the adversary has enough
+performing dummy operations to the disk that obscure hidden power to continuously observe the disk. The multiple snapshot
+writes. Similar approaches to this have been implemented using adversary is considerably weaker than the continuous observa-
+derivatives of Oblivious RAM [11], [12] or similar techniques tion adversary, yet there has been no previous work towards
+to render accesses to a hidden volume indistinguishable demonstrating a multiple snapshot attack against a deniable
+from accesses to the public volume [2]–[4]. Although these storage system.
+approaches render hidden and public writes indistinguishable,
+they incur other abnormalities such as fully random write C. Artifice
+patterns not exhibited by common file systems and significant         For the purposes of testing a multiple snapshot attack we will
+performance losses that would betray the existence of a hidden use Artifice as our deniable storage system. Artifice follows
+volume or the ability to construct a hidden volume.                the common model of hiding information in unallocated blocks
+   A perennial weakness of many of these systems is that but with a few additional features that address some pitfalls of
+they do not take measures to hide the existence of the other existing file systems [5]. Most importantly it addresses
+software used to access the hidden volume, often claiming problems with hiding its driver software and provides a layer of
+that widespread adoption would ensure the ability to create a protection against malware and information leakage by putting
+hidden volume is not suspicious. The fact that disk encryption, the Artifice driver on a separate Linux live USB drive. To
+though widespread, can still be seen as suspicious by many access a hidden volume, the user boots into an Artifice-aware
+organizations calls this assumption into doubt.                    OS contained on this drive instead of the normal public OS.
+                                                                   This isolation does not leave behind suspicious drivers on
+B. Attacks on Steganographic Storage                               the user’s machine and mitigates the impact of malware and
+   Most existing storage systems assume that the adversary information leakage.
+has the ability to closely analyze characteristics of the user’s      Artifice writes data by splitting data blocks into pseudo-
+device for any clues that the device contains a hidden volume. random carrier blocks using an information dispersal algorithm
+With respect to multiple snapshot analysis and related attacks, (IDA) such as Shamir Secret Sharing [13]. These carrier blocks
+
+
+
+                                                                 2
+Fig. 1: Theoretical probability of consecutive changes when               Fig. 2: Empirical probability of consecutive changes for 52
+changes are made uniformly. The probability of c consecutive              change records where the changes are made by an ext4 file
+changes degrades very quickly, especially when the free space             system.
+is large.
+
+                                                                          approaches write public and hidden data psuedorandomly so
+are then uniformly distributed throughout the unallocated space           that public and hidden writes are indistinguishable [2], [3].
+of the drive, which is assumed to be full of pseudorandom
+                                                                             The commonality between these approaches is that deniable
+blocks due to a secure deletion utility or similarly deniable
+                                                                          storage systems make many uniform writes. Depending on the
+means. Since the public file system is not aware of Artifice,
+                                                                          size of the free space, writes made uniformly are very likely
+it is imperative to protect the carrier blocks from accidental
+                                                                          to result in isolated changes on disk, which we call singletons.
+overwrite. IDAs provide Artifice overwrite tolerance by writing
+                                                                          This is in contrast to normal file systems, which do not make
+redundant carrier blocks in excess of the number needed to
+                                                                          their writes uniformly, and are much more likely to make writes
+normally reconstruct the data. This allows Artifice to carry
+                                                                          that are part of longer strings of consecutive changes that we
+out self-repair operations whenever accessed by the user and
+                                                                          call chains. We call a chain of c consecutive changes a c-chain.
+increases the probability that an Artifice instance will survive
+many writes made by the public file system.                               Example III.1. Say that in a change record a 1 denotes a
+   Currently, Artifice aims to address the problem of multiple            change and a 0 denotes no change between two snapshots.
+snapshot attacks through writing hidden blocks under the guise            Then in (1) there are two singletons (or 1-chains) and one
+of a suitable deniable operation, such as defragmentation, where          3-chain.
+the contents of a disk are relocated to be contiguous, routine
+file deletion, or by operational security measures that render
+previous snapshots useless, such as reinstalling the public                                 1    0   1    0   1    1   1                (1)
+operating system or wiping the storage prior to constructing
+an Artifice instance.                                                        An adversary observing the change records produced from a
+                                                                          pair of disk snapshots would be able to observe the lengths of
+                  III. ATTACK F RAMEWORK                                  the chains those changes produce. Crucially if the disk contains
+   The primary goal of an attack on a deniable storage system             a hidden volume, the adversary would also see changes made
+is not to recover the plaintext files, but to discover the presence       by writes to that volume. In Appendix A we give the theoretical
+of hidden volumes. In Artifice’s adversary model, it is assumed           distribution of chains given the size of the disk and the number
+that the adversary can coerce a user to reveal their keys                 of changes made. We find they are distributed according to
+provided there is sufficient suspicion that a user possesses              lemma A.1. Fig. 1 shows that as the free space grows relative
+a hidden volume [5]. The success of a particular attack then is           to the number of writes, the probability of a singleton increases.
+dependent on how well the attack can discriminate between                 Fig. 2 shows that for real disks, the probability of a singleton
+disks containing hidden volumes and those that do not. In                 is much smaller, and the tail of the distribution is typically
+particular, the rates of false positives and false negatives should       much heavier. Together they show the disparity between the
+both be very low for an attack to be considered successful.               distributions of chains due to a hidden volume and the chains
+   As noted most deniable storage systems achieve their aims by           due to a public file system. This becomes more pronounced
+encrypting and splitting data into redundant shares and writing           as the hidden volume makes more writes. Our task then is to
+these blocks uniformly on the disk [5], [10]. This increases the          construct features to distinguish between the distribution of
+odds of survival of the files when the public file system, which          consecutive changes made by a public file system and changes
+is unaware of their existence, makes its own writes. Other                made by a public file system and a hidden volume.
+
+
+
+                                                                      3
+   To carry out this attack, we assume that the attacker has result in singleton changes. As a consequence, the adversary
+access to a large set of disk images, both from disks that could learn based on a single feature derived from singletons.
+contain hidden volumes and from those that do not. Images This may be desirable in some situations for the sake of
+in this set will be organized into pairs of images from the efficiency; however, Artifice could simply be modified so that
+same disk at different points in time. Comparing these pairs of when writing blocks they would be grouped in chains of two or
+images results in a change record for a given disk. We will call more, thereby defeating the attack as described. The adversary
+pairs that do not have an instance of a hidden volume clean can in turn thwart this countermeasure by increasing the number
+and those that do dirty. Assuming our adversary is well-funded of features, n. We go into more detail regarding this problem
+and motivated these data requirements are easily attainable.         in Section VI.
+   Since for our proposed attack we only need to determine
+whether individual blocks have changed, we can take snapshots         Algorithm 1: Feature Construction. This method is
+of the clean and dirty disks in a space efficient manner by            suitable for smaller disks, where greater sensitivity is
+hashing each block on the disk, and constructing a Merkle              required, but suffers from underflow on large disks.
+tree [14] over the hashed blocks. This gives us a very efficient         Input: D, a set of processed disks; {p1 , ..., pc }, the
+method of finding changes, and producing change records.                           estimated probabilities of consecutive changes
+These change records are further processed into lists of integers,                 of length 1...c.
+Di , recording the lengths of chains found in each change record.        Output: F, a |D| × c matrix.
+We will denote these lists of chains {Di } = D.                          F := {}
+   From D the adversary has several options for constructing             foreach Di ∈ D do
+an arbitrary n number of features for use in a classification                 f := {}
+algorithm. The first is to remove a set of clean disks that we                foreach ci ∈ {1...c} do
+will call C. Using C the adversary estimates the probability                       k := number of c-consecutive changes in Di
+of c-changes from 1 to n, the number of features, for                              a := 1 − F (k; |Di |, pci )
+each Di by counting the occurrences of each c-chain and                            append(a, f )
+dividing by the total number of chains in Di . Using these                    end
+probabilities on D − C, the adversary can then estimate the                   append(f, F)
+probability of a disk containing more than k c-chains with               end
+the cumulative distribution function (CDF) of the binomial               return F
+distribution, F (k; n, pc ) where n is the length of the change
+record and pc is the estimated probability of a chain of c
+consecutive changes. We will denote the event of an adversary IV. DATA C OLLECTION AND E XPERIMENT M ETHODOLOGY
+observing k consecutive changes of length c as Xc . Then,                As noted previously, one of the challenges of carrying out
+                                                                     a multiple snapshot attack is the availability of pairs of disk
+                 P (Xc > k) = 1 − F (k; n, pc ).                (2) images. These are necessary to learn what normal chains look
+Using these values we construct our final features F for D. like. While collecting hundreds, or thousands, of disk images
+This method has greater sensitivity to small variations in may be feasible for a nation state level adversary (or a large
+probabilities for small disks; however, on large disks it tends to IT department), we were unable to collect such a large amount
+underflow when computing equation (2). We give pseudocode of data.
+for this in algorithm (1).                                               Instead, we have collected several months worth of snapshots
+   For large datasets, we take a simpler approach to computing       from    a 1 TB NVMe SSD formatted with ext4 and in use as
+F by computing the probabilities of chains of length 1 to n          the   boot  disk of a desktop computer running Ubuntu 18.04. We
+for each Di and feeding these to our classifier.                     collected    53 snapshots in total, giving us 52 change records1
+   Recall that the dataset is entirely constructed by the adversary, which we have made publicly available. By observing the
+so it has ground truth labels describing whether each row in F distribution of lengths of changes over our collected data
+corresponds to a disk containing a hidden volume or not. The (Figure 2), and the theoretical distribution of consecutive
+adversary now trains a supervised classification algorithm on F changes (Figure 1) when changes are made uniformly, the
+split into standard train and test sets. On new pairs of disks the potential strangeness of a disk running a deniable volume
+adversary runs through the feature construction process, then becomes clear.
+runs the classification algorithm on those feature and responds          Because just 52 data points are insufficient to train a classifier,
+accordingly. Furthermore, if the adversary can confirm that          and   moreover, would be inconclusive regarding performance of
+some disks did in fact contain a hidden volume, it can update        that   classifier, we instead used this data to generate a synthetic
+its model using various online learning techniques [15], further     dataset    on which to train and test our classifier. While in the
+refining its model.                                                  real   world   different file systems may produce different patterns
+   As a note on selection of the number of features, we observe         1 This data is available at https://files.ssrc.us/data/disk-change-data.zip. The
+from lemma A.1 that when the free space on a disk is large code for these experiments is available at https://github.com/ucsc-ssl/multiple-
+relative to the number of writes, the vast majority of writes will snapshot-attack.
+
+
+
+                                                                           4
+of changes, this does not change the reality that a deniable            test set contains disks with a hidden volume. We generate a
+volume writing many single blocks, and thereby causing many             training set of size 10000 and a test set of size 2500. We repeat
+singleton chains in the change record, would be considered              this generation, training and testing cycle 100 times to ensure
+abnormal regardless of the public file system in use. Though the        the reliability of our results.
+fact that our attack only utilizes data from ext4 file systems                                     V. R ESULTS
+is a limitation, no file system in widespread use writes blocks
+                                                                            By implementing the experimental methodology described
+randomly, so we expect our attack will generalize to other data
+                                                                        in Section IV and running it against our dataset we collected a
+sources.
+                                                                        set of results that show the efficacy of our proposed multiple
+   Our experiments are conservative in terms of the operational
+                                                                        snapshot attack. It should be noted from the start that at the
+security measures the user of a hidden volume might take. We
+                                                                        core of our implementation is a simple logistic regression that
+discuss them here to motivate our experimental design.
+                                                                        takes only the probability of a single block change on the
+   There are several things that the user of a deniable volume
+                                                                        disk into account. In choosing to implement such a simple
+could do to decrease the odds of detection. To start, assume
+                                                                        learning algorithm we highlight the distinguishing power of
+that a single snapshot has been taken, and no deniable volume
+                                                                        analyzing consecutive block changes in detecting anomalous
+yet exists on the drive. A prudent user would make many
+                                                                        disk behavior.
+changes to the disk through the public file system. The reason
+                                                                            We collected five different metrics on our classifier: accuracy,
+for this being that if there are overwhelmingly many chains
+                                                                        precision, recall, false positive rate, and false negative rate.
+distributed according to normal disk behavior, the singletons
+                                                                        Because only 5% of our test set contains Artifice instances
+made by writing to the hidden volume could be made to
+                                                                        accuracy is not a very informative metric, and we include it
+look like noise. To illustrate this, consider a user that does
+                                                                        for completeness only. Precision is the ratio of true positives
+not produce a single change through the public file system
+                                                                        to predicted positives. Recall is the ratio of true positives to
+after the deniable volume is created and written to. In this
+                                                                        true positives and false negatives, giving the ratio of Artifice
+case the adversary would see, after taking a second snapshot
+                                                                        instances that were identified from the test set. False positive
+and computing the differences, only chains produced by the
+                                                                        rates and false negative rates are useful for understanding how
+deniable volume. These chains would be principally singletons,
+                                                                        frequently our classifier makes errors in both directions. We
+which would surely be conspicuous. As an extreme measure the
+                                                                        consider false classification rates to be the most important
+user could simply wipe the disk and then create the deniable
+                                                                        metrics for an attacker.
+volume, but this may be considered suspicious or may be
+                                                                            In our experiments the 250 MB Artifice instances were often
+undesirable for other reasons. As a less drastic alternative, the
+                                                                        able to pass undetected, implying that 25 GB of cover changes
+user could produce an overwhelming number of changes to
+                                                                        were sufficient to hide these volumes. However, the largest
+the disk through the public file system. In our experiments we
+                                                                        four sizes were reliably detected, with the three largest sizes,
+chose this middle ground by using our real data to simulate
+                                                                        0.75 GB, 1.0 GB and 1.25 GB, being detected nearly 100% of
+25 GB worth of public changes on a 1 TB disk with 100 GB of
+                                                                        the time. This highlights a feature of our attack, namely that for
+free space. This produces a sufficient number of public changes
+                                                                        25 GB of cover changes every Artifice instance above a certain
+to hide private changes while still behaving as a normal user
+                                                                        size will be detected with high probability. This is because
+might.
+                                                                        of our use of logistic regression, and because the probability
+   Each pair of disk snapshots can be regarded as producing
+                                                                        of singletons is so overwhelming. Eventually as free space
+a distribution over consecutive change lengths, so in order
+                                                                        fills up, Artifice will begin to make changes that are parts of
+to construct our synthetic dataset we simply draw chains
+                                                                        longer chains, but if the reconstruction threshold is low, this
+from these distributions. Realistically, the fraction of disks
+                                                                        will severely impact the survivability of the volume.
+containing hidden volumes would be relatively small, and
+                                                                            The presence of a point where the FNR becomes negligible
+the size of hidden volumes would also be variable. For our
+                                                                        also offers an explanation for the relatively constant false posi-
+hidden volumes, we assume that we have instances that are
+                                                                        tive rate. This being that a certain percentage of simulated clean
+from 250 MB to 1.25 GB in increments of 250 MB. In addition
+                                                                        disks will naturally have disproportionately many singletons
+to its realism, this allows us to determine a point at which
+                                                                        and thus get misclassified as containing an Artifice volume.
+the number of uniform writes becomes conspicuous. For our
+                                                                        Interestingly, there were very few disks that naturally had
+Artifice parameters we chose those that minimized the number
+                                                                        enough singletons to exceed the learned threshold.
+of writes, while achieving survival probabilities over 80% with
+                                                                            Future work may combine the features we use in this attack
+25 GB of cover changes. This led us to copy data blocks 6
+                                                                        with other features. Such as what proportion of changes are
+times, where the survival of a single block is sufficient for
+                                                                        made to blocks in free space versus allocated blocks. The
+reconstructing the data. Since our adversary is able to generate
+                                                                        introduction of more features would serve to better characterize
+an arbitrary number of disk snapshots with and without hidden
+                                                                        disk behavior and further improve the efficacy of the attack.
+volumes, in order to allow our classifier to learn to distinguish
+disks more quickly our training set contains an even split of                            VI. ATTACK M ITIGATION
+disks with and without hidden volumes. However, to reflect                Artifice’s authors propose an operational security based
+the rarity of hidden volumes in the real world only 5% of our           approach to defend against multiple snapshot attacks [5]. The
+
+
+
+                                                                    5
+                                                                         a normal file system. In the case of Artifice, the reason
+                                                                         that it writes blocks uniformly is to ensure that any writes
+                                                                         made to the public file system are unlikely to destroy too
+                                                                         many Artifice blocks. As such, system designers need to be
+                                                                         careful when implementing countermeasures to maintain a high
+                                                                         probability of survival when using the public file system while
+                                                                         still successfully mimicking its write behavior.
+
+                                                                            In our proposed attack, we use only one feature associated
+                                                                         with single block changes to the disk. A naive approach would
+                                                                         be to simply write all blocks in pairs, producing consecutive
+                                                                         changes of two blocks. This would defeat our attack, but the
+                                                                         adversary could expand its feature set to include changes two
+                                                                         blocks long and so on, forcing the user of the hidden volume
+                                                                         to mimic the public file system or risk detection. Furthermore,
+Fig. 3: Hidden volumes in excess of 0.75 GB are always                   given the myriad measurable features in the average file system
+identified successfully.                                                 and that the adversary is unlikely to publish details of its attack,
+                                                                         we can conclude it would be difficult to accurately determine
+  Size (GB)     Acc.     Precision    Recall    FPR      FNR             what features are and are not being tracked by the adversary,
+     0.25       0.981      0.911      0.680     0.004    0.320           making mimicry the safest option.
+     0.5        0.993      0.934      0.937     0.004    0.063
+                                                                            In order to accurately mimic expected access patterns, much
+     0.75       0.997      0.942      0.999     0.003    0.001
+                                                                         more work needs to be done to quantify exactly what a change
+     1.0        0.996      0.935       1.0      0.004     0.0
+                                                                         pattern for a disk without a deniable volume looks like. A
+     1.25       0.997      0.939       1.0      0.004     0.0
+                                                                         significant body of work has been published in the context of
+                                                                         network steganography and pattern mimicking cryptography
+Fig. 4: Numeric results from our experiments. These results are
+                                                                         and could be used to inform designers of future multiple
+averaged over 100 runs. Furthermore, 95% confidence intervals
+                                                                         snapshot resistance systems. For instance, initial work into
+for all figures vary only in the thousandths.
+                                                                         format transforming encryption by Dyeret al. [16] showed that
+                                                                         it was possible to efficiently encrypt data so that it would
+                                                                         conform to a target regular expression. An application of this
+rationale being that if the user can produce a deniable reason for
+                                                                         is found in censorship resistant networking. In this case a
+changes to the entire disk, such as re-installing the operating
+                                                                         user might be running a blacklisted protocol, such as Tor, but
+system or defragmentation, then the adversary’s previously
+                                                                         transforms the protocol messages in such a way that they look
+gathered data would be rendered useless. This defense relies
+                                                                         like HTTPS. Similar techniques could be applied to deniable
+heavily on the ability of the user to out-maneuver the adversary
+                                                                         storage to disguise suspicious write patterns. Unfortunately,
+and will not always be practical. As a result, it would be prudent
+                                                                         there is also evidence that more capable adversaries utilizing
+to develop some other countermeasures against our proposed
+                                                                         more sophisticated attacks can easily identify these false
+attack and future types of snapshot analysis.
+                                                                         protocols. Houmansadr et al. [17] argue that it is unlikely
+   We can observe in Figure 3 that the FNR of our classifier             that one could mimic a protocol perfectly without running
+decreases as the effective size of the Artifice instance increases       the actual protocol, because there are often sub-protocols one
+while the amount of data written by the public volume                    would also need to mimic or differences in implementations that
+remains the same. With this in mind we can conclude that                 allow for version fingerprinting. Assuming snapshot analysis
+the operational strategy proposed in Section IV, to keep the             becomes more sophisticated it is likely that mimicry techniques
+proportion of hidden to public writes sufficiently skewed in             applied to deniable storage would also need to evolve.
+favor of the latter, is a viable strategy. Unfortunately, this
+severely limits the effective size of Artifice.                             Since Artifice relies on pseudorandom data in free space and
+   While our proposed mitigation technique is a promising                the use of secure deletion utilities to produce cover changes,
+means of defense against snapshot analysis it is still worthwhile        one way to potentially sidestep the issues of artificial mimicry
+to explore the possibility of a mechanism that does not require          could be found in actually using these deleted files. Artifice
+such close user involvement. In order for a deniable storage             could keep track of changes in free space on the public file
+system to defend against a snapshot attack without operational           system, and when it sees a block added to free space it could
+measures, the designer of such a system could attempt to mimic           overwrite this with an Artifice block. As noted above this is
+the distribution of writes that the public file system is making.        not uniformly written and so may risk corruption of files, but
+Similar to our operational approach, the survivability of a              it also may provide stronger mimicry guarantees than other
+hidden volume may be impacted by changing the distribution               methods. We leave it to future work to investigate this and the
+of writes from uniform to something more closely resembling              other techniques we have presented for mitigation.
+
+
+
+                                                                     6
+                         VII. C ONCLUSION                                          [12] O. Goldreich and R. Ostrovsky, “Software Protection and Simulation on
+                                                                                        Oblivious RAMs,” J. ACM, vol. 43, no. 3, pp. 431–473, May 1996.
+   We have demonstrated the first implemented multiple snap-                       [13] A. Shamir, “How to Share a Secret,” Communications of the ACM,
+shot attack against deniable storage systems. In doing so we                            vol. 22, no. 11, pp. 612–613, 1979.
+                                                                                   [14] R. C. Merkle, “A digital signature based on a conventional encryption
+showed the broad usefulness of change records to an adversary                           function,” in Conference on the theory and application of cryptographic
+seeking to detect hidden volumes. Furthermore, we presented a                           techniques. Springer, 1987, pp. 369–378.
+concrete way to analyze changing disks, even when the contents                     [15] S. Shalev-Shwartz et al., “Online learning and online convex optimization,”
+                                                                                        Foundations and trends in Machine Learning, vol. 4, no. 2, pp. 107–194,
+and sizes of those disks are radically different. Through our                           2011.
+data collection we were able to show that this measure of                          [16] K. P. Dyer, S. E. Coull, T. Ristenpart, and T. Shrimpton, “Protocol
+computing consecutive change lengths of a disk is relatively                            misidentification made easy with format-transforming encryption,” in
+                                                                                        Proceedings of the 2013 ACM SIGSAC Conference on Computer &
+stable. For our data we collected over fifty images of ext4                             Communications Security, 2013, pp. 61–72.
+disks and used records of changes across these images to train                     [17] A. Houmansadr, C. Brubaker, and V. Shmatikov, “The Parrot is Dead:
+a classifier on probabilities of chains. We demonstrated that                           Observing Unobservable Network Communications,” in 2013 IEEE
+                                                                                        Symposium on Security and Privacy, 2013, pp. 65–79.
+this classifier is able to differentiate between disks containing
+a hidden volume from disks without a hidden volume in a                                        A PPENDIX
+variety of configurations. In the process we have also identified
+limitations to our technique and from those limitations have A. Theoretical Probability of Consecutive Changes
+proposed possible countermeasures to our attack.                     Suppose we have an array, A, of size n and we make k
+   As future work we would like to gather substantially more      changes    to it at random, where 1 denotes a change and 0
+data from more varied sources. In addition to covering the        denotes  no  change. What is the probability of selecting a chain
+major file systems, collecting data from many different types     of  exactly  c  consecutive changes? We give an example and
+of computer users would give us greater confidence in the         then  give  the  general statement and proof.
+stability of our metrics. Finally, the attack we propose has
+                                                                  Example A.1. When n = 7 and k = 4, what is the probability
+great potential for expansion. Many more features could be
+                                                                  of drawing a chain of length 2 from the array?
+included, such as number of writes and location of writes in
+                                                                     In this case it is feasible to enumerate all 74 = 35 possible
+                                                                                                                    
+free and used space. Adding additional features would be trivial,
+                                                                  arrangements of the disk. Doing so we see there are 12 ways to
+and have the potential to further improve the performance of
+                                                                  get arrays with one chain of length 2 and two chains of length 1.
+the attack, lowering the false positive rate, and the size of
+                                                                  We also see that there are 6 ways to get arrays with two chains
+hidden volumes that can be expected to evade detection.
+                                                                  of length 2. Therefore, Pr(C = 2; n = 7, k = 4) = 12      1    6 2
+                                                                                                                       35 · 3 + 35 · 2
+                             R EFERENCES                                             For larger values of n and k this quickly becomes infeasible.
+ [1] X. Zhou, H. Pang, and K. Tan, “Hiding Data Accesses in Steganographic         Instead, we describe a method whose complexity only depends
+     File System,” in Proceedings 20th International Conference on Data            on k.
+     Engineering, April 2004, pp. 572–583.
+ [2] E.-O. Blass, T. Mayberry, G. Noubir, and K. Onarlioglu, “Toward Robust        Lemma A.1. Let A be an array of size n with k ≤ n
+     Hidden Volumes Using Write-Only Oblivious RAM,” in Proceedings of             entries made at random. Then the probability of a chain of c
+     the 2014 ACM SIGSAC Conference on Computer and Communications
+     Security (CCS ’14). New York, NY, USA: ACM, 2014, pp. 203–214.
+                                                                                   consecutive changes in A is
+ [3] A. Chakraborti, C. Chen, and R. Sion, “DataLair: Efficient Block
+                                                                                                          X n−k+1
+                                                                                                                     
+     Storage with Plausible Deniability against Multi-Snapshot Adversaries,”                                    |p|
+     Computing Research Repository (CoRR), vol. abs/1706.10276, 2017.                       Pr(C = c) =          n
+                                                                                                                   Pr(C = c | p),          (3)
+ [4] C. Chen, A. Chakraborti, and R. Sion, “PD-DM: An Efficient Locality-                                        p∈P        k
+     preserving Block Device Mapper with Plausible Deniability,” Proceedings
+     on Privacy Enhancing Technologies, vol. 2019, pp. 153–171, 01 2019.           where P is the set of partitions of k, |p| is the number of
+ [5] A. Barker, Y. Gupta, S. Au, E. Chou, E. L. Miller, and D. D. E. Long,         elements in a partition p, and Pr(C = c | p) is the probability
+     “Artifice: Data in Disguise,” in Proceedings of the Conference on Mass
+     Storage Systems and Technologies (MSST ’20), Oct. 2020.
+                                                                                   of c in a partition p.
+ [6] R. Anderson, R. Needham, and A. Shamir, “The Steganographic File
+     System,” in International Workshop on Information Hiding, D. Aucsmith,
+                                                                                   Proof. Let A be an array of length n with k changes made
+     Ed. Berlin, Heidelberg: Springer Berlin Heidelberg, 1998, pp. 73–82.          uniformly at random. Then A can be represented as p =
+ [7] A. D. McDonald and M. G. Kuhn, “StegFS: A Steganographic File                 (p1 , p2 , ..., pk ), an ordered partition of k, where each pi ∈ Z
+     System for Linux,” in International Workshop on Information Hiding.
+     Springer, 1999, pp. 463–477.
+                                                                                   represents the i-th string of pi consecutive 1s separated by one
+ [8] Truecrypt Foundation, “Truecrypt,” http://truecrypt.sourceforge.net.          or more 0s. Let |p| be the length of the partition of k. By our
+ [9] A. Skillen and M. Mannan, “On Implementing Deniable Storage                   construction of p, A is uniquely represented by p and
+     Encryption for Mobile Devices,” in 20th Annual Network & Distributed
+     System Security Symposium, February 2013.                                                            p1 + p2 + ... + p|p| = k.                           (4)
+[10] H. Pang, K. Tan, and X. Zhou, “StegFS: A Steganographic File System,”
+     in Proceedings 19th International Conference on Data Engineering (Cat.
+     No.03CH37405), March 2003, pp. 657–667.
+                                                                                      Since any array A can be represented by p ∈ P , where P
+[11] O. Goldreich, “Towards a Theory of Software Protection and Simulation         is the partition of k, we can compute Pr(C = c) as
+     by Oblivious RAMs,” in Proceedings of the Nineteenth Annual ACM                                          X
+     Symposium on Theory of Computing (STOC ’87). ACM, 1987, pp.                                Pr(C = c) =       Pr(C = c | p) Pr(p),     (5)
+     182–194.                                                                                                      p∈P
+
+
+
+
+                                                                               7
+by marginalizing over P , the size of which is 2k−1
+                                                       
+                                                   k−1 . We
+conclude the proof by computing Pr(p). Since there are nk
+                                                            
+
+possible arrays, counting the number of arrays represented by
+p is sufficient to compute Pr(p).
+Example A.2. (continued from example A.1) The ordered
+partitions of 4 are
+(4), (3, 1), (1, 3), (2, 2), (2, 1, 1), (1, 2, 1), (1, 1, 2), (1, 1, 1, 1).
+Taking c = 2, we have (2, 2), (2, 1, 1), (1, 2, 1), (1, 1, 2) all
+contain at least one 2.
+   Notice that when p = (2, 1, 1), the array will take the form
+?110 ? 10 ? 1?, where ? represents zero or more 0s. Therefore,
+there is a single 0 whose location is not fixed by p, and there
+are 41 = 4 ways to place it.
+  Arrays that are represented by p must have the form
+              ? 11  · · 10} ? |11 ·{z
+                | ·{z               · · 10} ? · · · ? |11 {z
+                                                          · · · 1} ?
+                     p1             p2                    p|p|
+
+by our construction. Notice that there are k 1s and |p| − 1 0s
+in the string above, so there are n − k −(|p| − 1) 0s whose
+locations are unfixed. There are n−k−1|p|   different ways to
+place these 0s, thus
+                                n−k−1
+                                       
+                                             |p|
+                           Pr(p) =            n
+                                                     ,                (6)
+                                              k
+completing the proof.
+
+
+
+
+                                                                              8
+

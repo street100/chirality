@@ -1,0 +1,1543 @@
+                                                         Flat ORAM: A Simplified Write-Only Oblivious RAM
+                                                                 Construction for Secure Processors
+                                                                     Syed Kamran Haider                                                                   Marten van Dijk
+                                                                    University of Connecticut                                                        University of Connecticut
+                                                                     syed.haider@uconn.edu                                                          marten.van dijk@uconn.edu
+
+                                         ABSTRACT                                                                                Intel’s SGX [26]. A trusted-hardware platform receives user’s en-
+                                         Oblivious RAM (ORAM) is a cryptographic primitive which obfus-                          crypted data, which is decrypted and computed upon inside the
+                                         cates the access patterns to a storage thereby preventing privacy                       trusted boundary, and finally the encrypted results of the computa-
+                                                                                                                                 tion are sent to the user.
+arXiv:1611.01571v4 [cs.AR] 10 Sep 2017
+
+
+
+
+                                         leakage. So far in the current literature, only ‘fully functional’
+                                         ORAMs are widely studied which can protect, at a cost of consider-                         Although all the data stored outside the secure processor’s
+                                         able performance penalty, against the strong adversaries who can                        trusted boundary, e.g. in the main memory, can be encrypted,
+                                         monitor all read and write operations. However, recent research                         information can still be leaked to an adversary through the access
+                                         has shown that information can still be leaked even if only the                         patterns to the stored data [50]. In order to prevent such leakage,
+                                         write access pattern (not reads) is visible to the adversary. For such                  Oblivious RAM (ORAM) is a well established technique, first pro-
+                                         weaker adversaries, a fully functional ORAM turns out to be an                          posed by Goldreich and Ostrovsky [12]. ORAM obfuscates the
+                                         overkill causing unnecessary overheads. Instead, a simple ‘write-                       memory access pattern by introducing several randomized ‘redun-
+                                         only’ ORAM is sufficient, and, more interestingly, is preferred as it                   dant’ accesses, thereby preventing privacy leakage at a cost of
+                                         can offer far more performance and energy efficiency than a fully                       significant performance penalty. Intense research over the last few
+                                         functional ORAM.                                                                        decades has resulted in more and more efficient and secure ORAM
+                                            In this work, we present Flat ORAM: an efficient write-only                          schemes [6, 8, 9, 13–15, 29, 30, 35–37, 43, 48, 49].
+                                         ORAM scheme which outperforms the closest existing write-only                              A key observation regarding the adversarial model assumed by
+                                         ORAM called HIVE. HIVE suffers from performance bottlenecks                             the current renowned ORAM techniques is that the adversary is
+                                         while managing the memory occupancy information vital for cor-                          capable of learning fine-grained information of all the accesses
+                                         rectness of the protocol. Flat ORAM resolves these bottlenecks                          made to the memory. This includes the information about which
+                                         by introducing a simple idea of Occupancy Map (OccMap) which                            location is accessed, the type of operations (read/write), and the
+                                         efficiently manages the memory occupancy information resulting                          time of the access. It is an extremely strong adversarial model
+                                         in far better performance. Our simulation results show that, on av-                     which, in most cases, requires direct physical access to the memory
+                                         erage, Flat ORAM only incurs a moderate slowdown of 3× over the                         address bus in order to monitor both read and write accesses, e.g.
+                                         insecure DRAM for memory intensive benchmarks among Splash2                             the case of a curious cloud server.
+                                         and 1.6× for SPEC06. Compared to HIVE, Flat ORAM offers 50%                                On the other hand, for purely remote adversaries (where the
+                                         performance gain on average and up to 80% energy savings.                               cloud server itself is trusted), direct physical access to the memory
+                                                                                                                                 address bus is not possible thereby preventing them from directly
+                                         CCS CONCEPTS                                                                            monitoring read/write access patterns. Such remote adversaries,
+                                                                                                                                 although weaker than adversaries having physical access, can still
+                                         •Security and privacy → Security in hardware; Systems secu-
+                                                                                                                                 “learn” the application’s write access patterns. Interestingly, privacy
+                                         rity;
+                                                                                                                                 leakage is still possible even if the adversary is able to infer just the
+                                                                                                                                 write access patterns of an application.
+                                         KEYWORDS                                                                                   John et al. demonstrated such an attack [27] on the famous
+                                         Cloud computing security; Hardware security; Secure computer                            Montgomery’s ladder technique [19] commonly used for modular
+                                         architectures; Oblivious RAM; Side channels                                             exponentiation in public key cryptography. In this attack, a 512-bit
+                                                                                                                                 secret key is correctly inferred in just 3.5 minutes by only mon-
+                                                                                                                                 itoring the application’s write access pattern via a compromised
+                                         1     INTRODUCTION                                                                      Direct Memory Access (DMA1 ) [3–5, 24, 31] device on the system.
+                                         User’s data privacy concerns in computation outsourcing to cloud                        The adversary collects the snapshots of the application’s memory
+                                         servers have gained serious attention over the past couple of                           via the compromised DMA. Clearly, any two memory snapshots
+                                         decades. To address this challenge, various trusted-hardware                            only differ in the locations where the data has been modified in
+                                         based secure processor architectures have been proposed includ-                         the latter snapshot. In other words, comparing the snapshots not
+                                         ing TPM [1, 34, 42], Intel’s TPM+TXT [16], eXecute Only Memory                          only reveals the fact that write accesses (if any) have been made to
+                                         (XOM) [21–23], Aegis [39, 40], Ascend [11], Phantom [25] and                            the memory, but it also reveals the exact locations of the accesses
+                                                                                                                                 which leads to a precise access pattern of memory writes resulting
+                                         ,                                                                                       in privacy leakage.
+                                         © 2017 Copyright held by the owner/author(s). This is the author’s version of the
+                                         work. It is posted here for your personal use. Not for redistribution. The definitive
+                                                                                                                                 1 DMA is a standard performance feature which grants full access of the main memory
+                                         Version of Record was published in Proceedings of , , http://dx.doi.org/10.475/123 4.
+                                                                                                                                 to certain peripheral buses, e.g. FireWire, Thunderbolt etc.
+,,                                                                                                              Syed Kamran Haider and Marten van Dijk
+
+
+    Recent work [38] demonstrated that DMA attacks can also be                          of every physical location in a highly compressed form (i.e., just 1-
+launched remotely by injecting malware to the dedicated hardware                        bit per cache line). For typical parameter settings, OccMap is about
+devices, such as graphic processors and network interface cards,                        25× compact compared to HIVE’s inverse position map structure.
+attached to the host platform. This allows even a remote adversary                      This dense structure allows the OccMap blocks to exploit higher
+to learn the application’s write access pattern. Intel’s TXT has also                   locality, resulting in considerable performance gain. While naively
+been a victim of DMA based attacks where a malicious OS directed                        storing the OccMap breaks the ORAM’s security, we present how
+a network card to access data in the protected VM [44, 45].                             to securely store and manage this structure in a real system. In
+    One approach to prevent such attacks, as adapted by TXT, could                      particular, the paper makes the following contributions:
+be to block certain DMA accesses through modifications in DRAM                              (1) We are the first ones to implement an existing write-only
+controller. However, this requires the DRAM controller to be in-                                ORAM scheme, HIVE, in the context of secure processors
+cluded in the trusted computing base (TCB) of the system which is                               with all state-of-the-art ORAM optimizations, and analyze
+undesirable. Nevertheless, there could potentially be many scenar-                              its performance bottlenecks.
+ios other than DMA based attacks where write access patterns can                            (2) A simple write-only ORAM, named Flat ORAM, having
+be learned by the adversary.                                                                    an efficient collision avoidance approach is proposed. The
+    Current so-called fully functional ORAM schemes, which obfus-                               micro-architecture of the scheme is discussed in detail
+cate both read and write access patterns, also offer a solution to                              and the design space is comprehensively explored. It has
+such weaker adversaries. However, the added protection (obfusca-                                also been shown to seamlessly adopt various performance
+tion of reads) offered by fully functional ORAMs is unnecessary                                 optimizations of its predecessor: Path ORAM.
+and is practically an overkill in this scenario which results in sig-                       (3) Our simulation results show that, on average, Flat ORAM
+nificant performance penalty. Path ORAM [37], the most efficient                                offers 50% performance gain (up to 75% for DBMS) over
+and practical fully functional ORAM system for secure processors                                HIVE, and only incurs slowdowns of 3× and 1.6× over the
+so far, still incurs about 2 − 10× performance degradation [11, 32]                             insecure DRAM for memory bound Splash2 and SPEC06
+over an insecure DRAM system. A far more efficient solution to                                  benchmarks respectively.
+this problem is a write-only ORAM scheme, which only obfuscates
+the write accesses made to the memory. Since read accesses leave                            The rest of the paper is organized as follows: Section 2 describes
+no trace in the memory snapshot and hence do not need to be                             our adversarial model in detail along with a practical example from
+obfuscated in this model, a write-only ORAM can offer significant                       the current literature. Section 3 provides the necessary background
+performance advantage over a fully functional ORAM.                                     of fully functional ORAMs and write-only ORAMs. The proposed
+    A recent work, HIVE [2], has proposed a write-only ORAM                             Flat ORAM scheme along with its security analysis is presented
+scheme for implementing hidden volumes in hard disk drives. The                         in Section 4, and the detailed construction of its occupancy map
+key idea is similar to Path ORAM, i.e., each data block is written to                   structure is shown in Section 5. A few additional optimizations from
+a new random location, along with some dummy blocks, every time                         literature implemented in Flat ORAM are discussed in Section 6.
+it is accessed. However, a fundamental challenge that arises in this                    Section 7 evaluates Flat ORAM’s performance, and we conclude
+scheme is to avoid collisions. I.e., to determine whether a randomly                    the paper in Section 8.
+chosen physical location contains real or dummy data, in order to
+avoid overwriting the existing useful data block. HIVE proposes                         2   ADVERSARIAL MODEL
+a complex inverse position map approach for collision avoidance.                        We assume a relaxed form of the adversarial model considered in
+Essentially, it maintains a forward position mapping (logical to                        several prior works related to fully functional oblivious RAMs in
+physical blocks) and a backward/inverse position mapping (phys-                         secure processor settings [9, 32, 48].
+ical to logical blocks) for the whole memory. Before each write,                           In our model, a user’s computation job is outsourced to a cloud,
+both forward and backward mappings are looked up to determine                           where a trusted processor performs the computation on user’s pri-
+whether the corresponding physical location is vacant or occupied.                      vate data. The user’s private data is stored (in encrypted form) in
+This approach, however, turns out to be a storage and performance                       the untrusted memory external to the trusted processor, i.e. DRAM.
+bottleneck because of the size of inverse position map and dual                         In order to compute on user’s private data, the trusted processor
+lookups of the position mappings.                                                       interacts with DRAM. The cloud service itself is not considered
+    A simplistic and obvious solution to this long-standing prob-                       as an adversary, i.e. it does not try to infer any information from
+lem, from a computer architect’s perspective, would be to use a                         the memory access patterns of the user’s program. However, since
+bit-mask to mark each physical block as vacant or occupied. Based                       the cloud serves several users at the same time, sharing of critical
+on this intuition, we propose a simplified write-only ORAM scheme                       resources such as DRAM among various applications from differ-
+called Flat ORAM2 . At the core of the algorithm, Flat ORAM in-                         ent users is inevitable. Among these users being served by the
+troduces a new data structure called Occupancy Map (OccMap): a                          cloud service, we assume a malicious user who is able to monitor
+bit-mask which offers an efficient collision avoidance mechanism.                       remotely (and potentially learn the secret information from) the
+The OccMap records the availability information (occupied/vacant)                       data write sequences of other users’ applications to the DRAM, e.g.,
+                                                                                        by taking frequent snapshots of the victim application’s memory
+                                                                                        via a compromised DMA. Moreover, he may also tamper with the
+2 Flat ORAM replaces the binary tree structure of Path ORAM with a flat array of data   DRAM contents or play replay attacks in order to manipulate other
+blocks; hence termed as ‘Flat’ ORAM.                                                    users’ applications and/or learn more about their secret data.
+Flat ORAM: A Simplified Write-Only Oblivious RAM Construction for Secure Processors                                                            ,,
+
+
+   To protect the system from such an adversary, we add to the           Algorithm 1 Montgomery Ladder
+processor chip a Write-Only ORAM controller: an additional trusted
+                                                                         Inputs: д, k = (kt −1 , · · · , k 0 )2 Output: y = дk
+hardware module. Now all the off-chip traffic goes to DRAM
+                                                                         Start:
+through the ORAM controller. In order to formally define the
+security properties satisfied by our ORAM controller, we adapt the         R 0 ← 1; R 1 ← д
+write-only ORAM privacy definition from [17] as follows:                   for j = t − 1, 0 do
+                                                                                if k j = 0 then R 1 ← R 0 R 1 ; R 0 ← (R 0 )2
+                                                                                else R 0 ← R 0 R 1 ; R 1 ← (R 1 )2
+   Definition 2.1. (Write-Only ORAM Privacy) For every two log-                 end if
+ical access sequences A1 and A2 of infinite length, their correspond-      end for
+ing (infinite length) probabilistic access sequences ORAM(A1 ) and       return R 0
+ORAM(A2 ) are identically distributed in the following sense: For
+all positive integers n, if we truncate ORAM(A1 ) and ORAM(A2 )
+to their first n accesses, then the truncations [ORAM(A1 )]n and         2.1    Practicality of the Adversarial Model
+[ORAM(A2 )]n are identically distributed.
+                                                                         Modular exponentiation algorithms, such as RSA algorithm, are
+                                                                         widely used in public-key cryptography. In general, these algo-
+    In other words, memory snapshots only reveal to the adversary        rithms perform computations of the form y = дk mod n, where
+the timing of write accesses made to the memory (i.e. leakage            the attacker’s goal is to find the secret k. Algorithm 1 shows the
+over ORAM Timing Channel) instead of their precise access pat-           Montgomery Ladder scheme [19] which performs exponentiation
+tern, whereas no trace of any read accesses made to the memory           (дk ) through simple square-and-multiply operations. For a given in-
+is revealed to the adversary. An important aspect of Definition 2.1      put д and a secret key k, the algorithm performs multiplication and
+to note is that it completely isolates the problem of leakage over       squaring operations on two local variables R 0 and R 1 for each bit of
+ORAM Termination Channel from ORAM’s originally targeted prob-           k starting from the most significant bit down to the least significant
+lem (which is also targeted in this paper) i.e., preventing leakage      bit. This algorithm prevents leakage over power side-channel since,
+over memory address channel. Notice that the original definition of      regardless of the value of bit k j , the same number of operations
+ORAM [12] does not protect against timing attacks, i.e. it does not      are performed in the same order, hence producing the same power
+obfuscate when an access is made to the memory (ORAM Timing              footprint for k j = 0 and k j = 1.
+Channel) or how long it takes for the application to finish (ORAM           Notice, however, that the specific order in which R 0 and R 1 are
+Termination Channel). The write-only ORAM security definition            updated in time depends upon the value of k j . E.g., for k j = 0, R 1 is
+followed by HIVE [2] also allows leakage over ORAM termina-              written first and then R 0 is updated; whereas for k j = 1 the updates
+tion channel, as two memory access sequences generated by the            are done in the reverse order. This sequence of write access to R 0
+ORAM for two same-length logical access sequences can have dif-          and R 1 reveals to the adversary the exact bit values of the secret key
+ferent lengths [17]. Therefore, in order to define precise security      k. A recent work [27] demonstrated such an attack where frequent
+guarantees offered by our ORAM, we follow Definition 2.1.                memory snapshots of victim application’s data (particularly R 0
+    Periodic ORAMs [11] deterministically make ORAM accesses             and R 1 ) from the physical memory are taken via a compromised
+always at regular predefined (publicly known) intervals, thereby         DMA. These snapshots are then correlated in time to determine the
+preventing leakage over ORAM timing channel and shifting it to the       sequence of write access to R 0 , R 1 , which in turn reveals the secret
+ORAM termination channel. We present a periodic variant of our           key. The reported time taken by the attack is 3.5 minutes.
+write-only ORAM to protect leakage over ORAM timing channel.                One might argue that under write-back caches, the updates to
+Following the prior works [25] [9], (a) we assume that the timing        application’s data will only be visible in DRAM once the data is
+of individual DRAM accesses made during an ORAM access does              evicted from the LLC. This will definitely introduce noise to the
+not reveal any information; (b) we do not protect the leakage over       precise write-access sequence discussed earlier, hence making the
+ORAM termination channel (i.e. total number of ORAM or DRAM              attacker’s job difficult. However, he can still collect several ‘noisy’
+accesses). The problem of leakage over ORAM termination channel          sequences of memory snapshots and then run correlation analysis
+has been addressed in the existing literature [10] where only log2 (n)   on them to find the secret key k. Furthermore, if the adversary is
+bits are leaked for a total of n accesses. A similar approach can        also a user of the same computer system, he can flush the system
+easily be applied to the current scheme.                                 caches frequently to reduce the noise in write-access sequence even
+    In order to detect malicious tampering of the memory by the          further.
+adversary, we follow the standard definition of data integrity and
+freshness [9]:                                                           3     BACKGROUND OF OBLIVIOUS RAMS
+                                                                         A fully functional Oblivious RAM [12], or more commonly known
+                                                                         as ORAM, is a primitive that obfuscates the user’s (i.e. Processor’s)
+   Definition 2.2. (Write-Only ORAM Integrity) From the pro-             access patterns to a storage (i.e. DRAM) such that by monitoring the
+cessor’s perspective, the ORAM behaves like a valid memory with          memory access patterns, an adversary is not able to learn anything
+overwhelming probability, and detects any violation to data authen-      about the data being accessed. The ORAM interface transforms
+ticity and/or freshness.                                                 the user’s access sequence of program addresses into a sequence
+,,                                                                                              Syed Kamran Haider and Marten van Dijk
+
+
+of ORAM accesses to random looking physical addresses. Since            and Datta [20] present a write-only ORAM scheme to be used with
+the physical locations being accessed are revealed to the adversary,    Private Information Retrieval (PIR) in order to preserve the pri-
+the ORAM interface guarantees that the physical access pattern is       vacy of data outsourced to a data center. Although this scheme
+independent of the logical access pattern hence user’s potentially      achieves an amortized write cost of O(B log N ), it incurs a read cost
+data dependent access patterns are not revealed. Furthermore, the       of O(B.N ) for a storage of N blocks each of size B. For efficient
+data stored in ORAMs should be encrypted using probabilistic            reads, it requires the client side storage (i.e. the on-chip position
+encryption to conceal the data content as well as the fact whether      map) to be polynomial in N . In a secure processor setting, DRAM
+or not the content has been updated.                                    reads are usually the major performance bottleneck, and introduc-
+                                                                        ing a complexity polynomial in N on this critical path is highly
+3.1    Path ORAM                                                        unwanted.
+                                                                            A recent work, HIVE [2], has proposed a write-only ORAM
+Path ORAM [37] is currently the most efficient and well studied
+                                                                        scheme for hidden volumes in hard disk drives. Although HIVE
+ORAM implementation for secure processors. It has two main hard-
+                                                                        write-only ORAM presented-as-is [2] targets a totally different
+ware components: the binary tree storage and the ORAM controller.
+                                                                        application, we believe that its parameter settings can be tweaked
+Binary tree stores the data content of the ORAM and is imple-
+                                                                        to be used in the secure processor setting. This paper is the first
+mented on DRAM. Each node in the tree can hold up to Z useful
+                                                                        one to implement HIVE in the secure processor context, and we
+data blocks, and any empty slots are filled with dummy blocks. All
+                                                                        consider this implementation as the baseline write-only ORAM to
+blocks, real or dummy, are probabilistically encrypted and cannot
+                                                                        be compared with our proposed Flat ORAM.
+be distinguished. The path from the root node to the leaf s is de-
+                                                                            Roche et al. [33] have also proposed an efficient write-only
+fined as path s. ORAM controller is a piece of trusted hardware
+                                                                        ORAM scheme for hard disk storages. This scheme along with
+that controls the tree structure. Besides necessary logic circuits,
+                                                                        its complex optimizations has been implemented in software which
+the ORAM controller contains two main structures, a position map
+                                                                        is completely feasible at the DRAM-Disk boundary. However, in
+and a stash. The position map is a lookup table that associates the
+                                                                        this work, we target the Processor-DRAM boundary for our pro-
+program address a of a data block with a path in the ORAM tree
+                                                                        posed ORAM which needs to be implemented in hardware, and
+(path s). The stash is a buffer that stores up to a small number of
+                                                                        hence our focus is only towards simplified algorithms and opti-
+data blocks at a time.
+                                                                        mizations which can easily be synthesized in hardware without
+   Each data block a in Path ORAM is mapped (randomly) to some
+                                                                        substantial area overhead.
+path s via the position map, i.e. at any time, the data block a must
+be stored either on path s, or in the stash. Path ORAM follows
+the following steps when a request on block a is issued by the
+                                                                        4     FLAT ORAM SCHEME
+processor: (1) The path (leaf) number s of the logical address a is     In this section, we first present the core algorithm of Flat ORAM,
+looked up in the position map. (2) All the blocks on path s are read    then we discuss its architectural details and various optimizations
+and decrypted, and all real blocks added to the stash. (3) Block a is   for a practical implementation.
+returned to the processor. (4) The position map of a is updated to a
+new random leaf s 0 . (5) As many blocks from stash as possible are     4.1    Fundamental Data Structures
+encrypted and written on path s, where empty spots are filled with         Position Map (PosMap): It is a standard Path ORAM structure
+dummy blocks. Step (4) guarantees that when block a is accessed         that maintains randomized mappings of logical blocks to physical
+later, a random path will be accessed which is independent of any       locations. However there is one subtle difference between PosMap
+previously accessed paths (unlinkability). As a result, each ORAM       of Path ORAM and Flat ORAM. In Path ORAM, PosMap stores a path
+access is random and unlinkable regardless of the request pattern.      number for each logical block and the block can reside anywhere
+   Path ORAM incurs significant energy and performance penalties        on that path. In contrast, PosMap in Flat ORAM stores the exact
+compared to insecure DRAM. Under typical settings for secure            physical address where a logical block is stored.
+processors (gigabytes of memory and 64- to 128-byte blocks), Path
+ORAM has a 20-30 level binary tree where each node typically                Occupancy Map (OccMap): OccMap is a newly introduced struc-
+stores 3 or 4 data blocks [32, 36]. This means that each ORAM           ture in Flat ORAM. It is essentially a large bit-mask where each bit
+access reads and writes 60-120 blocks, in contrast to a single read     corresponds to a physical location (i.e., a cache line). The binary
+or write operation in an insecure storage system.                       value of each bit represents whether the corresponding physical
+                                                                        block contains real or outdated/dummy data. OccMap is of crucial
+                                                                        importance to avoid data collisions, and hence for the correctness
+3.2    Write-Only ORAMs
+                                                                        of Flat ORAM. A collision happens when a physical location, which
+In contrast to fully functional ORAMs, a write-only ORAM only ob-       is randomly chosen to store a logical block, already contains useful
+fuscates the patterns of write accesses made to a storage. Write-only   data which cannot be overwritten. Managing the OccMap securely
+ORAM is preferred for performance reasons over fully functional         and efficiently is a major challenge which we address in section 5
+ORAMs in situations where the adversary is not able to monitor          in detail.
+the read access patterns.
+   There has been very limited research work done so far to ex-            Stash: Stash, also adapted from Path ORAM, is a small buffer
+plore write-only ORAMs, and to best of our knowledge, write-only        in the trusted memory to temporarily hold data blocks evicted
+ORAMs for secure processors have not been explored at all. Li           from the processor’s last level cache (LLC). A slight but crucial
+Flat ORAM: A Simplified Write-Only Oblivious RAM Construction for Secure Processors                                                                       ,,
+
+Algorithm 2 Flat ORAM Initialization.                                     Algorithm 3 Basic Flat ORAM considering all PosMap and Oc-
+  1: procedure Initialize( N , B, P )
+                                                                          cMap is on-chip. Following procedures show reading, writing and
+  2:    PosMap := {⊥} N                    . Empty Position Map.          eviction of a logical block a from the ORAM.
+  3:   OccMap := {0} P                 . Empty Occupancy Map.               1: procedure ORAMRead(a)
+ 4:    for j ∈ {1, · · · , N } do                                           2:    s := PosMap[a]                      . Lookup position
+ 5:       loop                                                              3:    data := DecK (DRAMRead(s))
+ 6:            r ← UniformRand(1, · · · , P)                                4:    return (s, data)           . Position is also returned.
+ 7:            if OccMap[r ] == 0 then                . If vacant           5: end procedure
+ 8:                OccMap[r ] := 1             . Mark Occupied.
+                                                                            1: procedure ORAMWrite(a, s old , data)
+ 9:                PosMap[j] := r              . Record position.
+10:                break                                                    2:    Stash := Stash ∪ {(a, s old , data)}                     . Add to Stash
+11:            end if                                                       3:    return
+                                                                            4: end procedure
+12:       end loop
+13:    end for                                                              1: procedure EvictStash
+14: end procedure
+                                                                            2:   (a, s old , data) ← Stash                       . Read from Stash
+                                                                            3:   loop
+                                                                           4:         s new ← UniformRand(1, · · · , P)
+modification, however, is that Flat ORAM only buffers dirty 3 data         5:         if OccMap[s new ] == 0 then                        . If vacant
+blocks in the stash; while clean blocks evicted from the LLC are           6:               OccMap[s new ] := 1               . Mark as Occupied.
+simply ignored since a valid copy of these blocks already exists in        7:               OccMap[s old ] := 0                 . Vacate old block.
+the main memory. This modification is significantly beneficial for         8:               PosMap[a] := s new                   . Record position.
+performance.                                                               9:               DRAMWrite(s new , EncK (data))
+                                                                          10:               Stash := Stash \ {(a, s old , data)}
+4.2     Basic Algorithm                                                   11:               break
+Let N be the total number of logical data blocks that we want to          12:         else                                            . If occupied.
+securely store in our ORAM, which is implemented on top of a              13:              data 0 := DecK (DRAMRead(s new ))
+DRAM; and let each data block be of size B bytes. Let P be the            14:               DRAMWrite(s new , EncK (data 0 ))
+number of physical blocks that our DRAM can physically store, i.e.        15:         end if
+the DRAM capacity (where P ≥ N ).                                         16:    end loop
+   Initial Setup: Algorithm 2 shows the setup phase of our scheme.        17: end procedure
+Two null-initialized arrays PosMap and OccMap, corresponding to
+position and occupancy map of size N and P entries respectively,
+are allocated. For now, we assume that both PosMap and OccMap
+reside on-chip in the trusted memory to which the adversary has
+                                                                          steps. Whenever a data block is evicted from the LLC, it is first
+no access. However, since these arrays can be quite large and the
+                                                                          simply added to the stash queue, without incurring any latency.
+trusted memory is quite constrained, we later on show how this
+                                                                          While the processor moves on to computing on other data in its reg-
+problem is solved. Initially, since all physical blocks are empty, each
+                                                                          isters/caches, the ORAM controller then works in the background
+OccMap entry is set to 0. Now, each logical block is mapped to a
+                                                                          to evict the block from stash to the DRAM. A block a to be written
+uniformly random physical block, i.e. PosMap is initialized, while
+                                                                          is picked from the stash, and a new uniformly random physical
+avoiding any collisions using OccMap. The OccMap is updated
+                                                                          position s new is chosen for this block. The OccMap is looked up
+along the way in order to mark those physical locations which have
+                                                                          to determine whether the location s new is vacant. If so, the write
+been assigned to a logical block as ‘occupied’. Notice that in order
+                                                                          operation proceeds by simply recording the new position s new for
+to minimize the probability of collision, P should be sufficiently
+                                                                          block a in PosMap, updating the OccMap entries for s new and s old
+larger than N , e.g. P ≈ 2N gives a 50% collision probability.
+                                                                          accordingly, and finally writing encrypted data at location s new .
+   Reads: The procedures to read/write a data block corresponding
+                                                                          Otherwise if the location s new is already occupied by some useful
+to the virtual address a from/to the ORAM are shown in Algo-
+                                                                          data block, the probability of which is N /P, the existing data block
+rithm 3. A read operation is straightforward as it does not need to
+                                                                          is read, decrypted, re-encrypted4 under probabilistic encryption
+be obfuscated. The PosMap entry for the logical block a is looked
+                                                                          and written back. A new random position is then chosen for the
+up, and the encrypted data is read through normal DRAM read. The
+                                                                          block a and the above mentioned process is repeated until a vacant
+data is decrypted and returned to the LLC along with its current
+                                                                          location is found to evict the block. Notice that storing s old along
+physical position s. The location s is stored in the tag array of the
+                                                                          with the data upon reads will save extra ORAM accesses to lookup
+LLC, and proves to be useful upon eviction of the data from the
+                                                                          s old from the recursive PosMap (cf. Section 4.5).
+LLC.
+   Writes: Since write operations should be non-blocking in a se-
+cure processor setting, the ORAM writes are performed in two
+                                                                          4 We assume that the encryption/decryption algorithms Enc
+                                                                                                                                      K /DecK implement proba-
+3 Blocks with modified data.                                              bilistic encryption, e.g. AES counter mode, as done in prior works [9, 32].
+,,                                                                                               Syed Kamran Haider and Marten van Dijk
+
+
+4.3    Avoiding Redundant Memory Accesses                                position map, for instance, the original PosMap structure is stored
+The fact that the adversary cannot see read accesses allows Flat         in another set of data blocks which we call a hierarchy of position
+ORAM to avoid almost all the redundancy incurred by a fully func-        map, and the PosMap of the first hierarchy is stored in the trusted
+tional ORAM (e.g. Path ORAM). Instead of reading/writing a whole         memory on-chip (Figure 1). The above trick can be repeated, i.e.,
+path for each read/write access as done in Path ORAM, Flat ORAM          adding more hierarchies of position map to further reduce the final
+simply reads/writes only the desired block directly given its phys-      position map size at the expense of increased latency. Notice that
+ical location from the PosMap. This is fundamentally where the           all the position map hierarchies (except for the final position map)
+write-only ORAMs (i.e. HIVE [2], Flat ORAM) get the performance          are stored in the untrusted DRAM along with the actual data blocks,
+edge over the fully functional ORAMs. However, the question arises       and can be treated as regular data blocks; this technique is called
+whether Flat ORAM is still secure after eliminating the redundant        Unified ORAM [9].
+accesses.                                                                    Unified ORAM scheme reduces the performance penalty of re-
+                                                                         cursion by caching position map ORAM blocks in a Position map
+                                                                         Lookaside Buffer (PLB) to exploit locality (similar to the TLB ex-
+4.4    Security                                                          ploiting locality in page tables). To hide whether a position map
+Privacy: Consider any two logical write-access sequences O 0 and         access hits or misses in the cache, Unified ORAM stores both data
+O 1 of the same length. In EvictStash procedure (cf. Algorithm 3),       and position map blocks in the same binary tree. Further compres-
+a physical block chosen uniformly at random out of P blocks is al-       sion of PosMap structure is done by using Compressed Position
+ways modified regardless of it being vacant or occupied. Therefore,      Map technique discussed in section 6.1.
+the write accesses generated by Flat ORAM while executing either
+of the two logical access sequences O 0 and O 1 will update mem-
+ory locations uniformly at random throughout the whole physical
+memory space. As a result, an adversary monitoring these updates
+cannot distinguish between real vs. dummy blocks, and in turn the
+two sequences O 0 and O 1 seem computationally indistinguishable.        4.6    Background Eviction
+   Furthermore, notice that in Path ORAM the purpose of accessing        Stash (cf. Section 4.1) is a small buffer to temporarily hold the
+a whole path instead of just one block upon each read and write          dirty data blocks evicted from the LLC/PLB. If at any time, the rate
+access is to prevent linkability between a write and a following read    of blocks being added to the stash becomes higher than the rate
+access to the same logical block. In Flat ORAM’s model, however,         of evictions from the stash, the blocks may accumulate in stash
+since the adversary cannot see the read accesses at all, therefore the   causing a stash overflow. Background eviction [32] is a proven
+linkability problem would never arise as long as each logical data       and secure technique proposed for Path ORAM to prevent stash
+block is written to a new random location every time it is evicted       overflow. The key idea of background evictions is to temporarily
+(which is guaranteed by Flat ORAM algorithm). Although HIVE              stop serving the real requests (which increase stash occupancy)
+proposes a constant k-factor redundancy upon each data write, we         and issue background evictions or so-called dummy accesses (which
+argue that it is unnecessary for the desired security as explained       decrease stash occupancy) when the stash is full.
+above, and can be avoided to gain performance.                               We use background eviction technique to eliminate the possi-
+   Hence, the basic algorithm of Flat ORAM presented above guar-         bility of a stash overflow event. When the stash is full, the ORAM
+antees the desired privacy property of our write-only ORAM (cf.          controller suspends the read requests which consequently stops
+Definition 2.1).                                                         any write-back requests preventing the stash occupancy to increase
+   Integrity: Next, we move on to making the basic Flat ORAM             further. Then it simply chooses random locations and, if vacant,
+practical for a real system. The main challenge is to get rid of         evicts the blocks from the stash until the stash occupancy is reduced
+the huge on-chip memory requirements imposed by PosMap and               to a safe threshold. The probability of a successful eviction in each
+OccMap. While addressing the PosMap management problem, we               attempt is determined by the DRAM utilization parameter, i.e. the
+discuss an existing efficient memory integrity verification technique    ratio of occupied blocks to the total blocks in DRAM. In our exper-
+from Path ORAM domain called PMMAC [9] (cf. Section 6.2) which           iments, we choose a utilization of ≈ 1/2, therefore each eviction
+satisfies our integrity definition (cf. Definition 2.2).                 attempt has ≈ 50% probability of success. Note that background
+   Stash Management: Another critical missing piece is to pre-           evictions essentially push the problem of stash overflow to the
+vent the unlikely event of stash overflow for a small constant sized     program’s termination channel. Configuring the DRAM utilization
+stash, as such an event could break the privacy guarantees offered       to be less than 1 guarantees the termination, and we demonstrate
+by Flat ORAM. We completely eliminate the possibility of a stash         good performance for a utilization of 1/2 in Section 7. Although it
+overflow event by using a proven technique called Background Evic-       is true that background eviction may have different effect on the
+tion [32]. We present a detailed discussion about the stash size         total runtime for different applications, or even for different inputs
+under Background Eviction technique in Section 5.4.                      for the same application which leak the information about data
+                                                                         locality etc. However, the same argument applies to Path ORAM
+                                                                         based systems, and also for other system components as well, such
+4.5    Recursive Position Map & PLB                                      as enabling vs. disabling branch prediction or the L3 cache etc.
+In order to squeeze the on-chip PosMap size, a standard recursive        Protecting any leakage through the program’s termination time is
+construction of position map [35] is used. In a 2-level recursive        out of scope of this paper (cf. Section 2).
+Flat ORAM: A Simplified Write-Only Oblivious RAM Construction for Secure Processors                                                             ,,
+
+
+4.7    Periodic ORAM                                                      logical address a linked to s is looked up via the inverse position
+As mentioned in our adversarial model, the core definition of ORAM        map. Then the regular position map is looked up to find out the
+[12] do not leakage over ORAM timing or termination channel (cf.          most recent physical location s 0 linked to the logical address a. If
+Section 2). Likewise, the fundamental algorithm of Flat ORAM              s = s 0 then since the two mappings are synchronized, it shows that
+(Algorithm 3) does not target to prevent these leakages. Therefore in     s contains useful data, hence a collision has occurred. Otherwise, if
+order to protect the ORAM timing channel, we adapt the Flat ORAM          s , s 0 then this means that the entry for s in the inverse position
+algorithm to issue periodic ORAM accesses, while maintaining its          map is outdated, and block a has now moved to a new location
+security guarantees.                                                      s 0 . Therefore, the current location can be overwritten, hence no
+   In the literature, periodic variants of Path ORAM have been            collision.
+presented [11] which simply always issue ORAM requests at regular              HIVE stores the encrypted inverse position map structure in
+periodic intervals. However, under write-only ORAMs, such a               the untrusted storage at a fixed location. With each physical block
+straightforward periodic approach would break the security as             being updated, the corresponding inverse position map entry is
+explained below. Since in write-only ORAMs, the read requests do          also updated. Since write-only ORAMs do not hide the physical
+not leave a trace, therefore for a logical access sequence of (Write,     block ID of the updated block, therefore revealing the position of
+Read, Write), the adversary will only see two writes occurring            the corresponding inverse position map entry does not leak any
+at times 0 and 2T for T being the interval between two ORAM               secret information.
+accesses. The access at time T will be omitted which reveals to the            We demonstrate in our evaluations that the large size of inverse
+adversary that a read request was made at this time.                      position map approach introduces storage as well as performance
+   To fix this problem, we modify the Flat ORAM algorithm as              overheads. For a system with a block size of B bytes and total N
+follows. Among the periodic access, for every real read request to        logical blocks, inverse position map requires log2 (N ) additional
+physical block s, another randomly chosen physical block s 0 is also      bits space for each of the P physical blocks. Crucially, this large size
+read. Block s is consumed by the processor, whereas block s 0 is          of a single inverse position map entry restricts the total number of
+re-encrypted (under probabilistic encryption) and written back to         entries per block to a small constant, which leads to less locality
+the same location from where it was read. This would always result        within a block. This results in performance degradation.
+in update(s) to the memory after each and every time period T .
+   Security: A few things should be noted: First, it does not matter      5.2    Occupancy Map Approach
+whether the location s 0 contains real or dummy data, because the         In the simplified OccMap based approach, each of the P physical
+plain-text data content is never modified but just re-encrypted.          blocks requires just one additional bit to store the occupancy infor-
+Second, writing back s 0 is indistinguishable from a real write request   mation (vacant/occupied). In terms of storage, this gives log2 (N )
+as this location is chosen uniformly at random. Third, this write         times improvement over HIVE.
+to s 0 does not reveal any trace of the actual read of s as the two
+locations are totally independent.                                           5.2.1 Insecurely Managing the Occupancy Map. The OccMap
+   We present our simulation results for periodic Flat ORAM in the        array bits are first sliced into chunks equal to the ORAM block size
+evaluation section.                                                       (B bytes). We call these chunks the OccMap Blocks. Notice that
+                                                                          each OccMap block contains occupancy information of 8B physical
+5     EFFICIENT COLLISION AVOIDANCE                                       locations (i.e. 8 bits per byte; 1-bit per location). Now the challenge
+                                                                          is to efficiently store these blocks somewhere off-chip. A naive
+In sections 4.3 and section 4.4, we discuss how Flat ORAM out-
+                                                                          approach would be to encrypt OccMap blocks under probabilistic
+performs Path ORAM by avoiding redundant memory accesses.
+                                                                          encryption, and store them contiguously in a dedicated fixed area
+However, an immediate consequence of this is the problem of col-
+                                                                          in DRAM. However under Flat ORAM algorithm, this approach
+lisions which now becomes the main performance bottleneck. A
+                                                                          would lead to a serious security flaw which is explained below.
+collision refers to a scenario when a physical location s, which is
+                                                                             If the OccMap blocks are stored contiguously at a fixed location in
+randomly chosen to write a logical block a, already contains useful
+                                                                          DRAM, an adversary can easily identify the corresponding OccMap
+data which cannot be overwritten. The overall efficiency of such
+                                                                          block for a given a physical address; and for a given OccMap block,
+a write-only ORAM scheme boils down to its collision avoidance
+                                                                          he can identify the contiguous range of corresponding 8B physical
+mechanism. In the following subsections, we discuss the occupancy
+                                                                          locations. With that in mind, when a data block a (previously read
+map based collision avoidance mechanism of Flat ORAM in detail
+                                                                          from s old ) is evicted from the stash and written to location s new (cf.
+and compare it with HIVE’s inverse position map based collision
+                                                                          Algorithm 3), the old OccMap entry is marked as ‘vacant’ and the
+avoidance scheme.
+                                                                          new OccMap entry is marked as ‘occupied’; i.e. two OccMap blocks
+5.1    Inverse Position Map Approach                                      O old and O new are updated. Furthermore, the s new location, which
+Since a read access must not leave its trace in the memory in order       falls in the contiguous range covered by one of the two updated
+to avoid the linkability problem, a naive approach of marking the         OccMap blocks, is also updated with the actual data – thereby
+physical location as ‘vacant’ by writing ‘dummy’ data to it upon          revealing the identity of O new . This reveals to the adversary that a
+each read is not possible. HIVE [2] proposes an inverse position          logical data block was previously read from some location within
+map structure that maps each physical location to a logical address.      the small contiguous range covered by O old , and it is now written
+Before each write operation to a physical location s, a potential         to location s new (i.e. coarse grained linkability). Recording several
+collision check is performed which involves two steps. First the          such instances of read-write access pairs and linking them together
+,,                                                                                                                                                           Syed Kamran Haider and Marten van Dijk
+
+ Processor Chip                                                      On-Chip Map                                                     it must be re-written to a new random location even if its data is
+                                                                                                                                     unmodified, i.e. a clean eviction. This is crucial for Path ORAM’s
+            Hierarchy 2                   P6                                  P7                                 P8
+                                                                                                                                     security as it guarantees that successive reads to the same logical
+     DRAM
+
+
+
+
+            Hierarchy 1         P0                  P1              P2                  P3             P4                  P5        block result in random paths being accessed. This notion is termed
+                                                                                                                                     as read-erase, which assumes that the data will be erased from the
+            Hierarchy 0    D0        D1        D2        D3    D4        D5        D6        D7   O0        O1        O2        O3
+                                                                                                                                     memory once it is read.
+       D     Data Blocks                                 P    PosMap Blocks                        O        OccMap Blocks               In write-only ORAMs, however, since the read access patterns
+                                                                                                                                     are not revealed therefore the notion of read-erase is not necessary.
+             Figure 1: Logical view of OccMap organization.                                                                          A data block can be read from the same location as often as needed
+                                                                                                                                     as long as it’s contents are not modified. We implement this relaxed
+in a chain reveals the precise pattern of movement of logical block                                                                  model in Flat ORAM which greatly improves performance. Essen-
+a across the whole memory.                                                                                                           tially, upon a clean eviction from the LLC, the block can simply
+                                                                                                                                     be discarded since one useful copy of the data is still stored in the
+   5.2.2 Securely Managing the Occupancy Map. To avoid this prob-                                                                    DRAM. Same reasoning applies to the clean evictions from the PLB.
+lem, we treat the OccMap blocks as regular data blocks, i.e., OccMap                                                                 Only the dirty evictions are added to the stash to be written back
+blocks are encrypted and also randomly distributed throughout the                                                                    at a random location in the memory.
+whole DRAM, and tracked by the regular PosMap. Figure 1 shows
+the logical organization of data, PosMap and OccMap blocks. The
+OccMap blocks are added as ‘additional’ data blocks at the data                                                                      5.4    Implications on PLB & Stash Size
+hierarchy (Hierarchy 0). Then the recursive position map hierar-                                                                     Each dirty eviction requires not only the corresponding data block
+chies are constructed on top of the complete data set (data blocks                                                                   to be updated but also the two related OccMAP blocks which store
+and OccMap blocks). Every time an OccMap block is updated, it is                                                                     the new and old occupancy information. In order to relocate these
+mapped to a new random location and hence avoids the linkability                                                                     blocks to new random positions, the ‘d’ hierarchies of correspond-
+problem. We realize that this approach results in overall more po-                                                                   ing PosMAP blocks will need to be updated and this in turn implies
+sition map blocks, however for practical parameters settings (e.g.                                                                   updating their related OccMAP blocks, and so on. If not prevented,
+128B block size, 8GB DRAM, 4GB working set), it does not result in                                                                   this avalanche effect will repeatedly fill the stash implying back-
+an additional PosMap hierarchy. Therefore the recursive position                                                                     ground evictions which stop serving real requests and increase
+map lookup latency is unaffected.                                                                                                    the termination time. For a large enough PLB with respect to a
+                                                                                                                                     benchmark’s locality, most of the required OccMAP blocks during
+5.3          Performance Related Optimizations                                                                                       the benchmark’s execution will be in the PLB. This prevents the
+Now that we have discussed how to securely store the occupancy                                                                       avalanche effect most of the time (as our evaluation shows) since
+map, we move on to discuss some performance related optimiza-                                                                        the OccMAP blocks in PLB can be directly updated.
+tions implemented in Flat ORAM.                                                                                                          Even if all necessary OccMAP blocks are in PLB, a dirty eviction
+                                                                                                                                     still requires the data block with its d PosMAP blocks to be updated.
+   5.3.1 Locality in OccMap Blocks. For realistic parameters, e.g.                                                                   Each of these d + 1 blocks is successfully evicted from the stash
+128 bytes block size, each OccMap block contains occupancy infor-                                                                    with probability 1/2, determined by the DRAM utilization, on each
+mation of 1024 physical locations. This factor is termed as OccMap                                                                   attempt. The probability that exactly m attempts are needed to evict
+                                                                                                                                     all d + 1 blocks is equal to m−1
+                                                                                                                                                                       m
+scaling factor. The dense structure of OccMap blocks offers an op-                                                                                                 d /2 . This probability becomes very
+portunity to exploit spatial locality within a block. In other words,                                                                small for m equal to a small constant c times d log d. If the dirty
+for a large scaling factor it is more likely that two randomly chosen                                                                eviction rate (per DRAM access) is at most 1/c, then the stash size
+physical locations will be covered by the same OccMap block, as                                                                      will mostly be contained to a small size (e.g., 100 blocks for d = 4)
+compared to a small scaling factor. In order to also benefit from                                                                    so that additional background eviction which stops serving real
+such locality, we cache the OccMap blocks as well in PLB along with                                                                  requests is not needed.
+the PosMap blocks. For a fair comparison with HIVE in our experi-                                                                        Notice that the presented write-only ORAM is not asymptoti-
+ments, we also model the caching of HIVE’s inverse position map                                                                      cally efficient: In order to show at most a constant factor increase
+blocks in PLB. Our experiments confirm that the OccMap blocks                                                                        in termination time with overwhelming probability, a proper argu-
+show a higher PLB hit rate as compared to HIVE’s inverse position                                                                    ment needs to show a small probability of requiring background
+map blocks cached in PLB in the same manner. The reason is that,                                                                     eviction which halts normal execution. An argument based on
+for the same parameters, the scaling factor of inverse position map                                                                  M/D/1 queuing theory or 1-D random walks needs the OccMap to
+approach is just about 40 which results in a larger size of the data                                                                 be always within the PLB and this means that the effective stash
+structure and hence more capacity-misses from the PLB.                                                                               size as compared to Path ORAM’s stash definition includes this PLB
+                                                                                                                                     which scales linearly with N and is not O(loдN ).
+   5.3.2 Dirty vs. Clean Evictions from LLC & PLB. An eviction of
+a block from the LLC where the data content of the block has not
+been modified is called a clean eviction, whereas an eviction where                                                                  6     ADOPTING MORE EXISTING TRICKS
+the data has been modified is called dirty eviction. In Path ORAM,                                                                   Here we discuss a few more architectural optimizations from the
+since all the read operations also need to be obfuscated, therefore                                                                  Path ORAM paradigm which can be flawlessly incorporated and are
+following a read operation, when a block gets evicted from the LLC,                                                                  implemented in Flat ORAM for further improvements and features.
+Flat ORAM: A Simplified Write-Only Oblivious RAM Construction for Secure Processors                                                                   ,,
+
+
+6.1     Compressed Position Map                                                                    Table 1: System Configuration.
+The recursive position map for a total of N logical data blocks                                         Secure Processor Configuration
+creates dlogb (N )e hierarchies of position map. Here b represents                           Core model                      1 GHz, in order core
+the number of positions stored in one PosMap block, and is called                            Total Cores                     4
+PosMap scale factor. A higher value of PosMap scale factor would                             L1 I/D Cache                    32 KB, 4-way
+result in less number of PosMap hierarchies and hence yield better                           Shared L2 cache                 512 KB per tile, 8-way
+                                                                                             Cacheline (block) size          128bytes
+performance.
+                                                                                             DRAM bandwidth                  16 GB/s
+    To achieve this goal, Compressed Position Map [9] has been
+                                                                                             Conventional DRAM latency       100 cycles
+proposed, which results in less PosMap hierarchies than uncom-
+pressed PosMap. The basic idea is to store a monotonically increas-                                      Default ORAM Configuration
+
+ing counter in the PosMap entry for each logical data block. This                            ORAM Capacity                   8 GB
+                                                                                             Working Set Size                4 GB
+counter along with the block’s logical address is used as a ‘seed’ to
+                                                                                             Number of ORAM hierarchies      4
+a keyed pseudo-random function in order to compute a random po-
+                                                                                             ORAM Block size                 128 Bytes
+sition for the block. Every time a block is to be written, its PosMap
+                                                                                             PLB Size                        32kB
+counter is first incremented so that a new random position is gen-
+                                                                                             Stash Size                      100 Blocks
+erated by the pseudo-random function for the block. To compress                              Compressed PosMap & Integrity   Enabled
+these counters to a feasible size, [9] presents an optimization us-
+ing a big group counter and several small individual counters per
+                                                                                   TPCC [41] to evaluate our Flat ORAM scheme (flat oram) against
+PosMap block. We refer the readers who might be interested in
+                                                                                   various baselines. Three baseline designs are used for comparison:
+more details to the above citation.
+                                                                                   the insecure baseline using normal DRAM (dram), the state of the
+    We tweak the compressed PosMap technique for Flat ORAM.
+                                                                                   art Path ORAM with dynamic prefetching [48] (path oram) and
+The key modification is that the counter for any block to be evicted
+                                                                                   an adaptation of the write-only ORAM scheme from HIVE (hive)
+is incremented even upon unsuccessful eviction attempts, i.e. even
+                                                                                   in the context of secure processor architectures with several addi-
+if a collision is detected. It is important because otherwise the
+                                                                                   tional optimizations. For all ORAM schemes, we enable the PLB,
+pseudo-random function will generate the same random location
+                                                                                   the compressed position map and integrity verification. The de-
+over and over which is already occupied, and hence the block will
+                                                                                   fault parameters for ORAM schemes are shown in Table 1. Unless
+never be evicted.
+                                                                                   otherwise stated, all the experiments use these ORAM parameters.
+6.2     Integrity Verification (PMMAC)
+                                                                                   7.2   Performance Comparison
+Flat ORAM also implements an efficient memory integrity verifi-
+                                                                                   Although all ORAM schemes incur performance slowdown over
+cation technique termed as PosMap MAC (PMMAC) [9]. PMMAC
+                                                                                   DRAM, however it is important to note that this slowdown is pro-
+leverages the per-block counters of compressed PosMap to perform
+                                                                                   portional to the memory intensiveness of the application. Memory
+MAC5 checks on the data upon reads. Suppose a logical block a has
+                                                                                   bound applications suffer from higher performance degradation
+a counter c, then upon writes, the ORAM controller computes a
+                                                                                   than compute bound applications. Figure 2a, Figure 2b and Fig-
+MAC h = MACK (a || c || data) using the secret key K and writes the
+                                                                                   ure 2c show normalized completion times (shown by solid bars) of
+tuple (h, data) to the DRAM. Upon reads, the potentially tampered
+                                                                                   Splash2, SPEC06 and DBMS benchmarks with respect to DRAM.
+data tuple (h ∗ , data ∗ ) is read. The ORAM controller recomputes
+                                                                                   Splash2 and SPEC06 benchmarks are sorted in ascending order
+h = MACK (a || c || data ∗ ) and checks whether h = h ∗ . If so, the
+                                                                                   of slowdowns over DRAM from left to right. We consider all the
+data integrity is verified. Also, since the counter is incremented
+                                                                                   benchmarks with less than 2× overhead as Computation Intensive
+upon every write, the freshness of the data is also verified, i.e. in-
+                                                                                   benchmarks (plotted over green background) and all those with
+tegrity check guarantees that the most recently written data has
+                                                                                   more than 2× overhead as Memory Intensive benchmarks (plotted
+been read.
+                                                                                   over red background).
+7 EXPERIMENTAL EVALUATION                                                             Clearly, Path ORAM incurs the highest overhead, as expected,
+7.1 Methodology                                                                    among all three ORAM schemes because it is a fully functional
+                                                                                   ORAM which provides higher security. However, the point of
+We use Graphite [28] to model different ORAM schemes in all
+                                                                                   presenting this comparison is to convince the readers that using
+our experiments. Graphite simulates a tiled multi-core chip. The
+                                                                                   Path ORAM for only write-access protection is indeed an overkill
+hardware configurations are listed in Table 1. We assume there is
+                                                                                   when better alternatives (e.g. HIVE, Flat ORAM) exist. On average,
+only one memory controller on the chip, and all ORAM accesses
+                                                                                   Path ORAM incurs about 8.6× slowdown for Splash2 and 5.3×
+are serialized. The DRAM in Graphite is simply modeled by a flat
+                                                                                   for SPEC06 memory intensive benchmarks (mem avg). TPCC and
+latency. The 16 GB/s is calculated assuming a 1 GHz chip with 128
+                                                                                   YCSB incur 7.2× and 9.3× slowdowns respectively.
+pins and pins are the bottleneck of the data transfer.
+                                                                                      HIVE also shows significant performance degradation
+   We use Splash-2 [46], SPEC06 [18] and two OLTP database man-
+                                                                                   compared to Flat ORAM for memory intensive benchmarks
+agement system (DBMS) [47] workloads namely YCSB [7] and
+                                                                                   (ocean contiguous, ocean non contiguous, mcf, tpcc, ycsb). The
+5 Message Authentication Code (MAC), e.g. a keyed cryptographic hash, is a small   average slowdown of HIVE adaptation for memory bound Splash2
+piece of information to verify the authenticity of a message/data.                 and SPEC06 workloads even after several additional optimizations
+,,                                                                                                                                                                                                                                        Syed Kamran Haider and Marten van Dijk
+
+
+                                                                                                                                        18.1                                                                                             hive                                                        hive
+                          10                                                                                                                          10                                                           8                                                         3.0
+
+
+
+
+                                                                                                                                                             Norm. Memory Accesses
+  Norm. Completion Time
+
+
+
+
+                                         path_oram                                                                                                                                                                                       flat_oram                                                   flat_oram
+
+
+
+
+                                                                                                                                                                                           Norm. Completion Time
+                                                                                                                                                                                                                   7
+
+
+
+
+                                                                                                                                                                                                                                                     Norm. Completion Time
+                           8             hive                                                                                                         8                                                                                                                      2.5
+                                         flat_oram                                                                                                                                                                 6
+                           6                                                                                                                          6                                                            5                                                         2.0
+                           4                                                                                                                          4                                                            4                                                         1.5
+                           2                                                                                                                          2                                                            3                                                         1.0
+                                                                                                                                                                                                                   2
+                           0                                                                                                                          0                                                            1                                                         0.5
+
+
+
+
+                                       g
+                                   n_c
+
+
+
+
+                                       c
+                          me vg
+                            oc ce
+                                       c
+
+
+
+
+                               lu_ s
+                                     nc
+                          wa r_s
+                          rad _ns
+
+
+
+                          ch d
+
+
+
+
+                          oc ix
+                                  lu_y
+
+
+
+                             ba ky
+
+
+                                     m
+
+
+
+                                     fft
+
+
+                                  n_n
+
+
+                                   av
+                                                                                                                                                                                                                   0                                                         0.0
+                                 rne
+                                    it
+
+
+                                    n
+
+
+
+
+                                rad
+                                 fm
+
+
+
+
+                                   a
+                                tra
+                                                                                                                                                                                                                         8         16        32                                      8         16        32
+                                   s
+                               lre
+                               ios
+                                te
+
+
+
+
+                               ea
+
+
+
+
+                              m_
+                              ter
+
+
+
+
+                             ole
+
+
+
+
+                             ea
+                            wa
+
+
+
+
+                           ray
+                            vo
+
+
+
+
+                                                                                                                                                                                                                       Physical DRAM Capacity (GB)                                 Physical DRAM Capacity (GB)
+                                                                                   (a) Splash2
+                                                                                                                                                                                                                             (a) ycsb                                                    (b) sjeng
+                             8           path_oram                           hive           flat_oram                         14.2
+                                                                                                                                                      8
+
+
+
+
+                                                                                                                                                          Norm. Memory Accesses
+     Norm. Completion Time
+
+
+
+
+                             7                                                                                                                        7
+                             6                                                                                                                        6                                                                Figure 4: Sweep Physical DRAM Capacity.
+                             5                                                                                                                        5
+                             4                                                                                                                        4
+                             3                                                                                                                        3
+                             2                                                                                                                        2
+                             1                                                                                                                        1
+                             0                                                                                                                        0                                 This performance gap is primarily because the inverse position
+
+
+                                                                                                                                                      g
+                                                                                       c
+
+
+
+
+                                                                                                              g
+                                                                                             ip2
+                                        rl
+
+
+
+
+                                                                                                    q
+                                        4
+
+
+                                      ng
+
+
+
+
+                                                                                                              t
+                                       ar
+                                        r
+
+
+
+
+                                                                                                              f
+                                        k
+
+                                                                                     gc
+
+
+
+
+                                                                                                           ne
+
+
+
+
+                                                                                                                                                    av
+                                                                                                           mc
+                                    me
+
+
+
+
+                                                                                                           av
+                                                                                                   lib
+                                6
+
+
+
+
+                                     pe
+
+                                    bm
+                                   ast
+
+
+
+
+                                                                                                                                                                                     map approach of HIVE results in significantly increased number of
+                                  sje
+                             h2
+
+
+
+
+                                                                                           bz
+
+
+
+
+                                                                                                                                               m_
+                                                                                                         om
+                                 hm
+
+
+
+
+                                 go
+
+
+
+
+                                                                                                                                               me
+                                                                                                                                                                                     additional DRAM accesses. Figure 2 also shows normalized total
+                                                                                   (b) SPEC06
+                                                                                                                                                                                     number of DRAM accesses w.r.t. insecure DRAM system (shown by
+                                                                    14                        path_oram 14                                                                           red markers) for HIVE and Flat ORAM. These numbers include both
+                                                                                              hive
+                                                                                                                Norm. Memory Accesses
+                                            Norm. Completion Time
+
+
+
+
+                                                                    12                        flat_oram 12                                                                           the DRAM accesses issued to serve regular ORAM requests and
+                                                                    10                                         10                                                                    also the ones caused by background evictions (cf. Section 4.6). The
+                                                                     8                                         8                                                                     normalized access count for Path ORAM is around 200 on average,
+                                                                     6                                         6
+                                                                     4                                         4                                                                     and is not shown on the plots. It can be seen that HIVE issues 8.2
+                                                                     2                                         2                                                                     and 4.2 DRAM accesses as opposed to Flat ORAM’s 4.8 and 2.3
+                                                                     0                                         0                                                                     accesses on average for each request issued by the processor for
+                                                                            tpcc                 ycs
+                                                                                                    b
+                                                                                                                                                                                     memory intensive Splash2 and SPEC06 workloads respectively.
+                                                                                   (c) DBMS                                                                                             The reason for higher number of DRAM accesses from HIVE can
+                                                                                                                                                                                     be found in Figure 3 which shows the overall PLB hit rate of both
+Figure 2: Normalized Completion Time and Memory Ac-
+                                                                                                                                                                                     HIVE and Flat ORAM. The large memory footprint of the HIVE’s
+cesses with respect to Insecure DRAM.
+                                                                                                                                                                                     inverse position map structure results in overall more data being
+                                                                                                                                                                                     inserted into the PLB and hence translates into higher number of
+                                                                                                                                                                                     evictions from PLB. Consequently the ORAM controller experiences
+                     1.0                                                                                hive                            flat_oram                                    higher number of PLB misses and issues relatively higher number
+ PLB Hit Rate
+
+
+
+
+                     0.8                                                                                                                                                             of DRAM accesses. Whereas the dense structure of OccMap offers
+                     0.6                                                                                                                                                             a smaller memory footprint, thus causing less PLB evictions and
+                     0.4
+                     0.2
+                                                                                                                                                                                     exhibiting better locality (cf. Section 5.3) which directly translates
+                     0.0                                                                                                                                                             into performance gain.
+                                   n_c
+
+
+
+
+                                      c
+                                      g
+                            oc ce
+                                      c
+
+
+
+
+                                      s
+                                    nc
+                          wa r_s
+                          rad _ns
+
+
+
+                          ch nd
+
+
+
+
+                          oc ix
+                                    ity
+
+
+
+
+                             ba y
+
+
+
+                                     m
+
+
+
+                                    fft
+
+
+                                  n_n
+                                   av
+                                 rne
+                                  lu_
+
+
+                                   sk
+
+
+
+
+                                                                                                                                                                                        The normalized number of DRAM accesses is proportional to
+                                rad
+                                 fm
+                                tra
+                               lu_
+                               lre
+                               ios
+                                te
+
+
+
+
+                               ea
+                              ter
+
+
+
+
+                             ole
+
+
+
+
+                             ea
+                            wa
+
+
+
+
+                           ray
+                            vo
+
+
+
+
+                                                                                                                                                                                     the energy consumption of the memory subsystem. I.e., a higher
+                                                                                   (a) Splash2                                                                                       number of DRAM accesses would result in more energy consump-
+                                                                                                                                                                                     tion. On average, Flat ORAM saves up to 80% energy over HIVE
+                  1.0                                                                                   hive                            flat_oram                                    for various workloads.
+PLB Hit Rate
+
+
+
+
+                  0.8
+                  0.6
+                  0.4                                                                                                                                                                7.3                           Sensitivity Study
+                  0.2
+                  0.0
+                                                                                                                                                                                     In this section, we will study how different parameters in the system
+                                                                                       c
+
+
+
+
+                                                                                                                                                 g
+                                                                                                       2
+                                                                      rl
+
+
+
+
+                                                                                                      q
+                                 64
+
+
+
+                                       ng
+
+
+
+
+                                                                                                                           t
+                                                                                     ar
+                                        r
+
+
+
+
+                                                                                                                          f
+                                                                           mk
+
+
+
+
+                                                                                                                                                                                     affect the performance of write-only ORAMs.
+                                                                                    gc
+
+
+
+
+                                                                                                                        ne
+                                                                                                                        mc
+                                      me
+
+
+
+
+                                                                                                                                               av
+                                                                                                 ip
+                                                                                                   lib
+                                                                    pe
+
+
+
+                                                                                ast
+                                          sje
+                             h2
+
+
+
+
+                                                                                              bz
+                                                                            b
+
+
+
+
+                                                                                                               om
+                                    hm
+
+
+
+
+                                                                         go
+
+
+
+
+                                                                                   (b) SPEC06                                                                                           DRAM Utilization: When a block needs to be written to the
+                                                                                                                                                                                     DRAM, a random position is chosen and if that location is vacant,
+Figure 3: Overall PLB Hit Rate (PosMap blocks and OccMap
+                                                                                                                                                                                     the block is written at that location (cf. Section 4.2). The probability
+blocks).
+                                                                                                                                                                                     that a randomly chosen location is ‘vacant’ is determined by the
+                                                                                                                                                                                     DRAM utilization, i.e. the ratio of occupied blocks to total blocks
+is 5× and 2.2× respectively. Whereas Flat ORAM outperforms                                                                                                                           in DRAM. In order to study the effect of DRAM utilization, we
+HIVE by up to 50% performance gain on average, having respective                                                                                                                     show the results of various physical DRAM sizes (8, 16, 32GB) for
+average slowdowns of 2× and 1.6×. For DBMS, the performance                                                                                                                          a constant working set of 4GB in Figure 4. The resulting DRAM
+gain of Flat ORAM over HIVE approach up to 75%.                                                                                                                                      utilizations are 50%, 25% and 12.5% respectively.
+Flat ORAM: A Simplified Write-Only Oblivious RAM Construction for Secure Processors                                                                                                                                                                                       ,,
+
+
+
+                           8                                                              2.0                                                                          8                        hive                                    3.0                   hive
+   Norm. Completion Time
+
+
+
+                                                                                                                                                                                                flat_oram                                                     flat_oram
+
+
+
+
+                                                                  Norm. Completion Time
+                           7
+
+
+
+
+                                                                                                                                               Norm. Completion Time
+                                                                                                                                                                       7
+
+
+
+
+                                                                                                                                                                                                                Norm. Completion Time
+                                                                                          1.5                                                                                                                                           2.5
+                           6                                                                                                                                           6
+                           5                                                                                                                                           5                                                                2.0
+                           4                                                              1.0                                                                          4                                                                1.5
+                           3                                                                                                                                           3                                                                1.0
+                           2                      hive                                    0.5                hive                                                      2
+                           1                      flat_oram                                                  flat_oram                                                 1                                                                0.5
+                           00                                                             0.00                                                                         0                                                                0.0
+                                      100 200 300 400 500                                        100 200 300 400 500                                                           8          16         32                                       8        16        32
+                                       Stash Size (blocks)                                        Stash Size (blocks)                                                          Dram Bandwidth (GB/s)                                          Dram Bandwidth (GB/s)
+                           (a) ocean non contiguous                                                   (b) sjeng                                                            (a) ocean contiguous                                                   (b) sjeng
+
+
+                                                Figure 5: Sweep Stash Size.                                                                                                         Figure 7: Sweep DRAM bandwidth.
+
+
+                                9                     hive                                3.0                     hive                                            8                                                                                     9.4
+                                8                     flat_oram                                                   flat_oram
+
+
+
+
+                                                                                                                                          Norm. Completion Time
+        Norm. Completion Time
+
+
+
+
+                                                                  Norm. Completion Time
+
+
+
+
+                                                                                          2.5                                                                     7                hive-intvl
+                                7                                                                                                                                 6                flat_oram-intvl
+                                6                                                         2.0                                                                     5
+                                5                                                         1.5                                                                     4
+                                4                                                                                                                                 3
+                                3                                                         1.0                                                                     2
+                                2                                                         0.5                                                                     1
+                                1                                                                                                                                 0
+                                0                                                         0.0
+
+
+
+
+                                                                                                                                                                     g
+                                                                                                                                                                 n_c
+
+
+
+
+                                                                                                                                                                 ac
+                                                                                                                                                        me vg
+                                                                                                                                                          oc ace
+                                                                                                                                                          vo c
+
+
+
+                                                                                                                                                             lu_ s
+                                                                                                                                                                   nc
+                                                                                                                                                        wa er_s
+                                                                                                                                                        rad _ns
+
+
+
+                                                                                                                                                        ch end
+
+
+
+
+                                                                                                                                                        oc ix
+                                                                                                                                                                lu_ty
+
+
+
+                                                                                                                                                           ba ky
+
+
+
+                                                                                                                                                         ray m
+
+
+                                                                                                                                                                   fft
+                                       50      100       200                                     50        100       200
+
+
+
+
+                                                                                                                                                                n_n
+
+
+                                                                                                                                                                 av
+                                                                                                                                                               rne
+
+
+
+
+                                                                                                                                                              rad
+                                                                                                                                                                  i
+
+
+
+
+                                                                                                                                                               fm
+                                                                                                                                                                 s
+                                                                                                                                                             ios
+
+
+
+
+                                                                                                                                                             ea
+
+
+
+
+                                                                                                                                                            m_
+                                                                                                                                                            ter
+
+
+
+
+                                                                                                                                                           ole
+
+
+
+
+                                                                                                                                                              tr
+                                                                                                                                                             lr
+                                                                                                                                                              t
+
+
+
+
+                                                                                                                                                           ea
+                                       Dram Latency (Cycles)                                     Dram Latency (Cycles)
+
+
+
+                                                                                                                                                          wa
+                                    (a) ocean contiguous                                              (b) sjeng                                                                                           (a) Splash2
+
+                                                                                                                                                        4.0
+                                                                                                                                Norm. Completion Time
+                                            Figure 6: Sweep DRAM latency.                                                                               3.5                        hive-intvl
+                                                                                                                                                        3.0                        flat_oram-intvl
+                                                                                                                                                        2.5
+   Going from 50% to 25% utilization, memory intensive bench-                                                                                           2.0
+                                                                                                                                                        1.5
+marks (ycsb) gain performance, as the collisions during write oper-                                                                                     1.0
+                                                                                                                                                        0.5
+ations are reduced by half. However, the jump from 25% to 12.5%                                                                                         0.0
+
+
+
+
+                                                                                                                                                                                     g
+                                                                                                                                                                                     c
+
+
+
+
+                                                                                                                                                                            me g
+                                                                                                                                                                                  ip2
+                                                                                                                                                                                    rl
+
+
+
+
+                                                                                                                                                                                     q
+                                                                                                                                                                           4
+
+
+                                                                                                                                                                                   ng
+
+
+
+
+                                                                                                                                                                                     t
+                                                                                                                                                                                   ar
+                                                                                                                                                                                     r
+
+
+
+
+                                                                                                                                                                                     f
+                                                                                                                                                                                    k
+
+                                                                                                                                                                                  gc
+
+
+
+
+                                                                                                                                                                                 ne
+
+
+
+
+                                                                                                                                                                                  av
+                                                                                                                                                                                 mc
+                                                                                                                                                                                me
+
+
+
+
+                                                                                                                                                                                 av
+                                                                                                                                                                                 lib
+                                                                                                                                                                     6
+
+
+
+                                                                                                                                                                                 pe
+                                                                                                                                                                                bm
+utilization yields little gain because the collision probability of 25%
+
+                                                                                                                                                                               ast
+                                                                                                                                                                               sje
+                                                                                                                                                                  h2
+
+
+
+
+                                                                                                                                                                               bz
+
+
+
+
+                                                                                                                                                                              m_
+                                                                                                                                                                              om
+                                                                                                                                                                             hm
+
+
+
+
+                                                                                                                                                                             go
+at 16GB mark is already too low to be a major performance bot-
+                                                                                                                                                                                                          (b) SPEC06
+tleneck. Notice that HIVE benefits more compared to Flat ORAM
+from the reduced collisions since it has a much higher collision-
+penalty. Since less memory intensive benchmarks (sjeng) are not                                                               Figure 8: Periodic ORAM accesses. Normalized w.r.t. Inse-
+constrained by write operations anyway, lower utilizations do not                                                             cure DRAM. ORAM Period = 100 cycles.
+help much.
+   Stash Size: As discussed in Section 4.6, when the stash occupancy                                                          bandwidth becomes the main bottleneck in Path ORAM, whereas
+increases than a particular threshold, the ORAM starts perform-                                                               the DRAM latency plays less significant role as it is incurred less
+ing ‘background evictions’. Since background evictions cause the                                                              often.
+real requests to be suspended temporarily, frequent background                                                                   However, the write-only ORAMs under consideration typically
+evictions cause performance degradation. A larger stash is less                                                               only issue less than 10 DRAM accesses per ORAM access (cf. Sec-
+likely to become full and thus reduces background eviction rate                                                               tion 7.2). Furthermore, there could be interdependencies within
+and improves performance.                                                                                                     these 10 accesses, e.g., reading an OccMap block to find out if a
+   In Figure 5, the stash size is swept for two different benchmarks,                                                         position is vacant, and then issuing further writes in case a va-
+one is highly memory intensive (ocean non contiguous) and the                                                                 cant position is found. In such cases, DRAM latency is incurred
+other one is significantly less memory bound (sjeng). The memory                                                              more often and hence plays more prominent role in the overall
+intensive benchmark benefits from a large stash, as it experiences                                                            performance than the DRAM bandwidth.
+high background evictions rate at lower stash sizes. The less mem-                                                               This phenomenon is shown in DRAM latency and bandwidth
+ory intensive benchmark does not benefit much from increased                                                                  sweep studies in Figure 6 and Figure 7 respectively. Memory inten-
+stash sizes, as it already has a low background evictions rate. In                                                            sive benchmarks (ocean contiguous) are more sensitive to DRAM
+general, Flat ORAM shows significant performance gain over HIVE                                                               latency and experience more performance degradation at higher
+even at small stash sizes.                                                                                                    latencies. On the other hand, compute bound benchmarks (sjeng)
+                                                                                                                              are less sensitive to the DRAM latency. Increasing the DRAM band-
+   DRAM Latency & Bandwidth: In Path ORAM, each ORAM ac-                                                                      width seems to help only a little as expected and explained in the
+cess results in about 200 DRAM accesses on average under typical                                                              discussion above.
+parameter settings. Most of these accesses can be issued in a burst                                                              Periodic ORAM:. Figure 8 shows the experimental results of pe-
+without waiting for the first data block to arrive, since the addresses                                                       riodic write-only ORAM schemes. The results are normalized to
+are known a priori, e.g. accessing a full path. Therefore, the DRAM                                                           insecure DRAM. The period in terms of number of cycles between
+,,                                                                                                                     Syed Kamran Haider and Marten van Dijk
+
+
+two consecutive ORAM accesses is chosen to be 100 cycles. In gen-                       [16] David Grawrock. 2006. The Intel Safer Computing Initiative: Building Blocks for
+eral, adding periodicity to our ORAM scheme does not significantly                           Trusted Computing. Intel Press.
+                                                                                        [17] Syed Kamran Haider and Marten van Dijk. 2017. Revisiting Definitional Founda-
+hurt performance.                                                                            tions of Oblivious RAM for Secure Processor Implementations. arXiv preprint
+                                                                                             arXiv:1706.03852 (2017).
+                                                                                        [18] John L Henning. 2006. SPEC CPU2006 benchmark descriptions. ACM SIGARCH
+8    CONCLUSION                                                                              Computer Architecture News 34, 4 (2006), 1–17.
+We propose an efficient and practical write-only Oblivious RAM                          [19] Marc Joye and Sung-Ming Yen. 2002. The Montgomery powering ladder. In Inter-
+                                                                                             national Workshop on Cryptographic Hardware and Embedded Systems. Springer,
+scheme called Flat ORAM for secure processor architectures. It                               291–302.
+is the first write-only ORAM with a concrete implementation in                          [20] Lichun Li and Anwitaman Datta. 2013. Write-only oblivious RAM-based privacy-
+secure processors domain. The implementation details are discussed                           preserved access of outsourced data. International Journal of Information Security
+                                                                                             (2013), 1–20.
+and the design space is comprehensively explored. On memory                             [21] D. Lie, J. Mitchell, C. Thekkath, and M. Horwitz. 2003. Specifying and Verifying
+intensive Splash-2 and SPEC06 benchmarks, Flat ORAM only incurs                              Hardware for Tamper-Resistant Software. In Proceedings of the IEEE Symposium
+on average 3× and 1.6× slowdown respectively. Compared to a                                  on Security and Privacy.
+                                                                                        [22] D. Lie, C. Thekkath, and M. Horowitz. 2003. Implementing an Untrusted Op-
+closest related work in the literature, Flat ORAM offers up to 75%                           erating System on Trusted Hardware. In Proceedings of the Nineteenth ACM
+higher performance and 80% energy savings.                                                   Symposium on Operating Systems Principles. 178–192.
+                                                                                        [23] David Lie, Chandramohan Thekkath, Mark Mitchell, Patrick Lincoln, Dan Boneh,
+                                                                                             John Mitchell, and Mark Horowitz. 2000. Architectural Support for Copy and
+ACKNOWLEDGMENTS                                                                              Tamper Resistant Software. In Proceedings of the 9t h Int’l Conference on Architec-
+The work is partially supported by NSF grant CNS-1413996 for                                 tural Support for Programming Languages and Operating Systems (ASPLOS-IX).
+                                                                                             168–177.
+MACS: A Modular Approach to Cloud Security.                                             [24] Carsten Maartmann-Moe. 2011. Inception. Break & Enter: http://www. breaknenter.
+                                                                                             org/projects/inception/[accessed 25 February 2014] (2011).
+REFERENCES                                                                              [25] Martin Maas, Eric Love, Emil Stefanov, Mohit Tiwari, Elaine Shi, Krste Asanovic,
+                                                                                             John Kubiatowicz, and Dawn Song. 2013. Phantom: Practical oblivious computa-
+ [1] W. Arbaugh, D. Farber, and J. Smith. 1997. A Secure and Reliable Bootstrap              tion in a secure processor. In Proceedings of the 2013 ACM SIGSAC conference on
+     Architecture. In Proceedings of the 1997 IEEE Symposium on Security and Privacy.        Computer & communications security. ACM, 311–324.
+     65–71. citeseer.nj.nec.com/arbaugh97secure.html                                    [26] Frank McKeen, Ilya Alexandrovich, Alex Berenzon, Carlos V Rozas, Hisham Shafi,
+ [2] Erik-Oliver Blass, Travis Mayberry, Guevara Noubir, and Kaan Onarlioglu. 2014.          Vedvyas Shanbhogue, and Uday R Savagaonkar. 2013. Innovative instructions
+     Toward robust hidden volumes using write-only oblivious RAM. In Proceedings             and software model for isolated execution.. In HASP@ ISCA. 10.
+     of the 2014 ACM SIGSAC Conference on Computer and Communications Security.         [27] T. Merin John, S. Kamran Haider, H. Omar, and M. van Dijk. 2017. Connect-
+     ACM, 203–214.                                                                           ing the Dots: Privacy Leakage via Write-Access Patterns to the Main Mem-
+ [3] Erik-Oliver Blass and William Robertson. 2012. TRESOR-HUNT: attacking                   ory. To appear at International Symposium on Hardware Oriented Security and
+     CPU-bound encryption. In Proceedings of the 28th Annual Computer Security               Trust (HOST). Available at ArXiv e-prints: https:// arxiv.org/ abs/ 1702.03965 (2017).
+     Applications Conference. ACM, 71–78.                                                    arXiv:cs.CR/1702.03965
+ [4] Benjamin Böck and Secure Business Austria. 2009. Firewire-based physical          [28] Jason E. Miller, Harshad Kasture, George Kurian, Charles Gruenwald III, Nathan
+     security attacks on Windows 7, EFS and BitLocker. Secure Business Austria               Beckmann, Christopher Celio, Jonathan Eastep, and Anant Agarwal. 2010.
+     Research Lab (2009).                                                                    Graphite: A Distributed Parallel Simulator for Multicores. In HPCA.
+ [5] Adam Boileau. 2006. Hit by a bus: Physical access attacks with Firewire. Presen-   [29] R. Ostrovsky. 1990. Efficient computation on oblivious RAMs. In STOC.
+     tation, Ruxcon 3 (2006).                                                           [30] Rafail Ostrovsky and Victor Shoup. 1997. Private Information Storage (Extended
+ [6] Dan Boneh, David Mazieres, and Raluca Ada Popa. 2011. Remote Oblivious                  Abstract). In STOC. 294–303.
+     Storage: Making Oblivious RAM practical. Manuscript, http://dspace.mit.edu/        [31] Peter Panholzer. 2008. Physical security attacks on windows vista. SEC Consult
+     bitstream/handle/1721.1/62006/MIT-CSAIL-TR-2011-018.pdf. (2011).                        Vulnerability Lab, Vienna, Tech. Rep (2008).
+ [7] Brian F. Cooper, Adam Silberstein, Erwin Tam, Raghu Ramakrishnan, and Russell      [32] Ling Ren, Xiangyao Yu, Christopher Fletcher, Marten van Dijk, and Srinivas
+     Sears. Benchmarking cloud serving systems with YCSB. In SoCC’10. 143–154.               Devadas. 2013. Design Space Exploration and Optimization of Path Oblivious
+ [8] Ivan Damgård, Sigurd Meldgaard, and Jesper Buus Nielsen. 2011. Perfectly               RAM in Secure Processors. In Proceedings of the Int’l Symposium on Computer
+     Secure Oblivious RAM without Random Oracles. In TCC.                                    Architecture. Available at Cryptology ePrint Archive, Report 2013/76.
+ [9] Christopher Fletcher, Ling Ren, Albert Kwon, Marten van Dijk, and Srinivas         [33] Daniel S Roche, Adam J Aviv, Seung Geol Choi, and Travis Mayberry. 2017.
+     Devadas. 2015. Freecursive ORAM: [Nearly] Free Recursion and Integrity Ver-             Deterministic, Stash-Free Write-Only ORAM. arXiv preprint arXiv:1706.03827
+     ification for Position-based Oblivious RAM. In Proceedings of the 20t h Int’l           (2017).
+     Conference on Architectural Support for Programming Languages and Operating        [34] Luis F. G. Sarmenta, Marten van Dijk, Charles W. O’Donnell, Jonathan Rhodes,
+     Systems (ASPLOS).                                                                       and Srinivas Devadas. 2006. Virtual Monotonic Counters and Count-Limited
+[10] Christopher Fletcher, Ling Ren, Xiangyao Yu, Marten Van Dijk, Omer Khan, and            Objects using a TPM without a Trusted OS. In Proceedings of the 1st STC’06.
+     Srinivas Devadas. 2014. Suppressing the Oblivious RAM Timing Channel While         [35] E. Shi, T.-H. H. Chan, E. Stefanov, and M. Li. 2011. Oblivious RAM with
+     Making Information Leakage and Program Efficiency Trade-offs. In Proceedings            O ((log N )3 ) Worst-Case Cost. In Asiacrypt. 197–214.
+     of the Int’l Symposium On High Performance Computer Architecture.                  [36] E. Stefanov, E. Shi, and D. Song. 2012. Towards practical oblivious RAM. In
+[11] Christopher Fletcher, Marten van Dijk, and Srinivas Devadas. 2012. Secure Pro-          NDSS.
+     cessor Architecture for Encrypted Computation on Untrusted Programs. In Pro-       [37] Emil Stefanov, Marten van Dijk, Elaine Shi, Christopher Fletcher, Ling Ren,
+     ceedings of the 7th ACM CCS Workshop on Scalable Trusted Computing; an extended         Xiangyao Yu, and Srinivas Devadas. 2013. Path ORAM: An Extremely Simple
+     version is located at http://csg.csail.mit.edu/pubs/memos/Memo508/memo508.pdf           Oblivious RAM Protocol. In Proceedings of the ACM Computer and Communication
+     (Master’s thesis). 3–8.                                                                 Security Conference.
+[12] O. Goldreich and R. Ostrovsky. 1996. Software protection and simulation on         [38] Patrick Stewin and Iurii Bystrov. 2012. Understanding DMA malware. In Inter-
+     oblivious RAMs. In J. ACM.                                                              national Conference on Detection of Intrusions and Malware, and Vulnerability
+[13] Michael T. Goodrich, Michael Mitzenmacher, Olga Ohrimenko, and Roberto                  Assessment. Springer, 21–41.
+     Tamassia. 2011. Oblivious RAM simulation with efficient worst-case access          [39] G. Edward Suh, Dwaine Clarke, Blaise Gassend, Marten van Dijk, and Srinivas
+     overhead. In Proceedings of the 3rd ACM workshop on Cloud computing security            Devadas. 2003. aegis: Architecture for Tamper-Evident and Tamper-Resistant
+     workshop (CCSW ’11). ACM, New York, NY, USA, 95–100. https://doi.org/10.                Processing. In Proceedings of the 17t h ICS (MIT-CSAIL-CSG-Memo-474 is an up-
+     1145/2046660.2046680                                                                    dated version). ACM, New-York. http://csg.csail.mit.edu/pubs/memos/Memo-474/
+[14] Michael T. Goodrich, Michael Mitzenmacher, Olga Ohrimenko, and Roberto                  Memo-474.pdf(revisedone)
+     Tamassia. 2012. Practical oblivious storage. In Proceedings of the second ACM      [40] G. Edward Suh, Charles W. O’Donnell, Ishan Sachdev, and Srinivas Devadas.
+     conference on Data and Application Security and Privacy (CODASPY ’12). ACM,             2005. Design and Implementation of the aegis Single-Chip Secure Processor
+     New York, NY, USA, 13–24. https://doi.org/10.1145/2133601.2133604                       Using Physical Random Functions. In Proceedings of the 32nd ISCA’05. ACM,
+[15] Michael T. Goodrich, Michael Mitzenmacher, Olga Ohrimenko, and Roberto                  New-York. http://csg.csail.mit.edu/pubs/memos/Memo-483/Memo-483.pdf
+     Tamassia. 2012. Privacy-preserving group data access via stateless oblivious
+     RAM simulation. In SODA.
+Flat ORAM: A Simplified Write-Only Oblivious RAM Construction for Secure Processors      ,,
+
+
+[41] The Transaction Processing Council. 2007. TPC-C Benchmark (Revision 5.9.0).
+     http://www.tpc.org/tpcc/spec/tpcc current.pdf. (June 2007).
+[42] Trusted Computing Group. 2004. TCG Specification Architecture Overview
+     Revision 1.2.
+     http://www.trustedcomputinggroup.com/home. (2004).
+[43] Peter Williams and Radu Sion. 2012. Single round access privacy on out-
+     sourced storage. In Proceedings of the 2012 ACM conference on Computer and
+     communications security (CCS ’12). ACM, New York, NY, USA, 293–304. https:
+     //doi.org/10.1145/2382196.2382229
+[44] Rafal Wojtczuk and Joanna Rutkowska. 2009. Attacking intel trusted execution
+     technology. Black Hat DC 2009 (2009).
+[45] Rafal Wojtczuk, Joanna Rutkowska, and Alexander Tereshkin. 2009. Another way
+     to circumvent Intel trusted execution technology. Invisible Things Lab (2009).
+[46] S. C. Woo, M. Ohara, E. Torrie, J. P. Singh, and A. Gupta. 1995. The SPLASH-2
+     programs: characterization and methodological considerations. In Proceedings of
+     the 22nd Annual International Symposium on Computer Architecture. 24–36.
+[47] Xiangyao Yu, George Bezerra, Andrew Pavlo, Srinivas Devadas, and Michael
+     Stonebraker. 2014. Staring into the Abyss: An Evaluation of Concurrency Control
+     with One Thousand Cores. Proceedings of the VLDB Endowment 8, 3 (2014), 209–
+     220.
+[48] Xiangyao Yu, Syed Kamran Haider, Ling Ren, Christopher Fletcher, Albert Kwon,
+     Marten van Dijk, and Srinivas Devadas. 2015. Proram: dynamic prefetcher for
+     oblivious ram. In Proceedings of the 42nd Annual International Symposium on
+     Computer Architecture. ACM, 616–628.
+[49] Xian Zhang, Guangyu Sun, Chao Zhang, Weiqi Zhang, Yun Liang, Tao Wang,
+     Yiran Chen, and Jia Di. 2015. Fork path: improving efficiency of ORAM by
+     removing redundant memory accesses. In Proceedings of the 48th International
+     Symposium on Microarchitecture. ACM, 102–114.
+[50] Xiaotong Zhuang, Tao Zhang, and Santosh Pande. 2004. HIDE: an infrastructure
+     for efficiently protecting information leakage on the address bus. In Proceedings
+     of the 11th ASPLOS. https://doi.org/10.1145/1024393.1024403
+

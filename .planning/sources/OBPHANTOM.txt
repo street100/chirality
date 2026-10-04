@@ -1,0 +1,1181 @@
+                        PHANTOM: Practical Oblivious Computation
+                                in a Secure Processor
+
+                                        Martin Maas, Eric Love, Emil Stefanov, Mohit Tiwari‡ ,
+                                     Elaine Shi† , Krste Asanović, John Kubiatowicz, Dawn Song
+                                                                     ‡                                                    †
+     University of California, Berkeley                                  University of Texas, Austin                          University of Maryland, College Park
+
+
+ABSTRACT
+
+
+
+
+                                                                                                Read database
+We introduce Phantom1 , a new secure processor that ob-
+fuscates its memory access trace. To an adversary who can                                                                                                     Texas
+observe the processor’s output pins, all memory access traces
+                                                                                                                    SELECT population FROM all counties in…
+are computationally indistinguishable (a property known as
+obliviousness). We achieve obliviousness through a crypto-
+graphic construct known as Oblivious RAM or ORAM. We                                                                                                     California
+first improve an existing ORAM algorithm and construct an
+empirical model for its trusted storage requirement. We then
+present Phantom, an oblivious processor whose novel mem-
+ory controller aggressively exploits DRAM bank parallelism                                                                                                            Query
+                                                                                                                                   Read database
+to reduce ORAM access latency and scales well to a large
+number of memory channels. Finally, we build a complete
+hardware implementation of Phantom on a commercially                                                       Figure 1: Visible information leakage in memory ad-
+available FPGA-based server, and through detailed exper-                                                   dress traces from SQLite, running on a RISC-V proces-
+iments show that Phantom is efficient in both area and                                                     sor model with caches. Two queries running on the same
+performance. Accessing 4KB of data from a 1GB ORAM                                                         SQLite database yield clearly discernible memory accesses.
+takes 26.2us (13.5us for the data to be available), a 32×
+slowdown over accessing 4KB from regular memory, while
+SQLite queries on a population database see 1.2 − 6× slow-                                                 to machines and can observe sensitive information (data
+down. Phantom is the first demonstration of a practical,                                                   and code) as it moves between a CPU and physical mem-
+oblivious processor and can provide strong confidentiality                                                 ory [17, 19, 42]. In response to such attacks, commercial
+guarantees when offloading computation to the cloud.                                                       interest in protecting off-chip data has begun to grow [1].
+                                                                                                              To protect against such attacks, prior work has proposed
+Categories and Subject Descriptors                                                                         secure processors [27, 29, 33, 34] that automatically encrypt
+                                                                                                           and integrity-check all data outside the processor – whether
+C.1 [Processor Architectures]: Miscellaneous                                                               in DRAM or non-volatile storage.
+                                                                                                              Although secure processors encrypt memory contents, off-
+Keywords                                                                                                   the-shelf DRAMs require that memory addresses be trans-
+                                                                                                           mitted over the memory bus in cleartext. An attacker with
+Secure Processors; Oblivious RAM; FPGAs; Path ORAM
+                                                                                                           physical access can snoop the memory bus and observe the
+                                                                                                           locations of RAM accessed [19] and in turn learn sensitive
+1.      INTRODUCTION                                                                                       data such as encryption keys or information about user-level
+   Confidentiality of data is a major concern for enterprises                                              programs [42] and guest VMs in a virtualized server [15].
+and individuals who wish to offload computation to the                                                        As an example, we demonstrate how a program is suscep-
+cloud. In particular, cloud operators have physical access                                                 tible to information leaks through the address bus. Figure 1
+                                                                                                           plots memory accesses over time for a simulated processor
+1
+ Phantom stands for Parallel Hardware to make                                                              running two different SQLite queries – to select Californian
+Applications Non-leaky Through Oblivious Memory.                                                           citizens v. Texas citizens – on a population census database.
+Permission to make digital or hard copies of all or part of this work for personal or                      The two queries generate a visually distinct address trace,
+classroom use is granted without fee provided that copies are not made or distributed                      even when the effects of on-chip caches and SQLite instruc-
+for profit or commercial advantage and that copies bear this notice and the full citation                  tion fetches are accounted for.
+on the first page. Copyrights for components of this work owned by others than the                            Preventing such information leakage requires making mem-
+author(s) must be honored. Abstracting with credit is permitted. To copy otherwise, or
+                                                                                                           ory address traces computationally indistinguishable, or obliv-
+republish, to post on servers or to redistribute to lists, requires prior specific permission
+and/or a fee. Request permissions from permissions@acm.org.                                                ious. In this paper, we propose a new hardware architecture
+CCS’13, November 4–8, 2013, Berlin, Germany.                                                               for efficient oblivious computation that ensures both data
+Copyright is held by the owner/author(s). Publication rights licensed to ACM.                              confidentiality and memory trace obliviousness. In other
+ACM 978-1-4503-2477-9/13/11 ...$15.00.                                                                     words, an attacker capable of snooping the memory bus and
+http://dx.doi.org/10.1145/2508859.2516692.
+the DRAM contents cannot learn anything about the secret                      Convey Computer Platform
+program memory – not even the DRAM locations accessed.              to user
+                                                                                                 Scalar       Xilinx         Xilinx      Xilinx        Xilinx
+                                                                                                  RISC        Virtex         Virtex      Virtex        Virtex
+                                                                                      x86         Core        FPGA           FPGA        FPGA          FPGA
+Oblivious RAM: We rely on an algorithmic construct called                            Host
+                                                                 (Ethernet)
+Oblivious RAM (ORAM), initially proposed by Goldreich                                CPU
+                                                                                                Crossbar
+and Ostrovsky [11], and later improved in numerous sub-                                                    Host
+                                                                                                                 RISC-V CPU
+sequent works [12, 14, 38]. Intuitively, ORAM techniques                                        MC    MC    I/F
+                                                                                                              MC     MC     MC          MC        MC     MC
+obfuscate memory access patterns through random permu-                                                        LLC misses
+
+tation, reshuffling, and reencryption of memory contents,                                                       ORAM
+
+
+
+
+                                                                                               DIMM
+                                                                                               DIMM
+                                                                                                      DIMM
+                                                                                                      DIMM
+                                                                                                             DIMM
+                                                                                                             DIMM
+                                                                                                                      DIMM
+                                                                                                                      DIMM
+                                                                                                                              DIMM
+                                                                                                                              DIMM
+                                                                                                                                       DIMM
+                                                                                                                                       DIMM
+                                                                                                                                              DIMM
+                                                                                                                                              DIMM
+                                                                                                                                                        DIMM
+                                                                                                                                                        DIMM
+                                                                                  Host DRAM                   CONTROLLER
+and require varying amounts of trusted memory that the ad-
+versary cannot observe. To develop a practical ORAM in                                                       to MCs
+                                                                              Encrypted Data                                          Trust Boundary
+hardware, we adopt Path ORAM proposed by Stefanov et
+al. [32] – a simple algorithm with a high degree of memory      Figure 2: Phantom prototype on a Convey HC-2ex
+access parallelism. Path ORAM builds on the new binary-         Computing Platform. Phantom comprises a CPU, non-
+tree ORAM framework recently proposed by Shi et al. [28].       volatile memory, and an ORAM controller implemented on
+   Other recent work has also used Path ORAM to propose         a single chip (here, an FPGA). All digital signals outside the
+a secure processor (ASCEND [9, 26]); this work focused on       Phantom chip are assumed to be visible to the adversary.
+optimizing the basic Path ORAM algorithm and on a design-
+space exploration of algorithm parameters using a simple           3. Real-world evaluation. We build and evaluate
+model of a CPU and ORAM controller. In contrast, we             Phantom’s oblivious memory controller on an FPGA-based
+focus on building a practical oblivious system – complete       computing platform running SQLite workloads, and simu-
+with a CPU, an ORAM controller, and running non-trivial         late its performance for different cache sizes. Using sev-
+programs like SQLite running obliviously on the CPU. The        eral ORAM configurations, we show that Phantom logic
+high-level algorithmic optimizations in ASCEND are com-         requires only 2% of the logic on a Xilinx Virtex 6 FPGA
+plementary to our algorithmic improvements targeted at          and a single FPGA is sufficient to support an ORAM of 1GB
+Path ORAM’s microarchitecture and to our work in design-        effective size. The Phantom prototype sustains 38,191 full
+ing and building a practical oblivious system.                  4KB ORAM accesses per second to a 1GB ORAM – which
+Challenges: Making oblivious processors practical poses         translates to 0.2× to 5× slowdown for SQLite queries.
+several challenges. The first is Path ORAM’s significant           To the best of our knowledge, this is the first practical
+memory bandwidth overhead – more than 100× over a non-          demonstration of an oblivious processor.
+secure access. Second, Path ORAM’s irregular, data-driven
+nature makes it difficult to simply add more memory chan-
+                                                                2. PLATFORM OVERVIEW
+nels and build a deterministic yet efficient ORAM controller.   2.1 Usage Model
+Finally, we do not propose a custom chip but rely on an off-       We consider a setting where a user wants to offload sen-
+the-shelf FPGA platform that, on the one hand, can provide      sitive data and computation to the cloud, a cloud provider
+high memory bandwidth but on the other hand restricts us        sells infrastructure as a service, and a hardware manufac-
+to use a slow FPGA for the ORAM controller logic. The           turer creates secure FPGAs.
+ratio of slow logic to high memory bandwidth makes the             We envision a secure processor that has non-volatile mem-
+problem of scaling to more memory channels even harder.         ory on-chip to store a unique private key. A remote client
+Contributions: In this paper, we present Phantom, a pro-        can establish a session key with a loader program on the
+cessor that exploits a highly parallel memory system in com-    secure processor and then transfer an encrypted ORAM im-
+bination with a novel ORAM controller to implement an ef-       age with sensitive data and code to the processors physical
+ficient oblivious system. Specifically, we make the following   memory (i.e. DRAM). The loader then executes the code
+technical contributions:                                        obliviously and stores results back into ORAM. The remote
+   1. Empirical Model for Path ORAM. We determine               client can collect the encrypted results once the time allo-
+Path ORAM’s trusted memory requirements by simulating           cated for the computation is complete.
+both synthetic, worst-case memory access traces and SPEC           Phantom is our take at this secure processor. It sup-
+benchmark traces. We develop an empirical model for Path        ports two usage scenarios: 1) The remote client stores all
+ORAM’s trusted memory size v. size of the ORAM, and             sensitive computation, including both code and data, into
+show that SPEC benchmarks’ high degree of memory local-         Phantom’s ORAM. Phantom, which comprises a general
+ity means that they require considerably less trusted mem-      purpose RISC core and an ORAM controller on a trusted
+ory than the worst-case access traces.                          chip (an FPGA in our prototype), then executes this pro-
+   2. Efficient ORAM Microarchitecture. We intro-               gram obliviously. 2) The remote user runs a trusted pro-
+duce an ORAM controller architecture that is very effec-        gram on a standard processor (after establishing a dynamic
+tive at utilizing high-bandwidth DRAM – even when imple-        root of trust), and does her best to keep sensitive data
+mented on slow FPGA logic. We propose critical improve-         in confidential on-chip memory [1]. When sensitive data
+ments of the Path ORAM algorithm, and a deeply pipelined        must be spilled off-chip, the trusted program makes en-
+microarchitecture that utilizes 93% of the maximum DRAM         crypted ORAM reads/writes through the Phantom copro-
+bandwidth from 8 parallel memory controllers, while only        cessor. The second scenario is harder to make verifiably se-
+fetching the minimum amount of data that Path ORAM re-          cure because preventing plain-text data from going off-chip
+quires. As a result, Phantom achieves close to the optimal      on a commercial microprocessor is complicated, but has the
+8× speedup over a baseline design with 1 memory controller.     benefit that existing applications can be ported easily and
+                                                                can run faster than on the FPGA.
+2.2 Attack Model                                                 3. THE PATH ORAM ALGORITHM
+   We aim to protect against untrusted cloud providers. We          Intuitively, the Path ORAM algorithm prevents informa-
+trust users and hardware manufacturers (malicious hard-          tion leakage through memory addresses by reshuffling con-
+ware attacks [36] are out of scope) and focus on digital at-     tents of untrusted memory after each access, such that ac-
+tacks where the cloud provider probes board-level intercon-      cesses to the same location cannot be linked (while also en-
+nect and chip pins to learn confidential data. While existing    crypting the accessed content with a different nonce at every
+secure processors prevent explicit data leakage with encryp-     access). Furthermore, we assume the secure processor has
+tion, we prevent implicit information leakage through the        a small amount of trusted memory, which the ORAM con-
+address bus. Specifically, we provide the property that “for     troller can access without revealing any information to the
+any two data request sequences of the same length, their ac-     attacker. This memory is used to keep track of where data
+cess patterns are computationally indistinguishable by any-      resides in untrusted memory. Path ORAM ensures that all
+one but the client” (from definition of ORAM security [31]).     that is visible to an attacker is a series of random-looking
+   Note that the total execution time (i.e. a termination        accesses to untrusted memory.
+channel) is out of scope for ORAM. However, information             Path ORAM allows data to be read and written in units
+leaks through this channel can be countered by computing         called blocks. All data stored by an ORAM instance is ar-
+the worst case execution time for a program, or through          ranged in untrusted memory as a binary tree structure, each
+offline program analysis to set execution times that are in-     node of which contains space to store a few blocks. When
+dependent of classified data. Further, the timing of individ-    a request is made to the ORAM for a particular block, the
+ual ORAM accesses does not leak information if Phantom           controller looks up the block’s current location in a table
+is deployed such that a non-stop stream of DRAM traffic          in trusted memory called the position map. In the position
+is maintained. Cache hits inside the CPU or the ORAM             map, every block is assigned to a particular leaf node of the
+controller would not alter the pattern of DRAM accesses ob-      ORAM tree, and the Path ORAM algorithm guarantees an
+servable by an adversary and only reduce the execution time      invariant that each block will be resident in one of the nodes
+(i.e. timing channels are reduced to a termination channel).     along the path from the tree’s root to the block’s designated
+   Our current implementation does not ensure integrity of       leaf node. Reading this entire path into the stash – a data
+data, but the Path ORAM tree can be treated as a Merkle          structure that stores data blocks in trusted memory – will
+tree to efficiently provide integrity with freshness [25, 32].   thus necessarily retrieve the desired block along with other
+We do not consider software-level digital attacks where ma-      blocks on the path to the same leaf node.
+licious software relies on covert channels through the proces-      After the requested block is found and its data returned
+sor or operating system. Such attacks can be addressed us-       to the requester (e.g. a CPU), the ORAM controller writes
+ing architectural and OS support for strong isolation [20,35],   the same path back to memory. Since a requested block is
+obfuscation [23], and deterministic execution [4, 8].            reassigned to a random leaf node before it is written back to
+   Analog attacks that exploit the physical side-effects of      untrusted memory, it may belong to a different path from
+computation – such as temperature, EM radiation, or even         that on which it was read. Since all paths emanate from
+power draw – are orthogonal to our proposal as well. These       the root, they will have at least the root node in common,
+can be addressed through techniques that normalize or ran-       but there is a 50% chance they will not share any others, in
+domize the potential physical side-effects of computation.       which case the reassigned block will have to stay in the root
+Further, timing and termination channels can be eliminated       node. If no additional steps were taken, the upper levels of
+by normalizing the program execution time and rate of mem-       the tree would thus quickly become full. A Path ORAM
+ory access by the secure CPU. Alternate obfuscation ap-          implementation therefore has to move blocks in the stash as
+proaches [23] exist as well.                                     deep as possible towards the leaf of the current path as it is
+                                                                 written back – this is called reordering. At the same time,
+2.3 FPGAs: Opportunities & Challenges                            blocks may stay behind in the stash if there is no space for
+   We implemented our ORAM system on a Convey HC-2ex             them in the path.
+server (Figure 2). The HC2-ex is a heterogeneous comput-            The obliviousness of Path ORAM stems from the fact that
+ing platform with a server-grade Intel Xeon CPU connected        blocks are reassigned to random leaf nodes every time they
+to a custom board that features four large FPGAs (Xilinx         are accessed. Repeated accesses to the same block will ap-
+Virtex-6 LX760) and 16 independent memory channels, each         pear as accesses to a random sequence of paths through the
+with 64 DRAM banks, for a combined memory of 64GB.               tree (each of which consists of a full read followed by a full
+Convey’s combination of reconfigurable logic and high band-      write of the same path). Algorithm 1 summarizes the Path
+width memory system presents an opportunity to make the          ORAM algorithm, and Figure 3 illustrates its execution.
+memory bandwidth-hungry ORAM algorithm practical.
+   Designing high performance logic on an FPGA, however,         3.1 Algorithmic Details
+is challenging. FPGAs operate at much lower frequencies            Path ORAM represents the full binary tree as a set of
+than custom chips – for instance, a simple RISC CPU runs at      partitions in untrusted memory that each represent a node
+only 75MHz, and the Phantom controller runs at 150MHz –          of the tree and are called buckets. Buckets are themselves
+because logic is implemented as a network of interconnected      divided into a fixed number of slots (usually four) that can
+look-up tables. Our task thus is to map Path ORAM, an            each hold a single block and its associated header.
+irregular data-driven algorithm, onto slow FPGA logic and          All data stored in untrusted memory has to be encrypted
+yet ensure that 1) Phantom maximizes memory bandwidth            at all times, and is reencrypted with a different nonce during
+utilization, and 2) execution time of an ORAM access is          every ORAM operation that touches it (otherwise it would
+independent of the access pattern. Sections 4 and 5 describe     be possible to correlate accesses to the same data). Each
+how we achieve these requirements.                               block’s header therefore contains a nonce that changes every
+      First Operation: Access Block A                                              Second Operation: Access Block C                                           Final State of Memory and the Stash
+000     001       010   011   100       101       110    111                   000     001       010       011   100   101    110    111                    000    001     010   011   100   101     110    111
+
+C                                       E                                      C                                       E                                                                     E
+
+                                         1                                     0
+                                    A
+                                                        Position Map                                                                                                                                       Position Map
+                                              0                                                                                     Position Map
+                                                        BlockID LeafID                                                                                                                                     BlockID LeafID
+                                                                                       0                                            BlockID LeafID
+          DF                            A                       101      011                 DF                              A              011                       DF                                     A     011
+                                        B                       011                                                          B              011                                                              B     011
+                                        C                       000                                                          C              000      010                                                     C     010
+                                        D                       010                                                                                        C not evicted                                     D     010
+                            1                                                                       0                        D              010              because
+                                        E                       101                                                          E              101                                                              E     101
+                                                                                                                                                            this bucket
+                     B                  F                       010                                      AB                  F              010                                     AB                       F     010
+                                                                                                                                                               is full.
+         Items in Stash after Path Read:                                                         Items in Stash after Path Read                                                  Final Stash State
+              B                                   A              E                 A         B         D         F                            C               C
+
+Figure 3: The Path ORAM Algorithm from [32]. The algorithm’s operation is demonstrated for two path reads on a
+small ORAM tree. The first is a read of Block A, which the position map shows must be located somewhere on the path to
+leaf 101. Reading this path results in blocks B and E also being read into the stash. Block A is then randomly reassigned to
+leaf 011, and is therefore moved to the root of the path as it is being written back, since this is as far as it can now be inserted
+on the path to 101. Next, block C is read. Since the position map indicates that it is on the path to leaf bucket 000, that
+path is read, bringing blocks A, B, D, and F into the Stash as well. C is reassigned to leaf 010 and the bucket containing D
+and F is already full, so it can only be in the root of the path being written back. However, A and B must also be in the root
+as they cannot be moved any deeper, so C cannot be inserted. It therefore remains in the stash beyond the ORAM access.
+
+
+time the block is accessed, and affects the encryption of the                                                                Algorithm 1 Pseudo-code of Path ORAM [32]
+entire block.                                                                                                                procedure Access (block id, read write)
+   All slots of the tree that do not contain a block are filled                                                                if block id in stash, access block there and exit
+with dummies, which contain no actual data but are en-                                                                         leaf id ← position map [block id]
+crypted in the same way as blocks so that their cipher text                                                                    position map [block id] ← new random position
+is indistinguishable from that of a block. Dummies are ig-                                                                     path[] ← read path from root to leaf id
+nored for reordering and are not written into the stash.                                                                       add all blocks found in path to stash
+   Even with reordering, there can be cases where not all                                                                      if read write = READ then
+blocks in the stash can be written back to the current path                                                                       return block with id block id in stash
+(Figure 3). This is addressed by making the stash larger                                                                       else
+than a path worth of blocks. Blocks that cannot be written                                                                        overwrite block with id block id in stash
+back remain in the stash and are carried over into the next                                                                    end if
+ORAM access and handled the same as if they had been read                                                                      write path from leaf id to root (evicting as many blocks
+during that operation. At the start of an ORAM operation,                                                                         as possible and filling up with dummies)
+it therefore has to be checked whether the block is in the
+stash already. If it is, a random path can be accessed to not
+                                                                                                                             Fundamental Overheads: Path ORAM’s obliviousness
+leak this information.
+                                                                                                                             has both space and bandwidth costs.
+Stash overflows: It is important to note that the stash may                                                                    The capacity N of the ORAM is defined as the number
+overflow (i.e. no more blocks can be fit into the stash). Path                                                               of logical blocks it can store. We set the number of leaf
+ORAM can recover from overflows by reading and writing                                                                       nodes in the tree to N/4, and the number of blocks in each
+random paths and try to evict blocks from the stash during                                                                   bucket to 4. As a result, 50% of the physical memory is
+those path reads and writes. While this does not leak in-                                                                    available as oblivious memory (including data and 0.4% for
+formation (the random path accesses are indistinguishable                                                                    block headers) and the rest is reserved for dummy blocks.
+from regular ORAM accesses), it increases execution time                                                                       Since each block access results in an entire path read and
+and may hence cause execution to not finish in the allotted                                                                  write, Path ORAM’s bandwidth overheads range from 104×
+time. It is therefore desirable to size the stash in such a way                                                              for a 13-level ORAM tree (16MB capacity with 4KB blocks)
+that these accesses occur rarely. In Section 3.2 we present                                                                  to 192× for a 24-level tree (32GB capacity with a 4KB
+an empirical analysis to determine a stash size that makes                                                                   blocks). Consequently, the task of building a real, well-
+these overflows extremely unlikely.                                                                                          performing ORAM system becomes quite challenging: in
+                                                                                                                             particular, such a system will have to read two orders of
+Access timing: To avoid information leakage through mem-                                                                     magnitude more data per memory access.
+ory access timing, Path ORAM can perform a non-stop se-
+quence of path reads and writes, accessing a random path
+if there is no outstanding ORAM request from the CPU.                                                                        3.2 Empirical Stash Size Analysis
+Stash hits can be hidden by performing a fake path access
+                                                                                                                               To implement Path ORAM, we first had to determine a
+as well, and multiple stash hits can be hidden behind the
+                                                                                                                             suitable stash size that makes stash overflows unlikely.
+same access. As described in Section 2.2, this is orthogonal
+                                                                                                                               Our goal was to find a stash size such that the overflow
+to our microarchitecture (and hence not implemented) but
+                                                                                                                             probability is 2−λ for a suitable value of λ, e.g. λ = 128.
+would be required in a real deployment.
+                                                                                                                             One way to do this is to rely on a recent theoretic bound [32]
+                                                                                                                             80
+                                                                                Worst Case
+                     1e−01                                                  log(N)=21    log(N)=17                                     Security Parameter
+                                                                            log(N)=20    log(N)=16                                              22
+                                                                            log(N)=19    log(N)=15                                              20
+
+
+
+
+                                                                                                     Stash Size (# blocks)
+                                                                                                                             70
+Pr[stash size > x]
+
+
+
+                                                                            log(N)=18    log(N)=14                                              18
+                                                                                                                                                16
+
+
+
+
+                                                                                                                             60
+                     1e−05
+
+
+
+
+                                                                                                                             50
+                     1e−09
+
+
+
+
+                                 5 SPEC Traces, log(N)=19
+
+
+
+
+                                                                                                                             40
+                             0                     20           40         60                 80                                  14           15           16   17             18   19   20   21
+                                                            x (# blocks)                                                                                              log2(N)
+
+Figure 4: Distribution of stash sizes for SPEC and                                                   Figure 5: Empirical measurements of minimum
+worst-case traces. N is the size of the ORAM in blocks.                                              stash size such that the probability of the stash overflowing
+Unlike in the Path ORAM paper [32], the stash size mea-                                              is bounded by 2−λ where λ is the security parameter. Un-
+sured includes the temporarily fetched path during Access.                                           like in the Path ORAM paper [32], the stash size measured
+                                                                                                     includes the temporarily fetched path during Access.
+
+on Path ORAM. However, this theoretic bound is only tight                                               For each trace, Figure 4 plots the fraction of accesses dur-
+up to a constant factor.                                                                             ing which the stash size exceeded a particular value. Each
+   We performed an empirical analysis that determines the                                            of the values on the y-axis corresponds to a particular prob-
+required size of the stash with high confidence. Our analysis                                        ability 2−λ that the stash will overflow at any given access,
+is based on a number of long simulation runs of the ORAM                                             where we call λ the security parameter. In practice, a good
+algorithm (reassigning ORAM blocks to random leaf nodes                                              value for λ may be 128. For large enough values of λ, we
+at every access)2 .                                                                                  should not expect to see any stash overflows in any reason-
+   We run the algorithm for billions of time steps, and mea-                                         able amount of time (just like encryption cannot be broken
+sure the fraction of time the stash has size at most x, for                                          in any reasonable amount of time).
+varying values of x. The purpose is to determine the stash                                              Using the data from Figure 4, we derived the minimum
+size for a given overflow probability of 2−λ . We should set λ                                       stash size that makes the probability of overflowing 2−λ for
+to be a large enough (say, 80). However, we cannot simulate                                          a fixed λ, varying the size of the ORAM (N). The results
+far enough to λ = 80, since such negligible overflow prob-                                           are shown in Figure 5. The figure suggests that for a given
+abilities are computationally infeasible to directly measure.                                        security parameter, the stash size grows linearly in log N .
+We therefore simulate for smaller λ values and extrapolate                                              Based on the findings in Figures 4 and 5, and the closed
+the stash size for large λs based on the theoretic analysis of                                       form theoretic bound in [32], using least square fitting, we
+Path ORAM [32].                                                                                      determined the following minimum stash size (here the stash
+   We used two different kind of memory access traces as in-                                         counts both the temporarily fetched path during access and
+put for this simulation. 1) Worst-case traces that exhibit no                                        the overflowing blocks):
+locality (i.e. blocks 1, 2, . . . are accessed sequentially, wrap-
+ping around after the last block): this represents the worst-                                                                             2.19498 log2 (N ) + 1.56669λ − 10.98615
+case input for the stash size [32] since accessing a block that
+is not already in the stash will cause more blocks to be read                                        with an R2 value of 0.9973.
+into the stash; and 2) SPEC traces: real-world memory ac-                                               From the known theoretic bound on Path ORAM [32],
+cess traces that exhibit high locality. We therefore expect to                                       we know that the above stash size includes two parts: 1) a
+see lower stash consumption compared to worst-case traces.                                           O(log N ) part for storing the path fetched from the server;
+The benchmarks we ran were mcf, cactus, gemsfdtd, lesli3d                                            and 2) a O(λ) part for storing overflowing blocks after the
+and soplex with an ORAM block size of 4KB. We chose these                                            write-back phase of each ORAM access. Based on the above
+benchmarks as they had a large number of cache misses and                                            formula, we designed the Phantom prototype with a stash
+would thus stress the stash. While we choose our implemen-                                           size of 128 or 256 for log N = 13 to 19, to achieve corre-
+tation’s stash size conservatively based on the worst-case                                           sponding security parameter values from λ = 65 to λ = 143.
+traces, the SPEC traces also shed light on how differently
+real-world traces behave in comparison with the worst-case.
+   We start with an initially empty ORAM and first perform
+                                                                                                     4. THE ORAM CONTROLLER
+N accesses to place all N blocks within the Path ORAM                                                   In this section, we discuss how Phantom achieves high
+tree. Then we perform another 100 million round-robin                                                performance compared to a naı̈ve Path ORAM implementa-
+(worst-case) memory accesses to warm up the ORAM. For                                                tion without breaking its security guarantees.
+the worst-case traces, we then simulate 5 billion memory                                                Recalling Section 2, Phantom receives an encrypted pro-
+accesses and record the stash size each time the stash con-                                          gram and data as input, and produces encrypted data as
+tent changes. The SPEC traces have 1.6 billion to 11 billion                                         output. Phantom’s CPU runs the program and generates
+memory accesses.                                                                                     an address to access from the ORAM on each last-level cache
+                                                                                                     miss. The ORAM controller then translates this address into
+ 2
+ It is well-known that for regenerative stochastic processes,                                        a leaf node, reads and decrypts the path to the leaf, and re-
+time average is equal to ensemble average — therefore, a                                             turns a value to the CPU or updates the appropriate block.
+single long run is as good as many shorter runs.                                                     It then encrypts and writes back the entire path.
+  Levels (N)                           17       19      17                                 $!!!
+
+
+
+
+                                                                  !"#$%&!'()&*+&,-./0$1&
+  Block size                         4096     4096    1024
+  Stash size O(C)                     128      256     128                                 #"!!
+  1 MC (baseline)                   34816    38912    8704                                                              @5$.4")7&
+  8 MCs, pick from stash            10880    21888    9248                                 #!!!
+  8 MCs, non-overlapped sort         5248     6912    1984
+  8 MCs, overlapped sort (ours)      4352     4864    1088                                 "!!
+Table 1: Potential improvement from optimizations                                                                                   $.4")7&
+in cycles (or time) per ORAM access. Baseline is                                              !
+an ORAM processor with one memory controller (MC).                                                !   $!!!   %!!!      &!!!     '!!!          #!!!!
+Phantom uses 8 MCs and adds novel sorting stage to Path                                                      23)4#"'.5&657)8&
+ORAM; we expect it to be 8× better than the baseline.            Figure 6: Benefits of sorting the stash contents be-
+                                                                 fore each write phase (N=219 ). Our heap-based reorder-
+4.1 Achieving High Performance                                   ing data structure ensures that we can sort the stash effi-
+   Like all ORAM schemes, Path ORAM has a fundamental            ciently without stalling the ORAM. If we instead tried to use
+overhead in the amount of data that needs to be accessed         an efficient (O(1)) stash eviction strategy that doesn’t per-
+per memory request (e.g. 136× for a 1GB ORAM with 4KB            form sorting, the stash size will grow uncontrollably. Note:
+block size). Path ORAM’s bandwidth requirement thus mo-          unlike in the Path ORAM paper [32], the stash size mea-
+tivates the use of platforms such as Convey HC-2ex that have     sured here includes the temporarily fetched path.
+wide memory systems: by employing a 1,024b-wide memory
+system rather than a conventional 128b-wide one, we can             The latter is of particular importance: The ORAM con-
+achieve a potential speed-up of 8× over a naı̈ve implemen-       troller has to find the block that can be placed deepest into
+tation. However, exploiting the higher memory bandwidth          the current path, and do so while the memory controllers
+is non-trivial: it is necessary to co-optimize the hardware      push in data at 1,024b per cycle . One approach would be
+implementation and the Path ORAM algorithm itself.               to scan the entire stash and pick a possible block for every
+   We now present the key design decisions of our imple-         position on the path (starting from the bottom), in paral-
+mentation. Table 1 summarizes the potential performance          lel with writing to memory. However, with Convey’s high
+gains over a naı̈ve implementation. We call these numbers        memory bandwidth, scanning through the stash takes longer
+‘potential’ because the analysis assumes a perfect Phantom       than writing out an ORAM block, causing this approach to
+implementation without DRAM stalls. We demonstrate ex-           achieve less than 2× the potential performance improvement
+perimentally in Section 6 that Phantom comes close to this       with stash size C = 128 (Table 1).
+ideal on an actual FPGA implementation.                             At the same time, in order to keep the stash small, it is
+   Table 1 presents three different ORAM configurations and      crucial to select each block from the entire stash – includ-
+a baseline design that uses a standard, 128 bit wide mem-        ing both the current path blocks and old blocks. To verify
+ory controller (MC) operating at 150MHz. The baseline as-        whether a simpler alternative would suffice, we analyze an
+sumes that all ORAM logic is free and accesses are limited       O(1) option: choosing from the top 4 entries in a list of
+only by the bandwidth of a single MC, namely 34,816 cycles       ORAM blocks to be written back, instead of considering the
+to access a 17-level ORAM with 4kB block. Our potential          entire stash to find the block that can be pushed the fur-
+performance-gains are therefore conservative estimates.          thest down the current path. Our analysis – in Figure 6 –
+                                                                 shows that this simple scheme to choose blocks for write-
+Memory layout to improve utilization: Simply using               back causes the stash to grow uncontrollably.
+a wide memory bus does not yield maximum DRAM uti-                  We hence propose a different approach – to split the task
+lization. Concurrent accesses to addresses in the same bank      of picking the next block to write to the current path into
+– bank conflicts – lead to stalls and decrease DRAM band-        two phases: a sorting phase that sorts blocks by how far
+width utlilization. To resolve such bank conflicts, we present   they can be moved down the current path, and a selection
+a precise layout of the Path ORAM tree in memory (DRAM)          stage that (during writeback) looks at the last block in the
+where data is striped across memory banks, ensuring that         sorted list and checks in one cycle whether it can be written
+all DRAM controllers can return a value almost every cycle       back into the current position or not – if not, no other block
+following an initial setup phase. Fully using eight mem-         can, and we have to write a dummy.
+ory controllers in parallel thus reduces the 136× bandwidth         We further improve on this approach by replacing the
+overhead to a 17×, making ORAM controller logic on the           sorting and selection stages by a min-heap This replaces
+FPGA the main implementation bottleneck.                         an O(C log C) operation by two O(log C) operations, where
+Picking Blocks for Writeback: Bringing 1,024b per cycle          C is the size of the stash. This makes it now possible to
+into Phantom raises acute performance problems: the op-          overlap sorting completely with the path read and selecting
+eration of the Path ORAM algorithm now has to complete           with the path write phase.
+much faster than it did before, to keep up with the mem-         Treetop Caching inside the Stash: While the stash is
+ory system (e.g. Phantom needs to decrypt and encrypt            required by Path ORAM as a temporary store for ORAM
+1,024 bits per cycle in parallel). While encryption can be       blocks while they wait to be written out, it can also be
+parallelized by using multiple AES units in counter mode,        used to improve performance by securely caching ORAM
+the Path ORAM algorithm still has to manage its stash and        blocks on-chip. We propose to cache k levels of the ORAM
+decide which blocks from the stash to write back after each      tree inside the stash – we call this treetop caching – which
+ORAM access (the reordering step from Section 3).                saves Phantom from fetching these parts of the path from
+DRAM. Since the number of nodes is low at levels close to
+the root, caching a few levels improves ORAM latency and                     Memory                               Path Read                          Path Write
+throughput significantly while using only modest amounts
+                                                                                                                             Constant-time gap (69 cycles)
+of trusted memory. Our results demonstrate this insight
+experimentally (Figure 12).                                                   AES                                     Decrypt                        Encrypt
+
+   We designed Phantom’s stash management to support                    Reordering                        Heapify         Heap Insert             Heap Delete
+treetop caching with minimal effort (as well as other meth-
+ods, such as LRU caching). To do so, we use a content-                   CPU I/O                                  Read                            Write
+
+addressable memory (CAM) that serves as lookup-table for
+entries in the stash, but is also used as directory for caching    Figure 7: Overlapping the different steps of the Path
+and as free-list to find empty slots in the stash. This avoids     ORAM algorithm with the memory accesses.
+placing caches separate from the stash – one of our previ-
+ous prototypes showed that this leads to performance delays
+from checking the cache and moving ORAM blocks between                           1                    Block ID to Leaf ID Position Map
+the cache and the stash (and additionally complicates Phan-         ORAM
+                                                                   Request
+tom’s logic, which makes obliviousness harder to ensure).                                                                                                              2
+                                                                                           9                                                             Stash
+                                                                    Data
+                                                                              CPU                  8-Column buffer for plain text blocks
+Meeting FPGA Constraints: Each on-chip memory mod-                            I/O                         (ORAM Block Stash)
+                                                                                                                                                        Index
+                                                                                                                                                        (CAM)
+ule on an FPGA (i.e a Block RAM or BRAM) is limited to 2                                       7
+read/write ports. However, BRAMs in Phantom that con-
+                                                                                               6
+stitute the stash have to be multiplexed among four func-                       5              AES AES AES AES AES AES AES AES                         Control Logic
+tional units (encryption, decryption and reads/writes by the
+
+
+
+
+                                                                              AES Header
+                                                                                                                                                                                    Leaf ID
+secure CPU). We designed Phantom such that all the units                                                                                                                            Queue
+                                                                                                16-Column buffer for reading to and
+that read from or write to the stash are carefully scheduled                                    writing from DRAM, 2 ports/column
+
+
+
+
+                                                                                                                                                             Reorder
+
+
+                                                                                                                                                                           Sorter
+such that only a single read port and a single write port                                               (DRAM Block Buffer)         4                                  8
+on the BRAM is in use at any particular clock cycle. Im-
+plementing the heap to reorder stash entries also requires                                              Address Generation Logic                 3
+similar tricks which we describe in Section 5.6.                                                                                                          ORAM SYSTEM
+   FPGAs also impose strict timing constraints on our de-
+sign. Convey’s DRAM controllers operate at 150MHz which                                                   ... to Convey Memory Controllers...
+
+makes this frequency the minimum target for Phantom. We                      Figure 8: Overview of the ORAM system.
+modified a baseline Phantom implementation extensively
+to replicate and pipeline critical paths, and implemented          and simple to analyze, we introduce DRAM buffers at the
+Phantom’s RISC CPU on a separate clock domain (75MHz)              interface with external DRAMs to isolate the rest of Phan-
+from the ORAM controller to meet timing constraints.               tom’s ORAM controller from timing variations in the mem-
+                                                                   ory system. At the same time, all inputs to the DRAM
+4.2 Preserving Security                                            interface and their timing are public (a leaf id and 1,024b
+                                                                   of encrypted data per cycle during writeback), so that no
+Design principles for obliviousness: We use two simple             information can be leaked out of Phantom.
+design principles to ensure that Phantom’s design does not
+break Path ORAM’s obliviousness guarantees. Any oper-
+ation – checking the position map, reordering, caching etc         5. DETAILED MICROARCHITECTURE
+– that depends on ORAM data is either a) statically fixed             The goal of Phantom’s microarchitecture is to make max-
+to take the worst-case time or b) is overlapped with an-           imum use of the available DRAM bandwidth (e.g. up to
+other operation that takes strictly longer time. Phantom’s         1,024b/cycle on the Convey HC-2ex). This involves accel-
+decrypt operation could, for example, be optimized by not          erating all computation related to Path ORAM such that it
+decrypting dummy ORAM blocks – but this leaks informa-             can be completely overlapped with the memory accesses.
+tion since it would cause an operation to finish earlier de-          Figure 8 shows how the microarchitecture components fit
+pending on whether the last block was a dummy or not.              together and Figure 9 illustrates Phantom’s data path in
+Instead, Phantom pushes dummy blocks through the de-               further detail. First, ORAM blocks are read from memory,
+cryption units just the same as actual data blocks. These          decrypted, and written to the stash – we call this the read
+two design principles yield a completely deterministic Phan-       phase. After the read phase, blocks are read from the stash,
+tom pipeline. Figure 7 shows how the different operations          encrypted, and written back to memory using the same func-
+in Phantom overlap with reading and writing a path.                tional units as in the read phase. This is the write phase.
+Terminating timing channels at the periphery: The                  Concurrently to the read and write phases, Phantom re-
+DRAM interface requires further attention to ensure secu-          orders the blocks in the stash and returns a value to the
+rity. Phantom sends path addresses to all DRAM con-                secure CPU (or writes a value into an ORAM block).
+trollers in parallel, but these controllers do not always return
+values in sync with each other. Although DRAM stalls do            5.1 Data Structures
+not compromise obliviousness (DRAM activity is not con-              The Position Map ( 1 in Figure 9) is the central data
+fidential), propagating these timing variations into Phan-         structure for making memory accesses oblivious, and stores
+tom’s design can make Phantom’s timing analysis compli-            a mapping from ORAM blocks to the leaf node in the ORAM
+cated. To keep Phantom’s internal behavior deterministic           tree that the block is assigned to.
+                                                   Path Read Phase                                                                                                           Path Write Phase
+
+Trans/Lookup        Memory Read/Buffer and                                              Parallel AES                      Stash                                 Parallel AES               Memory Writeback
+                       Header Decrypt 4                                                  Decrypt 6                             7                                  Encrypt 6                4
+      1                              64 bits                                                AES                                                                    AES                                          64 bits
+
+
+
+
+                                                                                                                        of Decrypted Blocks
+
+
+
+
+                                                                                                                                                                                            DRAM Block Buffer
+                                                    DRAM Block Buffer
+                                                                        128 bits                   128 bits                                   128 bits                       128 bits
+    Position Map
+
+
+
+
+                     Read DRAM
+
+
+
+
+                                                                                                                                                                                                                               Write DRAM
+                                                                                            AES                                                                    AES
+
+
+
+
+                                                                                                                               Stash
+                                                                                            AES                                                                    AES
+
+                                                                                            AES                                                                    AES
+                                                                                    Nonce
+                                               5                                                              reserve          2
+                                 3                                                                                                                                                                                         3
+
+
+
+
+                                                                                                                                                                                                                 Address
+                                                                          Stash Entry                                                                    free
+                    Address
+
+
+
+
+                                                                                                   8                                                                          8
+
+
+
+
+                                                                                                                                                                    Select
+
+
+
+
+                                                                                                                                                                                                                  Gen.
+                     Gen.
+
+
+
+
+                                                                                                                        Index
+                                                                                                                        Stash
+                                                                                            Sort
+                                                    AES
+
+                                                                        Leaf
+
+
+                                                                                                                                                                              = Reuses Same Functional Units
+                                                                                                                                                                                as beginning of pipeline
+Figure 9: The data path in Phantom resembles a boomerang: Data is read, decrypted and written to the stash. It
+is then read from the stash, encrypted and written back to memory, using the same functional units.
+
+
+   The Stash 7 buffers ORAM blocks in plaintext. Its size is                                                     We stripe each ORAM block across the 1,024 banks such
+chosen to make the overflow probability small (Section 3.2).                                                   that every memory controller accesses all its banks in se-
+Any block that is decrypted in the read phase is put into                                                      quence, reading a 64 bit word from each bank, wrapping
+the stash, and blocks are removed from the stash when they                                                     around after the last bank. Going round-robin across all
+are encrypted in the write phase. All blocks stored in the                                                     DRAM banks allows each bank enough time to open a DRAM
+stash are striped across 8 independent columns (i.e. mem-                                                      row and return its data to the memory controller without
+ories), each accessed by an AES unit (Section 5.3). This is                                                    the controller having to stall.
+necessary to reduce the critical path (and achieve the clock
+frequencies required for the Convey platform).                                                                 DRAM Buffer: As encrypted data arrives from memory,
+                                                                                                               it is put into the DRAM Buffer in order to be decrypted
+   The Stash Index 2 is a content-addressable memory
+                                                                                                               in subsequent stages. In practice, DRAM controllers often
+(CAM) that stores the address of the block contained in
+each entry of the stash, including a bit to indicate whether                                                   run ahead or fall behind, and the DRAM Buffer waits until
+a stash entry is occupied. Before decrypting a block, the                                                      it receives a complete row – the maximum number of bits
+stash index is queried to find a free slot. During a path                                                      received from DRAM each cycle (1,024 bits on the HC2-ex) –
+write, once encryption of a block finishes, the corresponding                                                  before forwarding it into AES decryption units. To account
+                                                                                                               for worst case DRAM stalls, we provision the DRAM Buffer
+entry of the Stash Index is set to free.
+                                                                                                               with space to store an entire path of ORAM blocks. During
+   The Stash Index is queried before starting each ORAM
+access, in parallel with the position map. If the requested                                                    the write phase, the DRAM Buffer stores encrypted data
+block is present, the ORAM controller will read or write                                                       from the AES units on its way to be written back to memory,
+to the stash directly, rather than initiating a Path ORAM                                                      absorbing DRAM stalls without stalling AES encryption.
+access . Querying the Stash Index and the Position Map                                                            The DRAM Buffer thus isolates the internals of Phan-
+                                                                                                               tom from these timing variations. As long as it consumes
+adds a single cycle latency to each request. Position Maps
+                                                                                                               1,024 bits of data per cycle out of the DRAM buffer, and
+grow linearly with ORAM sizes and may have to be pipelined
+to keep the critical timing path low (up to 4-deep for the                                                     produces data at this rate during write-back, Phantom is
+position map of a 17-level tree, representing an additional                                                    completely shielded from any DRAM timing variations.
+4 cycles of latency). Updating the stash index requires 2                                                         The DRAM Buffer is implemented using 16 independent
+                                                                                                               columns. Each column serves one memory channel and
+cycles, but these are overlapped with the path reads/writes.
+                                                                                                               keeps track of how much data it has received from the mem-
+                                                                                                               ory system – we use a feature of the HC-2ex that forces the
+5.2 DRAM Interface                                                                                             memory controllers to buffer responses internally and deliver
+  Phantom’s DRAM Interface takes a leaf ID and fetches                                                         them in order, so that the DRAM Buffer only has to store
+an entire path from the untrusted DRAM into the trusted                                                        how many words each column has received. As soon as all
+memory on the FPGA.                                                                                            the words of a row are available, the buffer notifies the rest
+                                                                                                               of the system that it is ready to be consumed.
+Memory Request Generation: The Convey platform
+features 1,024 DRAM banks (64 for each of its 16 memory
+channels). We cannot place ORAM blocks sequentially in                                                         5.3 Encryption of ORAM Blocks
+the memory address space if we want to fetch data at (close                                                      Once data has arrived in the DRAM buffer, it is con-
+to) peak bandwidth. Instead, we place each word such that                                                      sumed by AES units to be decrypted into the stash. The
+the DRAM banks’ latency can be hidden behind successive                                                        same units also encrypt all data as it is written back from
+64 bit words being read from different DRAM banks.                                                             the stash into the DRAM buffer. Phantom uses eight AES-
+128 units in counter mode (CTR). This approach was cho-           blocks per bucket) cycles for each ORAM access – roughly
+sen since counter-mode allows to parallelize both encryption      1,200 additional cycles for a 17-level ORAM. To avoid these
+and decryption, which is crucial to maintain the required         stalls, we need a different approach to overlap reordering
+throughput of 1,024 bits per cycle.                               with memory accesses.
+   Each ORAM block has an associated clear-text nonce for            An alternative to scanning the entire stash is to pre-sort
+CTR stored in its first 128 bits. This is followed by the         its entries based on their leaf IDs. Phantom reorders stash
+block’s (encrypted) header which includes the block’s ad-         entries by performing a bit-wise XOR between the leaf IDs
+dress and whether or not it is a dummy. As an optimiza-           of entries in the stash and the leaf id of the current path
+tion, we store the block’s leaf ID in the header as well – this   (assuming the leaf id naming scheme from Figure 3), and
+reduces accesses to the position map.                             then sorting ( 8 ) them in increasing order. The resulting
+   Decryption is overlapped with the rest of the algorithm        order reflects how deeply they can be placed in the tree,
+by adding a forwarding path 5 from the first two memory           since the first bit where they disagree with the current leaf
+channels. It buffers all words belonging to nonces in a way       ID is at a later, lower-order bit.
+similar to the DRAM buffer, so that the nonces are available         Once entries have been sorted like this, Phantom de-
+when the AES units start to decrypt the actual block.             termines which blocks to write back by going backwards
+   Further, to avoid wasting oblivious storage, we store the      through the path (starting from the leaf), always looking at
+nonce in the block header itself (since more than 80 out of       the lowest element in the sorter and checking its leaf id to
+128 header bits are free—even for large configurations). The      determine whether it can be placed in the currently exam-
+nonce now gets encrypted, since it is included in the header      ined slot in the tree. If yes, Phantom inserts the block,
+AES block. Thus, the forwarding path must be extended             otherwise Phantom fills the slot with a dummy (dummies
+with an AES unit ( 5 ) that pre-decrypts the header while         are generated directly by the AES units - instead of read-
+the rest of the block is being fetched, and (due to overlapping   ing data from the stash, they simply encrypt some random
+and in-order memory fetch) is always finished by the time         data). We call this the select stage ( 8 ) .
+the rest of the block is available to be decrypted.                  While this approach avoids going through the entire stash,
+   Decrypting the header in advance also allows Phantom to        the sorting step requires further attention. Algorithms like
+insert a block into its proper place in the reorder heap (Sec-    Merge sort cannot overlap the sorting with the memory
+tion 5.4) as the rest of the block is being read in. Phantom      reads and writes (because they require all entries to be present
+reserves an entry in the stash once the header is decrypted;      at the time the sort begins). On the other hand, algorithms
+subsequent outputs of the AES decrypt units can then be           like Insertion sort (which is simple to implement in hard-
+directly written to this entry without any stalls, thereby        ware and can perform the insertion in parallel to the reads)
+hiding the 2-cycle stall of the stash index lookup.               would make the latency to insert each block to be linear in
+   The choice AES implementation is a trade-off that is largely   the stash size and larger than max time (i.e. 32 cycles).
+orthogonal to our architecture, as long as each AES unit is          We therefore designed Phantom to use a min-heap in-
+pipelined and provides 128 bit/cycle throughput. In our pro-      stead. Rather than performing all the sorting either during
+totype, we model AES-128 units as 11-stage pipelines that         the write phase or during the read phase, we insert the blocks
+take nonce, plain text and counter as input, and output           into a heap as they are read in, and remove them from the
+the cipher text 11 cycles later. We also assume an on-chip        heap as we write them back. This takes logarithmic time
+pseudo-random number generator. While we do not include           both during reading and write phases, but as a result, the
+the size of AES and PRNG in our results, we show that             phases can individually keep up with the speed at which
+Phantom’s Oblivious RAM controller requires less than 2%          blocks arrive from memory and have to be written back.
+of the logic on the FPGA, leaving ample space for AES                We also have to make sure that we heapify (re-sort) the
+and PRNG functionality (e.g. 9 instances of the AES unit          current contents of the heap at the start of each ORAM
+from [18] would require 50% of the logic). Instead of gen-        operation, since the ordering changes with the leaf id of the
+erating truly random numbers, our prototype uses a linear         path. We therefore added a queue (which holds as many
+feedback shift register to emulate the PRNG functionality         entries as the stash) to buffer incoming blocks in case the
+(which is insecure but sufficient for prototyping purposes).      heapify operation is not complete by the time the first blocks
+                                                                  come out of the AES unit. We can show that the overall
+5.4 Heap-based Reordering                                         latency does not exceed the amount of time we have during
+                                                                  the read phase, ensuring that we always finish sorting by
+   As described in Section 3, the blocks in the stash have to
+                                                                  the time the last block has finished reading (a proof can be
+be reordered before being written back to memory, ensuring
+                                                                  found in Appendix A).
+that each block is moved as far down the path as possi-
+                                                                     With these optimizations, we can overlap the reordering
+ble. A simple implementation would be to go through the
+                                                                  completely with the memory requests, making our system
+entire stash to choose a candidate block for each slot. How-
+                                                                  completely limited by the available memory bandwidth.
+ever, this search would take a larger number of cycles than
+the write-back of the block to memory would take, mak-
+ing Phantom computationally bound rather than memory              5.5 Control Logic
+bound (especially on an FPGA).                                      Phantom’s control logic coordinates the movement of
+   For this to be avoided, Phantom has max time = (block-         data through the ORAM controller, namely from the DRAM
+size/bits per cycle) cycles to pick a block to write back. In     buffer through the AES units to the stash (and vice versa for
+our prototype with 4KB block size, max time is 32. With           the write-back), maintaining the invariant that data takes
+a stash of about 100 entries, a linear scan will not be hid-      constant number of cycles to flow down the pipeline.
+den behind a 32-cycle ORAM block read, and will thus in-            At its core, the control logic consists of a pipeline that
+troduce a 68-cycle stall per block or (68 × path length ×         runs in parallel to the pipelined AES units. Each stage of the
+            MC1               MC0
+                                                               Header AES                                       Current comparison (will be written this cycle)       1
+                                                                (AES-H)
+                                                                                                                                                     2       Current node            3
+
+...                             Offset
+                                          DRAM Buffer                                                                   Potential next       0               1                2             3
+                                          Row                                                                              nodes
+                                                                                                                                                                                  Nodes read from BRAM
+                                                                                     Counter Counter           Nodes to be read from     0       1       2        3       0       during previous cycle
+            64 bit              64 bit                                                                         BRAM during this cycle
+                                                Nonce Block ID Dummy? Stash row Buffer row Offset
+
+                                                                                                               Figure 11: Min-heap on the FPGA’s on-chip RAM.
+...                  AES
+                                                                                                               The numbers represent the RAM each node is stored in. The
+                                                                                                               four second-degree children of each node are put into four
+                                                                                                               separate RAMs in order to read them in parallel.
+
+                       128 bit                                                                                    The heap implementation requires some care to minimize
+                                                               Write block id into
+                                                                                         Get empty stash row
+                                                                                                               the cost of each operation. For some heap operations, a
+                                                                     stash index’s row
+                                                                                                               node must be compared to both of its children, potentially
+                                                                                             Sort
+                                                                                                               doubling the access latency to the heap (from ⌈log k⌉ cycles
+                                                  Stash
+                           Offset
+                                                                                                               to 2⌈log k⌉ cycles, where k is the number of nodes in the
+      ...                                         Index
+                                                                                                               heap), since each of the FPGA’s BRAM memories has only
+                                    Row
+                                                                                                               one read and one write port. We avoided this problem by
+                                                                                            Select
+                                                       STASH                                                   splitting the heap into two separate memories, each with a
+                                                                                                               read and a write port. One holds even memory locations,
+Figure 10: The Control Logic The arrows describe the                                                           the other holds the odd memory locations. As a result, the
+flow of data through the logic.                                                                                two children of a node are always in different BRAMs and
+                                                                                                               can be accessed in the same cycle. Furthermore, we perform
+pipeline holds a descriptor for the data in the corresponding                                                  reads and updates concurrently every cycle.
+stage of the AES units (Figure 10), which is a tuple compris-                                                     Though this approach is functionally correct, it results in a
+ing an ORAM header, a row in the DRAM buffer, a stage                                                          circuit with paths from one BRAM through multiple levels
+in the AES pipeline, and an entry in the stash.                                                                of logic to another BRAM, leading to a long critical path
+   During the read phase, the control logic reads rows of data                                                 latency. We therefore split the memory even further: our
+                                                                                                               final implementation uses 4 different BRAMs (Figure 11).
+from the appropriate location in the DRAM buffer and feeds
+them into the AES units. It also directs the output of the                                                     At every cycle, we prefetch the four grandchildren of a node
+AES units into the appropriate locations in the stash. In ad-                                                  so that the two children we are interested in will be available
+dition, the control logic checks each decrypted block header                                                   in buffer registers at the point when they are required for
+to see if it is the block the CPU has requested. Once the                                                      comparison, whichever way the previous comparison goes.
+block is found, it is returned to the CPU and also remapped                                                       The limit of one memory read and one write port also
+                                                                                                               complicates the stash’s design. While there are four units
+to a new, random leaf node in the ORAM tree (overwriting
+the block’s header before writing it into the stash).                                                          that access each stash column (read for encryption, write for
+   The write phase uses the same pipeline and AES units, but                                                   decryption and reads/writes by the secure CPU), these op-
+with different descriptors. As data is moved out from the                                                      erations are scheduled such that only two ports are required
+stash to the DRAM buffer, the control logic queries the select                                                 at the same time (reading the response data to the CPU is
+stage (Section 5.4) to determine whether the next block to                                                     overlapped with decryption, writing with encryption).
+be written is a dummy, and if not, which entry from the
+stash to write back. Further, all block headers are updated
+with a new nonce.                                                                                              5.7 Integrating ORAM with a CPU
+   If the ORAM access is a write, the CPU’s block will be                                                         Our ORAM controller is integrated with an in-order RISC
+used to update the ORAM block in the stash in parallel                                                         processor implementing the RISC-V instruction set [37]. The
+to the write-back phase, so that the updated ORAM block                                                        processor (like our ORAM controller) is implemented using
+is available for write-back at least one cycle ahead of the                                                    Chisel [5], a new hardware construction language embedded
+encryption unit. In the case of a dummy, no data is read                                                       in Scala. The CPU features a full implementation of the
+from the stash and zeros are fed to the unit instead (since                                                    RISC-V instruction set as well as an uncore with instruc-
+the nonce is randomly generated and affects the whole block,                                                   tion, data and last-level cache (LLC). For our prototype,
+zero-valued dummies do not affect security).                                                                   we use a version with very small caches (4KB instruction
+   The remainder of the write phase resembles the read phase:                                                  cache, 4KB data cache, 8KB LLC) and no floating-point
+data is written to the DRAM Buffer in order from bottom                                                        unit. The reason for this choice is that our Convey plat-
+to the top of the path and is guaranteed to arrive at 1,024                                                    form requires the CPU to run at 75 Mhz on an FPGA, and
+bits per cycle, so that the memory system can write at full                                                    supporting larger cache sizes at this frequency would have
+pin bandwidth (1,024 bits/cycle).                                                                              caused significant amounts of additional work (the CPU was
+                                                                                                               optimized for an ASIC implementation before we adopted it
+                                                                                                               for Phantom). Such work is orthogonal to our proposed
+5.6 FPGA-specific Challenges                                                                                   ORAM controller (for our performance evaluation, we sim-
+  Phantom has to overcome several challenges unique to                                                         ulate a larger CPU with reasonable cache sizes to determine
+an implementation on an FPGA:                                                                                  results for a realistic deployment).
+                                                                                            '!"
+   The CPU is integrated with Phantom by translating mem-                                            ,-./0"12340"
+
+
+
+
+                                                               !"#$%&$'%()*+%,--$..%/0.1%
+                                                                                            &#"
+ory requests from the LLC into ORAM requests, buffering 8                                            5036"12340"
+                                                                                            &!"
+previously used ORAM blocks to reduce the miss rate. We
+                                                                                            %#"
+use the CLOCK algorithm to determine which ORAM block
+to evict from the buffer. Furthermore, translating memory                                   %!"
+
+addresses into ORAM block addresses is non-trivial since                                    $#"
+
+it requires division by a non-power of two (due to the 128                                  $!"
+
+bit used by the block header). Our current prototype uses                                    #"
+a Xilinx divider IP core that takes an additional 36 cycles,                                 !"
+                                                                                                  !" $" %" &"   !" $" %" &"   !" $" %" &"   !" $" %" &"   !" $" %" &"   !" $" %" &"   !" $" %" &"
+but custom logic could eventually exploit the fact that this                                         $&"            $'"          $#"           $("           $)"           $*"           $+"
+division is by a power-of-two multiple of 31 to reduce that                                           ()*+%234560',734%/8"'.9%'3:;%<0#=$'%3>%-,-?$@%A$B$A.C%D$-34@%'3:;%A36%<1%
+latency to just a few cycles.
+                                                               Figure 12: Average time per ORAM access for dif-
+5.8 Utilizing Multiple FPGAs                                   ferent configurations on hardware. 1M accesses each,
+   The Convey HC-2ex features 4 FPGAs that provide ad-         block size 4KB, 18 & 19 levels are split across 3 FPGAs.
+ditional logic and memory capacity which can be used for
+ORAM state. For example, we experimented with split-
+ting the position map across the FPGAs adjacent to the one
+carrying the ORAM controller – this allows us to scale to
+larger ORAM sizes. When performing a position map ac-
+cess (which only happens at the start of an ORAM request),
+we send the (encrypted) address of the block we are looking
+for, as well as the new leaf ID to map it to, to both of the
+neighboring FPGAs. Both of them then send an encrypted                                             Figure 13: DRAM utilization over time.
+reply at the same time. Since it is public knowledge that an
+ORAM request was initiated, this is secure.
+                                                                  Figure 12 shows the total time per ORAM access for these
+6.   EVALUATION                                                configurations. The experiments were conducted on the FP-
+                                                               GAs of our Convey HC-2ex machine. We performed a se-
+   In this section, we experimentally determine the cost of
+                                                               quence of 1 million random ORAM accesses (block reads and
+obliviousness on Phantom, as well as its performance im-       writes) for each experiment, and report the average times
+pact on real applications. Our evaluation demonstrates that:   per access (note that times for accesses may vary without
+1) ORAM latency to access a 4kB block is 22× over a non-       compromising security, but only due to timing variations in
+secure access (30× for 128B blocks3 ) for a 64MB ORAM.         the DRAM system).
+ORAM access latencies vary from 18us to 30us for ORAMs
+                                                                  For each data point, we also report how long it takes until
+of effective size 64MB to 4GB and a block size of 4kB. A
+                                                               the data is available (for reads) – this is important since
+non-ORAM access takes 812ns for a 4kB block and 592ns          a client using the memory system can continue execution
+for a 128B block. 2) Phantom utilizes 93% of the theoret-      as soon as the data is returned from ORAM. For writes,
+ical peak bandwidth of the memory channel, validating our      execution can continue immediately.
+memory layout and micro-architectural optimizations. 3)           We measured that Phantom’s latency until ORAM data
+Phantom requires less than 2% of the logic of the FPGA,
+                                                               is available ranges from 10us for a 13-level (64MB) ORAM to
+leaving space to implement other accelerators or a CPU.
+                                                               16 us for a 19-level (4GB) ORAM. Compared to sequentially
+Phantom’s prototype implements ORAMs of up to 1GB              reading a 4kB (812ns) or a 128B (592ns) block of data using
+on a single FPGA (before on-chip memory is exhausted)          all Convey memory controllers, this represents 12× to 27×
+and 2GB or larger using multiple FPGAs. 4) The over-           overhead. An ORAM access that hits the stash takes 84
+all program performance depends upon access patterns and       cycles (560ns) .
+working set size. Different SQLite queries on a population
+                                                                  When considering full ORAM accesses, latencies range
+census workload shows overheads from 20% to 5×.
+                                                               from 19us to 30us. Much of Phantom’s real-world per-
+6.1 ORAM Latency and Bandwidth                                 formance is therefore determined by how much of the write-
+                                                               back can be overlapped with computation, but is bounded
+   The primary metric of efficiency for an ORAM system
+                                                               above by 23× to 50× overhead.
+is the time to service a single request to the ORAM. This
+                                                                  Compared to the ideal numbers from Section 4, our proto-
+approximates the amount of overhead per memory access
+                                                               type takes an average of 4,719 cycles per full ORAM access
+(i.e. last-level cache miss).
+                                                               (for a 1GB ORAM without treetop caching), compared to
+   We synthesized a set of different configurations of Phan-
+                                                               the theoretical minimum of 4,352 cycles. The difference in
+tom, with effective ORAM storage capacity ranging from
+                                                               performance is due to the additional overhead of encryption
+64MB to 4GB (13-19 tree levels with a 4KB block size).
+                                                               and the latencies in the DRAM system. This relatively small
+Each ORAM configuration includes a stash of 128 elements,
+                                                               overhead over the theoretical numbers shows the effective-
+which allows up to 3 levels of treetop caching. For 18 and
+                                                               ness of Phantom.
+19-level ORAMs, Phantom’s position map is stored on one
+                                                                  DRAM Utilization. Figure 13 shows that Phantom
+and two adjacent FPGAs respectively.
+                                                               utilizes 93% of the theoretical peak DRAM bandwidth, i.e.
+3
+ Since the granularity of ORAM accesses is much larger         the actual number of cycles between receiving the first and
+than a cache line, we compare to 128B reads to estimate the    last words from memory relative to the number of cycles
+worst-case overhead where only a fraction of data is used.
+                                 '$!!"                                                                                          (&!"#
+!"#$%&'()*+,-)$.'/0'$1'234!56'
+
+
+
+
+                                                                                                                                        !"#$%&'()$*+(",&-.&"/&01222&!'345&
+                                                                                      ))-#./#(#0123#45.6789#%+%:$%!#;<5=>#!#
+                                 '#!!"                                                                                          (%!"#                                         )*+,-./*4.26%"
+                                 '!!!"                                                                                          ($!"#
+                                                                                                                                (!!"#
+                                  &!!"                                                                                                                                        )*+,-./*4.26$"
+                                                                                                                                '!"#
+                                  %!!" !'",-./"0123456"*#!"78/9:;"                                                                                                                                                                          789:"#;"
+                                                                                                                                &!"#
+                                  $!!"                                                                                                                                        )*+,-./*4.26#"                                                789:"#<"
+                                                                                                                                %!"#
+                                  #!!"
+                                                                                                                                                                                                                                            789:"#'"
+                                                                                                                                $!"#
+                                                                                                                                                                                                                                            789:"#%"
+                                    !"                                                                                          !"#
+                                         '("    '$"   ')"   '%"    '*"   '&"   '+"   ()#    (%#   (*#   (&#   (+#   ('#   (,#                                                )*+,-./012345"                                                 =89:"
+                                               734!'8$.9:;%-)$.'/*$:'<6'                   6789&:",;#<=+(",&-)"#&>5&
+                                                                                                                                                                                               !"   #"       $"         %"        &"        '"         ("
+                             7-8/9-:");<"                         =>?)"@/:0ABC/:."DE;8F"G"H>?)"IBJ*KL"                          M-:N*O"
+                                                                                                                                                                                                         !"#$%&'()&*#)('+*,-./#0)1')2345)
+
+Figure 14: FPGA resource utilization. The design                                                                                                                             Figure 15: SQLite Performance Results. We simu-
+uses 30-52% (less than 2%) of available memory (logic); up                                                                                                                   lated the performance of sqlite running with and without
+to 74% (10%) including Convey’s interface. It fits onto a                                                                                                                    Phantom on a timing model of a processor on the same
+single FPGA for up to 17 levels (1GB). For larger sizes, the                                                                                                                 FPGA. We assume a 1MB L2 cache, 16KB icache, 32KB
+position map is stored remotely on other FPGAs.                                                                                                                              dcache and an extra buffer for 8 ORAM blocks (32KB).
+
+
+that would be taken if each memory controller returned the                                                                                                                   observed slow-downs of 6.5× to 14.7× for a set of different
+maximum number of bits every cycle. For reference to a                                                                                                                       SQLite queries (which are described in more detail later in
+practical best-case – where an application reads memory se-                                                                                                                  this section). This experiment shows how crucial caching is
+quentially from DRAM – Phantom achieves 94% of the                                                                                                                           to achieve good ORAM performance: with high miss rates,
+read bandwidth4 . Given that Phantom accesses no addi-                                                                                                                       the overhead of ORAM compared to regular memory ac-
+tional data beyond what is required by the Path ORAM                                                                                                                         cesses leads to order-of-magnitude slow-downs compared to
+algorithm, this shows that our goal of making high use of                                                                                                                    a baseline without ORAM).
+the available bandwidth has been achieved.                                                                                                                                      To investigate the effect on applications in the presence of
+                                                                                                                                                                             realistic cache sizes (namely a 16KB cache, 32KB cache and
+6.2 FPGA Resource Usage                                                                                                                                                      1MB LLC cache), we fed the same application traces into
+   Figure 14 reports Phantom’s hardware resource consump-                                                                                                                    a timing model derived from our real processor to simulate
+tion through the percentage of logic elements (LUTs) that                                                                                                                    how our system would perform with realistic cache sizes.
+are used by the different configurations, as well as the num-                                                                                                                The model assumes an in-order pipelined RISC-V processor
+ber of on-chip RAMs (BRAMs) used on the FPGA. The                                                                                                                            with 1 cycle per instruction, 2 cycles for branch misses, 2
+design itself uses 30-52% of memory and about 2% of logic –                                                                                                                  cycles to access the data cache, 14 cycles to access the LLC,
+the other resources are used by Convey’s interface logic that                                                                                                                and 89 cycles to access a 128B cache line from DRAM (us-
+interacts with the memory and the x86 core.                                                                                                                                  ing our measurement for the full Convey memory system)
+   This breakdown shows that the biggest contributors to                                                                                                                     and our access latencies for different DRAM configurations.
+memory usage are the position map and the stash. To sup-                                                                                                                     We also assumed that the processor waits for a full ORAM
+port ORAM sizes larger than 1 GB, we therefore move the                                                                                                                      request to finish and additionally evict a previous block,
+lookup table to another FPGA and communicate through                                                                                                                         essentially causing an up to 4× longer stall than a real exe-
+(encrypted) messages over Convey’s inter-FPGA communi-                                                                                                                       cution. At the same time, we allow the baseline to use the
+cation facilities (Section 5.8).                                                                                                                                             full Convey memory system.
+   These results do not include the resources that would                                                                                                                        Despite these penalties, we see that a real-world workload,
+be consumed by real AES crypto hardware. There exist                                                                                                                         such as SQLite, can absorb a fair amount of our memory ac-
+optimized AES processor designs [18] that meet our band-                                                                                                                     cess overheads and make use of our relatively large block
+width and frequency requirements while consuming about                                                                                                                       size of 4KB. Figure 15 shows our results for applying our
+22K logic elements and no BRAM – our nine required units                                                                                                                     timing model to several SQLite queries on the 7.5MB cen-
+would therefore fit onto our FPGA (as even large config-                                                                                                                     sus database from Figure 1. sqlite-warmup and sqlite-
+urations of the ORAM controller leave almost 90% of the                                                                                                                      query1 are a JOIN operation between two large tables. The
+FPGA’s logic elements available).                                                                                                                                            difference in execution times show the effect of caching: in
+                                                                                                                                                                             the second query, much of the tables are already in the cache
+6.3 Impact on Application Performance                                                                                                                                        and the impact of ORAM accesses is much lower. sqlite-
+                                                                                                                                                                             query2 on the other hand shows fetching a single column of
+   After evaluating Phantom’s ORAM controller in isola-
+                                                                                                                                                                             a relatively small table – here, Phantom performs poorer
+tion, we are now interested in how Phantom’s ORAM la-
+                                                                                                                                                                             due to its large block size. sqlite-query3 represents a full
+tency translates into application slowdowns.
+                                                                                                                                                                             scan through all fields of a large table – this is an example
+   As an end-to-end example, we used our real RISC pro-
+                                                                                                                                                                             where Phantom fares particularly well since it can make
+cessor to run several SQLite queries on the 7.5MB census
+                                                                                                                                                                             use of the locality (we would also like to point out that the
+database from Figure 1 on our real hardware. Due to the
+                                                                                                                                                                             baseline would also benefit from pipelining requests, which
+processor’s extremely small cache sizes, a very large per-
+                                                                                                                                                                             we do not account for).
+centage of memory accesses are cache misses (we ran the
+                                                                                                                                                                                In summary, our evaluation shows that the overheads ex-
+same workloads on a RISC-V simulator and found 7.7%
+                                                                                                                                                                             posed by Phantom are indeed reasonable for real-world
+dcache misses, and 55.5% LLC misses).       As a result, we
+                                                                                                                                                                             workloads, especially given the fundamental cost of oblivi-
+4
+                         Response data ordering was enabled for all experiments.                                                                                             ousness is a bandwidth overhead of greater than 100×. Note
+that these numbers depend upon the application’s last level           This work partially supported by Microsoft (Award #024263),
+cache miss-rate and the overheads are small because most           Intel (Award #024894) and matching U.C. Discovery funding
+of the application’s working set fits in the cache.                (Award #DIG07-10227); by National Science Foundation (NSF)
+                                                                   Grant #1136996 to the Computing Research Association for the
+7.   RELATED WORK                                                  CIFellows Project; by TerraSwarm, one of six centers of STAR-
+                                                                   net, a Semiconductor Research Corporation program sponsored
+   In the introduction, we highlighted representative prior
+                                                                   by MARCO and DARPA; by the NSF Graduate Research Fellow-
+work on secure processors. Here we focus on work on oblivi-
+                                                                   ship under Grant No. DGE-0946797; the DoD National Defense
+ousness, especially in the context of secure processors. Obliv-
+                                                                   Science and Engineering Graduate Fellowship; a Google Research
+ious RAM (ORAM) is an algorithmic construct for hiding
+                                                                   Award and a grant from the Amazon Web Services in Educa-
+memory access patterns and was first proposed by Goldreich
+                                                                   tion program; the NSF under Grants No. CNS-1314857, CCF-
+and Ostrovsky [12]. ORAM hides only memory access pat-
+                                                                   0424422, 0311808, 0832943, 0448452, 0842694, 0627511, 0842695,
+terns, but does not hide the timing or the total number of
+                                                                   0808617, 0831501 CT-L, the Air Force Office of Scientific Re-
+memory accesses – complementary techniques can be used
+                                                                   search under MURI Award No. FA9550-09-1-0539, the Air Force
+to secure timing and termination channels [2, 3, 7, 16, 41].
+                                                                   Research Laboratory under grant No. P010071555, the Office of
+   Recent research on ORAM [6, 10, 12–14, 21, 22, 24, 28, 31,
+                                                                   Naval Research under MURI Grant No. N000140911081, and by
+39,40] shows that it is possible to achieve obliviousness with
+                                                                   the MURI program under AFOSR Grant No. FA9550-08-1-0352.
+O(polylog(N )) overhead, i.e., every memory access trans-
+                                                                   Any opinions, findings, and conclusions or recommendations ex-
+lates into O(polylog(N )) seemingly random accesses.
+                                                                   pressed in this material are those of the author(s) and do not
+   The above algorithms have been demonstrated for disk
+                                                                   necessarily reflect the views of the funding agencies.
+accesses in datacenters [22, 30, 40], but are impractical to
+implement in a hardware memory controller since they are
+complex and have high constant factors. Some prior work            9. REFERENCES
+(HIDE [42]) has looked at probabilistic solutions in hard-          [1] “PrivateCore,” http://www.privatecore.com/.
+ware that do not provide complete obliviousness but have            [2] J. Agat, “Transforming out Timing Leaks,” in POPL, 2000.
+far lower overheads. Where strong obliviousness guarantees          [3] A. Askarov, D. Zhang, and A. C. Myers, “Predictive
+are not required, HIDE might be a better fit.                           black-box mitigation of timing channels,” in CCS, 2010.
+                                                                    [4] A. Aviram, S. Hu, B. Ford, and R. Gummadi,
+   In this project, we build upon Path ORAM [32], an ORAM               “Determinating Timing Channels in Compute Clouds,” in
+algorithm that is much simpler than prior ORAM algo-                    CCSW, 2010.
+rithms. Path ORAM has also been adopted by ASCEND [9,               [5] J. Bachrach, H. Vo, B. Richards, Y. Lee, A. Waterman,
+26], a proposed secure processor with an oblivious memory               R. Avizienis, J. Wawrzynek, and K. Asanovic, “Chisel:
+interface. While similar on the surface, we believe our work            Constructing Hardware in a Scala Embedded Language,” in
+to be largely complementary to ASCEND. The authors ap-                  DAC, 2012.
+ply optimizations such as hierarchical ORAM, background             [6] K.-M. Chung, Z. Liu, and R. Pass, “Statistically-secure
+eviction, and integrity verification to Path ORAM. These                oram with Õ(log2 n) overhead,”
+                                                                        http://arxiv.org/abs/1307.3699, 2013.
+optimizations can be applied on top of Phantom as well,
+                                                                    [7] B. Coppens, I. Verbauwhede, K. D. Bosschere, and B. D.
+while our optimizations are directed towards the hardware               Sutter, “Practical Mitigations for Timing-Based
+architecture for Path ORAM. Using simulations, they pre-                Side-Channel Attacks on Modern x86 Processors,” in SP,
+dict that a SPEC 2006 int benchmark subset can execute                  2009.
+with a 3× (geometric mean) performance overhead over na-            [8] J. Devietti, B. Lucia, L. Ceze, and M. Oskin, “DMP:
+tive. Note that with an ORAM latency of more than 2000                  Deterministic Shared Memory Multiprocessing,” in
+cycles, the low overhead can be attributed as much to the               ASPLOS, 2009.
+SPEC benchmarks’ working set fitting in the cache (similar          [9] C. W. Fletcher, M. v. Dijk, and S. Devadas, “A Secure
+                                                                        Processor Architecture for Encrypted Computation on
+to our results for SQLite).
+                                                                        Untrusted Programs,” in STC, 2012.
+                                                                   [10] C. Gentry, K. Goldman, S. Halevi, C. Julta, M. Raykova,
+8.   CONCLUSION                                                         and D. Wichs, “Optimizing oram and using it efficiently for
+  We present Phantom, a practical oblivious memory sys-                 secure computation,” in PETS, 2013.
+tem that achieves high performance by exploiting memory            [11] O. Goldreich, “Towards a Theory of Software Protection
+                                                                        and Simulation by Oblivious RAMs,” in STOC, 1987.
+parallelism and using an architecture that scales to wide
+                                                                   [12] O. Goldreich and R. Ostrovsky, “Software Protection and
+memory channels. Importantly for adoption, implementing                 Simulation on Oblivious RAMs,” J. ACM, 1996.
+Phantom prototype on a Convey FPGA machine enables                 [13] M. T. Goodrich and M. Mitzenmacher, “Privacy-Preserving
+obliviousness to be available today. In the future, Phan-               Access of Outsourced Data via Oblivious RAM
+tom can expose a memory composed of DRAM, encrypted                     Simulation,” in ICALP, 2011.
+DRAM, and ORAM banks to software and thus open the                 [14] M. T. Goodrich, M. Mitzenmacher, O. Ohrimenko, and
+door to compiler analyses that improve performance with-                R. Tamassia, “Privacy-preserving Group Data Access via
+out compromising obliviousness.                                         Stateless Oblivious RAM Simulation,” in SODA, 2012.
+                                                                   [15] Y. Gu, Y. Fu, A. Prakash, Z. Lin, and H. Yin,
+                                                                        “OS-Sommelier: Memory-only Operating System
+Acknowledgements                                                        Fingerprinting in the Cloud,” in SoCC, 2012.
+We would like to thank John Lazzaro, John Wawrzynek and Brian      [16] A. Haeberlen, B. C. Pierce, and A. Narayan, “Differential
+Zimmer (for CS250 instruction, Fall’11), Yunsup Lee and Andrew          Privacy Under Fire,” in USENIX Security, 2011.
+Waterman (for RISC-V support), Derek Chiou and Walid Najjar        [17] J. A. Halderman, S. D. Schoen, N. Heninger, W. Clarkson,
+(for Convey hardware), and Glen Edwards and George Vandegrift           W. Paul, J. A. Calandrino, A. J. Feldman, J. Appelbaum,
+(for technical advice and support). Last but not least, we thank        and E. W. Felten, “Lest We Remember: Cold-boot Attacks
+the anonymous reviewers for their comments.                             on Encryption Keys,” Commun. ACM, vol. 52, no. 5, 2009.
+[18] A. Hodjat and I. Verbauwhede, “A 21.54 Gbits/s Fully          APPENDIX
+     Pipelined AES Processor on FPGA,” in FCCM, 2004.
+[19] A. Huang, “Keeping Secrets in Hardware: The Microsoft         A.     PROOF OF OVERLAPPING HEAPIFY.
+     Xbox Case Study,” in CHES, 2002.                                 For a heap with tree-depth d, insert and extractMin take
+[20] G. Klein, K. Elphinstone, G. Heiser, J. Andronick, D. Cock,   d + 3 cycles. For a stash size less than 256, d ≤ 8 and
+     P. Derrin, D. Elkaduwe, K. Engelhardt, R. Kolanski,
+     M. Norrish, T. Sewell, H. Tuch, and S. Winwood, “seL4:        hence the extractMins overlap with the (32 cycle) writes
+     Formal Verification of an OS Kernel,” in SOSP, 2009.          since 8 + 3 ≤ 32. To prove that the insertions overlap as
+[21] E. Kushilevitz, S. Lu, and R. Ostrovsky, “On the              well, we have to show that the heapify operation and all
+     (In)security of Hash-based Oblivious RAM and a New            insertions always finish in the available time.
+     Balancing Scheme,” in SODA, 2012.                                Heapify starts at the first cycle of the ORAM access, and
+[22] J. R. Lorch and B. Parno, “Shroud: Ensuring Private           incoming blocks from from AES decrypt are stored in a
+     Access to Large-Scale Data in the Data Center,” in FAST,      queue. Hence it is sufficient to show that the combined time
+     2013.
+                                                                   for heapify and all inserts is smaller than the time the entire
+[23] R. Martin, J. Demme, and S. Sethumadhavan, “TimeWarp:
+     Rethinking Timekeeping and Performance Monitoring
+                                                                   path read takes. Since inserts take d+3 cycles per block, for
+     Mechanisms to Mitigate Side-channel Attacks,” in ISCA,        an ORAM tree with l levels and a bucket size of 4, we need
+     2012.                                                         to ensure that heapify takes at most tmax = 4l(32 − (d + 3))
+[24] R. Ostrovsky and V. Shoup, “Private Information Storage       cycles.
+     (Extended Abstract),” in STOC, 1997.                             Heapify performs a k + 1 cycle operation for each node
+[25] L. Ren, C. Fletcher, X. Yu, M. van Dijk, and S. Devadas,      in the heap but the ones on the last level, where k is the
+     “Integrity verification for path oblivious-ram,” in HPEC,     distance of the node to the leaves. Hence heapify takes
+     2013.
+[26] L. Ren, X. Yu, C. W. Fletcher, M. van Dijk, and                           X
+                                                                               d−1                    X
+                                                                                                      d−1
+     S. Devadas, “Design Space Exploration and Optimization of          th =       2i−1 (d − i + 1) <     2i−1 2d−i = (d − 1)2d−1
+     Path Oblivious RAM in Secure Processors,” in ISCA, 2013.                  i=1                   i=1
+[27] B. Rogers, S. Chhabra, M. Prvulovic, and Y. Solihin,
+     “Using address independent seed encryption and bonsai           cycles. Now if we set d ≤ 8, l ≥ 13, then th < 7 · 27 = 896
+     merkle trees to make secure processors os- and                while tmax = 4 · 13 · (32 − (8 + 3)) = 1, 092. Hence th < tmax
+     performance-friendly,” in MICRO, 2007.                        and therefore heapify and inserts overlap as described in
+[28] E. Shi, T.-H. H. Chan, E. Stefanov, and M. Li, “Oblivious     Section 5.4. Note that this bound is not very tight (for
+     RAM with O((log N )3 ) Worst-Case Cost,” in                   d ≤ 8, th = 374) and sorting can be further optimized.
+     ASIACRYPT, 2011.
+[29] S. W. Smith, “Outbound Authentication for Programmable
+     Secure Coprocessors,” in ESORICS, 2002.
+[30] E. Stefanov and E. Shi, “Oblivistore: High performance
+     oblivious cloud storage,” in S & P, 2013.
+[31] E. Stefanov, E. Shi, and D. Song, “Towards Practical
+     Oblivious RAM,” in NDSS, 2012.
+[32] E. Stefanov, M. van Dijk, E. Shi, C. Fletcher, L. Ren,
+     X. Yu, and S. Devadas, “Path O-RAM: An Extremely
+     Simple Oblivious RAM Protocol,” in CCS, 2013.
+[33] G. E. Suh, D. Clarke, B. Gassend, M. van Dijk, and
+     S. Devadas, “AEGIS: Architecture for Tamper-evident and
+     Tamper-resistant Processing,” in ICS, 2003.
+[34] D. L. C. Thekkath, M. Mitchell, P. Lincoln, D. Boneh,
+     J. Mitchell, and M. Horowitz, “Architectural Support for
+     Copy and Tamper Resistant Software,” SIGOPS Oper.
+     Syst. Rev., vol. 34, no. 5, pp. 168–177, 2000.
+[35] M. Tiwari, H. M. Wassel, B. Mazloom, S. Mysore, F. T.
+     Chong, and T. Sherwood, “Complete Information Flow
+     Tracking from the Gates up,” in ASPLOS, 2009.
+[36] A. Waksman and S. Sethumadhavan, “Silencing Hardware
+     Backdoors,” in SP, 2011.
+[37] A. Waterman, Y. Lee, D. A. Patterson, and K. Asanović,
+     “The RISC-V Instruction Set Manual, Volume I: Base
+     User-Level ISA,” EECS Department, UC Berkeley, Tech.
+     Rep. UCB/EECS-2011-62, May 2011.
+[38] P. Williams and R. Sion, “Round-Optimal Access Privacy
+     on Outsourced Storage,” in CCS, 2012.
+[39] P. Williams, R. Sion, and B. Carbunar, “Building castles
+     out of mud: practical access pattern privacy and
+     correctness on untrusted storage,” in CCS, 2008.
+[40] P. Williams, R. Sion, and A. Tomescu, “PrivateFS: A
+     Parallel Oblivious File System,” in CCS, 2012.
+[41] D. Zhang, A. Askarov, and A. C. Myers, “Predictive
+     Mitigation of Timing Channels in Interactive Systems,” in
+     CCS, 2011.
+[42] X. Zhuang, T. Zhang, and S. Pande, “HIDE: An
+     Infrastructure for Efficiently Protecting Information
+     Leakage on the Address Bus,” in ASPLOS, 2004.
+

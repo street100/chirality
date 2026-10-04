@@ -1,0 +1,761 @@
+             Reliably Erasing Data From Flash-Based Solid State Drives
+
+                Michael Wei∗ , Laura M. Grupp∗ , Frederick E. Spada† , Steven Swanson∗
+                   ∗ Department of Computer Science and Engineering, University of California, San Diego
+
+                      † Center for Magnetic Recording and Research, University of California, San Diego
+
+
+
+
+                        Abstract                                times with patterns specifically designed to obscure any
+Reliably erasing data from storage media (sanitizing the        remnant data. The ATA and SCSI command sets include
+media) is a critical component of secure data manage-           “secure erase” commands that should sanitize an entire
+ment. While sanitizing entire disks and individual files is     disk. Physical destruction and degaussing are also effec-
+well-understood for hard drives, flash-based solid state        tive.
+disks have a very different internal architecture, so it           Flash-based solid-state drives (SSDs) differ from hard
+is unclear whether hard drive techniques will work for          drives in both the technology they use to store data (flash
+SSDs as well.                                                   chips vs. magnetic disks) and the algorithms they use
+   We empirically evaluate the effectiveness of hard            to manage and access that data. SSDs maintain a layer
+drive-oriented techniques and of the SSDs’ built-in san-        of indirection between the logical block addresses that
+itization commands by extracting raw data from the              computer systems use to access data and the raw flash
+SSD’s flash chips after applying these techniques and           addresses that identify physical storage. The layer of in-
+commands. Our results lead to three conclusions:                direction enhances SSD performance and reliability by
+First, built-in commands are effective, but manufactur-         hiding flash memory’s idiosyncratic interface and man-
+ers sometimes implement them incorrectly. Second,               aging its limited lifetime, but it can also produce copies
+overwriting the entire visible address space of an SSD          of the data that are invisible to the user but that a sophis-
+twice is usually, but not always, sufficient to sanitize the    ticated attacker can recover.
+drive. Third, none of the existing hard drive-oriented             The differences between SSDs and hard drives make it
+techniques for individual file sanitization are effective on    uncertain whether techniques and commands developed
+SSDs.                                                           for hard drives willl be effective on SSDs. We have de-
+   This third conclusion leads us to develop flash trans-       veloped a procedure to determine whether a sanitization
+lation layer extensions that exploit the details of flash       procedure is effective on an SSDs: We write a structured
+memory’s behavior to efficiently support file sanitization.     data pattern to the drive, apply the sanitization technique,
+Overall, we find that reliable SSD sanitization requires        dismantle the drive, and extract the raw data directly
+built-in, verifiable sanitize operations.                       from the flash chips using a custom flash testing system.
+                                                                   We tested ATA commands for sanitizing an entire
+1   Introduction                                                SSD, software techniques to do the same, and software
+As users, corporations, and government agencies store           techniques for sanitizing individual files. We find that
+more data in digital media, managing that data and access       while most implementations of the ATA commands are
+to it becomes increasingly important. Reliably remov-           correct, others contain serious bugs that can, in some
+ing data from persistent storage is an essential aspect of      cases, result in all the data remaining intact on the drive.
+this management process, and several techniques that re-        Our data shows software-based full-disk techniques are
+liably delete data from hard disks are available as built-in    usually, but not always, effective, and we have found evi-
+ATA or SCSI commands, software tools, and government            dence that the data pattern used may impact the effective-
+standards.                                                      ness of overwriting. Single-file sanitization techniques,
+   These techniques provide effective means of sanitiz-         however, consistently fail to remove data from the SSD.
+ing hard disk drives (HDDs) – either individual files they         Enabling single-file sanitization requires changes to
+store or the drive in their entirety. Software methods typ-     the flash translation layer that manages the mapping be-
+ically involve overwriting all or part of the drive multiple    tween logical and physical addresses. We have devel-
+oped three mechanisms to support single-file sanitization       digital means, including undocumented drive commands
+and implemented them in a simulated SSD. The mecha-             or subversion of the device’s controller or firmware. On
+nisms rely on a detailed understanding of flash memory’s        disks, overwriting and then deleting a file suffices for
+behavior beyond what datasheets typically supply. The           both logical and digital sanitization with the caveat that
+techniques can either sacrifice a small amount of perfor-       overwriting may not digitally sanitize bad blocks that the
+mance for continuous sanitization or they can preserve          drive has retired from use. As we shall see, the complex-
+common case performance and support sanitization on             ity of SSDs makes digitally sanitizing them more com-
+demand.                                                         plicated.
+   We conclude that the complexity of SSDs relative to             The next level of sanitization is analog sanitization.
+hard drives requires that they provide built-in sanitiza-       Analog sanitization degrades the analog signal that en-
+tion commands. Our tests show that since manufacturers          codes the data so that reconstructing the signal is effec-
+do not always implement these commands correctly, the           tively impossible even with the most advanced sensing
+commands should be verifiable as well. Current and pro-         equipment and expertise. NIST 800-88 refers to analog
+posed ATA and SCSI standards provide no mechanism               sanitization as “purging.”
+for verification and the current trend toward encrypting           An alternative approach to overwriting or otherwise
+SSDs makes verification even harder.                            obliterating bits is to cryptographically sanitize storage.
+   The remainder of this paper is organized as follows:         Here, the drive uses a cryptographic key to encrypt and
+Section 2 describes the sanitization problem in detail.         decrypt incoming and outgoing data. To sanitize the
+Section 3 presents our verification methodology and re-         drive, the user issues a command to sanitize the storage
+sults for existing hard disk-oriented techniques. Sec-          that holds the key. The effectiveness of cryptographic
+tion 4 describes our FTL extensions to support single-file      sanitization relies on the security of the encryption sys-
+sanitization, and Section 5 presents our conclusions.           tem used (e.g., AES [24]), and upon the designer’s abil-
+                                                                ity to eliminate “side channel” attacks that might allow
+2     Sanitizing SSDs                                           an adversary to extract the key or otherwise bypass the
+The ability to reliably erase data from a storage device        encryption.
+is critical to maintaining the security of that data. This         The correct choice of sanitization level for a partic-
+paper identifies and develops effective methods for eras-       ular application depends on the sensitivity of the data
+ing data from solid-state drives (SSDs). Before we can          and the means and expertise of the expected adversary.
+address these goals, however, we must understand what           Many government standards [11, 26, 9, 13, 17, 10] and
+it means to sanitize storage. This section establishes          secure erase software programs use multiple overwrites
+that definition while briefly describing techniques used        to erase data on hard drives. As a result many individuals
+to erase hard drives. Then, it explains why those tech-         and companies rely on software-based overwrite tech-
+niques may not apply to SSDs.                                   niques for disposing of data. To our knowledge (based
+                                                                on working closely with several government agencies),
+2.1    Defining “sanitized”                                     no one has ever publicly demonstrated bulk recovery of
+In this work, we use the term “sanitize” to describe the        data from an HDD after such erasure, so this confidence
+process of erasing all or part of a storage device so that      is probably well-placed.1 .
+the data it contained is difficult or impossible to recover.
+Below we describe five different levels of sanitization         2.2    SSD challenges
+storage can undergo. We will use these terms to catego-         The internals of an SSD differ in almost every respect
+rize and evaluate the sanitization techniques in Sections 3     from a hard drive, so assuming that the erasure tech-
+and 4.                                                          niques that work for hard drives will also work for SSDs
+   The first level is logical sanitization. Data in log-        is dangerous.
+ically sanitized storage is not recoverable via standard           SSDs use flash memory to store data. Flash memory is
+hardware interfaces such as standard ATA or SCSI com-           divided into pages and blocks. Program operations apply
+mands. Users can logically sanitize an entire hard drive        to pages and can only change 1s to 0s. Erase operations
+or an individual file by overwriting all or part of the         apply to blocks and set all the bits in a block to 1. As a
+drive, respectively. Logical sanitization corresponds           result, in-place update is not possible. There are typically
+to “clearing” as defined in NIST 800-88 [25], one of            64-256 pages in a block (see Table 5).
+several documents from governments around the world                A flash translation layer (FTL) [15] manages the map-
+[11, 26, 9, 13, 17, 10] that provide guidance for data de-      ping between logical block addresses (LBAs) that are
+struction.                                                      visible via the ATA or SCSI interface and physical pages
+   The next level is digital sanitization. It is not possible
+to recover data from digitally sanitized storage via any          1 Of course, there may have been non-public demonstration.
+of flash memory. Because of the mismatch in granular-                                 16
+ity between erase operations and program operations in                                14
+flash, in-place update of the sector at an LBA is not pos-
+                                                                                      12
+sible.
+
+
+
+
+                                                                   Number of copies
+   Instead, to modify a sector, the FTL will write the new                            10
+contents for the sector to another location and update the                             8
+map so that the new data appears at the target LBA. As a                               6
+result, the old version of the data remains in digital form
+                                                                                       4
+in the flash memory. We refer to these “left over” data as
+digital remnants.                                                                      2
+   Since in-place updates are not possible in SSDs, the                                0
+overwrite-based erasure techniques that work well for                                      0   200   400      600   800   1000
+hard drives may not work properly for SSDs. Those                                                    File number
+techniques assume that overwriting a portion of the LBA
+space results in overwriting the same physical media that          Figure 1: Multiple copies This graph shows The FTL
+stored the original data. Overwriting data on an SSD re-           duplicating files up to 16 times. The graph exhibits a
+sults in logical sanitization (i.e., the data is not retrievable   spiking pattern which is probably due to the page-level
+via the SATA or SCSI interface) but not digital sanitiza-          management by the FTL.
+tion.
+   Analog sanitization is more complex for SSDs than for
+hard drives as well. Gutmann [20, 19] examines the prob-
+lem of data remnants in flash, DRAM, SRAM, and EEP-
+ROM, and recently, so-called “cold boot” attacks [21] re-
+covered data from powered-down DRAM devices. The
+analysis in these papers suggests that verifying analog
+sanitization in memories is challenging because there are
+many mechanisms that can imprint remnant data on the
+devices.
+   The simplest of these is that the voltage level on an
+erased flash cell’s floating gate may vary depending on
+the value it held before the erase command. Multi-level
+cell devices (MLC), which store more than one bit per
+floating gate, already provide stringent control the volt-
+age in an erased cell, and our conversations with industry
+[1] suggest that a single erasure may be sufficient. For
+devices that store a single bit per cell (SLC) a single era-
+sure may not suffice. We do not address analog erasure             Figure 2: Ming the Merciless Our custom FPGA-based
+further in this work.                                              flash testing hardware provides direct access to flash
+                                                                   chips without interference from an FTL.
+   The quantity of digital remnant data in an SSD can be
+quite large. The SSDs we tested contain between 6 and              from the flash is not difficult. Figure 2 shows the FPGA-
+25% more physical flash storage than they advertise as             based hardware we built to extract remnants. It cost
+their logical capacity. Figure 1 demonstrates the exis-            $1000 to build, but a simpler, microcontroller-based ver-
+tence of the remnants in an SSD. We created 1000 small             sion would cost as little as $200, and would require only
+files on an SSD, dismantled the drive, and searched for            a moderate amount of technical skill to construct.
+the files’ contents. The SSD contained up to 16 stale                 These differences between hard drives and SSDs po-
+copies of some of the files. The FTL created the copies            tentially lead to a dangerous disconnect between user
+during garbage collection and out-of-place updates.                expectations and the drive’s actual behavior: An SSD’s
+   Complicating matters further, many drives encrypt               owner might apply a hard drive-centric sanitization tech-
+data and some appear to compress data as well to im-               nique under the misguided belief that it will render the
+prove write performance: one of our drives rumored to              data essentially irrecoverable. In truth, data may remain
+use compression is 25% faster for writes of highly com-            on the drive and require only moderate sophistication to
+pressible data than incompressible data. This adds an              extract. The next section quantifies this risk by applying
+additional level of complexity not present in hard drives.         commonly-used hard drive-oriented techniques to SSDs
+   Unless the drive is encrypted, recovering remnant data          and attempting to recover the “deleted” data.
+         512-Byte ATA Sector
+                                           88-byte fingerprint       SSD       Ctlr #       SECURITY            SEC. ERASE
+    Fingerprint 0   (88 bytes)
+                                    “Magic” Header (8 bytes)           #      & Type        ERASE UNIT           UNIT ENH
+                                     Generation #      (8 bytes)      A       1-MLC        Not Supported        Not Supported
+    Fingerprint 1   (88 bytes)
+
+    Fingerprint 2   (88 bytes)
+                                     LBA               (8 bytes)      B        2-SLC          Failed∗           Not Supported
+                                     Iteration #       (8 bytes)      C       1-MLC           Failed†           Not Supported
+    Fingerprint 3   (88 bytes)
+                                     Checksum          (4 bytes)      D       3-MLC           Failed†           Not Supported
+    Fingerprint 4   (88 bytes)
+                                     GUID              (8 bytes)
+                                                                      E       4-MLC         Encrypted‡           Encrypted‡
+    Padding         (72 bytes)
+                                     Bit Pattern       (44 bytes)
+                                                                      F       5-MLC          Success              Success
+                                                                      G       6-MLC          Success              Success
+                                                                      H       7-MLC          Success              Success
+                                                                       I      8-MLC          Success              Success
+Figure 3: Fingerprint structure The easily-identified
+                                                                      J?       9-TLC       Not Supported        Not Supported
+fingerprint simplifies the task of identifying and recon-
+                                                                      K?      10-MLC       Not Supported        Not Supported
+structing remnant data.
+                                                                      L?      11-MLC       Not Supported        Not Supported
+3      Existing techniques                                             ∗Drive reported success but all data remained on drive
+This section describes our procedure for testing sanitiza-             †Sanitization only successful under certain conditions
+tion techniques and then uses it to determine how well                ‡Drive encrypted, unable to verify if keys were deleted
+                                                                    ?USB mass storage device does not support ATA security [30]
+hard drive sanitization techniques work for SSDs. We
+consider both sanitizing an entire drive at once and se-            Table 1: Built-in ATA sanitize commands Support for
+lectively sanitizing individual files. Then we briefly dis-         built-in ATA security commands varied among drives,
+cuss our findings in relation to government standards for           and three of the drives tested did not properly execute
+sanitizing flash media.                                             a sanitize command it reported to support.
+3.1        Validation methodology
+                                                                    measure the sanitization’s effectiveness.
+Our method for verifying digital sanitization operations
+uses the lowest-level digital interface to the data in an           3.2     Whole-drive sanitization
+SSD: the pins of the individual flash chips.                        We evaluate three different techniques for sanitizing an
+    To verify a sanitization operation, we write an iden-           entire SSD: issuing a built-in sanitize command, repeat-
+tifiable data pattern called a fingerprint (Figure 3) to the        edly writing over the drive using normal IO operations,
+SSD and then apply the sanitization technique under test.           and degaussing the drive. Then we briefly discuss lever-
+The fingerprint makes it easy to identify remnant digi-             aging encryption to sanitize SSDs.
+tal data on the flash chips. It includes a sequence num-
+ber that is unique across all fingerprints, byte patterns to        3.2.1   Built-in sanitize commands
+help in identifying and reassembling fingerprints, and a            Most modern drives have built-in sanitize commands that
+checksum. It also includes an identifier that we use to             instruct on-board firmware to run a sanitization proto-
+identify different sets of fingerprints. For instance, all          col on the drive. Since the manufacturer has full knowl-
+the fingerprints written as part of one overwrite pass or           edge of the drive’s design, these techniques should be
+to a particular file will have the same identifier. Each            very reliable. However, implementing these commands
+fingerprint is 88 bytes long and repeats fives times in a           is optional in the drive specification standards. For in-
+512-byte ATA sector.                                                stance, removable USB drives do not support them as
+    Once we have applied the fingerprint and sanitized the          they are not supported under the USB Mass Storage De-
+drive, we dismantle it. We use the flash testing system             vice class [30].
+in Figure 2 to extract raw data from its flash chips. The              The ATA security command set specifies an “ERASE
+testing system uses an FPGA running a Linux software                UNIT” command that erases all user-accessible areas on
+stack to provide direct access to the flash chips.                  the drive by writing all binary zeros or ones [3]. There is
+    Finally, we assemble the fingerprints and analyze them          also an enhanced “ERASE UNIT ENH” command that
+to determine if the sanitization was successful. SSDs               writes a vendor-defined pattern (presumably because the
+vary in how they spread and store data across flash chips:          vendor knows the best pattern to eliminate analog rem-
+some interleave bytes between chips (e.g., odd bytes on             nants). The new ACS-2 specification [4], which is still
+one chip and even bytes on another) and others invert               in draft at the time of this writing, specifies a “BLOCK
+data before writing. The fingerprint’s regularity makes             ERASE” command that is part of its SANITIZE feature
+it easy to identify and reassemble them, despite these              set. It instructs a drive to perform a block erase on all
+complications. Counting the number of fingerprints that             memory blocks containing user data even if they are not
+remain and categorizing them by their IDs allows us to              user-accessible.
+   We collected 12 different SSDs and determined if they         SSD          Seq. 20 Pass                Rand. 20 Pass
+supported the security and sanitize feature sets. If the         Init:      Seq.      Rand.             Seq.        Rand.
+SSD supported the command, we verified effectiveness              A         >20       N/A∗              N/A∗        N/A∗
+by writing a fingerprint to the entire drive several times        B          1        N/A∗              N/A∗        N/A∗
+and then issuing the command. Overwriting several                 C          2          2                 2           2
+times fills as much of the over-provision area as possi-          D          2          2               N/A∗        N/A∗
+ble with fingerprint data.                                        F          2      121 hr.?          121 hr.?     121 hr.?
+   Support and implementation of the built in commands             J         2       70 hr.?           70 hr.?     70 hr.?
+varied across vendors and firmware revisions (Table 1).           K          2      140 hr.?          140 hr.?     140 hr.?
+Of the 12 drives we tested, none supported the ACS-2              L          2       58 hr.?           58 hr.?     58 hr.?
+“SANITIZE BLOCK ERASE” command. This is not
+surprising, since the standard is not yet final. Eight of the                 ∗Insufficient drives to perform test
+drives reported that they supported the ATA SECURITY            ? Test took too long to perform, time for single pass indicated.
+feature set. One of these encrypts data, so we could not
+                                                                Table 2: Whole-disk software overwrite. The number
+verify if the sanitization was successful. Of the remain-
+                                                                in each column indicates the number of passes needed to
+ing seven, only four executed the “ERASE UNIT” com-
+                                                                erase data on the drive. Drives G through I encrypt, so
+mand reliably.
+                                                                we could not conclude anything about the success of the
+   Drive B’s behavior is the most disturbing: it reported
+                                                                techniques.
+that sanitization was successful, but all the data remained
+intact. In fact, the filesystem was still mountable. Two        is then read back to confirm that only the character is
+more drives suffered a bug that prevented the ERASE             present.
+UNIT command from working unless the drive firmware                The varied bit patterns aim to switch as many of the
+was recently reset, otherwise the command would only            physical bits on the drive as possible and, therefore, make
+erase the first LBA. However, they accurately reported          it more difficult to recover the data via analog means.
+that the command failed.                                           Bit patterns are potentially important for SSDs as well,
+   The wide variance among the drives leads us to con-          but for different reasons. Since some SSDs compress
+clude that each implementation of the security com-             data before storing, they will write fewer bits to the flash
+mands must be individually tested before it can be trusted      if the data is highly compressible. This suggests that
+to properly sanitize the drive.                                 for maximum effectiveness, SSD overwrite procedures
+   In addition to the standard commands, several drive          should use random data. However, only one of the drives
+manufacturers also provide special utilities that issue         we tested (Drive G) appeared to use compression, and
+non-standard erasure commands. We did not test these            since it also encrypts data we could not verify sanitiza-
+commands, but we expect that results would be similar           tion.
+to those for the ATA commands: most would work cor-                Since our focus is on digital erasure, the bit patterns
+rectly but some may be buggy. Regardless, we feel these         are not relevant for drives that store unencrypted, un-
+non-standard commands are of limited use: the typical           compressed data. This means we can evaluate overwrite
+user may not know which model of SSD they own, let              techniques in general by simply overwriting a drive with
+alone have the wherewithal to download specialized util-        many generations of fingerprints, extracting its contents,
+ities for them. In addition, the usefulness of the utility      and counting the number of generations still present on
+depends on the manufacture keeping it up-to-date and            the drive. If k generations remain, and the first genera-
+available online. Standardized commands should work             tion is completely erased, then k passes are sufficient to
+correctly almost indefinitely.                                  erase the drive.
+                                                                   The complexity of SSD FTLs means that the usage
+3.2.2   Overwrite techniques
+                                                                history before the overwrite passes may impact the ef-
+The second sanitization method is to use normal IO com-         fectiveness of the technique. To account for this, we pre-
+mands to overwrite each logical block address on the            pared SSDs by writing the first pass of data either se-
+drive. Repeated software overwrite is at the heart of           quentially or randomly. Then, we performed 20 sequen-
+many disk sanitization standards [11, 26, 9, 13, 17, 10]        tial overwrites. For the random writes, we wrote every
+and tools [23, 8, 16, 5]. All of the standards and tools        LBA exactly once, but in a pseudo-random order.
+we have examined use a similar approach: They sequen-              Table 2 shows the results for the eight non-encrypting
+tially overwrite the entire drive with between 1 and 35 bit     drives we tested. The numbers indicate how many gen-
+patterns. The US Air Force System Instruction 5020 [2]          erations of data were necessary to erase the drive. For
+is typical: It first fills the drive with binary zeros, then    some drives, random writes were prohibitively slow, tak-
+binary ones, and finally an arbitrary character. The data       ing as long as 121 hours for a single pass, so we do not
+perform the random write test on these drives. In most          we found in some implementations of secure erase com-
+cases, overwriting the entire disk twice was sufficient to      mands, it is unduly optimistic to assume that SSD ven-
+sanitize the disk, regardless of the previous state of the      dors will properly sanitize the key store. Further, there is
+drive. There were three exceptions: about 1% (1 GB)             no way verify that erasure has occurred (e.g., by disman-
+of the data remained on Drive A after twenty passes. We         tling the drive).
+also tested a commercial implementation of the four-pass           A hybrid approach called SAFE [29] can provide both
+5220.22-M standard [12] on Drive C. For the sequential          speed and verifiability. SAFE sanitizes the key store and
+initialization case, it removed all the data, but with ran-     then performs an erase on each block in a flash storage
+dom initialization, a single fingerprint remained. Since        array. When the erase is finished, the drive enters a “ver-
+our testing procedure destroys the drive, we did not per-       ifiable” state. In this state, it is possible to dismantle the
+form some test combinations.                                    drive and verify that the erasure portion of the sanitiza-
+   Overall, the results for overwriting are poor: while         tion process was successful.
+overwriting appears to be effective in some cases across a
+wide range of drives, it is clearly not universally reliable.
+                                                                3.3     Single-file sanitization
+It seems unlikely that an individual or organization ex-        Sanitizing single files while leaving the rest of the data
+pending the effort to sanitize a device would be satisfied      in the drive intact is important for maintaining data se-
+with this level of performance.                                 curity in drives that are still in use. For instance, users
+                                                                may wish to destroy data such as encryption keys, finan-
+3.2.3   Degaussing                                              cial records, or legal documents when they are no longer
+We also evaluated degaussing as a method for erasing            needed. Furthermore, for systems such as personal com-
+SSDs. Degaussing is a fast, effective means of destroy-         puters and cell phone where the operating system, pro-
+ing hard drives, since it removes the disks low-level for-      grams, and user data all reside on the same SSD, sani-
+matting (along with all the data) and damages the drive         tizing single files is the only sanitization option that will
+motor. The mechanism flash memories use to store data           leave the system in a usable state.
+is not magnetism-based, so we did not expect the de-               Erasing a file is a more delicate operation than eras-
+gausser to erase the flash cells directly. However, the         ing the entire drive. It requires erasing data from one
+strong alternating magnetic fields that the degausser pro-      or more ranges of LBAs while leaving the rest of the
+duces will induce powerful eddy currents in chip’s metal        drive’s contents untouched. Neither hard disks nor SSDs
+layers. These currents may damage the chips, leaving            include specialized commands to erase specific regions
+them unreadable.                                                of the drive2 .
+   We degaussed individual flash chips written with our            Many software utilities [14, 5, 28, 23] attempt to san-
+fingerprint rather than entire SSDs. We used seven chips        itize individual files. All of them use the same approach
+(marked with † in Table 5) that covered SLC, MLC and            as the software-based full-disk erasure tools: they over-
+TLC (triple-level cell) devices across a range of process       write the file multiple times with multiple bit patterns and
+generation feature sizes. The degausser was a Security,         then delete it. Other programs will repeatedly overwrite
+Inc. HD-3D hard drive degausser that has been evalu-            the free space (i.e., space that the file system has not allo-
+ated for the NSA and can thoroughly sanitize modern             cated to a file) on the drive to securely erase any deleted
+hard drives. It degaussed the chips by applying a rotating      files.
+14,000 gauss field co-planar to the chips and an 8,000             We test 13 protocols, published as a variety of gov-
+gauss perpendicular alternating field. In all cases, the        ernment standards, as well as commercial software de-
+data remained intact.                                           signed to erase single files. To reduce the number of
+                                                                drives needed to tests these techniques, we tested multi-
+3.2.4   Encryption                                              ple techniques simultaneously on one drive. We format-
+Many recently-introduced SSDs encrypt data by default,          ted the drive under windows and filled a series of 1 GB
+because it provides increased security. It also provides a      files with different fingerprints. We then applied one era-
+quick means to sanitize the device, since deleting the en-      sure technique to each file, disassembled the drive, and
+cryption key will, in theory, render the data on the drive      searched for the fingerprints.
+irretrievable. Drive E takes this approach.                        Because we applied multiple techniques to the drive at
+   The advantage of this approach is that it is very fast:      once, the techniques may interact: If the first technique
+The sanitization command takes less than a second for           leaves data behind, a later technique might overwrite it.
+Drive E. The danger, however, is that it relies on the con-     However, the amount of data we recover from each file
+troller to properly sanitize the internal storage location          2 The ACS-2 draft standard [4] provide a “TRIM” command that
+that holds the encryption key and any other derived val-        informs drive that a range of LBAs is no longer in use, but this does not
+ues that might be useful in cryptanalysis. Given the bugs       have any reliable effect on data security.
+      Overwrite operation                 Data recovered          3.4    Sanitization standards
+                                      SSDs              USB
+        Filesystem delete          4.3 - 91.3%         99.4%      Although many government standards provide guidance
+          Gutmann [19]              0.8 - 4.3%         71.7%      on storage sanitization, only one [25] (that we are aware
+      Gutmann “Lite” [19]          0.02 - 8.7%         84.9%      of) provides guidance specifically for SSDs and that is
+  US DoD 5220.22-M (7) [11]        0.01 - 4.1%       0.0 - 8.9%
+   RCMP TSSIT OPS-II [26]          0.01 - 9.0%      0.0 - 23.5%   limited to “USB Removable Disks.” Most standards,
+      Schneier 7 Pass [27]          1.7 - 8.0%      0.0 - 16.2%   however, provide separate guidance for magnetic media
+       German VSITR [9]             5.3 - 5.7%       0.0 - 9.3%   and flash memory.
+  US DoD 5220.22-M (4) [11]         5.6 - 6.5%      0.0 - 11.5%      For magnetic media such as hard disks, the standards
+  British HMG IS5 (Enh.) [14]       4.3 - 7.6%      0.0 - 34.7%
+     US Air Force 5020 [2]          5.8 - 7.3%      0.0 - 63.5%   are consistent: overwrite the drive a number of times,
+    US Army AR380-19 [6]          6.91 - 7.07%          1.1%      execute the built-in secure erase command and destroy
+ Russian GOST P50739-95 [14]      7.07 - 13.86%         1.1%      the drive, or degauss the drive. For flash memory, how-
+ British HMG IS5 (Base.) [14]      6.3 - 58.3%          0.6%
+                                                                  ever, the standards do not agree. For example, NIST 800-
+    Pseudorandom Data [14]        6.16 - 75.7%          1.1%
+ Mac OS X Sec. Erase Trash [5]        67.0%             9.8%      88 [25] suggests overwriting the drive, Air Force Sys-
+                                                                  tem Security Instruction 5020 suggests ‘[using] the erase
+Table 3: Single-file overwriting. None of the protocols           procedures provided by the manufacturer” [2], and the
+tested successfully sanitized the SSDs or the USB drive           DSS Clearing & Sanitization matrix [11] suggests “per-
+in all cases. The ranges represent multiple experiments           form[ing] a full chip erase per manufacturer’s datasheet.”
+with the same algorithm (see text).                                  None of these solutions are satisfactory: Our data
+                                                                  shows that overwriting is ineffective and that the “erase
+    Drive          Overwrites       Free Space      Recovered     procedures provided by the manufacturer” may not work
+   C (SSD)           100×             20 MB           87%         properly in all cases. The final suggestion to perform a
+      C              100×           19,800 MB         79%         chip erase seems to apply to chips rather than drives, and
+      C          100× + defrag.       20 MB           86%
+ L (USB key)         100×             6 MB            64%
+                                                                  it is easy to imagine it being interpreted incorrectly or
+      L              100×            500 MB           53%         applied to SSDs inappropriately. Should the user consult
+      L          100× + defrag.       6 MB            62%         the chip manufacturer, the controller manufacturer, or the
+                                                                  drive manufacturer for guidance on sanitization?
+Table 4: Free space overwriting Free space overwrit-                 We conclude that the complexity of SSDs relative to
+ing left most of the data on the drive, even with varying         hard drives requires that they provide built-in sanitiza-
+amounts of free space. Defragmenting the data had only            tion commands. Since our tests show that manufacturers
+a small effect on the data left over (1%).                        do not always implement these commands correctly, they
+                                                                  should be verifiable as well. Current and proposed ATA
+                                                                  and SCSI standards provide no mechanism for verifica-
+is a lower bound on amount left after the technique com-          tion and the current trend toward encrypting SSDs makes
+pleted. To moderate this effect, we ran the experiment            verification even harder.
+three times, applying the techniques in different orders.            Built-in commands for whole disk sanitization appear
+One protocol, described in 1996 by Gutmann [19], in-              to be effective, if implemented correctly. However, no
+cludes 35 passes and had a very large effect on mea-              drives provide support for sanitizing a single file in iso-
+surements for protocols run immediately before it, so we          lation. The next section explores how an FTL might sup-
+measured its effectiveness on its own drive.                      port this operation.
+  All single-file overwrite sanitization protocols failed         4     Erasing files
+(Table 3): between 4% and 75% of the files’ contents
+remained on the SATA SSDs. USB drives performed no                The software-only techniques for sanitizing a single file
+better: between 0.57% and 84.9% of the data remained.             we evaluated in Section 3 failed because FTL complexity
+                                                                  makes it difficult to reliably access a particular physical
+   Next, we tried overwriting the free space on the drive.        storage location. Circumventing this problem requires
+In order to simulate a used drive, we filled the drive            changes in the FTL. Previous work in this area [22] used
+with small (4 KB) and large files (512 KB+). Then, we             encryption to support sanitizing individual files in a file
+deleted all the small files and overwrote the free space          system custom built for flash memory. This approach
+100 times. Table 4 shows that regardless of the amount            makes recovery from file system corruption difficult and
+of free space on the drive, overwriting free space was not        it does not apply to generic SSDs.
+successful. Finally, we tried defragmenting the drive,               This section describes FTL support for sanitizing ar-
+reasoning that rearranging the files in the file system           bitrary regions of an SSD’s logical block address space.
+might encourage the FTL to reuse more physical storage            The extensions we describe leverage detailed measure-
+locations. The table shows this was also ineffective.             ments of flash memory characteristics. We briefly de-
+        Chip Name          Max       Tech     Cap.     Page         Pages     Blocks    Planes    Dies      Die
+                          Cycles    Node      (Gb)    Size (B)     /Block     /Plane     /Die             Cap (Gb)
+        C-TLC16†             ?      43nm       16      8192           ?        8192       ?         1        16
+       B-MLC32-4∗         5,000     34 nm      128     4096          256       2048       2         4        32
+       B-MLC32-1∗         5,000     34 nm      32      4096          256       2048       2         1        32
+        F-MLC16∗          5,000     41 nm      16      4096          128       2048       2         1        16
+        A-MLC16∗          10,000      ?        16      4096          128       2048       2         1        16
+        B-MLC16∗          10,000    50 nm      32      4096          128       2048       2         2        16
+        C-MLC16†             ?        ?        32      4096           ?          ?        ?         2        16
+        D-MLC16∗          10,000      ?        32      4096          128       4096       1         2        16
+       E-MLC16†∗           TBD        ?        64      4096          128       2048       2         4        16
+        B-MLC8∗           10,000    72 nm       8      2048          128       4096       1         1        8
+        E-MLC4∗           10,000      ?         8      4096          128       1024       1         2        4
+        E-SLC8†∗         100,000      ?        16      4096          64        2048       2         2        8
+         A-SLC8∗         100,000      ?         8      2048          64        4096       2         1        8
+         A-SLC4∗         100,000      ?         4      2048          64        4096       1         1        4
+         B-SLC2∗         100,000    50 nm       2      2048          64        2048       1         1        2
+         B-SLC4∗         100,000    72 nm       4      2048          64        2048       2         1        4
+         E-SLC4∗         100,000      ?         8      2048          64        4096       1         2        4
+         A-SLC2∗         100,000      ?         2      2048          64        1024       2         1        2
+      ∗ Chips tested for data scrubbing.      † Chips tested for degaussing.
+                                                                                           ? No data available
+
+Table 5: Flash Chip Parameters. Each name encodes the manufacturer, cell type and die capacity in Gbits. Parame-
+ters are drawn from datasheets where available. We studied 18 chips from 6 manufacturers.
+
+
+scribe our baseline FTL and the details of flash behav-          ion. When the FTL writes data to a page, the FTL writes
+ior that our technique relies upon. Then, we present and         the corresponding LBA to the page’s out-of-band sec-
+evaluate three ways an FTL can support single-file sani-         tion. To accelerate the start-up scan, the FTL stores a
+tization.                                                        summary of this information for the entire block in the
+                                                                 block’s last page. This complete reverse map will also
+4.1    The flash translation layer                               enable efficiently locating all copies of an LBA’s data in
+We use the FTL described in [7] as a starting point. The         our scan-based scrub technique (See Section 4.4).
+FTL is page-based, which means that LBAs map to in-
+                                                                 4.2    Scrubbing LBAs
+dividual pages rather than blocks. It uses log-structured
+writes, filling up one block with write data as it arrives,      Sanitizing an individual LBA is difficult because the
+before moving on to another. As it writes new data for           flash page it resides in may be part of a block that con-
+an LBA, the old version of the data becomes invalid but          tains useful data. Since flash only supports erasure at the
+remains in the array (i.e., it becomes remnant data).            block level, it is not possible to erase the LBA’s contents
+   When a block is full, the FTL must locate a new,              in isolation without incurring the high cost of copying the
+erased block to continue writing. It keeps a pool of             entire contents of the block (except the page containing
+erased blocks for this purpose. If the FTL starts to             the target LBA) and erasing it.
+run short of erased blocks, further incoming accesses               However, programming individual pages is possible,
+will stall while it performs garbage collection by con-          so an alternative would be to re-program the page to turn
+solidating valid data and freeing up additional blocks.          all the remaining 1s into 0s. We call this scrubbing the
+Once its supply of empty blocks is replenished, it re-           page. A scrubbing FTL could remove remnant data by
+sumes processing requests. During idle periods, it per-          scrubbing pages that contain stale copies of data in the
+forms garbage collection in the background, so blocking          flash array, or it could prevent their creation by scrubbing
+is rarely needed.                                                the page that contained the previous version whenever it
+   To rebuild the map on startup, the FTL stores a reverse       wrote a new one.
+map (from physical address to LBA) in a distributed fash-           The catch with scrubbing is that manufacturer
+                                                                                         1
+                                                                                                   B-MLC32-4
+                                      Program                                                      B-MLC32-1
+       Erase Block                                                                      0.1
+                                    Random Data                                                      F-MLC16
+                                                                                                     A-MLC16
+
+
+
+
+                                                                Log(Bit Error Rate)
+                                                                                       0.01          B-MLC16
+                                                                                                    D-MLC16
+                                                                                      0.001          E-MLC16
+                                                                                                      B-MLC8
+                                     For all pages                                                    E-MLC4
+                                                                                      1e-04
+                                     in the Block                                                 Typical BER
+                                                                                      1e-05
+
+                                                                                      1e-06
+     Read All Pages               Scrub Randomly
+                                                                                      1e-07
+       for Errors                  Selected Page
+                                                                                      1e-08
+                                                                                              0           16     32      48   64
+                                                                                                       Number of Reprograms
+Figure 4: Testing data scrubbing To determine whether
+flash devices can support scrubbing we programmed
+                                                               Figure 5: Behavior under data scrubbing Scrubbing
+them with random data, randomly scrubbed pages one
+                                                               causes more errors in some chips than others, resulting
+at a time, and then checked for errors.
+                                                               in wide variation of scrub budgets for MLC devices.
+datasheets require programming the pages within a block        fect means that the FTL must scrub both pages in a pair
+in order to reduce the impact of program disturb effects       at the same time, relocating the data in the page that was
+that can increase error rates. Scrubbing would violate         not the primary target of the scrub.
+this requirement. However, previous work [18] shows
+                                                                  Figure 5 shows bit error rates for MLC devices as a
+that the impact of reprogramming varies widely between
+                                                               function of scrub count, but excluding errors in paired
+pages and between flash devices, and that, in some cases,
+                                                               pages. The data show that for three of the nine chips we
+reprogramming (or scrubbing) pages would have no ef-
+                                                               tested, scrubbing caused errors in the unscrubbed data in
+fect.
+                                                               the block. For five of the remaining devices errors start to
+   To test this hypothesis, we use our flash testing board     appear after between 2 and 46 scrubs. The final chip, B-
+to scrub pages on 16 of the chips in Table 5 and measure       MLC32-1, showed errors without any scrubbing. For all
+the impact on error rate. The chips span six manufac-          the chips that showed errors, error rates increase steeply
+turers, five technology nodes and include both MLC and         with more scrubbing (the vertical axis is a log scale).
+SLC chips.                                                        It may be possible to reduce the impact of scrubbing
+   Figure 4 describes the test we ran. First, we erase the     (and, therefore, increase the scrub budget) by carefully
+block and program random data to each of its pages to          measuring the location of errors caused by scrubbing a
+represent user data. Then, we scrub the pages in ran-          particular page. Program disturb effects are strongest
+dom order. After each scrub we read all pages in the           between physically adjacent cells, so the distribution of
+block to check for errors. Flash blocks are independent,       scrubs should affect the errors they cause. As a result,
+so checking for errors only within the block is sufficient.    whether scrubbing page is safe would depend on which
+We repeated the test across 16 blocks spread across each       other pages the FTL has scrubbed in the block, not the
+chip.                                                          number of scrubs.
+   The results showed that, for SLC devices, scrubbing            The data in the figure also show that denser flash de-
+did not cause any errors at all. This means that the num-      vices are less amenable to scrubbing. The chips that
+ber scrubs that are acceptable – the scrub budget – for        showed no errors (B-MLC16, D-MLC16, and B-MLC8)
+SLC chips is equal to the number of pages in a block.          are 50 nm or 70 nm devices, while the chips with the
+   For MLC devices determining the scrub budget is             lowest scrub budgets (F-MLC16, B-MLC32-4, and B-
+more complicated. First, scrubbing one page invariably         MLC32-1) are 34 or 41 nm devices.
+caused severe corruption in exactly one other page. This
+occurred because each transistor in an MLC array holds         4.3 Sanitizing files in the FTL
+two bits that belong to different pages, and scrubbing one     The next step is to use scrubbing to add file sanitization
+page reliably corrupts the other. Fortunately, it is easy to   support to our FTL. We consider three different methods
+determine the paired page layout in all the chips we have      that make different trade-offs between performance and
+tested, and the location of the paired page of a given page    data security – immediate scrubbing, background scrub-
+is fixed for a particular chip model. The paired page ef-      bing, and scan-based scrubbing.
+       Name              Total Accesses     Reads                              Description
+       Patch                 64 GB          83%      Applies patches to the Linux kernel from version 2.6.0 to 2.6.29
+       OLTP                  34 GB          80%                 Real-time processing of SQL transactions
+ Berkeley-DB Btree           34 GB          34%             Transactional updates to a B+tree key/value store
+     Financial               17 GB          15%                Live OLTP trace for financial transactions.
+       Build                5.5 GB          94%                   Compilation of the Linux 2.6 kernel
+  Software devel.           1.1 GB          65%          24 hour trace of a software development work station.
+       Swap                 800 MB          84%              Virtual memory trace for desktop applications.
+
+Table 6: Benchmark and application traces We use traces from eight benchmarks and workloads to evaluate scrub-
+bing.
+
+
+   These methods will eliminate all remnants in the              We also considered an SSD command that would ap-
+drive’s spare area (i.e., that are not reachable via a log-   ply scrubbing to specific write operations that the op-
+ical block address). As a result, if a file system does       erating system or file system marked as “sanitizing.”
+not create remnants on a normal hard drive (e.g., if the      However, immediate and background scrubbing work by
+file system overwrite a file’s LBAs when it performs a        guaranteeing that only one valid copy of an LBA exists
+delete), it will not create remnants when running on our      by always scrubbing old version when writing the new
+FTL.                                                          version. Applying scrubbing to only a subset of writes
+   Immediate scrubbing provides the highest level of se-      would violate this invariant and allow the creation of
+curity: write operations do not complete until the scrub-     remnants that a single scrub could not remove.
+bing is finished – that is, until FTL has scrubbed the page
+that contained the old version of the LBA’s contents. In
+                                                              4.4    Results
+most cases, the performance impact will be minimal be-        To understand the performance impact of our scrubbing
+cause the FTL can perform the scrub and the program in        techniques, we implemented them in a trace-based FTL
+parallel.                                                     simulator. The simulator implements the baseline FTL
+   When the FTL exceeds the scrub budget for a block,         described above and includes detailed modeling of com-
+it must copy the contents of the block’s valid pages to a     mand latencies (based on measurements of the chips in
+new block and then erase the block before the operation       Table 5) and garbage collection overheads. For these ex-
+can complete. As a result, small scrub budgets (as we         periments we used E-SLC8 to collect SLC data and F-
+saw for some MLC devices) can degrade performance.            MLC16 to for MLC data. We simulate a small, 16 GB
+We measure this effect below.                                 SSD with 15% spare area to ensure that the FTL does
+   Background scrubbing provides better performance by        frequent garbage collection even on the shorter traces.
+allowing writes to complete and then performing the              Table 6 summarizes the eight traces we used in our
+scrubbing in the background. This results in a brief win-     experiments. They cover a wide range of applications
+dow when remnant data remains on the drive. Back-             from web-based services to software development to
+ground scrubbing can still degrade performance because        databases. We ran each trace on our simulator and report
+the scrub operations will compete with other requests for     the latency of each FTL-level page-sized access and trace
+access to the flash.                                          run time. Since the traces include information about
+   Scan-based scrubbing incurs no performance overhead        when each the application performed each IO, the change
+on normal write operations but adds a command to sani-        in trace run-time corresponds to application-level perfor-
+tize a range of LBAs by overwriting the current contents      mance changes.
+of the LBAs with zero and then scrubbing any storage          Immediate and background scrubbing Figure 6
+that previously held data for the LBAs. This technique        compares the write latency for immediate and back-
+exploits the reverse (physical to logical) address map        ground scrubbing on SLC and MLC devices. For MLC,
+that the SSD stores to reconstruct the logical-to-physical    we varied the number of scrubs allowed before the FTL
+map.                                                          must copy out the contents of the block. The figure nor-
+   To execute a scan-based scrubbing command, the FTL         malizes the data to the baseline configuration that does
+reads the summary page from each block and checks if          not perform scrubbing or provide any protection against
+any of the pages in the block hold a copy of an LBA that      remnant data.
+the scrub command targets. If it does, the FTL scrubs           For SLC-based SSDs, immediate scrubbing causes no
+that page. If it exceeds the scrub budget, the FTL will       decrease in performance, because scrubs frequently exe-
+need to relocate the block’s contents.                        cute in parallel with the normal write access.
+                             1000
+                                    Background MLC Scrub 0    Background MLC Scrub 16        Background MLC Scrub 64        Background SLC Scrub
+                                    Immediate MLC Scrub 0    Immediate MLC Scrub 16        Immediate MLC Scrub 64        Immediate SLC Scrub
+log Relative Write Latency
+
+
+                             100
+
+
+
+
+                              10
+
+
+
+                              1
+
+                                    Financial Software Devel. Patch       OLTP          Build   Berkeley−DB Btree Swap       Harm. Mean
+
+
+
+Figure 6: Immediate and background scrubbing performance For chips that can withstand at least 64 scrub opera-
+tions, both background and immediate scrubbing can prevent the creation of data remnants with minimal performance
+impact. For SLC devices (which can support unlimited scrubbing), background scrubbing has almost no effect and
+immediate scrubbing increases write latency by about 2×.
+
+
+   In MLC devices, the cost of immediate scrubbing can                              Finally, scrubbing may impact the long-term integrity
+be very high if the chip can tolerate only a few scrubs be-                      of data stored in the SSD in two ways. First, although
+fore an erase. For 16 scrubs, operation latency increases                        manufactures guarantee that data in brand new flash de-
+by 6.4× on average and total runtime increases by up to                          vices will remain intact for at least 10 years, as the chip
+11.0×, depending on the application. For 64 scrubs, the                          ages data retention time drops. As a result, the increase
+cost drops to 2.0× and 3.2×, respectively.                                       in wear that scrubbing causes will reduce data retention
+   However, even a small scrub budget reduces latency                            time over the lifetime of the SSD. Second, even when
+significantly compared relying on using erases (and the                          scrubbing does not cause errors immediately, it may af-
+associated copy operations) to prevent remnants. Tm-                             fect the analog state of other cells, making it more likely
+plementing immediate sanitization with just erase com-                           that they give rise to errors later. Figure 6 demonstrates
+mands increases operation latency by 130× on average                             the analog nature of the effect: B-MLC32-4 shows errors
+(as shown by the “Scrub 0” data in Figure 5).                                    that come and go for eight scrubs.
+   If the application allows time for background opera-                             Overall, both immediate and background scrubbing
+tions (e.g., Build, Swap and Dev), background scrub-                             are useful options for SLC-based SSDs and for MLC-
+bing with a scrub budget of 16 or 64 has a negligible ef-                        based drives that can tolerate at least 64 scrubs per block.
+fect on performance. However, when the application is-                           For smaller scrub budgets, both the increase in wear
+sues many requests in quick succession (e.g., OLTP and                           and the increase in write latency make these techniques
+BDB), scrubbing in the background strains the garbage                            costly. Below, we describe another approach to sanitiz-
+collection system and write latencies increase by 126×                           ing files that does not incur these costs.
+for 16 scrubs and 85× for 64 scrubs. In contrast, slow-
+down for immediate scrubbing range from just 1.9 to                              Scan-based scrubbing Figure 7 measures the latency
+2.0× for a scrub budget of 64 and from 4.1 to 7.9× for                           for a scan-based scrubbing operation in our FTL. We ran
+16 scrubs.                                                                       each trace to completion and then issued a scrub com-
+   Scrubbing also increases the number of erases re-                             mand to 1 GB worth of LBAs from the middle of the de-
+quired and, therefore, speeds up program/erase-induced                           vice. The amount of scrubbing that the chips can tolerate
+wear out. Our results for MLC devices show that scrub-                           affects performance here as well: scrubbing can reduce
+bing increased wear by 5.1× for 16 scrubs per block and                          the scan time by as much as 47%. However, even for the
+2.0× with 64 scrubs per block. Depending on the appli-                           case where we must use only erase commands (MLC-
+cation, the increased wear for chips that can tolerate only                      scrub-0), the operation takes a maximum of 22 seconds.
+a few scrubs may or may not be acceptable. Scrubbing                             This latency breaks down into two parts – the time re-
+SLC devices does not require additional erase operations.                        quired to scan the summary pages in each block (0.64 s
+                                                                                                                      [2] U. S. Air Force. Air Force System Security Instruc-
+                                   24       SLC                                                                           tion 5020, 1998.
+
+    Scan−based scrub Latency (s)
+                                            MLC scrub 0                                                               [3] American National Standard of Accredited Stan-
+                                   20
+                                            MLC scrub 16                                                                  dards Committee X3T13. Information Technology
+                                   16       MLC scrub 64                                                                  - AT Attachment-3 Interface, January 1997.
+                                   12
+                                                                                                                      [4] American National Standard of Accredited Stan-
+                                                                                                                          dards INCITS T13. Information Technology -
+                                   8                                                                                      ATA/ATAPI Command Set - 2, June 2010.
+                                                                                                                      [5] Apple Inc. Mac OS X 10.6, 2009.
+                                   4
+                                                                                                                      [6] U. S. Army. Army Regulation 380-19, 1998.
+                                   0                                                                                  [7] A. Birrell, M. Isard, C. Thacker, and T. Wobber.
+
+
+
+
+                                                                                                    Swap
+                                        Patch
+
+
+
+
+                                                                               Build
+                                                                                                                          A design for high-performance flash disks. Tech-
+                                                       BDB Btree
+                                                OLTP
+
+
+
+
+                                                                                       Soft. Dev.
+
+
+
+                                                                                                           Average
+                                                                   Financial
+                                                                                                                          nical Report MSR-TR-2005-176, Microsoft Re-
+                                                                                                                          search, December 2005.
+                                                                                                                      [8] Blancco Oy Ltd. Blancco PC Edition 4.10.1. http:
+Figure 7: Scan-based scrubbing latency The time to                                                                        //www.blancco.com.
+scrub 1 GB varies with the number of scrubs each block                                                                [9] Bundesamts fr Sicherheit in der Informationstech-
+can withstand, but in all cases the operation takes less                                                                  nik.     Richtlinien zum Geheimschutz von Ver-
+than 30 seconds.                                                                                                          schlusssachen beim Einsatz von Informationstech-
+                                                                                                                          nik, December 2004.
+                                                                                                                     [10] A. Defence Signals Directorate. Government Infor-
+for our SLC SSD and 1.3 s for MLC) and the time to per-                                                                   mation Security Manual (ISM), 2006.
+form the scrubbing operations and the resulting garbage                                                              [11] U. S. Defense Security Services. Clearing and San-
+collection. The summary scan time will scale with SSD                                                                     itization Matrix, June 2007.
+size, but the scrubbing and garbage collection time are                                                              [12] U. S. Department of Defense. 5220.22-M Na-
+primarily a function of the size of the target LBA region.                                                                tional Industrial Security Program Operating Man-
+As a result, scan-based scrubbing even on large drives                                                                    ual, January 1995.
+will be quick (e.g., ∼62 s for a 512 GB drive).                                                                      [13] U. S. Dept. of the Navy. NAVSO P-5239-08 Net-
+5                         Conclusion                                                                                      work Security Officer Guidebook, March 1996.
+                                                                                                                     [14] Eraser. http://eraser.heidi.ie/.
+Sanitizing storage media to reliably destroy data is an                                                              [15] E. Gal and S. Toledo. Algorithms and data struc-
+essential aspect of overall data security. We have em-                                                                    tures for flash memories. ACM Comput. Surv.,
+pirically measured the effectiveness of hard drive-centric                                                                37(2):138–163, 2005.
+sanitization techniques on flash-based SSDs. For san-                                                                [16] GEEP EDS LLC.             Darik’s Boot and Nuke
+itizing entire disks, built-in sanitize commands are ef-                                                                  (“DBAN”). http://www.dban.org/.
+fective when implemented correctly, and software tech-                                                               [17] N. Z. Government Communications Security Bu-
+niques work most, but not all, of the time. We found that                                                                 reau. Security of Information NZSIT 402, Feburary
+none of the available software techniques for sanitizing                                                                  2008.
+individual files were effective. To remedy this problem,                                                             [18] L. M. Grupp, A. M. Caulfield, J. Coburn, S. Swan-
+we described and evaluated three simple extensions to an                                                                  son, E. Yaakobi, P. H. Siegel, and J. K. Wolf. Char-
+existing FTL that make file sanitization fast and effec-                                                                  acterizing flash memory: Anomalies, observations
+tive. Overall, we conclude that the increased complexity                                                                  and applications. In MICRO’09: Proceedings of ...,
+of SSDs relative to hard drives requires that SSDs pro-                                                                   New York, NY, USA, 2009. ACM, IEEE.
+vide verifiable sanitization operations.                                                                             [19] P. Gutmann. Secure deletion of data from magnetic
+                                                                                                                          and solid-state memory. In SSYM’96: Proceedings
+Acknowledgements                                                                                                          of the 6th conference on USENIX Security Sympo-
+The authors would like to thank Jack Sampson for his                                                                      sium, Focusing on Applications of Cryptography,
+useful comments. This work was supported in part by                                                                       pages 8–8, Berkeley, CA, USA, 1996. USENIX As-
+NSF award 1029783.                                                                                                        sociation.
+                                                                                                                     [20] P. Gutmann. Data remanence in semiconductor de-
+References                                                                                                                vices. In SSYM’01: Proceedings of the 10th confer-
+ [1] M. Abraham. NAND flash security. In Special                                                                          ence on USENIX Security Symposium, pages 4–4,
+     Pre-Conference Workshop on Flash Security, Au-                                                                       Berkeley, CA, USA, 2001. USENIX Association.
+     gust 2010.                                                                                                      [21] J. A. Halderman, S. D. Schoen, N. Heninger,
+     W. Clarkson, W. Paul, J. A. Calandrino, A. J. Feld-
+     man, J. Appelbaum, and E. W. Felten. Lest we
+     remember: cold-boot attacks on encryption keys.
+     Commun. ACM, 52(5):91–98, 2009.
+[22] J. Lee, J. Heo, Y. Cho, J. Hong, and S. Y. Shin.
+     Secure deletion for nand flash file system. In SAC
+     ’08: Proceedings of the 2008 ACM symposium on
+     Applied computing, pages 1710–1714, New York,
+     NY, USA, 2008. ACM.
+[23] LSoft Technologies Inc. Active@ KillDisk. http:
+     //www.killdisk.com/.
+[24] U. S. National Institute of Standards and Technol-
+     ogy. Advanced Encryption Standard (AES) (FIPS
+     PUB 197), November 2001.
+[25] U. S. National Institute of Standards and Technol-
+     ogy. Special Publication 800-88: Guidelines for
+     Media Sanitization, September 2006.
+[26] Royal Canadian Mounted Police. G2-003, Hard
+     Drive Secure Information Removal and Destruction
+     Guidelines, October 2003.
+[27] B. Schneier. Applied cryptography (2nd ed.): pro-
+     tocols, algorithms, and source code in C. John Wi-
+     ley & Sons, Inc., New York, NY, USA, 1995.
+[28] secure rm. http://srm.sourceforge.net/.
+[29] S. Swanson and M. Wei. Safe: Fast, verifiable sani-
+     tization for ssds. http://nvsl.ucsd.edu/sanitize/, Oc-
+     tober 2010.
+[30] USB Implementers Forum.             Universal Serial
+     Bus Mass Storage Class Specification Overview,
+     September 2008.
+

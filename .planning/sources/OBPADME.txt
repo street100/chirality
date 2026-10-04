@@ -1,0 +1,1959 @@
+                                                    Reducing Metadata Leakage from Encrypted Files and
+                                                               Communication with PURBs
+                                           Kirill Nikitin∗† , Ludovic Barman∗† , Wouter Lueks† , Matthew Underwood , Jean-Pierre
+                                                                         Hubaux† , and Bryan Ford†
+                                                                 †
+                                                                     École polytechnique fédérale de Lausanne, Switzerland
+                                                                                   firstname.lastname@epfl.ch
+arXiv:1806.03160v4 [cs.CR] 25 Jul 2019
+
+
+
+
+                                         Abstract                                                      1    Introduction
+
+                                                                                                       Traditional encryption schemes and protocols aim to
+                                         Most encrypted data formats leak metadata via their
+                                                                                                       protect only their data payload, leaving related meta-
+                                         plaintext headers, such as format version, encryption
+                                                                                                       data exposed. Formats such as PGP [64] reveal in
+                                         schemes used, number of recipients who can decrypt
+                                                                                                       cleartext headers the public keys of the intended re-
+                                         the data, and even the recipients’ identities. This
+                                                                                                       cipients, the algorithm used for encryption, and the
+                                         leakage can pose security and privacy risks to users,
+                                                                                                       actual length of the payload. Secure-communication
+                                         e.g., by revealing the full membership of a group
+                                                                                                       protocols similarly leak information during key and
+                                         of collaborators from a single encrypted e-mail, or
+                                                                                                       algorithm agreement. The TLS handshake [45], for
+                                         by enabling an eavesdropper to fingerprint the pre-
+                                                                                                       example, leaks in cleartext the protocol version, cho-
+                                         cise encryption software version and configuration
+                                                                                                       sen cipher suite, and the public keys of the parties.
+                                         the sender used.
+                                                                                                       This metadata exposure is traditionally assumed not
+                                         We propose that future encrypted data formats im-
+                                                                                                       to be security-sensitive, but important for the recip-
+                                         prove security and privacy hygiene by producing
+                                                                                                       ient’s decryption efficiency.
+                                         Padded Uniform Random Blobs or PURBs: cipher-
+                                         texts indistinguishable from random bit strings to               Research has consistently shown, however, that at-
+                                         anyone without a decryption key. A PURB’s content             tackers can exploit metadata to infer sensitive infor-
+                                         leaks nothing at all, even the application that created       mation about communication content. In particular,
+                                         it, and is padded such that even its length leaks as          an attacker may be able to fingerprint users [40, 52]
+                                         little as possible.                                           and the applications they use use [63]. Using traffic
+                                         Encoding and decoding ciphertexts with no cleartext           analysis [17], an attacker may be able to infer web-
+                                         markers presents efficiency challenges, however. We           sites a user visited [17, 39, 21, 56, 57] or videos a
+                                         present cryptographically agile encodings enabling le-        user watched [43, 50, 44]. On VoIP, metadata can be
+                                         gitimate recipients to decrypt a PURB efficiently,            used to infer the geo-location [35], the spoken lan-
+                                         even when encrypted for any number of recipients’             guage [61], or the voice activity of users [15]. Side-
+                                         public keys and/or passwords, and when these public           channel leaks from data compression [32] facilitate
+                                         keys are from different cryptographic suites. PURBs           several attacks on SSL [48, 25, 5]. The lack of proper
+                                         employ Padmé, a novel padding scheme that lim-               padding might enable an active attacker to learn
+                                         its information leakage via ciphertexts of maximum            the length of the user’s password from TLS [53] or
+                                         length M to a practical optimum of O(log log M ) bits,        QUIC [1] traffic. In social networks, metadata can be
+                                         comparable to padding to a power of two, but with             used to draw conclusions about users’ actions [26],
+                                         lower overhead of at most 12% and decreasing with             whereas telephone metadata has been shown to be
+                                         larger payloads.                                              sufficient for user re-identification and for determin-
+                                                                                                       ing home locations [36]. Furthermore, by observing
+                                                                                                       the format of packets, oppressive regimes can infer
+                                                                                                       which technology is used and use this information
+                                           *Share first authorship.                                    for the purposes of incrimination or censorship. Most
+
+                                                                                                   1
+TCP packets that Tor sends, for example, are 586 the maximum length of encrypted blob a user or ap-
+bytes due to its standard cell size [27].              plication produces. Padmé greatly reduces constant-
+   As a step towards countering these privacy threats, factor    overhead with respect to obvious alternatives,
+we propose that encrypted data formats should pro-     however,      enlarging files by at most +12%, and less as
+duce Padded Uniform Random Blobs or PURBs: ci-         file size   increases.
+phertexts designed to protect all encryption meta-        In our evaluation, creating a MsPURB ciphertext
+data. A PURB encrypts application content and          takes    235 ms for 100 recipients on consumer-grade
+metadata into a single blob that is indistinguishable  hardware       using 10 different cipher suites, and takes
+from a random string, and is padded to minimize        only   8 ms    for the common single-recipient single-suite
+information leakage via its length while minimizing    scenario.     Our    implementation is in pure Go without
+space overhead. Unlike traditional formats, a PURB     assembly      optimizations       that might speed up public-
+does not leak the encryption schemes used, who or      key   operations.      Because     the MsPURB design limits
+how many recipients can decrypt it, or what appli-     the  number       of  costly  public-key  operations, however,
+cation or software version created it. While simple    decoding      performance       is  comparable to PGP, and is
+in concept, because PURBs by definition contain no     almost     independent       of  the  number of recipients (up
+cleartext structure or markers, encoding and decod-    to  10,000).
+ing them efficiently presents practical challenges.       Analysis of real-world data sets show that many
+   This paper’s first key contribution is Multi-       objects    are trivially identifiable by their unique sizes
+Suite PURB or MsPURB, a cryptographically ag-          without      padding, or even after padding to a fixed
+ile PURB encoding scheme that supports any num-        block    size   (e.g., that of a block cipher or a Tor cell).
+ber of recipients, who can use either shared pass- We show that Padmé can significantly reduce the
+words or public-private key pairs utilizing multiple number of objects uniquely identifiable by their sizes:
+cryptographic suites. The main technical challenge from 83% to 3% for 56k Ubuntu packages, from 87%
+is providing efficient decryption to recipients with- to 3% for 191k Youtube videos, from 45% to 8% for
+out leaving any cleartext markers. If efficiency was 848k hard-drive user files, and from 68% to 6% for
+of no concern, the sender could simply discard all 2.8k websites from the Alexa top 1M list. This much
+metadata and expect the recipient to parse and trial- stronger leakage protection incurs an average space
+decrypt the payload using every possible format ver- overhead of only 3%.
+sion, structure, and cipher suite. Real-world adop- In summary, our main contributions are as follows:
+tion requires both decryption efficiency and cryp-
+                                                          • We introduce MsPURB, a novel encrypted data
+tographic agility, however. MsPURB combines a
+                                                             format that reveals no metadata information to
+variable-length header containing encrypted meta-
+                                                             observers without decryption keys, while effi-
+data with a symmetrically-encrypted payload. The
+                                                             ciently supporting multiple recipients and cipher
+header’s structure enables efficient decoding by le-
+                                                             suites.
+gitimate recipients via a small number of trial de-
+                                                          • We introduce Padmé, a padding scheme that
+cryptions. MsPURB facilitates the seamless addition
+                                                             asymptotically minimizes information leakage
+and removal of supported cipher suites, while leak-
+                                                             from data lengths while also limiting size over-
+ing no information to third parties without a decryp-
+                                                             heads.
+tion key. We construct our scheme starting with the
+                                                          • We implement these encoding and padding
+standard construction of the Integrated Encryption
+                                                             schemes, evaluating the former’s performance
+Scheme (IES) [2] and use the ideas of multi-recipient
+                                                             against PGP and the latter’s efficiency on real-
+public-key encryption [34, 7] as a part of the multi-
+                                                             world data.
+recipient development.
+  To reduce information leakage from data lengths,
+this paper’s second main contribution is Padmé, a
+padding scheme that groups encrypted PURBs into                2    Motivation and Background
+indistinguishability sets whose visible lengths are rep-
+resentable as limited-precision floating-point num-            We first offer example scenarios in which PURBs
+bers. Like obvious alternatives such as padding to             may be useful, and summarize the Integrated Encryp-
+the next power of two, Padmé reduces maximum in-              tion Scheme that we later use as a design starting
+formation leakage to O(log log M ) bits, where M is            point.
+
+                                                           2
+2.1    Motivation and Applications                            volume where the partition’s free space is filled with
+                                                              random bits. For plausible deniability and coercion
+Our goal is to define a generic method applicable to          protection, VeraCrypt supports so-called hidden vol-
+most of the common data-encryption scenarios such             umes: an encrypted volume whose content and meta-
+that the techniques are flexible to the application           data is indistinguishable from the free space of a pri-
+type, to the cryptographic algorithms used, and to            mary encrypted volume hosting the hidden volume.
+the number of participants involved. We also seek to          This protection is limited, however, because a pri-
+enhance plausible deniability such that a user can            mary volume can host only a single hidden volume.
+deny that a PURB is created by a given application            A potential coercer might therefore assume by default
+or that the user owns the key to decrypt it. We envi-         that the coercee has a hidden volume, and interpret
+sion several immediate applications that could benefit        a claim of non-possession of the decryption keys as a
+from using PURBs.                                             refusal to provide them. PURBs might enhance co-
+E-mail Protection. E-mail systems traditionally               ercion protection by enabling an encrypted volume to
+use PGP or S/MIME for encryption. Their packet                contain any number of hidden volumes, facilitating a
+formats [14], however, exposes format version, en-            stronger “N + 1” defense. Even if a coercee reveals
+cryption methods, number and public-key identities            up to N “decoy” volumes, the coercer cannot know
+of the recipients, and public-key algorithms used. In         whether there are any more.
+addition, the payload is padded only to the block
+size of a symmetric-key algorithm used, which does            2.2    Integrated Encryption Scheme
+not provide “size privacy”, as we show in §5.3. Us-
+ing PURBs for encrypted e-mail could minimize this            The Integrated Encryption Scheme (IES) [2] is a hy-
+metadata leakage. Furthermore, as e-mail traffic is           brid encryption scheme that enables the encryption
+normally sparse, the moderate overhead PURBs in-              of arbitrary message strings (unlike ElGamal, which
+cur can easily be accommodated.                               requires the message to be a group element), and
+                                                              offers flexibility in underlying primitives. To send
+Initiation of Cryptographic Protocols. In most
+                                                              an encrypted message, a sender first generates an
+cryptographic protocols, initial cipher suite negoti-
+                                                              ephemeral Diffie-Hellman key pair and uses the pub-
+ation, handshaking, and key exchange are normally
+                                                              lic key of the recipient to derive a shared secret. The
+performed unencrypted. In TLS 1.2 [20], an eaves-
+                                                              choice of the Diffie-Hellman group is flexible, e.g.,
+dropper who monitors a connection from the start
+                                                              multiplicative groups of integers or elliptic curves.
+can learn many details such as cryptographic schemes
+                                                              The sender then relies on a cryptographic hash func-
+used. The unencrypted Server Name Indication (SNI)
+                                                              tion to derive the shared keys used to encrypt the
+enables an eavesdropper to determine which specific
+                                                              message with a symmetric-key cipher and to com-
+web site a client is connected to among the sites
+                                                              pute a MAC using the encrypt-then-MAC approach.
+hosted by the same server. The eavesdropper can also
+                                                              The resulting ciphertext is structured as shown in
+fingerprint the client [46] or distinguish censorship-
+                                                              Figure 1.
+circumvention tools that try to mimic TLS traf-
+fic [29, 23]. TLS 1.3 [45] takes a few protective mea-
+                                                                        pks        enc(M )          σmac
+sures: e.g., less unencrypted metadata during the
+handshake, and an experimental extension for en-
+crypted SNI [47, 45]. These measures are only par-            Figure 1: Ciphertext output of the Integrated Encryp-
+                                                              tion Scheme where pks is an ephemeral public key of
+tial, however, and leave other metadata, such as pro-
+tocol version number, cipher suites, and public keys,         the sender, and σmac and enc(M ) are generated using
+still visible. PURBs could facilitate fully-encrypted         the DH-derived keys.
+handshaking from the start, provided a client already
+knows at least one public key and cipher suite the
+server supports. Clients might cache this information
+                                                              3     Hiding Encryption Metadata
+from prior connections, or obtain it out-of-band while        This section addresses the challenges of encoding and
+finding the server, e.g., via DNS-based authentica-           decoding Padded Uniform Random Blobs or PURBs
+tion [28].                                                    in a flexible, efficient, and cryptographically agile
+Encrypted Disk Volumes. VeraCrypt [30] uses a                 way. We first cover notation, system and threat mod-
+block cipher to turn a disk partition into an encrypted       els, followed by a sequence of strawman approaches
+
+                                                          3
+that address different challenges on the path towards     Ŝ1 , ..., Ŝr that the participants can use in a password-
+the full MsPURB scheme. We start with a scheme            hashing scheme to derive ephemeral secrets S1 , ..., Sr .
+where ciphertexts are encrypted with a shared secret         (2) Via public-key cryptography, where sender and
+and addressed to a single recipient. We then improve      recipients derive ephemeral secrets Zi = H(X yi ) =
+it to support public-key operations with a single cip-    H(Yi x ) using a hash function H. Here (x, X = g x )
+her suite, and finally to multiple recipients and mul-    denotes the sender’s one-time (private, public) key
+tiple cipher suites.                                      pair and (yi , Yi = g yi ) is the key pair of recipient
+                                                          i ∈ 1, ..., r.
+3.1 Preliminaries                                            In both scenarios, the sender uses ephemeral se-
+                                                          crets S1 , ..., Sr or Z1 , ..., Zr to encrypt (parts of)
+Let λ be a standard security parameter. We use $ the PURB header using an authenticated encryption
+                             $
+to indicate randomness, ← to denote random sam- (AE) scheme.
+pling, k to denote string concatenation and —value—          We refer to a tuple S = hG, p, g, Hide(·), Π, H, Ĥi
+to denote the bit-length of “value”. We write PPT used in the PURB generation as a cipher suite. This
+as an abbreviation for probabilistic polynomial-time. can be considered similar to the notion of a cipher
+Let Π = (E, D) be an ind$-cca2-secure authenticated- suite in TLS [20]. Replacing any component of a suite
+encryption (AE) scheme [8] where EK (m) and DK (c) (e.g., the group) results in a different cipher suite.
+are encryption and decryption algorithms, respec-
+tively, given a message m, a ciphertext c, and a key K. 3.1.2 Threat Model and Security Goals
+Let MAC = (M, V) be strongly unforgeable Message
+Authentication Code (MAC) generation and verifica- We will consider two different types of computation-
+tion algorithms. An authentication tag generated by ally bounded adversaries:
+MAC must be indistinguishable from a random bit             1. An outsider adversary who does not hold a pri-
+string.                                                           vate key or a password valid for decryption;
+   Let G be a cyclic finite group of prime order p          2.    An    insider adversary who is a “curious” and ac-
+generated by the group element g where the gap-                   tive   legitimate recipient with a valid decryption
+CDH problem is hard to solve (e.g., an elliptic curve             key.
+or a multiplicative group of integers modulo a large Both adversaries are adaptive.
+prime). Let Hide : G(1λ ) → {0, 1}λ be a mapping Naturally, the latter adversary has more power, e.g.,
+that encodes a group element of G to a binary string she can recover the plaintext payload. Hence, we con-
+that is indistinguishable from a uniform random bit sider different security goals given the adversary type:
+string (e.g., Elligator [10], Elligator Squared [51, 3]).   1. We seek ind$-cca2 security against the outsider
+Let Unhide: {0, 1}λ → G(1λ ) be the counterpart to                adversary, i.e., the encoded content and all meta-
+Hide that decodes a binary string into a group ele-               data must be indistinguishable from random bits
+ment of G.                                                        under an adaptive chosen-ciphertext attack;
+   Let H : G → {0, 1}2λ and Ĥ : {0, 1}∗ → {0, 1}2λ         2. We seek recipient privacy [4] against the insider
+be two distinct cryptographic hash functions. Let                 adversary under a chosen-plaintext attack, i.e.,
+PBKDF : {salt, password} → {0, 1}2λ be a secure                   a recipient must not be able to determine the
+password-based key-derivation function [41, 11, 33], a            identities of the ciphertext’s other recipients.
+“slow” hash function that converts a salt and a pass- Recipient privacy is a generalization of the key indis-
+word into a bit string that can be used as a key for tinguishability notion [6] where an adversary is un-
+symmetric encryption.                                     able to determine whether a given public key has been
+                                                          used for a given encryption.
+3.1.1 System Model
+                                                          3.1.3 System Goals
+Let data be an application-level unit of data (e.g., a
+file or network message). A sender wants to send an We wish to achieve two system goals beyond security:
+encrypted version of data to one or more recipients.         • PURBs must provide cryptographic agility.
+We consider two main approaches for secure data ex-               They should accommodate either one or multi-
+changes:                                                          ple recipients, allow encryption for each recipient
+   (1) Via pre-shared secrets, where the sender shares            using a shared password or a public key, and sup-
+with the recipients long-term one-to-one passphrases              port different cipher suites. Adding new cipher
+
+                                                         4
+    suites must be seamless and must not affect or           scheme from the IES (see §2.2). Let (y, Y ) denote
+    break backward compatibility with other cipher           the recipient’s key pair. The sender generates an
+    suites.                                                  ephemeral key pair (x, X), computes the ephemeral
+  • PURBs’ encoding and decoding must be “rea-               secret Z = H(Y x ), then proceeds as before, except it
+    sonably” efficient. In particular, the number of         encrypts K and associated metadata with Z instead
+    expensive public-key operations should be min-           of S. The sender replaces the salt in the PURB with
+    imized, and padding must not impose excessive            her encoded ephemeral public key Hide(X), where
+    space overhead.                                          Hide(·) maps a group element to a uniform random
+                                                             bit string. The resulting PURB structure is shown in
+                                                             Figure 3.
+3.2    Encryption to a Single Passphrase
+We begin with a simple strawman PURB encod-                         Hide(X)     EZ (K k meta)    EK (data)
+ing format allowing a sender to encrypt data using
+a single long-term passphrase Ŝ shared with a sin-                encoded pk    entry point      payload
+gle recipient (e.g., out-of-band via a secure chan-
+nel). The sender and recipient use an agreed-upon            Figure 3: A PURB addressed to a single recipient
+cipher suite defining the scheme’s components. The           that uses a public key Y , where X is the public key
+sender first generates a fresh symmetric session key K       of the sender and Z = H(Y x ) is the ephemeral secret.
+and computes the PURB payload as EK (data). The
+sender then generates a random salt and derives the
+ephemeral secret S = PBKDF(salt, Ŝ). The sender next
+creates an entry point (EP ) containing the session          3.4    Multiple Public Keys, Single Suite
+key K, the position of the payload and potentially
+other metadata. The sender then encrypts the EP         We often wish to encrypt a message to several re-
+using S. Finally, the sender concatenates the three     cipients, e.g., in multicast communication or mobile
+segments to form the PURB as shown in Figure 2.         group chat. We hence add support for encrypting one
+                                                        message under multiple public keys that are of the
+            salt    ES (K k meta)  EK (data)            same suite.
+                     entry point    payload                As the first step, we adopt the idea of multi-
+                                                        recipient public-key encryption [34, 7] where the
+Figure 2: A PURB addressed to a single recipient sender generates a single key pair and uses it to de-
+and encrypted with a passphrase-derived ephemeral rive an ephemeral secret with each of the intended
+secret S.                                               recipients. The sender creates one entry point per re-
+                                                        cipient. These entry points contain the same session
+                                                        key and metadata but are encrypted with different
+                                                        ephemeral secrets.
+3.3 Single Public Key, Single Suite                        As a PURB’s purpose is to prevent metadata leak-
+                                                        age, including the number of recipients, a PURB can-
+We often prefer to use public-key cryptography, in-
+                                                        not reveal how many entry points exist in the header.
+stead of pre-shared secrets, to establish secure com-
+                                                        Yet a legitimate recipient needs to have a way to enu-
+munication or encrypt data at rest. Typically the
+                                                        merate possible candidates for her entry point. Hence,
+sender or initiator indicates in the file’s cleartext
+                                                        the primary challenge is to find a space-efficient lay-
+metadata which public key this file is encrypted for
+                                                        out of entry points—with no cleartext markers—such
+(e.g., in PGP), or else parties exchange public-key
+                                                        that the recipients are able to find their segments ef-
+certificates in cleartext during communication setup
+                                                        ficiently.
+(e.g., in TLS). Both approaches generally leak the re-
+ceiver’s identity. We address this use case with a sec- Linear Table. The most space-efficient approach is
+ond strawman PURB encoding format that builds to place entry points sequentially. In fact, OpenPGP
+on the last by enabling the decryption of an entry suggests a similar approach for achieving better pri-
+point EP using a private key.                           vacy [14, Section 5.1]. However, in this case, decryp-
+   To expand our scheme to the public-key scenario, tion is inefficient: the recipients have to attempt se-
+we adopt the idea of a hybrid asymmetric-symmetric quentially to decrypt each potential entry point, be-
+
+                                                         5
+fore finding their own or reaching the end of the                    encoded pk    HT0        HT1        HT2       payload
+PURB.
+                                                                      Hide(X)     EZ1 (K)    EZ3 (K)    EZ4 (K)   EK (data)
+Fixed Hash Tables. A more computationally-                                                   EZ2 (K)    random
+efficient approach is to use a hash table of a fixed size.
+                                                                                                        EZ5 (K)
+The sender creates a hash table and places each en-
+crypted entry point there, identifying the correspond-                                                  random
+ing position by hashing an ephemeral secret. Once all
+the entry points are placed, the remaining slots are                 Figure 4: A PURB with hash tables of increasing
+filled with random bit strings, hence a third-party is               sizes (HT0, HT1, HT2). Five and two slots of the
+unable to deduce the number of recipients. The upper                 hash tables are filled with entry points and random
+bound, corresponding to the size of the hash table,                  bit strings respectively. The metadata “meta” in the
+is public information. This approach, however, yields                entry points is omitted from the figure. Hash-table
+significant space overhead: in the common case of a                  entries are put one after another in the byte repre-
+single recipient, all the unpopulated slots are filled               sentation of a PURB.
+with random bits but still transmitted. This approach
+also has the downside of imposing an artificial limit
+on the number of recipients.                                            To decode, a recipient reads the public key; de-
+                                                                     rives the ephemeral secret ki , the encryption key Zi
+Expanding Hash Tables. We therefore include not                      and the position key Pi ; and iteratively tries match-
+one but a sequence of hash tables whose sizes are                    ing positions in hash tables until the decryption of
+consecutive powers of two. Immediately following the                 the entry point succeeds. Although the recipient does
+encoded public key, the sender encodes a hash table                  not initially know the number of hash tables in a
+of length one, followed (if needed) by a hash table                  PURB, the recipient needs to do only a single ex-
+of length two, one of length four, etc., until all the               pensive public-key operation, and the rest are inex-
+entry points are placed. Unpopulated slots are filled                pensive symmetric-key decryption trials. In the worst
+with random bits. To decrypt a PURB, a recipient                     case of a small message encrypted to many recipients,
+decodes the public key X, derives the ephemeral se-                  or a non-recipient searching for a nonexistent entry
+cret, computes the hash index in the first table (which              point, the total number of trial decryptions required
+is always zero), and tries to decrypt the correspond-                is logarithmic in the PURB’s size.
+ing entry point. On failure, the recipient moves to the                 In the common case of a single recipient, only a
+second hash table, seeks the correct position and tries              single hash table of size 1 exists, and the header is
+again, and so on.                                                    compact. With r recipients, the worst-case compact-
+                                                                     ness is having r hash tables (if each insertion leads
+Definitions. We now formalize this scheme. Let r be                  to a collision), which happens with exponentially de-
+the number of recipients and (y1 , Y1 ), . . . , (yr , Yr ) be       creasing probability. The expected number of trial
+their corresponding key pairs. The sender generates a                decryptions is log2 r.
+fresh key pair (x, X) and computes one ephemeral se-
+cret ki = H(Yi x ) per recipient. The sender uses a sec-             3.5    Multiple Public Keys and Suites
+ond hash function Ĥ to derive independent encryption
+keys as Zi = Ĥ(“key” k ki ) and position keys as Pi =               In the real world, not all data recipients’ keys might
+Ĥ(“pos” k ki ). Then the sender encrypts the data and               use the same cipher suite. For example, users might
+creates r entry points EZ1 (K, meta), ..., EZr (K, meta).            prefer different key lengths or might use public-key
+The position of an entry in a hash table j is (Pi                    algorithms in different groups. Further, we must be
+mod 2j ). The sender iteratively tries to place an entry             able to introduce new cipher suites gradually, of-
+point in HT0 (hash table 0), then in HT1, and so on,                 ten requiring larger and differently-structured keys
+until placement succeeds (i.e., no collision occurs). If             and ciphertexts, while preserving interoperability and
+placement fails in the last existing hash table HTj,                 compatibility with old cipher suites. We therefore
+the sender appends another hash table HT(j + 1) of                   build on the above strawman schemes to produce
+size 2j+1 and places the entry point there. An exam-                 Multi-Suite PURB or MsPURB, which offers crypto-
+ple of a PURB encrypted for five recipients is illus-                graphic agility by supporting the encryption of data
+trated in Figure 4.                                                  for multiple different cipher suites.
+
+                                                                 6
+   When a PURB is multi-suite encrypted, the recip-          encoded pkA    HT0       HT1         HT2       payload
+ients need a way to learn whether a given suite has
+                                                                Hide(XA )     rnd Hide(XB )     EZ2 (K)    EK (data)
+been used and where the encoded public key of this
+suite is located in the PURB. There are two obvious                                 EZ1 (K)     random
+approaches to enabling recipients to locate encoded                                             EZ3 (K)
+public keys for multiple cipher suites: to pack the
+public keys linearly at the beginning of a PURB, or                                             random
+to define a fixed byte position for each cipher suite.
+Both approaches incur undesirable overhead. In the        Figure 5: Example of a PURB encoded for three pub-
+former case, the recipients have to check all possi-      lic keys in two suites (suite A and B). The sender
+ble byte ranges, performing an expensive public-key       generates one ephemeral key pair per suite (XA and
+operation for each. The latter approach results in        XB ). In this example, XA is placed at the first al-
+significant space overhead and lack of agility, as un-    lowed position, and XB moves to the second allowed
+used fixed positions must be filled with random bits,     position (since the first position is taken by suite A).
+and adding new cipher suites requires either assigning    Those positions are public and fixed for each suite.
+progressively larger fixed positions or compatibility-    HT0 cannot be used for storing an entry point, as XA
+breaking position changes to existing suites.             partially occupies it; HT0 is considered “full” and the
+                                                          entry point is placed in subsequent hash tables - here
+Set of Standard Positions. To address this chal-
+                                                          HT1.
+lenge, we introduce a set of standard byte posi-
+tions per suite. These sets are public and stan-
+dardized for all PURBs. The set refers to po-
+sitions where the suite’s public key could be used in a PURB as an independent logical layer.
+in the PURB. For instance, let us consider Conceptually, each layer is composed of the public
+a suite PURB X25519 AES128GCM SHA256. We can key and the entry-point hash tables for the recipi-
+define—arbitrarily for now—the set of positions as ents that use a given suite, and all suites’ layers over-
+{0, 64, 128, 1024}. As the length of the encoded pub- lap. To place the layers, an encoder first initializes
+lic key is fully defined by the suite (32 bytes here, a byte layout for the PURB. Then, she reserves in
+as Curve25519 is used), the recipients will iteratively the byte layout the positions for the public keys of
+try to decode a public key at [0:32), then [64:96), etc. each suite used. Finally, she fills the hash tables of
+   If the sender wants to encode a PURB for two each suite with corresponding entry points. She iden-
+suites A and B, she needs to find one position in tifies whether a given hash-table slot can be filled by
+each set such that the public keys do not overlap. checking the byte layout; the bytes might already be
+For instance, if setA = {0, 128, 256} and setB = occupied by an entry point of the same or a differ-
+{0, 32, 64, 128}, and the public keys’ lengths are 64 ent suite or one of the public keys. The hash tables
+and 32, respectively, one possible choice would be to for each suite start immediately after the suite public
+put the public key for suite A in [0:64), and the pub- key’s first possible position. Thus, upon reception of
+lic key for suite B in [64:96). All suites typically have a PURB, a decoder knows exactly where to start de-
+position 0 in their set, so that in the common case cryption trials. The payload is placed right after the
+of a PURB encoded for only one suite, the encoded last encoded public key or hash table, and its start
+public key is at the beginning of the PURB for maxi- position is recorded in the meta in each entry point.
+mum space efficiency. Figure 5 illustrates an example Decoding Efficiency. We have not yet achieved our
+encoding. With well-designed sets, in which each new decoding efficiency goal, however: the recipient must
+cipher suite is assigned at least one position not over- perform several expensive public-key operations for
+lapping with those assigned to prior suites, the sender each cipher suite, one for each potential position un-
+can encode a PURB for any subset of the suites. We til the correct position is found. We reduce this over-
+address efficiency hereunder, and provide a concrete head to a single public-key operation per suite by re-
+example with real suites in Appendix B.                   moving the recipient’s need to know in which of the
+Overlapping Layers. One challenge is that suites             suite positions the public key was actually placed.
+might indicate different lengths for both their pub-         To accomplish this, a sender XORs bytes at all the
+lic keys and entry points. An encoder can easily ac-         suite positions and places the result into one of them.
+commodate this requirement by processing each suite          The sender first constructs the whole PURB as be-
+
+                                                         7
+fore, then she substitutes the bytes of the already-      tag’s position happened to overlap with one of the
+written encoded public key with the XOR of bytes at       public key positions of some cipher suite, because fill-
+all the defined suite positions (if they do not exceed    ing in the tag would corrupt the suite’s XOR-encoded
+the PURB length), which could even correspond to          public key. To handle this situation, the sender is
+encrypted payload. To decode a PURB, a recipient          responsible for ensuring that the authentication tag
+starts by reading and XORing the values at all the po-    does not fall into any of the possible public key posi-
+sitions defined for a suite. This results in an encoded   tions for the cipher suites in use.
+public key, if that suite was used in this PURB.             To encode a PURB, a sender prepares entry points,
+Encryption Flexibility. Although multiple cipher          lays  out the header, encrypts the payload, adds
+suites can be used in a PURB, so far these suites         padding    (see §4), and computes the PURB’s total
+must agree on one payload encryption scheme, as a         length.  If  any of the byte positions of the authenti-
+payload appears only once. To lift this constraint,       cation  tag    to be appended overlap with public key
+we decouple encryption schemes for entry points           positions,   the     sender increases the padding to next
+and payloads. An entry-point encryption scheme is         bracket,  until     the   public-key positions and the tag are
+a part of a cipher suite, whereas a payload encryp-       disjoint. The      sender    proceeds with XOR-encoding all
+tion scheme is indicated separately in the metadata       suites’ public     keys,   and  computing and appending the
+“meta” in each entry point.                               tag.  Upon    receipt      of a  PURB, a decoder computes
+                                                          the potential public keys, finds and decrypts her en-
+                                                          try point, learns the decryption scheme and the MAC
+3.6 Non-malleability                                      algorithm with the size of its tag. She then verifies the
+                                                          PURB’s integrity and decrypts the payload.
+Our encoding scheme MsPURB so far ensures in-
+tegrity only of the payload and the entry point a de-
+coder uses. If the entry points of other recipients or
+                                                          3.7 Complete Algorithms
+random-byte fillings are malformed, a decoder will
+not detect this. If an attacker obtains access to a de- We summarize the encoding scheme by giving de-
+coding oracle, he can randomly flip bits in an inter- tailed algorithms. We begin by defining helper
+cepted PURB, query the oracle on decoding validity, HdrPURB algorithms that encode and decode a
+and learn the structure of the PURB including the PURB header’s data for a single cipher suite.
+exact length of the payload. An example of exploit- We then use these algorithms in defining the final
+ing malleability is the Efail attacks [42], which tamper MsPURB encoding scheme.
+with PGP- or S/MIME-encrypted e-mails to achieve
+                                                             Recall the notion of a cipher suite S =
+exfiltration of the plaintext.
+                                                          hG, p, g, Hide(·), Π, H, Ĥi, where G is a cyclic group
+   To protect PURBs from undetected modification, of order p generated by g; Hide is a mapping: G →
+we add integrity protection to MsPURB using a {0, 1}λ; Π = (E, D) is an authenticated-encryption
+MAC algorithm. A sender derives independent en- scheme; and H : G → {0, 1}2λ , Ĥ : {0, 1}∗ → {0, 1}2λ
+cryption Kenc = Ĥ(“enc” k K) and MAC Kmac = are two distinct cryptographic hash functions. Let sk
+Ĥ(“mac” k K) keys from the encapsulated key K, and pk be a private key and a public key, respec-
+and uses Kmac to compute an authentication tag over tively, for hG, p, gi defined in a cipher suite. We then
+a full PURB as the final encoding step. The sender define the full HdrPURB and MsPURB algorithms
+records the utilized MAC algorithm in the meta in as follows:
+the entry points, along with the payload encryption
+scheme that now does not need to be authenticated. Algorithms HdrPURB.
+The sender places the tag at the very end of the HdrPURB.Encap(R, S) → (τ, k1 , . . . , kr ): Given a set
+PURB, which covers the entire PURB including en-             of public keys R = {pk1 = Y1 , . . . , pkr = Yr } of a
+coded public keys, entry point hash tables, payload          suite S:
+ciphertext, and any padding required.                         (1) Pick a fresh x ∈ Zp and compute X = g x
+   Because the final authentication tag covers the en-            where p, g are defined in S.
+tire PURB, the sender must calculate it after all             (2) Derive k1 = H(Y1x ), . . . , kr = H(Yrx ).
+other PURB content is finalized, including the XOR-           (3) Map X to a uniform string τX = Hide(X).
+encoding of all the suites’ public key positions. Filling     (4) Output an encoded public key τ = τX and
+in the tag would present a problem, however, if the               k1 , . . . , kr .
+
+                                                           8
+HdrPURB.Decap(sk(S), τ ) → k: Given a private key                      (5) Look up the hash function H′ , a MAC =
+  sk = y of a suite S and an encoded public key τ :                        (M, V) algorithm and the length of MAC out-
+   (1) Retrieve X = Unhide(τ ).                                            put tag σ from meta. Parse c as hc′ k σi. Derive
+   (2) Compute and output k = H(X y ).                                     Kmac = H′ (“mac” k K) and run VKmac (c′ , σ).
+                                                                           On failure, return ⊥.
+Algorithms MsPURB.                                                     (6) Derive Kenc = H′ (“enc” k K), read the
+MsPURB.Setup(1λ ) → S: Initialize a cipher suite S =
+                                                                           start and the end of the payload from meta
+ hG, p, g, Hide(·), Π, H, Ĥi.                                             (it is written by Layout) to parse c′ as
+MsPURB.KeyGen(S) → (sk, pk): Given a suite S =                             hhdr k cpayload k paddingi, and return
+ hG, p, g, . . .i, pick x ∈ Zp and compute X = g x .
+                                                                           DecKenc (cpayload ) where Dec is the payload de-
+ Output (sk = x, pk = X).                                                  cryption algorithm specified in meta.
+MsPURB.Enc(R, m) → c: Given a set of public keys
+ of an indicated suite R = {pk1 (S1 ), . . . , pkr (Sr )}           Theorem 1. If for each cipher suite S = hG, p, g,
+ and a message m:                                                   Hide(·), Π, H, Ĥi used in a PURB we have that: the
+  (1) Pick an appropriate symmetric-key encryp-                     gap-CDH problem is hard relative to G, Hide maps
+      tion scheme (Enc, Dec) with key length λK ,                   group elements in G to uniform random strings, Π is
+      a MAC algorithm MAC = (M, V), and a hash                      ind$-cca2-secure, and H, Ĥ and H′ are modeled as a
+      function H′ : {0, 1}∗ → {0, 1}λK such that the                random oracle; and moreover that MAC is strongly
+      key length λK matches the security level of                   unforgeable with its MACs being indistinguishable
+      the most conservative suite.                                  from random, and the scheme for payload encryption
+  (2) Group R into R1 , . . . , Rn , s.t. all public keys           (Enc, Dec) is ind$-cpa-secure, then MsPURB is ind$-
+      in a group Ri share the same suite Si . Let                   cca2-secure against an outsider adversary.
+      ri = |Ri |.
+  (3) For each Ri :                                                 Proof. See Appendix D.2.
+      (a) Run                  (τi , k1 , . . . , kri )    =          Theorem 1 also implies that an outsider adversary
+             HdrPURB.Encap(Ri , Si );                               cannot break recipient privacy under an ind$-cca2 at-
+      (b) Compute entry-point keys keysi = (Z1 =                    tack, as long as the two possible sets of recipients
+             Ĥ(“key” k k1 ), . . . , Zri = Ĥ(“key” k kri ))       N0 , N1 induce the same distribution on the length of
+             and positions auxi = (P1 = Ĥ(“pos” k                  a PURB.
+             k1 ), . . . , Pri = Ĥ(“pos” k kri )).
+                 $                                                      Theorem 2. If for each cipher suite S = hG, p, g,
+  (4) Pick K ← {0, 1}λK .
+                                                   ′                    Hide(·), Π, H, Ĥi, used in a PURB we have that: the
+  (5) Record (Enc, Dec), MAC and H in meta.
+                                                                        gap-CDH problem is hard relative to G, Hide maps
+  (6) Compute a payload key Kenc = H′ (“enc” k
+                                                  ′                     group elements in G to uniform random strings, Π is
+      K) and a MAC key Kmac = H (“mac” k K).
+                                                                        ind$-cca2-secure, H and Ĥ are modeled as a random
+  (7) Obtain cpayload = EncKenc (m).
+               ′                                                        oracle, and the order in which cipher suites are used
+  (8) Run c        ← Layout(τ1 , . . . , τn , keys1 , . . . ,
+                                                                        for encoding is fixed; then MsPURB is recipient-
+      keysn , aux1 , . . . , auxn , S1 , . . . , Sn , K, meta, cpayload )
+                                                                        private against an ind$-cpa insider adversary.
+      (see Algorithm 2 on page 23).
+                                                                  ′
+  (9) Derive an authentication tag σ = MKmac (c ) Proof. See Appendix D.3.
+      and output c = c′ k σ.
+MsPURB.Dec(sk(S), c) → m/⊥: Given a private key
+                                                                        3.8 Practical Considerations
+ sk of a suite S and a ciphertext c:
+  (1) Look up the possible positions of a public key Cryptographic agility (i.e., changing the encryption
+      defined by S and XOR bytes at all the posi- scheme) for the payload is provided by the meta-
+      tions to obtain the encoded public key τ .                        data embedded in the entry points. For entry points
+  (2) Run k ← HdrPURB.Decap(sk, τ ).                                    themselves, we recall that the recipient uses trial-
+  (3) Derive Z = Ĥ(“key” k k) and P = Ĥ(“pos” k decryption and iteratively tests suites from a known,
+      k).                                                               public, ordered list. To add a new suite, it suffices
+  (4) Parse c as growing hash tables and, using the to add it to this list. With this technique, a PURB
+      secret Z as the key, trial-decrypt the entries does not need version numbers. There is, however, a
+      defined by P to obtain K k meta. If no de- trade-off between the number of supported suites and
+      cryption is successful, return ⊥.                                 the maximum decryption time. It is important that
+
+                                                                9
+a sender follows the fixed order of the cipher suites            Protecting concrete implementations against tim-
+during encoding because a varying order might result          ing attacks is a highly challenging task. The two fol-
+in a different header length, given the same set of re-       lowing properties are required for basic hardening.
+cipients and sender’s ephemeral keys, which could be          First, the implementations of PURBs should always
+used by an insider adversary.                                 attempt to decrypt all potential entry points using
+   If a nonce-based authenticated-encryption scheme           all the recipient’s suites. Second, decryption errors of
+is used for entry points, a sender needs to include a         any source as well as inability to recover the payload
+distinct random nonce as a part of entry-point cipher-        should be processed in constant time and always re-
+text (the nonce of each entry point must be unique            turn ⊥.
+per PURB). Some schemes, e.g., AES-GCM [9], have
+been shown to retain their security when the same
+nonce is reused with different keys. When such a              4    Limiting Leakage via Length
+scheme is used, there can be a single global nonce to
+reuse by each entry point. However, generalizing this         The encoding scheme presented above in §3 produces
+approach of a global nonce to any scheme requires             blobs of data that are indistinguishable from random
+further analysis.                                             bit-strings of the same length, thus leaking no infor-
+                                                              mation to the adversary directly via their content.
+Hardening Recipient Privacy. The given instan-                The length itself, however, might indirectly reveal
+tiation of MsPURB provides recipient privacy only             information about the content. Such leakage is al-
+under a chosen-plaintext attack. If information about         ready used extensively in traffic-analysis attacks, e.g.,
+decryption success is leaked, an insider adversary            website fingerprinting [39, 21, 56, 57], video iden-
+could learn identities of other recipients of a PURB          tification [43, 50, 44], and VoIP traffic fingerprint-
+by altering the header, recomputing the MAC, and              ing [61, 15]. Although solutions involving application-
+querying candidates. A possible approach to achiev-           or network-level padding are numerous, they are typ-
+ing ind$-cca2 recipient privacy is to sign a complete         ically designed for a specific problem domain, and the
+PURB using a strongly existentially unforgeable sig-          more basic problem of length-leaking ciphertexts re-
+nature scheme and to store the verification key in            mains. In any practical solution, some leakage is un-
+each entry point, as similarly done in the broadcast-         avoidable. We show, however, that typical approaches
+encryption scheme by Barth et al. [4]. This approach,         such as padding to the size of a block cipher are fun-
+however, requires adaptation to the multi-suite set-          damentally insufficient for efficiently hiding the plain-
+tings, and it will result in a significant increase of the    text length effectively, especially for plaintexts that
+header size and decrease in efficiency. We leave this         may vary in size by orders of magnitude.
+question for future work.                                        We introduce Padmé, a novel padding scheme
+Limitations. The MsPURB scheme above is not                   designed for, though not restricted to, encoding
+secure against quantum computers, as it relies on             PURBs. Padmé reduces length leakage for a wide
+discrete logarithm hardness. It is theoretically possi-       range of encrypted data types, ensuring asymptot-
+ble to substitute IES-based key encapsulation with a          ically lower leakage of O(log log M ), rather than
+quantum-resistant variant to achieve quantum ind$-            O(log M ) for common stream- and block-cipher-
+cca2 security. The requirements for substitution are          encrypted data. Padmé’s space overhead is moder-
+ind$-cca2 security and compactness (it must be pos-           ate, always less than 12% and decreasing with file
+sible to securely reuse sender’s public key to derive         size. The intuition behind Padmé is to pad ob-
+shared secrets with multiple recipients). Furthermore,        jects to lengths representable as limited-precision
+as MsPURB is non-interactive, they do not offer for-          floating-point numbers. A Padmé length is con-
+ward secrecy.                                                 strained in particular to have no more significant
+   Simply by looking at the sizes (of the header for          bits (i.e., information) in its mantissa than in its
+a malicious insider, or the total size for a malicious        exponent. This constraint limits information leak-
+outsider), an adversary can infer a bound on the to-          age to at most double that of conservatively padding
+tal number of recipients. We partially address this           to the next power of two, while reducing over-
+with padding in §4. However, no reasonable padding            head through logarithmically-increasing precision for
+scheme can perfectly hide this information. If this is        larger objects.
+a problem in practice, we suggest adding dummy re-               Many defenses already exist for specific scenarios,
+cipients.                                                     e.g., against website fingerprinting [21, 58]. Padmé
+
+                                                         10
+does not attempt to compete with tailored solutions    terms of the number of elements in R. More precisely,
+in their domains. Instead, Padmé aims for a sub-      we define the leakage as the number of bits (amount of
+stantial increase in application-independent length    information entropy) required to distinguish a unique
+leakage protection as a generic measure of secu-       element of R, which is ⌈log2 |R|⌉. Intuitively, a func-
+rity/privacy hygiene.                                  tion that pads everything to a constant size larger
+                                                       than all plaintexts (e.g., f (p) = 1 Tb) leaks no in-
+                                                       formation to the adversary, because |R| = 1 (and
+4.1 Design Criterion
+                                                       observing |c| = 1 Tb leaks no information about the
+We design Padmé again using intermediate straw- plaintext), whereas more fine-grained padding func-
+man approaches for clarity. To compare these tions leak more bits.
+straightforward alternatives with our proposal, we de-
+fine a game where an adversary guesses the plaintext
+                                                       4.3 Strawman Padding Approaches
+behind a padded encrypted blob. This game is in-
+spired by related work such as defending against a We first explore two strawman designs, based on
+perfect attacker [58].                                 different padding functions f . A padding function
+Padding Game. Let P denote a collection of plain- that offers any useful protection cannot be one-to-
+text objects of maximum length M : e.g., data, doc- one, otherwise the adversary could trivially invert it
+uments, or application data units. An honest user and recover |p|. We also exclude randomized padding
+chooses a plaintext p ∈ P , then pads and encodes schemes for simplicity, and because in practice ad-
+it into a PURB c. The adversary knows almost ev- versaries can typically cancel out and defeat random
+erything: all possible plaintexts P , the PURB c and padding factors statistically over many observations.
+the parameters used to generate it, such as schemes Therefore, only padding functions that group many
+and number of recipients. The adversary lacks only plaintext lengths into fewer padded ciphertexts are of
+the private inputs and decryption keys for c. The ad- interest in our analysis.
+versary’s goal is to guess the plaintext p based on the        Strawman 1: Fixed-Size Blocks. We first con-
+observed PURB c of length |c|.                                 sider a padding function f (L) = b · ⌈L/b⌉, where b
+Design Goals. Our goal in designing the padding                is a block size in bytes. This is how objects often
+function is to manage both space overhead from                 get “padded” by default in practice, e.g., in block ci-
+padding and maximum information leaked to the ad-              phers or Tor cells. In this case, the PURB’s size is
+versary.                                                       a multiple of b, the maximum additive overhead in-
+                                                               curred is b − 1 bytes, and the leakage is ⌈log2 M/b⌉ =
+                                                               O(log M ), where M is the maximum plaintext size.
+4.2    Definitions                                                In practice, when plaintext sizes differ by orders of
+                                                               magnitude, there is no good value for b that serves
+Overhead. Let c be a padded ciphertext result-                 all plaintexts well. For instance, consider b = 1 MB.
+ing from PURB-encoding plaintext p. For sim-                   Padding small files and network messages would in-
+plicity we focus here purely on overhead incurred              cur a large overhead: e.g., padding Tor’s 512 B cells
+by padding, by assuming an unrealistic, “perfectly-            to 1 MB would incur overheads of 2000×. In con-
+efficient” PURB encoding that (unlike MsPURB)                  trast, padding a 700 MB movie with at most 1 MB of
+incurs no space overhead for encryption metadata.              chaff would add only a little confusion to the adver-
+We define the additive overhead of |c| over |p| to be          sary, as this movie may still be readily distinguishable
+|c| − |p|, the number of extra bytes added by padding.         from others by length. To reduce information leakage
+The multiplicative overhead of padding is |c|−|p|
+                                              |p| , the        asymptotically over a vast range of cleartext sizes,
+relative fraction by which |c| expands |p|.                    therefore, padding must depend on plaintext size.
+Leakage. Let P be a finite space of plaintexts of              Strawman 2: Padding to Powers of 2. The next
+maximum length M . Let f : N → N be a padding                  step is to pad to varying-size blocks, which is the ba-
+function that yields the padded size |c| given a plain-        sis for our actual scheme. The intuition is that for
+text length |p|, for p ∈ P . The image of f is a set R         small plaintexts, the blocks are small too, yielding
+of padded lengths that f can produce from plaintexts           modest overhead, whereas for larger files, blocks are
+p ∈ P.                                                         larger and group more plaintext lengths together, im-
+We quantify the leakage of padding function f in               proving leakage asymptotically. A simple approach is
+
+                                                          11
+to pad plaintexts into buckets bi of size varying as a             ⌊log2 n⌋ + 1-bit exponent                                   0-bit mantissa
+power of some base, e.g., two, so bi = 2i . The padding
+function is thus f (L) = 2⌈log2 L⌉ . We call this straw-         In the strawman NextP2, the allowed length L = 2n
+man NextP2.                                                      can be represented as a binary floating-point number
+   Because NextP2 pads plaintexts of maximum                     with a ⌊log(n) + 1⌋ bits of exponent and no mantissa.
+length M into at most ⌈log2 M ⌉ buckets, the image R
+of f contains only O(log M ) elements. This represents             ⌊log2 n⌋ + 1-bit exponent                        ⌊log2 n⌋ + 1-bit mantissa
+only O(log log M ) bits of entropy or information leak-
+age, a major asymptotic improvement over fixed-size              Figure 6: Padmé represents lengths as floating-point
+blocks.                                                          numbers, allowing the mantissa to be of at most
+   The maximum overhead is substantial, however, al-             ⌊log2 n⌋ + 1 bits.
+most +100%: e.g., a 17 GB Blu-Ray movie would be
+padded into 32 GB.
+   Using powers of another base x > 2, we reduce
+leakage further at a cost of more overhead: e.g.,                                              100                        PadMé
+                                                                                                                          Next power of 2
+padding to the nearest power of 3 incurs overhead up                                            80
+
+
+
+
+                                                                        padding overhead [%]
+to +200%, with less leakage but still O(log log M ).
+We could reduce overhead by using a fractional base                                             60
+
+1 < x < 2, but fractional exponents are cumbersome                                              40
+in practical padding functions we would prefer to be
+                                                                                                20
+simple and operate only on integers. Although this
+second strawman succeeds in achieving asymptoti-                                                 0
+cally lower leakage than padding to fixed-size blocks,                                           103   104               105                106
+                                                                                                        original size L [B]
+it is less attractive in practice due to high overhead
+when x ≥ 2 and due to computation complexity when
+                                                       Figure 7: Maximum multiplicative expansion over-
+1 < x < 2.
+                                                       head with respect to the plaintext size L. The naı̈ve
+                                                       approach to pad to the next power of two has
+4.4 Padmé                                             a constant maximum overhead of 100%, whereas
+                                                       Padmé’s maximum overhead decreases with L, fol-
+We now describe our padding scheme Padmé, which lowing            1
+                                                               2 log2 L .
+limits information leakage about the length of the
+plaintext for wide range of encrypted data sizes. Sim-
+ilarly to the previous strawman, Padmé also asymp-
+totically leaks O(log log M ) bits of information, but by almost 10× (from +100% to +12%). More im-
+its overhead is much lower (at most 12% and decreas- portantly, the multiplicative expansion overhead de-
+ing with L).                                           creases with L (see Figure 7).
+                                                                                                               ′
+Intuition. In NextP2, any permissible padded Algorithm. To compute the padded size L = f (L),
+                                 n
+length L has the form L = 2 . We can therefore         ensuring   that   its  floating-point   representation       fits in
+represent L as a binary floating-point number with     at most  2  ×  ⌊log  2 n⌋ +  1 bits,  we  require   the   last  E−
+                                                                     ′
+a ⌊log2 n⌋ + 1-bit exponent and a mantissa of zero,    S  bits of  L    to   be  0. E  =    ⌊log 2 L⌋  is  the   value   of
+i.e., no fractional bits.                              the  exponent,     and    S  =  ⌊log  2 E⌋  +  1  is  the   size  of
+   In Padmé, we similarly represent a permissible     the exponent’s      binary   representation.     The   reason    for
+padded length as a binary floating-point number, the substraction will become clear later. For now, we
+but we allow a non-zero mantissa at most as long demonstrate how E and S are computed in Table 1.
+as the exponent (see Figure 6). This approach dou-        Recall that Padmé requires the mantissa’s bit
+bles the number of bits used to represent an allowed length to be no longer than that of the exponent.
+padded length – hence doubling absolute leakage via In Table 1, for the value L = 9 the mantissa is longer
+length – but allows for more fine-grained buckets, than the exponent: it is “too precise” and therefore
+reducing overhead. Padmé asymptotically leaks the not a permitted padded length. The value 10 is per-
+same number of bits as NextP2, differing only by mitted, however, so a 9 byte-long ciphertext is padded
+a constant factor of 2, but reduces space overhead to 10 bytes.
+
+                                                            12
+Table 1: The IEEE floating-point representations of 8,      imum overhead is +11.11%, when padding a 9-byte
+9 and 10. The value 8 has 1 bit of mantissa (the initial    file into 10 bytes. For bigger files, the overhead is
+1 is omitted), and 2 bits of exponents; 9 has a 3-bits      smaller.
+mantissa and a 2-bit exponent, while the value 10 as 2
+                                                            On Optimality. There is no clear sweet spot on the
+bits of mantissa and exponents. Padmé enforces the
+                                                            leakage-to-overhead curve. We could easily force the
+mantissa to be no longer than the exponent, hence 9
+                                                            last 21 (E−S) bits to be 0 instead of the last E−S bits,
+gets rounded up to the next permitted length 10.
+                                                            for example, to reduce overhead and increase leakage.
+  L    L          E   S       IEEE representation           Still, what matters in practice is the relationship be-
+  8    0b1000     3   2         0b1.0 * 2ˆ0b11              tween L and the overhead. We show in §5.3 how this
+  9    0b1001     3   2       0b1.001 * 2ˆ0b11              choice performs with various real-world datasets.
+  10   0b1010     3   2        0b1.01 * 2ˆ0b11
+                                                            5      Evaluation
+   To understand why Padmé requires the low E − S
+bits to be 0, notice that forcing all the last E bits       Our evaluation is two-fold. First, we show the per-
+to 0 is equivalent to padding to a power of two. In         formance and overhead of the PURB encoding and
+comparison, Padmé allows S extra bits to represent         decoding. Second, using several datasets, we show
+the padded size, with S defined as the bit length of        how Padmé facilitates hiding information about data
+the exponent.                                               length.
+   Algorithm 1 specifies the Padmé function pre-
+cisely.                                                     5.1      Implementation
+                                                            We implemented a prototype of the PURB encoding
+ Algorithm 1: Padmé
+                                                            and padding schemes in Go. The implementation fol-
+  Data: length of content L                                 lows the algorithms in §3.7, and it consists of 2 kLOC.
+  Result: length of padded content L′                       Our implementation relies on the open-source Kyber
+  E ← ⌊log2 L⌋       // L’s floating-point exponent         library1 for cryptographic operations. The code is de-
+  S ← ⌊log2 E⌋ + 1      // # of bits to represent E         signed to be easy to integrate with existing applica-
+  z ←E−S               // # of low bits to set to 0         tions. The code is still proof-of-concept, however, and
+  m ← (1 ≪ z) − 1            // mask of z 1’s in LSB        has not yet gone through rigorous analysis and hard-
+       // round up using mask m to clear last z bits        ening, in particular against timing attacks.
+  L′ ← (L + m) & ∼m
+                                                            Reproducibility. All the datasets, the source code
+                                                            for PURBs and Padmé, as well as scripts for re-
+Leakage and Overhead. By design, if the max-                producing all experiments, are available in the main
+imum plaintext size is M , Padmé’s leakage is              repository2.
+O(log log M ) bits, the length of the binary represen-
+tation of the largest plaintext. As we fix E − S bits to 5.2 Performance of the PURB Encod-
+0 and round up, the maximum overhead is 2E−S − 1.               ing
+We can estimate the maximum multiplicative over-
+head as follows:                                         The main question we answer in the evaluation of
+                            E−S              E−S         the encoding scheme is whether it has a reason-
+                          2       −1       2
+       max overhead =                  <                 able cost, in terms of both time and space overhead,
+                               L             L
+                                                         and whether it scales gracefully with an increasing
+                          2⌊log2 L⌋−⌊log2 log2 L⌋−1      number of recipients and/or cipher suites. First, we
+                       ≈
+                                       L                 measure the average CPU time required to encode
+                                 1                       and decode a PURB. Then, we compare the decod-
+                       ≈
+                          2 · 2log2 log2 L               ing performance with the performance of plain and
+                              1
+                       =                             (1) anonymized OpenPGP schemes described below. Fi-
+                          2 log2 L                       nally, we show how the compactness of the header
+  Thus, Padmé’s maximum multiplicative overhead                1 https://github.com/dedis/kyber
+
+decreases with respect to the file size L. The max-             2 https://github.com/dedis/purb
+
+
+
+
+                                                       13
+changes with multiple recipients and suites, as a per-    divide the total encoding time into three components.
+centage of useful bits in the header.                     The first is authenticated encryption of entry points.
+Anonymized PGP. In standard PGP, the                      The second is the generation and Elligator encoding
+identity—more precisely, the public key ID—of             of sender’s public keys, one per suite. A public key
+the recipient is embedded in the header of the            is derived by multiplying a base point with a freshly
+encrypted blob. This plaintext marker speeds up           generated private key (scalar). If the resultant pub-
+decryption, but enables a third party to enumerate        lic key is not encodable, which happens in half of
+all data recipients. In the so-called anonymized          the cases, a new key is generated. Point multiplica-
+or “hidden” version of PGP [14, Section 5.1], this        tion dominates this component, constituting ≈ 90%
+key ID is substituted with zeros. In this case, the       of the total time. The third is the derivation of a
+recipient sequentially tries the encrypted entries of     shared secret with each recipient, essentially a single
+the header with her keys. We use the hidden PGP           point-multiplication per recipient. Other significant
+variant as a comparison for PURBs, which also does        components of the total encoding duration are pay-
+not indicate key IDs in the header but uses a more        load encryption, MAC computation and layout com-
+efficient structure. The hidden PGP variant still         position. We consider cases using one, three or ten
+leaks the cipher suites used, the total length, and       cipher suites. When more than one cipher suite is
+other plaintext markers (version number, etc.).           used, the recipients are equally divided among them.
+                                                             Figure 8a shows that in the case of a single recipi-
+                                                          ent, the generation of a public key and the computa-
+5.2.1   Methodology
+                                                          tion of a shared secret dominate the total time and
+We ran the encoding experiments on a consumer-            both take ≈ 2 ms. As expected, computing shared se-
+grade laptop, with a quad-core 2.2 GHz Intel Core         crets starts dominating the total time when the num-
+i7 processor and 16 GB of RAM, using Go 1.12.5. To        ber of recipients grows, whereas the duration of the
+compare with an OpenPGP implementation, we use            public-key generation only depends on a number of
+and modify Keybase’s fork3 of the default Golang          cipher suites used. The encoding is arguably efficient
+crypto library4 , as the fork adds support for the        for most cases of communication, as even with hun-
+ECDH scheme on Curve25519.                                dred recipients and ten suites, the time for creating
+   We further modify Keybase’s implementation to          a PURB is 235 ms.
+add the support for the anonymized OpenPGP                Decoding Performance. We measure the worst-
+scheme. All the encoding experiments use a PURB           case CPU time required to decipher a standard PGP
+suite based on the Curve25519 elliptic-curve group,
+                                                          message, a PGP message with hidden recipients, a
+AES128-GCM for entry point encryption and                 flat PURB that has a flat layout of entry points with-
+SHA256 for hashing. We also apply the global nonce        out hash tables, and a standard PURB. We use the
+optimization, as discussed in §3.8. For experiments       Curve25519 suite in all the PGP and PURB schemes.
+needing more than one suite, we use copies the above
+suite to ensure homogeneity across timing experi-            Figure 8b shows the results. The OpenPGP library
+ments. The payload size in each experiment is 1 KB.       uses the assembly-optimized Go elliptic library for
+For each data point, we generate a new set of keys,       point multiplication, hence the multiplication takes
+one per recipient. We measure each data point 20          ≈ 0.05–0.1 ms there, while it takes ≈ 2–3 ms in Ky-
+times, using fresh randomness each time, and depict       ber. This results in a significant difference in abso-
+the median value and the standard deviation.              lute values for small numbers of recipients. But our
+                                                          primary interest is the dynamics of total duration.
+                                                          The time increase for anonymous PGP is linear be-
+5.2.2   Results                                           cause, in the worst case, a decoder has to derive as
+                                                          many shared secrets as there are recipients. PURBs
+Encoding Performance. In this experiment, we              in contrast exhibit almost constant time, requiring
+first evaluate how the time required to encode a          only a single multiplication regardless of the number
+PURB changes with a growing number of recipients          of recipients. A decoder still has to perform multiple
+and cipher suites, and second, how the main compu-        entry-point trial decryptions, but one such operation
+tational components contribute to this duration. We       would account for only ≈ 0.3% of the total time in the
+  3 https://github.com/keybase/go-crypto                  single-recipient, single-suite scenario. The advantage
+  4 https://github.com/golang/crypto                      of using hash tables, and hence logarithmically less
+
+                                                     14
+                                               104
+                                                                  EncHeader          1 suite                                                                  PGP standard
+                                                    3             KeyGen             3 suites                                             2
+                                                                                                                                                              PGP hidden
+                                               10                 SharedSecrets      10 suites                                          10                    PURBs flat
+                                                                  Total time
+
+
+
+
+                                                                                                                  Decoding time [ms]
+                                                                                                                                                              PURBs standard
+                                               102
+CPU time [ms]
+
+
+
+
+                                                                                                                                        101
+                                                    1
+                                               10
+
+
+
+
+                                                                                                                                               optimization
+                                                                                                                                                Assembly-
+                                               100                                                                                      100
+
+                                              10−1
+                                                                                                                                       10−1
+                                              10−2
+                                                              1             3           10       100                                          100                 101          102           103   104
+                                                                          Number of Recipients                                                                          Number of Recipients
+
+(a) The CPU cost of encoding a PURB given the number                                                          (b) The worst-case CPU cost of decoding for PGP, PGP
+of recipients and of cipher suites. EncHeader: encryption                                                     with hidden recipients, PURBs without hash tables (flat),
+of entry points; KeyGen: generation and hiding of public                                                      and standard PURBs.
+keys; SharedSecrets: computation of shared secrets.
+
+                                                                                    Figure 8: Performance of the PURBs encoding.
+
+
+                                                                                                                     In Figure 9, we show the compactness, or the per-
+Percentage of useful bits in the header [%]
+
+
+
+
+                                              100                                                                 centage of the PURB header that is filled with actual
+                                                                                                                  data, with respect to the number of recipients and
+                                               80                                                                 cipher suites. Not surprisingly, an increasing number
+                                                                                                                  of recipients and/or suites increases the collisions and
+                                                                                                                  reduces compactness: 45% for 100 recipients and 1
+                                               60
+                                                                                                                  suite, 36% for 100 recipients and 10 suites. In the
+                                                                                                                  most common case of having one recipient in one
+                                               40
+                                                                                                                  suite, however, the header is perfectly compact. Fi-
+                                                                  1 Suite                                         nally, there is a trade-off between compactness and
+                                               20                 3 Suites                                        efficient decryption. We can easily increase compact-
+                                                                  10 Suites                                       ness by resolving entry point hash table collisions lin-
+                                                0                                                                 early, instead of directly moving to the next hash ta-
+                                                        100                     101                    102
+                                                                         Number of Recipients                     ble. The downside is that the recipient has more entry
+                                                                                                                  points to try.
+Figure 9: Compactness of the PURB header (% of
+non-random bits).
+                                                                                                                  5.3                         Performance of Padmé Padding
+                                                       In evaluating a padding scheme, one important met-
+symmetric-key operations, is illustrated by the dif-   ric is overhead incurred in terms of bits added to the
+ference between PURBs standard and PURBs flat,         plaintexts. By design, Padmé’s overhead is bounded
+which is noticeable after 100 recipients and will be-  by 2·log1 L . As discussed in §4.4, Padmé does not es-
+come more pronounced if point multiplication is op-             2
+                                                       cape the typical overhead-to-leakage trade-off, hence
+timized.
+                                                       Padmé’s novelty does not lie in this tradeoff. Rather,
+Header Compactness. Compared with placing the the novelty lies in the practical relation between L
+header elements linearly, our expanding hash table and the overhead. Padmé’s overhead is moderate, at
+design is less compact, but enables more efficient de- most +12% and much less for large PURBs.
+coding. Figure 8b shows an example of this trade-off,     A more interesting question is how effectively, given
+PGP hidden versus PURBs standard.                      an arbitrary collection of plaintexts P , Padmé hides
+
+                                                                                                             15
+Table 2: Datasets used in the evaluation of anonymity          streaming leak which video is being watched. If
+provided by Padmé.                                            YouTube wanted to protect the privacy of its users,
+       Dataset                    # of objects                 it could re-encode everything to constant-bitrate en-
+       Ubuntu packages            56,517                       coding and still stream it, but then the total length
+       YouTube videos             191,250                      of the stream would still leak information. Alter-
+       File collections           3,027,460                    natively, it could adopt a model similar to that of
+       Alexa top 1M Websites 2,627                             the iTunes store, where videos have variable bit-rate
+                                                               but are bulk-downloaded; but again, the total down-
+                                                               loaded length would leak information, requiring some
+which plaintext is padded. Padmé was designed to              padding. Hence, we explore how unique the YouTube
+work with an arbritrary collection of plaintexts P . It        videos are by length with and without padding.
+remains to be seen how Padmé performs when ap-                   The files dataset was constituted by collecting
+plied to a specific set of plaintexts P , i.e., with a dis-    the file sizes in the home directories (‘~user/’) of
+tribution coming from the real world, and to establish         10 co-workers and contains 3,027,460 of both per-
+how well it groups files into sets of identical length.        sonal files and configuration files. These files were
+In the next section, we experiment with four datasets          collected on machines running Fedora, Arch, and
+made of various objects: a collection of Ubuntu pack-          Mac OS X. The argument for analyzing the unique-
+ages, a set of YouTube videos, a set of user files, and        ness of those files is not to encrypt each file individ-
+a set of Alexa Top 1M websites.                                ually – there is no point in hiding the metadata of a
+                                                               file if the file’s location exposes everything about it,
+5.3.1    Datasets and Methodology                              e.g. ‘~user/.ssh’ – but rather to quantify the privacy
+                                                               gain when padding those objects.
+The Ubuntu dataset contains 56,517 unique packages,
+                                                                  Finally, the Alexa dataset is made of 2,627 web-
+parsed from the official repository of a live Ubuntu
+                                                               sites from the Alexa Top 1M list. The size of each
+16.04 instance. As packages can be referenced in mul-
+                                                               website is the sum of all the resources loaded by
+tiple repositories, we filtered the list by name and ar-
+                                                               the webpage, which has been recorded by piloting a
+chitecture. The reason for padding Ubuntu software
+                                                               ‘chrome-headless’ instance with a script, mimicking
+updates is that the knowledge of updates enables a lo-
+                                                               real browsing. One reason for padding whole web-
+cal eavesdropper to build a list of packages and their
+                                                               sites – as opposed to padding individual resources –
+versions that are installed on a machine. If some of
+                                                               is that related work in website fingerprinting showed
+the packages are outdated and have known vulnera-
+                                                               the importance of the total downloaded size [21]. The
+bilities, an adversary might use it as an attack vector.
+                                                               effectiveness of Padmé when padding individual re-
+A percentage of software updates still occurs over un-
+                                                               sources, or for instance bursts [58], is left as interest-
+encrypted connections, which is still an issue; but en-
+                                                               ing future work.
+crypted connections to software-update repositories
+also expose which distribution and the kind of up-
+date being done (security / restricted5 / multiverse6          5.3.2   Evaluation of Padmé
+/ etc). We hope that this unnecessary leakage will             The distribution of the objects sizes for all the
+disappear in the near future.                                  datasets is shown in Figure 10. Intuitively, it is harder
+   The YouTube dataset contains 191,250 unique                 for an efficient padding scheme to build groups of
+videos, obtained by iteratively querying the YouTube           same-sized files when there are large objects in the
+API. One semantic video is generally represented               dataset. Therefore, we expect the last 5% to 10% of
+by 2 − 5 .webm files, which corresponds to various             the four datasets to remain somewhat unique, even
+video qualities. Hence, each object in the dataset is          after padding.
+a unique (video, quality) pair. We use this dataset               For each dataset, we analyze the anonymity set
+as if the videos were downloaded in bulk rather                size of each object. To compute this metric, we group
+than streamed; that is, we pad the video as a sin-             objects by their size, and report the distribution of
+gle file. The argument for padding YouTube videos              the sizes of these groups. A large number of small
+as whole files is that, as shown by related work               groups indicate that many objects are easily iden-
+[43, 50, 44], variable-bitrate encoding combined with          tifiable. For each dataset, we compare three differ-
+  5 Contains proprietary software and drivers.                 ent approaches: the NextP2 strawman, Padmé, and
+  6 Contains software restricted by copyright.                 padding to a fixed block size of 512B, like a Tor cell.
+
+                                                          16
+                 100     alexa                                              Table 3: Analysis of the overhead, in percentage, of
+                         youtube
+                  80
+                                                                            various padding approaches. In the first column, we
+                         files home
+                         ubuntu packages                                    use b = 512B as block size.
+    Percentile
+
+                  60
+                                                                             Dataset     Fixed block size    Next power of 2     Padmé
+                  40                                                         YouTube     0.01                44.12               2.23
+                                                                             files       40.15               44.18               3.64
+                  20                                                         Ubuntu      14.09               43.21               3.12
+                                                                             Alexa       36.71               47.12               3.07
+                   0
+                       102     104      106      108     1010   1012
+                                Size of objects [bits]
+                                                                            Padmé, this is not critical, as these files are more
+Figure 10: Distribution of the sizes of the objects in                      rare and are harder to protect efficiently, even with a
+each dataset.                                                               naı̈ve and costly approach. When we observe the per-
+                                                                            centage of uniquely identifiable objects (objects that
+                                                                            trivially reveal their plaintext given our perfect ad-
+The anonymity metrics are shown in Figure 11, and                           versary), we see a significant drop by using Padmé:
+the respective overheads are shown in Table 3.                              from 83% to 3% for the Ubuntu dataset, from 87%
+   For all these datasets, despite containing very dif-                     to 3% for the Youtube dataset, from 45% to 8% for
+ferent objects, a large percentage of objects have a                        the files dataset and from 68% to 6% for the Alexa
+unique size: 87% in the case of YouTube video (Fig-                         dataset. In Table 3, we see that the mean overhead of
+ure 11a), 45% in the case of files (Figure 11b), 83% in                     Padmé is around 3%, more than an order of magni-
+the case of Ubuntu packages (Figure 11c), and 68%                           tude smaller than NextP2. We also see how using a
+in the case of Websites Figure 11d). These charac-                          fixed block size can yield high overhead in percentage,
+teristics persist in traditional block-cipher encryption                    in addition to insufficient protection.
+(blue dashed curves) where objects are padded only
+to a block size. Even after being padded to 512 bytes,
+the size of a Tor cell, most object sizes remain as                         6    Related Work
+unique as in the unpadded case. We observe similar
+results when padding to 256 bits, the typical block                         The closest related work PURBs build on is Broad-
+size for AES (not plotted).                                                 cast Encryption [4, 13, 19, 22, 24], which formalizes
+   NextP2 (red dotted curves) provides the best                             the security notion behind a ciphertext for multi-
+anonymity: in the YouTube and Ubuntu datasets                               ple recipients. In particular, the most relevant notion
+(Figures 11a and 11c), there is no single object that                       in (Private) Broadcast Encryption is Recipient Pri-
+remains unique with respect to its size; all belong to                      vacy [4], in which an adversary cannot tell whether a
+groups of at least 10 objects. We cannot generalize                         public key is a valid recipient for a given ciphertext.
+this statement, of course, as shown by the other two                        PURBs goes further by enabling multiple simulta-
+datasets (Figures 11b and 11d). In general, we see a                        neous suites, while achieving indistinguishably from
+massive improvement with respect to the unpadded                            random bits in the ind$-cca2 model. PURBs also ad-
+case. Recall that this padding scheme is impractically                      dresses size leakage.
+costly, adding +100% to the size in the worst case                             Traffic morphing [62] is a method for hiding the
+and +50% in mean. In Table 3, we see that the mean                          traffic of a specific application by masking it as traf-
+overhead is of +45%.                                                        fic of another application and imitating the corre-
+   Finally, we see the anonymity provided by Padmé                         sponding packet distribution. The tools built upon
+(green solid curves). By design, Padmé has an ac-                          this method can be standalone [55] or use the con-
+ceptable maximum overhead (maximum +12% and                                 cept of Tor pluggable transport [37, 59, 60] that is
+decreasing). In three of the four datasets, there is a                      applied to preventing Tor traffic from being identified
+constant difference between our expensive reference                         and censored [12]. There are two fundamental differ-
+point NextP2 and Padmé; despite having a decreas-                          ences with PURBs. First, PURBs focus on a single
+ing overhead with respect to L, unlike NextP2. This                         unit of data; we do not yet explore the question of the
+means that although larger files have proportionally                        time distribution of multiple PURBs. Second, traffic-
+less protection (i.e., less padding in percentage) with                     morphing systems, in most cases, try to mimic a spe-
+
+                                                                       17
+                                (a) Dataset ‘YouTube’:
+                                                                                cific transport and sometimes are designed to only
+                    100                                                         hide the traffic of one given tool, whereas PURBs
+                                                                                are universal and arguably adaptable to any under-
+                     80
+                                                                                lying application. Moreover, it has been argued that
+                                                                                most traffic-morphing tools do not achieve unobserv-
+       Percentile
+
+
+                     60
+                                                                                ability in real-world settings due to discrepancies be-
+                     40                                                         tween their implementations and the systems that
+                                                            Unpadded
+                     20                                     Tor cell (512B)     they try to imitate, because of the uncovered behavior
+                                                            Padmé              of side protocols, error handling, responses to prob-
+                                                            Next power of 2
+                      0                                                         ing, etc. [29, 54, 23]. We believe that for a wide class
+                          100       101        102       103        104         of applications, using pseudo-random uniform blobs,
+                                           Anonymity set size
+                                                                                either alone or in combination with other lower-level
+                                  (b) Dataset ‘files’:                          tools, is a potential solution in a different direction.
+                    100
+                                                                                   Traffic analysis aims at inferring the contents of en-
+                                                                                crypted communication by analyzing metadata. The
+                     80                                                         most well-studied application of it is website finger-
+                                                                                printing [39, 21, 56, 57], but it has also been ap-
+       Percentile
+
+
+
+
+                     60
+                                                                                plied to video identification [43, 50, 44] and VoIP
+                     40                                                         traffic [61, 15]. In website fingerprinting over Tor,
+                                                            Unpadded
+                                                                                research has repeatedly showed that the total web-
+                     20                                     Tor cell (512B)
+                                                            Padmé              site size is the feature that helps an adversary the
+                      0
+                                                            Next power of 2     most [16, 38, 21]. In particular, Dyer et al. [21] show
+                          100     101       102   103      104      105         the necessity of padding the whole website, as op-
+                                           Anonymity set size                   posed to individual packets, to prevent an adver-
+                                (c) Dataset ‘Ubuntu’:                           sary from identifying a website by its observed total
+                                                                                size. They also systematized the existing padding ap-
+                    100                                                         proaches. Wang et al. [58] propose deterministic and
+                     80                                                         randomized padding strategies tailored for padding
+                                                                                Tor traffic against a perfect attacker, which inspired
+       Percentile
+
+
+
+
+                     60                                                         our §4.
+                                                                                   Finally, Sphinx [18] is an encrypted packet format
+                     40
+                                                            Unpadded            for mix networks with the goal of minimizing the in-
+                     20                                     Tor cell (512B)     formation revealed to the adversary. Sphinx shares
+                                                            Padmé
+                                                            Next power of 2     similarities with PURBs in its binary format (e.g.,
+                      0
+                                                                                the presence of a group element followed by a ci-
+                          100           101      102          103         104
+                                           Anonymity set size                   phertext). Unlike PURBs, however, it supports only
+                                 (d) Dataset ‘Alexa’:                           one cipher suite, and one direct recipient (but several
+                                                                                nested ones, due to the nature of mix networks). To
+                    100                                                         the best of our knowledge, PURBs is the first solu-
+                                                                                tion that hides all metadata while providing crypto-
+                     80
+                                                                                graphic agility.
+       Percentile
+
+
+
+
+                     60
+
+                     40
+                                                            Unpadded
+                                                                                7    Conclusion
+                     20                                     Tor cell (512B)
+                                                         Conventional encrypted data formats leak informa-
+                                                            Padmé
+                                                            Next power of 2
+                                                         tion, via both unencrypted metadata and ciphertext
+                      0
+             100         101               102           length, that may be used by attackers to infer sensi-
+                        Anonymity set size
+                                                         tive information via techniques such as traffic analysis
+                                                         and website fingerprinting. We have argued that this
+Figure 11: Analysis of the anonymity provided by var- metadata leakage is not necessary, and as evidence
+ious padding approaches: NextP2, Padmé, padding have presented PURBs, a generic approach for de-
+with a constant block size and no padding. We
+measure for each object with how many other ob-
+jects it becomes indistinguishable after being padded,18
+and plot the distribution. NextP2 provides better
+anonymity, at the cost of a drastically higher over-
+head (at most +100% instead of +12%). Overheads
+are shown in Table 3.
+signing encrypted data formats that do not leak any-         In International Conference on Financial Cryp-
+thing at all, except for the padded length of the ci-        tography and Data Security, pages 52–64,
+phertexts, to anyone without the decryption keys. We         2006.
+have shown that despite having no cleartext header,
+PURBs can be efficiently encoded and decoded, and         [5] Tal    Be’ery   and     Amichai  Shulman.
+can simultaneously support multiple public keys and           A Perfect CRIME? Only TIME Will Tell.
+cipher suites. Finally, we have introduced Padmé, a          Black Hat Europe, 2013.
+padding scheme that reduces the length leakage of
+ciphertexts and has a modest overhead decreasing          [6] Mihir    Bellare,    Alexandra     Boldyreva,
+with file size. Padmé performs significantly better          Anand Desai, and David Pointcheval.
+than classic padding schemes with fixed block size            Key-Privacy in Public-Key Encryption.      In
+in terms of anonymity, and its overhead is asymp-             Advances in Cryptology – ASIACRYPT 2001,
+totically lower than using exponentially increasing           pages 566–582, 2001.
+padding.
+                                                          [7] Mihir     Bellare,   Alexandra     Boldyreva,
+                                                              Kaoru Kurosawa, and Jessica Staddon.
+                                                              Multi-Recipient Encryption Schemes: Efficient Constructions and
+Acknowledgments                                               IEEE Transactions on Information Theory,
+We are thankful to our anonymous reviewers and                53(11):3927–3943, 2007.
+our meticulous proof shepherd Markulf Kohlweiss for
+                                                     [8] Mihir Bellare and Chanathip Namprempre.
+their constructive and thorough feedback that has
+                                                         Authenticated Encryption: Relations among Notions and Analys
+helped us to improve this paper. We also thank Enis
+                                                         Journal of Cryptology, 21(4):469–491, 2008.
+Ceyhun Alp, Cristina Basescu, Kelong Cong, Philipp
+Jovanovic, Apostolos Pyrgelis and Henry Corrigan- [9] Mihir        Bellare     and    Björn    Tackmann.
+Gibbs for their helpful comments and suggestions,        The Multi-user Security of Authenticated Encryption: AES-GCM
+and Holly B. Cogliati for text editing. This project     In Annual International Cryptology Conference,
+was supported in part by grant #2017-201 of the          pages 247–276, 2016.
+Strategic Focal Area “Personalized Health and Re-
+lated Technologies (PHRT)” of the ETH Domain and [10] Daniel        J     Bernstein,    Mike      Hamburg,
+by grants from the AXA Research Fund, Handshake,         Anna      Krasnova,      and     Tanja     Lange.
+and the Swiss Data Science Center.                       Elligator: Elliptic-curve points indistinguishable from uniform ra
+                                                         In ACM Conference on Computer and Commu-
+                                                         nications Security, CCS ’13, 2013.
+References
+                                                         [11] Alex        Biryukov,     Daniel     Dinu,
+ [1] Ring-road: Leaking sensitive data in security            and            Dmitry         Khovratovich.
+     protocols. http://www.ringroadbug.com/.                  Argon2: New Generation of Memory-Hard Functions for Passwor
+                                                              Technical report, 2015.
+ [2] Michel        Abdalla,         Mihir     Bel-
+     lare,       and        Phillip       Rogaway. [12] Tor    Blog.          Tor    at    the    heart:
+     The Oracle Diffie-Hellman Assumptions and an Analysis of DHIES.and
+                                                        Bridges               pluggable      transports.
+     In Cryptographers’ Track at the RSA Confer-        https://blog.torproject.org/tor-heart-bridges-and-pluggable-tran
+     ence, pages 143–158, 2001.                         Dec 2016.
+
+ [3] Diego F Aranha, Pierre-Alain Fouque, Chen [13] Dan Boneh, Craig Gentry, and Brent Waters.
+     Qian, Mehdi Tibouchi, and Jean-Christophe Za-        Collusion Resistant Broadcast Encryption with Short Ciphertext
+     palowicz. Binary Elligator Squared. In Interna-      In Advances in Cryptology – CRYPTO, pages
+     tional Workshop on Selected Areas in Cryptog-        258–275, 2005.
+     raphy, pages 20–37, 2014.
+                                                     [14] J. Callas, L. Donnerhacke, H. Finney, D. Shaw,
+ [4] Adam Barth, Dan Boneh, and Brent Waters.             and R. Thayer. OpenPGP Message Format.
+     Privacy in Encrypted Content Distribution Using Private
+                                                          RFCBroadcast
+                                                               4880, Nov Encryption.
+                                                                          2007.
+
+                                                    19
+[15] Yu-Chun        Chang,        Kuan-Ta      Chen, [26] B. Greschbach, G. Kreitz, and S. Buchegger.
+     Chen-Chi      Wu,     and     Chin-Laung    Lei.        The devil is in the metadata 2014 – New privacy challenges in D
+     Inferring speech activity from encrypted Skype traffic. In IEEE International Conference on Pervasive
+     In IEEE Global Telecommunications Confer-               Computing and Communications Workshops,
+     ence, GLOBECOM, pages 1–5, 2008.                        pages 333–339, March 2012.
+
+[16] Giovanni            Cherubin,            Jamie [27] Dominik        Herrmann,        Rolf      Wen-
+     Hayes,        and         Marc          Juarez.      dolsky,     and        Hannes       Federrath.
+     Website Fingerprinting Defenses at the Application Layer.
+                                                          Website Fingerprinting: Attacking Popular Privacy Enhancing T
+     In Privacy Enhancing Technologies Symposium,         In ACM Workshop on Cloud Computing Secu-
+     PETS ’17, pages 2:186–2:203, 2017.                   rity, CCSW ’09, pages 31–42, 2009.
+[17] George Danezis and Richard         Clayton. [28] P.      Hoffman       and       J.    Schlyter.
+     Introducing Traffic Analysis. 2007.               The DNS-Based Authentication of Named Entities (DANE) Tran
+                                                       RFC 6698, August 2012.
+[18] George    Danezis    and      Ian Goldberg.
+     Sphinx: A Compact and Provably Secure Mix Format.
+                                                  [29] Amir             Houmansadr,            Chad
+     In IEEE Symposium on Security and Privacy,        Brubaker,      and      Vitaly     Shmatikov.
+     S&P ’09, pages 269–282, 2009.                     The parrot is dead: Observing unobservable network communica
+[19] Cécile                            Delerablée.      In IEEE Symposium on Security and Privacy,
+                                                          S&P  ’13, pages and
+     Identity-Based Broadcast Encryption with Constant Size Ciphertexts   65–79, 2013.Keys.
+                                                                              Private
+     In International Conference on the Theory and [30] IDRIX.                                Veracrypt.
+     Application of Cryptology and Information            https://www.veracrypt.fr/en/Home.html.
+     Security, pages 200–215, 2007.
+                                                     [31] Jonathan Katz and Yehuda Lindell. Introduction
+[20] T.       Dierks     and        E.    Rescorla.
+                                                          to modern cryptography. CRC press, 2014.
+     The Transport Layer Security (TLS) Protocol Version 1.2.
+     RFC 5246, Aug 2008.                             [32] John Kelsey. Compression and information leakage of plaintext.
+[21] Kevin P Dyer, Scott E Coull, Thomas                    In International Workshop on Fast Software
+     Ristenpart,    and       Thomas     Shrimpton.         Encryption, Lecture Notes in Computer Science,
+                                                            pagesCountermeasures
+     Peek-a-Boo, I Still See You: Why Efficient Traffic Analysis  263–276, 2002. Fail.
+     In IEEE Symposium on Security and Privacy, [33] Hugo                                       Krawczyk.
+     S&P ’12, pages 332–346, 2012.                          Cryptographic extraction and key derivation: The HKDF scheme
+[22] Nelly Fazio and Irippuge Milinda Perera.            In Annual Cryptology Conference, pages 631–
+     Outsider-Anonymous Broadcast Encryption with Sublinear 2010.
+                                                         648,  Ciphertexts.
+     In International Workshop on Public Key Cryp-
+                                                    [34] Kaoru                                 Kurosawa.
+     tography, pages 225–242, 2012.
+                                                         Multi-recipient public-key encryption with shortened ciphertext.
+[23] Sergey     Frolov    and     Eric    Wustrow.       In International Workshop on Public Key Cryp-
+     The use of TLS in Censorship Circumvention.         tography, pages 48–63, 2002.
+     In Network and Distributed System Security
+     (NDSS) Symposium, 2019.                        [35] Stevens Le Blond, Chao Zhang, Arnaud
+                                                         Legout, Keith Ross, and Walid Dabbous.
+[24] Craig     Gentry     and     Brent    Waters.       I Know Where You Are and What You Are Sharing: Exploiting
+                                                         In ACM
+     Adaptive Security in Broadcast Encryption Systems (with        SIGCOMM Conference on Internet
+                                                              Short Ciphertexts).
+     In Antoine Joux, editor, Annual International       Measurement Conference, IMC ’11, 2011.
+     Conference on the Theory and Applications of
+     Cryptographic Techniques, pages 171–188, 2009. [36] Jonathan       Mayer,       Patrick      Mutch-
+                                                         ler,      and      John        C.       Mitchell.
+[25] Yoel Gluck, Neal Harris, and Angelo Prado.          Evaluating the privacy properties of telephone metadata.
+     BREACH: reviving the CRIME attack. Black            Proceedings of the National Academy of Sci-
+     Hat USA, 2013.                                      ences, 113(20):5536–5541, 2016.
+
+                                                    20
+[37] Hooman Mohajeri Moghaddam, Baiyu Li, [47] Tom Ritter and Daniel Kahn Gillmor.
+     Mohammad Derakhshani, and Ian Goldberg.           Protecting the TLS Handshake.        IETF In-
+     SkypeMorph: Protocol Obfuscation for Tor Bridges. terim, May 2014.
+     In ACM Conference on Computer and Com-
+     munications Security, CCS ’12, pages 97–108, [48] Juliano     Rizzo     and      Thai     Duong.
+     2012.                                             The  CRIME   attack. Ekoparty, 2012.
+
+[38] Rebekah Overdorf, Mark Juarez, Gunes [49] Phillip                                            Rogaway.
+     Acar, Rachel Greenstadt, and Claudia Diaz.            Nonce-based symmetric encryption. In Interna-
+     How Unique is Your .onion?: An Analysis of the Fingerprintability  of ToronOnion
+                                                           tional Workshop       Fast Services.
+                                                                                       Software Encryption,
+     In ACM Conference on Computer and Commu-              pages 348–358, 2004.
+     nications Security, CCS ’17, pages 2021–2036,
+     2017.                                            [50] Roei                Schuster,              Vitaly
+                                                           Shmatikov,         and        Eran       Tromer.
+[39] Andriy Panchenko, Lukas Niessen, An-                  Beauty and the Burst: Remote Identification of Encrypted Video
+     dreas     Zinnen,     and     Thomas      Engel.      In USENIX Security Symposium, USENIX ’17,
+     Website fingerprinting in onion routing based anonymization  networks. 2017.
+                                                           pages 1357–1374,
+     In ACM Workshop on Workshop on Privacy in
+     the Electronic Society, pages 103–114, 2011.     [51] Mehdi                                  Tibouchi.
+                                                           Elligator squared: Uniform points on elliptic curves of prime ord
+[40] Jeffrey Pang, Ben Greenstein, Ramakrishna
+                                                           In International Conference on Financial Cryp-
+     Gummadi, Srinivasan Seshan, and David
+                                                           tography and Data Security, pages 139–156,
+     Wetherall. 802.11 User Fingerprinting. In ACM
+                                                           2014.
+     International Conference on Mobile Computing
+     and Networking, MobiCom ’07, pages 99–110, [52] Thiago           Valverde.           Bad    life    ad-
+     2007.                                                 vice - replay attacks against https.
+                                                             http://blog.valverde.me/2015/12/07/bad-life-advice/,
+[41] Colin Percival. Stronger key derivation via sequential memory-hard   functions.
+     Self-published, pages 1–16, 2009.                       Dec 2015.
+
+[42] Damian      Poddebniak,    Christian     Dresen, [53] Guido Vranken.        HTTPS Bicycle Attack.
+     Jens     Müller,   Fabian     Ising,     Sebas-      https://guidovranken.com/2015/12/30/https-bicycle-attack/,
+     tian Schinzel,     Simon     Friedberger, Ju-         Dec 2015.
+     raj    Somorovsky,     and    Jörg    Schwenk.
+                                                      [54] Liangusing
+     Efail: Breaking S/MIME and OpenPGP Email Encryption          Wang,    Kevin PChannels.
+                                                                      Exfiltration   Dyer, Aditya Akella,
+     In USENIX Security Symposium, USENIX ’18,             Thomas    Ristenpart,  and  Thomas Shrimpton.
+     2018.                                                 Seeing through  network-protocol obfuscation.
+                                                           In ACM Conference on Computer and Commu-
+[43] Andrew Reed and Benjamin Klimkowski.                  nications Security, CCS ’15, 2015.
+     Leaky streams: Identifying variable bitrate DASH videos streamed over encrypted 802.11n connections.
+     In IEEE Consumer Communications & Net- [55] Qiyan Wang, Xun Gong, Giang TK Nguyen,
+     working Conference (CCNC), pages 1107–1112,           Amir Houmansadr, and Nikita Borisov.
+     2016.                                                 Censorspoofer: asymmetric communication using IP spoofing for
+                                                           In ACM Conference on Computer and Commu-
+[44] Andrew      Reed    and     Michael     Kranch.
+                                                           nications Security, pages 121–132, 2012.
+     Identifying HTTPS-protected Netflix videos in real-time.
+     In ACM Conference on Data and Application [56] Tao             Wang        and     Ian      Goldberg.
+     Security and Privacy, pages 361–368, 2017.            Improved Website Fingerprinting on Tor.
+                                                         In ACM
+[45] E. Rescorla. The Transport Layer Security (TLS) Protocol      Workshop
+                                                              Version 1.3.   on Workshop on Privacy in
+     RFC 8446, Aug 2018.                                 the Electronic Society, pages 201–212, 2013.
+
+[46] Ivan Ristić.           HTTP client finger- [57] Tao            Wang        and      Ian     Goldberg.
+     printing using ssl handshake analysis.                 On realistically attacking Tor with website fingerprinting.
+     https://blog.ivanristic.com/2009/06/http-client-fingerprinting-using-ssl-handshake-analysis.html,
+                                                            In Privacy Enhancing Technologies Symposium,
+     Jun 2009.                                              PETS ’16, pages 4:21–4:36, 2016.
+
+                                                     21
+[58] Tao      Wang      and       Ian     Goldberg. array.isFree(start,end) that returns True if and only
+     Walkie-Talkie: An Efficient Defense Against Passive Website
+                                                      if none     Fingerprinting
+                                                              of the bits array[i], Attacks.
+                                                                                    array[i + 1], · · · array[j − 1]
+     In USENIX Security Symposium, USENIX ’17, were previously assigned a value, and False otherwise.
+     pages 1375–1390, 2017.
+
+[59] Zachary Weinberg, Jeffrey Wang, Vinod
+     Yegneswaran, Linda Briesemeister, Steven B             Positions for Public Keys
+     Cheung, Frank Wang, and Dan Boneh.
+     StegoTorus: a camouflage proxy for the Tor anonymity  system.provides an example of possible sets of al-
+                                                     This section
+     In ACM Conference on Computer and Commu- lowed public key positions for the suites in the PURB
+     nications Security, pages 109–120, 2012.        encoding. We emphasize that finding an optimal set
+[60] Philipp Winter, Tobias Pulls, and Juergen Fuss. of positions was not the focus of this work. The in-
+     ScrambleSuit: A polymorphic network protocol to tention     is merely
+                                                         circumvent         to show that such sets exist and to
+                                                                      censorship.
+     In ACM Workshop on Workshop on Privacy in          offer a concrete  example   (which is used for the com-
+     the Electronic Society, pages 213–224, 2013.       pactness   experiment,   Figure 9).
+                                                        Example. We use the required and recommended
+[61] Charles     V     Wright,     Lucas      Ballard,
+                                                        suites in the latest draft of TLS 1.3 [45] as an example
+     Fabian Monrose, and Gerald M Masson.
+                                                        of suites a PURB could theoretically support. The
+     Language identification of encrypted VoIP traffic: Alejandra y Roberto or Alice and Bob?
+                                                        suites and groups are shown in Table 4.
+     In USENIX Security Symposium, USENIX ’07,
+     pages 43–54, 2007.                                    The PURB concept of “suite” combines both
+                                                        “suite” and “group” in TLS. For instance, a PURB
+[62] Charles       V.      Wright,      Scott       E. suite could be PURB AES 128 GCM SHA 256-
+     Coull,        and        Fabian         Monrose. SECP256R1. We show possible PURB suites in Ta-
+     Traffic Morphing: An Efficient Defense Against Statistical
+                                                        ble 6. ForTraffic Analysis.
+                                                                    the sake  of simplicity, we introduce aliases
+     In Network and Distributed Security Symposium, in the table, and will further refer to those suites as
+     pages 237–250, 2009.                               suite A-F. In Table 5, we show a possible assignment.
+                                                        For instance, if only suites A and C are used, the pub-
+[63] Fan       Zhang,       Wenbo        He,      Xue lic key for A would be placed in [0, 64], while value
+     Liu,      and      Patrick      G.      Bridges. in [96, 160] is changed so that the XOR of [0, 64] and
+     Inferring Users’ Online Activities Through Traffic [96,
+                                                         Analysis.
+                                                             160] equals the key for B. Note that a sender must
+     In ACM Conference on Wireless Network Secu- respect the suite order A-F during encoding. We pro-
+     rity, WiSec ’11, pages 59–70, 2011.                vide a simple python script to design such sets in the
+[64] Philip R. Zimmermann. The Official PGP code repository.
+     User’s Guide. MIT Press, Cambridge, MA, USA,
+     1995.
+                                                             C    Default Schemes for Payload
+A      Layout                                             In addition to PURB suites, a list of suitable candi-
+                                                          dates for a payload encryption scheme (Enc, Dec), a
+Algorithm 2 presents the Layout algorithm a sender MAC algorithm MAC, and a hash function H′ must
+uses in step (8) of MsPURB.Enc. Layout arranges a be determined and standardized. This list can be
+PURB’s components in a continuous byte array.             seamlessly updated with time, as an encoder makes
+Notation. We denote by a[i : j] ← b, the op- the choice and records it in meta on per-PURB ba-
+eration of copying the bits of b at the positions sis. The chosen schemes are shared by all the suites
+a[i], a[i + 1], · · · a[j − 1]. When written like this, b included in the PURB, hence these schemes must
+always has correct length of j − i bits, and we as- match the security level of the suite with the high-
+sume i < j. If, before an operation a[i : j] ← b, est bit-wise security. An example of suitable candi-
+|a| < j, we first grow a to length j. We sometimes dates, given the suites from Table 6, is (Enc, Dec) =
+write a[i :] ← b instead of a[i : |b|] ← b. We use a AES256-CBC, MAC = HMAC-SHA384, and H′ =
+“reservation array”, which is an array with a method SHA3-384.
+
+                                                        22
+     Algorithm 2: Layout
+     // τi is an encoded public key of a suite Si                                        // fill empty space in the layout with random bits
+     // keysi = hZ1 , . . . , Zr i are entry-point keys                               36 foreach start, end ¡ layout.end do
+     // auxi = hP1 , . . . , Pr i are entry-point positions                           37     if layout.isFree(start, end) then
+     // SuiteAllowedPositions are public values                                                                       $
+                                                                                      38            layout[start:end] ← {0, 1}end-start
+     Input : hτ1 , . . . , τn i, hkeys1 , . . . , keysn i, haux1 , . . . , auxn i,    39      end
+               hS1 , . . . , Sn i, K, meta, cpayload ,
+                                                                                      40   end
+               SuiteAllowedPositions
+     Output: byte[]                                                                      // place the payload just past the header layout
+                                                                                      41 meta.payload start = —layout—;
+   // determine public-key positions for each suite
+                                                                                      42 meta.payload end = —layout— + —cpayload —;
+1  layout = []; // public-key and entry-point assignments
+ 2 pubkey pos = []; // chosen primary position per suite                                 // fill entry-point reservations with ciphertexts
+ 3 pubkey fixed = []; // all positions fixed so far                                   43 foreach keysi in hkeys1 , . . . , keysn i do
+ 4 foreach τi in hτ1 , . . . , τn i do                                                44     while keysi not empty do
+       // decide suite’s primary public key position                                  45         Z = keysi .pop();
+ 5     for pos ∈ SuiteAllowedPositions(Si ) do                                        46         hstart, end, Si ← entrypoints.pop();
+ 6         if pubkey fixed.isFree(pos.start, pos.end) then                                       // Encrypt an entry point
+ 7              pubkey pos.append(hτi , posi);                                        47         e ← EZ (K k meta);
+ 8              layout[pos.start:pos.end] ← τi ;                                      48         layout[start:end] ← e;
+ 9              break;                                                                49     end
+10         end                                                                        50 end
+
+11     end                                                                               // compute the padding and append it to layout
+       // later suites cannot modify these positions                                  51 purb len ← Padmé (—layout— + —cpayload — + mac len);
+
+       // without disrupting this suite’s XOR                                         52 mac pos ← purb len - mac len;
+
+12     for pos ∈ SuiteAllowedPositions(Si ) do                                        53 while not pubkey fixed.isFree(mac pos, purb len) do
+
+13         pubkey fixed[pos.start:pos.end] ← ‘F’;                                            // MAC mustn’t overlap public-key positions:
+14     end                                                                                   // if so, we pad to the next Padmé size
+15 end
+                                                                                      54     purb len ← Padmé (purb len + 1);
+                                                                                      55     mac pos ← purb len - mac len;
+   // reserve entry-point positions in hash tables
+                                                                                      56 end
+16 entrypoints = [];
+                                                                                      57 padding len ← mac pos - meta.payload end;
+17 foreach auxi in haux1 , . . . , auxn i do
+                                                                                                     $
+18     while auxi not empty do                                                        58   padding ← {0, 1}padding len ; // random padding
+19         P ← auxi .pop();                                                           59   layout.append(cpayload k padding);
+20         ht len = 1; // length of current hash table                                   // XOR suites’ public key positions into primary
+21         ht pos = 0; // position of this hash table                                 60 for (τi , pos) ∈ pubkey pos do
+22         while True do                                                              61     buffer = τi ;
+23              index = P mod ht len; // selected entry                               62     for altpos ∈ SuiteAllowedPositions(Si ) do
+24              start = ht pos + index * entrypoint len;                              63           buffer = buffer ⊕ layout[altpos.start : altpos.end];
+25              end = start + entrypoint len;                                         64     end
+26              if layout.isFree(start, end) then                                            layout[pos.start:pos.end]  ← buffer;
+                                                  $
+                                                                                      65
+                                                                                                       L
+27                          layout[start:end] ← {0, 1}end-start ;                            // now        SuiteAllowedPositions(Si ) = τi
+28                          entrypoints.append(hstart, end, Si i);                    66 end
+
+29                          break;                                                    67   return layout
+30                     end
+                       // if not free, double table size
+31                     ht pos += ht len * entrypoint len;
+32                     ht len *= 2;
+33               end
+34         end
+35   end
+
+
+
+
+                                                                                     23
+                                                               D     Security Proofs
+                                                               This section contains the proofs of the security prop-
+                                                               erties provided by MsPURB.
+Table 4: Suites and groups described in the latest
+draft of TLS 1.3.                                              D.1       Preliminaries
+                                                               Before diving into proving the security of our scheme,
+ Symmetric/Hash Algorithms                                     we define what it means to be ind-cca2- and ind$-
+ TLS AES 128 GCM SHA256                        Required        cca2-secure for the primitives that MsPURB builds
+ TLS AES 256 GCM SHA384                        Recomm          upon.
+ TLS CHACHA20 POLY1305 SHA256                  Recomm
+ TLS AES 128 CCM SHA256                        Optional        Key-Encapsulation Mechanism (KEM). Fol-
+ TLS AES 128 CCM 8 SHA256                      Optional        lowing the definition from Katz & Lindell [31], we
+ Key Exchange Groups                                           begin by defining KEM as a tuple of PPT algorithms.
+ secp256r1                                     Required        Syntax KEM.
+ x25519                                        Recomm          KEM.Setup(1λ ) → S: Given a security parameter λ,
+ secp384r1                                     Optional          initialize a cipher suite S.
+ secp521r1                                     Optional        KEM.KeyGen(S) → (sk, pk): Given a cipher suite S,
+ x448                                          Optional          generate a (private, public) key pair.
+ ffdhe2048                                     Optional        KEM.Encap(pk) → (c, k): Given a public key pk, out-
+ ffdhe3072                                     Optional          put a ciphertext c and a key k.
+ ffdhe4096                                     Optional        KEM.Decap(sk, c) → k/⊥: Given a private key sk and
+ ffdhe6144                                     Optional          a ciphertext c, output a key k or a special symbol
+ ffdhe8192                                     Optional          ⊥ denoting failure.
+                                                                 Consider an ind-cca2 security game against an
+                                                               adaptive adversary A:
+                                                               Game KEM.
+                                                               The KEM ind-cca2 game for a security parameter λ
+                                                               is between a challenger and an adaptive adversary A.
+                                                               It proceeds along the following phases.
+                                                               Init: The challenger and adversary take λ as in-
+                                                                  put. The adversary outputs a cipher suite S it
+                                                                  wants to attack. The challenger verifies that S is
+Table 5: Example of Allowed Positions per suite.                  a valid cipher suite, i.e., that it a valid output
+Here, the algorithm simply finds any mapping so that              of KEM.Setup(1λ ). The challenger aborts, and sets
+each suite can coexist in a PURB. The receiver must                  $
+                                                                 b⋆ ← {0, 1} if S is not valid.
+XOR the values at all possible positions of a suite to         Setup: The challenger runs (sk, pk)               ←
+obtain an encoded public key..                                   KEM.KeyGen(S) and gives pk to A.
+                                                               Phase 1: A can make decapsulation queries
+          Suite    Possible positions
+                                                                 qDecap(c) with ciphertexts c of its choice, to the
+          A        {0}
+                                                                 challenger who responds with KEM.Decap(sk, c).
+          B        {0, 64}
+                                                               Challenge: The challenger runs (c⋆ , k0 ) ←
+          C        {0, 96}                                                                           $
+          D        {0, 32, 64, 160}                              KEM.Encap(pk) and generates k1 ← {0, 1}|k0 | . The
+                                                                                    $
+          E        {0, 64, 128, 192}                            challenger picks b ← {0, 1} and sends hc⋆ , kb i to A.
+          F        {0, 32, 64, 96, 128, 256}                   Phase 2: A continues querying qDecap(c) with the
+                                                                restriction that c 6= c⋆ .
+                                                               Guess: A outputs its guess b⋆ for b and wins if b⋆ = b.
+                                                                 We define A’s advantage in this game as:
+                                                                         Advcca2    λ              ⋆    1
+                                                                            KEM,A (1 ) = 2 Pr[b = b ] − 2 .
+
+
+                                                          24
+                     Table 6: PURB Suites. “Suite A” is a shorthand for the first suite.
+
+  Alias    PURB Suite                                                       Public key [B]       EntryPoint [B]
+  A        PURB AES 128 GCM SHA 256 SECP256R1                               64                   48
+  B        PURB AES 128 GCM SHA 256 X25519                                  32                   48
+  C        PURB AES 256 GCM SHA 384 SECP256R1                               64                   80
+  D        PURB AES 256 GCM SHA 384 X25519                                  32                   80
+  E        PURB CHACHA20 POLY1305 SHA 256 SECP256R1                         64                   64
+  F        PURB CHACHA20 POLY1305 SHA 256 X25519                            32                   64
+
+
+We say that a KEM is ind-cca2-secure if                       Note that MsPURB as described in §3.7 satis-
+Advcca2
+    KEM,A  (1 λ
+                ) is negligible in the security parameter. fies the syntax of a multi-suite broadcast encryption
+                                                           scheme.
+Definition 3. We that a KEM is perfectly correct if
+                                                              Barth et al. [4] define the security of broadcast en-
+for all (sk, pk) ← KEM.KeyGen(S) and for all (c, k) ←
+                                                           cryption schemes under adaptive chosen-chiphertext
+KEM.Encap(pk) we have k = KEM.Decap(sk, c).
+                                                           attack for single-suite schemes. Here, we adjust this
+Instantiation IES-KEM.                                     definition to the multi-suite setting, and instead re-
+We instantiate a KEM based on the Integrated En- quire that the ciphertext is indistinguishable from a
+cryption Scheme [2] (see §2.2 for details).                random string (ind$-cca2).
+IES.Setup(1λ ): Initialize a cipher suite S =                Game MSBE.
+  hG, p, g, Hi, where G is a cyclic group of order p         The MSBE ind$-cca2 game for a security parameter
+  and generated by g, and H : G → {0, 1}2λ is a hash         λ is between a challenger and an adversary A. It pro-
+  function.                                                  ceeds along the following phases.
+IES.KeyGen(S): Pick x ∈ Zp , compute X = g x , and           Init: The challenger and adversary take λ as input.
+  output (sk = x, pk = X).                                     The adversary outputs a number of recipients r and
+IES.Encap(pk): Given pk = Y , pick x ∈ Zp , compute            corresponding cipher suites S1 , . . . , Sr it wants to
+  X = g x , and output hc = X, k = H(Y x )i.                   attack. Let s be the number of unique cipher suites.
+IES.Decap(sk, c): Given sk = y and c = X, output a             The challenger verifies, for each i ∈ {1, . . . , r}, that
+  key k = H(X y ).                                             Si is a valid cipher suite, i.e., that it is a valid
+Theorem 4 (Theorem 11.22 [31] and Section 7 [2]).              output of MSBE.Setup(1λ ). The challenger aborts,
+                                                                            $
+If the gap-CDH problem is hard relative to G, and H        and sets b⋆ ← {0, 1} if the suites are not all valid.
+is modeled as a random oracle, then IES-KEM is an Setup: The challenger generates private-public key
+ind-cca2-secure KEM.                                       pairs for each recipient i given by A by running
+                                                           (ski , pki ) ← MSBE.KeyGen(Si ) and gives R =
+Multi-Suite Broadcast Encryption. We consider              {pk1 , . . . , pkr } to A.
+MsPURB as a multi-suite broadcast encryption Phase 1: A can make decryption queries qDec(pk , c)
+                                                                                                             i
+(MSBE) scheme extending the single-suite setting by        to the challenger for any pki ∈ R and any cipher-
+Barth et al. [13].                                         text c of its choice. The challenger replies with
+Syntax MSBE.                                               MSBE.Dec(ski , c).
+MSBE.Setup(1λ ) → S: Given a security parameter λ, Challenge: A outputs m⋆ . The challenger generates
+   initialize a cipher suite S.                                                                   $
+                                                           c0 = MSBE.Enc(R, m⋆ ) and c1 ← {0, 1}|c0| . The
+MSBE.KeyGen(S) → (sk, pk): Given a cipher suite S,                                  $
+   generate a (private, public) key pair.                  challenger picks b ← {0, 1} and sends c⋆ = cb to A.
+MSBE.Enc(R, m) → c: Given a set of public keys Phase 2: A continues making decryption queries
+   R = {pk1 , . . . , pkr } with corresponding cipher      qDec(pki , c) with a restriction that c 6= c⋆ .
+                                                                                          ⋆                ⋆
+   suites S1 , . . . , Sr and a message m, generate a ci- Guess: A outputs its guess b for b and wins if b = b.
+   phertext c.
+MSBE.Dec(sk, c) → m/⊥: Given a private key sk and          We define A’s advantage in this game as:
+   the ciphertext c, return a message m or ⊥ if c does
+   not decrypt correctly.                                           Advcca2-out    λ              ⋆    1
+                                                                          msbe,A (1 ) = 2 Pr[b = b ] − 2 .
+
+
+                                                        25
+We say that a MSBE scheme is ind$-cca2-secure if            D.2     Proof of Theorem 1
+Advcca2-out λ
+   msbe,A (1 ) is negligible in the security parameter.
+                                                            We prove the ind$-cca2 security of MsPURB as
+   Finally, we require that the MAC scheme is strongly      an MSBE scheme. More precisely, we will show that
+unforgeable under an adaptive chosen-message at-            there exists adversaries B1 , . . . , B5 such that
+tack and outputs tags that are indistinguishable from                                                                  
+random. A MAC scheme is given by the algorithms             Advcca2-out  λ           cca2         λ
+                                                                msbe,A (1 ) ≤ r AdvKEM,B1 (1 ) + AdvΠ,B2
+                                                                                                           ind$-cca2 λ
+                                                                                                                    (1 ) +
+MAC.KeyGen, M, and V, where MAC.KeyGen(1λ )
+                                                                               Advsuf      λ       ind$     λ
+                                                                                  MAC,B3 (1 ) + AdvMAC,B4 (1 )+
+outputs a key Kmac . To compute a tag on the mes-
+sage m, run σ = MKmac (m). The verification algo-                              Advind$-cpa       λ
+                                                                                  (Enc,Dec),B5 (1 ).
+rithm VKmac (m, σ) outputs ⊤ if σ is a valid tag on the
+message m and ⊥ otherwise. We formalize the strong          Thus, given our assumptions, Advcca2-out    λ
+                                                                                               msbe,A (1 ) is indeed
+unforgeability and indistinguishability properties us-      negligible in λ. To do so we use a sequence of games.
+ing the following simple games.                             This sequence of games step by step transforms from
+                                                            the situation where b = 0 in the ind$-cca2 game of
+Game MAC-sforge.                                            MSBE, i.e., the adversary receives the real cipher-
+The MAC-sforge game for a security parameter λ is           text, to b = 1, i.e., the adversary receives a random
+between a challenger and an adversary A.                    string.
+Setup: The challenger and adversary take λ as in-
+  put. The challenger generates a MAC key Kmac ←            Game G0 .
+  MAC.KeyGen(1λ ).                                          This game is as the original MSBE ind$-cca2 game
+Challenge: The adversary A is given oracle access           where b = 0.
+  to the oracles M(·) and V(·). On a query M(m)
+  the challenger returns σ = MKmac (m). On a query      Game G1 .
+  V(m, σ) the challenger returns VKmac (m, σ).          As in G0 , but the challenger will no longer call
+Output: A eventually outputs a message-tag pair         HdrPURB.Decap to derive the keys ki on ciphertexts
+  (m, σ). A wins if VKmac (m, σ) = 1 and A has not      derived from the challenge ciphertext c⋆ . In particu-
+  made a query M(m) that returned σ.                    lar, for every recipient pki using a suite Sj , we store
+  We define A’s advantage in this game as:              (Xj⋆ , ki⋆ ) when constructing the PURB headers for the
+                                                        challenge ciphertext. Then, when receiving a decryp-
+             Advsuf
+                 MAC,A  (1 λ
+                             ) = Pr[A wins].            tion query for a recipient qDec(pki (Sj ), c), we proceed
+                                                        by following MsPURB.Dec. If the encoded public key
+We say that a MAC scheme is strongly un-
+                                                        τ recovered in step (1) of MsPURB.Dec is such that
+forgeable under adaptive chosen-message attacks if
+                                                        Unhide(τ ) = Xj⋆ , then we use ki = ki⋆ (as stored when
+Advsuf      λ
+    MAC,A (1 ) is negligible in the security parameter. creating the challenge ciphertext) directly, rather
+
+Game MAC-IND$.                                          than computing ki = HdrPURB.Decap(yi , τ ) in step
+The MAC-IND$ game is between a challenger and an (3) of MsPURB.Dec. If the encoded public key τ does
+adversary A.                                            not match Xj⋆ , then the challenger proceeds as before.
+Setup: The challenger and adversary take λ as in-
+                                                        Game G2 .
+  put. The challenger generates a MAC key Kmac ←
+                                         $
+                                                        As   in G1 , but we change how the keys k1⋆ , . . . , kr⋆
+                   λ
+  MAC.KeyGen(1 ) and picks a bit b ← {0, 1}.            for the challenge ciphertext are computed in
+Challenge: The adversary outputs a message m. HdrPURB.Encap. Rather than computing ki⋆ =
+  The challenger computes σ0 = MKmac (m) and H(Yix ) as in step (2) of HdrPURB.Encap, we set
+       $
+  σ1 ← {0, 1}|σ0 | and returns σb .                          $
+                                                        ki⋆ ← {0, 1}λH for all the keys, where λH is the bit-
+Output: The adversary outputs its guess b⋆ of b, and length of the corresponding hash function H. Recall
+  wins if b⋆ = b.                                       that as per the changes in G1 , the challenger will store
+  We define A’s advantage in this game as:              ki⋆ generated in this way, and use them directly (with-
+                                                        out calling HdrPURB.Decap) when asked to decrypt
+         Advind$      λ                ⋆
+             MAC,A (1 ) = 2 Pr[b = b ] − 2 .
+                                             1
+                                                        variants of the challenge ciphertext.
+We say that the tags of a MAC scheme are indistin-          Game G3 .
+guishable from random if Advind$    λ
+                            MAC,A (1 ) is negligible        Let ei be the encrypted entry point under key Zi (de-
+in the security parameter.                                  rived from ki ) for recipient i computed in line 47 of
+
+                                                       26
+Layout (step (8) of MsPURB.Enc). The game goes Pr[Wi ] − Pr[Wi+1 ] is negligible. The result then fol-
+as in G2 , but for the challenge ciphertext, the chal- lows from the triangle inequality.
+lenger saves the mapping of the challenge entry points
+                                                              G0 <–> G1 .
+and the encapsulated key K ⋆ with metadata meta⋆ : As long as the KEMs are perfectly correct, the games
+(e⋆i , ki⋆ , K ⋆ k meta⋆ ). If the challenger receives a de- G and G are identical. Therefore:
+                                                                0           1
+cryption query qDec(pki (Si ), c) it proceeds as before,
+                                      ⋆             ⋆
+except when it should decrypt ei using key ki in step                              Pr[W0 ] − Pr[W1 ] = 0.
+(4) of MsPURB.Dec. In that case, it acts as if the
+decryption returned K ⋆ k meta⋆ .                             G1 <–> G2 .
+                                                             We show that the games G1 and G2 are indistinguish-
+Game G4 .
+                                                             able using a hybrid argument on the number of re-
+As in G3 , but the challenger replaces e⋆1 , . . . , e⋆r in
+                                                             cipients r. Consider the hybrid games Hi where the
+the challenge ciphertext with random strings of the
+                                                             first i recipients use random keys k1 , . . . , ki as in G2 ,
+appropriate length. Note that per the change in G3 ,
+                                                      ⋆      whereas the remaining r−i recipients use the real keys
+the challenger will not try to decrypt these ei , but
+                    ⋆           ⋆                            ki+1 , . . . , kr as in G1 . Then G1 = H0 and G2 = Hr .
+will recover K and meta directly instead.
+                                                                 We prove that A cannot distinguish Hj−1 from Hj .
+Game G5 .                                                    Let Sj = hG, p, g, Hide(·), Π, H, Ĥi, be the suite cor-
+As in G4 , but the challenger replies differently to responding to recipient j. Suppose A can distinguish
+the queries qDec(pki (Si ), c) where c is not equal the Hj−1 from Hj , then we can build a distinguisher B
+challenge ciphertext c⋆ but the encoded public key τ against the ind$-cca2 security of the IES KEM for the
+recovered in step (1) of MsPURB.Dec is such that suite Sj′ = hG, p, g, Hi. Recall that B receives, from
+Unhide(τ ) = Xj⋆ and ei = e⋆i . In this case, the its ind$-cca2-KEM challenger,
+challenger replies with ⊥ directly, without running              • a public key Y ;
+VKmac (·) (step (5) of MsPURB.Dec).                              • a challenge hX ⋆ , k ⋆ i, where depending on bit b ←
+                                                                                                                          $
+
+Game G6 .                                                                                             ⋆                   $
+                                                                    {0, 1}, we have k ⋆ = H(Y x ) if b = 0 or k ⋆ ←
+As in G5 , but the challenger replaces the integrity tag            {0, 1}λH if b = 1 (where λH is the bit-length of
+in the challenge ciphertext in step (9) of MsPURB.Enc               H);
+with a random string of the same length.                         • access to a Decap(·) oracle for all but X ⋆ .
+Game G7 .                                                    At the start of the game, B will set pkj = Y , so
+As in G6 , but the challenger replaces the encrypted that the public key of recipient j matches that of its
+payload cpayload in the challenge ciphertext in step (7) IES KEM challenger. Note that B does not know the
+of MsPURB.Enc with a random string of the same corresponding private key yj . For all other recipients
+length.                                                      i, B sets (ski = yi , pki = Yi ) = MsPURB.KeyGen(Si ).
+                                                                 The distinguisher B will use its challenge (X ⋆ , k ⋆ )
+Conclusion. As of G7 , all ciphertexts in the PURBs          to   construct the challenge ciphertext for A. In par-
+header, the payload encryption and the MAC have              ticular,    when running HdrPURB.Encap for a suite Sj ,
+been replaced by random strings. The open slots in           it sets   X    = X ⋆ in step (1) of HdrPURB.Encap. More-
+the hash tables are always filled with random bits.          over,   for   recipient  j it will use kj = k ⋆ . For all other
+Finally, the encoded keys τ = Hide(X) are indistin-          recipients      i with corresponding     suites Si it proceeds
+guishable from random strings as well, since the keys        as   follows    when  computing    k i in HdrPURB.Encap.
+                                                                                                 $
+X are random. Therefore, the PURB ciphertexts c                  • If i < j, then it sets ki ← {0, 1}λH for appropri-
+are indeed indistinguishable from random strings, as                ate λH ;
+in the MSBE game with b = 1.                                     • If i > j and the suite Si for user i is the same
+                                                                    as suite Sj for user j, then it sets ki = H(X ⋆ yi );
+Proof. Let Wi be the event that A outputs b⋆ = 1 in
+                                                                    and
+game Gi . We aim to show that
+                                                                 • If i > j, but Sj 6= Si , then it computes ki as per
+Advcca2-out       λ         ⋆                    ⋆
+      msbe,A (1 ) = Pr[b = 1 | b = 0] − Pr[b = 1 | b = 1]           steps (1) and (2) of HdrPURB.Encap.
+                                                             Thereafter, B continues running MsPURB.Enc as be-
+                    = Pr[W0 ] − Pr[W7 ]
+                                                             fore.
+is negligible. To do so, we show that each of the                Whenever B receives a decryption query for a user
+steps in the sequence of games is negligible, i.e., that pki , it proceeds as before. When it receives a decryp-
+
+                                                            27
+tion query for user pkj , it uses its IES-KEM Decap           • If i > j, it computes e⋆i as per line 47 of Layout.
+oracle in step (2) of HdrPURB.Decap. Note that B is           Thereafter, B answers decryption queries as before.
+not allowed to call Decap(·) on X ⋆ , but as per the       Except that whenever, B derives key kj for user j, it
+changes in G1 , it will directly use k ⋆ for user pkj if   will use its decryption oracle DZ (·). Note that in par-
+HdrPURB.Decap recovers X ⋆ in step (1).                    ticular, because of the changes in G3 , B will not make
+   If b = 0 in B’s IES KEM challenge, then recipient       DZ (·) queries on e⋆i from the challenge ciphertext c⋆ .
+                    ⋆
+j’s key kj = H(Y x ), and hence B perfectly simulates         If b = 0, B simulates Hj−1 , and if b = 1, it simulates
+Hj−1 . If b = 1 in B’s IES KEM challenge, then j’s         Hj . Therefore, if A distinguishes between Hj−1 and
+         $
+key kj ← {0, 1}λH and, hence, B perfectly simulates Hj , then B breaks the ind$-cca2 security of Π. To
+Hj . If A distinguishes Hj−1 from Hj then B breaks show that G3 is indistinguishable from G4 , repeat
+the ind$-cca2-KEM security of IES. Hence, Hj−1 and this argument r times. More precisely:
+Hj are indistinguishable. Repeating this argument r
+times shows that G1 and G2 are indistinguishable.                   Pr[W3 ] − Pr[W4 ] ≤ r · Advind$-cca2
+                                                                                                  Π,A    (1λ ).
+More precisely:
+                                                            G4 <–> G5 .
+         Pr[W1 ] − Pr[W2 ] ≤ r · Advcca2       λ
+                                      KEM,A (1 ).          The challenger’s actions in G4 and G5 only differ if
+                                                           A could create a decryption request qDec(pki (Si ), c)
+ G0 <–> G1 .                                               where Unhide(τ ) = Xi⋆ , ei = e⋆i , and the integrity tag
+By perfect correctness of the authentication encryp- σ is valid but c is different from c⋆ (recall A is not
+tion scheme, we have that for all keys k and messages allowed to query c⋆ itself). We show that if A can
+m that Dk (Ek (m)) = m, thus, games G2 and G3 are cause the challenger to output ⊥ incorrectly, then
+identical. Therefore:                                      we can build a simulator B that breaks the strong
+                  Pr[W2 ] − Pr[W3 ] = 0.                   unforgeability of MAC.
+                                                              Assume a simulator B that tries to win an unforge-
+ G3 <–> G4 .                                               ability game. Simulator B receives access to the ora-
+Similarly to the proof above, consider the hybrid cles M(·) and V(·), and needs to output a pair (c, σ),
+games Hi where the first i entry points are sub- such that VKmac (c, σ) returns true.
+stituted with random strings e1 , . . . , ei as in G4 ,       Simulator B now proceeds as follows. When creat-
+whereas the remaining r − i are the actual encryp- ing the challenge ciphertext c⋆ , it does not compute
+tions as in G3 . Then G3 = H0 and G4 = Hr . We σ in step (9) of MsPURB.Enc using K ⋆ , but instead
+show that A cannot distinguish Hj−1 from Hj . Let uses its oracle M and sets σ = M(c′ ). Note that be-
+Sj = hG, p, g, Hide(·), Π, H, Ĥi, be the suite corre- cause of the random oracle model for H′ and the fact
+sponding to recipient j. We show that if A distin- that A’s view is independent of K ⋆ , this change of
+guishes Hj−1 from Hj then we can build a distin- Kmac remains undetected.
+guisher B against the ind$-cca2 security of Π. B re-          Whenever A makes a decryption query
+ceives from its ind$-cca2 challenger:                      qDec(pki (Si ), c) B proceeds as before, except
+   • a challenge ciphertext e⋆ , in response to an en- when it derives the key K ∗ . In that case it runs
+     cryption call with a message m such that, de- V(c′ , σ) to use its oracle to verify the MAC in step
+     pending on the bit b ∈ {0, 1}, we have that (5) of MsPURB.Dec. If V(c′ , σ) returns ⊤ then B
+     e⋆ = EZ (m) if b = 0 or e⋆ is a random string outputs (c′ , σ) as its forgery (by construction, c′ was
+     if b = 1;                                             not queried to the MAC oracle M(·)).
+   • a decryption oracle DZ (·).                              Therefore, A cannot make queries that cause the
+   When constructing the challenge ciphertext, B calls challenger to incorrectly output ⊥, and therefore the
+its challenge oracle with K k meta to obtain e⋆ , and two games are indistinguishable, provided MAC is
+then sets e⋆j = e⋆ for user j’s entry point (in line 47 of strongly unforgeable. More precisely:
+Layout). We note that in the random oracle the real
+encryption key Zj = Ĥ(“key” k kj ) is independent                    Pr[W4 ] − Pr[W5 ] ≤ Advsuf         λ
+                                                                                                MAC,A (1 ).
+from adversary A’s view, so we can replace it with
+the random key of the ind$-cca2 challenger. For other G5 <–> G6 .
+users i it proceeds as follows:                            If A can distinguish between G5 and G6 , then we
+   • If i < j, it sets e⋆i to a random string of appro- can build a distinguisher B that breaks the indistin-
+     priate length.                                        guishability from random bits (MAC-IND$) of MAC.
+
+                                                         28
+   Distinguisher B proceeds as follows to compute the             D.3     Proof of Theorem 2
+challenge ciphertext c⋆ . It proceeds as before, except
+                                                                  For our MsPURB ind$-cpa recipient-privacy game,
+that in step (9) of MsPURB.Enc, it submits c′ to its
+                                                                  we take inspiration from the single-suite recipient-
+challenge oracle to receive a tag τ ⋆ . It then sets τ = τ ⋆
+                                                                  privacy game defined by Barth et al. [4], but we re-
+and proceeds to construct the PURB ciphertext.
+                                                                  state it in the ind$-cpa setting.
+   Note that as per the changes before, B never needs
+to verify a MAC under the key that was used to create             Game Recipient-Privacy.
+τ ⋆ for the challenge ciphertext. Moreover, as before,            The game is between a challenger and an adversary
+A’s view is independent of the K ⋆ , so also this change          A, and proceeds along the following phases:
+of Kmac remains undetected.                                       Init: The challenger and adversary take λ as input.
+   If b = 0, B simulates G5 , and if b = 1, B simu-                 The adversary outputs a number of recipients r and
+lates G6 . Hence, if A can distinguish between these                corresponding cipher suites S1 , . . . , Sr it wants to
+two games, B breaks the MAC-IND$ game. More pre-                    attack. Let s be the number of unique cipher suites.
+cisely:                                                             The challenger verifies, for each i ∈ {1, . . . , r}, that
+                                                                    Si is a valid cipher suite, i.e., that it a valid out-
+          Pr[W5 ] − Pr[W6 ] ≤ Advind$    λ
+                                 MAC,A (1 ).                        put of MSBE.Setup(1λ ). The challenger aborts, and
+                                                                              $
+ G6 <–> G7 .                                                          sets b⋆ ← {0, 1} if the suites are not all valid.
+If A can distinguish between G6 and G7 , then we                      Adversary A then outputs two sets of recipients
+can build a distinguisher B that breaks the ind$-cpa                  N0 , N1 ⊆ {1, . . . , n} such that |N0 | = |N1 | = r,
+property of (Enc, Dec). In the ind$-cpa game [49], B                  and the number of users in N0 and N1 using suite
+receives:                                                             Sj is the same.
+   • a challenge ciphertext cpayload = cb , s.t. c0 =              Setup: For each i ∈ 1, . . . , n given by A, the
+                                                    $                 challenger runs (ski , pki ) ← MsPURB.KeyGen(Si ),
+      EncKenc (m) on a chosen-by-B m, c1 ← {0, 1}|c0| ,               where Si is previously chosen by A. The chal-
+             $
+      and b ← {0, 1}.                                                 lenger gives two sets R0 = {pk10 , . . . , pkr0 } and
+B runs MsPURB.Dec as before to create a challenge                     R1 = {pk11 , . . . , pkr1 } to A, where R0 , R1 are the
+for A, except that B uses the ind$-cpa challenge ci-                  generated public keys of the recipients N0 , N1 re-
+phertext cpayload in step (7), instead of encrypting, as              spectively. The challenger also gives to A all ski
+B does not know Kenc . As before, A’s view is inde-                   that correspond to i ∈ N0 ∩ N1 .
+pendent of K ⋆ , so also this change of Kenc remains Challenge: A outputs m⋆ . The challenger gen-
+undetected.                                                           erates c0 = MsPURB.Enc(R0 , m⋆ ) and c1 =
+   B answers decryption queries qDec(pki (Si ), c) from               MsPURB.Enc(R1 , m⋆ ). The challenger flips a coin
+A as before. In particular                                              $
+                                                                      b ← {0, 1} and sends c⋆ = cb to A.
+   • if Unhide(τ ) = Xi⋆ and ei = e⋆i , B returns ⊥ as Guess: A outputs its guess b⋆ for b and wins if b⋆ = b.
+      per the changes in G5 ;
+   • Otherwise, B runs MsPURB.Dec(·).                                 We define A’s advantage in this game as:
+If b = 0, B simulates G6 , and, if b = 1, B simulates G7 .
+Hence, if A can distinguish between these two games,                         Advcpa-in       λ              ⋆
+                                                                                 msbe,A (1 ) = 2 Pr[b = b ] − 2 .
+                                                                                                                 1
+
+B can break the the ind$-cpa property of (Enc, Dec).
+More precisely:                                                    We say that a MSBE scheme is cpa-secure against
+                                                                   insiders if Advcpa-in        λ
+                                                                                   msbe,A (1 ) is negligible in the security
+                                      ind$-cpa        λ
+         Pr[W6 ] − Pr[W7 ] ≤ Adv(Enc,Dec),A (1 ).                  parameter.
+                                                                      The conditions on N0 and N1 in the game ensure
+   Combining the individual inequalities we find that that A cannot trivially win by looking at the size of
+there exists adversaries B1 , . . . , B5 such that                 the ciphertext. PURBs allows for suites with different
+                                                                 groups (resulting in different size encodings of the cor-
+Advcca2-out   λ           cca2         λ
+     msbe,A (1 ) ≤ r AdvKEM,B1 (1 ) + AdvΠ,B2
+                                                   ind$-cca2 λ
+                                                             (1 ) +responding IES public key) and for suites to use dif-
+                                                                   ferent authenticated encryption schemes (that could
+                   Advsuf         λ            ind$
+                       MAC,B3 (1 ) + AdvMAC,B4 (1 )+
+                                                           λ
+                                                                   result in different sizes of encrypted entry points).
+                   Advind$-cpa
+                       (Enc,Dec),B5  (1 λ
+                                          ),                       Since PURBs must encode groups and entry points
+                                                                   into the header, we mandate that for each suite the
+completing the proof.                                              number of recipients is the same in N0 and N1 . This
+
+                                                             29
+assumption is similar to requiring equal-size sets of      • a public key Y ;
+recipients in a challenge game for single-suite broad-                                                          $
+                                                           • a challenge hX ⋆ , k ⋆ i, where depending on bit b ←
+cast encryption [4]. As in broadcast encryption, if this                                     ⋆                  $
+                                                              {0, 1}, we have k ⋆ = H(Y x ) if b = 0 or k ⋆ ←
+requirement is an issue, a sender can add dummy re-
+                                                              {0, 1}l(λ) if b = 1;
+cipients to avoid structural leakage to an insider ad-
+                                                           • access to a Decap(·) oracle for all but X ⋆ .
+versary.
+                                                         At the start of the game, B will set pki = Y , so that
+   We will show that
+                                                         the public key of recipient i matches that of its IES
+               cpa-in   λ            cca2    λ           KEM challenger. Note that B does not know the cor-
+            Advmsbe,A (1 ) ≤ 2d · AdvKEM,B (1 ),
+                                                         responding private key yi . For all other recipients h,
+where d is the number of recipients in which N0 and B sets (skh = yh , pkh = Yh ) = MsPURB.KeyGen(Sh ).
+N1 differ.                                               As A plays an ind$-cpa game, B does not need to use
+Proof. Similarly to Barth et al. [4], we prove recipient the Decap(·) oracle (in fact, for ind$-cpa recipient pri-
+privacy when the sets R0 and R1 differ only by one vacy ind$-cpa security of the IES KEM suffices).
+public key in one suite. The general case follows by a     If b = 0 in the IES-KEM challenge, then B sim-
+hybrid argument. Consider the following games:           ulates  G0 , and, If b = 1, B simulates G1 . Hence, if
+                                                         A distinguishes between G0 and G1 , B wins in the
+Game G0 .                                                ind$-cca2 IES-KEM game. Therefore:
+This game is as the original recipient-privacy ind$-
+cpa game where b = 0 and pki = R0 \ R1 , pkj =                     |Pr[W0 ] − Pr[W1 ]| ≤ Advcca2        λ
+                                                                                                KEM,B (1 )
+R1 \ R0 , where the public keys pki and pkj are of the
+same suite S.                                             G1 <–> G2 .
+                                                         The proof follows the same steps as the proof of G0
+Game G1 .                                                ¡–¿ G1 . Therefore:
+As in G0 , but we change how a key ki⋆ correspond-
+ing to the recipient i is computed in HdrPURB.Encap                |Pr[W0 ] − Pr[W1 ]| ≤ Advcca2        λ
+                                                                                               KEM,B (1 ).
+for the challenge ciphertext. Instead of computing
+ki⋆ = H(Yix ) (where Yi = pki ) as in step (2) of          Let d be the number of recipients that differ in N0
+                             ⋆ $         λH              and  N1 . Then by repeating the above two steps d
+HdrPURB.Encap, we set ki ← {0, 1} . As the chal-
+lenger generates fresh public keys for each encryption   times  in a hybrid argument, we find that:
+query and thus a fresh key ki , and does not have to
+                                                                   Advcpa-in    λ              cca2
+                                                                       msbe,A (1 ) ≤ 2d · AdvKEM,B (1 ),
+                                                                                                        λ
+answer decryption queries, it does not need to mem-
+orize ki⋆ .
+                                                         as desired.
+Game G2 .
+As in G1 , but we change the random sampling ki⋆
+in HdrPURB.Encap for the challenge ciphertext with
+ki⋆ = H(Yjx ) = kj⋆ where Yj = pkj . The game now
+is the original recipient-privacy ind$-cpa game where
+b = 1.
+
+Conclusion. G0 represents the recipient-privacy
+game with b = 0 and G2 recipient-privacy game with
+b = 1. If A cannot distinguish between G0 and G2 , A
+does not have an advantage in winning the recipient-
+privacy game.
+  Let Wi be the event that A outputs b⋆ = 1 in game
+Gi .
+ G0 <–> G1 .
+If A can distinguish between G0 and G1 , we can build
+a distinguisher B against the ind$-cca2 security of the
+IES KEM. Recall that B receives, from its ind$-cca2-
+KEM challenger,
+
+                                                       30
+
