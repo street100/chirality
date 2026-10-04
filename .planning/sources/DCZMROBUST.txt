@@ -1,0 +1,1370 @@
+Robust Declassification
+Steve Zdancewic
+Andrew C. Myers
+Cornell University Computer Science Department
+Upson Hall Ithaca, NY 14853
+
+
+
+zdance, andru @cs.cornell.edu
+
+Revised June 20, 2001
+
+Abstract
+Security properties based on information flow, such as
+noninterference, provide strong guarantees that confidentiality is maintained. However, programs often need to leak
+some amount of confidential information in order to serve
+their intended purpose, and thus violate noninterference.
+Real systems that control information flow often include
+mechanisms for downgrading or declassifying information;
+however, declassification can easily result in the unexpected
+release of confidential information.
+This paper introduces a formal model of information
+flow in systems that include intentional information leaks
+and shows how to characterize what information leaks.
+Further, we define a notion of robustness for systems that include information leaks introduced by declassification. Robust systems have the property that an attacker is unable to
+exploit declassification channels to obtain more confidential information than was intended to be released. We show
+that all systems satisfying a noninterference-like property
+are robust; for other systems, robustness involves a nontrivial interaction between confidentiality and integrity properties. We expect this model to provide new tools for the characterization of information flow properties in the presence
+of intentional information leaks.
+
+1 Introduction
+Information flow control has for some time offered the
+promise of a higher-level approach to maintaining the conThis research was supported by DARPA Contract F30602-99-1-0533,
+monitored by USAF Rome Laboratory. The U.S. Government is authorized to reproduce and distribute reprints for Government purposes,
+notwithstanding any copyright annotation thereon. The views and conclusions contained herein are those of the authors and should not be interpreted as necessarily representing the official policies or endorsement,
+either expressed or implied, of the Defense Advanced Research Projects
+Agency (DARPA), the Air Force Research Laboratory, or the U.S. Government.
+
+fidentiality and integrity of data. Policies for the flow of information, such as noninterference [8], have the advantage
+over access control policies in that they can conveniently
+express precise, system-wide restrictions on the flow of sensitive data. The use of information flow controls has been
+only partially successful, however. Enforcement mechanisms have often been overly restrictive, preventing useful
+systems from being built. An even greater difficulty is that
+real systems often do leak some amount of confidential information, by intention. For example, even a program that
+checks passwords leaks a small amount of information (in
+an information-theoretic sense) about the actual passwords,
+when queried with an incorrect password.
+To accommodate programs that leak information by design, information flow controls often include some notion
+of declassifying information (downgrading the sensitivity
+labels on the data). Because the use of declassification may
+violate information flow policies, its invocation is limited to
+appropriately trusted subjects. One difficulty with the addition of a declassification mechanism is deciding when the
+declassification is appropriate. Once a channel is added to
+the system along which sensitivity labels are downgraded,
+there is the potential for the channel to be abused to release
+sensitive information other than that intended.
+For example, consider a subroutine that checks passwords. If a user has access to another subroutine that allows the user’s own password to be modified freely, this
+pair of routines can be used to launder sensitive data one bit
+at a time, as follows. A sensitive boolean value is encoded
+in the password that the user assigns himself; this value is
+then laundered by checking whether the user’s password is
+one of the encodings. Thus, the declassification needed
+in order to reduce the sensitivity labels on the password
+checker’s result—so that it can function as intended—can
+be exploited to leak other information as well.
+In some systems for information flow control, such as
+the decentralized label model [16], labels can be assigned
+to these subroutines to prevent this exploitation of declassification. However, the underlying problem still exists: how
+
+to determine when declassification is not being exploited. In
+this paper, we explore this issue, developing a formal model
+for identifying what information is actually leaked by programs that contain intentional information leaks, under various assumptions about the abilities possessed by attackers
+who are attempting to steal confidential data.
+We consider two kinds of attackers: First, there are passive attackers who are able to imperfectly observe the state
+of a computational system as it evolves: some aspects of the
+system state are observable, and others are not. Given such
+a system, we can characterize what information passive attackers may be able to learn through observation alone. Second, we consider active attackers who are able not only to
+observe the behavior of the system but also to modify it.
+Our formal model is sufficiently general that it can capture both changes to the data used by the program and also
+changes to the execution of the program. Active attackers
+are of interest because we wish to build intrusion-tolerant
+systems. By modeling active attackers formally, we can determine what confidentiality guarantees can be offered in a
+partially compromised system, and relate the degree of system intrusion to bounds on the information leaked.
+The major contribution of this paper is the definition of
+when a computational system is robust with respect to an
+active attacker. Given a system that contains some intentional flows of confidential information, the system is robust with respect to a class of active attackers if these attackers can learn no more about the confidential information
+through active attacks than they can through passive observation. Equivalently, a system is robust if the intentional information leaks that it contains cannot be exploited through
+active attack to learn more than was intended. In accordance with this intuition, we are able to prove that a system
+containing no information leaks is also robust. By giving
+examples of robust and nonrobust systems, we demonstrate
+that robustness is an useful, nontrivial property of computational systems that results from an interaction between the
+confidentiality and integrity properties of the system.
+
+2 System Model
+
+ 
+
+
+
+
+ 
+  
+!
+"# %$&' "$( )*+ ,)-
+.$./0)
+ 1 $ /2 ) 
+3
+
+54,
+ $ 6 ) 87-797:6<;>= $
+?"@A 3
+3CBEDGF
+DHI
+ 
+J5KL9MBNF
+
+
+J5KLOBNF
+JOKL<BPNFRQ1 SUT V J5KL9MBPNF
+MXWZY
+The set of traces for the system  is completely determined
+
+consists of a set of states, , and
+A system
+a transition relation
+. We use
+, etc.,
+to range over the elements of , and we write
+if
+the pair
+is in the relation
+. We further assume
+that the relation
+is reflexive: for each
+we have
+. If
+and
+are systems
+over the same set of states, we write
+for the system
+.
+A trace of a system is any finite sequence
+where
+. If is a trace, we
+write
+for the
+state in the trace. For any state in ,
+we use the notation
+for the set of traces starting at
+. The set of all traces of is denoted by
+:
+
+by its relation
+.
+Following previous work on state-based models of computation [2], we write
+if the trace is stutterequivalent to . In what follows, we consider traces equal
+up to stuttering, but we will be explicit about using equivalence where it makes the exposition clearer. We also
+extend the use of to sets of traces. If and
+are sets of
+traces, then
+whenever they contain the same traces
+modulo , formally:
+
+3\[]3 
+
+3
+
+[
+^_[!^ 
+
+3
+
+^
+
+^
+
+[
+
+[
+Ba`:30b^c7ed>3  b^  7f3g[h3  FCijBk`3  0^  7ld>3mm^c7f3*[h3  F
+
+Note that identifying traces up to stutter-equivalence is
+compatible with our assumption that the relation
+is reflexive because extra “null” transitions
+can be eliminated from the trace. If
+and
+then
+.
+We also use the notation
+to mean stuttering equivalence of sequences from an arbitrary set ; that is if
+we write
+whenever and are stuttering equivalent.
+
+3  tJOKuL5BPvF
+
+no
+3pqJ5KL5BNF 3r[s3 
+[
+x [|y
+x wy
+
+x y"hw{z
+
+2.1 Views of a System
+The rest of the paper is structured as follows. In Section 2, we introduce a formal model for the computational
+system. We define a simple security property that captures
+possibilistic information flow within the system, and formally describe a passive attacker. Section 3 illustrates the
+system model using the password-laundering example. In
+Section 4, the model of an active attacker is developed; robust declassification is then defined and some of its more
+interesting properties are shown to hold. In Section 5, we
+conclude with some discussion about the related work, the
+benefits of these models, and possible future applications.
+
+
+
+}
+
+A view of the system is an equivalence relation
+on . An equivalence relation corresponds to an ability to
+distinguish different states of the system ; the more distinctions made by the relation , the more information is
+known about . Views correspond to security domains or
+clearance levels because they describe a portion of the state
+accessible to an observer.
+For example, consider the set of states
+consisting
+of pairs
+, where
+ranges over some high-security
+data and ranges over low-security data. An observer
+
+
+
+
+
+}
+
+~CuP
+
+
+~
+
+
+
+
+
+
+X5<l OZX:X
+O5X5<l<X
+
+ 
+Z>5<l>Z>
+O5X5<l<u
+}
+P>55l ZOZ>:u}P><Z>5<l5X
+P>55l ZOZ>:u}
+ P><Z>5<l5>
+The universal relation, which we write }  , relates ev-
+
+with low-security access (only permitted to see the component) can see that the states
+and
+are different (because
+), but will
+be unable to distinguish the states
+and
+. Thus, with respect to this view ( ):
+
+ery state to every other state. It corresponds to having no
+knowledge of the state of the system. Conversely, the identity relation, given by
+, corresponds to perfect information about the state of the system: any two states can be
+distinguished. If
+is a view of , we write
+for the
+equivalence class of the state with respect to .
+Let
+be the set of all views of the system. This
+set forms a complete lattice in which the equivalence relation
+is less than the equivalence relation
+(written
+) whenever
+as sets. Under this
+ordering,
+is the top of the lattice and
+is the bottom element. The lattice join operation,
+, is given by
+intersecting the relations, and the meet operation, , is the
+transitive closure of the union of the two relations. We write
+whenever
+and
+.
+Higher elements in the lattice represent more information about the state of the system, lower elements represent
+less information. Two elements may be incomparable, and,
+in general,
+is not distributive. See Landauer and Redmond [9] for a more detailed description of this lattice and
+its relation to unwinding conditions for noninterference.
+
+c BRF
+}
+} _  } 
+}
+
+}
+
+}
+
+
+
+
+
+ :a
+}
+
+}  r} 
+
+}£¤g}
+
+}  b}
+
+}
+¡
+
+}
+
+}h¥ }
+
+¢
+
+cBRF
+
+2.2 The Security Property
+
+
+
+¦v§gB}&F
+
+3ªC}
+3
+
+
+
+}
+
+3¨©J5KL5BNF
+
+}
+
+¦N§gB}&F
+
+}
+
+}
+
+define:
+
+`   » 7O¼P  Rn¹ }
+±¹²(³ M BP }&Fv[r±c²(³ Ml½ B´ }&F
+We characterize our security predicate, ¾¿B}µF , in terms
+of the information lattice cBRF by simply requiring that the
+
+induced observational equivalence corresponds to no more
+information than was originally known.
+
+}
+
+3
+
+`D f« 7-7971¬®­9¯BE3<F X7OBE3ªC}&F(BDGFv 3CBEDGF° 
+The intuition behind 3ªC} is that a passive attacker who is
+able to distinguish states only up to } will see the trace
+3 generated by the system as the sequence of equivalence
+classes. An observation of system  with respect to starting
+state  and view } , written ±c²1³9MB´ }&F is given by:
+
+
+
+Definition 2.1 ( -Secure System) A system
+is secure
+with respect to passive attacker
+if and only if all equivalent states are observationally equivalent. Formally:
+. Whenever satisfies this property we write:
+
+¹º}   }
+
+}
+
+}
+
+
+ ¶ h¦N§gB}&F
+"
+
+This predicate tries to capture the idea that there is no (possibilistic) information flow to an observer with view . Any
+two -equivalent states and must generate equivalent
+observations when the system is run. Unfolding the definition of
+yields the equivalent statement:
+
+}
+
+The ordering
+yields a way of comparing how much
+information is declassified by a system relative to some
+initial information about the system. The view relation
+describes a passive attacker, a principal able to observe
+the system and deduce information about the state. Systems that preserve a view are said to satisfy the security
+predicate
+; intuitively a system satisfies
+if
+an observer with information given by cannot learn anything by watching the system run. We now formalize this
+intuition.
+Given a trace
+, the -view of , written
+, is simply the sequence of equivalence classes of states
+in :
+
+¦v§gB}&F
+
+c± ²(³9MBP´1}µF Q1 S®T 3ªC}·¶¸3mhJ5KL-MBPNF1
+±c²1³9MB´ }&F is the set of all possible sequences of equivalence classes under } that might be observed by watching
+the system whenever it starts in state  .
+The function that maps  to ±c²(³ M BP´1}&F induces another
+equivalence relation, written ¹º} , on  . This relation can
+be thought of as the information that might be learned by
+watching  through the view } : two states are equivalent
+only if the possible traces leading from these states are indistinguishable under } . To say that a system  induces
+this observational equivalence ¹ } with respect to } , we
+
+¶ h¦N§gB}&F
+
+
+
+}
+
+
+
+ ¶ h¼¦N§gB}&F
+"
+`u  » 7lm} :À ±c²(³-MBP´1}µF¤[r±c²1³fM ½ BP }&F
+Or, in terms of the traces of the system:
+
+ ¶ h¼¦N§gB}&F
+"
+`  Á 7 m} :À `3btJ5KL9MBNF17
+d>3  ¥J5KL(M ½ BPvF17OBE3ªC}&F2[8BE3  ª.}µF
+
+We now make a few observations about our security
+predicate and its interaction with our notion of view.
+First, note that an observer can only gain information
+by watching the system run; information is not lost or destroyed by watching the system.
+Proposition 2.1 For any system
+that
+.
+
+}  g¹º}
+
+ and view } it is the case
+
+One consequence of this monotonicity property is that
+whenever
+holds, the views of two states coincide with their observations:
+.
+
+Â¶ h¦N§gB}&F
+
+}Ã©¹º}
+Next, note that for every system  both Â¶ h¦N§gB}  F
+and "¶ h¦N§gB} vF hold, but for different reasons. In the
+
+former case, no interesting observations can be made about
+the system and consequently there are no channels through
+which information could flow. In the latter case, the observer already has complete information about the system
+state, and so could not learn anything by watching it run.
+
+This last statement may be somewhat surprising, because
+a
+-observer may learn what nondeterministic choices are
+made in a particular trace of the system. In our model of information flow all of the “interesting” information is found
+in the initial state of the system—which is unknown to the
+passive attacker—and that the actual transitions are “uninis already known to
+teresting.”1 The transition relation
+the observer.
+
+}
+
+We have chosen this model because it is simple, fairly
+general, and it suffices to describe our ideas about robust declassification. By comparison, event and state-event based
+models [22, 7, 8, 11, 12] take the dual position that only
+the transitions of the system are of interest (they correspond
+to augmenting our relation
+to include labels, the events
+observed from outside the system).
+To some extent, the difference between state-based systems and labeled-transition systems is only a matter of modeling: each approach can simulate the other with appropriate encodings [5]. For example, the state can keep track of
+the event (label) of the most recent transition, or even the
+entire history of the computation. State-based approaches
+have been advocated in the past [4], although our definition of security differs from traditional noninterference in
+that purge functions are not used. The combination of taking states modulo -equivalence and traces up to stutterequivalence, yields essentially the same result.
+
+}
+
+Equivalence relations over states appear in all of these
+formulations in the guise of unwinding relations [8, 20,
+13, 12] and the closely related notion of simulation relations [10]. The difference between unwinding relations and
+views is that rather than starting with an event system and
+trying to find a consistent unwinding relation as a means of
+establishing a security property, we start with a view of the
+system and determine how the view is altered by information leaks inherent in the system. We intend that the definitions of attack and robust declassification developed in what
+follows be applicable to richer system models, but we leave
+to future work such generalization.
+
+ÄÅ_ÆÈÇ
+
+1 In the terminology of Mantel’s Assembly Kit [11], all high-security
+events, i.e. those transitions in the set
+, are adaptable.
+
+2.3 Multilevel Security, Confidentiality, and Integrity
+So far, our definition of information flow security has
+been motivated from the point of view of protecting the confidentiality of data with respect to one view of the system,
+. For a system with multilevel confidentiality concerns,
+and assume that
+we take a lattice of security domains
+there is a lattice-homomorphism
+from
+into
+.
+This homomorphism maps a domain
+to a corresponding view relation
+. Note that because we
+require the map
+to be a homomorphism,
+must contain top and bottom security clearances that
+are sent to the “omniscient” and “null” views of the system,
+respectively. Write
+for the image of
+under .
+The definition of
+can also be used to indicate
+when computation depends on low-integrity data. Thus, we
+may specify integrity constraints about a system by simply giving another lattice of integrity levels, , and corresponding equivalence relations,
+for
+. Although
+integrity relations are treated by the formalism in the same
+way as the confidentiality relations, their meaning is different. Confidentiality equivalence says that two states are
+equivalent from the observer’s point of view, whereas integrity equivalence says that two states are equivalent from
+the point of view of a user who relies on the state. Two
+states are equivalent if the differences between them are
+unimportant. If the system satisfies the security property
+, the “important” aspects of its behavior are unaffected by “unimportant” differences between the states. Because confidentiality and integrity are expressed in terms of
+observational equivalence, the same security property enforces both.
+can
+As an example of how the lattice structure of
+be used to reason about a multilevel security system, consider the problem of trying to determine which principal’s
+information has been leaked by the system. We assume that
+the declassifications in the system occur under some principal’s authority. Clearly, someone with top-level clearance
+(someone who knows everything about the system) could
+have leaked the information. A more interesting question to
+ask is: What is the lowest security domain that could have
+authorized the declassification?
+It is possible to assign responsibility for the declassification based on the security clearances in
+. We construct the set of security domains whose available information about , together with the information represented by
+, can explain the observed behavior in
+. This is
+the following set:
+
+}
+
+ÉÊ
+
+ÉÊ
+Ì¬ Ëf¬
+É¤Ê
+ÍÃÉ Ê
+}Î&{cBRF
+¬ÌËf¬0ÏRÍ2Ð }Î
+¬ÌË-¬GBÉ Ê F
+¦N§bBGÐF
+
+cBRF
+
+ÉÊ
+
+Ó,Ô
+
+¬ÑË-¬
+
+ÉÒ
+Õ"É¤Ò
+
+¦N§gBÓ Ô F
+
+cBRF
+
+}
+
+
+
+ÉÊ
+
+±c²(³<BP´1}&F
+
+Ö  }Îh¶e¹º}  ×B}Î,¡Cp} F1
+The join B}Î©¡CØ} F represents the sum of information
+available to security domain Í and the information known to
+
+cBRF
+
+the viewer of the system. When the join is higher in
+than
+, the principal whose view is
+has access to
+enough information to cause the apparent declassification.
+If the lattice
+is distributive, we can pinpoint the least
+security domain that could have been responsible for the
+declassification by simply taking the greatest lower bound
+. By
+on the members of , namely
+distributivity,
+is guaranteed to be an element of itself.
+It is the smallest level of information that, together with
+is sufficient to explain the -view of the system. If
+is
+not distributive, any one of the
+-minimal elements of
+could have declassified information sufficient to cause the
+evident information flow.
+
+¹ }
+
+}Î
+
+É¤Ê
+
+Ö
+
+}Ù
+
+}Ù|+ÚZ¬®² } Î ÖÖ 
+
+}
+
+ÉÊ Ö
+
+
+
+To illustrate the model, let us consider the example of the
+attack discussed in the introduction, in which a password
+system is used to launder confidential information.
+To model that scenario, we assume that the state of the
+. The composystem consists of a 5-tuple
+nent
+is the time—0 indicates that the password
+checker has not run yet, and 1 indicates that the password
+checker has completed. In more realistic examples, this
+simple notion of time could be replaced with the program
+counter of a computer, but this suffices for our discussion.
+The component is a bit representing some high security
+data that should not be leaked to external users of the system. For simplicity, we assume that there is only one user
+password in the database, and its value is a bit given by the
+component . The external user submits a query, , which
+will be compared against by the password checker. If
+and match, the password checker toggles the value of the
+boolean , which stores the result of the query. If and
+are not the same, the password checker leaves the value of
+unchanged.
+The execution of the password checker can be given by
+the transition relation below:
+
+EÛ1 ~CPÜ.uÝ>Þe
+
+¹º}
+BRF
+EÛ1 ~CPÜ.uÝ>ÞeN¹º}¼ .EÛ  u~  PÜ  Ý  Þ  
+BEÛvÂÛ  FCiBÝtÝ  FCiBEÞtÞ  FiBEÛv « À BÌÜbÜ  FF
+
+Ý
+
+Þ
+
+Ü
+
+Ý
+
+Þ
+
+Û1u~.Ü.uÝ>Þeß
+ «« u~.Ü%Ü% « à
+ « u~.Ü%Ü%9A« fà
+ « ~CPÜ.Ý> ]
+ ~CPÜ.Ý>-Af]
+
+Ü
+
+Ü
+
+Ý
+
+ Û1u~.Ü.uÝ>Þe
+AZu~.Ü%Ü%9Af (ÜgtÝ , toggle Þ )
+AZu~.Ü%Ü% ««  (ÜgtÝ , toggle Þ )
+AZu~.Ü%Ý>  (Ü{h Ý , leave Þ )
+AZu~.Ü%Ý>-Af (Ü{h Ý , leave Þ )
+
+An external user of the system is only able to directly see
+the value of the query submitted to the password checker,
+the result that the password checker returns, and that the
+password checker has completed its computation (time has
+passed). This leads to an equivalence relation, , given by:
+
+EÛ1 ~CPÜ.uÝ>ÞeN}¼ Û  ~  Ü  uÝ  Þ  
+BÛtÛ  FCiBÝtÝ  FCiBEÞhÞ  F
+
+}
+
+Ü
+
+Now suppose that the owner of the password alters
+based on the value of the high-security data before the
+password checker is run. Because we’ve assumed that both
+the high-security data and the password are represented as
+bits, the simplest variant of such an attack is to copy the high
+security data into the password. This attack corresponds to
+adding some transitions2 to the system above:
+
+~
+
+ « u~.Ü%Ý>Þlß*  « u~.u~.Ý>Þe
+
+Now, as expected, the observational equivalence induced on
+the attacked system
+is not the same as the one induced
+by the original system . We have:
+
+
+
+
+EÛ1u~.Ü%Ý>Þlv  º}¼ %EÛ  ~  Ü  uÝ  Þ  
+BÛtÛ  F.iÁBPÝtÝ  FCiÁBÞtÞ  Fi
+BEÛN « À Üb2Ü Zá ~g¥~ Zá Übt~ á ~g2Ü  F
+
+~
+
+Ü
+
+Ü
+
+
+
+}
+
+3 An Example
+
+Û& f« -Ae
+
+
+
+Let be the password checking system just described.
+The external user of the system can learn some information
+about the password , namely whether it matches the query
+they submitted, by watching the system run. Thus the system induces an observational equivalence
+which is
+:
+strictly higher in the information lattice
+
+Stating the equivalence relations in this way, it is easy to
+see that the external observer can possibly learn the value of
+by watching the system run. The external observer can
+distinguish any two states based on the run of the system
+and just when is not related to via
+. Negating
+the right hand side of the equivalence above yields:
+
+~
+
+
+
+
+
+
+
+
+
+
+
+   }
+
+BÛt Û  F á BPÝgt Ý  F á BÞgt Þ  F á
+BEÛN « iµÜ{{ Ü  im~¥ ~  iÈÜ!
+ ~  ib~{2 Ü  F
+
+Û& «
+~
+
+This says that the external observer can see when time has
+passed, when changes, when changes, or when
+and
+,
+and
+. Some information about
+has been leaked.
+As this example shows, the equivalence relations induced by a system may be quite complex.3 Note that the attack just described doesn’t leak all of the information about
+because when
+, copying it into the password doesn’t
+lead to any new behavior in the system (with respect to observations through view ). A more savvy attacker might
+
+Ý
+
+Ü{Ã~ Ü  ~ 
+
+~
+
+ÜÂh Ü
+
+~b{Ü
+
+2 We use the subscript
+
+â
+
+Þ
+
+}
+
+to indicate that these are transitions introduced
+by an attacker.
+3 In this setting, because there are only two possible values for , ,
+etc., more information is leaked than when more values are possible. The
+reason is that
+and
+implies that
+, which, in general
+is not true. We have made use of this kind of reasoning to simplify the
+description of the equivalence relations.
+
+jã æhå ç
+
+ä æhå ç
+
+ã æ ä
+
+ã ä
+
+Þ
+
+~
+
+Ü
+
+also toggle whenever he copied into , thus indicating
+that does in fact contain . This smarter attack adds these
+transitions:
+
+Ü
+
+~
+
+ «« ~CPÜ.uÝ> « ]*  «« u~.u~.Ý>-A«f
+ ~CPÜ.uÝ>9Af]*  u~.u~.Ý> 
+The equivalence relation induced by   now is given by:
+EÛ1 ~CPÜ.Ý>Þe¹ }¼ %Û  u~  PÜ  Ý  Þ  
+BEÛvÂÛG« aFiBÝtÝlkFiBÞtÞlkFi
+BEÛN À BÌÜbÜ  F á BP~g!~  FF
+Ûb «
+
+Reading off the negation, we see that an attacker can distinguish states whenever
+and
+and
+,
+that is, it is possible for the observer to learn the complete
+information about the initial state of the system.
+
+~rè
+ ~<
+
+Ü|
+ Ü:
+
+Clearly this simple password system is not secure with
+respect to an attacker who has the ability to both alter one
+piece of high-security data (the password) based on another
+( ) and communicate that this change has been done (toggle
+). On the other hand, if the attacker may only toggle
+no additional information is leaked. In what follows, we
+develop a methodology for characterizing systems in terms
+of their robustness against different kinds of attacks.
+
+Þ
+
+~
+
+Þ
+
+4 Robust Declassification
+This section examines declassification in a system, specifies a class of attackers that is interesting from the information-flow perspective, and defines robustness for systems
+with respect to this class of attackers.
+Having defined information flow in terms of the lattice
+, we are now in a position to consider
+of information,
+declassification of data. The starting point for our notion of
+declassification is that any system that leaks information—
+any system that does not satisfy
+—can be thought of
+as containing declassifications. A passive attacker may be
+able to learn some information by observing the system but,
+by assumption, that information leakage is allowed by the
+security policy.
+We first define active attackers: principals that may alter
+the system in an attempt to learn secret information.
+
+BRF
+
+¦v§gB}&F
+
+Another common means of specifying attackers is to require that they are programs running concurrently with the
+system (for example, in process calculi such as CSP [21] or
+the Spi calculus [1]) or perhaps more limited processes (for
+example, restricted to polynomial-time probabilistic computation).
+Our concern is that an attacker will be able to exploit the
+information learned via declassification, or simply the fact
+that a declassification occurs, to cause a system to divulge
+more information than permitted by the security policy.
+In our model attackers are able to change the behavior
+of the executing system. For example, in a system that is
+a single-computer program, the attacker might overwrite
+memory locations or registers of the machine. As in Section 3, we model these changes as an attack transition relation
+that performs the change to the state. The power
+of the attacker can also be captured simply by the attacker’s
+view
+, because any attack must be secure with respect to
+:
+
+}
+
+¿
+}
+
+}
+
+Definition 4.1 ( -Attack)
+-attack is a system
+An
+.
+
+}
+é¶ Â¦N§gB}  F
+
+éØ 
+
+  such that
+
+é¶ Â¦N§gB}F
+
+Note that the requirement that
+is essentially
+the fair environment assumption: The attacker must not
+know the secret already (or be able to learn it from means
+to mean
+other than the system in question). We use
+the set of all attacks with respect to the view
+.
+Given an attack and a system , both specified in terms
+of the same set of states , the attack on by is just the
+union of the systems:
+. This means of composition
+is justified by our possibilistic interpretation of information
+flow: the attacker will learn more information if it is possible for a trace in the new system to distinguish one state
+from another.
+
+é
+
+
+ /jé
+
+
+
+êgB}F
+}
+ é
+
+4.2 Robust Systems
+Given a system  and an attacker’s view of the system
+} , we would like a way to characterize classes of attacks
+drawn from the set ê*B}´F . The first such characterization,
+
+on which all our other classifications are based, is robustness:
+
+4.1 Active Attacks
+What constitutes a valid attack on the system? We would
+like to model ways that an attack can affect the confidentiality properties of the system. Typical assumptions about the
+attacker in an information-flow setting are that the attacker
+can make (perhaps limited) observations of the system and
+draw inference from those observations—passive attacks.
+
+Definition 4.2 (Robust Declassification)
+A system
+is robust with respect to the class
+of attacks if for all attacks
+in ,
+it is the case that
+. To indicate that
+is robust in this way, we write:
+
+ë "êgB}  F , 
+é¥
+Bn/béF(º}     ¹º}  
+
+Â¶hìÁB ë F
+
+ ë
+
+Á/
+
+This says formally that observing the attacked system
+reveals no more information than watching the original
+system .
+By identifying interesting subsets of attacks from which
+the system is immune, we can better understand its information flow properties. Conversely, if we can be reasonably
+sure that the the only attacks on the system are ones for
+which the system is robust, we believe the system is secure.
+As with any formalization of attacks, we aren’t guaranteed
+anything about attacks that fall outside our model. Also, we
+can never hope to prevent all attacks against every system.
+We see our results as tools for mapping the landscape of attacks, information flow systems, and their interaction with
+declassification.
+The first interesting lesson we learn from this formalization is that all systems that are secure with respect to
+are
+robust to all attacks from that view. Intuitively, whenever
+running the system reveals no information to the attacker,
+there is no way for an attacker to boost their information of
+the system by modifying its behavior.
+
+é
+
+
+
+}
+
+Theorem 4.1
+If
+
+¶ h¦N§gB}F then "¶ hìÁBê*B}NFF .
+Proof:
+Let é be an attack in ê*B}  F . Then, by definition of an attacker, we have é¶ h¦N§gB}  F . From
+Proposition 2.1 and the definition of ¦N§gB}  F it follows
+that ¹ }  &o}  , and hence Â¶ h¦N§gB¹ }  EF and also
+é¶h¦N§gB¹ }%EF . From Lemma A.1 (its proof is in the Appendix) it follows that BPm/0é Fc¶ h¦N§gBP¹º}.aF , from which
+we obtain BPn/0é F9 }%  í¹º}C as required.
+î
+This result justifies to some extent the use of ¦v§gB}  F
+as a strong notion of security—not only does it guarantee
+information flow properties of the system  with respect to
+}  , it also says that  is not susceptible to any attacks by
+
+such an observer either.
+Clearly there are other sets of attackers for which any
+system is robust. For example, let be the set of attacks
+such that attack transition relation
+is contained in the
+view
+. Then any system (even one that does not
+satisfy
+) is robust with respect to . The proof is
+a simple inductive argument. However, this is a particularly
+limited class of attackers that are unable to alter any part of
+the state they are able to observe, and so it is not particularly
+useful.
+In order to formulate a more useful class of attackers
+for which the system is robust, we describe the relation between information learned by certain attackers and the security properties of a system that is not secure with respect to
+. We first construct the iterated observation of a system,
+, which can be thought of as the least view refining
+for which is secure. The definition of iterated observation is the following:
+
+ë
+
+¹º}  
+¦N§gB}  F
+
+}
+ ; }  
+}
+
+
+
+
+
+
+
+ë
+
+ 4 º}.8Q1 S®T } 
+ ;eï $ º}.8Q1 S®T ¹  ; º }%®
+´ðñº}   Q1 S®T ò ;>W ð  ;  }  
+The least fixed-point specified by the last definition exists
+because cBRF is a complete lattice and Proposition 2.1 implies that the iterated observation forms the ordered chain:
+}   c }      )  }     ó }     797-7
+As we desired, any system is secure with respect to its ô iterated view:
+
+Proposition 4.1
+Any system, , and view
+
+
+
+} satisfy "¶ h¦N§gBPðñº}%aF .
+
+The following proposition states that the observational
+equivalence generated by a system operates monotonically
+on equivalence relations.
+Proposition 4.2
+then for any system ,
+If
+
+}   } 
+
+ ¹º}     c }   .
+
+Finally, we give a bound on information leaked.4
+Theorem 4.2
+Let be a system and let
+be an
+-attack such that
+
+
+}
+
+} be a view in cBRF . Let é
+é¶ h¦N§gBPðñº}%aF . Then
+Bn/béF(º}      ð º}  7
+Proof: From Proposition 4.1 we have Â¶ h¦N§gBP´ð´º}CEë F ,
+and, by using Lemma A.1, it follows that for any éè
+that BPn/bé Fc¶ h¦N§gBPðñº}%aF . Consequently,
+Bm/béF(  ð  }%U   ð º}%7
+Propositions 2.1 and 4.2 show that
+
+BPm/0é F(º}%  ¨BPn/0é F9  ð º}%®
+and we obtain the required result by transitivity of
+
+î
+
+.
+
+How can we use this theorem to help understand the behavior of a system under attack? As we described in Section 2.3, the security property can capture both confidentiality and integrity aspects of a system. The equivalence relation
+can be thought of as describing either the maximal amount of information that can be learned by watching the system, or, perhaps more intuitively, as an integrity
+
+¹º}  
+
+4 In the proceedings version of this paper, Theorem 4.2 was claimed
+
+to be a generalization of Theorem 4.1, and was incorrect as stated. The
+version presented here is weaker in that it does not define a class of attacks
+against which is robust unless
+.
+
+õ
+
+õOö÷ Ç´øù æ õ÷ Ç´øù
+
+¹º}%
+
+property of the system. Two states related by
+are, in
+some sense, unimportant to the behavior of as observed
+by the attacker. Only attacks that force two such “unimportant” states to be “important”—by providing transitions
+that distinguish them—can cause additional information to
+be leaked by the system.
+We can use Theorem 4.2 to characterize attacks on the
+password checking facility described in Section 3. It is easy
+.
+to show that, for this particular system,
+It follows that any attack that satisfies
+cannot cause the system to leak information. The attacker
+that simply toggles (at time 0) falls into this class, as
+does the one that changes to a string not equal to .
+The attack that copies into , on the other hand, sends
+the states
+and
+to the states
+and
+, respectively. The
+first pair of states are
+-equivalent, whereas the second two are not. While Theorem 4.2 does not guarantee that
+such an attack will cause more information to be leaked, it
+does say that the attack lies outside those that the system is
+known to be robust against.
+The bound on information flow given by Theorem 4.2
+is not tight; it is possible to construct systems and attacks for which the estimated information flow given by
+is strictly more than the actual information learned
+by
+. However, the
+usefully bounds information flow for a variety of systems. Determining more
+precise bounds on what attackers can learn is a goal of future work.
+
+
+
+´ð´º}  !¹º}  
+é¶h¦N§gB¹ }  EF
+
+Þ
+
+Ý
+~
+« u~ $ PÜ. ~ $ Þe Ü  « u~ ) Ü%u~ $ Þe
+
+ « ~ $ u~ $ u~ $ Þe  « u~ ) ~ ) u~ $ Þe
+´ð´ }.
+
+´ð%º}  
+B*/¿é F9 }  
+
+Ü
+
+´ðñº}  
+
+5 Discussion and Conclusions
+There has been a fair amount of prior work on controlled
+declassification or downgrading mechanisms, or the formal
+characterization of systems incorporating them. The simplest and most standard approach to declassification is to
+restrict its uses to those performed by a trusted subject. This
+approach does not address the question of whether an information channel is created. Many systems have incorporated
+a more limited form of declassification. Ferrari et. al [6]
+augment information flow controls in an object-oriented
+system with a form of dynamically-checked declassification
+called waivers. Myers and Liskov [15] define a form of selective declassification that can be checked at compile-time,
+based on the authority of the declassifying process. However, these efforts provide only limited characterization of
+the safety of the declassification process.
+Intransitive noninterference policies [19, 17, 18] generalize noninterference to describe systems that contain restricted downgrading mechanisms. The work by Bevier
+et al. on controlled interference [3] is most similar to this
+work in allowing the specification of policies for information released to a set of agents. Their notion of agent largely
+
+agrees with the notion of a passive attacker defined here.
+None of this prior work addresses the issue of an active attacker. However, the results in this paper should also be applicable to specifying intransitive noninterference policies.
+Our notion of attack is clearly connected with refinement.
+In particular, the original system refines (has less nondeterminism than) the attacked system
+. is robust to
+the attack
+if the refinement preserves the equivalences
+given by
+. Another important direction for future
+work is to consider attacks that can remove transitions from
+, effectively causing some computation paths to become
+impossible.
+
+
+
+
+
+é
+¹  }.
+
+BP*/íéF 
+
+This paper makes a number of contributions to the problem of systems containing intentional information leaks
+that presumably arise from controlled declassification. Using a purely state-based system model and definition of
+a noninterference-like information flow property, we precisely characterize the information that is released to an arbitrary observer (passive attacker) of the system, described
+as an equivalence relation
+over the states of the system.
+The possible executions of the system, defined by its nondeterministic transition relation, generate a refinement of the
+view equivalence relation,
+. The difference between
+these two equivalence relations captures the information released to an observer. The lattice of information (whose
+elements are views of the system) is a powerful tool for understanding the information flow behavior of the system.
+
+}
+
+¹º}C
+
+The major contributions of this paper lie in the characterization of information flow in systems suffering some intrusion by an active attacker that is able to modify the state
+of the executing system. Making the reasonable assumption that the attacker cannot construct an attack that depends
+on the exploitation of information that it cannot observe directly, we obtain the expected property that an attacker cannot violate confidentiality if the system obeys the information flow security property. Importantly, for systems that
+contain intentional information leaks (do not obey the security property), we give a recipe for bounding the ability of a
+class of attackers to obtain information. From a description
+of the direct powers of observation of an attacker ( ), the
+relation
+is obtained, defining both a level of confidentiality that can be maintained, and a degree of integrity
+that must not be violated by an active attacker in order to
+preserve that confidentiality.
+
+¹º}.
+
+}
+
+We expect this model to provide new tools for the characterization of information flow properties in the presence
+of intentional information leaks and system intrusion. Because the model is state-based, it seems particularly applicable to language-based approaches to information flow control [14]. The connections to models of intransitive noninterference also deserve further exploration.
+
+References
+[1] M. Abadi and A. D. Gordon. A calculus for cryptographic
+protocols: The spi calculus. Information and Computation,
+148(1):1–70, January 1999.
+[2] M. Abadi and L. Lamport. Composing specifications.
+ACM Transactions on Programming Languages and Systems, 14(4):1–60, October 1992.
+[3] W. R. Bevier, R. M. Cohen, and W. D. Young. Connection
+policies and controlled interference. In Proc. of the 8th IEEE
+Computer Security Foundations Workshop, pages 167–176,
+1995.
+[4] W. R. Bevier and W. D. Young. A state-based approach to
+non-interference. In Proc. of the 7th IEEE Computer Security Foundations Workshop, pages 11–21, 1994.
+[5] R. De Nicola and F. Vaandrager. Three logics for branching
+simulation. Journal of the Association of Computing Machinery, 42(2):458–487, 1995.
+[6] E. Ferrari, P. Samarati, E. Bertino, and S. Jajodia. Providing flexibility in information flow control for object-oriented
+systems. In Proc. IEEE Symposium on Security and Privacy,
+pages 130–140, Oakland, CA, USA, May 1997.
+[7] J. A. Goguen and J. Meseguer. Security policies and security
+models. In Proc. IEEE Symposium on Security and Privacy,
+pages 11–20, Apr. 1982.
+[8] J. A. Goguen and J. Meseguer. Unwinding and inference
+control. In Proc. IEEE Symposium on Security and Privacy,
+pages 75–86, Apr. 1984.
+[9] J. Landauer and T. Redmond. A lattice of information. In
+Proc. of the 6th IEEE Computer Security Foundations Workshop, pages 65–70. IEEE Computer Society Press, June
+1993.
+[10] N. Lynch and F. Vaandrager. Forward and backward simulations – Part I: Untimed systems. Information and Computation, 121(2):214–233, September 1995. Also, Technical
+Memo MIT/LCS/TM-486.b (with minor revisions), Laboratory for Computer Science, Massachusetts Institute of Technology.
+[11] H. Mantel. Possibilistic definitions of security: An assembly
+kit. In Proc. of the 13th IEEE Computer Security Foundations Workshop, pages 185–199, Cambridge, United Kingdom, 2000.
+[12] H. Mantel. Unwinding possibilistic security properties. In
+ESORICS 2000, volume 1895 of Lecture Notes in Computer
+Science, pages 238–254. Springer-Verlag, 2000.
+[13] J. K. Millen. Unwinding forward correctibility. In Proc.
+of the 7th IEEE Computer Security Foundations Workshop,
+pages 2–10, 1994.
+[14] A. C. Myers. JFlow: Practical mostly-static information
+flow control. In Proc. 26th ACM Symp. on Principles of
+Programming Languages (POPL), San Antonio, TX, USA,
+Jan. 1999.
+[15] A. C. Myers and B. Liskov. Complete, safe information flow
+with decentralized labels. In Proc. IEEE Symposium on Security and Privacy, Oakland, CA, USA, May 1998.
+[16] A. C. Myers and B. Liskov. Protecting privacy using the
+decentralized label model. ACM Transactions on Software
+Engineering and Methodology, 9(4), 2000.
+
+[17] S. Pinsky.
+Absorbing covers and intransitive noninterference. In Proc. IEEE Symposium on Security and Privacy, 1995.
+[18] A. W. Roscoe and M. H. Goldsmith. What is intransitive
+noninterference? In Proc. of the 12th IEEE Computer Security Foundations Workshop, 1999.
+[19] J. Rushby. Noninterference, transitivity and channel-control
+security policies. Technical report, SRI, 1992.
+[20] P. Ryan. A CSP formulation of non-interference and unwinding. Cipher, pages 19–30, 1991.
+[21] S. Schneider. Security properties and CSP. In Proc. IEEE
+Symposium on Security and Privacy, 1996.
+[22] A. Zakinthinos and E. S. Lee. A general theory of security
+properties and secure composition. In Proc. IEEE Symposium on Security and Privacy, Oakland, CA, 1997.
+
+A Proofs
+Lemma A.1
+and
+Let
+suppose is an equivalence relation in
+
+ $ ú $   ) û )  be systems and
+}
+cBRF then:
+.$ ¶ h¦N§gB}&FCi0)È¶ Â¦N§gB}&F À .$/0)È¶ "¦N§0B}&F
+Proof: Let  $ and  $ be two states such that  $ }_ $ . Let
+3 $ be a trace in J5KL9M¸üeBP $ /Á ) F . We must show that there
+exists a trace 3 $  in J5KL M ü½ BP $ /m ) F such that
+B3f$-ª.}µF[àBE3 $  ªC}&F(7
+We proceed by induction on the length of 3 $ . In the case
+that 3 $ has length 1, 3 $ ªc}è[
+  $ a and we may choose
+3 $  ¥ $ , which is equivalent to 3f$ modulo } because $c}
+ $ . If 3f$ starts with the transition $µ,ýb)N7-797 , then ý
+is either of the form "$ or ,) . In either case, because .$
+and ) satisfy ¦N§gB}&F , we may construct a [ -equivalent
+trace  $ ýj )  ý,79797v,ýÁ ;  consisting of transitions
+from the system ý and such that  ;  }_) . We inductively
+construct the rest of the list starting from the states  ) }
+ ; : Let 3 ) be the suffix of 3 $ starting at  ) . Then there
+exists a 3 )  ÃJ5KL(M þ½ B $ /Á $ F such that 3 ) [3 )  . Because
+stuttering equivalence is preserved by trace concatenation
+3 $ ¥ $ ý 3 ) [¥ $ ý 797-7 ý 3 )  as required.
+î
+
+
