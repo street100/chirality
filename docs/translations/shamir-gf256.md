@@ -2,7 +2,7 @@
 node: translation-shamir-gf256
 layer: reference
 related: [translations/README, translations/keccak-sponge, arcs/crypto-primitives-arc, definitions/working-discipline, index]
-status: draft
+status: current
 updated: 2026-10-04
 ---
 
@@ -37,7 +37,7 @@ module. Nothing below designs a module, a gate row or a share format.
 | vectors | `TSSDRAFT` | raw, 1,456 | run |
 | refresh | `HJKY95` | transcribed, 607 | run |
 
-The manifest is `.planning/sources/shamir-gf256.gather`. No slot is UNRUN, and
+The manifest is the one `tools/xlat/xlat.sh gather shamir-gf256` prints. No slot is UNRUN, and
 two slots are thin, which the rows below name rather than fill. Six pins stand
 beside the slots: `SLIP39VEC` (raw, 406), `VAULTSHAMIR` (raw, 246) and `SSSSC`
 (raw, 639), read by `records/findings.md` FD-106; and `MPSS07` (transcribed,
@@ -255,7 +255,7 @@ Each further row is an assumption the published pseudocode bakes in.
 
 | baked in | in the reference shape | bug class |
 |---|---|---|
-| the index is an octet, and zero is excluded only by a sentence | TSSDRAFT:382 | a share at `x = 0` is the secret itself (`docs/arcs/parts/crypto-primitives-K59.md:134-136`, `sec0`) |
+| the index is an octet, and zero is excluded only by a sentence | TSSDRAFT:382 | a share at `x = 0` is the secret itself (`docs/arcs/parts/crypto-primitives-K59.md:130-133`, `sec0`) |
 | the field is fixed by a sentence and two tables | TSSDRAFT:256, TSSDRAFT:1358 | another irreducible polynomial, 0x11D, satisfies every field law and gives other shares (K59 design §2, measured) |
 | the coefficients are drawn inside the split | TSSDRAFT:413-416 | one draw reused across two splits; the coefficients cannot be supplied, so the split cannot be tested by a known answer, TSSDRAFT:1021 "The Share Generation algorithm cannot be directly tested using a KAT." |
 | the product is a table lookup on the operands | TSSDRAFT:269 | a lookup indexed by a secret byte, which `K54` refuses as a form |
@@ -285,7 +285,7 @@ concrete index waits on GAP-29 (`records/lenses/gaps.md:397`); E215's draw;
 | 6 | a join reads k shares, TSSDRAFT:566-567 | short sets refused as a value; the threshold carried with the split | value check, E220 | none |
 | 7 | shares of one split have equal length, TSSDRAFT:470-471 | the secret length an index on the share | erased index, 33 uses | `lib/ports/pool.port:27` |
 | 8 | coefficients uniform, independent, key-grade and fresh per byte per split, SHAMIR79:145, TSSDRAFT:415, TSSDRAFT:1127 | coefficients an argument to the split, drawn through E215's one cap, carried one-use by `K55` | linear binder built; `K55` blocked | linear binder, 142 uses, `lib/typing/reflect-floor.chiral:33` |
-| 9 | shares of two splits never join, SHAMIR79:185-186 and TSSDRAFT:542-544 | the split index on every share, E214 | erased index; lowering waits on GAP-29, and E221 carries a run-time comparison until then (`docs/arcs/parts/crypto-primitives-K62.md:298`) | `lib/memory/mem-region.chiral:23-24` |
+| 9 | shares of two splits never join, SHAMIR79:185-186 and TSSDRAFT:542-544 | the split index on every share, E214 | erased index; lowering waits on GAP-29, and E221 carries a run-time comparison until then (`docs/arcs/parts/crypto-primitives-K62.md:297`) | `lib/memory/mem-region.chiral:23-24` |
 | 10 | the split and join read no clock, RNG or outside state | `(cat A)`; randomness enters only as the coefficient argument | built | category A module, 16 uses, `lib/crypto/chacha.chiral:15` |
 | 11 | a share's value is a secret, TSSDRAFT:1133-1136 | the share's value held under the secrecy label | unbuilt, the label and grade carrier | custody alone, `lib/capability/secret.chiral:21` |
 | 12 | `k ≥ 2`, where TSS admits 1, TSSDRAFT:192 | the threshold refined above one, or k = 1 admitted as SLIP39:149 does | open, E220's SPEC | refinement |
@@ -332,7 +332,8 @@ object:
 - the join, Lagrange at zero, TSSDRAFT:438 and TSSDRAFT:459, which in
   characteristic two needs no sign, TSSDRAFT:264 "operands.  The subtraction operation is identical, because the field";
 - a refresh by a fresh split keeps the free term, SHAMIR79:183; a refresh by a
-  sharing of zero keeps it by linearity, HJKY95:312;
+  sharing of zero keeps it by linearity, HJKY95:312 (held under K62 Q2, not
+  built; E221 refreshes by the fresh split);
 - a re-issue is the interpolating polynomial evaluated at the holder's index,
   SLIP39:134.
 
@@ -357,7 +358,7 @@ invents no check.
 | one share at k = 2 leaves every secret equally likely | law, exhaustive per byte over nonzero `x` | SHAMIR79:97-99 at k = 2 in GF(256) |
 | no share at index zero | law, TSSDRAFT:1030 "to zero.  This property SHOULD be tested." | §4 row 4 |
 | TSS §9 reconstruction | pin, below | the join under 0x11B at k = 2 |
-| TSS §9 split | pin, with the coefficient read back as an input | the split, deterministically |
+| TSS §9 split | pin, with the coefficient read back as an input, the tree's reading (below) | the split, deterministically |
 | refresh keeps the secret and an old share joined with a new one does not | law | §4 rows 9 and 13 |
 
 **The one bare known answer.** TSSDRAFT:1092 "algorithm = TSS",
@@ -416,7 +417,7 @@ error rather than a wrong answer.
 | share confidentiality, TSSDRAFT:1133 | custody is outside the arithmetic | the seal over each share, `K64`; `key-custody` |
 | old shares held on other devices are erased, HJKY95:54 | a linear binder consumes only what the ceremony holds | `key-custody/KC9`, `KC55` |
 | a tampered share | plain Shamir authenticates nothing; robust forms need a hash (TSSDRAFT:522) or commitments | `K61`, blocked on `records/author-calls.md:709` |
-| HJKY's refresh by a sharing of zero needs verifiable dealing, and every pinned verifier rests on discrete log or pairings | HJKY95:350, MPSS07:696, CHURP19:577; FD-110 item (b) | K62 Q2, `native-protocol/N8`, `K40`; not built |
+| HJKY's refresh by a sharing of zero needs verifiable dealing, and every pinned verifier rests on discrete log or pairings | HJKY95:350, MPSS07:696, CHURP19:577; FD-110, not settled (b) | K62 Q2, `native-protocol/N8`, `K40`; not built |
 | HJKY's secrecy assumes channels of perfect secrecy and a passive adversary, HJKY95:330-334 | the channel is the wire's | `native-protocol/N8`, if shape A is ever taken |
 | the RTSS, error-correction and SLIP-0039 format duties, TSSDRAFT:522, :542, :544, :773, :913 and SLIP-0039's eleven format lines | the tree adopts neither format | passes, unreachable |
 | constant time on secret bytes | the masked form is measured branch-free; the rule is `K54`'s | `K54`; `records/author-calls.md:660` |
