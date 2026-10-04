@@ -88,7 +88,7 @@ CP-15, and this design follows `:671`.
 
 | carrier | where | rung |
 |---|---|---|
-| a linear field in a data record, `(1 store (Pool n))`; any quantity-1 field makes its record linear, `lib/surface/data.chiral:327-328` | `lib/protocol/grid.chiral:28-30` | ENFORCED |
+| a linear field in a data record, `(1 store (Pool n))`; any quantity-1 field makes its record linear, `lib/surface/data.chiral:327-328` | `lib/protocol/grid.chiral:28-30` | unbuilt for the record ⚑ **2026-10-03, against `docs/elements/specs/E206-keccak-sponge-SPEC.md` §2.** This cell read ENFORCED. `is-linear` reads a data type as linear only when its name is in `sig-ldatas` (`lib/typing/kernel.chiral:325-330`), the `porttype` path is the one site that adds a name (`lib/surface/parse.chiral:705-707`), and `linear-ty` at `lib/surface/data.chiral:360-383` has no caller, `records/lenses/problems.md` PRB-113. The field binder is linear inside one `case`, and the record itself copies freely: a caller that binds it at ω cases it twice. The precedent shares the gap: a record holding a `porttype` capability in a quantity-1 field, bound at ω and cased twice, passes the one capability to a quantity-1 consumer twice and checks OK, measured 2026-10-03 |
 | an opaque linear atom with no constructor, `Secret` | `lib/capability/secret.chiral:17-21` | ENFORCED as custody |
 | the category A module, an empty effect row by derivation | `lib/crypto/chacha.chiral:15`, per `docs/translations/keccak-sponge.md:264` | ENFORCED |
 | the `Bits n` family a lane and a byte string ride on | `records/author-calls.md:626`, per `docs/arcs/parts/crypto-primitives-K2.md:452` | unbuilt |
@@ -191,7 +191,7 @@ state's quantity. The surface follows from the pair chosen.
   (`docs/translations/keccak-sponge.md:318`); a state holding an absorbed key
   copied out of custody; absorbing after squeezing, by the two types alone
   (`:317`); a second live copy of the 200 B state, which is the premise `K52`
-  states at `docs/arcs/crypto-primitives-arc.md:937`.
+  states at `docs/arcs/crypto-primitives-arc.md:937`. ⚑ **2026-10-03, against the E206 SPEC §2.** None of the four holds against a caller that binds a state at ω, since no load path registers the record as linear (`:91`): one state squeezes twice, compiles and reads the same output twice (probe P1), and a kept copy of an absorbing state absorbs after `finish`. They hold once a load-time rule registers a record with a quantity-1 field as linear.
 
 #### Shape M: unrestricted for the unkeyed uses, linear for key derivation
 - **Form:** two state families, one free to copy for public input, one linear
@@ -236,13 +236,13 @@ path is unguarded. The 4 KB floor of `records/author-calls.md:628` reads one
 state as what gives it. Shape N leaves the commitment unbuildable on a floor
 target. **C12 is decided for `K4`'s state: linear.** `K19`'s duplex state stays
 `K19`'s to decide (`docs/arcs/crypto-primitives-arc.md:1147`), and `:700` reads
-a keyed state as key material.
+a keyed state as key material. ⚑ **2026-10-03, against the E206 SPEC §2.** The decision was weighed with Shape L's carrier rated built, and it is unbuilt (`:91`); `start`'s guarantee has none either (`:245`). Shape L waits on two language-lane elements that no roster holds, the linear record of PRB-113 and a constructor a module can keep to itself, while Shape N at `:206-214` hands no state out on today's tree at the floor commitment's cost. The weighing reruns at `element-design` with that cost counted.
 
 **The surface this fixes.**
 
 | entry | takes | gives |
 |---|---|---|
-| start | a use label (`K23`'s type) | an absorbing state at the root with the label absorbed, so no caller starts from a state of its choosing (`docs/translations/keccak-sponge.md:316`) or skips the label |
+| start | a use label (`K23`'s type) | an absorbing state at the root with the label absorbed, so no caller starts from a state of its choosing (`docs/translations/keccak-sponge.md:316`) or skips the label ⚑ **2026-10-03, against the E206 SPEC §2.** No carrier holds this. A module exports every def and every data constructor by kind (`lib/module/loader.chiral:198-206`), so a caller builds a state from lanes it picks, skips the label, and cases a squeezing state to read its lanes. The opaque pure state type is unbuilt (`docs/translations/keccak-sponge.md:261`), and a name reaches modules that never import it by blob order (`records/lenses/problems.md` PRB-112) |
 | absorb | an absorbing state, quantity 1, and bytes | the absorbing state; pieces compose as one message (`:359`) |
 | finish | an absorbing state, quantity 1 | a squeezing state, after the suffix `1111` and pad10*1 are applied inside the module (`:315`) |
 | squeeze | a squeezing state, quantity 1, and a count | bytes and the squeezing state; reads are prefixes of one stream (`:360`) |
@@ -296,13 +296,13 @@ owed at `records/crypto-primitives.md:146`, outside this run.
 | 4 | absorb split at every point of each pinned input equals the one-shot answer | `:359` | each piece padded on its own |
 | 5 | every prefix length of a 512-byte squeeze equals the shorter squeeze | `:360` | the unread tail of a rate block dropped |
 | 6 | a derivation reproduces byte for byte and equals SHAKE256 of its encoded input; two labels over one input differ | requirement 4 at `docs/arcs/crypto-primitives-arc.md:137-138`; check 1 | the label left unabsorbed |
-| 7 | negative compile rows: absorb after finish; one state squeezed twice; a capacity, suffix or round count supplied | `docs/translations/keccak-sponge.md:364` | the state's field made quantity ω, under which the double-squeeze row compiles |
+| 7 | negative compile rows: absorb after finish; one state squeezed twice; a capacity, suffix or round count supplied | `docs/translations/keccak-sponge.md:364` | the state's field made quantity ω, under which the double-squeeze row compiles ⚑ **2026-10-03, against the E206 SPEC §2.** This mutant convicts nothing today: the double-squeeze row is refused when the caller writes its binder `(1 q …)` and compiles when it does not, with the field at 1 or at ω (probe P2). It convicts once a record with a quantity-1 field registers as linear |
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
 | 1 | Which instances the module runs | RESOLVED | Shape A, SHAKE256 alone, on `records/author-calls.md:639` and `:673` and `docs/translations/keccak-sponge.md:207` and `:212` |
 | 2 | Key derivation's capacity, deferred here by `docs/arcs/parts/crypto-primitives-K3.md:330` | RESOLVED | 512, by question 1, the choice `docs/translations/keccak-sponge.md:405` assigns this row. `KATSHAKE128` is read by no gate, answering `:388`. No ruling states the capacity in words, as `records/author-calls.md:670` finds of the commitment's and the keyed mode's, so 512 for key derivation is this design's reading |
-| 3 | C12 for the unkeyed state | RESOLVED | linear, Shape L, on `docs/arcs/crypto-primitives-arc.md:1147`, `records/author-calls.md:628` and `docs/arcs/crypto-primitives-arc.md:700` and `:937`. `K19`'s state is `K19`'s |
+| 3 | C12 for the unkeyed state | RESOLVED | linear, Shape L, on `docs/arcs/crypto-primitives-arc.md:1147`, `records/author-calls.md:628` and `docs/arcs/crypto-primitives-arc.md:700` and `:937`. `K19`'s state is `K19`'s ⚑ **2026-10-03, against the E206 SPEC §2.** Reopened: the carrier at `:91` is unbuilt, and the call reruns at `element-design` (`:239`) |
 | 4 | How absorb-then-squeeze is carried | RESOLVED | two record types, both built forms, in place of the closed-sum index `docs/translations/keccak-sponge.md:262` calls new |
 | 5 | The derivation's input order and block layout | RESOLVED | label, key, context, length in one block, on SPONGEFUNCS:606 at `docs/translations/keccak-sponge.md:185` and row 37 at `:202`; the choice precondition row 14 at `:270` leaves to `K35` and this row, departed from as §5 states |
 | 6 | The label's encoding, its arm set, its extension point, and the injective encoding of the derivation input | DEFERRED, `K23` | `docs/arcs/crypto-primitives-arc.md:224`; RFC9861:1020 at `docs/translations/keccak-sponge.md:75` |
