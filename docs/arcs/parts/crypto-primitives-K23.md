@@ -6,7 +6,7 @@ kind: law
 origin: new
 req: 2, 8, 9
 status: draft
-updated: 2026-10-03
+updated: 2026-10-04
 ---
 
 # crypto-primitives/K23: the domain separator: its encoding, whether the configuration rides in it, and the extension point the layer above needs ⚑ **AMENDED 2026-09-21 against `.planning/REACH-MODEL.md` §6, §7 and §10.** The consumers that size the extension point are now named: §10's envelope slices, one key derivation each and their count open as `R12`; §6's per-pairing link secret against its per-ceremony route key; and the tree's leaf against internal separation that `K29` rests on.
@@ -64,7 +64,7 @@ Measured 2026-10-03 against the working tree at `affd097`.
 | the byte layer an encoder needs | `bcat`, `bslice`, `pack-u16`, `blen`, `bget` at `lib/prelude/prelude.chiral:96-103` | built | `lib/crypto/chacha.chiral` |
 | a probe of the encoder shape | scratch, removed: `(data Aud () (a-hop) (a-holder) (a-asker))` and `(data DeriveUse () (d-link) (d-route) (d-slice (a Aud)))`, an encoder `(-> DeriveUse Bytes)` emitting one byte from `(bslice (pack-u16 x) 0 1)`. Compiled with `bin/chirality compile` and run: `d-link` printed `64`, `d-slice a-asker` printed `66 2`. With one `Aud` arm deleted from the encoder, the compile failed `load: non-exhaustive case` | measured 2026-10-03 | nothing |
 | a module's exports | every def and every data declaration it holds, by kind, with no form that hides one, `lib/module/loader.chiral:198-206`; the gap is GAP-28 in `records/lenses/gaps.md`, and a hidden constructor would still reach a module later in the blob, PRB-112 at `records/lenses/problems.md:1574` | built | every importer |
-| a type indexed by a data term | none. "nothing anywhere is indexed by a data term", requirement 8's text, `docs/arcs/crypto-primitives-arc.md:162` onward | unbuilt | `K36` |
+| a type indexed by a data term | none. "nothing anywhere is indexed by a data term", requirement 8's text, `docs/arcs/crypto-primitives-arc.md:162` onward. ⚑ **AMENDED 2026-10-04 against GAP-29 (`records/lenses/gaps.md:397-408`).** This row said the index was unbuilt. The checker accepts one and refuses a mismatch: `(Tag t128)` handed `(Tag t64)` fails `load: type mismatch`. A def whose signature names a concrete index loads and fails `call target not lowered` at `lib/lowering/upper/lower.chiral:45-49`, and nothing in `lib/` uses such an index | checked; lowering at a concrete index and any use in `lib/` unbuilt | `K36` (`E214`), GAP-29 |
 | domain separation code in `lib/` | none. `grep -rni "domain separ" lib/` matches only string-splitting comments | absent | nothing |
 | a status-ledger row | none names this row or a label | absent | nothing |
 
@@ -189,7 +189,7 @@ take `encode_string` (AUSP800185:479) on every field but the last.
 | `DuplexUse` | `x-wrap` | `0x83` | 128 | none | `:639` |
 
 `L`'s values are the tree's working lengths. Each is `K27`'s to confirm per
-site, and a changed value changes the bytes, which is the point of carrying it.
+site, and a changed value changes the bytes, which is the point of carrying it. ⚑ **AMENDED 2026-10-04 against the arms `K5` (`E217`) and `K35` (`E216`) hand this row.** The table held nine arms and twelve label strings. Three arms join it, each by the extension rule below: `DeriveUse` `d-stage s`, `0x43`, 256, `s` the index of the boot chain's stage set, encoded `43 02 01 00 s` (`docs/arcs/parts/crypto-primitives-K35.md:238`, `:269`); `DeriveUse` `d-epoch`, `0x44`, 256, no fields, encoded `44 02 01 00`, conditional on `K30`'s R2 (`records/author-calls.md:682`, open), and written only if that is ruled, so `0x44` goes to the next `DeriveUse` arm otherwise (`docs/arcs/parts/crypto-primitives-K35.md:242`); `DuplexUse` `x-name`, `0x84`, 128, no fields, encoded `84 01 80` (`docs/arcs/parts/crypto-primitives-K5.md:194`, `:269`). That makes twelve arms and, at one stage value, fifteen strings; at a full stage set of 256 values, 270. Each tag sits in its sum's quarter. Measured 2026-10-04 by a scratch enumeration of every arm at every field value, 270 strings: no string equals or begins another, so the argument above holds over the larger set, and the longest is `d-stage s` at 5 B, so the context keeps its 98 B. `d-stage s`'s one `F` byte caps the stage set at 256 values, and that set has no owner yet (`docs/arcs/parts/crypto-primitives-K35.md:270`), so the arm is written when its field sum exists.
 
 ### The configuration rule
 
@@ -220,7 +220,7 @@ they land with `K6` unless its tree mode separates nodes in its own coding
 (`K11`), the hierarchy (`K35`), the replay cache's hash
 (`.planning/REACH-MODEL.md:332`) and the cache law's use label (`K45`) each add
 their arm with their row. 64 arms per entry kind, with a second byte behind the
-unassigned quarter, outruns every consumer the arc names.
+unassigned quarter, outruns every consumer the arc names. ⚑ **AMENDED 2026-10-04.** Two rows have added theirs: `K35` (`E216`), named above, two `DeriveUse` arms, and `K5` (`E217`), a consumer this list did not name, one `DuplexUse` arm, entered in the table's note above. `DeriveUse` now holds five of its 64 tags, `0x40` to `0x44` with `d-epoch` conditional, and `DuplexUse` five, `0x80` to `0x84`.
 
 ### The duplex
 
@@ -231,7 +231,7 @@ session's associated data, or a key per use derived through `derive` under a
 `DeriveUse` arm, which puts the use in the key `K36` indexes. That choice is
 `K19`'s. The batch's item count, if fixed before the session, rides as a field
 of a batch arm under the configuration rule; item boundaries are the message's
-framing.
+framing. ⚑ **AMENDED 2026-10-04 against `K5` (`E217`).** `x-name` places as every duplex label does. A name is a function of its content, so its call runs under one fixed nonce per domain key; the label is the same at every call, and pricing that repeated key and nonce is `K30`'s, the nonce discipline (`docs/arcs/crypto-primitives-arc.md:231`, `docs/arcs/parts/crypto-primitives-K5.md:199`). The label's bytes are unchanged by it.
 
 ### The limit
 
@@ -260,7 +260,7 @@ needs no such guard: naming an arm is choosing a use, and every arm is a use the
 | 7 | The duplex's placement of the label | DEFERRED, `K19` | `docs/arcs/crypto-primitives-arc.md:220`; Keyak's arrangement is unchanged under `:621` |
 | 8 | The tree's node labels, or Sakura's own coding | DEFERRED, `K6` | `docs/arcs/crypto-primitives-arc.md:207` |
 | 9 | The fields a derivation's context holds | DEFERRED, `K35` | `docs/arcs/crypto-primitives-arc.md:236`, whose row leaves the encoding here and keeps the tree's shape; the framing of several fields is §5's rule above, and the context's length is `K35`'s (`docs/arcs/parts/crypto-primitives-K4.md:148-149`); the budget left to it is 98 B |
-| 10 | A label as an erased index on keyed output | DEFERRED, `K36` | `docs/arcs/crypto-primitives-arc.md:237`; the carrier is unbuilt and the export limit above bounds what it proves |
+| 10 | A label as an erased index on keyed output | DEFERRED, `K36` | `docs/arcs/crypto-primitives-arc.md:237`; the carrier is unbuilt and the export limit above bounds what it proves. ⚑ **AMENDED 2026-10-04 against GAP-29.** The checker holds the index today; its lowering at a concrete index is unbuilt (§2) |
 | 11 | The module's position class under requirement 7 | DEFERRED, `K33` | `docs/arcs/crypto-primitives-arc.md:234`. The encoder is pure and reaches no public-key call; it runs at its caller's position, and whether a callee-only module declares one is `K33`'s |
 
 **Requirement 9's four placements.**
@@ -311,7 +311,7 @@ No question needs the author. `status: draft`.
   handed a `DeriveUse` fails to elaborate. Step 5: `derive` takes `DeriveUse` and absorbs
   `enc(u) || key || context`, with no trailing length, and asserts `|enc(u)| + |context| ≤ 103`.
 - **What it hands `K19`.** `DuplexUse` with four arms from `:639`, `x-tag`'s
-  length carried in `L` per `:637`, and the placement choice of §5.
+  length carried in `L` per `:637`, and the placement choice of §5. ⚑ **AMENDED 2026-10-04 against `K5` (`E217`).** `DuplexUse` hands `K19` five arms: the four from `:639` and `x-name`, with its fixed nonce per domain key priced by `K30`.
 - **Related:** [[arcs/crypto-primitives-arc]] rows `K4` (`E206`), `K19`, `K27`,
   `K35`, `K36`, `K6`, `K33`, `K48`; [[translations/keccak-sponge]].
 
