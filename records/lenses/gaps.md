@@ -379,3 +379,17 @@ One row per entry. The schema, the states and the two axes are in `README.md`.
 - checked:  2026-09-29
 - owner:    none
 - from:     none
+
+### GAP-28 a module cannot export a type while keeping its constructors, so no pure value has a guarantee only its own module can make
+
+- state:    open
+- author:   unreviewed
+- note:     none
+- level:    arc
+- about:    lib/module/loader.chiral export
+- claim:    `docs/translations/keccak-sponge.md:261` lists an opaque pure state type as unbuilt, and the E206 design's `start` row (`docs/arcs/parts/crypto-primitives-K4.md:245`) needs one: a sponge state that only the module's `start` can build, so no caller skips the use label or reads the lanes. `docs/banks/module.md:356-358` and `docs/banks/port.md:398-400` read "private" as "not a port", which covers crossings and leaves pure data constructors exported.
+- measured: **2026-10-03.** A module exports every def and every data constructor (`lib/module/loader.chiral:198-206`, measured by the E206 SPEC run, `0911f65`). A `porttype` is opaque but is backed by an extern with no pure value, `docs/decisions/decision-program-kinds.md:137-140` keeps it out of a `.chiral` file, and `enforcement/N46` is rostered to refuse one there (CP-16 run, `3c4e73d`). Name scope by blob order (PRB-112) means a hidden constructor would still reach a module that sits later in the blob.
+- evidence: `lib/module/loader.chiral:198-206`; `docs/translations/keccak-sponge.md:261`; `docs/elements/specs/E206-keccak-sponge-SPEC.md` §2; `records/crypto-primitives.md` CP-16.
+- checked:  2026-10-03
+- owner:    none. Suggested: the language lane, an export control that exports a type and keeps its constructors, after PRB-112's import scope. E206's `start` row and K44's keyed state wait on it.
+- from:     none
