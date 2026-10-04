@@ -1612,3 +1612,17 @@
 - checked:  2026-10-03
 - owner:    none. E205's step 4 round loop carries both guards and nests them until this closes. Per `docs/definitions/working-discipline.md:112`, a requirement this substrate's first permutation discovered.
 - from:     none
+
+### PRB-115 the built ChaCha20 reads past a short key into neighbouring memory, and its counter wraps onto the block that keys Poly1305
+
+- state:    OPEN
+- author:   unreviewed
+- note:     none
+- level:    source
+- about:    lib/crypto/chacha.chiral:4-6, :93-98, :97; lib/lowering/tal/bytes.chiral:225-236
+- claim:    `lib/crypto/chacha.chiral:4-6` states that a short buffer reads as zeros, and RFC 8439 keys each block by a counter that never repeats under one key and nonce.
+- measured: **2026-10-04, by the `crypto-primitives/K57` design's probes.** A 4-byte key gives two different blocks depending on the bytes allocated beside it, on three runs; the same neighbour twice and a 32-byte key each give identical blocks. `block-init` reads key and nonce through `unpack-u32` to `nb-unpack32`, which has no bound check (`bytes.chiral:225-236`), so the header's zero claim is false for both. A 0-byte nonce therefore depends on memory past it. Separately, `block-init` masks the counter to 32 bits (`:97`), so at counter 2^32−1 the stream's second block equals block 0, which is Poly1305's one-time key block in the built AEAD (`lib/crypto/poly1305.chiral:210`).
+- evidence: `docs/arcs/parts/crypto-primitives-K57.md` §2 probes P1, P3, P4, p12-p14; re-runnable from /root/.claude/hermes/cache/scratch/k57probe/.
+- checked:  2026-10-04
+- owner:    `crypto-primitives/K57` (the typed entry and the stream's counter refusal); `K58` states P_MAX as the AEAD's case.
+- from:     none
