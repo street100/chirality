@@ -1,0 +1,7 @@
+id: KATSHA256S
+url: https://csrc.nist.gov/CSRC/media/Projects/Cryptographic-Algorithm-Validation-Program/documents/shs/shabytetestvectors.zip#shabytetestvectors/SHA256ShortMsg.rsp
+origin: raw
+pinned: 2026-10-04
+sha256: 75e1cb83994638481808e225b9eb0c1ebd0c232d952ac42b61abce6363be283c
+lines: 267
+bytes: 10299

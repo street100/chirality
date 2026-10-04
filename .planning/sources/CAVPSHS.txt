@@ -1,0 +1,199 @@
+    Cryptographic Algorithm Validation Program | CSRC
+        You are viewing this page in an unauthorized frame window.
+        This is a potential security issue, you are being redirected to https://csrc.nist.gov.
+                You have JavaScript disabled. This site requires JavaScript to be enabled for complete site functionality.
+                        An official website of the United States government
+                    Here’s how you know
+                    Here’s how you know
+                            Official websites use .gov
+A
+                            .gov website belongs to an official government
+                            organization in the United States.
+                            Secure .gov websites use HTTPS
+A
+                            lock (
+                                    Lock
+                                    Locked padlock icon
+                            ) or https:// means you’ve safely connected to
+                            the .gov website. Share sensitive information only on official,
+                            secure websites.
+                        Search
+                            Search
+                        CSRC MENU
+            Search
+                Search
+                Projects
+                        Publications
+                            Expand or Collapse
+                                Drafts for Public Comment
+                                All Public Drafts
+                                Final Pubs
+                                FIPS (standards)
+                                Special Publications (SPs)
+                                IR (interagency/internal reports)
+                                CSWP (cybersecurity white papers)
+                                ITL Bulletins
+                                Project Descriptions
+                                Journal Articles
+                                Conference Papers
+                                Books
+                        Topics
+                            Expand or Collapse
+                                Security & Privacy
+                                Applications
+                                Technologies
+                                Sectors
+                                Laws & Regulations
+                                Activities & Products
+                News & Updates
+                Events
+                Glossary
+                        About CSRC
+                            Expand or Collapse
+                                    Computer Security Division
+                                        Cryptographic Technology
+                                        Software Security Group
+                                        Hardware Security Group
+                                        Security Engineering and Risk Management
+                                    Applied Cybersecurity Division
+                                        Cybersecurity and Privacy Applications
+                                        National Cybersecurity Center of Excellence (NCCoE)
+                                        National Initiative for Cybersecurity Education (NICE)
+                                        Contact Us
+                            Information Technology Laboratory
+                            Computer Security Resource Center
+        Projects
+        Cryptographic Algorithm Validation Program
+    Cryptographic Algorithm Validation Program CAVP
+    Share to Facebook
+    Share to X
+    Share to LinkedIn
+    Share ia Email
+             Project Links
+                         Overview
+                         Presentations
+CAVP Testing: Secure Hashing
+    Algorithm Specifications
+Algorithm specifications for current FIPS-approved and NIST-recommended secure hashing algorithms are available from the Cryptographic Toolkit.
+Current testing includes the following algorithms:
+	SHA-1 and SHA-2 Hash functions: SHA-1 SHA-224 SHA-256 SHA-384 SHA-512 SHA-512/224 SHA-512/256 (in FIPS 180-4)
+	SHA-3 Hash functions: SHA3-224 SHA3-256 SHA3-384 SHA3-512 and XOFs: SHAKE128 SHAKE256 (in FIPS 202)
+Algorithm Validation Testing Requirements
+FIPS 202, "SHA-3 Standard: Permutation-Based Hash and Extendable-Output Functions"
+Secure Hash Algorithm-3 Validation System (SHA3VS) specifies validation testing requirements for the SHA3 family of functions in FIPS 202.
+Testing Notes
+	No prerequisites required. (See CAVP Frequently Asked Questions (CAVP FAQ) General Question GEN.5.)
+Secure Hash Algorithm
+Secure Hash Standard Validation System (SHAVS) specifies validation testing requirements for the SHA-1 and SHA-2 family of functions in FIPS 180-4.
+Testing Notes
+	No prerequisites required. (See CAVP Frequently Asked Questions (CAVP FAQ) General Question GEN.5.)
+Back to Top
+Test Vectors
+Use of these test vectors does not replace validation obtained through the CAVP.
+The test vectors linked below can be used to informally verify the correctness of secure hash algorithm implementations (in FIPS 180-4 and FIPS 202) using the validation systems listed above.
+Response files (.rsp): the test vectors are properly formatted in response (.rsp) files. Vendor response files must match this format exactly.
+Intermediate results files (.txt): files with intermediate results (.txt) are supplied to help with debugging.
+See the README file in each zip file for details.
+			Publication
+			Algorithm Test Vectors
+			FIPS 202
+			SHA-3 Hash Function Test Vectors for Hashing Bit-Oriented Messages
+			SHA-3 Hash Function Test Vectors for Hashing Byte-Oriented Messages
+			SHA-3 XOF Test Vectors for Bit-Oriented Output
+			SHA-3 XOF Test Vectors for Byte-Oriented Output
+			FIPS 180-4
+			SHA Test Vectors for Hashing Bit-Oriented Messages
+			SHA Test Vectors for Hashing Byte-Oriented Messages
+Back to Top
+ Project Links
+             Overview
+             Presentations
+    Additional Pages
+Accessing the ACVTS
+Algorithm Prerequisite Testing
+Validation Search
+Block Ciphers
+Block Cipher Modes
+Digital Signatures
+Key Derivation
+Key Management
+Key Establishment
+Message Authentication
+Random Number Generators
+Secure Hashing
+Component Testing
+Retired Testing
+         Contacts
+             Chris   Celi  - Program Manager - NIST
+[email protected]
+         Group
+        Cryptographic Technology
+         Topics
+                Security and Privacy:
+                    assurance,                     cryptography,                     testing & validation
+        Related Projects
+            Automated Cryptographic Validation Testing | NCCoE
+            Cryptographic Module Validation Program
+            Cryptographic Standards and Guidelines
+            FIPS 140-3 Transition Effort
+            Testing Laboratories
+    Additional Pages
+Accessing the ACVTS
+Algorithm Prerequisite Testing
+Validation Search
+Block Ciphers
+Block Cipher Modes
+Digital Signatures
+Key Derivation
+Key Management
+Key Establishment
+Message Authentication
+Random Number Generators
+Secure Hashing
+Component Testing
+Retired Testing
+         Contacts
+             Chris   Celi  - Program Manager - NIST
+[email protected]
+         Group
+        Cryptographic Technology
+         Topics
+                Security and Privacy:
+                    assurance,                     cryptography,                     testing & validation
+        Related Projects
+            Automated Cryptographic Validation Testing | NCCoE
+            Cryptographic Module Validation Program
+            Cryptographic Standards and Guidelines
+            FIPS 140-3 Transition Effort
+            Testing Laboratories
+            Created October 05, 2016, Updated September 22, 2026
+                        HEADQUARTERS
+                        100 Bureau Drive
+                        Gaithersburg, MD 20899
+                            X (link is external)
+                            facebook (link is external)
+                            linkedin (link is external)
+                            instagram
+                             (link is external)
+                            youtube (link is external)
+                            rss
+                            govdelivery (link is external)
+                    Want updates about CSRC and our publications?
+                    Subscribe
+                    Contact Us |
+                    Our Other Offices
+                    Send inquiries to [email protected]
+                  Site Privacy
+                  Accessibility
+                  Privacy Program
+                  Copyrights
+                  Vulnerability Disclosure
+                  No Fear Act Policy
+                  FOIA
+                  Environmental Policy
+                  Scientific Integrity
+                  Information Quality Standards
+                  Commerce.gov
+                  Science.gov
+                  USA.gov
+                  Vote.gov

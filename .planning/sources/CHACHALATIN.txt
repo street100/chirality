@@ -1,0 +1,1193 @@
+New Features of Latin Dances:
+⋆
+Analysis of Salsa, ChaCha, and Rumba
+1 1 2
+Jean-Philippe Aumasson , Simon Fischer , Shahram Khazaei ,
+1 3
+Willi Meier , and Christian Rechberger
+1
+FHNW, Windisch, Switzerland
+2
+EPFL, Lausanne, Switzerland
+3
+IAIK, Graz, Austria
+Abstract. The stream cipher Salsa20 was introduced by Bernstein in 2005 as a candidate in the
+eSTREAM project, accompanied by the reduced versions Salsa20/8 and Salsa20/12. ChaCha
+is a variant of Salsa20 aiming at bringing better diffusion for similar performance. Variants of
+Salsa20 with up to 7 rounds (instead of 20) have been broken by differential cryptanalysis, while
+ChaCha has not been analyzed yet. In this paper, we introduce a novel method for differential
+cryptanalysis of Salsa20 and ChaCha, inspired by correlation attacks and related to the notion
+of neutral bits. This is the first application of neutral bits in stream cipher cryptanalysis, and it
+allows us to present the first break of Salsa20/8, to bring faster attacks on the 7-round variant,
+and to break 6- and 7-round ChaCha. In a second part, we analyze the compression function
+Rumba, constructed as the XOR of four Salsa20 instances, and returning a 512-bit output.
+We find collision and preimage attacks for two simplified variants, then we discuss differential
+attacks on the original version, and exploit a high-probability differential to reduce complexity
+256 79
+of collision search from 2 to 2 for 3-round Rumba. We give examples of collisions over three
+rounds for a version without feedforward, and near-collisions of weight 16 for three rounds of
+the original compression function, and of weight 129 for four rounds.
+1 Introduction
+Salsa20 [4] is a stream cipher introduced by Bernstein in 2005 as a candidate in the
+eSTREAM project [10], that has been selected in April 2007 for the third and ultimate
+phase of the competition. Three independent cryptanalyses were published [9, 11, 14],
+reporting key-recovery attacks for reduced versions with up to 7 rounds, while Salsa20
+has a total of 20 rounds. Bernstein also submitted to public evaluation the 8- and 12-
+round variants Salsa20/8 and Salsa20/12 [5], though they are not formal eSTREAM
+candidates. More recently, he proposed a change in the core function aiming at bringing
+faster diffusion without slowing down encryption, calling the variant ChaCha [3]. The
+compression function Rumba [6] was presented in 2007 in the context of a study of
+generalized birthday attacks [15] applied to incremental hashing [2], as the component
+of a hypothetical iterated hashing scheme. Rumba maps a 1536-bit value to a 512-
+bit (intermediate) digest, and Bernstein only conjectures collision resistance for this
+function, letting a further convenient operating mode provide extra security properties
+as pseudo-randomness.
+Related Work. Variants of Salsa20 up to 7 rounds have been broken by differential
+cryptanalysis, exploiting a truncated differential over 3 or 4 rounds. The knowledge
+of less than 256 key bits can be sufficient for observing a difference in the state after
+⋆
+This is the extended version of a paper accepted for presentation at FSE 2008.
+[page 1]
+three or four rounds, given a block of keystream of up to seven rounds of Salsa20. In
+2005, Crowley [9] reported a 3-round differential, and built upon this an attack on
+165
+Salsa20/5 within claimed 2 trials. In 2006, Fischer et al. [11] exploited a 4-round
+177
+differential to attack Salsa20/6 within claimed 2 trials. In 2007, Tsunoo et al. [14]
+190
+attacked Salsa20/7 within about 2 trials, still exploiting a 4-round differential, and
+also claimed a break of Salsa20/8. However, the latter attack is effectively slower than
+brute force, cf. §3.5. Tsunoo et al. notably improve from previous attacks by reducing
+the guesses to certain bits—rather than guessing whole key words—using nonlinear
+approximation of integer addition. Eventually, no attack on ChaCha or Rumba has
+been published so far.
+Contribution. We introduce a novel method for attacking Salsa20 and ChaCha (and
+potentially other ciphers) inspired from correlation attacks, and from the notion of
+neutral bit, introduced by Biham and Chen [7] for attacking SHA-0. More precisely,
+we use an empirical measure of the correlation between certain key bits of the state and
+the bias observed after working a few rounds backward, in order to split key bits into
+two subsets: the bits identified by repeated observations of the output-difference, and
+the bits ultimately determined by exhaustive search. To the best of our knowledge, this
+is the first time that neutral bits are used for the analysis of stream ciphers. Our results
+are summarized in Tab. 1. We present the first key-recovery attack for Salsa20/8, and
+37
+improve the previous attack on 7-round Salsa20 by a factor 2 . In a second part, we
+first show collision and preimage attacks for simplified versions of Rumba, then we
+present a differential analysis of the original version using the methods of linearization
+and neutral bits: our main result is a collision attack for 3-round Rumba running in
+79 256
+about 2 trials (compared to 2 with a birthday attack). We also give examples of
+near-collisions over three and four rounds.
+Table 1. Complexity of the best attacks known, with success probability 1/2.
+Salsa20/7 Salsa20/8 ChaCha6 ChaCha7 Rumba3
+190 255 255 255 256
+Before 2 2 2 2 2
+153 249 140 231 79
+Now 2 2 2 2 2
+Road Map. We first recall the definitions of Salsa20, ChaCha, and Rumba in §2, then
+§3 describes our attacks on Salsa20 and ChaCha, and §4 presents our cryptanalysis
+of Rumba. The appendices give the sets of constant values, and some parameters
+necessary to reproduce our attacks.
+2 Specification of Primitives
+In this section, we give a concise description of the stream ciphers Salsa20 and ChaCha,
+and of the compression function Rumba.
+[page 2]
+2.1 Salsa20
+The stream cipher Salsa20 operates on 32-bit words, takes as input a 256-bit key
+k = (k , k , . . . , k ) and a 64-bit nonce v = (v , v ), and produces a sequence of 512-bit
+0 1 7 0 1
+keystream blocks. The i-th block is the output of the Salsa20 function, that takes as
+input the key, the nonce, and a 64-bit counter t = (t , t ) corresponding to the integer
+0 1
+i. This function acts on the 4 × 4 matrix of 32-bit words written as
+   
+x x x x c k k k
+0 1 2 3 0 0 1 2
+   
+x x x x k c v v
+4 5 6 7 3 1 0 1
+   
+X = = . (1)
+   
+x x x x t t c k
+8 9 10 11 0 1 2 4
+x12 x13 x14 x15 k5 k6 k7 c3
+The c ’s are predefined constants (see Appendix A). A keystream block Z is then
+i
+defined as
+20
+Z = X + X , (2)
+r r
+where “+” symbolizes wordwise integer addition, and where X = Round (X) with the
+round function Round of Salsa20, defined as follows: it first rotates the j-th column of its
+†
+input X of j positions up, j = 0, . . . , 3, then it transforms each column (x , x , x , x )
+0 1 2 3
+†
+to (z , z , z , z ) by sequentially computing
+0 1 2 3
+[ ]
+z = x ⊕ (x + x ) ≪ 7
+1 1 3 0
+[ ]
+z2 = x2 ⊕ (x0 + z1) ≪ 9
+[ ]
+(3)
+z = x ⊕ (z + z ) ≪ 13
+3 3 1 2
+[ ]
+z = x ⊕ (z + z ) ≪ 18 ,
+0 0 2 3
+and finally Round rotates the j-th column of j positions down, and transposes the
+matrix. However, for an odd number of rounds, the last transpose of the last round is
+1 −r −r
+omitted ; hence, the r-round inverse X = Round (X) is defined differently whether
+it inverts after an odd or and even number of rounds. We write Salsa20/R for R-round
+R
+variants, i.e. with Z = X + X .
+2.2 ChaCha
+ChaCha [3] is similar to Salsa20 except that the column-transform operation of Round
+is the sequence
+b = x + x z = b + b
+0 0 3 0 0 3
+b = (x ⊕ b ) ≪ 7 z = (b ⊕ z ) ≪ 13
+1 1 0 1 1 0
+(4)
+b = x + b z = b + z
+2 2 1 2 2 1
+b = (x ⊕ b ) ≪ 9 z = (b ⊕ z ) ≪ 18
+3 3 2 3 3 2
+1
+The even and odd rounds respectively correspond to the functions called columnround and rowround in the
+original specification of Salsa20. Nevertheless, this does not explicitly address the case of variants with an
+odd number of rounds, so we naturally choose to define them by ending just after the last colround, that
+is, with no additional transposition, unlike suggested in [9].
+[page 3]
+2
+where the b ’s are temporary variables . Like for Salsa20, the round function of ChaCha
+i
+is trivially invertible. R-round variants are denoted ChaChaR. The core function of
+ChaCha suggests that “the big advantage of ChaCha over Salsa20 is the diffusion,
+which at least at first glance looks considerably faster” [3].
+2.3 Rumba
+Rumba is a compression function built on Salsa20, mapping a 1536-bit message to a
+512-bit value. The input M is parsed as four 384-bit chunks M ,. . . ,M , and Rumba’s
+0 3
+output is
+Rumba(M ) = F (M ) ⊕ F (M ) ⊕ F (M ) ⊕ F (M )
+0 0 1 1 2 2 3 3
+(5)
+20 20 20 20
+= (X + X ) ⊕ (X + X ) ⊕ (X + X ) ⊕ (X + X ) ,
+0 0 1 1 2 2 3 3
+where each F is an instance of the function Salsa20 with distinct diagonal constants
+i
+(see Appendix A), and the remaining 384 bits contain the message. Note that the
+functions F include the feedforward operation of Salsa20. A single word j of X is
+i i
+denoted xi,j . RumbaR stands for R-round variant.
+3 Differential Analysis of Salsa20 and ChaCha
+This section introduces differential attacks based on a new technique called probabilistic
+neutral bits (shortcut PNB’s). To apply it to Salsa20 and ChaCha, we first identify
+optimal choices of truncated differentials, then we describe a general framework for
+probabilistic backwards computation, and introduce the notion of PNB’s along with a
+method to find them. Then, we outline the overall attack, and present concrete attacks
+for Salsa20/7, Salsa20/8, ChaCha6, and ChaCha7. Eventually, we discuss our attack
+scenarios and possibilities of improvements.
+3.1 Choosing a Differential
+′
+Let x be the i-th word of the matrix-state X, and x an associated word with the
+i
+i
+0 ′
+difference ∆ = x ⊕ x . The j-th bit of x is denoted [x ] . We use (truncated) in-
+i i i j
+i i
+0
+put/output differentials for the input X, with a single-bit input-difference [∆ ] = 1
+i j
+r r
+in the nonce, and consider a single-bit output-difference [∆ ] after r rounds in X .
+p q
+r 0
+Such a differential is denoted ([∆ ] | [∆ ] ). The bias ε of the output-difference is
+p q i j d
+defined by
+1
+r 0
+Pr ([∆ ] = 1 | [∆ ] ) = (1 + ε ) , (6)
+p q i j d
+k,v,t 2
+where the probability holds over all inputs (i.e. keys, nonces and counters). Further-
+⋆ r
+more, we write ε the median value over all keys of the random variable Prv,t([∆ ] =
+d p q
+0 ⋆
+1 | [∆ ] ). Hence, for half of the keys this differential will have a bias of at least ε .
+i j d
+Note that our statistical model considers a (uniformly) random value of the counter.
+In the following, we use the shortcuts ID and OD for input- and output-difference.
+2
+We have been told by the author of ChaCha that the final version of the cipher will have different rotation
+constants from the ones considered here. Though the differentials we consider for attacking ChaCha will
+not apply for this modified version, our experiments suggest that differentials of similar probability will
+exist for this modified version. Hence we can expect the two versions to have a similar security level.
+[page 4]
+3.2 Probabilistic Backwards Computation
+r 0
+In the following, assume that the differential ([∆ ] | [∆ ] ) of bias ε is fixed, and the
+d
+p q i j
+′
+corresponding outputs Z and Z (for some nonce, counter and key) are observed. If the
+R ′ ′ ′ R
+full key is known, one can invert the operations in Z = X + X and Z = X + (X )
+r r−R
+to observe the r-round differential (with R > r) of bias ε since X = (Z − X) and
+d
+′ r ′ ′ r−R
+(X ) = (Z − X ) . However, if a subkey of only m = 256 − n bits is known, we have
+r 0
+to approximate the differential ([∆ ] | [∆ ] ) with a suitable function of additional bias
+p q i j
+ε . One method of approximation is to fix the remaining n key bits (e.g. by zero) and
+a
+invert R − r rounds. The bias ε of the approximation then depends on n and on the
+a
+¯
+positions of the unknown bits. More formally, let X correspond to the input X with m
+r 0
+key bits replaced by fixed bits. We can then define the function f (X) = ([∆ ] | [∆ ] )
+p q i j
+1 ′
+¯
+with PrX [f (X) = 1] = (1 + εd), and the function g(Z, Z , X) which constitutes an
+2
+approximation of f (X), by returning the differential after computing R − r rounds
+backwards under some noise of bias ε :
+a
+1
+′
+¯
+Pr[f (X) = g(Z, Z , X)] = (1 + ε ) . (7)
+a
+X 2
+′ ¯
+Note that Z, Z , and X only depend on X. The overall bias ε of g is defined by the
+following equation:
+1
+′
+¯
+Pr[g(Z, Z , X) = 1] = (1 + ε) . (8)
+X
+2
+Under some reasonable independency assumptions, the equality ε = ε · ε holds.
+d a
+⋆
+Again, we denote ε the median bias over all keys. Note that deterministic backwards
+computation is a special case with ε = ε.
+a
+3.3 Probabilistic Neutral Bits
+The goal of this section is to identify a (large) subset of key bits which can be replaced
+by fixed bits, such that the bias ε of the approximation (and hence ε) is significant.
+a
+We use a technique related to neutral bits [7]: For a specific differential and a pair of
+inputs that conforms to this differential, bit number i of the input is called a neutral bit
+if the pair obtained by complementing the i-th bits of the original pair also conforms to
+this differential. In our attacks, we identify bits in the key (specific to the differential
+considered) which are neutral for a subset of inputs (where the inputs are the key,
+the nonce and the counter). We call them probabilistic neutral bits (PNB’s), because
+flipping a PNB in a conforming pair leads to another conforming pair with a certain
+probability. To find a set of PNB’s, we empirically estimate the influence of each bit
+of the key on a particular differential. Our experiments follow the algorithm below:
+′
+1. Pick a random input X (with fixed constants) and apply the ID to get X = ∆⊕X.
+R ′ ′ ′ R
+2. Compute Z = X + X and Z = X + (X ) .
+r−R ′ ′ r−R
+3. Compute (Z − X) and (Z − X ) and observe the OD.
+′
+4. Flip the i-th key bit in X and X .
+r−R ′ ′ r−R
+5. Compute (Z − X) and (Z − X ) and observe the OD.
+[page 5]
+By repeating this many times, we can estimate the probability that flipping the i-th key
+1
+bit does not change the OD after r rounds. We denote this probability Pr = (1 + γ )
+i
+2
+and call γ the neutrality measure of this bit. Singular cases are
+i
+• γ = 1: Backwards computation does not depend on key bit i (i.e. it is a neutral
+i
+bit).
+• γ = 0: Backwards computation is statistically independent of key bit i (i.e. it is a
+i
+significant bit).
+• γ = −1: Backwards computation linearly depends on key bit i (i.e. it is a neutral
+i
+bit for the flipped differential).
+We will only consider the key bits with positive neutrality measure—bits with negative
+neutrality measure would be as useful, by considering the flipped differential observed,
+but we will observe much more bits with γ > 0. Generally, the more key bits with
+i
+high neutrality measure we get, the faster will be the attack, provided that the median
+⋆
+bias ε remains non-negligible. In practice, we set a threshold γ and fix all key bits
+with γ > γ. Note that, contrary to the (input-specific) neutral bits of [7], we can here
+i
+directly combine several PNB’s without altering their probabilistic quality.
+Remark 1. Tsunoo et al. [14] used nonlinear approximations of integer addition to
+identify the dependency of key bits, whereas the independent key bits—with respect
+to nonlinear approximation of some order—are fixed. This can be seen as a special
+case of our method.
+3.4 Complexity Estimation
+Here we sketch the full attack described in the previous subsections, then study its
+computational cost. The attack is split up into a precomputation stage, and a stage
+of effective attack; note that precomputation is not specific to a key or a counter.
+Precomputation
+1. Find a high-probability differential with ID in the nonce.
+2. Identify a subset of n key bits which are PNB’s for this differential.
+3. Determine the bias of the differential with respect to this subset of PNB’s, when
+observed after working R − r rounds backward from a keystream block, a correct
+key portion, and randomly chosen values for the remaining key bits (the PNB’s).
+Effective attack
+4. Collect N pairs of keystream blocks, where each pair is produced by states with
+random nonce, random counter and relevant ID.
+5. For each choice of the m = 256 − n remaining key bits (the subkey), use the N
+keystream blocks to filter the candidate keys with respect to an optimal distin-
+guisher.
+6. For each filtered keys, check correctness by performing exhaustive search over the
+n remaining bits.
+At step 1, we require the difference to be in the nonce because it is the only value
+which can be controlled by the attacker (a difference in the key would constitute a
+[page 6]
+related-key attack, but this seems unrealistic). Previous attacks on Salsa20 use the
+−2
+rough estimate of N = ε samples for each subkey, in order to identify the correct
+one in a large search space. But this estimate is incorrect: this is the number of samples
+necessary to identify a single random bitstream either uniform or with bias ε, which
+m
+is a different problem of hypothesis testing. In our case, we have a set of 2 sequences
+m
+of random variables with 2 − 1 of them verifying the null hypothesis H , and a single
+0
+one verifying the alternative hypothesis H . For a realization a of the corresponding
+1
+random variable A, the decision rule D(a) = i to accept H can lead to two types of
+i
+errors:
+1. Non-detection: D(a) = 0 and A ∈ H . The probability of this event is p .
+1 nd
+2. False alarm: D(a) = 1 and A ∈ H . The probability of this event is p .
+0 fa
+The Neyman-Pearson decision theory gives results to estimate the number of samples
+N required to get some bounds on the probabilities. Calculus details can be found
+in [13], see also [1] for more general results on distributions’ distinguishability. For
+−3 −α
+p = 1.3 × 10 and p = 2 , it is
+nd fa
+√ √
+( )2
+2
+α log 4 + 3 1 − ε
+N ≈ . (9)
+ε
+Let us now discuss the complexity of our attack: The cost of precomputation is neg-
+ligible compared to the effective attack. In the effective attack, steps 4 and 5 have a
+m m
+complexity of 2 N (ignoring p ), to find a number of 2 p subkey candidates. Step
+nd fa
+n m 256−α
+5 has then a complexity of 2 2 pfa = 2 , as each subkey candidate is checked for
+correctness together with the remaining n bits. In practice, α should be chosen such
+m 256−α
+that it minimizes 2 N +2 . Note that the potential improvement from key ranking
+techniques is not considered here, see e.g. [12]. The data complexity of our attack is
+N , i.e. the number of keystream blocks required to test a guess. In practice, we can
+choose N random nonces, and collect the first keystream block produced with each
+each of those nonces, and the secret key.
+3.5 Experimental Results
+We present here our attacks on Salsa20/7, Salsa20/8, ChaCha6, and ChaCha7.
+Application to Salsa20. We used automatized search to identify differentials such
+that (1) the ID and OD have weight one, (2) the ID lies in the nonce, (3) the bias
+of the differential ε is large, and (4) such that many PNB’s exist. In practice, we will
+d
+select a subset of the differentials with large ε , then for each of them we estimate
+d
+the number of PNB’s for some threshold γ. It appears that the differential with the
+largest set of PNB’s is not necessarily the one with the largest bias. The neutrality
+26
+measures γ are computed with about 2 random inputs. The threshold γ is chosen as
+i
+small as possible, such that the bias ε is significant, in order to minimize the number
+of bits guessed. Below we only present the configurations leading to the best attacks,
+and provide the list of PNB’s in Appendix B.
+[page 7]
+Attack on Salsa20/7. We observe a 4-round OD after working three rounds backward
+4 0
+from a 7-round keystream block. We consider the 4-round differential ([∆ ] | [∆ ] ),
+1 14 7 31
+⋆
+for which |ε | ≈ 0.13 and |ε | ≈ 0.16. We find n = 125 key bits with neutrality measure
+d
+d
+γ > 0.6 that we use as PNB’s. Thus we only guess m = 256 − 125 = 131 key bits.
+i
+⋆
+The corresponding g function has bias |ε| ≈ |ε | ≈ 0.006. We can then build an attack
+153 23 190
+running in time 2 and data 2 . The previous best attack in [14] required about 2
+12
+trials and 2 data.
+Attack on Salsa20/8. We observe a 4-round OD after working four rounds backward
+4 0
+from a 8-round keystream block. The 4-round differential ([∆ ] | [∆ ] ) has bias
+1 12 7 31
+⋆
+|ε | ≈ 0.17, |ε | ≈ 0.18. We identify n = 28 key bits with γ > 0.2, so we have to guess
+d d i
+⋆
+m = 256 − 28 = 228 bits. A bias of |ε | ≈ 0.004 is observed, leading to an attack in
+249 21
+time 2 and data 2 . If we reduce the threshold for neutrality measures, in order
+to get more than 30 PNB’s, then we observe no bias. This suggests that an erroneous
+guess of key bits just below the threshold will not show a significant deviation from
+random. Note that our attack reaches the same success probability and supports an
+identical degree of parallelism as brute force. The previous attack of Tsunoo et al.
+255 10
+claims 2 trials with data 2 for success probability 44%, but exhaustive search
+succeeds with probability 50% within the same number of trials, with much less data
+and no additional computations. Therefore their attack does not constitute a break of
+Salsa20/8.
+Application to ChaCha. ChaCha is expected to have faster diffusion than Salsa20
+(cf. §2). Our experiments argue in favor of this conjecture, since we found many biased
+differentials over 3 rounds, but none over 4 rounds. Such differentials of weight one in
+both ID and OD can easily be found by automatized search. The list of the PNB’s
+used is given in Appendix B.
+Attack on ChaCha6. We observe a 3-round OD after working three rounds backward
+3 0
+from a 3-round keystream block. The 3-round differential ([∆ ] | [∆ ] ) has a bias of
+10 0 7 14
+⋆
+|εd| ≈ 0.44 and |ε | ≈ 0.50. To illustrate the role of the threshold γ, we present in Tab. 2
+d
+⋆
+complexity estimates along with the value of |ε | and the number of bits guessed (i.e.
+the number of key bits with neutrality measure below γ) for several threshold values.
+140 24
+The best attack runs in time 2 and data 2 .
+Table 2. Different parameters for our attack on ChaCha6.
+⋆
+γ m |ε | Time Data
+0.50 111 0.000 n.d. n.d.
+140 24
+0.55 117 0.004 2 2
+141 21
+0.60 120 0.010 2 2
+155 17
+0.75 138 0.040 2 2
+177 11
+0.90 166 0.300 2 2
+225 9
+1.00 216 0.440 2 2
+[page 8]
+Attack on ChaCha7. We observe a 3-round OD after working four rounds backward
+3 0
+from a 7-round keystream block. The 3-round differential ([∆ ] | [∆ ] ) has a bias of
+3 0 7 30
+⋆
+|ε | ≈ 0.32, |ε | ≈ 0.34. We identify n = 48 key bits with γ > 0.4, so we have to guess
+d i
+d
+⋆
+m = 256 − 48 = 208 key bits. A bias of |ε | ≈ 0.002 is observed, leading to an attack
+231 23
+in time 2 and data 2 .
+3.6 Discussion
+Our attack on reduced-round Salsa20 exploits a 4-round differential, to break the
+8-round cipher by working four rounds backward. For ChaCha, we use a 3-round
+differential to break 7 rounds. We made intensive experiments for observing a bias after
+going five rounds backwards from the guess of a subkey, in order to attack Salsa20/9
+or ChaCha8, but without success. Four seems to be the highest number of rounds
+one can invert from a partial key guess, while still observing a non-negligible bias after
+inversion, and such that the overall cost improves from exhaustive key search. Can one
+hope to break further rounds by statistical cryptanalysis? We believe that it would
+require novel techniques and ideas, rather than the relatively simple XOR difference
+of 1-bit input and 1-bit output. For example, one might combine several biased OD’s
+to reduce data requirements, but this requires almost equal subsets of guessed bits;
+according to our experiments, this seems difficult to achieve. We also found some highly
+4 4 0
+biased multibit differentials such as ([∆ ] ⊕ [∆ ] | [∆ ] ) with bias ε = −0.60 for
+1 0 2 9 7 26 d
+3 3 0
+four rounds of Salsa20, and ([∆ ] ⊕[∆ ] | [∆ ] ) with bias ε = 0.92 for three rounds
+5 23 9 4 8 31 d
+of ChaCha, see also Appendix C. However, exploiting multibit differentials, does not
+improve efficiency either. Note that an alternative approach to attack Salsa20/7 is to
+consider a 3-round biased differential, and observe it after going four rounds backward.
+This is however much more expensive than exploiting directly 4-round differentials.
+Unlike Salsa20, our exhaustive search showed no bias in 4-round ChaCha, be it with
+one, two, or three target output bits. This argues in favor of the faster diffusion of
+ChaCha. But surprisingly, when comparing the attacks on Salsa20/8 and ChaCha7,
+results suggest that after four rounds backward, key bits are more correlated with
+the target difference in ChaCha than in Salsa20. Nevertheless, ChaCha looks more
+trustful on the overall, since we could break up to seven ChaCha rounds against eight
+for Salsa20.
+4 Analysis of Rumba
+This section describes our results for the compression function Rumba. Our goal is to
+′
+efficiently find colliding pairs for R-round Rumba, i.e. input pairs (M, M ) such that
+′
+RumbaR(M ) ⊕ RumbaR(M ) = 0. Note that, compared to our attacks on Salsa20
+(where a single biased bit could be exploited in an attack), a collision attack targets
+all 512 bits (or a large subset of them for near-collisions).
+4.1 Collisions and Preimages in Simplified Versions
+We show here the weakness of two simplified versions of Rumba, respectively an iter-
+ated version with 2048-bit-input compression function, and the compression function
+without the final feedforward.
+[page 9]
+On the Role of Diagonal Constants. Rumba20 is fed with 1536 bits, copied in
+a 2048-bit state, whose remaining 512 bits are the diagonal constants. It is tempting
+to see these values as the IV of a derived iterated hash function, and use diagonal
+values as chaining variables. However, Bernstein implicitly warned against such a con-
+struction, when claiming that “Rumba20 will take about twice as many cycles per
+eliminated byte as Salsa20 takes per encrypted byte” [6]; indeed, the 1536-bit input
+should contain both the 512-bit chaining value and the 1024-bit message, and thus for
+a 1024-bit input the Salsa20 function is called four times (256 bits processed per call),
+whereas in Salsa20 it is called once for a 512-bit input. In the following, we confirm
+that diagonal values should not be replaced by the chaining variables, by presenting a
+128 256
+method for finding collisions within about 2 /6 trials, against 2 with a birthday
+attack. Consider the following algorithm: pick an arbitrary 1536-bit message block
+0 0
+M , then compute Rumba(M ) = H ‖H ‖H ‖H , and repeat this until two distinct
+0 1 2 3
+128-bit chunks Hi and Hj are equal—say H0 and H1, corresponding to the diagonal
+constants of F and F in the next round; hence, these functions will be identical in the
+0 1
+next round. A collision can then be obtained by choosing two distinct message blocks
+1 1 1 1 1 ′ 1 1 1 1 1 1 1 1 1 1
+M = M ‖M ‖M ‖M and (M ) = M ‖M ‖M ‖M , or M = M ‖M ‖M ‖M
+0 1 2 3 1 0 2 3 0 0 2 3
+′ 1 ′ 1 ′ 1 1 1
+and (M ) = (M ) ‖(M ) ‖M ‖M . What is the cost of our algorithm? By the birth-
+0 0 2 3
+0 128
+day paradox, the amount of trials for finding a suitable M is about 2 /6 (where 6 is
+1 ′ 1
+the number of distinct pairs), while the construction of M and (M ) is straightfor-
+ward. Regarding the price-performance ratio, we do not have to store or sort a table,
+128
+so the price is 2 /6—and this, for any potential filter function—while performance
+is much larger than one, because there are many collisions (one can choose 3 messages
+256
+and 1 difference of 348 bits arbitrarily). This contrasts with the cost of 2 for a serial
+attack on a 512-bit digest hash function.
+On the Importance of Feedforward. In Davies-Meyer-based hash functions like
+MD5 or SHA-1, the final feedforward is an obvious requirement for one-wayness. In
+Rumba the feedforward is applied in each F , before a XOR of the four branches, and
+i
+omitting this operation does not trivially lead to an inversion of the function, because
+of the incremental construction. However, as we will demonstrate, preimage resistance
+20
+is not guaranteed with this setting. Let F (M ) = X , i = 0, . . . , 3 and assume that
+i i i
+we are given a 512-bit value H, and our goal is to find M = (M , M , M , M ) such
+0 1 2 3
+that Rumba(M ) = H. This can be achieved by choosing random blocks M , M , M ,
+0 1 2
+and set
+Y = F (M ) ⊕ F (M ) ⊕ F (M ) ⊕ H . (10)
+0 0 1 1 2 2
+0 20 0
+We can find then the 512-bit state X such that Y = X . If X has the correct
+3 3 3
+3
+diagonal values (the 128-bit constant of F ), we can extract M from X with respect to
+3 3
+0
+−128
+Rumba’s definition. This randomized algorithm succeeds with probability 2 , since
+there are 128 constant bits in an initial state. Therefore, a preimage of an arbitrary
+128 512
+digest can be found within about 2 trials, against 2 with the naive method.
+4.2 The Birthday Attack
+One can observe that the constants of F and F are almost similar, as well as the
+0 2
+constants of F and F (cf. Appendix A). To improve the generalized birthday attack
+1 3
+[page 10]
+suggested in [6], a strategy is to find a pair (M , M ) such that F (M ) ⊕ F (M ) is
+0 2 0 0 2 2
+biased in any c bits after R rounds (where c ≈ 114, see [6]), along with a second pair
+(M , M ) with F (M ) ⊕ F (M ) biased in the same c bits. The sum F (M ) ⊕ F (M )
+1 3 1 1 3 3 0 0 2 2
+can be seen as the feedforward OD of two states having an ID which is nonzero
+in some diagonal words. However, differences in the diagonal words result in a large
+diffusion, and this approach seems to be much less efficient than differential attacks
+for only one function F .
+i
+4.3 Differential Attack
+′
+To obtain a collision for RumbaR, it is sufficient to find two messages M and M such
+that
+′ ′
+F (M ) ⊕ F (M ) = F (M ) ⊕ F (M ) , (11)
+0 0 0 2 2 2
+0 2
+′ ′ ′ ′
+with M ⊕ M = M ⊕ M , M = M and M = M . The freedom in choosing M and
+0 0 2 2 1 1 3 3 1
+M trivially allows to derive many other collisions (multicollision). We use the following
+3
+′ 0 ′
+notations for differentials: Let the initial states X and X have the ID ∆ = X ⊕ X
+i i
+i i i
+r r ′ r
+for i = 0, . . . , 3. After r rounds, the observed difference is denoted ∆ = X ⊕ (X ) ,
+i i i
+R R ′ R
+and the OD (without feedforward) becomes ∆ = X ⊕ (X ) . If feedforward is
+i i i
+R R ′ ′ R
+included in the OD, we use the notation ∇ = (X + X ) ⊕ (X + (X ) ). With this
+i i i i i
+R R
+notation, Eq. 11 becomes ∇ = ∇ , and if the feedforward operation is ignored in the
+0 2
+R R
+F ’s, then Eq. 11 simplifies to ∆ = ∆ . To find messages satisfying Eq. 11, we use
+i
+0 2
+an R-round differential path of high-probability, with intermediate target difference
+r
+δ after r rounds, 0 ≤ r ≤ R. Note that the differential is applicable for both F
+0
+and F , thus we do not have to subscript the target difference. The probability that a
+2
+0 r
+random message pair with ID δ conforms to δ is denoted p . To satisfy the equation
+r
+R R
+∆ = ∆ , it suffices to find message pairs such that the observed differentials equal
+0 2
+R R R R
+the target one, that is, ∆ = δ and ∆ = δ . The naive approach is to try about
+0 2
+1/p random messages each. This complexity can however be lowered down by:
+r
+1
+• Finding constraints on the message pair so that it conforms to the difference δ
+after one round with certainty (this will be achieved by linearization).
+r
+• Deriving message pairs conforming to δ from a single conforming pair (the message-
+modification technique used will be neutral bits).
+R R R R 0
+Finally, to have ∇ = ∇ , we need to find message pairs such that ∇ = δ ⊕ δ
+0 2 0
+R R 0
+and ∇ = δ ⊕ δ (i.e. the additions are not producing carry bits). Given a random
+2
+R −v−w
+message pair that conforms to δ , this holds with probability about 2 where v
+0 R
+and w are the respective weights of the ID δ and of the target OD δ (excluding
+the linear MSB’s). The three next paragraphs are respectively dedicated to finding an
+optimal differential, describing the linearization procedure, and describing the neutral
+bits technique.
+Finding a High-Probability Differential. We search for a linear differential over
+several rounds of Rumba, i.e. a differential holding with certainty when additions are
+replaced by XOR’s, see [11]. The differential is independent of the diagonal constants,
+and it is expected to have high probability for genuine Rumba if the linear differential
+[page 11]
+has low weight. An exhaustive search for suitable ID’s is not traceable, so we choose
+another method: We focus on a single column in X , and consider the weight of the
+i
+input (starting with the diagonal element, which must be zero). With a fixed relative
+position of the non-zero bits in this input, one can obtain an output of low weight
+after the first linear round of Rumba (i.e. using the linearized Eq. 3). Here is a list of
+the mappings (showing the weight only) which have at most weight 2 in each word of
+the input and output:
+g : (0, 0, 0, 0) → (0, 0, 0, 0) g : (0, 1, 2, 0) → (1, 1, 1, 0)
+1 8
+g : (0, 0, 1, 0) → (2, 0, 1, 1) g : (0, 1, 2, 2) → (1, 1, 1, 2)
+2 9
+g : (0, 0, 1, 1) → (2, 1, 0, 2) g : (0, 2, 1, 1) → (0, 1, 0, 0)
+3 10
+g : (0, 1, 0, 1) → (1, 0, 0, 1) g : (0, 2, 1, 2) → (0, 0, 1, 1) (12)
+4 11
+g : (0, 1, 1, 0) → (1, 1, 0, 1) g : (0, 2, 2, 1) → (0, 1, 1, 1)
+5 12
+g : (0, 1, 1, 1) → (1, 0, 1, 0) g : (0, 2, 2, 1) → (2, 1, 1, 1)
+6 13
+g : (0, 0, 2, 1) → (2, 1, 1, 1) g : (0, 2, 2, 2) → (2, 0, 2, 0)
+7 14
+The relations above can be used to construct algorithmically a suitable ID with all 4
+columns. Consider the following example, where the state after the first round is again a
+combination of useful rows: (g , g , g , g ) → (g , g , g , g ). After 2 rounds, the differ-
+1 10 1 11 1 2 4 1
+ence has weight 6 (with weight 3 in the diagonal words). There is a class of ID’s with
+the same structure: (g1, g10, g1, g11), (g1, g11, g1, g10), (g10, g1, g11, g1), (g11, g1, g10, g1).
+The degree of freedom is large enough to construct these 2-round linear differentials:
+the positions of the nonzero bits in a single mapping g are symmetric with respect
+i
+to rotation of words (and the required g have an additional degree of freedom). Any
+i
+other linear differential constructed with g has larger weight after 2 rounds. Let ∆
+i i,j
+denote the difference of word j = 0, . . . , 15 in state i = 0, . . . , 3. For our attacks on
+Rumba, we will consider the following input difference (with optimal rotation, such
+that many MSB’s are involved):
+0 0
+∆ = 00000002 ∆ = 80000000
+i,2 i,8
+0 0
+∆ = 00080040 ∆ = 80001000 (13)
+i,4 i,12
+0 0
+∆ = 00000020 ∆ = 01001000
+i,6 i,14
+0
+and ∆ = 0 for all other words j. The weight of differences for the first four linearized
+i,j
+rounds is as follows (the subscript of the arrows denotes the approximate probability
+p that a random message pair conforms to this differential):
+r
+         
+0 0 1 0 0 0 0 0 0 0 0 0 2 2 3 1 8 3 2 4
+         
+2 0 1 0 0 0 0 0 0 0 0 0 0 3 4 2 5 10 3 4
+Round Round Round Round
+         
+−→ −→ −→ −→
+         
+−4 −7 −41 −194
+1 0 0 0 2 1 0 0 0 2 1 1 2 0 2 1 1 7 3 2 9 11 13 7
+2 0 2 0 1 0 1 0 0 0 1 1 1 1 1 6 6 9 10 9
+With this ID, the OD obtained by genuine Rumba corresponds to the OD of linear
+−4 −7 −41 −194
+Rumba with (cumulative) probabilities p1 = 2 , p2 = 2 , p3 = 2 , p4 = 2 . For
+3 rounds, we have weights v = 7 and w = 37, thus the overall complexity to find a
+−41−37−7 85
+collision after 3 rounds is about 2 = 2 . For 4 rounds, v = 7 and w = 112,
+−313
+leading to a complexity 2 . The probability that feedforward behaves linearly can
+be increased by choosing low-weight inputs.
+[page 12]
+−4
+Linearization. The first round of our differential has probability p = 2 for a ran-
+1
+dom message. This is roughly confirmed by our experiments, where exact probabilities
+−3.6
+depend on the diagonal constants (for example, we observed Pr = 2 for F , and
+1
+−7.9
+Pr = 2 for F ). We show here how to set constraints on the message so that the
+3
+first round differential holds with certainty, using methods similar to the ones in [11].
+Let us begin with the first column of F , where c = x = 73726966. In the first
+0 0,0 0,0
+0
+addition x + x , we have to address ∆ , which has a nonzero (and non-MSB) bit
+0,0 0,12
+0,12
+on position 12 (counting from 0). The bits of the constant are [x ] = (010) , hence
+0,0 12−10 2
+the choice [x ] = (00) is sufficient for linearization. This corresponds to x ←
+0,12 11,10 2 0,12
+x ∧ FFFF3FFF. The subsequent 3 additions of the first column are always linear
+0,12
+as only MSB’s are involved. Then, we linearize the third column of F , where c =
+0 0,2
+0
+x0,10 = 30326162. In the first addition x0,10 + x0,6, we have to address ∆ , which has
+0,6
+a nonzero bit on position 5. The relevant bits of the constant are [x ] = (10001) ,
+0,10 5−1 2
+hence the choice [x ] = (1111) is sufficient for linearization. This corresponds to
+0,6 4−1 2
+1
+x ← x ∨0000001E. In the second addition z +x , the updated difference ∆
+0,6 0,6 0,14 0,10
+0,14
+has a single bit on position 24. The relevant bits of the constant are [x ] = (00) ,
+0,10 24,23 2
+hence the choice [z ] = (0) is sufficient. Notice that conditions on the updated
+0,14 23 2
+words must be transformed to the initial state words. As z = x ⊕(x +x ) ≪
+0,14 0,14 0,10 0,6
+8, we find the condition [x ] = [x + x ] . If we let both sides be zero, we
+0,14 23 0,10 0,6 16
+have [x ] = (0) or x ← x ∧ FF7FFFFF, and [x + x ] = (0) . As
+0,14 23 2 0,14 0,14 0,10 0,6 16 2
+[x0,10]16,15 = (00)2, we can choose [x0,6]16,15 = (00)2 or x0,6 ← x0,6 ∧ FFFE7FFF. Finally,
+the third addition z + z must be linearized with respect to the single bit in
+0,2 0,14
+1
+∆ on position 24. A sufficient condition for linearization is [z ] = (00) and
+0,14 0,2 24,23 2
+[z ] = (0) . The second condition is already satisfied, so we can focus on the
+0,14 23 2
+first condition. The update is defined by z = x ⊕ (z + x ) ≪ 9, so we set
+0,2 0,2 0,14 0,10
+[x ] = (00) or x ← x ∧ FE7FFFFF, and require [z + x ] = (00) .
+0,2 24,23 2 0,2 0,2 0,14 0,10 15,14 2
+As [x ] = (011) , we can set [z ] = (101) . This is satisfied by choosing
+0,10 15−13 2 0,14 15−13 2
+[x ] = (000) or x ← x ∧ FFFF1FFF, and by choosing [x + x ] =
+0,14 15−13 2 0,14 0,14 0,10 0,6 8−6
+(101) . As [x ] = (1011) , we set [x ] = (1111) or x ← x ∨ 000001E0.
+2 0,10 8−5 2 0,6 8−5 2 0,6 0,6
+Altogether, we fixed 18 (distinct) bits of the input, other linearizations are possible.
+The first round of F can be linearized with exactly the same conditions. This way,
+2
+4
+we save an average factor of 2 (additive complexities are ignored). This linearization
+with sufficient conditions does not work well for more than one round because of an
+avalanche effect of fixed bits. We lose many degrees of freedom, and contradictions are
+likely to occur.
+Neutral Bits. Thanks to linearization, we can find a message pair conforming to
+2 −7+4 3
+δ within about 1/(2 ) = 2 trials. Our goal now is to to efficiently derive from
+2
+such a pair many other pairs that conforming to δ , so that a search for three rounds
+can start after the second round, by using the notion of neutral bits again (cf. §3.3).
+Neutral bits can be identified easily for a fixed pair of messages, but if several neutral
+bits are complemented in parallel, then the resulting message pair may not conform
+anymore. A heuristic approach was introduced in [7], using a maximal 2-neutral set. A
+2-neutral set of bits is a subset of neutral bits, such that the message pair obtained by
+complementing any two bits of the subset in parallel also conform to the differential.
+[page 13]
+The size of this set is denoted n. In general, finding a 2-neutral set is an NP-complete
+problem—the problem is equivalent to the Maximum Clique Problem from graph
+theory, but good heuristic algorithms for dense graphs exist, see e.g. [8]. In the case
+2
+of Rumba, we compute the value n for different message pairs that conform to δ
+n
+and choose the pair with maximum n. We observe that about 1/2 of the 2 message
+pairs (derived by flipping some of the n bits of the 2-neutral set) conform to the
+3
+differential . This probability p is significantly increased, if we complement at most
+ℓ ≪ n bits of the 2-neutral set, which results in a message space (not contradicting
+( )
+n
+with the linearization) of size about p · . At this point, a full collision for 3 rounds
+ℓ
+85−7 78
+has a reduced theoretical complexity of 2 /p = 2 /p (of course, p should not be
+−3 1
+smaller than 2 ). Since we will have p > for a suitable choice of ℓ, the complexity
+2
+85 79
+gets reduced from 2 to less than 2 .
+4.4 Experimental Results
+We choose a random message of low weight, apply the linearization for the first round
+3 2
+and repeat this about 2 times until the message pairs conforms to δ . We compute
+then the 2-neutral set of this message pair. This protocol is repeated a few times to
+identify a message pair with large 2-neutral set:
+′
+• For F , we find the pair of states (X , X ) of low weight, with 251 neutral bits and
+0 0 0
+a 2-neutral set of size 147. If we flip a random subset of the 2-neutral bits, then
+2
+the resulting message pair conforms to δ with probability Pr = 0.52.
+ 
+73726966 00000400 00000080 00200001
+ 
+00002000 6d755274 000001fe 02000008
+ 
+X =
+0
+ 
+00000040 00000042 30326162 10002800
+00000080 00000000 01200000 636f6c62
+′
+• For F , we find the pair of states (X , X ) of low weight, with 252 neutral bits and
+2 2 2
+a 2-neutral set of size 146. If we flip a random subset of the 2-neutral bits, then
+2
+the resulting message pair conforms to δ with probability Pr = 0.41.
+ 
+72696874 00000000 00040040 00000400
+ 
+00008004 6d755264 000001fe 06021184
+ 
+X =
+2
+ 
+00000000 00800040 30326162 00000000
+00000300 00000400 04000000 636f6c62
+Given these pairs for 2 rounds, we perform a search in the 2-neutral set by flipping
+50
+at most 10 bits (that gives a message space of about 2 ), to find pairs that conform
+3 34
+to δ . This step has a theoretical complexity of about 2 for each pair (which was
+′
+verified in practice). For example, in (X , X ) we can flip the bits {59, 141, 150, 154,
+0
+0
+′ 3
+¯ ¯
+269, 280, 294 ,425} in order to get a pair of states ( X , X ) that conforms to δ .
+0
+0
+3 n
+In the case of SHA-0, about 1/8 of the 2 message pairs (derived from the original message pair by
+complementing bits from the 2-neutral set) conform to the differential for the next round.
+[page 14]
+ 
+73726966 08000400 00000080 00200001
+ 
+04400000 6d755274 000001fe 02000008
+¯  
+X0 =
+ 
+01002040 00000002 30326162 10002800
+00000080 00000200 01200000 636f6c62
+′
+In the case of (X , X ), we can flip the bits {58, 63, 141, 271, 304, 317, 435, 417, 458,
+2
+2
+¯ ¯′ 3
+460} in order to get a pair of states ( X , X ) that conforms to δ .
+2 2
+ 
+72696874 84000000 00040040 00000400
+ 
+0000a004 6d755264 000001fe 06021184
+¯  
+X =
+2
+ 
+00008000 20810040 30326162 00000000
+00000300 00080402 04001400 636f6c62
+3
+At this point, we have collisions for 3-round Rumba without feedforward, hence ∆ ⊕
+0
+3 3 3
+∆ = 0. If we include feedforward for the above pairs of states, then ∇ ⊕ ∇ has
+2 0 2
+weight 16, which corresponds to a near-collision. Note that a near-collision indicates
+non-randomness of the reduced-round compression function (we assume a Gaussian
+distribution centered at 256). This near-collision of low weight was found by using a
+3
+birthday-based method: we produce a list of pairs for F that conform to δ (using
+0
+3
+neutral bits as above), together with the corresponding value of ∇ . The same is done
+0
+2 3 3
+for F . If each list has size N , then we can produce N pairs of ∇ ⊕ ∇ in order to
+2 0 2
+identify near-collisions of low weight.
+′ ′
+¯ ¯ ¯ ¯
+However, there are no neutral bits for the pairs ( X , X ) and ( X , X ) with respect
+0 0 2 2
+3
+to δ . This means that we cannot completely separate the task of finding full collisions
+with feedforward, from finding collisions without feedforward (and we can not use
+4
+neutral bits to iteratively find pairs that conform to δ ). To find a full collision after
+′ ′
+three rounds, we could perform a search in the 2-neutral set of (X0, X ) and (X2, X ) by
+0 2
+2
+flipping at most 20 bits. In this case, the resulting pairs conform to δ with probability
+80
+at least Pr = 0.68, and the message space has a size of about 2 . The overall complexity
+78 79 85
+becomes 2 /0.68 ≈ 2 (compared to 2 without linearization and neutral bits). Then,
+we try to find near-collisions of low weight for 4 rounds, using the birthday method
+described above. Within less than one minute of computation, we found the pairs
+¯¯ ¯¯′ ¯¯ ¯¯′ 4 4
+( X , X ) and ( X , X ) such that ∇ ⊕ ∇ has weight 129. Consequently, the non-
+0 0 2 2 0 2
+randomness of the differential is propagating up to 4 rounds.
+ 
+73726966 00020400 00000080 00200001
+ 
+00002400 6d755274 000001fe 02000008
+¯
+¯  
+X =
+0
+ 
+00000040 00220042 30326162 10002800
+00000080 00001004 01200000 636f6c62
+ 
+72696874 00001000 80040040 00000400
+ 
+00008804 6d755264 000001fe 06021184
+¯
+¯  
+X2 =
+ 
+00000000 80800040 30326162 00000000
+00000300 00000450 04000000 636f6c62
+[page 15]
+5 Conclusions
+We presented a novel method for attacking Salsa20 and ChaCha, inspired by correla-
+tion attacks and by the notion of neutral bits. This allows to give the first attack faster
+than exhaustive search on the stream cipher Salsa20/8. For the compression function
+Rumba the methods of linearization and neutral bits are applied to a high probability
+79
+differential to find collisions on 3-round Rumba within 2 trials, and to efficiently find
+low weight near collisions on 3-round and 4-round Rumba.
+Acknowledgments
+The authors would like to thank Dan Bernstein for insightful comments on a prelim-
+inary draft, and the reviewers of FSE 2008 who helped us to improve the clarity of
+the paper. J.-Ph. Aumasson is supported by the Swiss National Science Foundation
+(SNF) under project number 113329. S. Fischer is supported by the National Compe-
+tence Center in Research on Mobile Information and Communication Systems (NCCR-
+MICS), a center of the SNF under grant number 5005-67322. W. Meier is supported by
+Hasler Foundation (http://www.haslerfoundation.ch/) under project number 2005.
+C. Rechberger is supported by the Austrian Science Fund (FWF), project P19863, and
+by the European Commission through the IST Programme under Contract IST-2002-
+507932 ECRYPT.
+References
+1. Thomas Baign`eres, Pascal Junod, and Serge Vaudenay. How far can we go beyond linear cryptanalysis?
+In Pil Joong Lee, editor, ASIACRYPT, volume 3329 of LNCS, pages 432–450. Springer, 2004.
+2. Mihir Bellare and Daniele Micciancio. A new paradigm for collision-free hashing: Incrementality at
+reduced cost. In Walter Fumy, editor, EUROCRYPT, volume 1233 of LNCS, pages 163–192. Springer,
+1997.
+3. Daniel J. Bernstein. Salsa20 and ChaCha. eSTREAM discussion forum, May 11, 2007.
+4. Daniel J. Bernstein. Salsa20. Technical Report 2005/025, eSTREAM, ECRYPT Stream Cipher Project,
+2005.
+5. Daniel J. Bernstein. Salsa20/8 and Salsa20/12. Technical Report 2006/007, eSTREAM, ECRYPT Stream
+Cipher Project, 2005.
+6. Daniel J. Bernstein. What output size resists collisions in a XOR of independent expansions? ECRYPT
+Workshop on Hash Functions, 2007.
+7. Eli Biham and Rafi Chen. Near-collisions of SHA-0. In Matthew K. Franklin, editor, CRYPTO, volume
+3152 of LNCS, pages 290–305. Springer, 2004.
+8. Samuel Burer, Renato D.C. Monteiro, and Yin Zhang. Maximum stable set formulations and heuristics
+based on continuous optimization. Mathematical Programming, 64:137–166, 2002.
+9. Paul Crowley. Truncated differential cryptanalysis of five rounds of Salsa20. In SASC 2006 – Stream
+Ciphers Revisited, 2006.
+10. ECRYPT. eSTREAM, the ECRYPT Stream Cipher Project. http://www.ecrypt.eu.org/stream/.
+11. Simon Fischer, Willi Meier, Cˆome Berbain, Jean-Fran¸cois Biasse, and Matthew J. B. Robshaw. Non-
+randomness in eSTREAM candidates Salsa20 and TSC-4. In INDOCRYPT, pages 2–16, 2006.
+12. Pascal Junod and Serge Vaudenay. Optimal key ranking procedures in a statistical cryptanalysis. In
+Thomas Johansson, editor, FSE, volume 2887 of LNCS, pages 235–246. Springer, 2003.
+13. Thomas Siegenthaler. Decrypting a class of stream ciphers using ciphertext only. IEEE Transactions on
+Computers, 34(1):81–85, 1985.
+14. Yukiyasu Tsunoo, Teruo Saito, Hiroyasu Kubo, Tomoyasu Suzaki, and Hiroki Nakashima. Differential
+cryptanalysis of Salsa20/8. In SASC 2007 – The State of the Art of Stream Ciphers, 2007.
+15. David Wagner. A generalized birthday problem. In Moti Yung, editor, CRYPTO, volume 2442 of LNCS,
+pages 288–303. Springer, 2002.
+[page 16]
+A Constants
+Here are the constants for Salsa20 and ChaCha (function Round) and for Rumba
+(functions F to F ).
+0 3
+Table 3. Constants for Salsa20, ChaCha, and Rumba.
+Round F F F F
+0 1 2 3
+c0 61707865 73726966 6f636573 72696874 72756f66
+c 3320646E 6d755274 7552646e 6d755264 75526874
+1
+c2 79622D32 30326162 3261626d 30326162 3261626d
+c 6B206574 636f6c62 6f6c6230 636f6c62 6f6c6230
+3
+B Probabilistic Neutral Bits
+We present here the sets of probabilistic neutral bits (PNB’s) used for our attacks on
+reduced-round Salsa20 and ChaCha.
+PNB’s for the attack on Salsa20/7:
+0, 1, 14, 15, 16, 17, 18, 19, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36,
+37, 63, 65, 71, 72, 73, 74, 75, 76, 85, 86, 87, 88, 89, 90, 96, 97, 98, 99,
+100, 101, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118,
+119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 134, 142, 143,
+148, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172,
+173, 174, 175, 185, 186, 187, 188, 189, 190, 191, 205, 206, 207, 208,
+209, 210, 211, 212, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222,
+223, 224, 230, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252,
+253, 254, 255.
+PNB’s for the attack on Salsa20/8:
+24, 25, 26, 27, 69, 118, 119, 163, 164, 165, 166, 167, 168, 169, 170,
+171, 172, 173, 174, 208, 209, 240, 241, 242, 243, 244, 254, 255.
+PNB’s for the attack on ChaCha6:
+1, 2, 3, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 24, 25, 26, 27, 28, 29, 50,
+51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 68, 69, 70, 71, 72, 73,
+74, 75, 76, 77, 78, 79, 80, 100, 101, 118, 119, 120, 121, 125, 126, 127,
+128, 129, 130, 137, 138, 139, 143, 144, 145, 150, 151, 152, 153, 154,
+155, 156, 157, 158, 159, 160, 161, 168, 169, 170, 171, 172, 173, 178,
+179, 180, 181, 182, 191, 192, 193, 194, 195, 196, 197, 201, 202, 203,
+204, 205, 206, 210, 211, 212, 213, 214, 219, 220, 221, 222, 223, 224,
+225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238,
+239, 240, 241, 242, 243, 244, 245, 246, 247, 251, 252, 253, 254, 255.
+[page 17]
+PNB’s for the attack on ChaCha7:
+4, 22, 23, 24, 27, 28, 29, 30, 31, 61, 62, 63, 73, 74, 75, 76, 77, 78, 79,
+80, 81, 82, 83, 84, 85, 86, 91, 98, 127, 132, 133, 134, 135, 136, 137,
+141, 142, 143, 144, 164, 168, 169, 182, 189, 190, 191, 252, 253.
+C Multibit Differentials
+Tables 4 and 5 present the best multibit differentials that we found for Salsa20 and
+ChaCha.
+Table 4. Multibit differentials over four Salsa20 rounds.
+εd ID OD
+0 4 4
+-0.21 [∆7]31 [∆1]5 ⊕ [∆2]14
+0 4 4
+-0.23 [∆ ] [∆ ] ⊕ [∆ ]
+7 28 1 2 2 11
+0 4 4
+0.25 [∆7]29 [∆1]0 ⊕ [∆2]9
+0 4 4
+0.25 [∆ ] [∆ ] ⊕ [∆ ]
+7 28 1 1 2 10
+0 4 4
+0.33 [∆7]28 [∆1]0 ⊕ [∆2]9
+0 4 4
+-0.33 [∆ ] [∆ ] ⊕ [∆ ]
+7 27 1 1 2 10
+0 4 4
+0.50 [∆ ] [∆ ] ⊕ [∆ ]
+7 27 1 0 2 9
+0 4 4
+-0.60 [∆ ] [∆ ] ⊕ [∆ ]
+7 26 1 0 2 9
+Table 5. Multibit differentials over three ChaCha rounds.
+ε ID OD
+d
+0 3 3
+-0.89 [∆ ] [∆ ] ⊕ [∆ ]
+7 30 10 7 14 20
+0 3 3
+-0.90 [∆ ] [∆ ] ⊕ [∆ ]
+9 23 0 7 4 20
+0 3 3
+0.90 [∆ ] [∆ ] ⊕ [∆ ]
+7 31 0 3 4 16
+0 3 3
+0.90 [∆ ] [∆ ] ⊕ [∆ ]
+8 31 5 3 9 16
+0 3 3
+0.90 [∆ ] [∆ ] ⊕ [∆ ]
+7 31 10 28 14 9
+0 3 3
+0.90 [∆ ] [∆ ] ⊕ [∆ ]
+8 31 3 9 15 28
+0 3 3
+0.91 [∆7]31 [∆0 ]23 ⊕ [∆4 ]4
+0 3 3
+0.92 [∆ ] [∆ ] ⊕ [∆ ]
+8 31 5 23 9 4
+0 3 3
+-0.92 [∆9]24 [∆0 ]8 ⊕ [∆1 ]21
+0 3 3
+-0.92 [∆ ] [∆ ] ⊕ [∆ ]
+8 31 3 21 15 8
+0 3 3
+-0.92 [∆7]31 [∆10]8 ⊕ [∆14]21
+0 3 3 3
+-0.038 [∆ ] [∆ ] ⊕ [∆ ] ⊕ [∆ ]
+7 5 2 13 2 14 2 24
+0 3 3 3
+-0.032 [∆7]5 [∆2 ]14 ⊕ [∆2 ]23 ⊕ [∆2 ]24
+0 3 3 3
+-0.036 [∆ ] [∆ ] ⊕ [∆ ] ⊕ [∆ ]
+7 6 2 0 2 1 2 23
+[page 18]

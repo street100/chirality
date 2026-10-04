@@ -1,0 +1,7 @@
+id: KATSHA256MC
+url: https://csrc.nist.gov/CSRC/media/Projects/Cryptographic-Algorithm-Validation-Program/documents/shs/shabytetestvectors.zip#shabytetestvectors/SHA256Monte.rsp
+origin: raw
+pinned: 2026-10-04
+sha256: 29ea30c6bb4b84e425fb8c1d731c6bb852dac935825f2bd1143e5d3c4f10bfb9
+lines: 309
+bytes: 8751

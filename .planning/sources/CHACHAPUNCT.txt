@@ -1,0 +1,3548 @@
+Improved Cryptanalysis of ChaCha:
+Beating PNBs with Bit Puncturing
+[0000−0001−7749−8925]
+Antonio Flórez-Gutiérrez and
+[0000−0002−6839−4777]
+Yosuke Todo
+NTT Social Informatics Laboratories, Japan
+antonio.florez@ntt.com, yosuke.todo@ntt.com
+Abstract. ChaCha is a widely deployed stream cipher and one of the
+most important symmetric primitives. Due to this practical importance,
+many cryptanalysis have been proposed. Until now, Probabilistic Neu-
+tral Bits (PNBs) have been the most successful. Given differential-linear
+distinguishers, PNBs are the technique for key recovery relying on an
+experimental backward correlation obtained through blackbox analysis.
+A careful theoretical analysis exploiting the round function design may
+find a better attack and improve our understanding, but the complicated
+nature of the ARX structure makes such analysis difficult. We propose a
+theoretical methodology inspired by bit puncturing, which was recently
+proposed at Eurocrypt 2024. Our method has a theoretical foundation
+and is thus fundamentally different from PNBs, to which it is the first
+effective alternative. As a result, we significantly improved the attack
+complexity for 6, 7, and 7.5-round ChaCha. The 7-round attack is about
+40
+2 times faster than the previous best. Furthermore, we propose the
+first 7.5-round attack with a non-negligible advantage over an exhaus-
+tive search.
+Keywords: ChaCha, Walsh spectrum puncturing, Differential-linear attack
+1 Introduction
+Symmetric key primitives play a fundamental role in most if not all practi-
+cal security applications: due to their performance, they are used to encrypt
+most sensitive data. Block ciphers are the most common such primitive, with
+AES being the most famous. Another common primitive is the stream cipher,
+which has throughput advantages over block ciphers. ChaCha [Ber08] is cur-
+rently one of the most popular stream ciphers, and has been deployed in several
+operating systems and TLS. Reflecting its practical importance, the security
+of ChaCha has been widely discussed since its introduction and until today
++ +
+[AFK 08,CM16,BLT20,DGSS22,DGSS23,WLHL23,BGG 23,Dey24,XXTQ24].
+ChaCha belongs to a design principle called Add-Rotate-XOR (ARX). As
+the name implies, the main operations in an ARX cipher are bitwise XORs,
+n
+bit rotations, and additions modulo 2 , which are in most processors’ instruc-
+tion sets. Targeting software efficiency on several processors of all performance
+[page 1]
+2 Antonio Flórez-Gutiérrez and Yosuke Todo
+categories, many modern ARX ciphers adopt 32-bit registers. Multiple 32-bit
+registers represent the state, which are mixed with ARX operations.
+PNBs. Among the cryptanalysis of ChaCha (see Table 1), the most actively dis-
+cussed technique is Probabilistic Neutral Bits (PNBs), introduced by Aumasson
++
+et al [AFK 08]. They are deployed in a variant of differential-linear cryptanal-
+ysis. We divide the cipher E into two parts, E2 ◦ E1 and set a differential-linear
+distinguisher for E1 with input difference ∆ and output linear mask Γ . Usu-
+−1
+ally, key recovery requires guessing all key bits which influence ⟨Γ, E ⟩. Un-
+2
+fortunately, this is problematic in ARX ciphers because almost all key bits are
+activated after a few operations. The idea behind PNBs is that not all the key
+bits are equally important, so we can separate the key guess into significant and
+non-significant bits. Non-significant bits are removed from the guess and set to
+a fixed value, e.g., all zero. Such a key recovery map is no longer accurate but
+highly correlated to the original one. As a result, we have an approximated key-
+recovery map. The data complexity increases in order to compensate the smaller
+correlation, but the time complexity decreases due to the reduced key guess.
+Although several new differential-linear distinguishers have been proposed
++
+[BLT20,CN20,BGG 23], the key recovery relies on PNBs in almost all existing
+works. Most recent cryptanalysis of ChaCha uses enhanced PNBs, e.g., syncopa-
+tion technique [WLHL23], proper assignment of non-significant bits [DGSS23],
+or linear decomposition [Dey24]. However, no alternatives to PNBs have been
+proposed since the seminal 2008 work by Aumasson et al., particularly for attacks
+on 7 or more rounds.
+Walsh Spectrum Puncturing. Recently, Flórez-Gutiérrez and Todo introduced
+Walsh spectrum puncturing for linear key recovery attacks [FT24]. They focus
+on the Walsh spectrum of the key recovery function instead of the function itself.
+By setting some coefficients of the Walsh spectrum to zero, a new (real-valued)
+highly-correlated key recovery map can be constructed. This correlation can be
+deduced from the punctured coefficients.
+Our Contribution. So far, only PNBs and its variants have been applied to 7-
+round attacks on ChaCha. PNBs evaluate the correlation after removing the non-
+significant bits experimentally, so careful analysis of the key recovery function
+is not as crucial as with other attacks, which is helpful because ARX makes the
+key recovery map quite complicated. On the other hand, we expect that careful
+theoretical analysis may find better attacks and enhance our understanding.
+We focus on Walsh spectrum puncturing. Similar to PNBs, it aims to con-
+struct an approximated key-recovery map. In particular, one specific variant is
+bit puncturing, in which some input bits of the key recovery map are ignored by
+puncturing all the Walsh coefficients involving them. The resulting (real-valued)
+pseudoboolean function returns the average over all choices of the punctured
+bits. Unlike with PNBs, where a likely value (either 0 or 1) is returned, bit
+puncturing returns a real number. In fact, bit puncturing is the optimal (maxi-
+mum correlation) approximation of the key recovery function.
+[page 2]
+Improved Cryptanalysis of ChaCha: Beating PNBs with Bit Puncturing 3
+Table 1: Comparison of attacks against reduced-round ChaCha.
+Round Data Time Notes Ref.
+30 139 +
+2 2 Introduction of PNBs [AFK 08]
+37.5 127.5
+2 2 Linear-trail extension of DL, PNBs [CM16]
+58 77.4 +
+2 2 First 3.5-round distinguisher, partitioning [BLT20,BBC 22]
+73.7 75.7
+6 2 2 PNBs with syncopation [WLHL23]
+41.6 71.0
+2 2 PNBs with linear decomposition [Dey24]
+51.0 61.4
+2 2 Puncturing with distillation Sect.5
+55.7 57.4
+2 2 Puncturing with distillation Sect.5
+27 248 +
+2 2 Introduction of PNBs [AFK 08]
+96 237.7
+2 2 Linear-trail extension of DL, PNBs [CM16]
+48.8 230.9 +
+2 2 3.5-round distinguisher with 1-bit mask, PNBs [BLT20,BBC 22]
+90.2 222.0
+2 2 PNBs using memory/non-memory subspace [DGSS22]
+87.2 218.9
+2 2 Improved version of [DGSS22] [DGSS23]
+68.9 216.9
+2 2 PNBs with syncopation [WLHL23]
+7
+103.3 210.3
+2 2 PNBs with syncopation [WLHL23]
+110.8 206.8 +
+2 2 New distinguisher, PNBs [BGG 23]
+100.8 192.9
+2 2 PNBs with linear decomposition [Dey24]
+102.6 189.7 +
+2 2 DL hull of the [BGG 23] distinguisher, PNBs [XXTQ24]
+127.7 148.2
+2 2 Puncturing with distillation Sect.6
+102.9 154.2
+2 2 Puncturing with distillation Sect.6
+32.6 255.2
+2 2 PNBs with linear decomposition [Dey24]
+7.5
+127.1 250.2
+2 2 Puncturing with distillation Sect.7
+In theory, puncturing can be a promising alternative to PNBs. However,
+applying it to ARX is not trivial in practice. As almost all bits are quickly
+activated, the Walsh spectrum has huge dimensions, and computing it is infea-
+sible in practice. To solve this problem, we use a trail enumeration technique,
+which recovers some approximated spectrum coefficients in practical time. We
+experimentally verified the correctness of the complexity estimation when using
+punctured Walsh spectra computed through trail enumeration.
+Table 1 summarizes cryptanalysis of ChaCha. The time complexity of the
+attack is significantly improved. For 6 rounds, the attack complexity is now
+60
+below 2 . For 7 rounds, the time complexity is reduced by about 40 bits, which
+is a significant jump compared to recent improvements. Dey recently proposed
+the first 7.5-round attack [Dey24], but its time complexity is almost equal to the
+250
+exhaustive search. We propose an attack with complexity below 2 .
+[page 3]
+4 Antonio Flórez-Gutiérrez and Yosuke Todo
+′′ ′′ ′′ ′′
+a b c d
+r+1 r+1 r+1 r+1 r r r r
+(v , v , v , v ) = QR(v0 , v4 , v8 , v12)
+0 4 8 12
+16
+r+1 r+1 r+1 r+1 r r r r
+half round (v , v , v , v ) = QR(v , v , v , v )
+1 5 9 13 1 5 9 13
+r+1 r+1 r+1 r+1 r r r r
+(v , v , v , v ) = QR(v , v , v , v )
+12 2 6 10 14 2 6 10 14
+r+1 r+1 r+1 r+1 r r r r
+′ ′ ′ ′
+(v , v , v , v ) = QR(v , v , v , v )
+a b c d 3 7 11 15 3 7 11 15
+r+2 r+2 r+2 r+2 r+1 r+1 r+1 r+1
+(v , v , v , v ) = QR(v , v , v , v )
+8 0 5 10 15 0 5 10 15
+half round
+r+2 r+2 r+2 r+2 r+1 r+1 r+1 r+1
+(v , v , v , v ) = QR(v , v , v , v )
+1 6 11 12 1 6 11 12
+7
+r+2 r+2 r+2 r+2 r+1 r+1 r+1 r+1
+(v , v , v , v ) = QR(v , v , v , v )
+2 7 8 13 2 7 8 13
+a c d
+b r+2 r+2 r+2 r+2 r+1 r+1 r+1 r+1
+(v , v , v , v ) = QR(v , v , v , v )
+3 4 9 14 3 4 9 14
+′′ ′′ ′′ ′′
+QR(a , b , c , d )
+Fig. 1: The odd and even round functions of ChaCha.
+2 Preliminaries
+2.1 ChaCha
+The internal state of ChaCha is represented as a 4 × 4 matrix whose entries are
+32-bit vectors. The input state for the rth round function is denoted as
+ 
+r r r r
+v v v v
+0 1 2 3
+r r r r
+ 
+v v v v
+r 4 5 6 7
+ 
+V = .
+r r r r
+ 
+v v v v
+8 9 10 11
+r r r r
+v v v v
+12 13 14 15
+In odd and even-numbered rounds, the quarter-round QR function is applied on
+every column and diagonal, respectively. The term branch is used for the QR
+inputs a, b, c and d. A half round can also be applied to the state as depicted in
+r.5 r
+Fig. 1. Let v be the internal state after applying a half round on v .
+0
+The initial state V is initialised with four predefined constants c , . . . , c ,
+0 3
+the 256-bit key k , . . . , k , a 32-bit block counter and a 96-bit nonce t , . . . , t .
+0 7 0 4
+Note that we do not distinguish between the counter and the nonce in this paper.
+   
+0 0 0 0
+v v v v c0 c1 c2 c3
+0 1 2 3
+ 0 0 0 0   
+v v v v k0 k1 k2 k3
+0  4 5 6 7   
+V = = .
+0 0 0 0
+   
+v v v v k4 k5 k6 k7
+8 9 10 11
+0 0 0 0
+v v v v t0 t1 t2 t3
+12 13 14 15
+0 r
+The output keystream block Z is Z = V + V , where “+” denotes wordwise
+0 r
+modular addition, i.e., zi = v ⊞ v for all i = 0 to i = 15. Note that we
+i i
+r
+can immediately obtain v for i ∈ {0, 1, 2, 3, 12, 13, 14, 15}. For simplicity, we
+i
+¯ r
+introduce Z, where z¯ = v if i ∈ {0, 1, 2, 3, 12, 13, 14, 15} and z¯ = z otherwise.
+i i i
+i
+[page 4]
+Improved Cryptanalysis of ChaCha: Beating PNBs with Bit Puncturing 5
+In differential-linear attacks, we can only introduce input differences to the
+128-bit value t , . . . , t . We use the following notation to represent a difference.
+0 3
+r r r r
+∆ = (∆ [j1], ∆ [j2], . . . , ∆ [jm]),
+i1 i2 im
+which consists of the indicated m bits and thus has Hamming weight m. We write
+r r r
+(∆ [j ], . . . , ∆ [j ]) as (∆ [j , . . . , j ]) in short when i = i = · · · = i .
+1 m 1 m 1 2 m
+i1 im i1
+Similarly, we use the following notation to represent a linear mask.
+r r r r
+Γ = (Γ [j ], Γ [j ], . . . , Γ [j ]),
+i 1 i 2 i m
+1 2 m
+r r r r r
+which has Hamming weight m and ⟨Γ , V ⟩ = v [j1]⊕v [j2]⊕· · ·⊕v [jm]. Sim-
+i i i
+1 2 m
+ilarly to a difference, we write shortly when there are common active branches.
+We use an equivalent representation for the convenience of discussing the key
+¯
+recovery. As mentioned above, an attacker can compute Z. Let (¯za, z¯b, z¯c, z¯d) be
+¯
+four branches of Z corresponding to each QR function appliaction. Let kb and
+kc is secret key for z¯b and z¯c, respectively. Then, we have
+′ ′
+c = (¯z − k ) − z¯ = (¯z − z¯ ) − k = ¯z − k ,
+c c d c d c c
+c
+′′ ′′
+c = (¯z − k ) − (¯z ⊕ (¯z ≫ 8)) = (¯z − (¯z ⊕ (¯z ≫ 8)) − k = ¯z − k ,
+c c a d c a d c c c
+′ ′
+d = ¯z = ¯z ⊕ (¯z ≫ 8).
+a d
+d
+′ ′′ ′ ′ ′′
+The attacker can compute z¯ , z¯ , and z¯ . Besides, c and c are evaluated by
+c c d
+′ ′′ ′ ′′
+subtracting k from z¯ and z¯ , respectively. We use the notation, z¯ and z¯ , when
+c c c i i
+we compute them without guessing the key.
+2.2 Differential-linear Cryptanalysis
+Differential-linear cryptanalysis was introduced by Langford and Hellman [LH94].
+n n
+Definition 1 (Differential-linear distinguisher). Let E : F −→ F be a
+2 2
+n n
+vectorian Boolean function, and let ∆ ∈ F and Γ ∈ F be an input difference
+2 2
+and an output linear mask, respectively. Such a pair is called a differential-linear
+distinguisher, and its performance is measured through the autocorrelation
+X
+1
+⟨Γ,E(x)⟩⊕⟨Γ,E(x⊕∆)⟩
+Aut (∆, Γ ) = (−1) .
+E
+n
+2
+n
+x∈F
+2
+If E is a keyed instance of a block cipher, and given a collection of around
+2
+1/AutE (∆, Γ ) pairs of the form (E(x), E(x⊕∆)), it is possible to distinguish the
+cipher from a random permutation. There are several methods to estimate the
+autocorrelation and to find good distinguishers (∆, Γ ). Since this paper focuses
+on key recovery and relies on existing distinguishers, they fall outside its scope.
+Differential-linear distinguishers are often used in key recovery attacks. Con-
+n κ n κ
+sider a function E2 : F × F −→ F where E = E2 ◦ E1, and K ∈ F is the
+2 2 2 2
+key, and a DL distinguisher on E . We assume it can be truncated to a function
+1
+−1
+r s
+⟨Γ, E (y, K)⟩ = f (t, k), where t ∈ F and k ∈ F are shortened truncations of
+2 2 2
+[page 5]
+6 Antonio Flórez-Gutiérrez and Yosuke Todo
+−1
+y = E(x) and K. In other words, we assume that ⟨Γ, E (y, K)⟩ can be deter-
+2
+mined with r bits of y and s bits of K. Given N ciphertext pairs, the attacker
+can construct a table indexed on all the possible guesses of k and containing the
+P
+1 ⟨Γ,f (t ,k)⊕f (t ,k)⟩
+1 2
+values (−1) , where (t , t ) are obtained by truncating two
+1 2
+N
+ciphertexts y = E(x) and y = E(x+∆). If the number of pairs is large enough,
+1 2
+the correct value of k can be retrieved by the attacker as it should correspond to
+(one of) the highest value(s) in this table. The time complexity of the attack is
+s
+O (N 2 ). By using a distillation step which counts the occurrences of each value
+  
+2r+s
+of (t1, t2), it can be carried out in time O (N ) + O 2 .
+2.3 Key Recovery Attacks on ChaCha and other ARX
+The core difficulty when applying the attack to ARX constructions is the quick
+′ −1 −1 ′
+diffussion of the key recovery map. Let f (Z, Z , K) = ⟨Γ, E (Z, K)⊕E (Z , K)⟩
+2 2
+be the combined key recovery map for both ciphertexts. This function involves
+a lot of bits of K (s is very large) and leads to a high attack complexity.
+Probabilistic Neutral Bits (PNBs). So far, the most successful method for
++
+ChaCha cryptanalysis is PNBs [AFK 08]. Let E be reduced-round ChaCha and
+E = E2 ◦ E1, where E1 has a differential-linear distinguisher from ∆ to Γ with
+¯ ¯′
+correlation cd. Let Z and Z denote the keystream blocks after peeling off the
+modular addition with known input branches. Then, the key recovery map is
+′ −1 −1 ′
+¯ ¯ ¯ ¯
+f ( Z, Z , K) = ⟨Γ, E ( Z, K) ⊕ E ( Z , K)⟩, (1)
+2 2
+and is expected to display correlation c for the right value of K.
+d
+With PNBs, we approximate the key recovery map by setting non-significant
+key bits to constant. Significant and non-significant key bits are identified through
+′
+¯ ¯
+an experimental approach. We first evaluate f ( Z, Z , K) under a known random
+′
+¯ ¯
+key, as well as f ( Z, Z , K ⊕ e ) for all i, i.e., after flipping the ith bit of K. If
+i
+′ ′
+¯ ¯ ¯ ¯
+f ( Z, Z , K ⊕ e ) and f ( Z, Z , K) exhibit higher correlation than a threshold, i is
+i
+¯
+considered non-significant. We denote the remaining significant key bits K and
+′
+¯ ¯ ¯
+substitute f for g( Z, Z , K), where g is the same function as f except that it
+assigned fixed values to non-significant bits of K. We experimentally determine
+′ ′
+¯ ¯ ¯ ¯ ¯
+the correlation between f ( Z, Z , K) and g( Z, Z , K), and c denotes the corre-
+a
+lation. With independent assumption, we derive the total correlation as c × c
+d a
+¯
+when we guess K correctly.
+Partitioning. Another method is advanced partitioning [BLT20], which is an
+extension of [BC14,Leu16]. Unlike PNBs, it relies on the properties of the mod-
+ular addition. Existing works use a 2-bit tail, but an d-bit tail can be used:
+[page 6]
+Improved Cryptanalysis of ChaCha: Beating PNBs with Bit Puncturing 7
+n
+Lemma 1 (Partitioning technique). Let a, b ∈ F and z = a ⊞ b and s =
+2
+a ⊕ b. Let tr (s) denote the i rightmost bits of s. For i > d, we have
+i
+
+i−1
+a[i] ⊕ b[i] ⊕ a[i − 1] if tri−1(s) = 0∥∗ ,
+
+
+
+i−2
+
+a[i] ⊕ b[i] ⊕ a[i − 2] if tri−1(s) = 1∥0∥∗ ,
+z[i] =
+.
+.
+
+.
+
+
+
+m−1 i−m
+a[i] ⊕ b[i] ⊕ a[i − d] if tri−1(s) = 1 ∥0∥∗ ,
+
+i−1
+a[i] ⊕ b[i] if tri−1(s) = 1∥∗ ,
+
+
+
+i−2
+
+a[i] ⊕ b[i] ⊕ a[i − 1] ⊕ a[i − 2] if tr (s) = 0∥0∥∗ ,
+i−1
+z[i] ⊕ z[i − 1] =
+.
+.
+
+.
+
+
+
+m−2 i−m
+a[i] ⊕ b[i] ⊕ a[i − 1] ⊕ a[i − d] if tri−1(s) = 0∥1 ∥0∥ ∗ .
+When we try to compute z[i] or z[i] ⊕ z[i − 1], partitioning with an d-bit tail can
+−d
+determine them with a probability of 1 − 2 . If we need to guess either a or b,
+we need d-bit guess to identify each partition.
+Since partitioning is applied to individual modular additions, the differential-
+linear distinguisher is extended until shortly before the last key addition. An ad-
+vantage of partitioning is that data rejection can save time complexity. The valid
+keys for a given ciphertext are known immediately, so we can avoid traversing
+all ciphertexts for each key guess.
+In advanced partitioning [BLT20], the extension of the differential-linear dis-
+tinguisher is chosen dynamically depending on the observed keystream. As a
+result, they proposed an improved 6-round attack. Unfortunately, they were
+unable to describe a 7-round attack because extending the differential-linear dis-
+tinguisher led to a low correlation. In this paper, we use Lemma 1 but do not
+use advanced partitioning. Therefore, please refer to [BLT20] for further details.
+2.4 Puncturing for Linear Key Recovery Attacks
+Walsh spectrum puncturing is a recent technique [FT24], presented in the context
+of linear cryptanalysis. The general idea is that the Boolean function f from a
+key recovery attack may be substituted for a different map g which approximates
+it. This map does not need to be a Boolean function, and can take arbitrary real
+values. The substitution is payed through increased data complexity.
+n
+Definition 2. A pseudoboolean function is a map f : F −→ R. All Boolean
+2
+n
+functions f : F −→ F can be turned into pseudoboolean functions by taking
+2 2
+f
+(−1) . The inner product and 2-norm are defined as:
+v
+u
+X p X
+1 1
+u
+2
+⟨f, g⟩ = f (x)g(x), ∥f ∥2 = ⟨f, f ⟩ = t f (x) .
+n n
+2 2
+n
+l
+x∈F x∈F
+2 2
+[page 7]
+8 Antonio Flórez-Gutiérrez and Yosuke Todo
+l n
+b
+Given f : F −→ R, its Walsh spectrum is f : F −→ R, where
+2 2
+X
+1
+⟨u,x⟩
+b
+f (u) = (−1) f (x).
+n
+2
+l
+x∈F
+2
+n m m
+A vectorial Boolean function is a map f : F −→ F . Given v ∈ F , the Boolean
+2 2 2
+function f (x) = ⟨v, f (x)⟩ is called a component of f . The Walsh spectrum of f
+v
+n m
+b b b
+is a map f : F × F −→ R defined as f (u, v) = f (u).
+2 2 v
+We note that the inner product and the norm can also be computed on the
+b
+b 1 b 1 b 1
+√
+spectrum, as ⟨f , gb⟩ = n ⟨f, g⟩ and ∥ f ∥2 = ∥f ∥2, and that f = n f .
+2 l 2
+2
+The main result of [FT24] is the following:
+ℓ
+Proposition 1 (Corollaries 3 and 5 in [FT24]). Let f : F −→ F2 be the
+2
+ℓ
+key recovery map for a linear attack, and let g : F −→ R be another function.
+2
+Then f can be swapped for g in the attack by increasing the data complexity by
+1 |⟨f,g⟩|
+, where ρ = is called correlation coefficient.
+2
+ρ ∥f ∥2·∥g∥2
+One way to construct g is to remove coefficients from the Walsh spectrum
+ℓ
+of f and set them to zero. That is, given a set of indices P ⊆ F , we build
+2
+b
+g with gb(u) = f (u) if (u) ̸∈ P, and gb(u) = 0 otherwise. The data complexity
+P
+1 2
+b
+increases by , where ϵ = f (u) is called puncturing coefficient. The
+(u)∈P
+1−ϵ
+2
+proportion of f which remains, ρ = 1 − ϵ, is called puncturing correlation, and
+P
+2 b 2
+ρ = 1 − ϵ = ℓ f (u) .
+(u)∈F \P
+2
+3 Bit Puncturing for ARX
+This section discusses the application of bit puncturing to ARX constructions
+from the perspective of the addition operation. Subsection 3.1 discusses how
+puncturing works for differential-linear attacks. Subsection 3.2 explains some al-
+ternative interpretations of bit puncturing not included in [FT24]. Subsection 3.3
+applies bit puncturing to a single modular addition. Finally, Subsection 3.4 com-
+pares bit puncturing to existing techniques.
+3.1 Puncturing for Differential-linear Attacks
+Algorithmically, the key recovery for a differential-linear attack can be inter-
+preted as that of a linear attack where the roles of plaintext and ciphertext are
+represented by both the ciphertexts in each pair. For clarity, we consider that
+we puncture half the key recovery map (the function corresponding to one of the
+ciphertexts). The following result is adapted from Corollaries 3 and 5 in [FT24]:
+r s
+Proposition 2. Let f : F × F −→ F2 be the key recovery map for one cipher-
+2 2
+r s
+text in a DL attack, and let g : F × F −→ R. Then f can be swapped for g by
+2 2
+1 |⟨f,g⟩|
+increasing the data complexity by a factor of , where ρ = .
+4
+ρ ∥f ∥ ·∥g∥
+2 2
+[page 8]
+Improved Cryptanalysis of ChaCha: Beating PNBs with Bit Puncturing 9
+r s
+Given a set of indices P ⊆ F × F , let g be a punctured version of f , so
+2 2
+b
+that gb(u, v) = f (u, v) if (u, v) ̸∈ P, and gb(u, v) = 0 otherwise. Then the data
+P
+1 2
+b
+complexity increases by , where ϵ = f (u, v) .
+2
+(1−ϵ) (u,v)∈P
+We now briefly discuss the assumptions which are required for this result to
+hold. In the proof of Corollary 3 in [FT24], it is assumed that the key recovery
+maps f and g behaves under the attack data in the same way it would from
+a randomly sampled input. In the case of differential-linear attacks, we note a
+potential issue. The key recovery maps are of the form f (t , k) · f (t , k), that is,
+1 2
+they are the product of two identical functions under partially different inputs.
+Furthermore, both functions are given the same key. In [FT24], the key is as-
+sumed to be XORed directly to the plaintext and ciphertext, so the inputs to f
+are still fully randomised under the assumption that the ciphertexts are random.
+However, this is not the case in this paper’s application scenario, as the key is
+added to the ciphertext through modular additions. As a result, it is possible to
+construct simple cases where not enough randomisation occurs (for example, if
+f is just the modular addition of the ciphertext and the key, both components
+are not independent and the product does not behave as expected). As a result,
+we introduce the following formal assumption:
+r s
+Assumption 1 Let f : F × F → R be the key recovery map or its approxi-
+2 2
+mation. We consider that the key guess k is fixed, and that (T , T ) are random
+1 2
+vectors obtained by truncating ciphertext pairs from the attack. We assume that
+– The average of f under T and T is the same under all fixed k, and equal
+1 2
+b
+to the expected value of f , f (0).
+– The variance of f under T and T is the same under all fixed k, and equal
+1 2
+2 2
+b
+to the variance of f , ∥f ∥ − f (0) .
+2
+– The values of f under T and T for a fixed k are statistically independent.
+1 2
+Proposition 2 is also supported by the 6-round experiments (see Appendix C.1).
+3.2 Understanding Bit Puncturing
+In [FT24], several puncturing strategies are introduced, one of which is called bit
+puncturing. The idea is to remove certain bits from the input domain of f in a
+way which will improve the complexity of the attack. We now provide a formal
+definition, as well as make a couple of observations which were not in [FT24].
+n
+Definition 3. Let f : F −→ R be a pseudoboolean function, and let B ⊆
+2
+{0, . . . , n − 1} be a subset of indices. The bit puncturing of f according to B is
+n
+a function g : F −→ R whose Walsh spectrum gb is:
+2
+
+b
+f (u) if u = 0 for all i ∈ B
+i
+gb(u) =
+0 otherwise
+We note that g(x) = g(x ⊕ y) if y ∈ span{e : i ∈ B}. Indeed, g is the average
+i
+of the values of f over all the inputs obtained by flipping bits in B.
+[page 9]
+10 Antonio Flórez-Gutiérrez and Yosuke Todo
+n n
+Proposition 3. Let g be the bit puncturing of f : F −→ R according to B ⊆ F .
+2 2
+!
+X M
+1
+g(x) = f x ⊕ t · e .
+i i
+|B|
+2
+|B| i∈B
+t∈F
+2
+1
+Proof. We assume B = {i}, as the result can be iterated. Let h(x) = (f (x) ⊕
+2
+b
+f (x ⊕ e )), and we will prove that h = gb.
+i
+ 
+X
+1 1
+⟨u,x⟩
+b
+h(u) = (−1) (f (x) + f (x ⊕ e ))
+i
+n
+2 2
+n
+x∈F
+2
+If ui = 1, then the term of the sum corresponding to x will be cancelled by
+the term corresponding to x ⊕ e , which is the same but with its sign flipped.
+i
+b
+Therefore, h(u) = 0 = gb(u). If u = 0, on the other hand, both terms have the
+i
+⟨u,x⟩ ⟨u,x⊕ei⟩
+same sign, and they add up to (−1) f (x)+(−1) f (x⊕e ). We conclude
+i
+b b b
+that h(u) = f (u) = gb(u). In summary, h = gb. ⊔⊓
+3.3 Puncturing a Single Modular Addition
+We now focus on the modular addition operator, and show a bit puncturing
+strategy which can reduce the number of active input bits while keeping a high
+correlation coefficient. Although it is difficult to apply directly to key recovery
+attacks as discussed in the following section, it provides a purely theory-based
+way of measuring the impact of ignoring the rightmost bits of a modular addition
+when computing a parity check on the output. The proofs rely on this result:
+n n n
+Lemma 2 ([Sch13]). Let f : F × F −→ F be the modular addition z =
+2 2 2
+n
+b
+f (x, y) = x ⊞ y, and consider masks u, v, w ∈ F . The coefficient f (u, v, w) =
+2
+P
+1 ⟨u,x⟩⊕⟨v,y⟩⊕⟨w,x⊞y⟩
+c
+f (u, v) = n(−1) is obtained as follows:
+w 2n x,y∈F
+2
+2
+1. Compute γ = u ⊕ v ⊕ w.
+n
+2. Deduce σ ∈ F recursively: σ = 0, σ = σ ⊕ γ for i < n.
+n−1 i−1 i i
+2
+3. If there is at least one i between 0 and n − 1 so that σ = 0 and the equalities
+i
+b
+u = v = w do not hold, then f (u, v, w) = 0.
+i i i
+⟨u⊕w,v⊕w⟩ −wt(σ)
+b
+4. Otherwise f (u, v, w) = (−1) 2 .
+n
+For clarity, we will also consider σ−1 = σ0 ⊕ γ0. Given u ∈ F , u ̸= 0, we
+2
+→− →−
+denote u the position of the rightmost nonzero bit of u, u = min{i : ui ̸= 0}.
+←− ←−
+Similarly, u is the position of the leftmost nonzero bit of u, u = max{i : ui ̸= 0}.
+The following result corresponds to the following situation: we assume that
+→−
+the target output masks w satisfy w ≥ l, where l is some predetermined bit
+position. We consider that we puncture the bits of the inputs corresponding
+→− →−
+to r ≥ u and r ≥ v . Then, the resulting puncturing correlation is mainly
+determined by the length of the tail d = l − r, that is, the number of buffer bits
+to the right of the nonzero part of w.
+[page 10]
+Improved Cryptanalysis of ChaCha: Beating PNBs with Bit Puncturing 11
+n n n
+Proposition 4. Let f : F × F −→ F be the modular addition operation
+2 2 2
+z = f (x, y) = x ⊞ y. Let n ≥ l ≥ r be two natural numbers, and d = l − r.
+n →− n n
+Consider an output mask w ∈ F satisfying l ≥ w . Let g : F −→ R be a bit
+2 w 2
+puncturing of f defined as follows:
+w
+
+←− ←− ←− →− →−
+b
+f (u, v, w) if w ≥ u , v and u , v ≥ r
+gcw(u, v) = .
+0 otherwise
+  
+−d −l−r
+Then 1 − ϵ ≥ 1 − 2 − 2 .
+Proof. We show a sketch of the proof and refer to Appendix A.1 for the complete
+n n
+proof. We consider a set T ⊆ F × F containing all indices (u, v) so that
+2 2
+n n
+b
+f (u, v, w) ̸= 0, and a set of S ⊆ F × F containing the indices which are kept
+2 2
+P
+b 2
+when building gcw. The aim is to compute 1 − ϵ = f (u, v, w) . We note
+(u,v)∈S
+P
+b 2
+that f (u, v, w) = 1, so it suffices to compare the sum over S to the
+(u,v)∈T
+sum over T . This is done by separating the sums into segments, each one of
+n−l n−l
+0 0 0 0
+which corresponding to a fixed header (u , v ) ∈ F × F , where u and v
+2 2
+c
+represent the n−l leftmost bits of u and v. The nonzero coefficients of f starting
+w
+0 0
+with these headers, which conform a set denoted T (u , v ) can be enumerated
+after proving that the rightmost l bits of σ must necessarily be of the form
+0 0
+(1, . . . , 1, 0, . . . , 0). It is noted that these indices also belong to S(u , v ) depend
+on the which position in which the shift from 1 to 0 occurs, as they are kept if the
+switch happens to the left of the r-th bit, and removed if it happens to the right.
+After counting the associated coefficients and computing the correlation, it is
+  
+−d −l−r
+shown that the quotient between the partial sums is at least 1 − 2 − 2 .
+After combining all the partial sums, the stated bound is obtained. ⊔⊓
+→−
+We note that, although we assume that w ≥ l, the bound is tightest when
+→−
+w = l. However, the result is stated so that the bound can be applied to all masks
+→−
+in a family at the same time. We note that even when w = l the equality doesn’t
+necessarily hold, as happens for example when w = (0, . . . , 0, 1, 1, 0, . . . , 0).
+When interpreting the function g as the average over all possible values
+w
+of the punctured bits, we note that the only relevant information about the
+rightmost bits is the carry into position r. This means g is the weighted average
+w
+n−r
+of two Boolean functions, corresponding to two modular additions over F .
+2
+0
+The first one is denoted f , and covers the case where the initial carry is 0 (so it’s
+1
+the modular addition). The second is denoted f and assumes the initial carry
+is 1. The weights are given by the probabilities that the carry from the r − 1 to
+     
+1 −r 0 1 −r 1
+the r-th bit is zero or one. As a result, g = + 2 f + − 2 f . In
+w w w
+2 2
+n−r n
+particular, this means we can retrieve all g (2 real-valued functions on F )
+w 2
+n
+from just two vectorial boolean functions (2(n − r) Boolean functions on F ).
+2
+Other puncturing schemes are possible, which are included in Appendix B.
+3.4 Comparing Puncturing to PNBs and Partitioning
+We briefly compare bit puncturing to the two dominant existing techniques.
+[page 11]
+12 Antonio Flórez-Gutiérrez and Yosuke Todo
+PNBs. When applying the PNBs technique to attacks on ARX constructions,
+it is assumed that the non-significant bits take a fixed value (usually zero). In
+contrast, in the case of puncturing, all possible values of the punctured bits are
+considered, and the average is returned. This means that bit puncturing can
+extract an optimal amount of information from the remaining bits. In addition,
+PNBs rely on experiments to determine the backward correlation, while punc-
+turing provides a closed formula which is easier to manipulate when designing
+attacks. The theory of [FT24] can also be applied to PNBs, and the case in which
+the least significant bits are set to zero is covered in Appendix B.
+Partitioning. Partitioning, as a form of plaintext rejection, also falls under
+the scope of [FT24]. In addition, from Lemma 1, we know that the data com-
+−d
+plexity increase is 1/(1 − 2 ) for a d-bit tail. With the same tail length, the
+−d −r−l
+data complexity increase for puncturing is 1/(1 − 2 + 2 ), which is slightly
+smaller depending on the position of the target bits. The main difference is that
+while (advanced) partitioning can only handle one modular addition in each key-
+recovery procedure, bit-puncturing can handle the entire complex ARX structure
+by processing it as an analysis of the Walsh spectrum.
+4 Practical Method to Construct Punctured Spectrum
+We discussed the theoretical aspect of bit puncturing for ARX constructions
+in the previous section. Proposition 4 analyzes the bit puncturing for a single
+modular addition. However, in practice, the key recovery map involves more
+than a modular addition. The authors of [FT24] show that it is possible to
+puncture f in a composition f = f ◦ f and the resulting approximation has
+2 2 1
+the same correlation. As they target mainly SPN ciphers, puncturing f removes
+2
+active S-boxes from f and significantly reduces the number of active key bits.
+1
+Unfortunately, this is not as useful in the cryptanalysis of ARX or ChaCha.
+For example, see Fig. 2, which features a quarter-round of ChaCha. Consid-
+′′
+ering the exact key-recovery map to compute a [12], it is
+′′
+a [12]
+(−1) = f (z [12 − 0], z [31 − 0], z [24 − 0], z [12 − 0], k [31 − 0], k [24 − 0]).
+a b c d b c
+′′
+Even if we puncture the modular addition immediately after a , it does not
+make any keybits inactive. To successfully apply puncturing, we must consider
+the whole map, or at least the final key addition. Then, Proposition 4 does not
+apply, and we need another method to resolve this problem. We also note that a
+result equivalent to the one of [FT24] for puncturing f generally does not hold.
+As a practical solution, we introduce trail enumeration puncturing. Each
+Walsh coefficient is the correlation of a linear approximation, and as such can
+be computed as the sum of the (signed) correlations of all the linear trails in the
+approximation’s linear hull. Moreover, for ARX ciphers, the correlation distribu-
+tion among all trails is very uneven. More specifically, among all the linear trails
+contributing to a coefficient with high value, a few dominant trails represent
+[page 12]
+Improved Cryptanalysis of ChaCha: Beating PNBs with Bit Puncturing 13
+′′ ′′ ′′ ′′ ′′ ′′ ′′ ′′
+a b c d a b c d
+[12] [12]
+16 16
+12
+12
+′ ′ ′ ′
+a b c d ′ ′ ′ ′
+a b c d
+[12-0] [24-12] [12-0]
+[12,11-0] [24,23] [12,11]
+8
+8
+7
+7
+a b c d
+a c d
+b
+[12-0] [31-7] [24-0] [12-0]
+[12,11] [31,30,19,18][24,23,12,11]
+k k
+b c
+[31-0] [24-0] k k
+b c
+z¯ z¯ z¯ z¯
+a b c d
+[12-0] [31-0] [24-0] [12-0] z¯ z¯ z¯ z¯
+a b c d
+(a) Exact map. (b) Example of punctured map.
+Fig. 2: Example of the key-recovery map.
+most of the correlation, and the rest have negligible impact. This means that
+these correlations can be estimated accurately using just a few trails.
+′′
+We start from the target bit, a [12] in the example, and consider all the
+linear trails which extend it. This trail extension is performed step by step, for
+example, one modular addition at a time. In each step, we consider all trail
+extensions for each approximation in the current set, ignorning those with small
+correlation. Once we have extended all approximations from the previous step,
+we combine the trail correlations for any repeating output masks to obtain the
+set of approximations for the next step. This is repeated until we reach the final
+round and we have a partial Walsh spectrum of the key-recovery map, which
+will be used as the punctured Walsh spectrum. The puncturing correlation is
+estimated as the sum of the squared coefficients of the partial Walsh spectrum.
+Example 1. Figure 2b shows an example of trail enumeration, where the red bits
+are always active, the green bits are optionally active, and the rest are inactive.
+′′
+Our goal is to evaluate a [12] from (¯z , z¯ , z¯ , z¯ ) and the partially guessed
+a b c d
+′′
+k and k . For this purpose, we enumerate linear trails from a [12].
+b c
+′′ ′ ′ ′
+a [12] = (a − ((b ≫ 12) ⊕ c )) [12].
+′ ′ ′
+Given linear masks for a , b , and c , we compute its correlation by using Lemma
+′ ′
+2, where the linear mask for c has to be equal to that for (b ≫ 12). As depicted
+[page 13]
+14 Antonio Flórez-Gutiérrez and Yosuke Todo
+′
+in Figure 2b, we restrict the masks of c to [12] and [11]. In other words, we ignore
+′ ′
+all masks where there are active bits in c [10 − 0] or b [22 − 11]. As a result, the
+′ ′ ′
+following 26 nonzero correlation linear masks for (a , b , c ) are considered:
+−1.00 −1.00
+00001800 01000000 00001000 +2 00001000 01800000 00001800 +2
+−2.00 −2.00
+00001400 01000000 00001000 +2 00001C00 01800000 00001800 +2
+−3.00 −3.00
+00001200 01000000 00001000 +2 00001A00 01800000 00001800 +2
+−4.00 −4.00
+00001100 01000000 00001000 +2 00001900 01800000 00001800 +2
+−5.00 −5.00
+00001080 01000000 00001000 +2 00001880 01800000 00001800 +2
+−6.00 −6.00
+00001040 01000000 00001000 +2 00001840 01800000 00001800 +2
+−7.00 −7.00
+00001020 01000000 00001000 +2 00001820 01800000 00001800 +2
+−8.00 −8.00
+00001010 01000000 00001000 +2 00001810 01800000 00001800 +2
+−9.00 −9.00
+00001008 01000000 00001000 +2 00001808 01800000 00001800 +2
+−10.00 −10.00
+00001004 01000000 00001000 +2 00001804 01800000 00001800 +2
+−11.00 −11.00
+00001002 01000000 00001000 +2 00001802 01800000 00001800 +2
+−12.00 −12.00
+00001001 01000000 00001000 +2 00001801 01800000 00001800 +2
+−12.00 −12.00
+00001000 01000000 00001000 +2 00001800 01800000 00001800 +2
+′′
+a [12] ′
+Then, we obtain an approximation which estimates (−1) from a [12 − 0],
+′ ′ −0.58
+b [24, 23], and c [12, 11], and the puncturing correlation is estimated as 2 ,
+which is the sum of the 26 squared correlations.
+We next use Lemma 2 for each of the above 26 linear masks and obtain linear
+′ ′ ′ ′
+masks for (a, b, c, d, c ). If different masks of (a , b , c ) transition to the same mask
+′
+of (a, b, c, d, c ), their correlations are added as part of the same linear hull. As
+′
+a result, we have the following 8 linear masks for (a, b, c, d, c ).
+−12.00
+00001000 C0080000 01801000 00000000 00001800 +2
+−1.58
+00001000 C00C0000 01801800 00000000 00001800 +2
+−1.58
+00001800 800C0000 01001800 00000000 00001000 +2
+−12.00
+00001800 80080000 01001000 00000000 00001000 +2
+−12.00
+00001800 C00C0000 01801800 00000000 00001800 +2
+−1.58
+00001800 C0080000 01801000 00000000 00001800 +2
+−12.00
+00001000 800C0000 01001800 00000000 00001000 +2
+−1.58
+00001000 80080000 01001000 00000000 00001000 +2
+−1.17
+The sum of their squared correlations is about 2 .
+We further extend them by evaluating the last key addition, where we use
+′
+z¯ [31, 30, 19, 18], z¯ [24, 23, 12, 11], z¯ [12, 11], k [31, 30, 19, 18], and k [24, 23, 12, 11],
+b c b c
+c
+′
+where please refer to Sect. 2.1 for z¯ . Since some bits are always active, the punc-
+c
+tured key-recovery map can be written as
+′′ ′
+a [12] z¯a[12]⊕z¯b[31]⊕z¯b[19]⊕z¯c[24]⊕z¯c[12]⊕z¯ [12]⊕kb[31]⊕kb[19]⊕kc[24]
+c
+(−1) ≈(−1) ×
+′
+g (¯z [11], z¯ [30, 18], z¯ [23, 11], z¯ [11], k [30, 18], k [23, 11]).
+1 a b c c b c
+In the end, we have 768 coefficients, and the puncturing correlation is estimated
+−6.17
+as 2 . We construct the truth table of the punctured key-recovery map by
+applying the Fast Walsh Transform (FWT) on its Walsh spectrum. Since the
+10 10
+size of the Walsh spectrum is 2 , the cost of the FWT algorithm is 10 × 2
+[page 14]
+Improved Cryptanalysis of ChaCha: Beating PNBs with Bit Puncturing 15
+Table 2: Example of the trail enumeration
+2
+State Active # coeffs. ρ
+′′ ′′ ′′ ′′ ′′
+(a , b , c , d ) a [12] 1 1
+′ ′ ′ ′ ′ ′ ′ −0.58
+(a , b , c , d ) a [12,11-0], b [24, 23], c [12, 11] 26 2
+′ −1.17
+(a, b, c, d, c ) a[12, 11], b[31, 30, 19, 18], 8 2
+′
+c[24, 23, 12, 11], c [12, 11]
+−6.17
+¯
+( Z, kb, kc) a[12, 11] ← {z¯a[12, 11]}, 768 2
+b[31,30, 19,18] ← {z¯ [31,30, 19,18], k [31,30, 19,18]},
+b b
+c[24,23, 12,11] ← {z¯c[24,23, 12,11], kc[24,23, 12,11]},
+′ ′
+c [12, 11] ← {z¯ [12, 11], k [12,11]}
+c c
+additions. For the full differential-linear attack, the final puncturing correlation
+−6.17×2 −12.34
+is estimated as 2 = 2 .
+In this paper, we use a representation like Table 2 to summarize the behavior
+of active coefficients at each state and the sum of the squared correlations. Here,
+red-colored bits are always active, and green-colored bits are arbitrary.
+15
+As experimental verification, we generated 2 random pairs for 1000 keys
+−12.34
+and evaluated the correlation. We expect a distribution with average 2 and
+−12.34−15 −27.34 −12.21 −27.09
+variance 2 = 2 . We observed average 2 and variance 2 .
+Example 2. We can improve the accuracy of the approximation without expand-
+′
+ing the key guess. For example, by using 2 bits instead of 1 bit for z¯ , z¯ , z¯ , z¯ .
+a b c
+c
+Then, we have 27712 coefficients, and the punctured map is
+′′ ′
+a [12] z¯a[12]⊕z¯b[31]⊕z¯b[19]⊕z¯c[24]⊕z¯c[12]⊕z¯ [12]⊕kb[31]⊕kb[19]⊕kc[24]
+c
+(−1) ≈(−1) ×
+′
+g (¯z [11, 10], z¯ [30, 29, 18, 17], z¯ [23, 22, 11, 10], z¯ [11, 10], (2)
+2 a b c
+c
+k [30, 18], k [23, 11]).
+b c
+−4.37 −8.74
+The correlation is improved to 2 , or 2 for the full key recovery in
+12
+differential-linear attack. We used 2 pairs for 1000 keys in the experiment, and
+−8.58 −18.14
+observed 2 for the average and 2 for the variance.
+Example 3. Increasing the amount of intermediate masks is another way to im-
+prove the accuracy of the approximation. We construct g considering
+3
+′
+b[31, 30, 29, 19, 18, 17], c[24, 23, 22, 12, 11, 10], c [12, 11, 10],
+which has the same domain as g . We have 30080 coefficients, and the puncturing
+2
+−4.28 −8.56
+correlation increases to 2 , or 2 in the full key recovery. With the same
+−8.38 −17.95
+experiment setup, the average and variance were 2 and 2 , respectively.
+As predicted, the correlation slightly increases from Example 2.
+The examples above show that trail enumeration works very well for the key-
+recovery map of differential-linear attacks against ChaCha. We emphasize that
+this method relies on assumptions about the Walsh spectrum and associated
+linear hulls, and its usability depends on the application.
+[page 15]
+16 Antonio Flórez-Gutiérrez and Yosuke Todo
+′′ ′′ ′′ ′′ ′′ ′′ ′′ ′′
+a b c d a b c d
+[12] [0] [12] [12]
+16 16
+12 12
+′ ′ ′ ′ ′ ′ ′ ′
+a b c d a b c d
+[12,11-0] [24,23,22,12][12,11,10,0] [12,11-0] [24] [12]
+8 8
+7 7
+a c d a c d
+b b
+[12,11,10][31,30,29,19] [24,23,22,12] [12,11,10] [19,18,17][12,11,10]
+kb kc kb kc
+z¯ z¯ z¯ z¯ z¯ z¯ z¯ z¯
+a b c d a b c d
+(a) Example of cancellation 1. (b) Example of cancellation 2.
+Fig. 3: Examples of key-recovery map with cancellation.
+4.1 On the Impact of Cancellations
+Cancellations may be leveraged when targeting several bits simultaneously.
+′′ ′′
+Example 4. In Figure 3a, we target a [12] ⊕ b [0]. In this case, b[19] and c[12]
+cancel out and we can exclude k [19, 18] from the key guess. The key recovery is
+b
+′′ ′′ ′ ′
+a [12]⊕b [0] z¯ [12]⊕z¯ [31]⊕z¯ [24]⊕z¯ [12]⊕z¯ [0]⊕k [31]⊕k [24]⊕k [12]⊕k [0]
+a b c c c b c c c
+(−1) ≈(−1) ×
+′
+g (¯z [11, 10], z¯ [30, 29], z¯ [23, 22], z¯ [11, 10], k [30], k [23, 11]).
+4 a b c c b c
+The size of the required guess is 3 bits instead of 4. The puncturing correlation
+−3.94 −7.88 12
+is 2 , and 2 in the full attack. We tested this estimation with 2 pairs
+−7.78 −17.94
+for 1000 keys, and observed average 2 and variance 2 .
+Example 5. Figure 3b shows another example, where kb[31, 30] and kc[24, 23]
+are excluded from the key-recovery map. The estimated puncturing correlation
+−3.33 −6.66
+is 2 , or 2 for the differential-linear key recovery. With the same exper-
+−6.61 −16.15
+iment as Example 4, we observed average 2 and variance 2 .
+4.2 Independent Bits Assumption
+Assuming independence can also convenient when constructing the punctured
+key-recovery map. Unlike with cancellation, we handle several target bits inde-
+[page 16]
+Improved Cryptanalysis of ChaCha: Beating PNBs with Bit Puncturing 17
+pendently and construct the punctured map for each bit separately. Then, we
+use the product of the punctured maps to obtain the final key-recovery map.
+Example 6. The independence assumption is reasonable when the domain of
+′′ ′′
+each key-recovery map is disjoint. Supposing that the target is a [24] ⊕ a [12],
+′′ ′′
+we use g for a [12] and construct the punctured map for a [24] similarly as
+3
+′′ ′
+a [24] z¯ [24]⊕z¯ [11]⊕z¯ [31]⊕z¯ [4]⊕z¯ [24]⊕z¯ [24]⊕k [11]⊕k [31]⊕k [4]
+a b b c c c b b c
+(−1) ≈ (−1) ×
+′
+g(¯za[23, 22], z¯b[10, 9, 30, 29], z¯c[3, 2, 23, 22], z¯ [23, 22], kb[10, 30], kc[3, 23]).
+c
+′′ ′′ −4.28 −4.27
+The puncturing correlations for a [12] and a [24] are 2 and 2 , respec-
+(−4.28−4.27)×2 −17.10
+tively. The final correlation is estimated as 2 = 2 . We ex-
+20
+perimentally verified our estimation using 2 pairs for 1000 keys. The average
+−15.76 −32.11
+correlation was 2 and the variance was 2 .
+Example 7. When the target bits are closer to each other, the assumption is
+′′ ′′ ′′
+less reliable. We consider a [12] ⊕ a [11] as the target, and puncture a [12] and
+′′ (−4.28−4.28)×2 −17.14
+a [11] independently. The theoretical correlation is 2 = 2 ,
+−15.74 −32.97
+but experimentally the average was 2 and the variance was 2 .
+Example 7 shows that independent evaluation does not necessarily cause a
+significant error even if the target bits are consecutive. However, the correlation
+′′ ′′
+is suboptimal. Considering a [12] ⊕ a [11] as a whole, we construct a punctured
+−8.57
+map whose correlation is 2 , which is superior to independent analysis.
+′ ′′
+Remark 1. We sometimes have the same bit in c, c , and c in the target bits,
+′
+e.g., the target bits are c[10] and c [10]. For convenience, we handle these bits
+independently. We experimentally verified this assumption.
+Remark 2. We notice that the experimental average correlation is as expected,
+but the variance is slightly higher than expected. We estimate the variance, as-
+suming the correlation is the same for all keys. However, in reality, the correlation
+is key-dependent. Such a phenomenon was already observed for PNBs; the vari-
+ance is extremely high and it never follows the normal distribution. Therefore,
++
+the authors of [AFK 08] used the median instead of the average (guaranteeing
+50% success probability). We indeed observe the gap between the theoretical and
+experimental variances in bit puncturing, but it is enough lower than in the case
+of PNBs. During the 6-round attack experiment, the distribution looks normal,
+i.e., the average is almost equal to the median. We discuss this issue in detail in
+Appendix C.1.
+4.3 On Puncturing the Composition of Functions
+Trail enumeration starts from each target bit and extends the linear trails step
+by step. Since the correlation of each trail is highly biased for ARX, trail enumer-
+ation is practical. However, the longer we extend each trail, the lower each coef-
+ficient becomes, and many coefficients are required for a reasonable puncturing
+correlation, making the trail enumeration impractical. The following proposition
+is helpful when the number of trails becomes unmanageable.
+[page 17]
+18 Antonio Flórez-Gutiérrez and Yosuke Todo
+n m m
+Proposition 5. Let f : F → F and f : F → F be two Boolean functions,
+1 2 2 2 2 2
+m
+and let f = f ◦ f be their composition. Let g : F → R be an approximation
+2 1 2 2
+n
+of f by puncturing Wlash spectrum coefficients. Furthermore, let g : F → R
+2 1,u 2
+be an approximation of ⟨u, f ⟩ by puncturing Walsh spectrum coefficients, where
+1
+n
+the puncture set is the same for any u. We define the spectrum of g : F −→ R
+2
+as the matrix-vector product gb = gb × gb . Then, we have
+2 1
+X X X
+2 2 n
+ρ ≈ (gb(u)) = 2 × gb (v)g b (w)⟨gd, gd ⟩. (3)
+2 2 1,v 1,w
+n m m
+u∈F v∈F w∈F
+2 2 2
+See Appendix A.2 for the proof. We can apply this result to ChaCha and similar
+ciphers by considering that f covers the final key addition, while f covers the
+1 2
+rest. We obtain g using trail enumeration and g with a bit puncturing of the
+2 1
+modular subtraction. With this result, and with careful analysis of ⟨gd, gd ⟩,
+1,v 1,w
+P
+2
+we can compute n(gb(u)) and approximate the puncturing correlation.
+u∈F
+2
+5 Improved Attacks on 6-Round ChaCha
+5.1 3.5-Round DL Distinguisher
+We use the same distinguisher as [BLT20,CN20]. Four rounds are divided into
+three sub ciphers, E1 covering one round, Em covering 2.5 rounds, and E2 cover-
+1R
+0 1
+ing 0.5 rounds. For E , we use the following differential characteristic ∆ −−→ ∆ :
+1
+0 1R 1 1 1 1
+(∆ [6]) −−→ (∆ [2], ∆ [29, 17, 9, 5], ∆ [30, 22, 10], ∆ [30, 10]).
+12+i i 4+i 8+i 12+i
+0
+The probability that pairs with input difference ∆ satisfy this characteristic is
+2.5R
+−5 1 3.5
+2 on average. For the middle layer we have ∆ −−−→ Γ :
+2.5R
+1 1 1 1 3.5
+(∆ [2], ∆ [29, 17, 9, 5], ∆ [30, 22, 10], ∆ [30, 10]) −−−→ (Γ [0])
+i 4+i 8+i 12+i (i+1) mod 4
+−8.3
+for i ∈ {0, 1, 2, 3} with an autocorrelation of 2 . In this section, we use i = 0.
+The authors of [BLT20] proposed the technique, where right pairs, satisfying
+1R
+0 1
+∆ −−→ ∆ , are efficiently collected. Since only the first column is active in this
+1st round differential, we first fix a pair for the 1st column and activate the last
+5 8.3×2
+three columns. In such a way, 2 × 2 pairs are enough to distinguish, that
+13.3×2
+is lower than 2 . If we use this trick, the required number of pairs for the
+96
+main differential-linear attack must be lower than 2 .
+5.2 Linear Decomposition of the Key-Recovery Map
+Beierle et al. extended the DL distinguisher to just before the last key addition for
+using advanced partitioning and analyzed each target bit independently [BLT20].
+The mask propagates from round 3.5 to 4.5 with correlation 1. We then partially
+extend it only when the correlation is 1 (see Figure 4). The output parity of the
+3.5-round DL distinguisher is the sum of the blue bits.
+[page 18]
+Improved Cryptanalysis of ChaCha: Beating PNBs with Bit Puncturing 19
+4.5 4.5 4.5 4.5 4.5 4.5 4.5 4.5 4.5 4.5 4.5 4.5 4.5 4.5 4.5 4.5
+v0 v4 v8 v12 v1 v5 v9 v13 v2 v6 v10 v14 v3 v7 v11 v15
+f1
+[0] [12] [0] [19] [7] [0] [0]
+8 8 8 8
+7 7 7 7
+5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5
+v v v v v v v v v v v v v v v v
+0 5 10 15 1 6 11 12 2 7 8 13 3 4 9 14
+[19,7] [19] [8,0] [0] [26] [0] [0] [0] [12]
+16 16 16 16
+12 12 12 12
+5.5 5.5 5.5 5.5 5.5 5.5 5.5 5.5 5.5 5.5 5.5 5.5 5.5 5.5 5.5 5.5
+v v v v v v v v v v v v v v v v
+0 5 10 15 1 6 11 12 2 7 8 13 3 4 9 14
+f2
+[8,0] [31,19] [19,7] [24,16] [0] [12,6] [26,0] [0] [16] [0] [12] [0]
+8 8 8 8
+7 7 7 7
+6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6
+v v v v v v v v v v v v v v v v
+0 5 10 15 1 6 11 12 2 7 8 13 3 4 9 14
+[0] [26,7,6][31,19,0] [0] [19,13,7][12,6,0] [0] [7] [0] [0] [19,7] [12,0]
+k5 k10 k6 k11 k7 k8 k4 k9
+z¯ z¯ z¯ z¯ z¯ z¯ z¯ z¯ z¯ z¯ z¯ z¯ z¯ z¯ z¯ z¯
+0 5 10 15 1 6 11 12 2 7 8 13 3 4 9 14
+Fig. 4: Linear decomposition of the 6-round key-recovery map.
+¯
+We decompose the key recovery as a sum of functions fi( Z, K). First,
+4.5 5.5
+v [7] v [8]
+10 0
+f = (−1) , f = (−1) ,
+1 2
+which involve more than one modular subtraction. The others can be evaluated
+by subtracting the secret key from the keystream or its equivalent:
+6 6 6 6 6
+v [19] v [7] v [26] v [7]⊕v [6]
+4 4 5 5 5
+f = (−1) , f = (−1) , f = (−1) , f = (−1) ,
+3 4 5 6
+6 6 6 6
+v [19] v [13] v [7] v [7]
+6 6 6 7
+f = (−1) , f = (−1) , f = (−1) , f = (−1) ,
+7 8 9 10
+6 6 6 6
+v [12] v [31] v [19] v [12]
+9 10 10 11
+f11 = (−1) , f12 = (−1) , f13 = (−1) , f14 = (−1) ,
+6 5 5 5.5
+v [6] v [12] v [19] v [19]
+11 9 10 10
+f15 = (−1) , f16 = (−1) , f17 = (−1) , f18 = (−1) ,
+5.5 5.5
+v [7] v [26]
+10 11
+f19 = (−1) , f20 = (−1) .
+6 6
+Note that f6 handles v [7] and v [6] together because they are consecutive. When
+5 5
+6
+the active bit is the lsb, e.g., v [0], we need to involve the corresponding bit
+10
+¯
+of Z but do not need to guess the corresponding key. We use the partitioning
+technique from f to f because it is more efficient when we consider the key
+3 20
+recovery algorithmic complexity. Puncturing is applied to f and f .
+1 2
+[page 19]
+20 Antonio Flórez-Gutiérrez and Yosuke Todo
+5.5
+v [8]
+0
+Table 3: Trail enumeration for f = (−1)
+2
+2
+round active #coeffs ρ
+6 6 6 −0.045
+6 v [8,7-3], v [15,14-10], v [8,7-3] 94 2
+0 5 10
+6
+z¯ [8,7-3], v [15,14-10] ← {z¯ [15,14-10], k [15,14]},
+0 5 5 5
+6 −2.74
+end1 v [8,7-3] ← {z¯10[8,7-3], k10[8]} 1860 2
+10
+6 −1.74
+end2 v10[8,7-3] ← {z¯10[8,7-3], k10[8,7]} 3720 2
+6 −1.38
+end3 v [8,7-3] ← {z¯ [8,7-3], k [8,7,6]} 8568 2
+10 10 10
+6 −1.23
+end4 v [8,7-3] ← {z¯ [8,7-3], k [8,7-5]} 18416 2
+10 10 10
+5.3 Punctured Map for Key Recovery
+5.5
+Punctured Map for f . We first discuss the exact map computing v [8]. It
+2 0
+uses the known branches z¯ , z¯ , and z¯ , and the key branches k and k .
+0 5 10 5 10
+5.5
+v [8]
+0
+(−1) = f (¯z [8-0], z¯ [15-0], z¯ [8-0], k [15-0], k [8-0]).
+2 0 5 10 5 10
+The domain size of f is 9 + 16 + 9 + 16 + 9 = 59 bits. It is practically impossible
+2
+to construct the truth table of the Boolean function and compute its spectrum.
+Therefore, we use trail enumeration puncturing to construct a punctured Walsh
+spectrum. Table 3 summarizes the trails, where we use trail enumeration until
+before the key addition and consider 4 cases depending on the active key bits.
+Note that we do not need to guess k5[15] and k10[8] because they only change
+the sign of a correlation. In the end, if we guess k5[14] only, the puncturing corre-
+−2.74
+lation is 2 (end1 in the table). If we guess k5[14] and k10[7], the puncturing
+−1.74
+correlation is improved to 2 (end2). In other words, a 1-bit guess reduces
+the data complexity by 1/4 in the final key recovery. If we also guess k10[6], the
+−1.38
+puncturing correlation is improved to 2 , reducing the data complexity by
+−0.71 −1.23
+2 (end3). If we also guess k10[5], the puncturing correlation is 2 (end4).
+Which key bits are guessed is decided case by case. We guess k [6, 5] because
+10
+they help evaluate f and f . We do not guess k [13] because it is not used in
+1 19 5
+−1.23
+the other functions. Finally, we use the punctured map with correlation 2 :
+z¯ [8]⊕z¯ [15]⊕k [15]⊕z¯ [8]⊕k [8]
+0 5 5 10 10
+f ≈ (−1) ×
+2
+g (¯z [7-3], z¯ [14-10], z¯ [7-3], k [14], k [7-5]),
+2 0 5 10 5 10
+The dimension of g is at most 5 + 5 + 5 + 1 + 3 = 19, so the cost of finding its
+2
+19
+(real-valued) truth table is 19 × 2 , which is practical.
+5.5
+Punctured Map for f Similarly to v [8], we estimate the Walsh spectrum
+1 0
+through trail enumeration. Table 4 summarizes the trails of f , and we have the
+1
+−2.31
+following punctured map with puncturing correlation 2 :
+′′ ′
+z¯ [7]⊕z¯ [23]⊕z¯ [7]⊕z¯ [14]⊕z¯ [7]⊕k [14]⊕k [7]⊕k [7]
+10 14 3 4 9 4 9 10
+f ≈ (−1) ×
+1
+′′ ′
+g1(¯z [6-2], z¯ [22-18], z¯3[6-2], z¯4[13-9], z¯9[6-2], k4[13], k9[6], k10[6, 5]).
+10 14
+[page 20]
+Improved Cryptanalysis of ChaCha: Beating PNBs with Bit Puncturing 21
+4.5
+v [7]
+10
+Table 4: Trail enumeration for f = (−1)
+1
+2
+round active #coeffs ρ
+5 5 −0.029
+5 v [7,6-0], v [7,6-2] 158 2
+10 14
+5 5.5 5.5 −0.029
+5.5 v [7,6-0], v [7,6-2], v [23,22-18] 158 2
+10 3 14
+5 5.5 6 6 6 −0.15
+6 v [7,6-0], v [23,22-18], v [7,6-2], v [14,13-9], v [7,6-2] 24248 2
+10 14 3 4 9
+′ 5 ′′ −2.31
+end z¯ [23,22-18], z¯ [7,6-2], v [7,6-0] ← {z¯ [7,6-2], k [7,6,5]}, 3699840 2
+14 3 10 10 10
+6
+v4 [14,13-9] ← {z¯4[14,13-9], k4[14,13]},
+6
+v [7,6-2] ← {z¯ [7,6-2], k [7,6]}
+9 9 9
+The dimension of g is at most 5 + 5 + 5 + 5 + 5 + 1 + 1 + 2 = 29, so the cost of
+1
+29
+computing truth table is 29 × 2 , which is also practical.
+5.4 Simple Attack
+−8.3
+The correlation of the differential-linear distinguisher is 2 . When we exploit
+′ −8.3 ′
+N pairs, we suppose the empirical correlation follows N (2 , 1/N ) for the
+′ 2
+right guess, and N (0, 1/N ) for the wrong guesses. Let ρ be the product of all
+puncturing correlations from f to f . According to Proposition 2, the required
+1 20
+′ −4
+data complexity, denoted by N , is N = N × ρ .
+We use the partitioning technique from f to f . We guess the 2-bit key for
+3 20
+every decomposition. Since some key guesses are overlapped, e.g., f and f ,
+13 17
+guessing the following 30 bits is enough.
+k [18, 17, 6, 5], k [25, 24, 6, 5], k [18, 17, 12, 11, 6, 5], k [6, 5],
+4 5 6 7
+k [11, 10], k [30, 29, 18, 17, 6, 5], k [25, 24, 11, 10, 5, 4].
+9 10 11
+The partitioning technique allows us to compute the parity with probability
+18 −7.47
+(3/4) ≈ 2 . To evaluate the punctured map for f1 and f2, we additionally
+−1.23 −2.31
+guess k5[14], k10[7], k4[13], and k9[6] with puncturing correlation 2 ×2 =
+−3.54 2 −7.47−3.54 −11.01 ′ 23
+2 . In total, we guess 34 key bits and ρ = 2 = 2 . If N = 2 ,
+the success probability with 34-bit advantage is 99.59%. As a result, we need
+′ 11.01×2 45.02
+N = N × 2 = 2
+pairs. In the partitioning technique, the available pairs are immediately deter-
+mined depending on the key guess. Thus, the time complexity is estimated as
+−7.47×2 34 65.08
+2N × 2 × 2 = 2 .
+5
+We need to repeat this procedure 2 times to satisfy the differential characteristic
+45.02+5+1 51.02
+in the 1st round. Therefore, the data complexity is 2 = 2 keystream
+65.08+5 70.08
+blocks and the time complexity is 2 = 2 .
+[page 21]
+22 Antonio Flórez-Gutiérrez and Yosuke Todo
+5.5 Improved Attack Using a Distillation Table
+The distillation table is a well-known technique to accelerate linear attack key
+recovery [Mat94]. The information from the keystream pairs is stored in a table
+and guess the key against the distillation table. When the size of this distillation
+table is lower than the number of pairs, we can reduce the time complexity. To
+the best of our knowledge, this technique has not been applied to ChaCha.
+The keystream block is large (512 bits), which in principle makes the distil-
+lation table huge. However, we can combine the existing attack procedure with
+the distillation table one. In the first phase, we first evaluate some functions in
+the decomposition and reduce the number of involved keystream bits after the
+evaluation. Once the size is small enough, we go to the distillation phase.
+¯
+Phase 1. Two punctured functions for f and f involve many bits of Z com-
+1 2
+pared to the amount of the key guess. Since they are not suitable to the dis-
+tillation table, we evaluate them in the first phase. The partitioning evalua-
+5.5
+v [7]
+10
+tion for f = (−1) shares the same guess k [6, 5]. The key k [11, 10] is
+19 10 9
+6 5
+v [12] v [12]
+used in f = (−1) 9 and f = (−1) 9 . The key k [18, 17] is used in
+11 16 10
+6 5 5.5
+v [19] v [19] v [19]
+10 10 10
+f = (−1) , f = (−1) , and f = (−1) . These six functions
+13 17 18
+are evaluated in the first phase because the required size of the distillation table
+cannot be reduced even if they share the same guess. To optimize the attack, we
+further evaluate four functions, e.g., f , f , f , and f in the first phase.
+3 4 5 6
+In summary, we guess 18 key bits and partitioning can compute the parity
+10 −4.15
+for (3/4) ≈ 2 pairs. The time complexity of this phase is estimated as
+−4.15×2 18 55.72
+2N × 2 × 2 ≈ 2 .
+Phase 2. We still need to evaluate the following eight functions: f , f , f ,
+7 8 9
+f , f , f , f , and f . When we use partitioning with a 2-bit tail, each
+10 12 14 15 20
+′
+¯ ¯
+function involves 2 bits of Z and 2 bits of Z . Therefore, a distillation table with
+a dimension of (2 + 2) × 8 + 18 = 50 is enough. From the output of phase 1,
+−4.15×2 18 54.72
+we construct the distillation table with complexity N × 2 × 2 ≈ 2 .
+Then, we evaluate each f step-by-step. For example, we first evaluate f with
+i 7
+50 2 52
+a complexity of 2 × 2 = 2 and reduce the size of the distillation table to
+48 2 50
+(2 + 2) × 7 + 20 = 48. We next evaluate f with cost of 2 × 2 = 2 and reduce
+8
+the size of the table to (2 + 2) × 6 + 22 = 46. As a result, the time complexity
+of the second phase is estimated as
+54.72 52 50 48 46 44 42 40 38 54.98
+2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 ≈ 2 .
+55.72+54.98 56.40
+The time complexity of both phases is 2 ≈ 2 . We need to repeat
+5 51.02
+this procedure 2 times, so the data complexity is 2 and the time complexity
+56.40+5 61.40
+is 2 = 2 .
+[page 22]
+Improved Cryptanalysis of ChaCha: Beating PNBs with Bit Puncturing 23
+Data-time Trade-off. We can reduce the time complexity by using more data.
+Specifically, we use partitioning with a 1-bit tail instead of a 2-bit tail for f , f ,
+3 4
+f , and f . Then, the number of required pairs increases to
+5 6
+23 14×2 4×2 3.5377×2 49.70
+N = 2 × (3/4) × (1/2) × 2 ≈ 2 .
+On the other hand, the time complexity for the 1st phase is
+49.70 6×2 4×2 14 51.72
+2 × 2 × (3/4) × (1/2) × 2 ≈ 2 .
+The distillation table is has size (2 + 2) × 8 + 14 = 46, so the second phase costs
+50.7160 48 46 44 42 40 38 36 34 50.98
+2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 + 2 ≈ 2 .
+51.72 50.98 52.40
+The time complexity of both phases is 2 + 2 ≈ 2 . We need to repeat
+5 55.70
+this procedure 2 times. Therefore, the data complexity is 2 and the time
+57.40
+complexity is 2 .
+Toward Full Key Recovery. Our attack is a partial key recovery and does
+not recover the full 256-bit (or 128-bit) key. However, a full recovery should
+not be difficult because we have already recovered part of the key bits. For
+example, if we extend the key guess for each decomposition by 1 bit, we can
+recover those bits at a lower cost than the initial key recovery stage. We can also
+change the parameter i for the 3.5-round differential-linear distinguisher using
+additional data. Since some key guesses are overlapped even after changing i,
+the time complexity would be faster than the initial partial key recovery. We do
+not discuss how to recover the full key, but we expect a small additional cost.
+5.6 Experimental Verification
+To verify the complexity experimentally, we ran several experiments. We first
+verified the puncturing correlation for the product of the 20 functions, and the
+−11.01
+experiment almost matched our theoretical estimation, 2 . Then, we verified
+the puncturing correlation for the differential-linear key recovery. The required
+data complexity is too large to observe the total correlation including the DL
+distinguisher. Therefore, we guess more key bits for f to f to increase the
+3 20
+puncturing correlation, thus reducing the required data to a practical range.
+In this case, the total correlation and distribution also follow the theoretical
+estimation. A detailed experimental report is shown in Appendix C.1.
+6 Improved Attacks on 7-Round ChaCha
+6.1 5-Round DL Distinguisher
+Bellini et al. proposed a new differential-linear distinguisher that is optimized
++
+for 7-round attacks [BGG 23]. Similarly to [BLT20], five rounds are divided into
+[page 23]
+24 Antonio Flórez-Gutiérrez and Yosuke Todo
+three sub ciphers, E covering one round, E covering 2 rounds, and E covering
+1 m 2
+2 rounds. Unlike the 3.5-round distinguisher, the the input difference has weight
+2:
+0 0 0 1R 1 1 1 1 1
+∆ = (∆ [29], ∆ [19]) −−→ ∆ = (∆ [25, 5], ∆ [28, 12], ∆ [25, 21], ∆ [21, 13]).
+15 15 3 7 11 15
+0
+The probability that pairs with input difference ∆ satisfy this characteristic is
+−7
+2 on average. For E , we have the following differential-linear distinguisher
+m
+−30.15
+with autocorrelation 2 :
+1 2R 3 3 3 3 3
+∆ −−→ Γ = (Γ [4, 3, 0], Γ [20, 4, 0], Γ [20, 19], Γ [4]).
+2 7 8 13
+−2
+This DL distinguisher is extended with a linear trail with 2 correlation.
+4R
+1 5 5 5 5 5
+∆ −−→ Γ = (Γ [0], Γ [19, 7], Γ [12], Γ [0]).
+2 6 10 14
+As a result, Bellini et al. obtained the 4-round (from the 2nd round to the 5th
+−34.15
+round) differential-linear distinguisher with autocorrelation 2 . Xu et al.
+analyzed the differential-linear hull of the 4-round distinguisher [XXTQ24], and
+−32.2
+the estimated autocorrelation was increased to 2 .
+We consider two cases. The first case appends a differential characteristic to
+the 4-round differential-linear distinguisher. We obtain the 5-round differential-
+−32.2−7 −39.2
+linear distinguisher with autocorrelation 2 = 2 . When we use this
+128
+distinguisher, 2 IVs are available. The second case excludes the differential
+characteristics like existing works [BLT20,XXTQ24]. To collect the right pairs
+1R
+0 1 96
+satisfying ∆ −−→ ∆ efficiently, at most 2 pairs are available.
+6.2 Linear Decomposition of the Key-Recovery Map
+Like the 6-round attack, we decompose the key recovery map as a sum. Figure
+5 shows the correlation 1 propagation, and the XOR of the blue bits is equal to
+5 5 5 5 5
+v [0] ⊕ v [19] ⊕ v [7] ⊕ v [12] ⊕ v [0]. We aim to construct punctured for each
+2 6 6 10 14
+blue bit. We handle some together to cancel out some active bits and reduce the
+key guess. As a result, we have 24 functions:
+5 7 7 5.5 6 7 7
+v [12]⊕v [19]⊕v [12] v [19]⊕v [19]⊕v [26]⊕v [19]
+10 7 11 11 11 4 8
+f = (−1) , f = (−1) ,
+1 2
+5.5 6 6.5
+v [7] v [16] v [24]
+11 3 2
+f = (−1) , f = (−1) , f = (−1) ,
+3 4 5
+which involve more than one modular subtraction, and
+7 7 7 7
+v [7] v [25] v [19] v [13]
+5 6 6 6
+f = (−1) , f = (−1) , f = (−1) , f = (−1) ,
+6 7 8 9
+7 7 7 7 7
+v [7] v [26] v [7]⊕v [6] v [18]
+6 7 7 7 10
+f = (−1) , f = (−1) , f = (−1) , f = (−1) ,
+10 11 12 13
+7 7 7 7
+v [12] v [6] v [31] v [19]
+10 10 11 11
+f = (−1) , f = (−1) , f = (−1) , f = (−1) ,
+14 15 16 17
+6 6 6.5 6.5
+v [12] v [31] v [7] v [26]
+8 11 8 10
+f = (−1) , f = (−1) , f = (−1) , f = (−1) ,
+18 19 20 21
+6.5 6.5 6.5
+v [6] v [19] v [7]
+10 11 11
+f = (−1) , f = (−1) , f = (−1) ,
+22 23 24
+which involve a single modular subtraction.
+[page 24]
+Improved Cryptanalysis of ChaCha: Beating PNBs with Bit Puncturing 25
+5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5
+v0 v5 v10 v15 v1 v6 v11 v12 v2 v7 v8 v13 v3 v4 v9 v14
+f1
+[12] [19,7] [0] [0]
+16 16 16 16
+12 12 12 12
+5.5 5.5 5.5 5.5 5.5 5.5 5.5 5.5 5.5 5.5 5.5 5.5 5.5 5.5 5.5 5.5
+v v v v v v v v v v v v v v v v
+0 5 10 15 1 6 11 12 2 7 8 13 3 4 9 14
+f2 f3
+[31,19] [19,7] [0] [12] [0] [0] [16]
+8 8 8 8
+7 7 7 7
+6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6
+v v v v v v v v v v v v v v v v
+0 4 8 12 1 5 9 13 2 6 10 14 f4 3 7 11 f2 15
+[7] [12] [0] [0] [0] [26,6] [24] [16,0] [19,7] [31,19]
+16 16 16 16
+12 12 12 12
+6.5 6.5 6.5 6.5 6.5 6.5 6.5 6.5 6.5 6.5 6.5 6.5 6.5 6.5 6.5 6.5
+v0 v4 v8 v12 v1 v5 v9 v13 v2 v6 v10 v14 v3 v7 v11 v15
+f5
+[19] [7] [0] [16] [24,0] [18,12,6][26,6,0] [8] [0] [31,19,12][19,7,0]
+8 8 8 8
+7 7 7 7
+7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7
+v v v v v v v v v v v v v v v v
+0 4 8 12 1 5 9 13 2 6 10 14 3 7 11 15
+f2 f2 f1 f1
+[26] [19] [0] [7] [0] [0][25,19,13,7] [18,12,6,0] [0][26,19,7,6][31,19,12,0]
+k k
+k4 k8 5 9 k6 k10 k7 k11
+z¯0 z¯4 z¯8 z¯12 z¯1 z¯5 z¯9 z¯13 z¯2 z¯6 z¯10 z¯14 z¯3 z¯7 z¯11 z¯15
+Fig. 5: Key recovery map for the 7-round attack.
+6.3 Puncturing Each Function of the Decomposition
+We use trail enumeration to obtain the punctured Walsh spectrum. Table 5
+summarizes our punctured map.
+7 7 5
+For f , we evaluate v [19] and v [12] at the same time as v [12] to cancel
+1 7 11 10
+active bits. These cancellations reduce the size of key guesses to evaluate the
+punctured function. Table 6 in Appendix D shows the detail of the trail enumer-
+ation. Before the last key addition, we have a spectrum with 2088000 non-zero
+−2.75
+coefficients, and the puncturing correlation is 2 . Many coefficients take very
+low values. We further puncture coefficients whose absolute value is less than
+−18
+2 to accelerate the program. The number of remaining coefficients is 738352,
+−2.75
+and its puncturing correlation is still 2 .
+Further extension involving the last key addition is difficult in practice be-
+cause of the huge memory and time complexities. We use Proposition 5 instead.
+It allows us to obtain the puncturing correlation without computing the table of
+−7.14
+the punctured Walsh spectrum in full. The puncturing correlation is 2 , and
+55+14
+the punctured Walsh spectrum fits in a table of size 2 . In other words, we
+[page 25]
+26 Antonio Flórez-Gutiérrez and Yosuke Todo
+Table 5: Punctured functions for the 7-round attack.
+2
+Target Active #coeffs ρ
+′ 55+14 −7.14
+f z¯ [12,11-9], z¯ [20,19-17, 12,11-9], z¯ [28,27-25, 4,3-1], ≤ 2 2
+1 0 3 15
+7
+v [31,30-28, 19,18-16] ← {z¯4[31,30-26, 19,18-14], k4[31,30, 19,18]},
+4
+7
+v [27,26-24] ← {z¯7[27,26-22], k7[27,26,22]},
+7
+7
+v [24,23-21, 12,11-9] ← {z¯8[24,23-19, 12,11-7], k8[24,23, 12,11,10]},
+8
+7
+v [20,19-17] ← {z¯11[20,19-15], k11[20,19-17,15]},
+11
+6.5 ′ ′
+v8 [12,11-9] ← {z¯8[12,11-7], k8[12,11,10]},
+6 ′′ ′′
+v10[12,11-9] ← {z¯10[12,11-7], k10[12,11]}
+′ −2.39
+f2 z¯0[19,18-14], z¯ [3,2-0,31,30], 1740 2
+12
+6 ′′ ′′
+v [18-14] ← {z¯ [18-13], k [18,17,15,14]}
+11 11 11
+′ 7 −2.57
+f3 z¯0[7,6-2], z¯ [23,22-18], v [7,6-2] ← {z¯8[7,6-2], k8[7,6]}, 1570720 2
+12 8
+7
+v [14,13-9] ← {z¯4[14,13-9], k4[14,13]},
+4
+6 ′′ ′′
+v [7,6-2] ← {z¯ [7,6-2], k [7,6]}
+11 11 11
+28+7 −3.07
+f4 z¯3[16,15-11], ≤ 2 2
+7
+v [23,22-18, 3,2-0] ← {z¯7[23,22-18, 3,2-0], k7[23,22, 3,2]},
+7
+7
+v [28,27-25, 16,15-11] ← {z¯11[28,27-23, 16,15-11], k11[28,27, 16,15,14]},
+11
+6.5 ′
+v [16,15-13] ← {z¯ [16,15-11], k11[16,15,14]}
+11 11
+7 −1.74
+f5 z¯2[24,23-19], v [31,30-26] ← {z¯6[31,30-26], k6[31,30]}, 2144 2
+6
+7
+v [24,23-19] ← {z¯10[24,23-19], k10[24,23]}
+10
+55+14 55+14
+need 2 memory and (55 + 14) × 2 time to construct the corresponding
+pseudoboolean function.
+For f , active key bits can be removed through cancellation. A puncturing
+2
+−2.39
+correlation of 2 is obtained guessing k [18, 17, 15, 14]. Table 7 in Appendix
+11
+D summarizes the trail enumeration.
+For the rest, there is no room for cancellation (see Tables 8, 9, and 10 in
+Appendix D for f , f , and f , respectively).
+3 4 5
+We choose which key bits to puncture using a greedy method. We first eval-
+uate the puncturing correlation when all key bits are punctured. We then check
+the correlation when adding each key bit. If the correlation improves by at least
+0.5
+2 , we guess the key bit. We repeat this procedure until no more key bits cause
+such an improvement. As a result, the puncturing correlation for f to f is
+1 5
+−7.14−2.39−2.57−3.07−1.74 −16.91
+2 ≈ 2 .
+For f to f , we use partitioning with a 3-bit tail. Then, these parities are
+6 24
+19 −3.66
+determined with probability (7/8) ≈ 2 . Between the 1st and 2nd phases,
+we guess 60 bits in total.
+6.4 Improved Attack Using Distillation Table
+We first discuss the data complexity. The autocorrelation of the differential-
+−39.2 ′ 85.5
+linear distinguisher is 2 . When N = 2 , the success probability with
+60-bit advantage is 99.79%. As a result, we estimate N as
+′ (16.91+3.66)×2 126.65
+N = N × 2 ≈ 2
+[page 26]
+Improved Cryptanalysis of ChaCha: Beating PNBs with Bit Puncturing 27
+127.65
+pairs. Thus, the data complexity is 2 .
+Phase 1. Let N be the number of pairs. We first guess the following 20 bits
+involved in the punctured maps of f to f , which are
+1 5
+k [30, 18, 13], k [30], k [26, 22, 2],
+4 6 7
+(4)
+k8[23, 11, 10, 6], k10[23, 11], k11[27, 19, 18, 17, 15, 14, 6].
+20 147.65
+Thus, the time complexity of this phase is 2N × 2 ≈ 2 .
+Phase 2. We still need to evaluate the functions, f , . . . , f . For them, we use
+6 24
+partitioning with a 3-bit tail, where the following 48 bits are used.
+k [6, 5, 4], k [24, 23, 22, 18, 17, 16, 12, 11, 10, 6, 5, 4], k [25, 24, 23, 6, 5, 4],
+5 6 7
+k8[11, 10, 9, 6, 5, 4], k10[25, 24, 23, 17, 16, 15, 11, 10, 9, 5, 4, 3], (5)
+k [30, 29, 28, 18, 17, 16, 6, 5, 4].
+11
+Note that some bits overlap with Equation (4), so we guess 60 bits in total.
+146.65
+We construct the distillation table by traversing 2 pairs. The required
+dimension of the distillation table is 19×3×2+20 = 134. We then evaluate each
+f step by step, e.g., we first guess the bit k [16] to evaluate f and f . Then,
+i 11 17 23
+the dimension of the distillation table decreases 17 × 3 × 2 + 21 = 123. Because
+20 134+1
+N × 2 ≫ 2 , the complexity of this step-by-step evaluation is negligible.
+Time Complexity. The time complexity is
+147.65 146.65 148.23
+2 + 2 ≈ 2 .
+Note that this attack partially, i.e., 60 bits, recovers the key. We need an extra
+analysis toward the full recovery, e.g., we can mount the attack procedure by
+describing the following subsection with the knowledge of the partially recovered
+key. Similar to the 6-round attack, we omit the detailed procedure because it
+should not be more difficult than the initial partial key recovery.
+Experimental Verification. We have five component functions containing
+more than one modular addition. Two functions, f1 and f4, have a dimension
+beyond what we can practically manipulate on current hardware. However, we
+can verify the rest experimentally. The puncturing correlation for f2, f3, and f5 is
+−6.70
+2 . There are 19 decomposed functions for which we apply partitioning with
+−6.70 19 −10.36
+a 3-bit tail. Thus, the total puncturing correlation is 2 × (7/8) ≈ 2 .
+We experimentally verified that the experiment almost matched our theoretical
+estimation. For more details, see Appendix C.2.
+[page 27]
+28 Antonio Flórez-Gutiérrez and Yosuke Todo
+6.5 Reducing the Data Complexity
+Since existing attacks have lower data complexity, we consider a trade-off where
+the data complexity is competitive with previous works. We use the trick in
+[BLT20] to improve the autocorrelation of the DL distinguisher. Then, at most
+96
+2 pairs are available for the main attack procedure.
+In the former attack, the distillation table catalogues 114 keystream bits.
+114 96
+Since 2 > 2 , such a distillation table is now inefficient. Therefore, we pick
+the four functions f17, f18, f20, and f23, and evaluate them in the 1st phase
+96
+instead of the 2nd phase. For the attack to succeed with at most 2 pairs, we
+need to guess more key bits to improve the puncturing correlation. Thus, we
+0.5 0.15
+change the threshold of the greedy selection method from 2 to 2 .
+Table 11 in Appendix E summarizes the punctured map. As a result, we
+7
+v [19]
+11
+need to guess 51 secret key bits. Partitioning is used on f17 = (−1) and
+6.5 6
+v [19] v [12]
+11 8
+f = (−1) with a 7-bit tail, f = (−1) with a 9-bit tail, and f =
+23 18 20
+6.5
+v [7]
+8
+(−1) with a 4-bit tail. Then, these parities are determined with probability
+        
+2
+15 511 127 −0.12
+× × ≈ 2 . The puncturing correlation in the 1st phase
+16 512 128
+−8.54
+is about 2 . The 2nd phase uses a 3-bit tail for 15 functions. Thus, the
+15 −2.89
+correlation is (7/8) ≈ 2 . Between the 1st and 2nd phases, we guess 83
+bits.
+−32.2 ′ 72
+The autocorrelation of the distinguisher is 2 . If N = 2 , the success
+probability with 83-bit advantage is 99.97%. Thus,
+′ (8.54+2.89)×2 94.85
+N = N × 2 ≈ 2
+95.85 96
+pairs. Thus, the data complexity is 2 , which is less than 2 . The time
+complexity is
+−0.12×2 51 −0.12×2 51 147.20
+2N × 2 × 2 + N × 2 × 2 ≈ 2 ,
+as the cost of the second phase is negligible. Due to the trick from [BLT20],
+7
+we repeat this procedure 2 times, and the final data and time complexities are
+102.85 154.20
+2 and 2 , respectively.
+7 Improved Attack on 7.5-Round ChaCha
+Recently, Dey proposed the first 7.5-round attack, with success probability 79% [Dey24]
+255.2
+and time complexity 2 , which is very close to exhaustive search. We propose
+the first 7.5-round attack which is meaningfully better than exhaustive search.
+The attack strategy is almost the same as the 7-round attack. We use the
+−39.2
+5-round DL distinguisher with autocorrelation 2 and construct punctured
+functions for each component of the key-recovery map. The main difficulty is
+the data complexity. Using trail enumeration, the trails become very long and
+thus have small correlation. The number of coefficients required to obtain a
+high puncturing correlation increases exponentially. To increase the puncturing
+correlation and make the trail enumeration practical, we guess the full 32-bit k
+4
+[page 28]
+Improved Cryptanalysis of ChaCha: Beating PNBs with Bit Puncturing 29
+7 7
+and 20 bits k [19-0]. Such a guess allows us to compute v [19-0], v [19-0], and
+9 3 4
+7
+the carry toward v [20]. Therefore, we do not need to extend the trail further
+3
+once it reaches these bits.
+We refer to Appendix F for further details. Briefly, the puncturing correlation
+−20.39 −1.40 2 −21.79
+is 2 and 2 in Phases 1 and 2, respectively, or ρ ≈ 2 in total.
+We guess 122 key bits in Phase 1 and 42 additional bits in Phase 2. The data
+127.08 250.17
+complexity is 2 and the time complexity is 2 .
+8 Conclusion
+Since 2008, PNBs have been the leading cryptanalysis technique for ChaCha, and
+most of the literature relies on novel ideas within the framework of PNBs. Due
+to the complicated analysis of ARX, it was difficult to demonstrate theoretical
+analysis techniques which beat the experimental analysis of PNBs. In this paper,
+we have proposed a theoretical analysis using bit puncturing against ChaCha.
+Bit puncturing does not rely on blackbox experiments like PNBs, and derives the
+theoretically optimal key recovery. This is the first successful theoretical analysis
+to significantly outperform PNBs. As a result, we improved the 6 and 7-round
+attacks and proposed the first 7.5-round attack with a significant advantage over
+exhaustive search.
+There are a multitude of questions which remain open to future work. First,
+a better method for evaluating the puncturing correlation would be very help-
+ful from both the theoretical and the practical perspectives. Our puncturing
+technique is based on trail enumeration. It relies on running a large number of
+computations, like the search for differential or linear trails. As the number of
+target rounds grows, it requires increasingly more memory and time, and the
+correlation which can be obtained diminishes. A better understanding of the
+composition of punctured maps may lead to simpler, more effective and more
+efficient algorithms. Second, we used a greedy method to determine which key
+bits to guess with and without a distillation table, based on heuristic criteria.
+The optimal methodology is still open. Furthermore, the possibility of applying
+key recovery techniques based on the FFT [CSQ07] to ChaCha remains an open
+problem.
+References
++
+AFK 08. Jean-Philippe Aumasson, Simon Fischer, Shahram Khazaei, Willi Meier,
+and Christian Rechberger. New features of latin dances: Analysis of salsa,
+chacha, and rumba. In Kaisa Nyberg, editor, Fast Software Encryption, 15th
+International Workshop, FSE 2008, Lausanne, Switzerland, February 10-13,
+2008, Revised Selected Papers, volume 5086 of Lecture Notes in Computer
+Science, pages 470–488. Springer, 2008.
++
+BBC 22. Christof Beierle, Marek Broll, Federico Canale, Nicolas David, Antonio
+Flórez-Gutiérrez, Gregor Leander, María Naya-Plasencia, and Yosuke Todo.
+Improved differential-linear attacks with applications to ARX ciphers. J.
+Cryptol., 35(4):29, 2022.
+[page 29]
+30 Antonio Flórez-Gutiérrez and Yosuke Todo
+BC14. Eli Biham and Yaniv Carmeli. An improvement of linear cryptanalysis
+with addition operations with applications to FEAL-8X. In Antoine Joux
+and Amr M. Youssef, editors, Selected Areas in Cryptography - SAC 2014 -
+21st International Conference, Montreal, QC, Canada, August 14-15, 2014,
+Revised Selected Papers, volume 8781 of Lecture Notes in Computer Science,
+pages 59–76. Springer, 2014.
+Ber08. Daniel J Bernstein. ChaCha, a variant of Salsa20, 2008.
++
+BGG 23. Emanuele Bellini, David Gérault, Juan Grados, Rusydi H. Makarim, and
+Thomas Peyrin. Boosting differential-linear cryptanalysis of chacha7 with
+MILP. IACR Trans. Symmetric Cryptol., 2023(2):189–223, 2023.
+BLT20. Christof Beierle, Gregor Leander, and Yosuke Todo. Improved differential-
+linear attacks with applications to ARX ciphers. In Daniele Micciancio
+and Thomas Ristenpart, editors, Advances in Cryptology - CRYPTO 2020
+- 40th Annual International Cryptology Conference, CRYPTO 2020, Santa
+Barbara, CA, USA, August 17-21, 2020, Proceedings, Part III, volume 12172
+of Lecture Notes in Computer Science, pages 329–358. Springer, 2020.
+CM16. Arka Rai Choudhuri and Subhamoy Maitra. Significantly improved multi-
+bit differentials for reduced round salsa and chacha. IACR Trans. Symmetric
+Cryptol., 2016(2):261–287, 2016.
+CN20. Murilo Coutinho and T. C. Souza Neto. New multi-bit differentials to im-
+prove attacks against chacha. IACR Cryptol. ePrint Arch., page 350, 2020.
+CSQ07. Baudoin Collard, François-Xavier Standaert, and Jean-Jacques Quisquater.
+Improving the time complexity of matsui’s linear cryptanalysis. In Kil-Hyun
+Nam and Gwangsoo Rhee, editors, Information Security and Cryptology -
+ICISC 2007, 10th International Conference, Seoul, Korea, November 29-30,
+2007, Proceedings, volume 4817 of Lecture Notes in Computer Science, pages
+77–88. Springer, 2007.
+Dey24. Sabyasachi Dey. Advancing the idea of probabilistic neutral bits: First key
+recovery attack on 7.5 round chacha. IEEE Trans. Inf. Theory, 70(8):6091–
+6106, 2024.
+DGSS22. Sabyasachi Dey, Hirendra Kumar Garai, Santanu Sarkar, and Nitin Ku-
+mar Sharma. Revamped differential-linear cryptanalysis on reduced round
+chacha. In Orr Dunkelman and Stefan Dziembowski, editors, Advances in
+Cryptology - EUROCRYPT 2022 - 41st Annual International Conference
+on the Theory and Applications of Cryptographic Techniques, Trondheim,
+Norway, May 30 - June 3, 2022, Proceedings, Part III, volume 13277 of
+Lecture Notes in Computer Science, pages 86–114. Springer, 2022.
+DGSS23. Sabyasachi Dey, Hirendra Kumar Garai, Santanu Sarkar, and Nitin Ku-
+mar Sharma. Enhanced differential-linear attacks on reduced round chacha.
+IEEE Trans. Inf. Theory, 69(8):5318–5336, 2023.
+FT24. Antonio Flórez-Gutiérrez and Yosuke Todo. Improving linear key recovery
+attacks using walsh spectrum puncturing. In Marc Joye and Gregor Lean-
+der, editors, Advances in Cryptology - EUROCRYPT 2024 - 43rd Annual
+International Conference on the Theory and Applications of Cryptographic
+Techniques, Zurich, Switzerland, May 26-30, 2024, Proceedings, Part I, vol-
+ume 14651 of Lecture Notes in Computer Science, pages 187–216. Springer,
+2024.
+Leu16. Gaëtan Leurent. Improved differential-linear cryptanalysis of 7-round
+chaskey with partitioning. In Marc Fischlin and Jean-Sébastien Coron,
+editors, Advances in Cryptology - EUROCRYPT 2016 - 35th Annual In-
+ternational Conference on the Theory and Applications of Cryptographic
+[page 30]
+Improved Cryptanalysis of ChaCha: Beating PNBs with Bit Puncturing 31
+Techniques, Vienna, Austria, May 8-12, 2016, Proceedings, Part I, volume
+9665 of Lecture Notes in Computer Science, pages 344–371. Springer, 2016.
+LH94. Susan K. Langford and Martin E. Hellman. Differential-linear cryptanalysis.
+In Yvo Desmedt, editor, Advances in Cryptology - CRYPTO ’94, 14th An-
+nual International Cryptology Conference, Santa Barbara, California, USA,
+August 21-25, 1994, Proceedings, volume 839 of Lecture Notes in Computer
+Science, pages 17–25. Springer, 1994.
+Mat94. Mitsuru Matsui. The first experimental cryptanalysis of the data encryption
+standard. In Yvo Desmedt, editor, Advances in Cryptology - CRYPTO ’94,
+14th Annual International Cryptology Conference, Santa Barbara, Califor-
+nia, USA, August 21-25, 1994, Proceedings, volume 839 of Lecture Notes in
+Computer Science, pages 1–11. Springer, 1994.
+n
+Sch13. Ernst Schulte-Geers. On CCZ-equivalence of addition mod 2 . Des. Codes
+Cryptogr., 66(1-3):111–127, 2013.
+WLHL23. Shichang Wang, Meicheng Liu, Shiqi Hou, and Dongdai Lin. Moving a step
+of chacha in syncopated rhythm. In Helena Handschuh and Anna Lysyan-
+skaya, editors, Advances in Cryptology - CRYPTO 2023 - 43rd Annual Inter-
+national Cryptology Conference, CRYPTO 2023, Santa Barbara, CA, USA,
+August 20-24, 2023, Proceedings, Part III, volume 14083 of Lecture Notes
+in Computer Science, pages 273–304. Springer, 2023.
+XXTQ24. Zhichao Xu, Hong Xu, Lin Tan, and Wenfeng Qi. Differential-linear
+cryptanalysis of reduced round chacha. IACR Trans. Symmetric Cryptol.,
+2024(2):166–189, 2024.
+[page 31]
+32 Antonio Flórez-Gutiérrez and Yosuke Todo
+A Detailed Proofs
+A.1 Proof of Proposition 4
+n n n
+Proposition 4 Let f : F × F −→ F be the modular addition operation z =
+2 2 2
+f (x, y) = x ⊞ y. Let n ≥ l ≥ r be two natural numbers, and d = l − r. Consider
+n →− n n
+an output mask w ∈ F satisfying l ≥ w . Let g : F −→ R be a bit puncturing
+2 w 2
+of f defined as follows:
+w
+
+←− ←− ←− →− →−
+b
+f (u, v, w) if w ≥ u , v and u , v ≥ r
+gc(u, v) = .
+w
+0 otherwise
+  
+−d −l−r
+Then 1 − ϵ ≥ 1 − 2 − 2 .
+2n →− →−
+Proof. Let S = {(u, v) ∈ F : u , v ≥ r} be the set of input masks whose
+2
+c
+associated coefficients are copied from f to gc. Our aim is to compute the sum
+w w
+P
+2
+b
+1 − ϵ = f (u, v, w) . Our approach is to divide this sum into several
+(u,v)∈S
+smaller sums corresponding to different headers for the masks u and v, which
+0 0 n−l
+will be denoted by u , v ∈ F . Let
+2
+0 0 2n 0 0
+T (u , v ) = {(u, v) ∈ F : u = u , v = v for all 0 ≤ i < n − l},
+2 l+i i l+i i
+0 0 0 0
+S(u , v ) = T (u , v ) ∩ S.
+Then, it is clear that
+X X X
+2 2
+b b
+f (u, v, w) = f (u, v, w) . (6)
+n−l 0 0
+(u,v)∈S 0 0 (u,v)∈S(u ,v )
+u ,v ∈F
+2
+We also note that
+X X X
+2 2
+b b
+f (u, v, w) = f (u, v, w) = 1. (7)
+n
+0 0 n−l 0 0 u,v∈F
+u ,v ∈F (u,v)∈T (u ,v )
+2 2
+0 0
+We focus on each of the partial sums. In particular, we consider fixed u , v ∈
+n−l
+b
+F , and we assume they are compatible (that is, there are nonzero f (u, v, w)
+2
+←− ←−
+←−
+0 0 0 0
+with (u, v) ∈ T (u , v )). In particular, this implies that u , v ≤ w − l. Indeed,
+←− ←− ←− ←−
+without loss of generality, if u > w and u ≥ v , then σ←− = 0 and u←− = w←−,
+u u u
+which contradicts the assumption.
+0 0 0 0
+We want to compare the sum over S(u , v ) to the sum over T (u , v ). We
+will enumerate all the nonzero terms of the latter, and see which ones are also
+0 0
+in the former. We note that σ to σ are determined by w, u and v . Let
+n−1 l−1
+0
+0 −wt(σ )
+σ = (σ , . . . , σ ), and c = 2 .
+n−1 l 0
+0 0 b
+Let (u, v) ∈ T (u , v ) with f (u, v, w) ̸= 0. We consider the form of σ. We
+note that given i < l, if σi = 0, then ui = vi = wi = 0, which means that γi = 0
+and in consequence σ = 0. Reasoning by induction, it is clear that σ = 0 and
+i−1 j
+u = u = 0 for all j < i. This means that, from σ onwards, σ must take the
+j j l−1
+[page 32]
+Improved Cryptanalysis of ChaCha: Beating PNBs with Bit Puncturing 33
+→−
+min{σ −l,0}
+b
+form (1, . . . , 1, 0, . . . 0). In particular, it holds that f (u, v, w) = ±2 c ,
+0
+where the minimum is considered to accommodate the case σ = 0. We assume
+l−1
+σ = 1, and the other case will be treated separately. We must count how
+l−1
+→−
+many nonzero terms exist in the sum for a given value of σ . We note that for
+each σ = 1, we have four possible choices of u and v , two of which lead to
+i i i
+σ = 0 and two of which lead to σ = 1. From this observation, we can
+i−1 i−1
+→− →−
+σ −l l−σ
+deduce that the number of coefficients with value ±2 c is 2 . We must
+0
+l
+also consider the separate case that σ−1 = 1, which corresponds to 2 terms with
+b −l
+f (u, v, w) = ±2 c . In summary,
+0
+l
+X X
+2 i −2i 2 l −2l 2
+b
+f (u, v, w) = 2 · 2 · c + 2 · 2 · c
+0 0
+0 0
+(u,v)∈T (u ,v ) i=1
+!
+l
+X
+2 −i −l 2 −l −l 2
+= c 2 + 2 = c (1 − 2 + 2 ) = c .
+0 0 0
+i=1
+0 0
+We next consider which of these terms also appear in S(u , v ), once again
+→− →−
+separating according to σ . If σ ≥ r, then u = v = 0 for all j < r, and
+j j
+0 0 →−
+(u, v) ∈ S(u , v ). On the other hand, if σ < r and σ = 0, necessarily
+−1
+0 0
+γ→− = u→− ⊕ v→− = 1, and (u, v) ̸∈ S(u , v ). Finally, if σ = 1, we find that
+σ σ σ −1
+there are two choices for u and v for i = 1 until i = l − r = d, and from
+l−i l−i
+l−r d
+then on u = v = 0. As a result, there are 2 = 2 such terms in the sum.
+i i
+l−r
+X X
+2 i −2i 2 l−r −2l 2
+b
+f (u, v, w) = 2 · 2 · c + 2 · 2 · c =
+0 0
+0 0 i=1
+(u,v)∈S(u ,v )
+!
+d
+X
+2 −i −l−r 2 −d −l−r
+= c 2 + 2 = c (1 − 2 + 2 ).
+0 0
+i=1
+We still have to consider the case σ = 0. This case is actually pretty
+l−1
+simple, as σ = 0 for all i < l, and therefore u = v = w = 0, and there is a
+i i i i
+0 0 0 0
+single nonzero coefficient in T (u , v ) which is also in S(u , v ). We thus have
+X X
+2 2 2
+b b
+f (u, v, w) = f (u, v, w) = c .
+0
+0 0 0 0
+(u,v)∈T (u ,v ) (u,v)∈S(u ,v )
+0 0 n−l
+We return to the full sum. We note that for all u , v ∈ F , we have
+2
+X X
+2 −d −l−r 2
+b b
+f (u, v, w) ≥ (1 − 2 + 2 ) f (u, v, w)
+0 0 0 0
+(u,v)∈S(u ,v ) (u,v)∈T (u ,v )
+We conclude by substituting in Equation 6 and considering Equation 7. ⊔⊓
+We note that the bound is if the case σl−1 = 0 never occurs, which is true
+for some w. Finding a bound which accounts for the form of w in more detail
+and is thus always tight remains an open problem.
+[page 33]
+34 Antonio Flórez-Gutiérrez and Yosuke Todo
+A.2 Proof of Proposition 5
+n m m
+Proposition 5 Let f : F → F and f : F → F be two Boolean functions,
+1 2 2
+2 2 2
+m
+and let f = f ◦ f be their composition. Let g : F → R be an approximation
+2 1 2
+2
+n
+of f by puncturing Wlash spectrum coefficients. Furthermore, let g : F → R
+2 1,u
+2
+be an approximation of ⟨u, f ⟩ by puncturing Walsh spectrum coefficients, where
+1
+the puncture set is the same for any u. We define g as the matrix-vector product
+as gb = gb × gb . Then, we have
+1 2
+X X X
+2 2 n
+ρ ≈ (gb(u)) = 2 × gb (v)g b (w)⟨gd, gd ⟩. (8)
+2 2 1,v 1,w
+n m m
+u∈F v∈F w∈F
+2 2 2
+Proof. We suppose that we have the punctured Walsh spectrum gb . We now
+2
+extend gb further to include the function f .
+2 1
+X X
+2
+(gb(u)) = gb(u)gb(u)
+n n
+u∈F u∈F
+2 2
+   
+X X X
+   
+= gb2(v)gd1,v (u) gb2(w)g d1,w(u)
+n m m
+u∈F v∈F w∈F
+2 2 2
+X X X
+= gb2(v)g b2(w) gd1,v (u)g d1,w(u)
+m m n
+v∈F w∈F u∈F
+2 2 2
+X X
+n
+= 2 × gb (v)g b (w)⟨gd, gd ⟩
+2 2 1,v 1,w
+m m
+v∈F w∈F
+2 2
+B Extended Puncturing for the Modular Addition
+First, we consider the following scenario, which corresponds to situations in
+which we only need to restrict the nonzero mask bits for one of the input
+branches. A slightly better puncturing correlation is obtained:
+n n n
+Proposition 6. Let f : F × F −→ F be the modular addition operation
+2 2 2
+z = f (x, y) = x ⊞ y. Let n ≥ l ≥ r be two natural numbers, and d = l − r.
+→−
+n n n
+Consider an output mask w ∈ F satisfying l ≥ w . Let g : F −→ R be a bit
+w
+2 2
+puncturing of f defined as follows:
+w
+
+←− ←− ←− →−
+b
+f (u, v, w) if u , v ≤ w and v ≥ r
+gb(u, v, w) = .
+0 otherwise
+  
+2 −d −l−r
+Then 1 − ϵ ≥ 1 − 2 − 2 .
+3
+Proof. The proof follows the same scheme as for Proposition 4, but with S =
+→−
+2n 0 0 0 0
+{(u, v) ∈ F : v ≥ r}. The sets S(u , v ) are larger. Let (u, v) ∈ T (u , v ). If
+2
+→− →−
+0 0
+σ ≥ r, we know that (u, v) ∈ S(u , v ). If σ < r and σ = 0, then u→− ⊕v→− = 1.
+−1
+σ σ
+0 0 d
+In the case v→− = 1 we have (u, v) ̸∈ S(u , v ). However, if u→− = 1, there are 2
+σ σ
+[page 34]
+Improved Cryptanalysis of ChaCha: Beating PNBs with Bit Puncturing 35
+0 0 d
+such terms which are in S(u , v ). For σ = 1, we keep the same 2 terms as
+−1
+in Proposition 4. In summary, the partial sums now look like this:
+!
+d l
+X X X
+2 2 i −2i d −2i d −2l
+b
+f (u, v, w) = c 2 · 2 + 2 · 2 + 2 · 2 =
+0
+0 0
+(u,v)∈S(u ,v ) i=1 i=d+1
+ 
+−2d−2 −2l−2
+2 − 2
+2 −d d −l−r
+= c 1 − 2 + 2 · + 2
+0
+−2
+1 − 2
+ 
+  
+2
+2 −d −l−r
+= c 1 − 2 − 2 .
+0
+3
+The proof concludes in the same way as Proposition 4. ⊔⊓
+Finally, we consider another possibility, which corresponds to ignoring the
+last r bits of the input branches and simply computing the modular addition
+0
+over a smaller number of bits, that is, taking g = f . This also corresponds
+to setting the last r bits to zero (as would be done for PNBs). Although this
+situation is no longer puncturing, we can still compute the correlation of f and
+g, and obtain a result which is slightly worse than puncturing.
+n n n
+Proposition 7. Let f : F × F −→ F be the modular addition operation
+2 2 2
+z = f (x, y) = x ⊞ y. Let r ≤ l ≤ n be two natural numbers, and d = l − r.
+n n n
+Let g : F × F −→ F be a function obtained by setting the r rightmost bits
+2 2 2
+n
+of x and y to zero and computing the modular addition. Let w ∈ F be an
+2
+→− 2 2
+output mask with w ≥ l. Then g approximates f and ρ = ⟨f , g ⟩ ≥
+w w w w
+−d −l −2d −d−l −2l
+1 − 2 − 2 + 2 + 2 + 2 .
+Proof. Once again the proof is similar to Proposition 4. We note that the spec-
+n−r
+trum of g can be obtained from the spectrum of the modular addition on 2 ,
+and that ∥g ∥ = 1 because it’s a Boolean function. It thus suffices to compute
+w 2
+P
+0 0
+c b
+⟨f , gc⟩ = n f (u, v, w)gb(u, v, w). We define the headers u , v , c and the
+w w 0
+u,v∈F
+2
+0 0
+sets T (u , v ) in the same way as in Proposition 4. It is clear that
+X X
+b
+⟨f , g ⟩ = f (u, v, w)gb(u, v, w).
+w w
+n−l 0 0
+0 0 (u,v)∈T (u ,v )
+u ,v ∈F
+2
+0 0
+We already know the structure of T (u , v ) from the proof of Proposition 4. We
+→−
+separate the different values of σ :
+→−
+→−
+b −l+σ
+– If σ ≥ r, then gb(u, v, w) = f (u, v, w) = ±2 c .
+0
+→−
+– If σ < r and σ = 0, then gb(u, v, w) = 0.
+−1
+d −d r b
+– If σ = 1, there are 2 terms for which gb(u, v, w) = ±2 c = ±2 f (u, v, w).
+−1 0
+For the rest, gb(u, v, w) = 0.
+[page 35]
+36 Antonio Flórez-Gutiérrez and Yosuke Todo
+This enables us to compute ⟨f , g ⟩:
+w w
+!
+d
+X X
+2 −i −2i d −l −d
+⟨f , g ⟩ ≥ c 2 · 2 − 2 · 2 · 2 =
+w w 0
+0 0 n−l i=1
+u ,v ∈F
+2
+X
+2 −d −l −d −l
+= c (1 − 2 − 2 ) ≥ 1 − 2 − 2 .
+0
+n−l
+0 0
+u ,v ∈F
+2
+By squaring this bound we conclude the proof. ⊔⊓
+C Experimental Verification
+C.1 Several Experiments for 6-Round Attack
+To verify the correctness of our complexity estimation, we did a partial imple-
+mentation of the attack.
+2
+Verification of the Puncturing Correlation ρ . Let f and g be the accurate
+and approximated key recovery maps (for just one ciphertext), respectively. In
+2
+the case of Walsh spectrum puncturing, we know that ρ = ⟨f, g⟩. In theory, we
+2 −11.01
+should observe ρ ≈ 2 , and we calculate ⟨f, g⟩ experimentally. Specifically,
+15
+we prepared samples S of 2 inputs, and computed
+(
+P
+1
+f (Z, K) × g(Z, K ) with the right guess K
+R R
+|S| Z∈S
+P
+1
+f (Z, K) × g(Z, KW ) with the wrong guess KW
+|S| Z∈S
+We repeated this experiment 1000 times with different keys K.
+2
+Comparison with ρ on the right and wrong guess
+0.1
+0.09
+0.08
+0.07
+0.06
+0.05
+0.04
+probability
+0.03
+0.02
+0.01
+0
+-3.2 -2.8 -2.4 -2 -1.6 -1.2 -0.8 -0.4 0 0.4 0.8 1.2 1.6 2 2.4 2.8 3.2 3.6 4 4.4 4.8 5.2 5.6 6 6.4 6.8 7.2 7.6 8 8.4
+xσ
+right wrong right (theory) wrong (theory)
+2
+Fig. 6: Comparison of ρ between the expected and experimental correlations for
+right and wrong keys.
+[page 36]
+Improved Cryptanalysis of ChaCha: Beating PNBs with Bit Puncturing 37
+−11.01
+We expect that the average correlation is 2 for the right key and 0 for
+2 15 −26.01
+the wrong key. The expected variance is ||g|| /2 ≈ 2 , and the standard
+2
+−13.01
+deviation is σ = 2 . Figure 6 compares our expected and experimentally
+observed correlations. The variance of the right key is slightly higher than the
+theoretical estimation, and we discuss this issue later.
+4
+Verification of Puncturing Correlation, ρ . The differential-linear key re-
+covery attack needs to analyze two texts. Assuming both texts are statistically
+4
+independent, the puncturing correlation is estimated as ρ . Indeed, it is natu-
+ral that we assume both keystreams are statistically independent: otherwise, we
+could directly observe a non-negligible bias between keystream words. On the
+other hand, both parts of the key recovery map are fed the same key, so if there
+is not enough mixing, the outputs of both parts may not be independent. We
+should thus verify this assumption experimentally. Similarly to the experiment
+2 ′ 25
+for ρ , we randomly sampled set (Z, Z ) ∈ S with |S| = 2 and computed
+(
+P
+1 ′ ′
+f (Z, K) × f (Z , K) × g(Z, K ) × g(Z , K ) with K
+′ R R R
+|S| (Z,Z )∈S
+P
+1 ′ ′
+′ f (Z, K) × f (Z , K) × g(Z, KW ) × g(Z , KW ) with KW
+|S| (Z,Z )∈S
+We repeated this experiment 1000 times with different keys K.
+4
+Comparison with ρ on the right and wrong guess
+0.09
+0.08
+0.07
+0.06
+0.05
+0.04
+0.03
+probability
+0.02
+0.01
+0
+-3 -2.6 -2.2 -1.8 -1.4 -1 -0.6 -0.2 0.2 0.6 1 1.4 1.8 2.2 2.6 3 3.4 3.8 4.2 4.6 5 5.4 5.8 6.2 6.6 7 7.4 7.8 8.2 8.6
+xσ
+right wrong right (theory) wrong (theory)
+4
+Fig. 7: Comparison of ρ between the expected and experimental correlations for
+right and wrong keys.
+−22.02
+We expect the average correlation to be 2 for the right key and 0 for
+2 25 −47.02
+the wrong key. The variance is expected to be ||g|| /2 ≈ 2 , and the stan-
+2
+−23.51
+dard deviation σ = 2 . Figure 7 compares the expected and experimental
+−21.92
+correlations. Interestingly, the empirical average correlation, 2 , was slightly
+−22.02 2
+higher than 2 . On the other hand, the large variance observed in ρ was
+4
+clearly amplified in ρ . Again, we discuss this issue later.
+[page 37]
+38 Antonio Flórez-Gutiérrez and Yosuke Todo
+Verification including the Distinguisher Correlation. We finally verify
+the right-key and wrong-key distributions for the whole attack, including the
+DL distinguisher. However, even if we know the right key and guarantee that
+−2 −4 38.6
+the differential is satisfied in the first round, we need at least c × ρ ≈ 2
+pairs to observe a non-negligible correlation. This is a challenging sample size
+to collect in practice if we wish to run a significant number of trials. Instead,
+4
+we use a 5-bit tail instead of a 2-bit tail for f to f . Then, we have ρ =
+3 20
+18×2
+−3.54×2 −8.72 −2 −4 25.32
+(31/32) × 2 ≈ 2 . Since c × ρ ≈ 2 , it is possible to run
+19 −8.72
+the experiment many times. We prepared 2 /2 pairs satisfying the first
+round differential and encrypted them to obtain each sample S. We computed
+(
+P
+1 ′
+′ g(Z, KR) × g(Z , KR) with the right guess KR
+|S| (Z,Z )∈S
+P
+1 ′
+g(Z, K ) × g(Z , K ) with the wrong guess K
+′ W W W
+|S| (Z,Z )∈S
+We repeated this procedure 1000 times with different keys.
+Comparison with experimental and theoretical correlations
+0.09
+0.08
+0.07
+0.06
+0.05
+0.04
+probability
+0.03
+0.02
+0.01
+0
+0.10.30.50.70.91.11.31.51.71.92.12.32.52.72.93.13.33.53.73.94.14.34.54.74.95.15.35.55.75.96.16.36.56.76.97.1
+-2.9-2.7-2.5-2.3-2.1-1.9-1.7-1.5-1.3-1.1-0.9-0.7-0.5-0.3-0.1
+xσ
+right wrong right(theory) wrong(theory)
+Fig. 8: Correlation comparison between the expected and experimental correla-
+tions for right and wrong keys.
+−8.3
+The expected average is 2 for the right key and 0 for the wrong key. The
+−19 −7.5
+expected variance is 2 , and the expected standard deviation is σ = 2 .
+Figure 8 compares the expected and experimental distributions.
+2 4
+We observe a similar behaviour to the case of ρ and ρ . The right-key vari-
+ance is higher than our theoretical estimation, but the distributions otherwise
+matched our estimation.
+On the Variance of the Right-Key Distribution. Experimentally, we ob-
+served a clearly higher variance than expected in the right-key distribution. We
+believe this is because of the use of a modular addition instead of XOR to absorb
+the secret key into the state. The correlation is key-dependent, but our calcu-
+lations only estimate the average correlation over the punctured key bits. Some
+[page 38]
+Improved Cryptanalysis of ChaCha: Beating PNBs with Bit Puncturing 39
+4
+Comparison with ρ on the right and wrong guess Comparison with distribution of PNBs on the right and wrong guess
+0.1 0.1
+0.09 0.09
+0.08 0.08
+0.07 0.07
+0.06 0.06
+0.05
+0.05
+0.04 0.04
+probability probability
+0.03
+0.03
+0.02
+0.02
+0.01
+0.01
+0
+0 -3 -2 -1 0 1 2 3 4
+-2.8 -2.4 -2 -1.6 -1.2 -0.8 -0.4 0 0.4 0.8 1.2 1.6 2 2.4 2.8 3.2 3.6 4 4.4 4.8 5.2 5.6 6 6.4 6.8 7.2 7.6 -3.8-3.6-3.4-3.2 -2.8-2.6-2.4-2.2 -1.8-1.6-1.4-1.2 -0.8-0.6-0.4-0.2 0.20.40.60.8 1.21.41.61.8 2.22.42.62.8 3.23.43.63.8 4.24.4
+xσ1 xσ2
+right wrong right (theory) wrong (theory) pnb (right) pnb (wrong)
+4
+(a) Experiments for ρ . (b) Experiments for PNBs.
+Fig. 9: The case of the 6-bit guess. Comparison between the right and wrong
+12
+guesses using 2 pairs for 1000 random keys and theoretical estimation.
+keys cause higher or lower correlation than average. Because our theoretical es-
+timation for the variance assumes that all right keys take the same correlation,
+we observed a gap in the variance.
+Note that this issue is not unique to puncturing. Rather, the same is true
++
+(and arguably worse) for PNBs. The authors of [AFK 08] already mentioned
+this phenomenon, and they suggested using the median instead of the average
+as an estimation of the correlation, given the skewed nature of the observed
+distribution. To discuss this issue, we provide some additional experiments.
+First, for the sake of convenience, we changed the punctured f1 and f2 to
+z¯0[8]⊕z¯5[15]⊕k5[15]⊕z¯10[8]⊕k10[8]
+f1 ≈ (−1) ×
+′
+g (¯z [7-3], z¯ [14-12], z¯ [7-5], k [14], k [7-5]),
+1 0 5 10 5 10
+′′ ′
+z¯ [7]⊕z¯ [23]⊕z¯3[7]⊕z¯4[14]⊕z¯9[7]⊕k4[14]⊕k9[7]⊕k10[7]
+10 14
+f ≈ (−1) ×
+2
+′ ′′ ′
+g (¯z [6-4], z¯ [22-18], z¯ [6-2], z¯ [13-11], z¯ [6-4], k [13], k [6], k [6, 5]).
+2 10 14 3 4 9 4 9 10
+For f to f , we use partitioning with 5-bit tails. Then, the puncturing correla-
+3 20
+2 −4.53 4 −9.05 4
+tion is estimated as ρ ≈ 2 and ρ ≈ 2 . To verify ρ , we did the same
+12
+experiment using 2 pairs. Figure 9a shows both distributions. For the right
+key, the variance is higher than predicted. For comparison, we estimated the
+so-called backward correlation ε using the punctured bits as PNBs, and found
+a
+that we cannot distinguish the right and wrong keys. Since the observed average
+−8.5019 −9.4150
+and median of the right-key backward correlation were 2 and 2 ,
+12
+respectively, 2 pairs are insufficient. This comparison shows the advantage of
+puncturing over PNBs.
+In the case of puncturing, we believe the reason for the higher observed
+variance is that the correlation depends on the specific value of the punctured
+key bits. We thus expect that guessing these key bits will result in a lower
+[page 39]
+40 Antonio Flórez-Gutiérrez and Yosuke Todo
+4
+Comparison with ρ on the right and wrong guess Comparison with distribution of PNBs on the right and wrong guess
+0.16 0.14
+0.14
+0.12
+0.12
+0.1
+0.1
+0.08
+0.08
+0.06
+probability0.06 probability
+0.04
+0.04
+0.02 0.02
+0 0
+-3.05-2.75-2.45-2.15-1.85-1.55-1.25-0.95-0.65-0.35-0.050.250.550.851.151.451.752.052.352.652.953.253.553.854.154.454.755.055.355.655.956.256.556.857.157.457.758.058.358.658.959.259.559.85 -3.05-2.45-1.85-1.25-0.65-0.050.551.151.752.352.953.554.154.755.355.956.557.157.758.358.959.55
+10.1510.4510.7511.0511.3511.6511.95 10.1510.7511.3511.9512.5513.1513.7514.3514.9515.5516.1516.7517.3517.9518.5519.1519.7520.35
+xσ1 xσ2
+right wrong right (theory) wrong (theory) pnb (right) pnb (wrong)
+4
+(a) Experiments for ρ . (b) Experiments for PNBs.
+Fig. 10: The case of the 13-bit guess. Comparison between the right and wrong
+12
+guesses using 2 pairs for 1000 random keys and theoretical estimation.
+variance. To confirm this intuition, we change the punctured map for f and f :
+1 2
+z¯ [8]⊕z¯ [15]⊕k [15]⊕z¯ [8]⊕k [8]
+0 5 5 10 10
+f ≈ (−1) ×
+1
+′
+g (¯z0[7-3], z¯5[14-12], z¯10[7-5], k5[14, 13, 12], k10[7-5]),
+1
+′′ ′
+z¯ [7]⊕z¯ [23]⊕z¯ [7]⊕z¯ [14]⊕z¯ [7]⊕k [14]⊕k [7]⊕k [7]
+10 14 3 4 9 4 9 10
+f ≈ (−1) ×
+2
+′ ′′ ′
+g (¯z [6-4], z¯ [22-18], z¯ [6-2], z¯ [13-11], z¯ [6-4], k [13, 12, 11], k [6, 5, 4], k [6, 5, 4]).
+2 10 14 3 4 9 4 9 10
+2 −2.83
+These additional guesses improve the puncturing correlation to ρ ≈ 2 and
+4 −5.65 12
+ρ ≈ 2 . We did the same experiment using 2 pairs. Figure 10a shows each
+distribution. As expected, we no longer observe a significant gap in the variance
+of the right guess.
+−3.9110
+The average and median of the correlation for PNBs were 2 and
+−4.2056 12
+2 , respectively. Using 2 pairs is sufficient to distinguish the right and
+wrong keys, but as shown in Fig.10b, it is unreasonable to expect that the dis-
+tribution when using PNBs follows the normal distribution.
+According to these experiments, with bit puncturing, similarly to PNBs, the
+correlation is key-dependent and we observe a higher variance than expectated.
+On the other hand, the distribution follows the normal distribution, unlike with
+PNBs. Moreover, when we guess many key bits (like the data-complexity opti-
+mized 7-round attack or the 7.5-round attack), we expect better behavior from
+the variance. In conclusion, we think that the variance gap is not a major concern,
+especially in comparison to PNBs, and decide to use the right-key distribution
+for simplicity. Although there is a possibility that we overestimate the success
+probability, we can confidently predict that it will be larger than 50% which is
+the limit for PNBs.
+C.2 Experiments for 7-Round Attack
+As shown in Table 5, we have five component functions containing more than
+one modular addition. Unfortunately, two functions, f and f , are of dimension
+1 4
+than we can practically manipulate on current hardware. However, we verify the
+[page 40]
+Improved Cryptanalysis of ChaCha: Beating PNBs with Bit Puncturing 41
+−6.70
+rest experimentally. The puncturing correlation for f , f , and f is 2 . There
+2 3 5
+are 19 decomposed functions for which we apply partitioning with a 3-bit tail.
+−6.70 19 −10.36
+Thus, the total puncturing correlation is 2 × (7/8) ≈ 2 . To verify
+2 15
+ρ , we used 2 randomly sampled inputs Z, and repeated this experiment 1000
+times with different keys.
+2
+Comparison with ρ on the right and wrong guess
+0.1
+0.09
+0.08
+0.07
+0.06
+0.05
+0.04
+probability
+0.03
+0.02
+0.01
+0
+-3.2 -2.8 -2.4 -2 -1.6 -1.2 -0.8 -0.4 0 0.4 0.8 1.2 1.6 2 2.4 2.8 3.2 3.6 4 4.4 4.8 5.2 5.6 6 6.4 6.8 7.2 7.6 8 8.4
+xσ
+right wrong right (theory) wrong (theory)
+Fig. 11: Comparison between the expected and experimental correlations for the
+right and wrong keys.
+The observed result is very similar to the 6-round attack experiments. The
+right-key distribution follows the normal distribution, but the variance is higher
+than estimated, for the already discussed reasons.
+[page 41]
+42 Antonio Flórez-Gutiérrez and Yosuke Todo
+D Detail of the Trail Enumerations for the 7-Round
+Attack
+Tables 6, 7, 8, 9, and 10 summarize trail enumeration for f , f , f , f , and f ,
+1 2 3 4 5
+respectively.
+Table 6: Trail enumeration for f
+1
+2
+Round Active #coeffs ρ
+5
+5 v10[12] 1 1
+5.5 5.5 −0.13
+5.5 v [12,11-0], v [12,11-9] 94 2
+10 15
+6 6 6 −0.22
+6 v0 [12,11-9], v10[12,11-9], v15[20,19-17, 12,11-9] 308 2
+6.5 6.5 6.5 −0.44
+6.5 v [12,11-0], v [20,19-17, 12,11-9], v [24,23-21], 36776 2
+0 3 4
+6.5 6.5 6
+v [12,11-9], v [28,27-25, 4,3-1], v [12,11-9]
+8 15 10
+7 7 −2.75
+7 v [12,11-9], v [20,19-17, 12,11-9], 2088000 2
+0 3
+7 7 −2.75
+v4 [31,30-28, 19,18-16], v7 [27,26-24,19], (738352) (2 )
+7 7
+v8 [24,23-21, 12,11-9], v11[20,19-17,12],
+6.5 6.5 6
+v15 [28,27-25, 4,3-1], v8 [12,11-9], v10[12,11-9]
+′ 55+14 −7.14
+end z¯ [12,11-9], z¯ [20,19-17, 12,11-9], z¯ [28,27-25, 4,3-1], ≤ 2 2
+0 3 15
+7
+v [31,30-28, 19,18-16] ← {z¯ [31,30-26, 19,18-14], k [31,30, 19,18]},
+4 4 4
+7
+v [27,26-24] ← {z¯ [27,26-22], k [27,26,22]},
+7 7 7
+7
+v [24,23-21, 12,11-9] ← {z¯ [24,23-19, 12,11-7], k [24,23, 12,11,10]},
+8 8 8
+7
+v11[20,19-17] ← {z¯11[20,19-15], k11[20,19-17,15]},
+6.5 ′ ′
+v8 [12,11-9] ← {z¯8[12,11-7], k8[12,11,10]},
+6 ′′ ′′
+v10[12,11-9] ← {z¯10[12,11-7], k10[12,11]}
+Table 7: Trail enumeration for f
+2
+2
+Round Active #coeffs ρ
+5.5
+5.5 v11 [19] 1 1
+6 6 −0.046
+6 v11[19, 18-14], v12[19,18-14] 62 2
+6.5 6.5 6 −0.046
+6.5 v0 [19,18-14], v12 [3,2-0,31,30], v11[18-14] 62 2
+7 7 7 6.5 6 −2.07
+7 v0 [19,18-14], v4 [26] , v8 [19] , v12 [3,2-0,31,30], v11[18-14] 166 2
+′ −2.39
+end z¯0[19,18-14], z¯12[3,2-0,31,30], 1740 2
+6 ′′ ′′
+v [18-14] ← {z¯ [18-13], k [18,17,15,14]}
+11 11 11
+[page 42]
+Improved Cryptanalysis of ChaCha: Beating PNBs with Bit Puncturing 43
+Table 8: Trail enumeration for f
+3
+2
+Round Active #coeffs ρ
+5.5
+5.5 v [7] 1 1
+11
+6 6 −0.043
+6 v [7,6-2], v [7,6-2] 94 2
+11 12
+6.5 6.5 6 −0.043
+6.5 v [7,6-2], v [23,22-18], v [7,6-2] 94 2
+0 12 11
+7 7 7 6.5 6 −0.16
+7 v [7,6-2], v [14,13-9], v [7,6-2], v [23,22-18], v [7,6-2] 14248 2
+0 4 8 12 11
+′ −2.57
+end z¯0[7,6-2], z¯ [23,22-18], 1570720 2
+12
+7
+v [7,6-2] ← {z¯ [7,6-2], k [7,6]}
+8 8 8
+7
+v4 [14,13-9] ← {z¯4[14,13-9], k4[14,13]}
+6 ′′ ′′
+v [7,6-2] ← {z¯ [7,6-2], k [7,6]}
+11 11 11
+Table 9: Trail enumeration for f
+4
+2
+Round Active #coeffs ρ
+6
+6 v [16] 1 1
+3
+6.5 6.5 6.5 −0.13
+6.5 v [16,15-4], v [28,27-25], v [16,15-13] 86 2
+3 7 11
+7 7 −0.13
+7 v [16,15-11], v [23,22-18, 3,2-0], 1652 2
+3 7
+7 6.5
+v [28,27-25, 16,15-11], v [16,15-13]
+11 11
+28+7 −3.07
+end z¯3[16,15-11], ≤ 2 2
+7
+v7 [23,22-18, 3,2-0] ← {z¯7[23,22-18, 3,2-0], k7[23,22, 3,2]},
+7
+v11[28,27-25, 16,15-11] ← {z¯11[28,27-23, 16,15-11], k11[28,27, 16,15,14]},
+6.5 ′
+v [16,15-13] ← {z¯ [16,15-11], k [16,15,14]}
+11 11 11
+Table 10: Trail enumeration for f
+5
+2
+Round Active #coeffs ρ
+6.5
+6.5 v [24] 1 1
+2
+7 7 7 −0.046
+7 v [24,23-19], v [31,30-26], v [24,23-19] 62 2
+2 6 10
+−1.74
+end z¯ [24,23-19], 2144 2
+2
+7
+v [31,30-26] ← {z¯6[31,30-26], k6[31,30]},
+6
+7
+v [24,23-19] ← {z¯ [24,23-19], k [24,23]}
+10 10 10
+[page 43]
+44 Antonio Flórez-Gutiérrez and Yosuke Todo
+E 7-Round Attack Reducing the Data Complexity
+Table 11: Punctured functions for another 7-round attack.
+2
+Target Active #coeffs ρ
+′ 55+30 −3.97
+f z¯ [12,11-9], z¯ [20,19-17, 12,11-9], z¯ [28,27-25, 4,3-1], ≤ 2 2
+1 0 3 15
+7
+v [31,30-28, 19,18-16] ← {z¯4[31,30-26, 19,18-14], k4[31,30-28, 19,18-16]},
+4
+7
+v7 [27,26-24] ← {z¯7[27,26-22], k7[27,26-24,22]},
+7
+v [24,23-21, 12,11-9] ← {z¯ [24,23-19, 12,11-7], k [24,23-21, 12,11-7]},
+8 8 8
+7
+v [20,19-17] ← {z¯ [20,19-15], k [20,19-15]},
+11 11 11
+6.5 ′ ′
+v [12,11-9] ← {z¯ [12,11-7], k [12,11-7]},
+8 8 8
+6 ′′ ′′
+v10[12,11-9] ← {z¯10[12,11-7], k10[12,11,10]}
+′ −2.11
+f2 z¯0[19,18-14], z¯12[3,2-0,31,30], 5187 2
+6 ′′ ′′
+v11[18-14] ← {z¯11[18-13], k11[18-13]}
+′ 7 25+9 −0.92
+f z¯ [7,6-2], z¯ [23,22-18], v [7,6-2] ← {z¯ [7,6-2], k [7,6-3]}, ≤ 2 2
+3 0 12 8 8 8
+7
+v [14,13-9] ← {z¯ [14,13-9], k [14,13-11]},
+4 4 4
+6 ′′ ′′
+v [7,6-2] ← {z¯ [7,6-2], k [7,6,5]}
+11 11 11
+28+17 −0.85
+f4 z¯3[16,15-11], ≤ 2 2
+7
+v7 [23,22-18, 3,2-0] ← {z¯7[23,22-18, 3,2-0], k7[23,22-20, 3,2-0]},
+7
+v [28,27-25, 16,15-11] ← {z¯ [28,27-23, 16,15-11], k [28,27-25, 16,15-12]},
+11 11 11
+6.5 ′
+v [16,15-13] ← {z¯ [16,15-11], k [16,15-12]}
+11 11 11
+7 −0.58
+f z¯ [24,23-19], v [31,30-26] ← {z¯ [31,30-26], k [31,30-28]}, 49888 2
+5 2 6 6 6
+7
+v [24,23-19] ← {z¯10[24,23-19], k10[24,23-21]}
+10
+[page 44]
+Improved Cryptanalysis of ChaCha: Beating PNBs with Bit Puncturing 45
+F The 7.5-Round Attack
+We extend the 7-round attack to a 7.5-round attack. We use the same 5-round
+−39.2
+DL distinguisher with autocorrelation 2 . We decompose the key recovery
+map as a sum and construct punctured functions for each of the components.
+F.1 Linear Decomposition of the Key-Recovery Map
+5 5 5 5 5 5 5 5 5 5 5 5 5 5 5 5
+v0 v5 v10 v15 v1 v6 v11 v12 v2 v7 v8 v13 v3 v4 v9 v14
+f1
+[12] [19,7] [0] [0]
+16 16 16 16
+12 12 12 12
+5.5 5.5 5.5 5.5 5.5 5.5 5.5 5.5 5.5 5.5 5.5 5.5 5.5 5.5 5.5 5.5
+v v v v v v v v v v v v v v v v
+0 5 10 15 1 6 f2 11 f3 12 2 7 8 13 3 4 9 14
+[31,19] [19,7] [0] [12] [0] [0] [16]
+8 8 8 8
+7 7 7 7
+6 6 6 6 6 6 6 6 6 6 6 6 6 6 6 6
+v v v v v v v v v v v v v v v v
+0 4 8 f6 12 1 5 9 13 2 6 10 14 f4 3 7 f5 11 f2 15
+[7] [12] [0] [0] [0] [26,6] [24] [16,0] [19,7] [31,19]
+16 16 16 16
+12 12 12 12
+6.5 6.5 6.5 6.5 6.5 6.5 6.5 6.5 6.5 6.5 6.5 6.5 6.5 6.5 6.5 6.5
+v0 v4 v8 v12 v1 v5 v9 v13 f7 v2 v6 v10 v14 v3 v7 v11 f3 v15
+[19] [7] [0] [0] [16,0] [24,0] [18,12,6][26,6,0] [8] [0] [31,19,12][19,7,0]
+8 8 8 8
+7 7 7 7
+7 7 7 7 7 7 7 7 7 7 7 7 7 7 7 7
+v v v v v v v f1 v v v v v v v v v
+0 5 10 15 1 6 11 12 2 7 8 f2 13 3 4 f2 9 14
+[7] [18,12,6,0] [16][25,19,13,7] [31,19,12,0] [8,0] [26,19,7,6][19] [24,8] [0] [26] [0] [16]
+16 16 16 16
+12 12 12 12
+7.5 7.5 7.5 7.5 7.5 7.5 7.5 7.5 7.5 7.5 7.5 7.5 7.5 7.5 7.5 7.5
+v v v v v v v v v v v v v v v v
+0 5 10 15 1 6 11 12 2 7 f1 8 13 3 4 9 14
+f3 f3
+[19] [7] [25,19,13,7] [0] [26,19,7,6,0]
+f1
+[31,25,19,5] [31,19,18,12,6]f1
+k k k6 k11 k k k k
+5 10 7 8 4 9
+z¯ z¯ z¯ z¯ z¯ z¯ z¯ z¯ z¯ z¯ z¯ z¯ z¯ z¯ z¯ z¯
+0 5 10 15 1 6 11 12 2 7 8 13 3 4 9 14
+Fig. 12: Key recovery map for the 7.5-round attack.
+Figure 12 shows the linear propagation (with correlation 1), where the XOR
+5 5 5 5
+of the blue bits is equal to v [0] ⊕ v [19, 7] ⊕ v [12] ⊕ v [0]. As mentioned in
+2 6 10 14
+[page 45]
+46 Antonio Flórez-Gutiérrez and Yosuke Todo
+7 7
+Sect 7, we guess the full 32-bit k and 20 bits k [19-0]. Thus, v [19-0], v [19-0],
+4 9 3 4
+7
+and the carry toward v [20] can be evaluated without the trail enumeration.
+3
+We have 24 component functions. These nine components involve more than
+one modular subtraction:
+5 7 7 7.5 7.5 7.5 7.5
+v [12]⊕v [19]⊕v [12]⊕v [31]⊕v [6]⊕v [26]⊕v [19]
+10 11 11 7 7 8 8
+f = (−1) ,
+1
+5.5 6 7 7
+v [19]⊕v [19]⊕v [26]⊕v [19]
+11 11 4 8
+f = (−1) ,
+2
+5.5 6.5 7.5 7.5
+v [7]⊕v [7]⊕v [19]⊕v [7]
+11 11 5 10
+f = (−1) ,
+3
+6 6 6 6.5
+v [16] v [12] v [31] v [24]
+3 8 11 2
+f = (−1) , f = (−1) , f = (−1) , f = (−1) ,
+4 5 6 7
+7 7
+v [16] v [8]
+1 2
+f = (−1) , f = (−1) .
+8 9
+These 19 components involve a modular subtraction only:
+7.5 7.5 7.5 7.5
+v [31] v [25] v [19] v [5]
+6 6 6 6
+f = (−1) , f = (−1) , f = (−1) , f = (−1) ,
+10 11 12 13
+7.5 7.5 7.5 7.5 7.5 7.5
+v [19]⊕v [18] v [12] v [7]⊕v [6] v [25]
+7 7 7 8 8 11
+f = (−1) , f = (−1) , f = (−1) , f = (−1) ,
+14 15 16 17
+7.5 7.5 7.5 6.5
+v [19] v [13] v [7] v [7]
+11 11 11 8
+f = (−1) , f = (−1) , f = (−1) , f = (−1) ,
+18 19 20 21
+6.5 6.5 6.5 7
+v [26] v [6] v [19] v [18]
+10 10 11 10
+f = (−1) , f = (−1) , f = (−1) , f = (−1) ,
+22 23 24 25
+7 7 7
+v [12] v [6] v [31]
+10 11 11
+f = (−1) , f = (−1) , f = (−1) .
+26 27 28
+F.2 Punctured Functions for Each Decomposition
+Tables 12, 13, 14, 15, 16, 17, 18, 19, and 20 summarize trail enumeration for f
+1
+to f , respectively.
+9
+−20.21
+The product of the puncturing correlations from f to f is 2 . Four
+1 9
+functions, f , f , f and f share many active key bits with those for f to
+16 21 26 28 1
+f . Thus, we evaluate these functions in Phase 1, where we use 6, 6, 4, and 5-bit
+9
+tails for f , f , f , and f , respectively. The fraction of ciphertexts for which
+16 21 16 28
+we can evaluate these functions is
+     
+2
+63 15 31
+−0.18
+× × ≈ 2 .
+64 16 32
+We evaluate the rest of the functions in Phase 2, using 4-bit tails, meaning
+15 −1.40
+probability (15/16) ≈ 2 . In total, the puncturing correlation is
+2 −20.21−0.18−1.40 −21.79
+ρ = 2 ≈ 2 .
+F.3 Attack Procedure
+−39.2 ′
+We first discuss the data complexity. When the autocorrelation is 2 , N =
+82.5
+2 pairs provide a 7-bit advantage with a success probability of 93.07 %. Then,
+we use
+′ 21.79×2 126.08
+N = N × 2 ≈ 2
+127.08
+pairs, and the data complexity is 2 .
+[page 46]
+Improved Cryptanalysis of ChaCha: Beating PNBs with Bit Puncturing 47
+Table 12: Trail enumeration for f
+1
+2
+Round Active #coeffs ρ
+5
+5 v [12] 1 1
+10
+5.5 5.5 −0.26
+5.5 v [12,11-0], v [12,11,10] 50 2
+10 15
+6 6 6 −0.38
+6 v0 [12,11,10], v10[12,11-0], v15[20,19,18, 12,11,10] 1396 2
+6.5 6.5 6.5 −0.93
+6.5 v [12,11-0], v [20,19,18, 12,11,10], v [24,23,22], 15360 2
+0 3 4
+6.5 6.5 6.5
+v [12,11,10], v [12,11,10], v [12,11,10],
+8 10 14
+6.5
+v [28,27,26, 4,3,2]
+15
+7 7 −3.54
+7 v [12,11,10], v [12,11,10], 99840 2
+0 2
+7
+v3 [28,27,26, 20,19,18, 12,11,10, 4,3,2],
+7 7
+v [31,30,29, 19,18,17], v [27,26,25, 19],
+4 7
+7 7 7
+v [24,23,22, 12,11,10], v [20,19,18,12], v [20,19,18],
+8 11 14
+7 6.5 6.5
+v [4,3,2, 12,11,10], v [12,11,10], v [12,11,10]
+15 8 10
+7.5 7.5 7.5 7.5 −4.23
+7.5 v [12,11-9], v [12,11-9], v [28,27-25], v [24,23-21], (3289600) (2 )
+0 2 3 5
+7.5 7.5
+v7 [31, 24,23-21, 7,6,5],v8 [27,26,25,19, 12,11-9],
+7.5 7.5 7
+v [31,30,29, 28,27-25], v [12,11-9], v [20,19,18],
+9 10 14
+7 6.5 6.5
+v [12,11,10, 4,3,2], v [12,11,10], v [12,11,10]
+15 8 10
+7 7
+v [24,23,22, 12,11,10]v [20,19,18],
+8 11
+7 7 7.5
+v [20,19,18, 12,11,10, 4,3,2], v [19,18,17], v [11,10,9, 8,7-5],
+3 4 4
+′ 112+62 −6.44
+end z¯0[12,11-9], z¯2[12,11-9], z¯3[28,27-25], z¯14[20,19,18], ≤ 2 2
+′
+z¯ [12,11,10, 4,3,2],
+15
+7.5
+v5 [24,23-21] ← {z¯5[24,23-17], k5[24,23-21]},
+7.5
+v [24,23-21, 7,6,5] ← {z¯ [24,23-17, 7,6-0], k [24,23,22,19,18, 7,6,5,3-0]}
+7 7 7
+7.5
+v [27,26,25, 12,11-9] ← {z¯8[27,26-20, 12,11-5], k8[27,26,25,23-20, 12,11-5]},
+8
+7.5
+v9 [31,30,29, 28,27-25] ← {z¯9[31,30-24], k9[31,30-26]}
+7.5
+v [12,11-9] ← {z¯ [12,11-5], k [12,11-8]}
+10 10 10
+6.5 ′′
+v8 [12,11,10] ← {z¯8 [12,11-5], k8[12,11-5]},
+6.5 ′′
+v [12,11,10] ← {z¯ [12,11-5], k [12,11-8]}
+10 10 10
+7 ′
+v [24,23,22, 12,11,10] ← {z¯ [24,23-17, 12,11-5], k8[24,23-20, 12,11-5]}
+8 8
+7 ′
+v [20,19,18] ← {z¯ [20,19-13], k [20,19,18,15-13]},
+11 11 11
+7 7 7.5
+v [20,19,18, 12,11,10, 4,3,2], v [19,18,17], v [11,10,9, 8,7-5],
+3 4 4
+Phase 1. We first evaluate f to f and f , f , f , and f . We guess 122 bits
+1 9 16 21 16 28
+        
+2 2
+63 15 31 −0.37
+of key in total, and the fraction of available pairs is × × ≈ 2 .
+64 16 32
+If N is the number of pairs, the time complexity is
+−0.37 122 248.71
+2N × 2 × 2 ≈ 2 .
+Phase 2. We still have 15 functions. Since we use a 4-bit tail for each function,
+the size of the distillation table is 15 × 8 + 122 = 120 + 122 = 242. We first
+247.71
+traverse 2 pairs to construct the distillation table.
+Then, we evaluate each function one by one, and at most 4 key bits are
+guessed for each step. Specifically, we first evaluate f20, which requires an addi-
+242+2 244
+tional 2-bit guess. Then, the complexity is 2 = 2 . Since the first step is
+dominant, the complexity of the following steps can be regarded as negligible.
+Thus, the time complexity of the second phase is about
+247.71 244 247.82
+2 + 2 ≈ 2 .
+[page 47]
+48 Antonio Flórez-Gutiérrez and Yosuke Todo
+Table 13: Trail enumeration for f
+2
+2
+Round Active #coeffs ρ
+5.5
+5.5 v [19] 1 1
+11
+6 6 −1.61
+6 v [19], v [19,18-16] 3 2
+11  12
+6.5 6.5 −1.61
+6.5 v [19,18-16], v [3,2-0] 3 2
+0 12
+7 7 7 7 −3.49
+7 v0 [19,18-7, 3,2-0], v4 [26], v8 [19], v12[11,10-8] 33 2
+7.5 7.5 −3.50
+7.5 v0 [19,18-14, 3,2-0], v5 [31,30-26, 15,14-12], 14996 2
+7.5 7
+v10 [19,18-14, 3,2-0], v12[11,10-8]
+7.5 ′ 35+8 −5.12
+end z¯ [19,18-14, 3,2-0], z¯ [11,10-8], ≤ 2 2
+0 12
+7.5
+v5 [31,30-26, 15,14-12] ← {z¯5[31,30-24, 15,14-8], k5[31,30,29, 15,14,13]},
+7.5
+v10 [19,18-14, 3,2-0] ← {z¯10[19,18-12, 3,2-0], k10[19,18,17, 3,2,1]},
+Table 14: Trail enumeration for f
+3
+2
+Round Active #coeffs ρ
+5.5
+5.5 v [7] 1 1
+11
+6 6 −0.13
+6 v [7,6-0], v [7,6-4] 54 2
+11 12
+6.5 6.5 6.5 6 −0.22
+6.5 v [7,6-4], v [7,6-4], v [23,22-20], v [7,6-4] 272 2
+0 11  12 15
+7 7 7 7 −0.56
+7 v [23,22-20, 7,6-4], v [7,6-4], v [14,13-11], v [7,6-4], 6824 2
+0 3 4 8
+7 7 6.5
+v [31,30-28], v [15,14-12], v [6-4]
+12 15 11
+7.5 7.5 7.5 −2.36
+7.5 v [23,22-19, 7,6-3], v [19,3,2-0],v [23,22-20, 7], 409888 2
+0 5  10 
+7 7 6.5 7
+v [31,30-28], v [15,14-12], v [6-4], v [7,6-4],
+12 15 11 8
+7 7
+v [7,6-4], v [14,13-11],
+3 4
+7.5 ′ ′ 44+14 −3.48
+end z¯ [23,22-19, 7,6-3], z¯ [31,30-28], z¯ [15,14-12], ≤ 2 2
+0 12 15
+7.5
+v [3,2-0] ← {z¯5[3,2-0], k5[3,2,1]},
+5
+7.5
+v [23,22-20] ← {z¯ [23,22-16], k [23,22,21,18,17]},
+10 10 10
+6.5 ′′
+v [6-4] ← {z¯ [6-0], k11[6, 5]},
+11 11
+7 ′
+v [7,6-4] ← {z¯ [7,6-0], k [7,6-1]},
+8 8 8
+7 7
+v [7,6-4], v [14,13-11],
+3 4
+Exhaustive Search and Final Time Complexity. With a 7-bit advantage,
+256−7 249
+we need to guess 2 = 2 keys. Therefore, the final time complexity is
+248.71 247.82 249 250.17
+2 + 2 + 2 ≈ 2 .
+[page 48]
+Improved Cryptanalysis of ChaCha: Beating PNBs with Bit Puncturing 49
+Table 15: Trail enumeration for f
+4
+2
+Round Active #coeffs ρ
+6
+6 v [16] 1 1
+3
+6.5 6.5 6.5 −0.13
+6.5 v [16,15-4], v [28,27-25], v [16,15-13] 86 2
+3 7 11
+7 7 −0.18
+7 v [16,15-2], v [23,22-20, 3,2-0], 5080 2
+3 7
+7 6.5
+v [28,27-25, 16,15-13], v [16,15-13]
+11 11
+7.5 7.5 −0.18
+7.5 v [15,14-12, 3,2-0], v [23,22-20, 3,2-0], 5080 2
+7 8
+7 6.5 7
+v [28,27-25, 16,15-13], v [16,15-13], v [16,15-2],
+11 11 3
+7.5 55+18 −1.76
+7.5 v [15,14-12, 3,2-0] ← {z¯7[15,14-8, 3,2-0], k7[15,14,13, 3,2-0]}, ≤ 2 2
+7
+7.5
+v [23,22-20, 3,2-0] ← {z¯8[23,22-16, 3,2-0], k8[23,22-20, 3,2,1]},
+8
+7 ′ ′
+v11[28,27-25, 16,15-13] ← {z¯11[28,27-21, 16,15-9], k11[28,27,26, 16,15-13]},
+6.5 ′′
+v11 [16,15-13] ← {z¯11[16,15-9], k11[16,15-13]},
+7
+v [16,15-2],
+3
+Table 16: Trail enumeration for f
+5
+2
+Round Active #coeffs ρ
+6
+6 v [31] 1 1
+11
+6.5 6.5 −0.030
+6.5 v [31,30-19], v [31,30-26] 286 2
+11 15
+7 7 6.5 −0.030
+7 v [31,30-26], v [7,6-2], v [31,30-19] 286 2
+3 15 11
+7.5 7.5 7 −0.16
+7.5 v [31,30-26], v [31,30-26], v [7,6-2], 22624 2
+3 9 15
+7 7.5
+v11[31,30-19], v4 [11,10-6]
+′ 29+10 −0.29
+end z¯3[31,30-26], z¯15[7,6-2], ≤ 2 2
+7.5
+v [31,30-26] ← {z¯ [31,30-24], k [31,30-26]},
+9 9 9
+7 ′′
+v11[31,30-19] ← {z¯11[31,30-24], k11[31,30-26]},
+7.5
+v [11,10-6]
+4
+Table 17: Trail enumeration for f
+6
+2
+Round Active #coeffs ρ
+6
+6 v [12] 1 1
+8
+6.5 6.5 −0.046
+6.5 v [12,11-7], v [12,11-7] 94 2
+8 12
+7 7 6.5 −0.046
+7 v [12,11-7], v [20,19-15], v [12,11-7] 94 2
+0 12 8
+7.5 7.5 7.5 −0.17
+7.5 v [12,11-7], v [24,23-19], v [12,11-7], 14248 2
+0 5 10
+7 6.5
+v [20,19-15], v [12,11-7]
+12 8
+′ 31+14 −0.76
+end z¯0[12,11-7], z¯ [20,19-15], ≤ 2 2
+12
+7.5
+v [24,23-19] ← {z¯ [24,23-17], k [24,23-21]},
+5 5 5
+7.5
+v10 [12,11-7] ← {z¯10[12,11-5], k10[12,11-8]},
+6.5 ′′
+v [12,11-7] ← {z¯ [12,11-5], k [12,11-5]}
+8 8 8
+[page 49]
+50 Antonio Flórez-Gutiérrez and Yosuke Todo
+Table 18: Trail enumeration for f
+7
+2
+Round Active #coeffs ρ
+6.5
+6.5 v2 [24] 1 1
+7 7 7 −0.046
+7 v2 [24,23-19], v6 [31,30-26], v10[24,23-19] 62 2
+7.5 7.5 7.5 −0.087
+7.5 v2 [24,23-19], v6 [11,10-6], v7 [4,3-0], 2592 2
+7.5 7 7
+v [24,23-20], v [31,30-26], v [24,23-19],
+8 11 10
+37+20 −0.95
+end z¯2[24,23-19], ≤ 2 2
+7.5
+v [11,10-6] ← {z¯ [11,10-4], k [11,10,9]},
+6 6 6
+7.5
+v [4,3-0] ← {z¯7[4,3-0], k7[4,3-0]},
+7
+7.5
+v [24,23-20] ← {z¯ [24,23-17], k [24,23-20]},
+8 8 8
+7 ′
+v [24,23-19] ← {z¯ [24,23-17], k10[24,23-21,18,17]},
+10 10
+7 ′
+v [31,30-26] ← {z¯ [31,30-24], k [31,30-26]},
+11 11 11
+Table 19: Trail enumeration for f8
+2
+Round Active #coeffs ρ
+7
+7 v [16] 1 1
+1
+7.5 7.5 7.5 −0.046
+7.5 v [16,15-11], v [28,27-23], v [16,15-11] 62 2
+1 6 11
+19+5 −0.79
+end z¯1[16,15-11], ≤ 2 2
+7.5
+v [28,27-23] ← {z¯ [28,27-21], k [28,27,26]},
+6 6 6
+7.5
+v [16,15-11] ← {z¯11[16,15-9], k11[16,15-13]}
+11
+Table 20: Trail enumeration for f
+9
+2
+Round Active #coeffs ρ
+7
+7 v2 [8] 1 1
+7.5 7.5 7.5 −0.045
+7.5 v2 [8,7-3], v7 [20,19-15], v8 [8,7-3] 94 2
+19+11 −0.62
+end z¯2[8,7-3], ≤ 2 2
+7.5
+v [20,19-15] ← {z¯7[20,19-13], k7[20,19,18,14,13]},
+7
+7.5
+v [8,7-3] ← {z¯ [8,7-1], k [8,7-1]}
+8 8 8
+[page 50]
