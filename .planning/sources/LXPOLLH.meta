@@ -1,0 +1,7 @@
+id: LXPOLLH
+url: https://raw.githubusercontent.com/torvalds/linux/a90ee4305c4a5df72c11b31dacfdc76e00fcf78a/include/linux/poll.h
+origin: raw
+pinned: 2026-10-05
+sha256: 2e9d66ec3a6ae91ae35d1e2065e90f42116e48081c68456da56594656b6022eb
+lines: 141
+bytes: 3952

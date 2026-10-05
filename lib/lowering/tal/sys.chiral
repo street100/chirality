@@ -27,8 +27,8 @@
 ; openat(AT_FDCWD=-100, pathname, O_RDONLY=0, mode=0) -> fd. The path (reg0) is a
 ; byte cell whose payload MUST be null-terminated by the caller; bptr gives the
 ; C-string pointer. Returns the fd (or a negative errno the caller checks).
-(def nb-sys-openat-t TIFn
-  (ti-fn "nb-sys-openat" 1 6
+(def nb-sys-open-ro-t TIFn
+  (ti-fn "nb-sys-open-ro" 1 6
     (t-seq (ti-bptr 1 0)
     (t-seq (ti-const 2 -100)
     (t-seq (ti-const 3 0)
@@ -645,7 +645,7 @@
 
 ; nb-sys-open-rw-t: openat(AT_FDCWD=-100, path,
 ;   O_RDWR|O_NOCTTY|O_CLOEXEC=0x80102=524546, 0) -> fd.
-; The O_RDWR sibling of nb-sys-openat-t (which is hardcoded O_RDONLY): opening
+; The O_RDWR sibling of nb-sys-open-ro-t (which is hardcoded O_RDONLY): opening
 ; /dev/ptmx (and the slave /dev/pts/n) needs read-write, without acquiring a
 ; controlling terminal (O_NOCTTY). O_CLOEXEC (0x80000=524288, bits: 0x2 O_RDWR |
 ; 0x100 O_NOCTTY | 0x80000 O_CLOEXEC = 0x80102 = 524546) auto-closes the fd at the
@@ -1340,4 +1340,4 @@
     (cons nb-sys-mprotect-t (cons nb-arena-fail-t (cons nb-arena-commit-t (cons nb-arena-grow-t (cons nb-sys-close-t (cons nb-sys-fcntl-t
       (cons nb-sys-mmap-t (cons nb-sys-munmap-t
         (cons nb-sys-memfd-t (cons nb-sys-ftruncate-t
-          (cons nb-sys-lseek-t (cons nb-sys-write-t (cons nb-sys-read-t (cons nb-sys-openat-t (cons nb-sys-winsz-t (cons nb-sys-tcgets-t (cons nb-sys-tcsets-t (cons nb-sys-winszw-t (cons nb-read-key-t (cons nb-sys-setsid-t (cons nb-sys-dup2-t (cons nb-sys-tiocsctty-t (cons nb-sys-ptsno-t (cons nb-sys-ptunlock-t (cons nb-sys-open-rw-t (cons nb-sys-open-create-t (cons nb-spawn-in-pty-t (cons nb-signal-t nil))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+          (cons nb-sys-lseek-t (cons nb-sys-write-t (cons nb-sys-read-t (cons nb-sys-open-ro-t (cons nb-sys-winsz-t (cons nb-sys-tcgets-t (cons nb-sys-tcsets-t (cons nb-sys-winszw-t (cons nb-read-key-t (cons nb-sys-setsid-t (cons nb-sys-dup2-t (cons nb-sys-tiocsctty-t (cons nb-sys-ptsno-t (cons nb-sys-ptunlock-t (cons nb-sys-open-rw-t (cons nb-sys-open-create-t (cons nb-spawn-in-pty-t (cons nb-signal-t nil))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))

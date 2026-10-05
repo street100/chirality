@@ -51,8 +51,8 @@ updated: 2026-10-04
   - **`lib/evidence/gate-judge.chiral`**, new, every top-level name prefixed
     `gj-`. It imports `evidence/expect`, `runtime/proc`, `ports/ports` and the
     preludes, and gives a judge five things: a file read (`gj-read-path`, the
-    read-only `openat` crossing imported from `lib/ports/file.port` once
-    `tool-authority/TA1` places it there, a 64K loop over `read`, and the
+    read-only `open-ro` crossing imported from `lib/ports/file.port`, where
+    `tool-authority/TA1` (`E240`) placed it, a 64K loop over `read`, and the
     descriptor released by `adopt-fd` then `fd-close`), the stdin line list
     (`gj-stdin-lines`), a run of a pre-built ELF by path under a deadline
     (`gj-run`, over the spawn row's bounded run, returning a sum
@@ -191,7 +191,7 @@ updated: 2026-10-04
       `records/author-calls.md:698`.** A judge's logic and its entry def sit
       in `.chiral` modules holding no `extern` or `porttype`, every crossing
       it uses comes from a `lib/ports/*.port`, and no judge redeclares
-      `openat` ([[decisions/decision-program-kinds]] §Amended 2026-10-02,
+      `open-ro` ([[decisions/decision-program-kinds]] §Amended 2026-10-02,
       `:124-151`). The entry is a def in a raw module (`records/author-calls.md:561`), named for the
       build by `judge_blob`'s alias until a `.profile` names it
       (`file-types/M3`). This element writes `prog/gate-registration.chiral`
@@ -225,8 +225,8 @@ updated: 2026-10-04
   `enforcement/N39`. The build half native, which is `enforcement/N40`.
   `prose-lint`'s switch, which is `text-tools/A2`. Phase 12, which is
   `lowering-and-emit/LE22`. Unifying the tree's three read loops, which is
-  `binary-split/B1`. The read-only `openat` in `lib/ports/`, which is
-  `tool-authority/TA1` and which step 2 waits on.
+  `binary-split/B1`. The read-only `open-ro` in `lib/ports/file.port`, which is
+  `tool-authority/TA1`, built as `E240`, and which step 2 waits on.
   Whether Phase 2's runner should be built by `$CC` (`enforcement-N10.md:141-143` leaves
   it outside the row).
 
@@ -245,7 +245,7 @@ with its anchor.
 | `lib/evidence/test-floor.chiral:23-44` | a judge reuses the floor's labelled expectations and observation sum (`enforcement-N10.md:220`, Q2 at `enforcement-N10.md:273`) | `ExProv` (`:51`), `Obs` (`:89`), `obs-cmp` (`:108`) and `Expect` (`:151`) live in a file that imports `lowering/compile-all` (`:34`) and `module/resolve` (`:44`). A judge importing it carries the whole compiler in its closure. That breaks Q5's closure condition (`enforcement-N10.md:276`, `records/author-calls.md:545`, *"its import closure holds no module that defines what it judges"*) for every later port that judges compiler output (`enforcement/N39`). The file's own header says the pure core and the orchestration should be split (`:18-21`, citing `ddc.chiral:1-5`) and it has not been | **constrains**: step 1 moves the pure core to `lib/evidence/expect.chiral`, which imports only the preludes and `evidence/ddc` (whose sole import is `prelude/prelude`, `ddc.chiral:24`). It adds one module the design's §6 table did not list |
 | 65 citations of `test-floor.chiral:<line>` (`grep -rhoE 'test-floor\.chiral:[0-9]+' docs records`, re-read 2026-10-04): 56 in 27 `docs/` files, 9 in 6 `records/` files | the floor is untouched (§6 table, `enforcement-N10.md:323-329`) | the move shifts every line from `:46` on | **constrains**: step 1 repoints the `docs/` citations in the same commit. `records/` rows are dated history and stay: `ledger-lint` never scans that tier (`tools/ledger-lint/ledger-lint.py:1505-1507`), and a row whose evidence moved after its `checked:` date reads unverified by the tier's own rule (`records/README.md:90-92`) |
 | `lib/lowering/compile-all.chiral:47-54`, `lib/module/resolve.chiral:57-64` | a judge reads its files with `read-fd-all`, the probes' idiom (`prog/prose-lint.prog:42`, `:236`, `:251`) | `read-fd-all` is in the compiler's closure, which is `binary-split/B1`'s subject. `slurp-fd` in `module/resolve` was renamed to avoid a `duplicate label` against it (`:57-62`). `module/resolve` imports `surface/sexp`, which is also in the closure | **constrains**: the floor carries its own read loop, `gj-read-path`, under a prefixed name. It is the tree's third copy, and `binary-split/B1` owns unifying them. A side effect is that a judge on the floor does not carry the compiler, so the 1.3 MB size the design read at `enforcement-N10.md:154-159` does not apply to it |
-| `lib/evidence/test-floor.chiral:76-79` | the floor opens files | *"a duplicate extern is `load: extern redeclared: openat` (measured)"*. `openat` is declared outside `lib/ports/` in six places (`lib/module/resolve.chiral:49`, `prog/prose-lint.prog:45`, `prog/shape-census.prog:58`, `prog/paren-audit.prog:36`, `prog/wield.prog:14`, `prog/samples/e106_drain_control.prog:18`) | **constrains**: `gate-judge.chiral` declares no `extern` and no judge declares one ([[decisions/decision-program-kinds]] `:136-139`, `records/author-calls.md:698`). Its crossings come from `lib/ports/`: `read` (`lib/ports/fd.port:34`), `adopt-fd` (`:32`) and `fd-close` (`:22`, which takes a linear `Fd`, so a descriptor is released through `adopt-fd` as `prog/scriba/file-io.chiral:37-38` does), and `open-create` (`lib/ports/file.port:15`) for the one file the judge writes. `open-rw` (`:14`) does not suit its reads. It opens `O_RDWR`, and measured 2026-10-04 at HEAD, as uid 65534 over `tools/test/run-tests.sh`, `tools/test/registration.sh`, `prog/compiler.prog` and `records/enforcement-arc.md`, `O_RDONLY` opened all four and `O_RDWR` was refused `EACCES` on all four; as root, `O_RDWR` on `bin/chirality-bin` while it ran was refused `ETXTBSY`. A judge reading the tree takes write authority it never uses and is refused on any checkout its user cannot write. So the read-only crossing is owed, and it is `tool-authority/TA1`'s (`docs/arcs/tool-authority-arc.md:199`, `designed`, part `docs/arcs/parts/tool-authority-TA1.md`), which places `openat` in `lib/ports/file.port` beside `open-rw` and `open-create`. The name is already routed to `nb-sys-openat` (`lib/lowering/tal/crossing-wraps.chiral:20`), whose flags are `O_RDONLY` (`lib/lowering/tal/sys.chiral:648`). ⚑ *Read "`gate-judge.chiral` declares `openat` and `close` once, and no judge on the floor declares either" until 2026-10-04; a `.chiral` holds no `extern` under `:698`* |
+| `lib/evidence/test-floor.chiral:77-85` | the floor opens files | *"a duplicate extern is `load: extern redeclared: open-ro`"*. `open-ro` is declared once, at `lib/ports/file.port:16`, and the six modules that declared the read-only `openat` outside `lib/ports/` import `ports/file` on that line (`lib/module/resolve.chiral:49`, `prog/prose-lint.prog:45`, `prog/shape-census.prog:58`, `prog/paren-audit.prog:36`, `prog/wield.prog:14`, `prog/samples/e106_drain_control.prog:18`). ⚑ *Read "`:76-79` … `redeclared: openat` (measured) … `openat` is declared outside `lib/ports/` in six places" until 2026-10-05, when `E240` landed* | **constrains**: `gate-judge.chiral` declares no `extern` and no judge declares one ([[decisions/decision-program-kinds]] `:136-139`, `records/author-calls.md:698`). Its crossings come from `lib/ports/`: `read` (`lib/ports/fd.port:34`), `adopt-fd` (`:32`) and `fd-close` (`:22`, which takes a linear `Fd`, so a descriptor is released through `adopt-fd` as `prog/scriba/file-io.chiral:37-38` does), and `open-create` (`lib/ports/file.port:15`) for the one file the judge writes. `open-rw` (`:14`) does not suit its reads. It opens `O_RDWR`, and measured 2026-10-04 at HEAD, as uid 65534 over `tools/test/run-tests.sh`, `tools/test/registration.sh`, `prog/compiler.prog` and `records/enforcement-arc.md`, `O_RDONLY` opened all four and `O_RDWR` was refused `EACCES` on all four; as root, `O_RDWR` on `bin/chirality-bin` while it ran was refused `ETXTBSY`. A judge reading the tree takes write authority it never uses and is refused on any checkout its user cannot write. So the read-only crossing is owed, and it is `tool-authority/TA1`'s (`docs/arcs/tool-authority-arc.md:199`, `designed`, part `docs/arcs/parts/tool-authority-TA1.md`), which placed it as `open-ro` in `lib/ports/file.port` beside `open-rw` and `open-create` (`E240`, 2026-10-05). The name is routed to `nb-sys-open-ro` (`lib/lowering/tal/crossing-wraps.chiral:20`), whose flags are `O_RDONLY` (`lib/lowering/tal/sys.chiral:34`, documented at `:648`). ⚑ *Read "`gate-judge.chiral` declares `openat` and `close` once, and no judge on the floor declares either" until 2026-10-04; a `.chiral` holds no `extern` under `:698`* |
 | `lib/runtime/proc.chiral:32-33`, `:110`, `:117`, `:124-129` | a child-stdout observation is carried as bytes from `proc-spawn` (`enforcement-N10.md:218-219`) | `proc-spawn` returns `Child (reap, io)`, with `io` the captured stdout, and `wait` consumes the linear `Reap` into `exited` or `signaled`. The child inherits the judge's stdin, which the judge has already read to EOF. `prog/samples/a5_proc_spawn.prog` is the working use | agrees. A pre-built ELF and a child's stdout are one primitive, `gj-run`, over the path as `argv[0]` |
 | `lib/evidence/test-floor.chiral:89-92`, `:83-87` | `Obs` has no stdout arm (`enforcement-N10.md:174-175`) | three arms and no default in `obs-cmp` (`:108-121`) or `obs-show` (`:795-800`). Constructions at `:227` and `:366` build `ob-exit` and `ob-bytes` only | agrees. Adding `ob-stdout` forces those two functions, both of which are in the moved core |
 | `tools/test/pretty.sh:533-539` G8(e), `:540-544` M26 | `run-tests.sh`'s witness block is rewritten to build the judge (§6 table, `enforcement-N10.md:328`, 5 to 15 lines) | G8(e) requires `registration.sh` to exist and `run-tests.sh` to contain both `registration.sh` and `bash "$REG"`. G8(c)'s eight sha256 pins (`:475-482`) cover neither `run-tests.sh` nor `registration.sh` | **constrains**: the judge is built in the front end through `judge_build`, which is where every later port builds its own. The block at `tools/test/run-tests.sh:414-432` (anchor `REG="$HERE/registration.sh"`) stays byte for byte, so G8(e) stays green unedited. `run-tests.sh` changes by one comment line (`:409`, *"costs no compiler"*) and one `run_phase` line |
@@ -260,7 +260,7 @@ with its anchor.
 
 - **Constraints carried into §3:** the pure core moves before the floor is
   written. The floor reads files with its own loop over crossings imported
-  from `lib/ports/`, the read-only `openat` among them, and neither the floor
+  from `lib/ports/`, the read-only `open-ro` among them, and neither the floor
   nor any judge declares an `extern`. Every judge is built through
   `judge_build`. The dispatch-table reader is a `lib/` module, so later judges
   can import it. The witness block in `run-tests.sh` stays byte-identical. An
@@ -345,7 +345,7 @@ step 7 are where they bind.
   `runtime/proc`, `ports/ports` and the preludes, and nothing under
   `lowering/`, `typing/`, `surface/`, `module/` or `memory/`. It declares no
   `extern` and no `porttype`. `gj-read-path` opens with the read-only
-  `openat` from `lib/ports/file.port`, reads with `read`
+  `open-ro` from `lib/ports/file.port`, reads with `read`
   (`lib/ports/fd.port:34`) in 64K chunks, and releases the descriptor with `adopt-fd` then
   `fd-close` (`:32`, `:22`). The chunks are collected in a list and joined
   once by a pairwise fold, the shape of `bcat-all`
@@ -402,9 +402,9 @@ step 7 are where they bind.
     crossing `open-ro`, routed to `nb-sys-open-ro`, and settles the order in
     its Q8: `TA1` mints and builds alone before this step, so the cross-arc
     pair that `docs/decisions/decision-primitive-with-consumer.md:126-128`
-    leaves unruled (PRB-85) never arises. This SPEC writes "the read-only
-    `openat`" until that design passes its audit, and the implement run uses
-    the name `TA1` lands. `TA1`'s own gate is a fixture judge on this floor,
+    leaves unruled (PRB-85) never arises. This SPEC wrote "the read-only
+    `openat`" until that design passed its audit. The name `TA1` landed is
+    `open-ro` (`E240`, 2026-10-05), and the implement run uses it. `TA1`'s own gate is a fixture judge on this floor,
     landing with step 3. Nothing on the floor stands in for the crossing.
     ⚑ *Read "`open` and `unminted`", with the pair question open, until
     2026-10-04 (SPEC audit).*

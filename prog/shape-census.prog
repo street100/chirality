@@ -55,7 +55,7 @@
 (import "lowering/compile-all")       ; read-fd-all
 (import "surface/sexp")               ; read-all-forms, Sexp, FormPos, AllFR
 
-(extern openat (=> Bytes I64))
+(import "ports/file")
 
 (def nul-byte Bytes (bslice (pack-u32 0) 0 1))
 
@@ -593,7 +593,7 @@
           (true a)
           (false
             (let (a1 (bump-files a))
-              (let (fd (openat (bcat (str->bytes path) nul-byte)))
+              (let (fd (open-ro (bcat (str->bytes path) nul-byte)))
                 (case (<i fd 0)
                   (true (note-skip path "unopenable" a1))
                   (false

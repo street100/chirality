@@ -43,7 +43,7 @@
     (cons (sys-row "nb-sys-exit-group"   231)
     (cons (sys-row "nb-sys-memfd"        319)
     (cons (sys-row "nb-sys-execveat"     322)
-    (cons (sys-row "nb-sys-openat"       257)
+    (cons (sys-row "nb-sys-open-ro"      257)
     (cons (sys-row "nb-sock-send-go"       1)   ; E125: sendall worker issues write (nr 1)
     (cons (sys-row "nb-sock-recv"          0)   ; E125: recv issues read (nr 0)
     (cons (sys-row "nb-sys-socketpair"    53)   ; E126: socketpair(AF_UNIX, SOCK_STREAM)

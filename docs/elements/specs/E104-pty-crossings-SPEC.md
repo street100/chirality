@@ -42,6 +42,7 @@ updated: 2026-08-10
     value-in, `ti-const 21506`, `ti-bptr` caller cell, `ti-sys _ 16`, `ti-ret`),
     `nb-sys-openat-t` (L30, `ti-bptr 1 0` / `ti-const 3 0`=O_RDONLY / `ti-sys 5
     257`), and the `sys-lib` TIFn list (L543–554).
+    ⚑ *2026-10-05: the wrapper is now `nb-sys-open-ro` (`nb-sys-open-ro-t`) and the surface name `open-ro`, declared in `lib/ports/file.port` (`E240`). The `openat` / `nb-sys-openat` named here are the names before that cut.*
   - `scaffold/lib/crossing-wraps.chiral` — surface→TAL pairs (L27–29 for the E99
     raws); `sys-bindings` in `sys-linkage.chiral` is DERIVED from this table
     (L93 `(cw->binds crossing-wraps)`), so **sys-linkage needs no edit**.

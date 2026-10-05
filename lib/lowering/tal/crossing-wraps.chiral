@@ -17,7 +17,7 @@
   (cons (pair "halt"  "wrap-halt")
   (cons (pair "exit"  "nb-sys-exit-group")
   (cons (pair "read"  "nb-sys-read")
-  (cons (pair "openat" "nb-sys-openat")
+  (cons (pair "open-ro" "nb-sys-open-ro")
   (cons (pair "close"  "nb-sys-close")
   (cons (pair "run-elf" "nb-run-elf")
   (cons (pair "poll"   "nb-sys-poll")

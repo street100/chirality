@@ -16,9 +16,10 @@
 ;                comparison are now on opposite sides of the membrane.
 ;   run-all   -> `run-suites` / `suite-fold`.
 ;   the exit-code compare -> `obs-cmp`, structural over `Obs`.
-;   openat / run-elf -> named ONCE, in test-floor.chiral, reachable only with the
-;                cap in hand. They are still ambient externs; removing that is
-;                E80's and nothing here claims otherwise.
+;   open-ro / run-elf -> named ONCE each: open-ro in lib/ports/file.port (E240),
+;                run-elf in test-floor.chiral, reached only with the cap in
+;                hand. They are still ambient externs; removing that is E80's
+;                and nothing here claims otherwise.
 ;
 ; Manifest-driven still (a bundled list); directory auto-discovery (getdents) is
 ; the next crossing. Minted native with B1 from an unmodified blob -- the entry

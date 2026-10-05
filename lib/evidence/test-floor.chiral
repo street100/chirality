@@ -36,7 +36,8 @@
 ; for `read-fd-all` / `compile-all` -- the build-and-run body `observe` and the
 ; in-tree leg of `oracle-ask` are made of, and the same one `run-one` already uses.
 (import "lowering/compile-all")
-; for `bundle-src` / `res-err-msg` / `openat` / `close` / `nul-byte` (E170 W0.2).
+; for `bundle-src` / `res-err-msg` / `close` / `nul-byte` (E170 W0.2), and
+; `open-ro`, which it reaches through the resolver's import of `ports/file`.
 ; `observe` compiled ONE FILE and did no resolution, so it could observe exactly
 ; the six import-free files in scaffold/samples/ and none of the other 62 -- and a
 ; chirality-in-chirality test needs `prelude` at minimum. The floor does not OWN
@@ -74,14 +75,15 @@
 ; the build-and-run authority itself is still ambient (E80's to reify); what
 ; changes here is that it is reached only with a cap in hand.
 ;
-; ⚑ `openat` / `close` / `nul-byte` are NOT redeclared here as of E170 W0.2, and
-; that is forced rather than tidy: a duplicate extern is `load: extern
-; redeclared: openat` (measured), and the resolver this file now imports declares
-; both -- it opens module files for a living. `run-elf` is the floor's own, and it
-; is the one authority the resolver does not carry: the resolver READS, this file
-; READS AND RUNS. So "named in one file" is now "named in the two files that
-; between them are the whole read-and-run surface", which is a weaker sentence and
-; the true one.
+; ⚑ `open-ro` / `close` / `nul-byte` are NOT redeclared here as of E170 W0.2,
+; and that is forced rather than tidy: a duplicate extern is `load: extern
+; redeclared: open-ro` (the refusal measured on `openat` before E240), and the
+; resolver this file now imports carries both -- `close` declared, `open-ro`
+; through its import of `ports/file` (E240) -- since it opens module files for a
+; living. `run-elf` is the floor's own, and it is the one authority the resolver
+; does not carry: the resolver READS, this file READS AND RUNS. So the read is
+; named in `ports/file` and the run here, which between them are the whole
+; read-and-run surface.
 (extern run-elf (=> Bytes I64))  ; ELF bytes -> the child's exit code
 
 ; A cap that an observation merely CONSUMED would serve exactly one observation
@@ -249,7 +251,7 @@
         ; check"), and clause 5's reviewable-size constraint is what makes it
         ; buildable -- the two constraints are one design.
         ((or-fixed path dg)
-          (let ((fd (openat (bcat (str->bytes path) nul-byte))))
+          (let ((fd (open-ro (bcat (str->bytes path) nul-byte))))
             (case (<i fd 0)
               (true  (ob-nofile path bld))
               (false
@@ -493,7 +495,7 @@
 ; there is one answer to "relative to what" rather than two.
 (def observe (=> (1 bld Builder) Str ObsR)
   (lam (bld path)
-    (let ((fd (openat (bcat (str->bytes path) nul-byte))))
+    (let ((fd (open-ro (bcat (str->bytes path) nul-byte))))
       (case (<i fd 0)
         (true  (ob-nofile path bld))
         (false

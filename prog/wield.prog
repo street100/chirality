@@ -11,7 +11,7 @@
 
 (import "lowering/compile-all")   ; read-fd-all, compile-all, put/trace, byte ops
 
-(extern openat (=> Bytes I64))   ; NUL-terminated path bytes -> fd (or negative errno)
+(import "ports/file")   ; open-ro: NUL-terminated path bytes -> fd (or negative errno)
 
 ; a single NUL byte, with no new primitive: pack-u32 0 is four zero bytes.
 (def nul-byte Bytes (bslice (pack-u32 0) 0 1))
@@ -34,7 +34,7 @@
 (def compile-main (=> I64 I64)
   (lam (n)
     (let (path (rstrip-nl (read-fd-all 0)))
-      (let (fd (openat (bcat path nul-byte)))
+      (let (fd (open-ro (bcat path nul-byte)))
         (case (<i fd 0)
           (true (do (trace "self-wield: openat failed") 1))
           (false

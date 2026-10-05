@@ -15,7 +15,7 @@
 ; Exit 42 = all fds opened + drained · 10 = a /dev/null open failed.
 (import "prelude/prelude")
 
-(extern openat (=> Bytes I64))   ; NUL-terminated path -> fd | -errno  (nb-sys-openat)
+(import "ports/file")            ; open-ro: NUL-terminated path -> fd | -errno  (nb-sys-open-ro)
 (extern close  (=> I64 Unit))    ; close(fd)                           (nb-sys-close)
 
 (def devnull Bytes (bcat (str->bytes "/dev/null") (bslice (pack-u32 0) 0 1)))
@@ -31,9 +31,9 @@
 
 (def compile-main (=> I64 I64)
   (lam (n)
-    (let (a (openat devnull))
-      (let (b (openat devnull))
-        (let (c (openat devnull))
+    (let (a (open-ro devnull))
+      (let (b (open-ro devnull))
+        (let (c (open-ro devnull))
           (case (or (<i a 0) (or (<i b 0) (<i c 0)))
             (true 10)                          ; an open failed — can't run the control
             (false

@@ -38,7 +38,7 @@
 ; W0.2" and a description is not a thing that runs.
 (def observe-unresolved (=> (1 bld Builder) Str ObsR)
   (lam (bld path)
-    (let ((fd (openat (bcat (str->bytes path) nul-byte))))
+    (let ((fd (open-ro (bcat (str->bytes path) nul-byte))))
       (case (<i fd 0)
         (true  (ob-nofile path bld))
         (false

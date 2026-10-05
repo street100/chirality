@@ -1,0 +1,7 @@
+id: LXKERNFSFILE
+url: https://raw.githubusercontent.com/torvalds/linux/a90ee4305c4a5df72c11b31dacfdc76e00fcf78a/fs/kernfs/file.c
+origin: raw
+pinned: 2026-10-05
+sha256: 64060083099abe105b6e20a2bf310f3a1f0370198bda517ce32b4114787874df
+lines: 1085
+bytes: 28025

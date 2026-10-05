@@ -77,6 +77,7 @@ updated: 2026-08-22
     `openat(AT_FDCWD=-100, path, O_RDONLY=0, mode=0)`; registered in the
     linkage list at `sys-tal.chiral:1343`. `read` (`crossing-wraps.chiral:19`)
     and `close` (`:21`) likewise.
+    ⚑ *2026-10-05: the wrapper is now `nb-sys-open-ro` (`nb-sys-open-ro-t`) and the surface name `open-ro`, declared in `lib/ports/file.port` (`E240`). The `openat` / `nb-sys-openat` named here are the names before that cut.*
   - **`lib/ports/fd.port:34`** `(extern read (=> I64 I64 Bytes))` — read(fd,count)
     -> the bytes actually read; **`lib/ports/fd.port:35`** `write-fd`. `close` and `openat` are
     *not* in `ports.chiral`; they are declared at the use site (§3 decision 2).

@@ -44,9 +44,9 @@
 (import "ports/ports")          ; read, close, fd-write
 (import "surface/sexp")           ; read-all-str, Sexp, AllR
 
-; openat: open a file by NUL-terminated Bytes path → fd (or negative errno).
-; Declared here instead of importing self-wield to avoid pulling in compile-all.
-(extern openat (=> Bytes I64))
+; open-ro: open a file by NUL-terminated Bytes path → fd (or negative errno),
+; read-only. It comes from ports/file, the floor's registry of path opens.
+(import "ports/file")
 (extern close (=> I64 Unit))   ; close(fd)
 
 ; ── File I/O helpers ──
@@ -198,7 +198,7 @@
 (def open-ext (=> Str Str Str I64)
   (lam (root name ext)
     (let (full (str-cat root (str-cat "/" (str-cat name ext))))
-      (openat (bcat (str->bytes full) nul-byte)))))
+      (open-ro (bcat (str->bytes full) nul-byte)))))
 
 ; close-if: close an fd that was actually opened. A negative fd is a miss, not
 ; a descriptor, and closing it would be closing whatever -errno happens to name.

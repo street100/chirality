@@ -150,6 +150,8 @@ a NEW `open-rw` crossing E104 adds.
 ; --- open-rw: the NEW crossing E104 adds (existing `openat` is O_RDONLY-only) ---
 ; openat(AT_FDCWD, path, O_RDWR|O_NOCTTY=0x102, 0) -> fd | -errno. Extends the
 ; nb-sys-openat-t shape with a flags arg (or a sibling wrapper). Returns raw I64.
+; ⚑ 2026-10-05: that wrapper is now nb-sys-open-ro-t, surface `open-ro` in
+; lib/ports/file.port (E240); `openat` / nb-sys-openat are the names before it.
 (extern open-rw (=> Bytes I64))             ; NUL-terminated path -> fd | -errno
 
 ; --- the four-step dance, cased at every step (fds raw I64, matching openat/read)

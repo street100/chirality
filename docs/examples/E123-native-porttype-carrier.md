@@ -87,6 +87,7 @@ fn sock_close(s: Sock) { unsafe { close(s.0); } }  // erases to close(i32)
   raw-fd control run. The opaque-linear-atom layer is a chirality-only invention, so
   the checker↔backend carrier bridge is **greenfield in both compilers** — there
   is no erasure logic to port.
+  ⚑ *2026-10-05: the wrapper is now `nb-sys-open-ro` (`nb-sys-open-ro-t`) and the surface name `open-ro`, declared in `lib/ports/file.port` (`E240`). The `openat` / `nb-sys-openat` named here are the names before that cut.*
 - **Assumptions the conventional form bakes in:** the newtype guarantee is a
   *compiler convention* with no proof obligation — nothing stops a second copy
   of `Sock(fd)`, a use-after-`close`, or leaking the fd. chirality refuses exactly

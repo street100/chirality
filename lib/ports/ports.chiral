@@ -16,7 +16,7 @@
 ;   ports/fd       Fd cap + adopt-fd/fd-close + read/write-fd/fcntl
 ;   ports/sock     Sock/LSock + the socket crossings + their result sums
 ;   ports/pool     sized shared buffers (Pool n) [needs ports/fd]
-;   ports/file     open-rw / open-create -- a NAME becomes a descriptor
+;   ports/file     open-ro / open-rw / open-create -- a NAME becomes a descriptor
 ;   ports/pty      Pty cap, acquisition, child wiring, spawn-in-pty
 ;   ports/tty      line-discipline ioctls + read-key + Key/KeySeq/Keymap
 ;   ports/stdio    print / put / trace
