@@ -3,7 +3,7 @@ element: E208
 slug: gate-judge-floor-adopted-native
 title: "**The gate judge floor, adopted: a native judge built by the promoted binary reads the artifacts a shell front end built, observes them …"
 design: arcs/parts/enforcement-N10.md
-status: draft
+status: audited
 updated: 2026-10-04
 ---
 
@@ -288,6 +288,31 @@ lands waits for it. Q7 is ruled (b) (`records/author-calls.md:547`, the ⚑ at
 Both flags are ruled, and this plan carries those branches only. Step 5 and
 step 7 are where they bind.
 
+**Prior art, by step.**
+- Steps 1 and 3, a judge as an ordinary module with an author-written entry:
+  `records/findings.md` FD-103 (§1, *Judges are raw `.chiral` entry modules*).
+- Steps 2 and 3, the bounded run with both streams apart: FD-100 and FD-114
+  (§1, `gj-run`); the rulings at `records/author-calls.md:703`, `:730`, `:731`
+  carry them into `enforcement/N52`.
+- Step 2b, a text edit refused unless each needle matches once and the text
+  changes: no `FD` row pins a published mutation tool's refusal rule. The rule
+  is the tree's own (`tools/test/keccak-p.sh:30-33`). Query run 2026-10-04,
+  *"mutation testing tool source mutant text replacement must match exactly
+  once refuse equivalent unchanged mutant"*: the tools it returned (MutPy,
+  go-mutesting, R `muttest`) mutate the syntax tree and state no such rule.
+  Nothing is pinned, so nothing is quoted; a `research` run is owed.
+- Step 4, the dispatch-table reader: the table is this tree's own format and
+  no published object defines it, so no search was run.
+- Step 6, the closure rows: Q5's condition (`records/author-calls.md:545`) is
+  the tree's ruling. No `FD` row pins a published import-closure check and
+  none was searched; owed with step 2b's.
+- Step 7, the residue: the rule is [[decisions/decision-census-gates]]
+  (settled). Query run 2026-10-04, *"lint baseline suppressions file each
+  entry must still match, stale suppression error"*: ESLint's bulk
+  suppressions report an entry that no longer occurs and prune it, the
+  stale-entry half of the rule. Unpinned, it stays unquoted; a `research`
+  run is owed.
+
 ### Step 1: the test floor's pure core, moved out. Waits on nothing
 
 - **Target:** `lib/evidence/expect.chiral` (new), and
@@ -377,7 +402,7 @@ step 7 are where they bind.
     crossing `open-ro`, routed to `nb-sys-open-ro`, and settles the order in
     its Q8: `TA1` mints and builds alone before this step, so the cross-arc
     pair that `docs/decisions/decision-primitive-with-consumer.md:126-128`
-    leaves unruled (PRB-85) is not reached. This SPEC writes "the read-only
+    leaves unruled (PRB-85) never arises. This SPEC writes "the read-only
     `openat`" until that design passes its audit, and the implement run uses
     the name `TA1` lands. `TA1`'s own gate is a fixture judge on this floor,
     landing with step 3. Nothing on the floor stands in for the crossing.
@@ -445,7 +470,7 @@ step 7 are where they bind.
   `gj-run`'s first caller, and `gj-run` runs a child under a deadline with
   stderr apart, which only that row builds. The row's grace is ruled at
   `:730` and its kill reaches escaped descendants by cgroup at `:731`. The
-  row is not yet written into [[arcs/enforcement-arc]]'s roster: the arc's
+  row is absent from [[arcs/enforcement-arc]]'s roster until the arc's
   revisit writes it, then its design, audit, mint, SPEC and implement run
   ([[decisions/decision-child-run-deadline]] §8). Nothing on the floor stands
   in for it: no shell `timeout` around the ELF and no `2>file`. ⚑ *Read
@@ -489,7 +514,11 @@ step 7 are where they bind.
     [[decisions/decision-child-run-deadline]] §8). The mutant judge is never
     run bare. The fixture judge runs it through `gj-run` under an outer
     deadline, so the mutant's hang ends as the outer `gj-timed-out`, and the
-    row pins that arm. The kill reaches the hanging probe the mutant judge
+    row pins that arm. The mutant judge cannot read its probe's path from
+    stdin, since a child inherits a stdin its parent already read to EOF (§2),
+    and the tree has no argv crossing (`zero-python/Z3`). So the front end,
+    when it makes the scratch copy, writes the hang probe's absolute path into
+    it as a constant. The kill reaches the hanging probe the mutant judge
     started: neither the mutant judge nor `e208_probe_hang.prog` calls
     `setsid`, so both stay in the group a group kill reaches (FD-114 §2), and
     `N52` kills the child's cgroup in any case (`records/author-calls.md:731`).
@@ -563,7 +592,9 @@ step 7 are where they bind.
     - one with `# not-a-phase:` and no reason;
     - a `; not-a-phase:` judge header;
     - a `judge_build` call;
-    - a commented `judge_build`.
+    - a commented `judge_build`;
+    - a non-comment line carrying `not-a-phase:` after other text, such as
+      `echo "see # not-a-phase: x"`, which must not read as a declaration.
   - The fixture judge gains five rows. Each is a constant under a
     `pv-meaning` label citing the fixture line:
     - D1: the exact `ph-dispatched` list (number, script, line).
@@ -574,9 +605,16 @@ step 7 are where they bind.
       and 7, and as many `ph-dispatched` as the table has `run_phase` lines at
       line start. The second figure is the one the witness's M1 count asserts
       in step 5, so the two rows read one fact two ways.
-  - Mutant M-D runs a scratch `lib/` in which `dt-phases` stops skipping
-    comment lines, and D1 must go red. Mutant M-D2 runs a scratch `lib/` in
-    which `dt-declares-out` matches anywhere on a line, and D3 must go red.
+  - Mutant M-D runs a scratch `lib/` in which `dt-phases` matches
+    `run_phase <digits>` anywhere on a line instead of at line start, so the
+    `# run_phase 9 x.sh` comment and the indented call read as dispatches,
+    and D1 must go red. Mutant M-D2 runs a scratch `lib/` in which
+    `dt-declares-out` matches anywhere on a line, so the mid-line
+    `not-a-phase:` reads as a declaration, and D3 must go red. ⚑ *M-D read
+    "stops skipping comment lines" until 2026-10-04 (SPEC audit): a reader
+    anchored at line start never sees a comment's `run_phase`, so that edit
+    changed nothing D1 reads. M-D2 had no mid-line form in the fixture to
+    find.*
 - **Check:** compiler blob identical. The floor phase is green with D1 to D5,
   and M-D and M-D2 are killed.
 - **Size:** M. About 120 to 160 chirality lines, a 20-line fixture, and 10 to
@@ -590,9 +628,9 @@ step 7 are where they bind.
   appended at the end of `records/enforcement-arc.md`.
 - **Change:**
   - The judge reads stdin sections: `table <path>`, `script <path>` for each
-    `tools/test/*.sh`, `prog <path>` for each `prog/*.prog`,
-    `tools/test/samples/*.prog`, `prog/*.chiral` and
-    `tools/test/samples/*.chiral`, and `builder <path>` for `judge.sh`. It reads
+    `tools/test/*.sh`, `prog <path>` for each `.prog` and `.chiral` under
+    `prog/` and `tools/test/samples/` at any depth (§1, *A judge*), and
+    `builder <path>` for `judge.sh`. It reads
     each file with `gj-read-path` and parses the table and the headers with
     `evidence/dispatch-table`. It parses nothing itself. It carries these
     rows:
@@ -611,7 +649,12 @@ step 7 are where they bind.
     - M8: delete `gate-judge.sh`'s dispatch line. That pins G2 and G7 bad,
       because the fixture judge loses its only reach.
     - M9: `registration.sh`'s `judge_build` line rewritten to
-      `"$CC" <"$blob" >"$elf"` pins G8 bad.
+      `judge_blob prog/gate-registration.chiral gate-registration-main | "$CC" >"$elf"`
+      pins G7 and G8 bad: the line names the judge and is no `judge_build`
+      call, and no `judge_build` call reaches the judge. ⚑ *Read
+      `"$CC" <"$blob" >"$elf"` pinning G8 alone until 2026-10-04 (SPEC
+      audit): that line names no judge, so G8 never reads it and only G7
+      reddens.*
     - M10: `judge.sh`'s compiler line rewritten to read `CHIRALITY_COMPILE`
       pins G8 bad.
     - M11: a fixture judge with its `judge_build` line removed and no
@@ -626,15 +669,18 @@ step 7 are where they bind.
 - **The port protocol** (`enforcement-N10.md:238-247`), applied to this switch:
   - (a) Before the commit, run the shell `registration.sh` at HEAD and the
     native judge from the working tree on the same inputs. The inputs are the
-    base tree and a scratch tree per shell mutant: each of the 25 dispatch
+    base tree and a scratch tree per shell mutant: each of the `N` dispatch
     lines deleted, the ghost script, the stripped reason, the dispatched and
     declared-out script, the duplicate number, the missing script, and the
-    reserved band. That is 32 trees. On each, both tools print their base
+    reserved band. That is `N + 7` trees. `N` was 25 at `bbb4fb8` and is at
+    least 26 here, since step 3 adds the floor's line; the run reads it. On each, both tools print their base
     six-token verdict. The two vectors must agree on every tree, and on the
     base tree the native judge's row list must contain all nine of the
     shell's rows.
   - (b) Append a row at the end of `records/enforcement-arc.md` with the
-    command, the commit, and both 32-entry vectors.
+    command, the commit, `N`, and both `N + 7`-entry vectors. ⚑ *Read "25
+    dispatch lines" and "32 trees" until 2026-10-04 (SPEC audit), a count
+    step 3's own phase line makes stale before this step runs.*
   - (c) One commit adds the judge, reduces `registration.sh` to its front end
     (the shell `findings`, `verdict` and mutant blocks go), and changes nothing
     in the invocation at `run-tests.sh:414-419`. No commit carries both
@@ -660,19 +706,25 @@ step 7 are where they bind.
   - The front end resolves two blobs, `prog/compiler.prog` and
     `prog/gate-registration.chiral`, and hands their `(end-module "<key>")` keys
     as `compiler-closure <key>` and `judge-closure <key>` lines.
-  - C1: no module under `evidence/` and no module a judge imports appears in
-    the compiler closure.
+  - C1: no module under `evidence/` appears in the compiler closure. ⚑ *Read
+    "and no module a judge imports" until 2026-10-04 (SPEC audit): a judge
+    imports `prelude/*` and `ports/ports`, which sit in the compiler closure,
+    so C1 read bad on the base tree. C2 carries that intersection.*
   - C2: the judge closure's intersection with the compiler closure contains
     only `prelude/*` and `ports/*` keys.
   - The two mutants run for real, in scratch trees, and cost blob resolves
     only, with no compiler build. The front end resolves both and hands the
     keys in `mut-c1-closure` and `mut-c2-closure` sections.
     - MC1: `lib/lowering/compile-all.chiral` gains
-      `(import "evidence/gate-judge")`. C1 must read bad.
+      `(import "evidence/gate-judge")`. The compiler closure then holds
+      `evidence/gate-judge`, `evidence/expect` and `evidence/ddc`, so C1 reads
+      bad, and those keys are in the judge closure too, so C2 reads bad.
     - MC2: `lib/evidence/gate-judge.chiral` gains
-      `(import "lowering/compile-all")`. C2 must read bad.
-- **Check:** compiler blob identical. C1 and C2 green, and MC1 and MC2 each
-  pinned red on their own row alone.
+      `(import "lowering/compile-all")`. The compiler closure is unchanged, so
+      C1 stays green and C2 reads bad.
+- **Check:** compiler blob identical. C1 and C2 green; MC1 pinned on C1 and C2
+  both bad, MC2 on C2 bad with C1 green. ⚑ *Read "each pinned red on their own
+  row alone" until 2026-10-04 (SPEC audit); MC1 reaches both rows.*
 - **Size:** S to M. About 60 to 90 chirality lines and 15 to 25 shell lines.
 
 ### Step 7: the reach census and its residue. Waits on step 6
@@ -704,7 +756,8 @@ step 7 are where they bind.
     - `paren-audit.prog`: `zero-python/Z6` (`docs/arcs/zero-python-arc.md:74`).
     - `resolve.prog`: `lowering-and-emit/LE16`
       (`docs/arcs/lowering-and-emit-arc.md:261`).
-    - `shape-census.prog`: E201's own registration, whose hold at
+    - `shape-census.prog`: `errors-as-values/EV12` (E201,
+      `docs/arcs/enforcement-arc.md:825`), whose hold at
       `tools/test/shape-census.sh:3` waits on its revisit against
       [[decisions/decision-census-gates]].
     - `wield.prog`: a grep of every arc roster found no row naming it. The
@@ -822,12 +875,12 @@ step 7 are where they bind.
     new shell gate in by adding its own entry. Under `records/author-calls.md:546`
     that must stay red.
   - **M-D and M-D2** break the dispatch-table reader in a scratch `lib/`. One
-    reads a commented `run_phase` line as a dispatch and the other finds a
-    declaration mid-line. D1 and D3 must catch each. Because the witness and
+    unanchors the dispatch match, so a commented or indented `run_phase` reads
+    as a dispatch, and the other finds a declaration mid-line. D1 and D3 must catch each. Because the witness and
     E209's judge both import the reader, its gate is the floor phase's, and
     neither consumer's.
   - **M-F** breaks the floor's comparison itself. With the `ob-stdout` arm
-    always passing, F3 goes green, and the row must see it.
+    always passing, F3's longer probe compares equal, so F3 reads red.
   - **M-T** drops the deadline from a run of a child that never exits. The
     fixture judge runs the mutant judge under its own outer deadline, so the
     mutant reads `gj-timed-out` at the outer level and the suite never hangs.
@@ -838,8 +891,11 @@ step 7 are where they bind.
 - **Done when:** `bash tools/test/run-tests.sh` ends `gate PASSED`, with
   `registration.sh` reduced to a front end and its tally coming from the
   native judge with every M and MC row killed, the floor phase green with M-F,
-  M-P, M-T, M-S, M-H, M-E, M-D and M-D2 killed, `pretty.sh` G8(e) green unedited, and a compiler blob
-  byte-identical to `bbb4fb8`'s.
+  M-P, M-T, M-S, M-H, M-E, M-D and M-D2 killed, `pretty.sh` G8(e) green
+  unedited, and at every step a compiler blob byte-identical before and after
+  it (§3). ⚑ *Read "byte-identical to `bbb4fb8`'s" until 2026-10-04 (SPEC
+  audit): `tool-authority/TA1` edits `lib/ports/file.port` before step 2, so
+  the compiler's blob moves under E208 by another element's cycle.*
 
 ## 5. Residue and links
 
@@ -867,9 +923,9 @@ step 7 are where they bind.
     2026-10-04.*
   - One read loop for the tree is `binary-split/B1`
     (`docs/arcs/binary-split-arc.md:111`).
-  - `openat` in the ports floor is `tool-authority/TA1`
-    (`docs/arcs/tool-authority-arc.md:199`). Step 2 waits on it (the FLAG
-    there).
+  - The read-only open in the ports floor is `tool-authority/TA1`
+    (`docs/arcs/tool-authority-arc.md:199`, `designed`). Step 2 waits on it
+    (§3 step 2).
   - **The digest is the crypto lane's seam.** A judge authenticating a
     pinned source is `crypto-primitives/K24`'s, under
     [[decisions/decision-pin-digest]] (`settled`): a SHA-256 in `lib/evidence/`
@@ -877,8 +933,9 @@ step 7 are where they bind.
     no pin check, and no shell `sha256sum` stands in.
   - **Hex text has its home in `K24`'s pin reader.** Every hex reading the
     crypto gates need reads a pin: `KECCAKIV1600`'s 16-hex constants, RFC
-    8439's hexdump rows, `KATSHAKE256`'s hex
-    (`.scratch/E208-crypto-gate-inventory.md` §3 GAP-HEX). `K24`'s Shape B
+    8439's hexdump rows, `KATSHAKE256`'s hex (`tools/test/keccak-p.sh:136`,
+    `tools/test/crypto.sh:248-250`,
+    `docs/elements/specs/E206-keccak-sponge-SPEC.md:77`). `K24`'s Shape B
     gives one parser per pin format (`docs/arcs/parts/crypto-primitives-K24.md:138-146`),
     and [[decisions/decision-pin-digest]] `:164-166` puts the reader's
     parsers in a module that imports no hash. So E208 builds no hex parser.
@@ -887,11 +944,12 @@ step 7 are where they bind.
     §3's blob check stops on. The two private copies
     (`lib/protocol/json.chiral:149`, `:178`; `lib/protocol/apc.chiral:132-137`)
     stay as they are.
-  - A child run under a deadline, its group killed, timed out its own
-    outcome, and stderr captured apart is the spawn row
-    (`records/author-calls.md:703`, [[decisions/decision-child-run-deadline]]).
-    Step 3, `gj-run`'s first caller, waits on it. The row's arc seat is open
-    with the author, and no shell `timeout` or `2>file` stands in.
+  - A child run under a deadline, killed with its cgroup, timed out its own
+    outcome, and stderr captured apart is `enforcement/N52`, ruled (B) at
+    `records/author-calls.md:703`, its grace at `:730` and its escape scope at
+    `:731` ([[decisions/decision-child-run-deadline]]). The arc's revisit
+    writes the roster row. Step 3, `gj-run`'s first caller, waits on it, and
+    no shell `timeout` or `2>file` stands in.
   - An owner for `prog/wield.prog` is unrostered and is handed to the implement
     run (step 7).
 - **Follow-on:**
@@ -902,17 +960,20 @@ step 7 are where they bind.
     consumer. Its ledger judge imports `evidence/dispatch-table` (step 4) for
     the `run_phase` lines and the inline phases 1, 2 and 7. It parses no table
     of its own.
-  - **N11's trace parser is owed by N11's SPEC.** Its packet puts the parser
-    in a `.prog` (`docs/arcs/parts/enforcement-N11.md:280`), and a `.prog`
-    cannot be imported. The trace line's format is N11's to fix and is unfixed
-    while N11 is unminted, so this SPEC writes no parser. The seam it leaves:
+  - **N11's trace parser is owed by E213's SPEC.** `enforcement/N11` minted
+    E213 at `a831c90` with the parser in a `lib/evidence/` module imported by
+    E209 too (`docs/arcs/parts/enforcement-N11.md:280`). The trace line's
+    format is E213's to fix and no E213 SPEC exists yet, so this SPEC writes
+    no parser. ⚑ *Read "Its packet puts the parser in a `.prog`" and "N11 is
+    unminted" until 2026-10-04 (SPEC audit); both were stale against §2's own
+    row.* The seam it leaves:
     - the parser goes in a `lib/evidence/` module beside
       `evidence/dispatch-table`, prefixed and importing only the preludes, so
       step 6's C1 and C2 cover it with no new row;
     - its row-id grammar reuses the reader's line rule (assembled needles,
       matches at line start);
-    - its owner is N11's SPEC, which names the module.
-    This is handed to N11's SPEC as an owed decision. It is neither built nor
+    - its owner is E213's SPEC, which names the module.
+    This is handed to E213's SPEC as an owed decision. It is neither built nor
     deferred to a phantom.
   - E201's hold on phase 34 becomes a census entry at step 7.
 - **Revisits this run turned up**, against the design, none blocking:
