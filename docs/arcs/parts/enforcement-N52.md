@@ -2,11 +2,11 @@
 row: enforcement/N52
 arc: enforcement
 title: the bounded spawn: `nb-run-cmd` (`lib/lowering/tal/sys.chiral:1142`) changed in place so every child it starts runs under a deadline, seated here as option (B) by the ruling at `records/author-calls.md:703`. When the deadline passes the runner sends a gentle first signal, waits a grace, then kills the child's cgroup. **The grace is typed** (`:730`): a child the tree shows holds no handler for the first signal gets none, a child typed as cleaning up gets one, and a child the tree cannot type, an external ELF among them, takes the grace as a parameter of the run whose default is the strongest common published default, which the design derives from [[records/findings]] FD-114 §5 (five runners, 0 to 90 s) and states. **The kill is cgroup v2 `cgroup.kill`** (`:731`): each child runs in a cgroup of its own, so a descendant that called `setsid` dies with it (FD-114 §2, `LXCGROUPV2:1055-1059`). On a host with no writable cgroup v2 hierarchy the run is a refusal naming the missing hierarchy, and nothing falls back to a group kill, under `:553`. Timed out is its own outcome beside exited and signaled, and one `poll` loop drains stdout and stderr together and returns them apart (FD-100). Today the child redirects fd 1 only (`sys.chiral:1224`), the parent drains stdout to EOF before a `wait4` with options 0 (`:437`), and `nb-sys-poll` (`:302`) has no caller on this path. **Origin `new`, consumers named.** Under [[decisions/decision-primitive-with-consumer]] a `pair` row carries both halves as its own work (`:84-87`); here each consumer half is another row's, so this row's work is the primitive alone, and naming its consumers meets the decision's one rejection, a primitive with none (`:100-102`). **Consumers**: `E208`'s `gj-run`, whose timed-out arm and stderr observation are that SPEC's step 3 (`docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md:466-468`), and `concurrency/CC6`'s fixture child, which completes under a timeout (`docs/arcs/concurrency-arc.md:152`). **Open for the design**: (1) whether the bound reaches `nb-run-elf` (`sys.chiral:440-452`), which forks and reaps unbounded, the test floor running every ELF through it (`lib/evidence/test-floor.chiral:85`, `:120`); (2) whether the inherited stack limit is kept, the E208 SPEC measuring `RLIMIT_STACK` inherited and the spawn path setting none (`:531-542`); (3) the syscalls owed to `syscall-custody/SC1`: `kill` 62 on every branch, `mkdirat` 258 and the cleanup's `rmdir` 84 or `unlinkat` 263 for the cgroup, `setpgid` 109 optional since `setsid` is registered (`lib/lowering/tal/target-linux.manifest:58`), and `waitid` 247 with `pidfd_open` 434 as one branch of FD-100 §7's choice (`LXSYSTBL64:74`, `:96`, `:121`, `:270`, `:275`, `:361`); (4) whether any program the tree compiles ever sets SIGCHLD to `SIG_IGN`, the case in which `pidfd_open` after `fork` loses its race-free guarantee (FD-114 §4); the one disposition set today ignores SIGHUP (`prog/scriba/scriba-main.prog:20`); (5) where the type `:730` reads is carried, a program's port set or `nb-signal`'s handlers; (6) whether an unbounded run stays expressible ([[decisions/decision-child-run-deadline]] §8); (7) the cgroup's placement, by a write to `cgroup.procs` or by `clone3`'s `CLONE_INTO_CGROUP` (FD-114 §2), and whether v2's no-internal-process rule (`LXCGROUPV2:507-518`) reaches the runner's own cgroup. The author's second clause of `:731`, containment carried by the type system, is owed to `tool-authority`'s revisit ([[records/enforcement-arc]] EN-56)
-kind: primitive | law | port | decision | tool
-origin: new | bind | connect
-req: <the numbered arc requirements this row serves>
+kind: primitive
+origin: new
+req: 5, 6
 status: draft
-updated: 2026-10-04
+updated: 2026-10-05
 ---
 
 # enforcement/N52: the bounded spawn: `nb-run-cmd` (`lib/lowering/tal/sys.chiral:1142`) changed in place so every child it starts runs under a deadline, seated here as option (B) by the ruling at `records/author-calls.md:703`. When the deadline passes the runner sends a gentle first signal, waits a grace, then kills the child's cgroup. **The grace is typed** (`:730`): a child the tree shows holds no handler for the first signal gets none, a child typed as cleaning up gets one, and a child the tree cannot type, an external ELF among them, takes the grace as a parameter of the run whose default is the strongest common published default, which the design derives from [[records/findings]] FD-114 §5 (five runners, 0 to 90 s) and states. **The kill is cgroup v2 `cgroup.kill`** (`:731`): each child runs in a cgroup of its own, so a descendant that called `setsid` dies with it (FD-114 §2, `LXCGROUPV2:1055-1059`). On a host with no writable cgroup v2 hierarchy the run is a refusal naming the missing hierarchy, and nothing falls back to a group kill, under `:553`. Timed out is its own outcome beside exited and signaled, and one `poll` loop drains stdout and stderr together and returns them apart (FD-100). Today the child redirects fd 1 only (`sys.chiral:1224`), the parent drains stdout to EOF before a `wait4` with options 0 (`:437`), and `nb-sys-poll` (`:302`) has no caller on this path. **Origin `new`, consumers named.** Under [[decisions/decision-primitive-with-consumer]] a `pair` row carries both halves as its own work (`:84-87`); here each consumer half is another row's, so this row's work is the primitive alone, and naming its consumers meets the decision's one rejection, a primitive with none (`:100-102`). **Consumers**: `E208`'s `gj-run`, whose timed-out arm and stderr observation are that SPEC's step 3 (`docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md:466-468`), and `concurrency/CC6`'s fixture child, which completes under a timeout (`docs/arcs/concurrency-arc.md:152`). **Open for the design**: (1) whether the bound reaches `nb-run-elf` (`sys.chiral:440-452`), which forks and reaps unbounded, the test floor running every ELF through it (`lib/evidence/test-floor.chiral:85`, `:120`); (2) whether the inherited stack limit is kept, the E208 SPEC measuring `RLIMIT_STACK` inherited and the spawn path setting none (`:531-542`); (3) the syscalls owed to `syscall-custody/SC1`: `kill` 62 on every branch, `mkdirat` 258 and the cleanup's `rmdir` 84 or `unlinkat` 263 for the cgroup, `setpgid` 109 optional since `setsid` is registered (`lib/lowering/tal/target-linux.manifest:58`), and `waitid` 247 with `pidfd_open` 434 as one branch of FD-100 §7's choice (`LXSYSTBL64:74`, `:96`, `:121`, `:270`, `:275`, `:361`); (4) whether any program the tree compiles ever sets SIGCHLD to `SIG_IGN`, the case in which `pidfd_open` after `fork` loses its race-free guarantee (FD-114 §4); the one disposition set today ignores SIGHUP (`prog/scriba/scriba-main.prog:20`); (5) where the type `:730` reads is carried, a program's port set or `nb-signal`'s handlers; (6) whether an unbounded run stays expressible ([[decisions/decision-child-run-deadline]] §8); (7) the cgroup's placement, by a write to `cgroup.procs` or by `clone3`'s `CLONE_INTO_CGROUP` (FD-114 §2), and whether v2's no-internal-process rule (`LXCGROUPV2:507-518`) reaches the runner's own cgroup. The author's second clause of `:731`, containment carried by the type system, is owed to `tool-authority`'s revisit ([[records/enforcement-arc]] EN-56)
@@ -224,42 +224,284 @@ to (7) are left for the shapes.
    either a refusal at the spawn or `CLONE_PIDFD` through `clone3` 435. The
    shapes price both.
 
-<At least two candidate forms, unless the tree settles it.>
+The tree does not settle the shape. Preface answer 1 says the bound belongs in
+one core, and [[decisions/decision-child-run-deadline]] §7 says in place makes
+the bounded run the only routine (`:102-106`), yet `:261` of that decision
+records that `E` left `nb-run-elf` unbounded and the ruling at
+`records/author-calls.md:703` names `nb-run-cmd` alone. Two structures stand,
+and inside them three mechanism choices that questions (5) to (7) name.
 
-### Shape A: <name>
-- **Form:** <what it looks like>
-- **Costs:** <what it spends>
-- **Forbids:** <what it makes impossible, and whether that is wanted>
+### Shape A: one bounded core, both runners call it
 
-### Shape B: <name>
-- …
+- **Form:** a new TAL routine in `sys.chiral`, here called `nb-run-bounded`,
+  owns the whole run. It takes an exec mode (an argv packet for `execve`, as
+  `nb-run-cmd` builds at `:1142-1180`, or ELF bytes for `nb-sys-exec-elf`, as
+  `nb-run-elf` runs at `:461`), a deadline, a grace, a capture flag and the
+  cgroup mount root. In order:
+  1. read `/proc/self/cgroup`, refuse unless the line opens `0::`, and
+     `mkdirat` a child cgroup `<root><own>/run-<n>` beside nothing else. A
+     failed read or `mkdirat` is the `refused` outcome naming the path and the
+     errno, under `records/author-calls.md:731`;
+  2. three `pipe2` (stdout, stderr, the existing exec-error word) and a fourth,
+     the go pipe; `fork`;
+  3. the child reads one byte from the go pipe, `dup2`s stdout and stderr when
+     capturing, closes the rest and execs by mode;
+  4. the parent writes the child's pid to the new cgroup's `cgroup.procs`
+     (`LXCGROUPV2:275`), then writes the go byte. A failed write is `refused`,
+     and the parent `cgroup.kill`s the held child before it returns;
+  5. one `poll` loop over stdout, stderr and the open `cgroup.events` fd. Each
+     wake reads `clock_gettime` 228 and recomputes the remaining time, as
+     CPython's `endtime` loop does (FD-114 §3, `PYSUBPSRC:2242-2262`). The loop
+     ends when `cgroup.events` reads `populated 0` (`LXCGROUPV2:422-427`) or the
+     deadline passes;
+  6. at the deadline, with a grace above 0, `kill(pid, SIGTERM)` and a second
+     `poll` on `cgroup.events` bounded by the grace; then `1` to `cgroup.kill`
+     (`LXCGROUPV2:1055-1059`) and a wait for `populated 0`. When the loop ended
+     with `populated 1` at the child's own exit, the same kill runs, so no
+     descendant outlives the run;
+  7. `wait4` with options 0 on a pid that is already a zombie, `rmdir` 84 on
+     the cgroup (the document's own removal, `LXCGROUPV2:293`), and one outcome
+     word: `exited c`, `signaled s`, `timed-out` carrying the direct child's
+     status read after the kill, or `refused why`, with both streams.
+  `nb-run-cmd` becomes a wrapper passing mode argv and capture on.
+  `nb-run-elf` becomes a wrapper passing mode ELF and capture off, and its
+  extern `run-elf` (`lib/evidence/test-floor.chiral:85`) returns that sum in
+  place of `I64`. Its one call site, `run-src` (`:120`), maps `signaled` and
+  `timed-out` onto `ObsR` (`:106-110`) as arms of their own.
+- **Mechanism choices inside A:**
 
-**Or, the tree settles it:** <the citation showing the shape is forced. The row
-is `direct`: it mints and goes to implement with no SPEC, because the defect is
-the blueprint.>
+  | choice | taken | refused, and why |
+  |---|---|---|
+  | placement | the parent writes `cgroup.procs` while the child waits on the go pipe | `clone3` with `CLONE_INTO_CGROUP` (`LXCLONE:384-392`): number 435, a `struct clone_args`, a cgroup directory fd, and a fourth fork form for `concurrency/CC2`'s child-arm check (`docs/arcs/concurrency-arc.md:148`) to meet |
+  | exit event | `cgroup.events` in the `poll` set: `read` 0, `openat` 257 and `poll` 7, all registered | `pidfd_open` 434 and `waitid` 247: two numbers, and preface answer 4's SIGCHLD guard. A pidfd reports the direct child only, and a descendant holding a pipe would still keep the drain open (FD-114 §2, `GOEXEC:311-312`) |
+  | removal | `rmdir` 84 | `unlinkat` 263 with `AT_REMOVEDIR`: the same effect with a flag word to get wrong |
+  | first signal | `kill` 62 on the direct child's pid, safe from reuse because the runner is its only waiter and reaps after the kill (preface answer 4) | a signal to every pid read from `cgroup.procs`: each read races a fork, and `cgroup.kill` already reaches them |
+
+- **Costs:** three numbers for `syscall-custody/SC1` (62, 258, 84). One
+  routine of about four times `nb-run-cmd`'s 79 lines (`sys.chiral:1142-1220`).
+  `run-elf`'s type and `ObsR` change, so `E168`'s floor
+  (`lib/evidence/test-floor.chiral`) is edited by this row. Every run spends a
+  `mkdirat`, two `cgroup` file writes and an `rmdir`. The run is the tree of
+  processes: a child that leaves a background process behind runs to its
+  deadline and reads `timed-out`, with its own exit status carried.
+- **Forbids:** an unbounded fork-and-reap anywhere in `sys.chiral` other than
+  `nb-spawn-in-pty` (`:696`), whose child is a terminal session and outside this
+  row. A signal death read as exit 0. A run on a host with no writable cgroup v2
+  hierarchy. All three are wanted: the first two are the row's obligation and
+  the third is `:731`.
+
+### Shape B: `nb-run-cmd` alone, `nb-run-elf` owed to a named row
+
+- **Form:** the steps of A built into `nb-run-cmd` itself. `nb-run-elf`
+  (`sys.chiral:450-470`) keeps its blocking `wait4` and its byte-1 decode, and
+  a new roster row on [[arcs/enforcement-arc]] takes them, written by a
+  `revisit` of the arc before this row mints.
+- **Costs:** fewer files now: `test-floor.chiral` and `ObsR` are untouched, and
+  `run-elf` keeps `(=> Bytes I64)`. The second runner later repeats the cgroup,
+  `poll` and kill code or factors it out then, which is A's work done twice with
+  a second `C4` rebuild of the compiler's closure.
+- **Forbids:** nothing the row asks for. It leaves allowed what preface answer 1
+  measured: every test ELF the floor runs (`lib/evidence/test-floor.chiral:120`)
+  stays unbounded, and a child killed by a signal still reads 0, the code of a
+  clean exit. `gj-run` would judge mutants under a deadline while the floor
+  beneath it runs without one.
+
+### What both shapes share
+
+- **The build rule.** `sys.chiral` is in the compiler's closure (§2, the chain
+  ending at `prog/compiler.prog:13`). The implement builds `C1` from
+  `bin/chirality-bin`, `C2` from `C1`, compares, promotes, and stops at `C4`
+  (`docs/definitions/working-discipline.md:32-50`). The routine names and the
+  new wrapper labels sit in the native library every output carries, and `C1`'s
+  copy was emitted by the old compiler, so the first agreement may be
+  `C2 == C3`. The commit names which held.
+- **The precondition the compiler enforces.** Until `SC1`'s rows for 62, 258
+  and 84 are in `target-linux.manifest`, every compile refuses the image with
+  "E76 chokepoint REFUSED emit" (`lib/lowering/compile-emit.chiral:353`). The
+  implement cannot start before them, and nothing stands in.
+
+### The three open questions the shapes turn on
+
+5. **Where the typed "answers the first signal" fact is carried. A field on the
+   run, filled from the tree.** The run takes a closed sum `Grace`: `g-none`, a
+   child known to hold no handler for SIGTERM; `g-cleans ms`, a child typed as
+   cleaning up; `g-untyped`, a child the tree cannot type, which the core reads
+   as the run's grace parameter at its default. Neither other carrier holds the
+   fact. `nb-signal` installs only `SIG_DFL` or `SIG_IGN`
+   (`sys.chiral:581-595`), so no program the tree compiles can hold a handler:
+   it dies at SIGTERM, or ignores it and dies at `cgroup.kill`, and a grace
+   helps neither. So a tree-built child is `g-none` whether or not its port set
+   holds `signal`, and the port set adds no information a run could use. The
+   caller that compiled the child fills the field: `run-src` passes `g-none`.
+   An external ELF, and `/bin/sh -c` in `prog/shilpa/turn.chiral:63`, is
+   `g-untyped`. `g-cleans` has no inhabitant among compiled programs until
+   `nb-signal` installs a real handler; the row that adds one owes this
+   derivation a revisit.
+6. **Whether an unbounded run stays expressible. Yes, as a value the caller
+   writes.** The deadline is a sum, `dl-ms n` or `dl-unbounded`, with no
+   default. [[decisions/decision-child-run-deadline]] `:105-106` reads "An
+   unbounded run, if a caller is owed one, is a value that caller writes", and
+   P4 has the risky shape opted into loudly (`PRINCIPLES.md:123-130`). An
+   unbounded run still runs in its own cgroup, and the cgroup is still killed
+   when the child exits, so only the deadline is waived.
+7. **Placement and the no-internal-process rule.** Placement is by
+   `cgroup.procs`, for the reasons in A's table. The no-internal-process rule
+   does not reach the runner's own cgroup. It binds only a non-root cgroup with
+   domain controllers enabled in its `cgroup.subtree_control`
+   (`LXCGROUPV2:510-513`), the root is exempt (`:520`), and "the restriction
+   doesn't get in the way if there is no enabled controller" (`:528-529`).
+   Preface answer 2 enables no controller, so a child cgroup under a populated
+   runner cgroup is legal. The real bound is the delegation rule: the writer
+   needs write access to `cgroup.procs` of the common ancestor of source and
+   destination (`LXCGROUPV2:583-586`), which is the runner's own cgroup. A host
+   that does not delegate it gets the `refused` outcome of step 1 or 4, naming
+   the file.
 
 ## 5. The call
 
-- **Chosen:** <Shape X>, because <the reason>.
+- **Chosen:** Shape A, one bounded core that `nb-run-cmd` and `nb-run-elf`
+  both call. B leaves the floor that runs every test ELF unbounded and reading a
+  signal death as 0 (preface answer 1), and P4 asks the bounded run to be the
+  only routine ([[decisions/decision-child-run-deadline]] `:102-106`). B's
+  saving is one file now, paid back with a second rebuild of the compiler's
+  closure later.
+
+**The grace default for an untyped child: 10 s, fixed.** `:730` asks for the
+strongest common published default, derived from FD-114 §5. The derivation,
+read against that table (`records/findings.md:4027-4035`):
+
+| step | reads | leaves |
+|---|---|---|
+| a default exists | coreutils sends no KILL unless given `-k` (`CUTIMEOUT1:87`), so it publishes no grace | nextest, `go test`, Kubernetes, systemd |
+| the same class of child | FD-114 §5 notes that every source serves "daemons or tests that are expected to clean up". This runner's untyped children are a test's or a gate's: an external ELF, `/bin/sh -c` (`prog/shilpa/turn.chiral:63`). Kubernetes 30 s and systemd 90 s are service managers stopping daemons | nextest 10 s, `go test` max(timeout/10, 5 s) |
+| fixed or proportional | Go's one stated reason is time to write a goroutine dump (`GOTESTCMD:830-835`), which no untyped child here produces. A proportional grace also has no value under `dl-unbounded` (answer 6), where the cleanup-at-exit kill has no timeout to divide | nextest's fixed 10 s, against Go's 5 s floor |
+| strongest | the larger grace is the stronger promise to a child that cleans up, and 10 s is the larger of the two for any deadline up to 100 s | **10 s** |
+
+The cost is a bound on a hung judge: a mutant whose external child ignores
+SIGTERM costs its deadline plus 10 s before `cgroup.kill`. A tree-built child
+pays none of it, since `run-src` passes `g-none` (answer 5).
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 1 | <q> | RESOLVED / DEFERRED(row or minted E#) / NEEDS-AUTHOR | <the settled doc cited, the row it waits on, or the author call owed> |
+| 1 | Does the bound reach `nb-run-elf`? | RESOLVED: yes, Shape A | preface answer 1; [[decisions/decision-child-run-deadline]] `:102-106`. `run-elf`'s type and `run-src`'s mapping change in this row |
+| 2 | `RLIMIT_STACK` | RESOLVED: untouched | preface answer 2; `docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md:531-542` |
+| 3 | Syscall rows and their order | DEFERRED(`syscall-custody/SC1`) | `kill` 62, `mkdirat` 258, `rmdir` 84. A needs none of `pidfd_open`, `waitid`, `clone3` and `setpgid`. The compiler refuses the image until they land (`lib/lowering/compile-emit.chiral:353`), so the implement dispatch waits |
+| 4 | SIGCHLD set to `SIG_IGN` | RESOLVED: moot for A | A takes no pidfd, and the exit event is `cgroup.events`. The `wait4` after `populated 0` reaps a zombie that only the runner waits on (preface answer 4) |
+| 5 | Where "answers the first signal" is carried | RESOLVED: a `Grace` field on the run | §4 answer 5. `nb-signal` can install no handler (`sys.chiral:581-595`), so a tree-built child is `g-none` |
+| 6 | Unbounded run expressible | RESOLVED: `dl-unbounded`, written by the caller, no default | §4 answer 6; [[decisions/decision-child-run-deadline]] `:105-106`; `PRINCIPLES.md:123-130` |
+| 7 | Placement; the no-internal-process rule | RESOLVED: `cgroup.procs` write before a go byte; the rule does not apply | §4 answer 7; `LXCGROUPV2:510-513`, `:528-529`, `:583-586` |
+| 8 | The grace default | RESOLVED: 10 s fixed, open to veto as `:730` is | the derivation above, from FD-114 §5 |
+| 9 | Deadline clock | RESOLVED: `poll` timeout recomputed from `clock_gettime` | FD-114 §3: no new number and no fd, against two numbers for `timerfd` |
+| 10 | The deadline values `gj-run` and `CC6` pass | DEFERRED(`E208`, `concurrency/CC6`) | each consumer sets its own deadline. This row sets none |
+| 11 | `nb-spawn-in-pty` (`sys.chiral:696`), the third fork site, stays unbounded | DEFERRED(`tool-authority/TA17`) | a terminal session has no deadline by nature. Its containment is the typed process tree `TA17` owns (`docs/arcs/tool-authority-arc.md:221`) |
+| 12 | Containment carried by the type system, `:731`'s second clause | DEFERRED(`tool-authority/TA17`) | [[records/enforcement-arc]] EN-56; `docs/arcs/tool-authority-arc.md:331-336` |
+
+No NEEDS-AUTHOR. The rulings at `records/author-calls.md:703`, `:730` and
+`:731` leave one value open, the grace default, and `:730` hands its derivation
+to this design.
 
 RESOLVED cites a settled doc. DEFERRED points at something that already exists.
 NEEDS-AUTHOR sets `status: blocked` and earns a row in [[records/author-calls]].
 
 ## 6. The mint packet
 
-- **Elements:** <one, or several with the reason they split. Where two parts
-  constrain each other, one element covers both>.
-- **Band:** <`E<a>-E<b>` per [[decisions/decision-lane-split]], or `UNASSIGNED`>.
+- **Elements:** one. The core, its two wrappers, the outcome sum, `run-elf`'s
+  type and `run-src`'s mapping constrain each other: the sum's arms are what
+  both wrappers return and what `ObsR` must read. The gate is this element's.
+- **Band:** none. `E184-E189` is spent and bands are advisory
+  (`docs/decisions/decision-lane-split.md:72-76`). The mint takes the next free
+  number tree-wide.
 - **Catalog row:**
-  `| E<NN> | <title> | <kind> | <ref> | <refclass> | <rationale> | <track> |`
+  `| E<NN> | **The bounded run: one core in sys.chiral that nb-run-cmd and nb-run-elf both call.** Every child runs under a deadline in a cgroup v2 cgroup of its own, placed by a cgroup.procs write before a go byte; at the deadline a SIGTERM, a typed grace (Grace: g-none, g-cleans ms, g-untyped at a 10 s default derived from FD-114 §5), then 1 to cgroup.kill, so a setsid-escaped descendant dies too; one poll loop over stdout, stderr and cgroup.events; outcomes exited, signaled, timed-out and refused, the last naming the missing writable hierarchy with no fallback; dl-unbounded a value the caller writes | primitive | FD-100 (six runners), FD-114 §2 (cgroup.kill, LXCGROUPV2:1055-1059), §5 (graces) | IMPL | enforcement req 5 and 6; author-calls :703, :730, :731; nb-run-elf reads a signal death as exit 0 (sys.chiral:465-468); consumers E208 gj-run step 3, concurrency/CC6 | SH |`
 - **Ledger row:**
-  `| E<NN> | <category> | <module> | design | <track> |`
-- **Size:** <files touched, lines, and the basis for the estimate>.
-- **Related:** [[links]].
+  `| E<NN> | run-bounded | design | **The bounded run.** One core under nb-run-cmd and nb-run-elf: deadline, typed grace, cgroup.kill, stderr apart, timed-out and refused arms | enforcement/N52, E208, E33 | SH |`
+  The ledger's columns are `E# | Module | State | Title | Cites | Track`, and
+  the row belongs under `## SYS · Syscall crossings` (`docs/elements/ledger.md:188-190`).
+- **Waits on:** `syscall-custody/SC1`'s rows for `kill` 62, `mkdirat` 258 and
+  `rmdir` 84. The compiler refuses the image without them
+  (`lib/lowering/compile-emit.chiral:353`), so the mint may run now and the
+  implement dispatch goes out after them.
+
+### The build
+
+1. `lib/lowering/tal/sys.chiral`: `nb-run-bounded` and its helpers (cgroup
+   path from `/proc/self/cgroup`, whose `0::$PATH` form is `LXCGROUPV2:295-302`;
+   the go-pipe hold; the `poll` loop; the kill sequence; the decode). Three new
+   crossings, `nb-sys-kill`, `nb-sys-mkdirat`, `nb-sys-rmdir`, each a bare
+   integer or path crossing in the pattern of `nb-sys-dup2` (`:575-579`).
+   `nb-cmd-child` (`:1221-1237`) gains the go-pipe read and the fd 2 `dup2`.
+   `nb-run-cmd` (`:1142`) and `nb-run-elf` (`:450`) become wrappers. The
+   `sys-lib` list (`:1339`) gains the new names.
+2. `lib/lowering/tal/crossing-wraps.chiral`: `raw-proc-spawn` (`:54`) and
+   `run-elf` (`:22`) carry the deadline and grace arguments.
+3. `lib/runtime/proc.chiral`: `Child` gains `err` beside `io` (`:33`), the
+   outcome sum gains `timed-out` and `refused` (`:42-43`), `Deadline` and
+   `Grace` declared, and the stale comments at `:3-7`, `:108-109`, `:116`
+   corrected.
+4. `lib/evidence/test-floor.chiral`: `run-elf` (`:85`) returns the outcome sum;
+   `run-src` (`:116-120`) passes `dl-ms` and `g-none` and maps `signaled` and
+   `timed-out` onto `ObsR` arms of their own.
+5. `prog/shilpa/turn.chiral:35-36`, `:46`: the copy of `Child` and of the
+   extern, unless `tool-authority/TA2` retired it first; `ag-bash` passes
+   `g-untyped`. `prog/samples/a5_proc_spawn.prog:11` and
+   `lib/evidence/harness.chiral:12` pass a deadline.
+6. The build rule, as §4 states: stop at `C4`, first agreement possibly
+   `C2 == C3`, the commit names which held.
+
+### The gate
+
+A native judge on `E208`'s floor, a phase of its own, with one run mutant per
+rule. Each mutant is a scratch `lib/` with the named edit, built, and its
+fixture must go red:
+
+| rule | fixture | mutant that must redden it |
+|---|---|---|
+| a child that never exits is timed out | a compiled child looping forever, deadline 200 ms | the deadline check removed from the `poll` loop |
+| stderr returns apart | a child writing `o` to fd 1 and `e` to fd 2 | `nb-cmd-child`'s fd 2 `dup2` onto the stdout pipe |
+| an escaped grandchild dies with the run | `/bin/sh -c` starting a background `setsid sleep` that writes its pid to a file, the parent exiting at once; after the run, `kill(pid, 0)` on the read pid answers `ESRCH` (`LXKILL`) | the `cgroup.kill` write replaced by `kill` on the direct child |
+| no writable cgroup is a refusal | the cgroup root argument pointed at a read-only path | the `mkdirat` failure arm routed to a plain `fork` |
+| the grace is honoured for a cleaning child | an external child under `g-cleans 2000` trapping SIGTERM, writing a marker and exiting after 100 ms | the grace wait skipped, `cgroup.kill` sent at the deadline |
+| `g-none` waits no grace | a compiled looping child, `g-none`, deadline 200 ms; the run returns in under the deadline plus 1 s | `g-none` read as the 10 s default |
+| a signal death no longer reads 0 | a compiled child that divides by zero, which traps on `ud2` (`docs/elements/catalog.md:130`), run through `run-elf` | `nb-run-elf`'s decode restored to byte 1 of the status |
+| the cgroup is removed | after every fixture, the run's cgroup directory is absent | the `rmdir` call removed |
+
+The `g-cleans` fixture needs an external child because no compiled program can
+hold a handler (§4 answer 5); `/bin/sh` with `trap` serves, the same binary
+`turn.chiral:63` already runs.
+
+### Consumers and residue
+
+- **Consumers:** `E208`'s `gj-run` (its step 3,
+  `docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md:466-468`)
+  and `concurrency/CC6` (`docs/arcs/concurrency-arc.md:152`), whose fixture
+  completes under a timeout and whose drain-order law is restated over the
+  `poll` loop by the revisit `records/author-calls.md:703` owes.
+- **Residue, each to an existing row:** `tool-authority/TA17`, containment
+  carried by the type system and `nb-spawn-in-pty`'s child
+  (`docs/arcs/tool-authority-arc.md:221`); `concurrency/CC6`'s revisit;
+  `syscall-custody/SC1`'s three rows (`docs/arcs/syscall-custody-arc.md:176`);
+  `concurrency/CC2`'s child-arm check, which meets a child that reads a pipe and
+  `dup2`s fd 2 before exec (`docs/arcs/concurrency-arc.md:148`).
+- **Owed research,** one `research` run before the SPEC: the `poll` event bits
+  `cgroup.events` raises and whether it needs a re-read from offset 0 per wake
+  (`LXCGROUPV2:424` says only that "poll and [id]notify events are triggered");
+  `mkdirat(2)` and `rmdir(2)`, unpinned, for the errno set the `refused`
+  outcome names, `EBUSY` on a populated cgroup among them; `cgroups(7)`, which
+  FD-114 §7 records as fetched and unpinned.
+
+### Size
+
+Five files and one fixture set. About 300 lines of TAL in `sys.chiral`: the
+core at roughly four times `nb-run-cmd`'s 79 lines, three crossings of 4 to 5
+lines each as at `:575-579`. About 40 lines across `proc.chiral`,
+`crossing-wraps.chiral`, `test-floor.chiral` and `turn.chiral`. A gate of about
+200 lines of chirality, against `E208`'s step sizes. The basis is the existing
+routine's length and the step list in A. Nothing was built to measure it.
+
+- **Related:** [[decisions/decision-child-run-deadline]],
+  [[records/findings]] FD-100, FD-114, [[arcs/enforcement-arc]],
+  [[arcs/concurrency-arc]], [[arcs/tool-authority-arc]],
+  [[arcs/syscall-custody-arc]].
 
 Every `E#` named here is already minted. Where one is owed, this names a roster
 row instead.
