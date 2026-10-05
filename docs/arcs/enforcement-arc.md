@@ -527,7 +527,7 @@ stop short of it as written, so no element owns it.
 
 ## Roster
 
-Fifty-one rows. ⚑ *Forty-nine until 2026-10-04: `N50` and `N51` came from the author's rulings of 2026-10-03 at `records/author-calls.md:556` and `:557` ([[records/enforcement-arc]] EN-53).* ⚑ *Forty-seven until 2026-10-03: `N48` and `N49` came from [[records/findings]] FD-73 and the author's direction of that day ([[records/enforcement-arc]] EN-44).* ⚑ *Forty-five until 2026-10-02: `N46` and `N47` came from the raw-layer ruling of [[decisions/decision-program-kinds]] ([[records/enforcement-arc]] EN-43).* ⚑ *This read twenty-six and missed `N27`, opened 2026-09-30 from the `N26` audit; `N28` to `N38` came from [[decisions/decision-full-enforcement]] on 2026-10-01 ([[records/enforcement-arc]] EN-39), and `N39` to `N45` from the design parts' residue the same day (EN-40).* Five are the minted `E184-E188` band, four are older catalog
+Fifty-two rows. ⚑ *Fifty-one until 2026-10-04: `N52` came from the author's rulings of that day at `records/author-calls.md:703`, `:730` and `:731` ([[records/enforcement-arc]] EN-56).* ⚑ *Forty-nine until 2026-10-04: `N50` and `N51` came from the author's rulings of 2026-10-03 at `records/author-calls.md:556` and `:557` ([[records/enforcement-arc]] EN-53).* ⚑ *Forty-seven until 2026-10-03: `N48` and `N49` came from [[records/findings]] FD-73 and the author's direction of that day ([[records/enforcement-arc]] EN-44).* ⚑ *Forty-five until 2026-10-02: `N46` and `N47` came from the raw-layer ruling of [[decisions/decision-program-kinds]] ([[records/enforcement-arc]] EN-43).* ⚑ *This read twenty-six and missed `N27`, opened 2026-09-30 from the `N26` audit; `N28` to `N38` came from [[decisions/decision-full-enforcement]] on 2026-10-01 ([[records/enforcement-arc]] EN-39), and `N39` to `N45` from the design parts' residue the same day (EN-40).* Five are the minted `E184-E188` band, four are older catalog
 rows this arc owns, three came from the 2026-09-06 native-tests ruling, five
 came from the TAL conformance findings on 2026-09-08, four came from the
 `diagnostics/L5` design on 2026-09-10, `N22` came from `PRB-82` on
@@ -603,12 +603,13 @@ arc, and `E171`, the refusal at the call, came with it
 | `enforcement/N49` | the mutant derivation, per element and on every run (FD-73 §7, M1 to M5). Candidates: one rule-disable mutant per refusal site, the premise negated, plus ROR, LCR, AOR, UOI and statement deletion at the element's decisions. A mutant whose built compiler is byte-identical to the base is dropped as equivalent or duplicate, the comparison `mutant_differs` already makes (`tools/test/mutant.sh:157`). The survivors run against `N48`'s gate set into a kill matrix, and the matrix's dynamically subsuming mutants are the element's required set, recomputed each run because the suite moves it. Every live mutant is a fixture `N48` owes or a residue entry marked equivalent with its reason. The element reports killed over generated minus listed-equivalent, printed beside the required set's size. `checker-core/CK26`'s rule mutant per judgment arm is this row's rule-disable half over the kernel. No source FD-73 read measures a score, an equivalence rate or a subsumption shrink on a type checker's refusal code (§8); the Siemens shrink to about 1.2% and the 7% and 21% the compiler comparison discards come from C and Java application code. This row's first run over `lib/typing/kernel.chiral` is that measurement | tooling | tool | new | 6 | minted | `E211` |
 | `enforcement/N50` | the per-translation value check: every pass outside the optimizer that changes emitted code carries value-agreement evidence for its own output, checked by something other than the pass that produced it. Closure conversion first (`lib/lowering/upper/closconv.chiral`), then the drive `lib/lowering/compile-back.chiral:7` names, `NDef -> lower.LCore + TalTys -> compile-fn (SSA) -> erase-fn (neutral NFn)`. Requirement 7 widened to it by the author's ruling of 2026-10-03 at `records/author-calls.md:556`; the item came from the `N16` design's residue (`docs/arcs/parts/enforcement-N16.md:208`) and E4 item 50. **Beside `N13` and `N23`, inside neither**: `N13`'s T1 compares the source with the final tal image across every pass at once and names no pass, and `N23` compares one IR with itself under `tal-eval`. A translation's two sides are different IRs, so each owes a semantics on both sides, and which evaluators exist between the passes is unmeasured. `docs/decisions/decision-self-verification.md:175` names translation validation *"per compilation"*. Where the check runs is the design's, with `:558`'s placement of the rewrites' check, outside the compiler in the checker's process, as its nearest precedent | floor | tool | new | 7 | open | `unminted` |
 | `enforcement/N51` | the promotion and commit gate: promoting a candidate compiler runs L2 and refuses on a red row, a commit runs L3, and a change to a test requirement lands only with the typed capability the ruling at `records/author-calls.md:625` requires. **Ruled 2026-10-03 at `records/author-calls.md:557`, on the session's derivation, verbatim *"1-5 are good"***: gated mechanically, because under `:625` a change to a test requirement is gated by a typed capability from a ceremony, and the commit is where such a change lands; which arc owns the row is clerical and goes with the integration pass, and queue row CI4 rosters it here. Today both run by hand under the build rule (`docs/definitions/working-discipline.md:19-21`): `bin/chirality:211-215` dispatches `compile`, `run`, `check`, `test` and `help` and no promote, and no hook or CI is measured (`docs/definitions/verification-coverage.md` §7 U3). Self-hosting conditions 1 to 3 carry no arc by design (`docs/goals/self-hosting.md:86-90`), so the build rule stays the procedure and this row is the gate on it. Consumers: `N44`'s promotion tier, where `N49`'s full derived set runs, and the L2 rows of `docs/definitions/verification-coverage.md` §3 | tooling | tool | new | 6 | open | `unminted` |
+| `enforcement/N52` | the bounded spawn: `nb-run-cmd` (`lib/lowering/tal/sys.chiral:1142`) changed in place so every child it starts runs under a deadline, seated here as option (B) by the ruling at `records/author-calls.md:703`. When the deadline passes the runner sends a gentle first signal, waits a grace, then kills the child's cgroup. **The grace is typed** (`:730`): a child the tree shows holds no handler for the first signal gets none, a child typed as cleaning up gets one, and a child the tree cannot type, an external ELF among them, takes the grace as a parameter of the run whose default is the strongest common published default, which the design derives from [[records/findings]] FD-114 §5 (five runners, 0 to 90 s) and states. **The kill is cgroup v2 `cgroup.kill`** (`:731`): each child runs in a cgroup of its own, so a descendant that called `setsid` dies with it (FD-114 §2, `LXCGROUPV2:1055-1059`). On a host with no writable cgroup v2 hierarchy the run is a refusal naming the missing hierarchy, and nothing falls back to a group kill, under `:553`. Timed out is its own outcome beside exited and signaled, and one `poll` loop drains stdout and stderr together and returns them apart (FD-100). Today the child redirects fd 1 only (`sys.chiral:1224`), the parent drains stdout to EOF before a `wait4` with options 0 (`:437`), and `nb-sys-poll` (`:302`) has no caller on this path. **Origin `new`, consumers named.** Under [[decisions/decision-primitive-with-consumer]] a `pair` row carries both halves as its own work (`:84-87`); here each consumer half is another row's, so this row's work is the primitive alone, and naming its consumers meets the decision's one rejection, a primitive with none (`:100-102`). **Consumers**: `E208`'s `gj-run`, whose timed-out arm and stderr observation are that SPEC's step 3 (`docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md:466-468`), and `concurrency/CC6`'s fixture child, which completes under a timeout (`docs/arcs/concurrency-arc.md:152`). **Open for the design**: (1) whether the bound reaches `nb-run-elf` (`sys.chiral:440-452`), which forks and reaps unbounded, the test floor running every ELF through it (`lib/evidence/test-floor.chiral:192`, `:227`); (2) whether the inherited stack limit is kept, the E208 SPEC measuring `RLIMIT_STACK` inherited and the spawn path setting none (`:531-542`); (3) the syscalls owed to `syscall-custody/SC1`: `kill` 62 on every branch, `mkdirat` 258 and the cleanup's `rmdir` 84 or `unlinkat` 263 for the cgroup, `setpgid` 109 optional since `setsid` is registered (`lib/lowering/tal/target-linux.manifest:58`), and `waitid` 247 with `pidfd_open` 434 as one branch of FD-100 §7's choice (`LXSYSTBL64:74`, `:96`, `:121`, `:270`, `:275`, `:361`); (4) whether any program the tree compiles ever sets SIGCHLD to `SIG_IGN`, the case in which `pidfd_open` after `fork` loses its race-free guarantee (FD-114 §4); the one disposition set today ignores SIGHUP (`prog/scriba/scriba-main.prog:20`); (5) where the type `:730` reads is carried, a program's port set or `nb-signal`'s handlers; (6) whether an unbounded run stays expressible ([[decisions/decision-child-run-deadline]] §8); (7) the cgroup's placement, by a write to `cgroup.procs` or by `clone3`'s `CLONE_INTO_CGROUP` (FD-114 §2), and whether v2's no-internal-process rule (`LXCGROUPV2:507-518`) reaches the runner's own cgroup. The author's second clause of `:731`, containment carried by the type system, is owed to `tool-authority`'s revisit ([[records/enforcement-arc]] EN-56) | tooling | primitive | new | 5, 6 | open | `unminted` |
 
 ### Coverage
 
 **Every requirement is served.** 1 by N1, N4, N18, N20, N21, N22, N25, N26, N27, N28, N29, N30, N31, N33, N38, N46, N47 and N48; 2 by N6, N8, N9, N12,
 N13, N14, N17, N19, N41 and N43; 3 by N2, N3, N5, N13, N15, N16, N17, N19, N34 and N35; 4 by
-N7; **5 by N10** with N39 and N40, **and 6 by N11**, N36, N37, N38, N44, N45, N49 and N51, the first two opened 2026-09-06 on the
+N7; **5 by N10** with N39, N40 and N52, **and 6 by N11**, N36, N37, N38, N44, N45, N49, N51 and N52, the first two opened 2026-09-06 on the
 author's ruling that tests and harnesses are
 native. `GAP-02` and `GAP-03` enumerated those two holes while the arc's band was
 spent and are closed by these rows. Every row serves one. `N7`, `N8` and `N13`
@@ -628,6 +629,14 @@ the gates a class's G and N cells need; `N49` derives the mutants a gate owes.
 ⚑ **7 by N23 and N24**, opened 2026-09-29 from [[records/findings]] FD-55
 ([[records/enforcement-arc]] EN-36), and by N42 and N43. ⚑ *2026-10-04: and by `N50`, the translation half, on the ruling at `records/author-calls.md:556`; `N51`, the promotion and commit gate, serves 6, on the ruling at `:557`; `N38` counts under 6 as well as 1, its `req` cell from the design audit at `0c4c956` ([[records/enforcement-arc]] EN-53).*
 
+⚑ **2026-10-04: `N52` serves requirements 5 and 6**, on the ruling at
+`records/author-calls.md:703` ([[records/enforcement-arc]] EN-56). The bounded
+spawn is what a native judge needs to judge a child that hangs (5) and to run a
+mutant that loops as killed (6). No requirement here holds a child's process
+tree as a typed resource, so the containment row `:731` asks for is owed to
+[[arcs/tool-authority-arc]], whose requirement 4 states a child's reach at the
+call (`docs/arcs/tool-authority-arc.md:172-175`).
+
 ⚑ **2026-10-01: `N21` counts under requirement 1.** Its cell moved 6 to 1 at
 `67a92a9` on the ruling at `records/author-calls.md:99`, and this list still
 read it under 6. `N39` to `N45` came from the design parts' residue
@@ -646,6 +655,37 @@ wrong program (N13). `GAP-22` names N13 as its owner, and PRB-74, PRB-75 and
 PRB-76 name N15, N17 and N16.
 
 ## Resume state
+
+⚑ **2026-10-04: RESCOPE. The bounded spawn opens as `N52`; containment by type is owed to `tool-authority`.**
+Trigger: the author's rulings of 2026-10-04 at `records/author-calls.md:703`
+(option (B), the spawn row seated here), `:730` (the grace typed, a run
+parameter with a strong common default where the child cannot be typed) and
+`:731` (cgroup v2 `cgroup.kill` for escaped descendants, and *"real chirality
+proper handling"* later). **`N52`** changes `nb-run-cmd` in place: a deadline,
+a first signal and a typed grace, a kill of the child's own cgroup, a refusal
+naming the host where no cgroup is writable, timed out as its own outcome, and
+one `poll` loop over stdout and stderr. Its seven open questions sit in its
+cell. **`:731`'s second clause** asks that a child's process tree be a linear
+resource the runner owns, so escape is refused by type and the kernel
+mechanism sits under a named primitive (`docs/definitions/working-discipline.md`
+§A capability the substrate lacks is a finding). No requirement of this arc
+names it and no [[bug-classes]] row names an escaped descendant, so this run
+writes no row for it and `N53` stays unspent. It is owed to
+[[arcs/tool-authority-arc]]'s revisit, which seats it beside `TA8`'s child
+over the `Reap` custody (`lib/runtime/proc.chiral:25-28`).
+[[records/enforcement-arc]] EN-56 carries the run.
+
+**Owed elsewhere, none edited here.**
+
+- `concurrency/CC6` restated over the poll loop: its mutant names the
+  drain-then-`wait4` order (`docs/arcs/concurrency-arc.md:152`), which `N52`
+  replaces. A concurrency revisit.
+- `syscall-custody/SC1`'s rows for `kill`, `mkdirat`, `rmdir` or `unlinkat`,
+  and the pidfd branch's `waitid` and `pidfd_open` once the design picks it.
+- `tool-authority`: the containment row above, and `TA8`'s supplied set
+  including fd 2 ([[decisions/decision-child-run-deadline]] §8).
+
+**Next**: `element-design` on `N52`. `E208`'s step 3 waits on it.
 
 ⚑ **2026-10-04: RESCOPE. Requirement 7 covers translations, and `N50` and `N51` open.**
 Trigger: the author's rulings of 2026-10-03 at `records/author-calls.md:552`,
