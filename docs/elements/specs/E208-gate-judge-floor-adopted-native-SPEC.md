@@ -61,13 +61,16 @@ updated: 2026-10-04
     `gj-timed-out (out Bytes) (err Bytes)` or `gj-spawn-err (e SpawnErr)`, with
     no sentinel exit code; `out` is an `ob-stdout` and `err` an `ob-stderr`),
     ⚑ *read "over `proc-spawn` and `wait`" with three arms and no stderr until
-    2026-10-04; the spawn row (`records/author-calls.md:703`, NARROWED,
-    [[decisions/decision-child-run-deadline]] §8, §9) settles that a child
-    runs under a deadline, its group killed when it passes, timed out its own
-    outcome, and stdout and stderr returned apart, with `gj-run` a named
-    consumer. Prior art: FD-100 (six runners hold the deadline in the parent,
-    kill the group, and drain both pipes together) and FD-114 (what a group
-    kill reaches)*, a row check (`gj-row`, an `Expect` against an `Obs`,
+    2026-10-04; the spawn row (`records/author-calls.md:703`, ruled (B):
+    `enforcement/N52`, [[decisions/decision-child-run-deadline]] §8, §9)
+    settles that a child runs under a deadline, killed when it passes, timed
+    out its own outcome, and stdout and stderr returned apart, with `gj-run`
+    its first consumer. The grace before `SIGKILL` is `:730`'s and a
+    descendant that leaves the group is killed with the child's cgroup
+    (`:731`, cgroup v2 `cgroup.kill`). Prior art: FD-100 (six runners hold
+    the deadline in the parent, kill the group, and drain both pipes together)
+    and FD-114 (a group kill misses a descendant that calls `setsid`;
+    `cgroup.kill` reaches it)*, a row check (`gj-row`, an `Expect` against an `Obs`,
     printing the suite's `  ok    ` and `  FAIL  ` forms), and the residue
     accounting of [[decisions/decision-census-gates]] (`gj-residue`: sites
     against entries, giving unlisted, stale, and unreasoned or unowned). A
@@ -329,7 +332,7 @@ step 7 are where they bind.
   `prog/prose-lint.prog:42`, `:249-251`), appends each chunk with `bcat`,
   which allocates the sum and copies both sides
   (`lib/lowering/tal/bytes.chiral:117-126`). Over
-  `.planning/sources/KATSHAKE256.txt`, 2,685,438 B, that is 41 reads and 41
+  the `KATSHAKE256` pin (`records/findings.md` FD-86), 2,685,438 B, that is 41 reads and 41
   copies totalling 56,424,958 B allocated for a 2.7 MB result, quadratic in
   the chunk count, where the pairwise join copies about 2.7 MB per level over
   six levels, about 16 MB. The compiler's own stdin, a blob of 857,342 B
@@ -342,9 +345,9 @@ step 7 are where they bind.
   `ob-stdout`, with its arms in `obs-cmp` and `obs-show`. The sum's shape is
   written here; `gj-run`'s body and its first caller wait on the spawn row
   (step 3). Add a second `Expect` constructor, `(ex-has (what ObsKey)
-  (needle Bytes) (src ExProv))`, the substring expectation E207's N1 and N2
-  pin on a diagnostic (`.scratch/E208-crypto-gate-inventory.md` §3
-  GAP-CONTAINS): `ex-check` passes it when the observation is an
+  (needle Bytes) (src ExProv))`, the substring expectation E207's N1 and M8
+  pin on a diagnostic (`docs/elements/specs/E207-domain-separator-SPEC.md:124-127`,
+  `:178-181`): `ex-check` passes it when the observation is an
   `ob-stdout`, `ob-stderr` or `ob-bytes` holding the needle, and fails it with
   the observed bytes otherwise, so a failure shows the text it searched. Its
   home is `lib/evidence/expect.chiral`, beside `ex`, because it is an
@@ -352,20 +355,39 @@ step 7 are where they bind.
   (`lib/prelude/string.chiral:32`) would drop the searched text from the
   failing row. ⚑ *Read "It declares `openat` and `close`" until 2026-10-04; a
   `.chiral` holds no `extern` under `records/author-calls.md:698`.*
-  - **FLAG, for the orchestrator: step 2 waits on `tool-authority/TA1`.** The
-    judge's reads need an `O_RDONLY` open, and `open-rw` is refused on a
-    file its user cannot write and on a running ELF (§2, measured). The
-    crossing is `TA1`'s (`docs/arcs/tool-authority-arc.md:199`), a row on
-    another lane's arc, `open` and `unminted`, and no `enforcement` row owns
-    it. `TA1` edits `lib/ports/file.port`, which sits inside
+  **The new constructor forces four functions that stay in
+  `test-floor.chiral`.** `best-rank`, `worst-rank` and `first-fail` (section
+  8, `:671-712` before step 1) and `observe-exs` (section 9, `:904-922`) each
+  `case` over `Expect` with the one `ex` arm and no default, and the checker
+  refuses a `case` that leaves a constructor uncovered, `non-exhaustive case`
+  (`lib/typing/kernel.chiral:1330-1332`). Each gains an `ex-has` arm doing what
+  its `ex` arm does with the same fields: rank by `src`, check by `ex-check`,
+  gather by `what`. No existing arm changes. ⚑ *Read until 2026-10-04 (SPEC
+  audit) with `ex-has` added to `expect.chiral` alone, which Phase 2's runner
+  would have refused to load.*
+  - **Waits on `tool-authority/TA1`.** The judge's reads need an `O_RDONLY`
+    open, and `open-rw` is refused on a file its user cannot write and on a
+    running ELF (§2, measured). The crossing is `TA1`'s
+    (`docs/arcs/tool-authority-arc.md:199`), a row on another lane's arc, now
+    `designed` and `unminted` (`docs/arcs/parts/tool-authority-TA1.md`,
+    `status: draft`, its audit not yet run), and no `enforcement` row owns it.
+    `TA1` edits `lib/ports/file.port`, which sits inside
     `prog/compiler.prog`'s closure, so the generation cycle it owes is
-    `TA1`'s and E208's blob check stays as it is. Either `TA1` is minted and
-    built before this step, or the two are cut as a cross-arc pair, which
-    `docs/decisions/decision-primitive-with-consumer.md:126-128` leaves
-    unruled (PRB-85). Nothing on the floor stands in for it.
-- **Check:** compiler blob identical. Phase 2 green, since its runner imports
-  the floor whose `Obs` gained an arm. The floor has no consumer until step 3,
-  which lands in the same session.
+    `TA1`'s and E208's blob check stays as it is. The design names the
+    crossing `open-ro`, routed to `nb-sys-open-ro`, and settles the order in
+    its Q8: `TA1` mints and builds alone before this step, so the cross-arc
+    pair that `docs/decisions/decision-primitive-with-consumer.md:126-128`
+    leaves unruled (PRB-85) is not reached. This SPEC writes "the read-only
+    `openat`" until that design passes its audit, and the implement run uses
+    the name `TA1` lands. `TA1`'s own gate is a fixture judge on this floor,
+    landing with step 3. Nothing on the floor stands in for the crossing.
+    ⚑ *Read "`open` and `unminted`", with the pair question open, until
+    2026-10-04 (SPEC audit).*
+- **Check:** compiler blob identical. Phase 2 green and its output
+  byte-identical to step 1's, since its runner imports the floor whose `Obs`
+  and `Expect` gained arms. The floor has no consumer until step 3, and step 3
+  waits on `enforcement/N52`, so steps 2 and 2b are held until step 3 can land
+  in the same session, and neither lands unexercised.
 - **Size:** M. About 180 to 260 lines.
 
 ### Step 2b: a mutant's text edit. Waits on step 2
@@ -375,13 +397,15 @@ step 7 are where they bind.
 - **Why here:** the crypto gates edit their mutants' text in shell
   (`sed -i` at `tools/test/crypto.sh:298` and `:381`, an `awk` replace at
   `tools/test/keccak-p.sh:202`), and E207's M7 and M8 need several
-  needles at once (`.scratch/E208-crypto-gate-inventory.md` §3 GAP-EDIT). A
+  needles at once (`docs/elements/specs/E207-domain-separator-SPEC.md:173-182`:
+  M7 moves a declaration and its body, M8 adds an arm, its length and its
+  encoder case). A
   ported gate's refusal rule for a bad edit is a judgment, so it is a value
   on the floor.
 - **Change:**
   - `(data EditR () (ed-ok (text Str)) (ed-missing (needle Str))
     (ed-repeated (needle Str) (count I64)) (ed-unchanged))`.
-  - `gj-edit : Str -> (List (Pair Str Str)) -> EditR`, pure. For each
+  - `(declare gj-edit (-> Str (List (Pair Str Str)) EditR))`, pure. For each
     `(needle, replacement)` pair in order, it counts the needle in the
     current text with `str-find-from` (`lib/prelude/prelude.chiral:85`), refuses with
     `ed-missing` at zero and `ed-repeated` above one, and replaces it with
@@ -389,7 +413,7 @@ step 7 are where they bind.
     applied and the text equals the input, it refuses with `ed-unchanged`.
     An empty needle is `ed-missing`, since `str-replace` returns the text
     unchanged on one (`:188-189`).
-  - `gj-write-path : Str -> Str -> I64` writes the text whole to a path the
+  - `(declare gj-write-path (=> Str Str I64))`, effectful, writes the text whole to a path the
     front end handed in, through `open-create` (`lib/ports/file.port:15`),
     then `write-fd` (`lib/ports/fd.port:35`), and `adopt-fd` then `fd-close`.
     It returns 0 or the negative errno. It writes only a path given on stdin
@@ -414,14 +438,19 @@ step 7 are where they bind.
 - **Check:** compiler blob identical. Phase 2 green.
 - **Size:** S. About 50 to 70 chirality lines.
 
-### Step 3: the builder library and the floor's own phase. Waits on step 2 and the spawn row
+### Step 3: the builder library and the floor's own phase. Waits on step 2 and `enforcement/N52`
 
-- **Waits on:** step 2, and the spawn row (`records/author-calls.md:703`).
-  This step holds `gj-run`'s first caller, and `gj-run` runs a child under a
-  deadline with stderr apart, which only that row builds. The row's arc seat
-  is the author's (B `enforcement/N52` or C2 a `concurrency` row,
-  [[decisions/decision-child-run-deadline]] §9). Nothing on the floor stands
-  in for it: no shell `timeout` around the ELF and no `2>file`.
+- **Waits on:** step 2, and `enforcement/N52`, the spawn row
+  (`records/author-calls.md:703`, ruled (B) 2026-10-04). This step holds
+  `gj-run`'s first caller, and `gj-run` runs a child under a deadline with
+  stderr apart, which only that row builds. The row's grace is ruled at
+  `:730` and its kill reaches escaped descendants by cgroup at `:731`. The
+  row is not yet written into [[arcs/enforcement-arc]]'s roster: the arc's
+  revisit writes it, then its design, audit, mint, SPEC and implement run
+  ([[decisions/decision-child-run-deadline]] §8). Nothing on the floor stands
+  in for it: no shell `timeout` around the ELF and no `2>file`. ⚑ *Read
+  "the spawn row", its seat B or C2 open with the author, until 2026-10-04
+  (SPEC audit); `:703` was ruled (B) the same day.*
 - **Target:** `tools/test/judge.sh` (new), `tools/test/gate-judge.sh` (new),
   `tools/test/samples/e208_probe.prog`, `e208_probe_hang.prog` and
   `e208_probe_streams.prog` (new),
@@ -436,7 +465,7 @@ step 7 are where they bind.
   - `e208_floor_judge.chiral` is a fixture judge, its entry
     `e208_floor_judge-main`. `gate-judge.sh` builds it through `judge_build`
     and hands it the probe ELF's path and the mutant
-    probes' paths on stdin. It holds rows F1 to F5, each a constant under a
+    probes' paths on stdin. It holds rows F1 to F8, each a constant under a
     `pv-meaning` label citing the probe's source:
     - F1: the exit code.
     - F2: the stdout bytes, compared with `bytes=?`.
@@ -452,30 +481,36 @@ step 7 are where they bind.
       matches the other's.
     - F8: an `ex-has` on F7's `ob-stderr` with a needle inside it passes, and
       one with a needle absent from it fails. Mutant M-H, a scratch `lib/` in
-      which `ex-has` always passes, turns F8's second half green.
+      which `ex-has` always passes, turns F8's second half green, so F8 reads
+    red under it.
   - Mutant M-T removes the deadline from F6's `gj-run` call: a scratch copy
     of the fixture judge whose F6 deadline is longer than the outer one below
-    (or the unbounded form, if the spawn row keeps one,
+    (or the unbounded form, if `N52` keeps one,
     [[decisions/decision-child-run-deadline]] §8). The mutant judge is never
     run bare. The fixture judge runs it through `gj-run` under an outer
-    deadline, so the mutant's hang ends as the outer `gj-timed-out`, the
-    group kill reaching the probe it started (FD-114: a group kill reaches
-    every member that has not called `setsid`), and the row pins that arm.
-    The suite cannot hang on it. Both deadlines' unit and form are the spawn
-    row's to fix; the fixture states its two values beside F6 and M-T, the
-    outer one larger.
+    deadline, so the mutant's hang ends as the outer `gj-timed-out`, and the
+    row pins that arm. The kill reaches the hanging probe the mutant judge
+    started: neither the mutant judge nor `e208_probe_hang.prog` calls
+    `setsid`, so both stay in the group a group kill reaches (FD-114 §2), and
+    `N52` kills the child's cgroup in any case (`records/author-calls.md:731`).
+    The suite cannot hang on it. Both deadlines' unit and form are `N52`'s to
+    fix; the fixture states its two values beside F6 and M-T, the outer one
+    larger. ⚑ *Read "FD-114: a group kill reaches every member that has not
+    called `setsid`" until 2026-10-04 (SPEC audit); FD-114 §2 says a
+    descendant that calls `setsid` again leaves the group, and the reach here
+    holds because neither process calls it.*
   - **The stack limit reaches the child.** `gate-judge.sh` starts the
     fixture judge under `ulimit -s unlimited`, and the probes it spawns run
     with the same limit. `RLIMIT_STACK` is inherited across `fork` and kept
-    across `execve` unless the process resets it, measured 2026-10-04 by a
-    shell probe: a parent at `ulimit -s unlimited` (outer default 8192) gave
+    across `execve` unless the process resets it (LXRLIMIT:403-404, pinned
+    under FD-100), and measured 2026-10-04 by a shell probe: a parent at `ulimit -s unlimited` (outer default 8192) gave
     `unlimited` to a forked child and to a grandchild after `exec`, and
     `/proc/self/limits` read `Max stack size unlimited`. The spawn path sets
     none: `nb-cmd-child` (`lib/lowering/tal/sys.chiral:1221-1232`) calls only
     `dup2`, `close` and `execve`, and `grep -n 'rlimit'` over `sys.chiral`,
-    `lib/runtime/proc.chiral` and `target-linux.manifest` finds nothing. The
-    spawn row edits that path, and its design states whether the inherited
-    limit is kept.
+    `lib/runtime/proc.chiral` and `target-linux.manifest` finds nothing.
+    `N52` edits that path, and its design states whether the inherited limit
+    is kept.
   - Mutant M-S builds the fixture judge from a scratch `lib/` in which
     `gj-run` hands the stderr bytes to `out` and the stdout bytes to `err`.
     F7 must go red.
@@ -486,8 +521,9 @@ step 7 are where they bind.
     `judge.sh` whose compiler line reads `${CHIRALITY_COMPILE:-…}`, and the
     build must fail.
   - The floor mutant M-F builds the fixture judge from a scratch `lib/` in
-    which `obs-cmp`'s `ob-stdout` arm returns `ck-pass` unconditionally. F3
-    must then read green, so M-F kills the comparison.
+    which `obs-cmp`'s `ob-stdout` arm returns `ck-pass` unconditionally. F3's
+    one-byte-longer probe then compares equal, so F3 reads red and M-F is
+    killed on it.
   - The phase takes the number first free at this step's commit, under the
     2026-09-06 ruling (`tools/test/run-tests.sh:348-351`): a number is taken
     when it collides with no `run_phase` line and no claim a SPEC or gate
