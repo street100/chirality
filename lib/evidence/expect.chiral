@@ -1,0 +1,133 @@
+; expect (E208 step 1) -- the test floor's PURE core: provenance, observation,
+; the expectation and its check, and the one rendering of an observation. Moved
+; byte for byte out of lib/evidence/test-floor.chiral, whose header (:18-21)
+; asked for this split on ddc.chiral:1-5's precedent. It imports the preludes and
+; evidence/ddc and nothing else, so a judge importing it carries no compiler in
+; its closure (E208 SPEC §2, the Q5 closure condition).
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+; for `bytes=?`, which `obs-cmp` compares `ob-bytes` with (see test-floor.chiral's
+; import of the same module for why the provenance sum is named `ExProv`).
+(import "evidence/ddc")
+
+; ===========================================================================
+; 1. PROVENANCE -- where the expected value came from, as a closed sum.
+;    testing-floors.md:166-177 ranks four sources and :179 calls an unlabelled
+;    rank 4 a finding. As a sum, "unlabelled" is not constructible.
+; ===========================================================================
+(data ExProv ()
+  (pv-external (tool Str) (ver Str))       ; rank 1 -- an independent implementation
+                                           ;   with independent semantics. The only
+                                           ;   rank that survives rewriting the
+                                           ;   thing under test.
+  (pv-fixed    (path Str) (digest Bytes))  ; rank 2 -- a fixed committed artifact, or
+                                           ;   a reference outside BOTH legs. This is
+                                           ;   what caught E161 G0.
+  (pv-meaning  (law Str))                  ; rank 3 -- follows from the meaning of the
+                                           ;   form, written down before running.
+  (pv-derived  (why Str)))                 ; rank 4 -- implementation-derived AND
+                                           ;   labelled: the label is a REQUIRED
+                                           ;   argument, so :179's unlabelled
+                                           ;   rank 4 is not writable. ⚑ Narrowly:
+                                           ;   the ARITY is what is enforced, not
+                                           ;   the content -- `Str` has an empty
+                                           ;   value and `(pv-derived "")` builds
+                                           ;   and ranks 4 (measured 2026-08-25).
+                                           ;   An empty label is a visible empty
+                                           ;   label; an omitted one is not
+                                           ;   expressible.
+
+; total, and deliberately WITHOUT a default arm: a fifth source must force every
+; rank policy in this file to be revisited rather than silently rank "unknown".
+(def prov-rank (-> ExProv I64)
+  (lam (p)
+    (case p
+      ((pv-external t v) 1)
+      ((pv-fixed pa d)   2)
+      ((pv-meaning l)    3)
+      ((pv-derived w)    4))))
+
+; ===========================================================================
+; 2. OBSERVATION -- behaviour, never a rendering. E166 shipped 68 text
+;    assertions that pinned an INVERTED comparison for two sessions: the
+;    printout matched while the bytes were wrong. There is deliberately no
+;    `ob-text` arm, so a rendering cannot be the deciding value.
+; ===========================================================================
+(data Obs ()
+  (ob-exit  (code I64))                    ; the process said this
+  (ob-bytes (b Bytes))                     ; the emitter produced these bytes
+  (ob-int   (v I64)))                      ; the evaluator returned this
+
+(data CheckR () (ck-pass) (ck-fail (got Obs) (want Obs)))
+
+; Structural: the OUTER case has one arm per `Obs` constructor and no default,
+; so a new observation kind breaks this function instead of falling through it.
+; Mismatched constructors are a failure, not an error -- comparing an exit code
+; against bytes is a real answer to a real question, and the answer is no.
+; Argument order is `want` then `got` -- the same order `ex-check` calls it in
+; (`(obs-cmp want got)`, the file's one caller of it from an `Expect`). ⚑ `ck-fail` REPORTS in the OTHER order: its fields are `(got, want)`,
+; so the constructor calls below read `(ck-fail got want)`. That is deliberate --
+; a comparison is asked want-first and a failure is reported got-first, because
+; a report leads with what happened -- and the two orders are written down here
+; precisely because E166's inverted comparison is what happens when an order is
+; left to the reader. (This sentence used to say `ck-fail` reports in the same
+; order, which is the confusion it exists to prevent; corrected 2026-08-25.)
+(def obs-cmp (-> Obs Obs CheckR)
+  (lam (want got)
+    (case want
+      ((ob-exit w)  (case got ((ob-exit g)  (case (=i w g)     (true (ck-pass)) (false (ck-fail got want))))
+                              (_             (ck-fail got want))))
+      ((ob-bytes w) (case got ((ob-bytes g) (case (bytes=? w g) (true (ck-pass)) (false (ck-fail got want))))
+                              (_             (ck-fail got want))))
+      ((ob-int w)   (case got ((ob-int g)   (case (=i w g)     (true (ck-pass)) (false (ck-fail got want))))
+                              (_             (ck-fail got want)))))))
+
+; ===========================================================================
+; 3. AN EXPECTATION IS A VALUE, AND JUDGMENT IS PURE. `ex` has no arity that
+;    omits the provenance, so an unlabelled expectation cannot be written.
+;    `check` takes no capability: it cannot manufacture an `Obs`, only compare
+;    one a crossing already produced.
+; ===========================================================================
+
+; WHAT THE EXPECTATION IS ABOUT, as a closed sum rather than a `Str` whose
+; meaning varies by caller. Step 4 shipped `(what Str)` and the gatherer read
+; it as a PATH while `diff-expect` wrote a LABEL into it -- a which-of-N riding
+; in a string, which docs/pattern-boundary-sums.md makes a finding rather than a
+; style preference ("retype every boundary classification as a closed sum, parse
+; once, reasons as values"). The consequence was not cosmetic: `observe-exs`
+; would `openat` a differential's label, get `-ENOENT`, and score the gate
+; inadequate for a reason that was never about the file system.
+;
+; Retyped, the compiler enumerates the two cases at every consumer, and the one
+; consumer that can only handle one of them has to say so out loud.
+(data ObsKey ()
+  (obk-root  (path Str))    ; a root program at this path. BUILDING AND RUNNING it
+                            ; is what produces the observation, so `observe` can
+                            ; gather this one on its own.
+  (obk-given (label Str)))  ; the observation was produced ELSEWHERE -- a
+                            ; differential asked its legs, a harness read a file --
+                            ; and this only NAMES it. No gatherer can make it.
+
+; rendering only, and deliberately not the deciding value (section 2's rule).
+(def obk-show (-> ObsKey Str)
+  (lam (k)
+    (case k
+      ((obk-root p)  p)
+      ((obk-given l) l))))
+
+(data Expect () (ex (what ObsKey) (want Obs) (src ExProv)))
+
+(def ex-check (-> Expect Obs CheckR)
+  (lam (e got)
+    (case e ((ex what want src) (obs-cmp want got)))))
+
+; The `Obs` rendering below is diagnostics and nothing else -- E166 shipped 68
+; assertions on a rendering and pinned an inverted comparison for two sessions.
+(def obs-show (-> Obs Str)
+  (lam (o)
+    (case o
+      ((ob-exit c)  (str-cat "exit " (i64->str c)))
+      ((ob-bytes b) (str-cat "bytes:" (i64->str (blen b))))
+      ((ob-int v)   (str-cat "int " (i64->str v))))))

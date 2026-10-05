@@ -34,7 +34,7 @@ Measured 2026-10-03 at `db52aa3`.
 
 - **Bank:** [[banks/verification]] Shard 7 (`docs/banks/verification.md:260-270`)
   holds the run-the-mutant rule and its typed carrier: E168's `Gate` cannot be
-  built without a `MutRun` (`lib/evidence/test-floor.chiral:530`). No bank
+  built without a `MutRun` (`lib/evidence/test-floor.chiral:423`). No bank
   shard derives which gates an element owes. The concept is FD-73's and has no
   bank; the shards below are its parts, and none is a premise-to-fixture
   census.

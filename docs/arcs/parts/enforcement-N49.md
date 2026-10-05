@@ -40,8 +40,8 @@ scratchpad. Nothing under `lib/`, `prog/` or `bin/` was written.
 
 - **Bank:** [[banks/verification]] Shard 7 holds the run-the-mutant rule and its
   typed carrier. `MutRun` is `(mu-killed (label Str) (base Obs) (mutated Obs))`
-  or `(mu-survived (label Str) (obs Obs))` (`lib/evidence/test-floor.chiral:530-532`),
-  and a `Gate` cannot be built without one (`:501-503`). The bank has no shard
+  or `(mu-survived (label Str) (obs Obs))` (`lib/evidence/test-floor.chiral:423-425`),
+  and a `Gate` cannot be built without one (`:394-396`). The bank has no shard
   that derives a mutant set. The concept is FD-73's; the shards below are its
   parts, and `N48`'s part records the same absence on the gate side.
 

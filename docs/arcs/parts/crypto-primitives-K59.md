@@ -39,7 +39,7 @@ sum of shards, each in its own home, usually mostly built.
 
 - **Bank:** [[banks/verification]] (`docs/banks/INDEX.md:33`), since the row's
   new work is a gate. Shard 7 (`docs/banks/verification.md:260`) ranks an
-  expected side (`lib/evidence/test-floor.chiral:52-61`): `pv-fixed`, a
+  expected side (`lib/evidence/expect.chiral:21-30`): `pv-fixed`, a
   committed published artifact, ranks above `pv-meaning`, a law, and
   `pv-derived`, an implementation-derived number, ranks last. Rules 1 and 2 of
   `docs/definitions/testing-floors.md:108-124` price a differential: it covers
@@ -255,7 +255,7 @@ what the gate's reference is.
 - **Form:** Shape A, with a table of (secret, coefficients, shares) rows this
   tree computes and declares as vectors, which FD-106 calls *"this tree's own"*.
 - **Costs:** expected values from the module are `pv-derived`, the lowest rank
-  (`lib/evidence/test-floor.chiral:61`). Expected values from the table
+  (`lib/evidence/expect.chiral:30`). Expected values from the table
   reference duplicate check group 1. Measured, every mutant here is already
   convicted by groups 1 to 3.
 - **Forbids:** nothing. It buys a published-looking table with no publication

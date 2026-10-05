@@ -43,8 +43,8 @@ Measured 2026-10-04 at `eb46ae3`.
 
 | what exists | where | rung | reached by |
 |---|---|---|---|
-| `ExProv`, the provenance sum; `pv-fixed (path Str) (digest Bytes)` is rank 2 | `lib/evidence/test-floor.chiral:51-56`, rank at `:75-79` | IMPLEMENTED | the test floor, E168 |
-| `or-fixed`, which opens the path and compares the digest against the **whole file's bytes**: *"The digest IS the bytes and no hash is invented"*. Before that, *"a rank-2 anchor was a path plus an argument nothing consulted"* | `lib/evidence/test-floor.chiral:349-367` | IMPLEMENTED | `tools/test/samples/e168_rank_floor.prog` |
+| `ExProv`, the provenance sum; `pv-fixed (path Str) (digest Bytes)` is rank 2 | `lib/evidence/expect.chiral:20-25`, rank at `:44-48` | IMPLEMENTED | the test floor, E168 |
+| `or-fixed`, which opens the path and compares the digest against the **whole file's bytes**: *"The digest IS the bytes and no hash is invented"*. Before that, *"a rank-2 anchor was a path plus an argument nothing consulted"* | `lib/evidence/test-floor.chiral:242-260` | IMPLEMENTED | `tools/test/samples/e168_rank_floor.prog` |
 | the anchor admission test. Clause 3: the digest is carried in chirality source, and an anchor small enough to sit in the gate *"is its own digest"*. Clause 5: the anchor is *"small enough to review"* | `docs/definitions/testing-floors.md:353-371` | ruled | every `pv-fixed` anchor |
 | a hash in `lib/` | `grep -rl sha256 lib/` returns 0 files. The only digest is FNV-1a-64 at `lib/protocol/apc.chiral:43` | **absent** | — |
 | the pins: 1378 `.meta` files, each carrying a `sha256` and a line count. `xlat.sh verify` recomputes every one | `.planning/sources/`; `tools/xlat/xlat.sh:105-118` | built, shell tool | `ledger-lint` check AL, by hand |
@@ -113,7 +113,7 @@ What no row, SPEC or element holds:
    gate would write this alone.
 2. **Native authentication of a pin.** Under `pv-fixed` the digest has to be
    checked, since a digest nothing consults has lost *"the whole rank's meaning"*
-   (`lib/evidence/test-floor.chiral:350-352`). Today the only native check
+   (`lib/evidence/test-floor.chiral:243-245`). Today the only native check
    compares whole bytes, and `lib/` holds no hash. Embedding the whole file as
    its digest means 53,683 to 2,685,438 bytes inside judge source, which fails
    clause 5 (`docs/definitions/testing-floors.md:368-370`). Phase 38's sha256
@@ -201,7 +201,7 @@ precedent, reads the pin directly.
 > shell gate checks the pin's sha256 first (`tools/test/keccak-p.sh:122-131`), and
 > that check ports with the gate. `lib/` holds no hash (0 files), and the floor's
 > one native check compares the file's whole bytes
-> (`lib/evidence/test-floor.chiral:358-367`), which for a 110 KB to 2.7 MB pin
+> (`lib/evidence/test-floor.chiral:251-260`), which for a 110 KB to 2.7 MB pin
 > fails "small enough to review" (`docs/definitions/testing-floors.md:368-370`).
 > Options: **(a)** a SHA-256 written in chirality as a test-tier instrument in
 > `lib/evidence/`, checking every pin's `.meta` digest. It is a second hash

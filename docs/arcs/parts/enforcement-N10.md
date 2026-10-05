@@ -105,10 +105,10 @@ under test; the judge is bash, built by nobody.
 
 | what exists | where | rung | reached by |
 |---|---|---|---|
-| the native test floor: `Expect` with provenance, `Gate` that cannot be built without a `MutRun`, a pure `gate-verdict` fold, `Suite` | `lib/evidence/test-floor.chiral:51-75`, `:641`, `:749`, `:774`; 1,023 lines | IMPLEMENTED | `prog/test-runner.prog:28`, Phase 2. **Its own gate, Phase 12, is unported** (`tools/test/run-tests.sh:22` marks it NOT PORTED and the run prints it under `not ported`; `lowering-and-emit/LE22`, `docs/arcs/lowering-and-emit-arc.md:267`) |
-| observation kinds: exit code, emitted bytes, evaluator value; no text arm by rule | `test-floor.chiral:89-92`, rule at `:83-87` | IMPLEMENTED | the same |
-| build-and-run in process: `run-src` compiles with the floor's own compiled-in `compile-all` | `test-floor.chiral:223-228`; import at `:34` | IMPLEMENTED | `observe` `:601`, `mut-run` `:615` |
-| run an ELF, exit code back | `run-elf`, `test-floor.chiral:192`; lowered as `nb-run-elf`, `lib/lowering/tal/sys.chiral:441-450` | ENFORCED | Phase 2 |
+| the native test floor: `Expect` with provenance, `Gate` that cannot be built without a `MutRun`, a pure `gate-verdict` fold, `Suite` | `lib/evidence/expect.chiral:20-44`, `test-floor.chiral:534`, `:642`, `:667`; 1,023 lines | IMPLEMENTED | `prog/test-runner.prog:28`, Phase 2. **Its own gate, Phase 12, is unported** (`tools/test/run-tests.sh:22` marks it NOT PORTED and the run prints it under `not ported`; `lowering-and-emit/LE22`, `docs/arcs/lowering-and-emit-arc.md:267`) |
+| observation kinds: exit code, emitted bytes, evaluator value; no text arm by rule | `expect.chiral:58-61`, rule at `:52-56` | IMPLEMENTED | the same |
+| build-and-run in process: `run-src` compiles with the floor's own compiled-in `compile-all` | `test-floor.chiral:116-121`; import at `:38` | IMPLEMENTED | `observe` `:494`, `mut-run` `:508` |
+| run an ELF, exit code back | `run-elf`, `test-floor.chiral:85`; lowered as `nb-run-elf`, `lib/lowering/tal/sys.chiral:441-450` | ENFORCED | Phase 2 |
 | spawn a program by argv and capture its stdout | `proc-spawn`, `lib/runtime/proc.chiral:121-129`, `Child`'s `io` at `:33`; lowered natively, `lib/lowering/tal/crossing-wraps.chiral:54` | IMPLEMENTED. Measured this run: `prog/samples/a5_proc_spawn.prog` built by `bin/chirality-bin` prints `hi` and exits 42 | Phase 7 as a compile-only root. ⚑ Audit 2026-10-03: also `lib/evidence/harness.chiral`, 28 lines, which spawns the evicted Python suite, judges nothing and is imported by nothing |
 | feed a child's stdin | `run-filter`, `proc.chiral:133-148`, takes `input` and never uses it | absent | nothing. `tool-authority/TA8` (`docs/arcs/tool-authority-arc.md:206`) rows a caller-supplied descriptor set |
 | read a file | `openat` plus `read-fd-all` | ENFORCED | every probe |
@@ -116,7 +116,7 @@ under test; the judge is bash, built by nobody.
 | make a directory, unlink | no extern in `lib/ports/`; E149, `fs-mut`, ledger `design` (`docs/elements/ledger.md:216`) | absent | |
 | directory walk | E148, `zero-python/Z2`, ledger `design` | absent | |
 | argv | E150, `zero-python/Z3`, ledger `design`; `/proc/self/cmdline` works today | SEEDED | nothing |
-| module resolution in chirality | `bundle-src`, `lib/module/resolve.chiral:395`; outside the compiler's closure (61 modules in `prog/compiler.prog`'s blob, `module/resolve` not among them, measured this run) | IMPLEMENTED | `test-floor.chiral:44`. The build path uses `bin/chirality-resolve.sh`, sourced by 28 files under `tools/` and `bin/` today (`PRB-59` read 25) |
+| module resolution in chirality | `bundle-src`, `lib/module/resolve.chiral:395`; outside the compiler's closure (61 modules in `prog/compiler.prog`'s blob, `module/resolve` not among them, measured this run) | IMPLEMENTED | `test-floor.chiral:48`. The build path uses `bin/chirality-resolve.sh`, sourced by 28 files under `tools/` and `bin/` today (`PRB-59` read 25) |
 | a mutant compiler built by the promoted binary, then put under a phase | `tools/test/mutant.sh:87`, `:146`, `:168` via `CHIRALITY_COMPILE` | IMPLEMENTED; library half under the suite | phases 3, 4, 6 |
 | the dispatch table and its witness | `run_phase`, `tools/test/run-tests.sh:125-143`; 22 dispatch lines; `tools/test/registration.sh` | ENFORCED | `run-tests.sh` runs the witness after the table |
 | the tally | `ok()` and `bad()` defined once per script, **24 copies** (`grep -hE '^(ok\|bad)\(\)' tools/test/*.sh`) | ENFORCED | `run_phase` parses `N passed, M failed` from each log |
@@ -172,8 +172,8 @@ tree does not have.
 1. **A native judge floor.** A judge program built by the promoted binary that
    reads the artifacts a front end built, runs them, compares against constants
    it holds, and prints the tally `run_phase` parses. `Obs` has no arm for a
-   child's stdout (`test-floor.chiral:89-92`), `run-src` compiles with the
-   judge's own compiled-in compiler (`:223-228`), which is the wrong compiler
+   child's stdout (`expect.chiral:58-61`), `run-src` compiles with the
+   judge's own compiled-in compiler (`test-floor.chiral:116-121`), which is the wrong compiler
    for a gate whose subject is `$CC`, and nothing builds a judge with the
    promoted binary as a rule.
 2. **An adoption witness.** Nothing reddens when a native judge exists and no
@@ -270,7 +270,7 @@ wave-1 revisit opens (residue table), open since as `N39` and `N40`. The roster 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
 | 1 | Who builds a native judge | **RESOLVED → the promoted `bin/chirality-bin`, never `$CC`** | the practice at `tools/test/mutant.sh:87`, `:146`, kept as a condition by the ruled row `records/author-calls.md:545`; the building-binary axis is the one the draft grades attestable (`docs/decisions/decision-formulation-distinctness.md:75`). This settles the harness and the witness, whose subject is the dispatch table. It does not settle Q5 |
-| 2 | How a child's stdout is observed | **RESOLVED → as bytes, compared byte for byte against a constant carrying an `ExProv` label** | `Obs`'s refusal of a text arm (`test-floor.chiral:83-87`) is aimed at a rendering deciding a verdict. The probe idiom already decides on printed values against constants (`apply-word.sh:34-36`), and moving the comparison native changes the judge's language and leaves what is observed alone. The SPEC names the arm |
+| 2 | How a child's stdout is observed | **RESOLVED → as bytes, compared byte for byte against a constant carrying an `ExProv` label** | `Obs`'s refusal of a text arm (`expect.chiral:52-56`) is aimed at a rendering deciding a verdict. The probe idiom already decides on printed values against constants (`apply-word.sh:34-36`), and moving the comparison native changes the judge's language and leaves what is observed alone. The SPEC names the arm |
 | 3 | Which phase number a ported gate takes | **RESOLVED → it keeps its number** | a port repoints a dispatch line. The numbering rule is ruled (`records/author-calls.md` row *"Which suite phase number a new gate takes"*, `ruled` 2026-09-06; `tools/test/run-tests.sh:348-351`) |
 | 4 | Whether this row is one element | **RESOLVED → one element now, two rows owed** | §3's cut. The two rows are open as `enforcement/N39` and `N40` (`docs/arcs/enforcement-arc.md:593-594`) |
 | 5 | May a gate's judgment of compiler output move into a native judge on the building-binary axis alone, before `independent-judgment/J1` is ruled? | **RESOLVED → yes; J1 holds no port back** | ⚑ 2026-10-03: read NEEDS-AUTHOR until the author ruled it, *"im pretty sure all gates should be chirality"* (`records/author-calls.md:545`). J1 (`docs/arcs/independent-judgment-arc.md:105`) judges a pair of distinct judgment cores and the tree has one, so it has nothing to apply to yet. Two conditions stay, against mistakes and not an adversary: a judge is built by the promoted binary (Q1), and its import closure holds no module that defines what it judges. The ports, `enforcement/N39`, start after this element, on its floor. The independence from a backdoored chirality binary that a bash judge gave is given up; the tree claims its gates against error only (`docs/definitions/status-ledger.md:179-182`) |

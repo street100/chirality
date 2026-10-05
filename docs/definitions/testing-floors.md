@@ -347,7 +347,7 @@ because it is text in a committed file rather than anything either leg emits.
 constant across two runs is what caught a defect a provider-vs-provider
 differential could not see, which is rank 2 by its second clause — *a reference
 outside BOTH legs*, the form the built floor records at
-`lib/evidence/test-floor.chiral:56-58`. The rank-2 definition above is not
+`lib/evidence/expect.chiral:25-27`. The rank-2 definition above is not
 loosened to fit this instance; the instance was described wrongly.
 
 **The admission test for a NEW anchor.** The old wording survived because it

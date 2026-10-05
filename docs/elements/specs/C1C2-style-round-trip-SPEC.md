@@ -282,7 +282,7 @@ than a prediction.
   prelude has no `append`.
 - ⚑ **Two corrections to the example's §5 snippet, both found by compiling it.**
   The snippet does not type-check as written.
-  1. `(let ((l0 nil))` fails with `load: cannot infer type parameters of nil`. It must be `(let ((l0 (the (List I64) nil)))`, the idiom `lib/evidence/test-floor.chiral:779` already uses.
+  1. `(let ((l0 nil))` fails with `load: cannot infer type parameters of nil`. It must be `(let ((l0 (the (List I64) nil)))`, the idiom `lib/evidence/test-floor.chiral:672` already uses.
   2. The `case` pattern `((face name fg bg attrs))` binds `attrs` to the `I64` field and shadows the `Attrs` constructor of the same name. In `face->attrs` (step 3) that fails with `load: cannot apply a non-function`. **Every pattern over `Face` in the new code binds the field as `at`.** In `face-params` the rename is optional and is taken anyway, so one spelling covers both files.
 - **Measured:** the E175 fixture's output is **byte-identical** across the split,
   841 bytes before and after, `cmp` clean.

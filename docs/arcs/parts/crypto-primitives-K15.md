@@ -52,7 +52,7 @@ place. `bdd0441` is one commit past the scaffold `a873aef` and touches
   opinion, and it is CUT (`docs/banks/verification.md:206-212`;
   `docs/definitions/testing-floors.md:71`;
   `docs/decisions/decision-scope.md:115`). Shard 7, expectation provenance
-  (`lib/evidence/test-floor.chiral:51-61`), gives each gate's expected side a
+  (`lib/evidence/expect.chiral:20-30`), gives each gate's expected side a
   rank: `pv-fixed` for a committed artifact and its digest, `pv-meaning` for a
   value that follows from a published law. The bank sets two cautions that this
   design has to answer. A differential covers only what lies below its branch

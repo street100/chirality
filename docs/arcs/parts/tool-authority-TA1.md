@@ -71,10 +71,10 @@ No caller passes a flag, because the type has no place for one.
 
 Closure column measured by `chirality_blob_file lib:prog <root>`, counting
 `(end-module "ports/file")` at line start. Three more call sites reach the
-resolver's declaration by import: `lib/evidence/test-floor.chiral:359`, `:603`,
+resolver's declaration by import: `lib/evidence/test-floor.chiral:252`, `:496`,
 and `tools/test/samples/e170_resolve_observe.prog:41`. The floor's header records
 why it cannot declare its own: *"a duplicate extern is `load: extern
-redeclared: openat` (measured)"* (`lib/evidence/test-floor.chiral:184-186`).
+redeclared: openat` (measured)"* (`lib/evidence/test-floor.chiral:77-79`).
 None of the six files spawns a process (0 matches for `proc-spawn`, `run-elf`,
 `raw-proc-spawn`, `spawn-in-pty`, `run-filter` in each).
 
@@ -298,9 +298,9 @@ NEEDS-AUTHOR: none.
    `open-ro`/`nb-sys-open-ro`, and the sibling comment at `sys.chiral:648`
    with them. `sys.chiral:34` untouched.
 3. The six declaration lines replaced by `(import "ports/file")`; the comments
-   at `resolve.chiral:47-48` and `test-floor.chiral:35`, `:184-190` restated.
+   at `resolve.chiral:47-48` and `test-floor.chiral:39`, `:77-83` restated.
 4. The 11 call sites in 8 files renamed: `resolve.chiral:201`,
-   `test-floor.chiral:359`, `:603`, `e106_drain_control.prog:34-36`,
+   `test-floor.chiral:252`, `:496`, `e106_drain_control.prog:34-36`,
    `wield.prog:37`, `paren-audit.prog:213`, `prose-lint.prog:233`,
    `shape-census.prog:596`, `e170_resolve_observe.prog:41`. A grep of
    `nb-sys-openat` and of `openat` as a called name across `lib/`, `prog/`,

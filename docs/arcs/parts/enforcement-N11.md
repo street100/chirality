@@ -133,8 +133,8 @@ declaration, `transport.sh:34-37`.
 | the two-sources witness: directory against dispatch table, one declaration bit living in the file it describes | `tools/test/registration.sh:22-40`, `:103-104` | ENFORCED | `run-tests.sh:397` after the table |
 | a counted loop, so a loop whose body never ran is a FAIL | `registration.sh:57-60` (GA-19) | ENFORCED | registration M1 |
 | needles assembled, so the checker's own source cannot satisfy its check | `registration.sh:77-82` | ENFORCED | registration |
-| native: a `Gate` cannot be built without a `MutRun` | `lib/evidence/test-floor.chiral:501-503`, `:641` | IMPLEMENTED | Phase 2 only |
-| the native type's limit: one `MutRun` per gate, public constructors | `test-floor.chiral:506-513`, `:530-532`; `docs/definitions/testing-floors.md:389-390` | stated | nothing |
+| native: a `Gate` cannot be built without a `MutRun` | `lib/evidence/test-floor.chiral:394-396`, `:534` | IMPLEMENTED | Phase 2 only |
+| the native type's limit: one `MutRun` per gate, public constructors | `test-floor.chiral:399-406`, `:423-425`; `docs/definitions/testing-floors.md:389-390` | stated | nothing |
 | the per-row verdict vector N10's port protocol asks for | `docs/arcs/parts/enforcement-N10.md:237-242` | DESIGNED | nothing |
 | the hand audit | [[records/gate-audit]], 26 rows; three passes in 2026-09-04 and -05 | record | nothing re-derives it |
 
@@ -224,11 +224,11 @@ fold reads both), deriving either set (`N48`, `N49`), and the `PEND` gates' disp
 
 ### Shape N, per-row `MutRun` on the native floor
 - **Form:** every gate a `Gate` value, with `Gate`'s single `adequacy` field
-  (`test-floor.chiral:641`) widened to one `MutRun` per check.
+  (`test-floor.chiral:534`) widened to one `MutRun` per check.
 - **Costs:** the whole tier ported, which is `N39`'s programme on N10's floor;
   N10's Q5 holds no port on `J1` (`docs/arcs/parts/enforcement-N10.md:275`).
 - **Forbids:** omission per row by construction. It inherits the floor's
-  forgeability (`test-floor.chiral:506-513`). This is the endpoint, and it
+  forgeability (`test-floor.chiral:399-406`). This is the endpoint, and it
   waits on every port. Deferred, and the trace is the evidence format a
   port carries over.
 
@@ -311,7 +311,7 @@ class fold (`enforcement/N21`), the gate ports (N10's residue).
 | a falsifier for each of `profile-target.sh`'s eleven uncovered rows; Q6 is ruled, cost exempts none and picks the tier (`records/author-calls.md:549`) | PRB-56, `OPEN` (`records/lenses/problems.md:784`); Reading 2 | enforcement, requirement 6 |
 | a falsifier for `linear-mint.sh`'s 22 uncovered rows; GA-07 reads `FIXED` over ten of 32 | `records/gate-audit.md:174`; Reading 2 | enforcement, requirement 6 |
 | the three `PEND` gates' mutants reach a run: `shape-census.sh` held on its R2 ruling (`:3`), `opt-census.sh` and `tal-check.sh` on phase numbers | registration output this run | enforcement, requirements 3 and 6 |
-| E168's `Gate` carries one `MutRun` per gate, so the native floor quantifies over gates and a port to it loses per-row coverage | `lib/evidence/test-floor.chiral:641` | enforcement, beside `N10` |
+| E168's `Gate` carries one `MutRun` per gate, so the native floor quantifies over gates and a port to it loses per-row coverage | `lib/evidence/test-floor.chiral:534` | enforcement, beside `N10` |
 
 ### Drift against the brief, the row and the tree
 

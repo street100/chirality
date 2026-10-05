@@ -39,7 +39,7 @@ sum of shards, each in its own home, usually mostly built.
   gate. Shard 5, the Python oracle, is CUT (`docs/banks/verification.md:206-207`),
   so no outside implementation is a gate's expected side. Shard 7, expectation
   provenance and the run-the-mutant rule (`:260`), ranks an expected side
-  (`lib/evidence/test-floor.chiral:51-52`). Rule 1 of
+  (`lib/evidence/expect.chiral:20-21`). Rule 1 of
   `docs/definitions/testing-floors.md:108` and Rule 2 at `:115-124` price a
   differential. No bank covers a MAC or a field: the kernel is one module and
   needs none.

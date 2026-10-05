@@ -51,7 +51,7 @@ there on sit one lower than at `4da2dad`.
   [[banks/verification]] Shard 7, the run-the-mutant rule, *"every gate row
   names a mutant and runs it"* (`docs/banks/verification.md:260-264`), built
   structurally only for gates on E168's floor, where `Gate` cannot be formed
-  without a `MutRun` (`lib/evidence/test-floor.chiral:641`). This row applies
+  without a `MutRun` (`lib/evidence/test-floor.chiral:534`). This row applies
   that shard to the document that reports rungs, which is a cross-cut between
   the shard and [[status-ledger]]. Nothing in the bank re-derives a ledger row,
   so no phantom is named here.

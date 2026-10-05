@@ -145,7 +145,7 @@ All on 2026-10-04 at `3d64f26`.
 | all pins together | `ls -l .planning/sources/*.txt`, bytes summed | 158,023,164 B over 1450 pins |
 | gates reading a pin | `grep -l 'planning/sources' tools/test/*.sh` | one, `tools/test/keccak-p.sh`, with `sha256sum` at `:124`. Five more scripts call `sha256sum` to pin neighbouring gate scripts (`render-doc.sh:510`, `pretty.sh:488`, `row.sh:665`, `doc.sh:595`, `face.sh:547`) and read no publication |
 | a hash in `lib/` | `grep -rliE 'sha-?256\|sha2\|crc32' lib`; `ls lib/crypto` | none; `chacha.chiral`, `keccak-p.chiral`, `poly1305.chiral` |
-| the floor's one native check | `lib/evidence/test-floor.chiral:358-367` | `or-fixed` compares a file's whole bytes with `bytes=?` |
+| the floor's one native check | `lib/evidence/test-floor.chiral:251-260` | `or-fixed` compares a file's whole bytes with `bytes=?` |
 | who writes the trusted copy | `tools/xlat/xlat.sh:97`, `:113` | `sha256sum` at pin time. `xlat.sh` re-checks drift with the same tool |
 
 ## 8. What it leaves open
@@ -225,7 +225,7 @@ may not depend on git history. `:547` still removes both forms.
 | e3 | holds, with `:553` added |
 | the home | holds. `docs/arcs/crypto-primitives-arc.md:1302` already files *"the sha256 pins in `.planning/sources/*.meta`"* under *"Tooling, no adversary"* and sends trust carried in code to `K65`. A hash that checks those pins is that tooling. The roadmap places it the same way (`.planning/E208-UNBLOCK-ROADMAP.md:123`) |
 | `pair` | holds, and §5's reason needs a fix. The hash does not need `pin-open`. Its gate needs the reader's parsers, and `pin-open` needs the hash. With §8's split, the hash and the parsers can be built without `pin-open`. The hash cannot be built without the parsers, which belong to the reader. So the halves cannot be built apart, which is the test at [[decisions/decision-primitive-with-consumer]] `:89-91`. §5's *"Each half needs the other"* should name the parsers |
-| `lib/evidence/` and the closure | holds. No compiler module imports `lib/evidence/`, and `lib/module/resolve.chiral` names it only in comments (`:60`, `:409`). The directory does import the compiler: `lib/evidence/test-floor.chiral:34` and `:44` import `lowering/compile-all` and `module/resolve`. So the rule is that the hash module imports no crypto module and no compiler module, and the directory does not enforce it |
+| `lib/evidence/` and the closure | holds. No compiler module imports `lib/evidence/`, and `lib/module/resolve.chiral` names it only in comments (`:60`, `:409`). The directory does import the compiler: `lib/evidence/test-floor.chiral:38` and `:48` import `lowering/compile-all` and `module/resolve`. So the rule is that the hash module imports no crypto module and no compiler module, and the directory does not enforce it |
 | a source assumption | none found. FD-105's pins bake in a trusted copy of the digest, which the tracked `.meta` line is |
 | an unlisted option | none survives. Giving each judge its own authentication by the probe under test works only for a judge whose subject is a hash, so it serves the SHA-256 and `E206` and leaves every other judge without one |
 | §7's measurements | re-read and they hold: 1450 `.meta` files, 1450 with a `sha256:` line; `KATSHAKE256.txt` 2,685,438 B; 158,023,164 B over 1450 pins; `keccak-p.sh` the one gate naming `planning/sources`, `sha256sum` at `:124`; `xlat.sh:97` writes the line and `:113` re-checks it |

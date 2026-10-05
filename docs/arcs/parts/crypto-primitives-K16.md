@@ -51,7 +51,7 @@ Measured 2026-10-04 at `ccbd29b`. Each line below was opened at the cited place.
   (`docs/banks/verification.md:137`), is the suite the gate runs in. Shard 7,
   expectation provenance and the run-the-mutant rule (`:260-264`), is the rule
   *"every gate row names a mutant and runs it"*, built for gates written on the
-  test floor as `ExProv` (`lib/evidence/test-floor.chiral:51-61`). No bank names
+  test floor as `ExProv` (`lib/evidence/expect.chiral:20-30`). No bank names
   Keccak. The permutation's own shards are the translation, E205's module, E205's
   gate and the arc's gate section, all listed below.
 

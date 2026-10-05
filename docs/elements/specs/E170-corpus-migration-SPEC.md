@@ -78,7 +78,7 @@ than re-run, the date is written down instead.
   is a defect in E168, and none is fixed by writing more suites.
   1. **The floor cannot ask an external leg.** `oracle-ask` answers `or-ccomp` /
      `or-gcc` / `or-rocq` with `ob-nobuild "an external leg the harness runs, not
-     this floor: …"` (`test-floor.chiral:287-289`), so `differ` yields
+     this floor: …"` (`test-floor.chiral:180-182`), so `differ` yields
      `df-unasked` and `diff-expect` returns `ex-refused (xr-unasked …)`. The two
      askable ids are `or-native` (rank 4) and `or-fixed` (rank 2). → **D6**.
   2. **`observe-exs` truncates at the first `obk-given`** — it returns an EMPTY
@@ -149,7 +149,7 @@ gates whose checks are
 does **not** call `test-main`; it calls `suite-fold`, which the floor already
 documents for exactly this: *"`suite-fold` takes the observations rather than
 making them, which is what lets a second chirality build or the Rocq leg re-judge
-the SAME observations without re-running anything"* (`test-floor.chiral:654-657`).
+the SAME observations without re-running anything"* (`test-floor.chiral:547-550`).
 The one new entry point is `suite-main (=> (List Suite) (List (List Obs)) I64)`
 beside `test-main` — same `report` + exit code, no `Builder`, because nothing is
 built.
@@ -171,7 +171,7 @@ refusals: baseline 4 (an `or-fixed` leg and an `or-native` leg can never
 **What the seam does NOT prove — stated as narrowly as the floor states its own
 limits.** It does **not** prove the leg ran. The generated file is written by the
 harness, and a hand-edited copy type-checks identically — **the same rung
-`mu-killed` already occupies**, where `test-floor.chiral:425-443` records that a
+`mu-killed` already occupies**, where `test-floor.chiral:318-336` records that a
 hand-written `MutRun` compiles and scores green, deliberately, because five of
 E168's own Phase-12 fixtures build them from literals. It does not prove the
 recorded observation is gcc's: nothing signs it, and the floor never sees gcc.
@@ -213,15 +213,15 @@ nothing:**
 **And the rank stays 1, for a stated reason rather than by default.** `prov-rank`
 ranks the **provenance of the expected value**, not the identity of whoever
 carried it: `pv-external` is *"an independent implementation with independent
-semantics"* (`test-floor.chiral:41-44`), and gcc 12.2.0 is that whether the floor
+semantics"* (`expect.chiral:21-22`), and gcc 12.2.0 is that whether the floor
 watched it or a harness transcribed it. The floor already admits foreign
 observations by construction — `obk-given` exists precisely to name *"an
-observation somebody else made"* (`:130-132`) — so a transcribed external verdict
+observation somebody else made"* (`:109-111`) — so a transcribed external verdict
 is a rank-1 claim at the floor's own **detection** rung, the same rung a
 hand-written `MutRun` occupies and for the same reason. What rank 1 must NOT be
 is *unfalsifiable*, and that is what step 1 buys: the claim is either fresh or it
 is missing, and missing is loud. Unforgeability is E171's and E80's, named in
-`test-floor.chiral:439-443`; nothing here waits on either.
+`test-floor.chiral:332-336`; nothing here waits on either.
 
 ### D7 — what generates the `(List Mig)`, and why the gate can fail
 
@@ -294,7 +294,7 @@ which the stub does not touch, not by the mutant. The two laws are each other's
 check; that is why there are two.
 
 *(b) This gate's `MutRun` cannot be produced by `mut-run`, and the reason is
-structural.* `mut-run` (`test-floor.chiral:501-515`) observes the **base by
+structural.* `mut-run` (`test-floor.chiral:394-408`) observes the **base by
 PATH** — through `observe`, which W0.2 makes resolve — and the **mutant by
 self-contained TEXT** through `run-src`, which W0.2 leaves unchanged. But
 `corpus-count.chiral` is a root that imports both the generated survey and
@@ -437,7 +437,7 @@ discipline (`docs/testing-floors.md:204-214`).
 | **G1** | The floor observes a root **with imports**: new fixture `prog/samples/e170_imported_root.chiral` (imports `prelude`, exits 42) is `ob-ok (ob-exit 42)`. | **3** — `pv-meaning "the file's own main returns 42"`. In-gate `MutRun`: the import-free one-liner returning 41 (`test-runner.chiral:64`'s idiom) → `mu-killed`. | Revert W0.2: `observe` hands the raw file bytes to `run-src` ⇒ `ob-nobuild` ⇒ observation list short ⇒ `g-inadequate (in-unobserved (obk-root …))`. Today, before W0.2, that is the live behaviour — the row **cannot pass** at baseline, which is what makes it a gate. |
 | **G2** | An **edited fixture is refused**: `scaffold/tests/fixed/` holds a committed fixture and a negative control whose bytes differ from the digest carried in chirality source. | **2** — `pv-fixed (path, digest)`; the fixture is its own digest (D11, `testing-floors.md:250-252`), minted by gcc or by hand, **never by ccomp** (D2). | Drop the `bytes=?` comparison from `oracle-ask`'s `or-fixed` arm ⇒ the negative control is accepted ⇒ the row goes green with a tampered fixture. (Before W0.3 the comparison does not exist, so the row starts red.) |
 | **G3** | `ledger-lint` **check S** fires on a `pv-fixed`/`or-fixed` path that is gitignored, untracked, or digest-less. | **3** — `pv-meaning`: admission clauses 1–3 are properties of git, not of a run (`testing-floors.md:246-252`). | Add `(or-fixed "scaffold/build/blob.chiral" …)` to a sample: check S must fire — that path exists (708,039 B) and `git check-ignore -v` answers `.gitignore:8`, measured 2026-08-25. Then delete check S: the sample passes lint, and rank-2 laundering is live again. **Negative control, and it is the half that was missing:** on the tree as W0.4 leaves it, check S must report **zero** — `grep -rn '(or-fixed "\|(pv-fixed "' --include=*.chiral .` finds exactly one literal today (`e168_rank_floor.chiral:60`, illustrative), and W0.4 converts it in the same commit (D9). A lint that ships with a standing finding is a lint people learn to read past. |
-| **G4** | The **conservation gate** is green at zero migrations and red on an unrecorded deletion. | **3** — `pv-meaning "the corpus is a finite measured set and the migration conserves it"`, over 79 files / 709 functions measured 2026-08-23 and re-measured 2026-08-25. | **Harness-run mutant, recorded through D6's seam** (it cannot be an in-gate `mut-run`: that observes the base by PATH and the mutant by self-contained TEXT — `test-floor.chiral:501-515` — while `corpus-count.chiral` imports the survey and the records; D7 corrects this). Rewrite the generated survey with `survey-files` decremented by one, rebuild and re-run: base `ob-exit 0`, mutant `ob-exit 1` ⇒ `mu-killed`. **That same mutant IS the tautology conviction:** a `corpus-count` that does not really read the survey exits 0 either way ⇒ `mu-survived` ⇒ `g-inadequate` before a check runs. ⚑ *The `mig-state`-stub construction this cell used to carry does NOT work and is retired — at zero migrations the stub changes neither side, so the mutant is `mu-killed` with it in place (D7 (a)); what the stub launders is caught by the FUNCTION law, not by this mutant.* ⚑ *Does NOT prove:* that a dynamically generated test was preserved — `test_stack_args_compile_run.py`'s 5 cases are invisible to the counting method on both sides (D10, D14). ⚑ *Per **D15**, the law this row gates is PER-FILE, so the rank-3 `pv-meaning` reads "the corpus is a finite measured set and the migration conserves it FILE BY FILE"; the survey mutant is unchanged (decrement one file's row) and so is the tautology argument it carries.* |
+| **G4** | The **conservation gate** is green at zero migrations and red on an unrecorded deletion. | **3** — `pv-meaning "the corpus is a finite measured set and the migration conserves it"`, over 79 files / 709 functions measured 2026-08-23 and re-measured 2026-08-25. | **Harness-run mutant, recorded through D6's seam** (it cannot be an in-gate `mut-run`: that observes the base by PATH and the mutant by self-contained TEXT — `test-floor.chiral:394-408` — while `corpus-count.chiral` imports the survey and the records; D7 corrects this). Rewrite the generated survey with `survey-files` decremented by one, rebuild and re-run: base `ob-exit 0`, mutant `ob-exit 1` ⇒ `mu-killed`. **That same mutant IS the tautology conviction:** a `corpus-count` that does not really read the survey exits 0 either way ⇒ `mu-survived` ⇒ `g-inadequate` before a check runs. ⚑ *The `mig-state`-stub construction this cell used to carry does NOT work and is retired — at zero migrations the stub changes neither side, so the mutant is `mu-killed` with it in place (D7 (a)); what the stub launders is caught by the FUNCTION law, not by this mutant.* ⚑ *Does NOT prove:* that a dynamically generated test was preserved — `test_stack_args_compile_run.py`'s 5 cases are invisible to the counting method on both sides (D10, D14). ⚑ *Per **D15**, the law this row gates is PER-FILE, so the rank-3 `pv-meaning` reads "the corpus is a finite measured set and the migration conserves it FILE BY FILE"; the survey mutant is unchanged (decrement one file's row) and so is the tautology argument it carries.* |
 | **G5** | The **C-leg recording seam** carries a rank-1 expectation into a gate and is judged. | **1** — `pv-external "gcc" "12.2.0"`, transcribed by the harness (D6). | (i) Delete `scaffold/build/generated/c-leg-obs.chiral` ⇒ the suite root fails to resolve ⇒ the phase fails loudly rather than skipping. (ii) Route the same gate through `test-main` instead of `suite-main` ⇒ `observe-exs` truncates at the `obk-given` (`:797`) ⇒ `g-inadequate (in-unobserved)` — the floor refusing the shortcut, which is *why* the seam is `suite-fold`. **(iii) the STALENESS mutant, which (i) does not cover and which the audit added:** write a `c-leg-obs.chiral` by hand carrying a green verdict, do **not** run the leg, and run the suite. It must fail — because `ddc-c-leg.sh` deletes the file as its first act and never re-created it, so the import does not resolve. Delete that `rm -f` and the run goes green off a file nobody's leg produced: deletion fails closed, staleness does not, and only the `rm -f` makes them the same attack (D6). |
 | **G6** | **E166's C leg still convicts byte-identically when its `Oracle` is passed as data** — the element's first target, handed over by E168 SPEC §6. | **1** — `pv-external`, G4 conviction at **1,077,624 B** under gcc 12.2.0 and ccomp 3.17 (`banks/verification.md` Shard 8; LEDGER E166 row). | ⚑ **Two mutants, because the row has two conjuncts and the recorded one falsifies only the first.** *(a) the leg still convicts* — ⚑ **D16 (author, 2026-08-25): CITED, NOT RE-RUN. E170 does not own this mutant.** For the record of what it is: re-invert `mach-c.chiral:138` (`((op-eqi) (c-infix "!="))` → `"=="`, line verified live 2026-08-25): one token, reversible, already run-and-reverted 2026-08-24 (`testing-floors.md:206-208`), F3 diverges on nearly every sample. **Its observation channel is `ddc-c-leg.sh`'s own F3/G4 — that is Phase 10, which gates this conjunct today with or without E170** — and it costs a full leg run (2m21s `--no-admission`, ≈3m45s full). It is a non-regression mutant, not evidence for anything E170 builds, and this cell says so rather than letting the row borrow Phase 10's strength. **D16 makes that the disposition and not just an observation: a mutant maintained in two elements rots in at least one, and the copy nobody runs is the one that stays green.** *(b) the `Oracle` is passed as DATA* — the conjunct E170 actually delivers, and it needs its own falsifier: change the recorded id in `c-leg-obs.chiral` from `(or-gcc "12.2.0")` to `(or-native "in-tree")` and re-run. `oid-prov` must turn the gate's provenance from `pv-external` (rank 1) into `pv-derived` (rank 4), and a gate carrying a differential with no rank ≤ 3 companion must fall to `g-inadequate (in-no-anchor)` — a one-value edit that moves the verdict is what "passed as data" means. If the verdict does not move, the id is decoration and the row is untestable. |
 | **G7** | The **terminal enumeration** works: deleting `or-python` makes the compiler name every residual site. | **3** — `pv-meaning`: ⛑ *the mechanism is **name resolution**, not exhaustiveness, and the SPEC had it wrong.* Measured 2026-08-25 with `scaffold/build/B1` on a three-constructor probe: an arm naming a constructor the sum does not have is refused **`load: branch names a non-constructor`**; a case missing an arm with no default is refused **`load: non-exhaustive case`**. Deleting `or-python` is caught by the **first** — every residual site names it (`oid-prov:228`, `id-eq:259`, `oracle-ask:286`) and stops loading. Exhaustiveness is what catches an ADDED constructor. Also corrected: `id-eq` (`:256-264`) is exhaustive in its OUTER case but every INNER case carries `(_ false)`, so "no default arm" was never true of it. | ⛑ *The stated mutant — add a `(_ …)` arm to `oid-prov` — **cannot fail**, and is retired: with the `((or-python) …)` arm present the load fails by NAME whether or not a default sits beside it, and with that arm deleted the case is exhaustive over the remaining five either way. A default arm changes nothing in either direction.* **The mutant that can fail:** *replace* `oid-prov`'s `((or-python) (pv-derived …))` arm with a `(_ (pv-derived …))` catch-all, then delete `or-python` from `OracleId`. The tree now loads clean, `oid-prov` silently keeps answering rank 4 for whatever falls through, and the terminal move "finishes" with the enumeration disarmed — laundering by **removing the name**, which is the only way it is available. Revert restores the refusal. |
@@ -506,7 +506,7 @@ discipline (`docs/testing-floors.md:204-214`).
     already names as the next crossing.
   - unforgeable `obk-given` observations and `MutRun`s — **E171** (a `->` body may
     not reach a crossing) and **E80** (the ambient build/exec externs), named in
-    place at `test-floor.chiral:439-443`. E170 ships at detection-rung.
+    place at `test-floor.chiral:332-336`. E170 ships at detection-rung.
   - `emit-core.chiral`'s external coverage — **E167**; behavioural coverage of
     `lower.chiral` — **E169**. Neither is a surviving opinion (D1).
   - the resolver fork cost — `.planning/BUILD-ORDER.md:555-565`, refused, **no
