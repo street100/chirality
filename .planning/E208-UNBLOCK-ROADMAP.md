@@ -239,3 +239,4 @@ reconcile leaves it standing:
 | 3, steps 2 and 2b | built 2026-10-05: `gate-judge.chiral` 330 lines, no extern (`1f997c2`, `d92a7ef`); blob 857,455 B cmp identical across both; suite 494 passed, gate PASSED before and after each; 2b's probe 11 passed, its mutant M-E killed by E2; rows E1-E6 land with step 3 |
 | 1c, closed | `E240` built (`89133aa`, `7c7686e`): C1==C2==C3 1,261,944 B, suite green under the candidate and after promotion |
 | 1b | `N52` minted `E241` (`fe675d1`); SPEC written (`1f997c2`), audit running; its build (steps 1-3, three rebuilds) gates `E208` step 3 |
+| 1b, E241 steps 1-2 | built. Step 1 `75a9ba8`/`e299c0e`, pin `c8e7bc2`. Step 2 source `bdf3a44`, promoted `526cab9` (C2 = C3 1,532,280 B; growth accounted, +20,480 B per output for 16 runtime entries), pin `1e62c68`; suite 494 passed, 96 roots, gate PASSED with the promoted binary. Owed: the cgroup probe, the crashed-runner GAP row, step 3 (`nb-run-elf`) |
