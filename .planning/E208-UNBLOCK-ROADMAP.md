@@ -235,3 +235,7 @@ reconcile leaves it standing:
 | 1b | `N52` opened (EN-56); its design landed in `4ec71cc`, audit next |
 | 3 | step 1 built, swept into `4ec71cc`: `lib/evidence/expect.chiral` 133 lines, `test-floor.chiral` 1023 to 908, compiler blob 857,342 B `cmp` identical, Phase 2 output identical, 26 e168/e170 fixtures 14 compiled and 12 refused with identical diagnostics, suite `exit=0` 494 passed before and after, 55 docs citations repointed in 21 files. Step 2 waits on `E240`, step 3 on `N52` |
 | 4 | waiting on wave 3 |
+
+| 3, steps 2 and 2b | built 2026-10-05: `gate-judge.chiral` 330 lines, no extern (`1f997c2`, `d92a7ef`); blob 857,455 B cmp identical across both; suite 494 passed, gate PASSED before and after each; 2b's probe 11 passed, its mutant M-E killed by E2; rows E1-E6 land with step 3 |
+| 1c, closed | `E240` built (`89133aa`, `7c7686e`): C1==C2==C3 1,261,944 B, suite green under the candidate and after promotion |
+| 1b | `N52` minted `E241` (`fe675d1`); SPEC written (`1f997c2`), audit running; its build (steps 1-3, three rebuilds) gates `E208` step 3 |
