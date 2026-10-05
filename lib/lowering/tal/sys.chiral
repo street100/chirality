@@ -355,6 +355,37 @@
     (t-seq (ti-const 6 12)
     (t-seq (ti-bput 2 6 5)
       (ti-ret 2))))))))))))))))))))))))))))))))))))))))))))))))
+; E241 step 1: pollfd3-fill(fa, fb, fc): the 3-entry pollfd array of the bounded
+; run's one loop, 24 bytes, laid out as nb-pollfd-fill-t's (fd i32@0, events
+; i16@4, revents i16@6; entry i at 8*i). events is POLLIN 1 on entries 0 and 1
+; (stdout, stderr) and POLLPRI 2 on entry 2 (cgroup.events, where POLLIN is
+; always set and a change of `populated` raises POLLPRI|POLLERR, FD-125 §1).
+; Each fd is biased by 2^32 before the u32 store so a negative fd is written as
+; its two's-complement word: an fd of -1 makes poll skip the entry, and the loop
+; drops a closed stream that way.
+(def nb-pollfd3-fill-t TIFn
+  (ti-fn "nb-pollfd3-fill" 3 10
+    (t-seq (ti-const 3 24)
+    (t-seq (ti-bnew 4 3)
+    (t-seq (ti-const 5 4294967296)
+    (t-seq (ti-prim 7 (op-add) 0 5)
+    (t-seq (ti-const 6 0)
+    (t-seq (ti-call 4 "nb-put-u32" (cons 4 (cons 6 (cons 7 nil))))
+    (t-seq (ti-prim 7 (op-add) 1 5)
+    (t-seq (ti-const 6 8)
+    (t-seq (ti-call 4 "nb-put-u32" (cons 4 (cons 6 (cons 7 nil))))
+    (t-seq (ti-prim 7 (op-add) 2 5)
+    (t-seq (ti-const 6 16)
+    (t-seq (ti-call 4 "nb-put-u32" (cons 4 (cons 6 (cons 7 nil))))
+    (t-seq (ti-const 9 1)
+    (t-seq (ti-const 6 4)
+    (t-seq (ti-bput 4 6 9)
+    (t-seq (ti-const 6 12)
+    (t-seq (ti-bput 4 6 9)
+    (t-seq (ti-const 9 2)
+    (t-seq (ti-const 6 20)
+    (t-seq (ti-bput 4 6 9)
+      (ti-ret 4)))))))))))))))))))))))
 
 ; send an open fd to a peer across a connected AF_UNIX socket: sendmsg(2) + a
 ; SCM_RIGHTS cmsghdr (E30, "the hard one"). Builds the cmsghdr/iovec/msghdr in
@@ -578,6 +609,35 @@
     (t-seq (ti-sys 2 33 (cons 0 (cons 1 nil)))
       (ti-ret 2))))
 
+; E241 step 1: kill(pid, sig) -> 0 (or -errno). The bounded run's first signal,
+; SIGTERM 15 on the direct child's pid at the deadline (FD-114 §5). Bare 2-arg
+; all-integer crossing, the nb-sys-dup2-t pattern. nr 62 (LXSYSTBL64:74).
+(def nb-sys-kill-t TIFn
+  (ti-fn "nb-sys-kill" 2 3
+    (t-seq (ti-sys 2 62 (cons 0 (cons 1 nil)))
+      (ti-ret 2))))
+
+; E241 step 1: mkdirat(AT_FDCWD=-100, path, mode) -> 0 (or -errno). Makes the
+; run's own cgroup directory; the errnos a caller meets there (EACCES, EEXIST,
+; ENOENT, EROFS, EAGAIN at cgroup.max.depth/descendants) are FD-125 §4. The path
+; (reg0) is a NUL-terminated byte cell, the nb-sys-open-ro-t pattern; mode is
+; reg1. nr 258 (LXSYSTBL64:270).
+(def nb-sys-mkdirat-t TIFn
+  (ti-fn "nb-sys-mkdirat" 2 5
+    (t-seq (ti-bptr 2 0)
+    (t-seq (ti-const 3 -100)
+    (t-seq (ti-sys 4 258 (cons 3 (cons 2 (cons 1 nil))))
+      (ti-ret 4))))))
+
+; E241 step 1: rmdir(path) -> 0 (or -errno). Removes the run's cgroup after the
+; reap; EBUSY while a live member or child cgroup remains, a zombie not counting
+; (FD-125 §3). Path (reg0) is a NUL-terminated byte cell. nr 84 (LXSYSTBL64:96).
+(def nb-sys-rmdir-t TIFn
+  (ti-fn "nb-sys-rmdir" 1 3
+    (t-seq (ti-bptr 1 0)
+    (t-seq (ti-sys 2 84 (cons 1 nil))
+      (ti-ret 2)))))
+
 ; rt_sigaction(signum, act, oldact, sigsetsize) -> 0 (or -errno): set a signal
 ; disposition. The handler arg (0=SIG_DFL, 1=SIG_IGN) is written as the 8-byte
 ; sa_handler at offset 0 of a fresh zeroed 152-byte struct sigaction cell
@@ -673,6 +733,23 @@
     (t-seq (ti-const 2 -100)
     (t-seq (ti-const 3 525122)
     (t-seq (ti-const 4 420)
+    (t-seq (ti-sys 5 257 (cons 2 (cons 1 (cons 3 (cons 4 nil)))))
+      (ti-ret 5))))))))
+
+; E241 step 1: nb-sys-open-wo-t: openat(AT_FDCWD=-100, path,
+;   O_WRONLY|O_CLOEXEC=0x80001=524289, 0) -> fd.
+; The write-only sibling of nb-sys-open-rw-t and nb-sys-open-create-t, for a
+; cgroup's cgroup.procs and cgroup.kill. cgroup.kill has a write handler and no
+; read, so the kernel gives it S_IWUSR alone (LXCGROUPC:1594-1609, :5612-5615)
+; and an O_RDWR open of it is refused without CAP_DAC_OVERRIDE (FD-125 §6).
+; O_WRONLY=0x1, O_CLOEXEC=0x80000 -> 0x80001 = 524289. Same nr 257 as the
+; other openat siblings (LXSYSTBL64:269). Path (reg0) is a NUL-terminated byte cell.
+(def nb-sys-open-wo-t TIFn
+  (ti-fn "nb-sys-open-wo" 1 6
+    (t-seq (ti-bptr 1 0)
+    (t-seq (ti-const 2 -100)
+    (t-seq (ti-const 3 524289)
+    (t-seq (ti-const 4 0)
     (t-seq (ti-sys 5 257 (cons 2 (cons 1 (cons 3 (cons 4 nil)))))
       (ti-ret 5))))))))
 
@@ -1340,4 +1417,4 @@
     (cons nb-sys-mprotect-t (cons nb-arena-fail-t (cons nb-arena-commit-t (cons nb-arena-grow-t (cons nb-sys-close-t (cons nb-sys-fcntl-t
       (cons nb-sys-mmap-t (cons nb-sys-munmap-t
         (cons nb-sys-memfd-t (cons nb-sys-ftruncate-t
-          (cons nb-sys-lseek-t (cons nb-sys-write-t (cons nb-sys-read-t (cons nb-sys-open-ro-t (cons nb-sys-winsz-t (cons nb-sys-tcgets-t (cons nb-sys-tcsets-t (cons nb-sys-winszw-t (cons nb-read-key-t (cons nb-sys-setsid-t (cons nb-sys-dup2-t (cons nb-sys-tiocsctty-t (cons nb-sys-ptsno-t (cons nb-sys-ptunlock-t (cons nb-sys-open-rw-t (cons nb-sys-open-create-t (cons nb-spawn-in-pty-t (cons nb-signal-t nil))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+          (cons nb-sys-lseek-t (cons nb-sys-write-t (cons nb-sys-read-t (cons nb-sys-open-ro-t (cons nb-sys-winsz-t (cons nb-sys-tcgets-t (cons nb-sys-tcsets-t (cons nb-sys-winszw-t (cons nb-read-key-t (cons nb-sys-setsid-t (cons nb-sys-dup2-t (cons nb-sys-tiocsctty-t (cons nb-sys-ptsno-t (cons nb-sys-ptunlock-t (cons nb-sys-open-rw-t (cons nb-sys-open-create-t (cons nb-spawn-in-pty-t (cons nb-signal-t (cons nb-sys-kill-t (cons nb-sys-mkdirat-t (cons nb-sys-rmdir-t (cons nb-sys-open-wo-t (cons nb-pollfd3-fill-t nil)))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))

@@ -59,4 +59,8 @@
     (cons (sys-row "nb-sys-dup2"          33)   ; T1: dup2
     (cons (sys-row "nb-sys-tiocsctty"     16)   ; T1: ioctl TIOCSCTTY
     (cons (sys-row "nb-signal"            13)   ; rt_sigaction(2): set a signal disposition
-          (nil)))))))))))))))))))))))))))))))))))))))))))
+    (cons (sys-row "nb-sys-kill"          62)   ; E241: kill, the bounded run's SIGTERM (LXSYSTBL64:74)
+    (cons (sys-row "nb-sys-mkdirat"      258)   ; E241: mkdirat, the run's own cgroup (LXSYSTBL64:270)
+    (cons (sys-row "nb-sys-rmdir"         84)   ; E241: rmdir, the cgroup removed after the reap (LXSYSTBL64:96)
+    (cons (sys-row "nb-sys-open-wo"      257)   ; E241: openat O_WRONLY|O_CLOEXEC sibling, cgroup.procs/cgroup.kill
+          (nil)))))))))))))))))))))))))))))))))))))))))))))))
