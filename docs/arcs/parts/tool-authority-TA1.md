@@ -22,13 +22,13 @@ updated: 2026-10-04
   `lib/ports/` declares it.
 - **Serves:** requirement 1 of [[arcs/tool-authority-arc]], *"Every
   name-to-descriptor crossing is declared inside `lib/ports/`."*
-  (`docs/arcs/tool-authority-arc.md:26`). This row discharges the `openat` half
+  (`docs/arcs/tool-authority-arc.md:150`). This row discharges the `openat` half
   of its observation; `raw-proc-spawn` is `TA2`'s.
 - **Goal:** [[goals/coding-agent]], condition 1.
-- **First consumer:** `E208`'s judge floor. Its step 2 reads tree files through
-  this crossing and waits on this row
-  (`docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md:316`,
-  FLAG at `:351-361`). A judge declares no `extern`
+- **First consumer:** `E208`'s judge floor. Its step 2
+  (`docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md:337`)
+  reads tree files through this crossing and waits on this row (`:393-410`). A
+  judge declares no `extern`
   (`records/author-calls.md:698`), so the crossing has to come from a `.port`.
 
 ## 2. What the tree holds
@@ -45,7 +45,7 @@ Measured 2026-10-04 at `3d0a48b`, uid 0.
 | what exists | where | rung | reached by |
 |---|---|---|---|
 | the registry's own rationale: a NAME becomes a descriptor only here, and naming `open-rw` is strictly more authority than naming `read` | `lib/ports/file.port:3-7` | IMPLEMENTED | text only |
-| `open-rw`, `open-create`, the two in-floor naming opens | `lib/ports/file.port:14`, `:15` | ENFORCED | 27 call sites in 17 files under `lib/`, `prog/`, `tools/test/` |
+| `open-rw`, `open-create`, the two in-floor naming opens | `lib/ports/file.port:14`, `:15` | ENFORCED | 25 call sites in 17 files under `lib/`, `prog/`, `tools/test/` |
 | the façade re-exports `ports/file` | `lib/ports/ports.chiral:35`, listed at `:19` | IMPLEMENTED | every importer of `ports/ports` |
 | the routing `"openat" -> "nb-sys-openat"` | `lib/lowering/tal/crossing-wraps.chiral:20` | ENFORCED | the erase pass |
 | the TAL body: `openat(AT_FDCWD=-100, path, 0, 0)`, flags constant **0**, so `O_RDONLY` with no `O_CLOEXEC` | `lib/lowering/tal/sys.chiral:27-37`, constant at `:34` | ENFORCED | `crossing-wraps:20` |
@@ -91,7 +91,7 @@ edit to compiler source and owes the build rule
 ### Why `open-rw` cannot serve the readers
 
 The E208 SPEC records the measurement at
-`docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md:241`: as uid
+`docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md:248`: as uid
 65534, `O_RDONLY` opened four tree files and `O_RDWR` was refused `EACCES` on
 all four; `O_RDWR` on the running `bin/chirality-bin` was refused `ETXTBSY`.
 Re-measured here as uid 0: `O_RDONLY` on `/proc/self/exe` returned fd 3 and
@@ -103,7 +103,7 @@ opens under any uid.
 
 | convention | where |
 |---|---|
-| every `.port` crossing is a named extern with a fixed type; no registry takes a mode or flag word as an argument | `lib/ports/*.port`, 51 externs (`docs/arcs/enforcement-arc.md:600`) |
+| every `.port` crossing is a named extern with a fixed type; no registry takes a mode or flag word as an argument | `lib/ports/*.port`, 51 externs (`docs/arcs/enforcement-arc.md:726`) |
 | a registry buys a naming boundary, what a module may name, at zero bytes | `lib/ports/fd.port:9-12`, `lib/ports/ports.chiral:26-29` |
 | the narrowing is structural because the refinement language is integer intervals and cannot express "this flag word lacks `O_RDWR`" | `docs/decisions/decision-tool-capability.md` §3 (`:67`), `lib/typing/refine.chiral:13-18` |
 | the registry boundary is a convention: a module reaches naming authority by writing one `extern` line | `docs/decisions/decision-tool-capability.md` §5 (`:132-150`) |
@@ -144,24 +144,36 @@ tree-wide placement (`TA12`) stay outside the delta.
 
 ## 4. The shapes
 
-Prior art, learned by `web_search` 2026-10-04 and **pinned by no `FD` row**
-(owed research, §5 Q6):
+Prior art, pinned by `records/findings.md` FD-124 (`:4180`), which answers §5
+Q6:
 
-- Go's `os` package offers `Open` (read-only), `Create`, and `OpenFile(name,
-  flag, perm)`, documented as the generalized call most users skip.
-- Rust's `std::fs` offers `File::open` (read-only), `File::create`, and the
-  `OpenOptions` builder whose booleans become the flag word.
-- CPython's `os.open(path, flags, mode)` takes the raw integer; the builtin
-  `open` takes a mode string.
-- WASI preview 1's `path_open` takes `oflags` and a rights mask, and the rights
-  granted are bounded by the rights of the directory descriptor it opens under.
+- Go's `os.Open` is one fixed call to the general one, `return
+  OpenFile(name, O_RDONLY, 0)` (FD-124 item 1, `GOOSFILE:390`), and `OpenFile`
+  is documented as *"the generalized open call; most users will use Open"*
+  (`GOOSFILE:403`).
+- Rust's `File::open` and `File::create` are *"aliases for commonly used
+  options"* of the `OpenOptions` builder (item 2, `RUSTSTDFS:251-252`), and
+  `File::open` is `OpenOptions::new().read(true).open(…)` (`RUSTSTDFS:585`).
+- CPython has no named read-only open. `os.open` takes the raw flag word and
+  the builtin `open` takes a mode string defaulting to `'r'` (item 3,
+  `PYOSOPEN:1340`, `PYOPENBUILTIN:1467`).
+- WASI preview 1 has one `path_open` taking `oflags` and a rights mask (item 4,
+  `WASIP1PATHOPEN:372-373`). The ceiling on a new descriptor's rights is the
+  directory descriptor's *inheriting* rights (`WASIP1RIGHTS:416`), and rights
+  only shrink (`WASIP1PATHOPEN:129`). Capsicum checks `openat`'s mode against
+  the directory descriptor's `CAP_READ` and `CAP_WRITE` (item 5,
+  `FBSDRIGHTS4:219`, `:273`).
 
-Each of the three languages offers both a named read-only open and a general
-flag-taking one. None of them ties authority to which open a module may name,
-so the general form widens nothing there. WASI ties read against write to the
-descriptor the caller holds, the attenuation chirality lacks until `TA9`.
-`records/findings.md` FD-71 pins Capsicum's rights mask (`:2679`) and WASI's
-component-model resources (`:2681`); no row pins `path_open`.
+Go and Rust offer a named read-only open defined as a call to a general
+flag-taking one, and CPython offers the general one alone. None of the three
+ties authority to which open a module may name, so the general form widens
+nothing there. The capability systems bound read against write by the rights a
+held descriptor carries, the attenuation chirality lacks until `TA9`. FD-124's
+bearing (`:4199`) is that no pinned source uses per-mode named crossings as the
+authority boundary: the ground for `open-ro` is `file.port:3-7`, the tree's
+own, and WASI's link-time capability (`WASICAPS:14`) is the nearest published
+idea. The queries FD-124 left unrun are its item 7 (`:4196`): capability-safe
+libraries (cap-std, E, Pony files), Landlock, `pledge(2)`, `fuchsia.io`.
 
 ### Shape A: placement under the current name
 
@@ -179,11 +191,12 @@ component-model resources (`:2681`); no row pins `path_open`.
   stating the access mode. The flag word's sentence is `TA3`'s. The wrapper is
   renamed `nb-sys-open-ro` to match its siblings: `crossing-wraps.chiral:20`,
   `sys.chiral:30-31` and its list entry at `:1343`,
-  `target-linux.manifest:46`. The flag constant at `sys.chiral:34` is untouched.
-  The 12 call sites in 10 files are renamed.
-- **Costs:** four lowering lines across three files beyond A, and 12 call-site
-  renames. Docs that name the crossing `openat` then read the syscall's name,
-  which stays true of the syscall.
+  `target-linux.manifest:46`, and the `open-rw` comment at `sys.chiral:648`
+  that names its read-only sibling. The flag constant at `sys.chiral:34` is
+  untouched. The 11 call sites in 8 files are renamed.
+- **Costs:** five lowering lines and one comment across three files beyond A,
+  and 11 call-site renames. Docs that name the crossing `openat` then read the
+  syscall's name, which stays true of the syscall.
 - **Forbids:** reading `openat` in source as a crossing. The name is left to the
   syscall all three wrappers issue. `TA4`'s outcome cannot falsify `open-ro`,
   since either flag word it picks keeps the access mode read-only.
@@ -195,7 +208,7 @@ component-model resources (`:2681`); no row pins `path_open`.
   `OpenOptions`, `OpenFile` and `os.open` form. One TAL body reads the mode.
   `open-rw` and `open-create` are retired into it.
 - **Costs:** a new TAL body that branches or masks; the two in-floor crossings
-  and their 27 call sites rewritten; `nb-spawn-in-pty`'s internal call to
+  and their 25 call sites rewritten; `nb-spawn-in-pty`'s internal call to
   `nb-sys-open-rw` (`sys.chiral:705`) rewired; a sum type in a `.port`.
 - **Forbids:** an import-level distinction between reading and writing. A
   module that may name the general open may write, create and truncate, the
@@ -210,7 +223,7 @@ component-model resources (`:2681`); no row pins `path_open`.
 - **Costs:** a tenth registry, a façade line and its comment.
 - **Forbids:** nothing reachable today. Every consumer in §2 imports
   `ports/ports` or reaches it through `lowering/compile-all`, and E208's floor
-  imports `ports/ports` (SPEC `:313`), so the façade hands each of them the
+  imports `ports/ports` (SPEC `:345`), so the façade hands each of them the
   writers anyway. The split stays available later without renaming anything.
 
 **The tree does not settle the shape.** A and B differ on a name the arc row
@@ -236,33 +249,45 @@ pipeline.
   Five of the import lines repeat a closure the module already has, and the
   resolver dedups (`seen-insert`, `lib/module/resolve.chiral:139`). In `e106` the
   import is what brings the crossing in.
-- **The cut lands as one commit.** Once `file.port` declares the crossing, the
-  five modules whose closure holds `ports/file` are refused at load by
-  `r-redeclared` (`lib/module/loader.chiral:475`) until their declaration is
-  gone, so the declaration and the six removals cannot land apart.
+- **The cut lands as one commit.** Under B the coupling is the routing rename.
+  `r-redeclared` (`lib/module/loader.chiral:475`) does not reach it, because
+  `open-ro` and `openat` are different names. Once `crossing-wraps.chiral:20`
+  keys `open-ro`, a call still spelled `openat` reaches no wrapper at erase
+  (`lib/lowering/tal/erase.chiral:220`) and falls to `prim not in native
+  subset: openat` (`:173`). A call whose declaration was replaced by the import
+  is unbound. So the rename, the declaration and the eleven call sites cannot
+  land apart. A surviving `(extern openat …)` with no caller is a different
+  case. It still loads, since its `=>` spine passes `load-extern-honest`
+  (`loader.chiral:464-467`), and Phase 7 never sees it. The land check
+  therefore runs the arc's requirement 1 grep.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
 | 1 | One general open with a mode, or a named crossing per mode | RESOLVED: named per mode | `lib/ports/file.port:3-7`; `docs/decisions/decision-tool-capability.md` §2, §3 |
-| 2 | The read-only crossing's name | RESOLVED: `open-ro`, wrapper `nb-sys-open-ro` | regularity, `docs/definitions/design-principles.md:22-24`; the siblings' names at `crossing-wraps.chiral:34-35`. The arc row's *"nothing under `lib/lowering/` moves"* owes a revisit against this |
+| 2 | The read-only crossing's name | RESOLVED: `open-ro`, wrapper `nb-sys-open-ro` | regularity, `docs/definitions/design-principles.md:22-24`; the siblings' names at `crossing-wraps.chiral:34-35`. The arc row's *"so nothing under `lib/lowering/` moves"* is a consequence it drew from the routing, and it holds under A only. One `revisit` of [[arcs/tool-authority-arc]] is owed, triggered by this mint and run before TA1's implement. Its scope: the `TA1` row (`docs/arcs/tool-authority-arc.md:199`), requirements 1 and 2 (`docs/arcs/tool-authority-arc.md:150-164`), the rows `TA3`, `TA4`, `TA9` and `TA13` that name the crossing `openat` or `nb-sys-openat` (`docs/arcs/tool-authority-arc.md:201-211`), and the G1/G2 baseline rows (`docs/arcs/tool-authority-arc.md:93-99`) |
 | 3 | Whether `open-ro` gains `O_CLOEXEC` | DEFERRED(`tool-authority/TA4`) | B keeps the constant at `sys.chiral:34` byte for byte |
 | 4 | The comment stating each opener's flag word | DEFERRED(`tool-authority/TA3`) | B states the access mode only |
 | 5 | The raw `close`, declared outside the floor at `resolve.chiral:50`, `e106:19`, `term.chiral:137` | DEFERRED(`tool-authority/TA15`) | `fd.port` declares only the linear `fd-close` (`:22`); placing the raw one is that row's |
-| 6 | Pins for §4's prior art: Go `os.Open`/`OpenFile`, Rust `File::open`/`OpenOptions`, CPython `os.open`, WASI preview 1 `path_open` | owed research | one `research` run returning an `FD` row; nothing is quoted here until pinned |
-| 7 | How the gate's ordering against E208 resolves | RESOLVED | `records/author-calls.md:546`: a gate that work needs before `E208` lands waits for `E208`. §6 states the order |
-| 8 | Whether TA1 and E208 step 2 mint as a cross-arc pair | RESOLVED: separately | TA1 builds alone and has six consumers before E208, so `docs/decisions/decision-primitive-with-consumer.md:126-128` (PRB-85) stays out of reach |
+| 6 | Pins for §4's prior art: Go `os.Open`/`OpenFile`, Rust `File::open`/`OpenOptions`, CPython `os.open`, WASI preview 1 `path_open` | RESOLVED: pinned | `records/findings.md` FD-124 (`:4180`), 12 pins. §4 quotes only from it. Its unrun queries (item 7, `:4196`) are named in §4 |
+| 7 | How the gate's ordering against E208 resolves | RESOLVED | `records/author-calls.md:546`: a gate that work needs before `E208` lands waits for `E208`. `E208` is minted (`docs/elements/catalog.md:657`) and its SPEC `audited`. The wait passes through `enforcement/N52`, an open roster row, and `docs/definitions/working-discipline.md:76-83` admits a roster row. §6 states the order |
+| 8 | Whether TA1 and E208 step 2 mint as a cross-arc pair | RESOLVED: separately | `docs/decisions/decision-primitive-with-consumer.md:100-102` rejects a primitive minted with no named consumer. TA1 has six consumers in the tree before E208, so it mints alone and the unruled cross-arc seat (`:126-128`, PRB-85) never comes up |
 
 NEEDS-AUTHOR: none.
 
 ## 6. The mint packet
 
-- **Elements:** one. The declaration and the six removals constrain each other
-  through `r-redeclared` and land in one commit; the gate is this element's.
+- **Elements:** one. The routing rename, the declaration, the six removals and
+  the eleven call sites constrain each other (§5) and land in one commit. The
+  gate is this element's.
 - **Band:** `E240-E259` per [[decisions/decision-lane-split]]; none drawn yet.
 - **Catalog row:**
-  `| E<NN> | **The read-only open declared in the floor: open-ro beside open-rw and open-create in lib/ports/file.port, routed to nb-sys-open-ro, and the six out-of-floor openat declarations replaced by imports of ports/file.** Flag word unchanged (O_RDONLY, AT_FDCWD); placement and name only | port | Go os.Open, Rust File::open (owed pin) | external | tool-authority req 1; E208 step 2 reads through it; a judge declares no extern (author-calls :698) | SH |`
+  `| E<NN> | **The read-only open declared in the floor: open-ro beside open-rw and open-create in lib/ports/file.port, routed to nb-sys-open-ro, and the six out-of-floor openat declarations replaced by imports of ports/file.** Flag word unchanged (O_RDONLY, AT_FDCWD); placement and name only | port | Go os.Open, Rust File::open (FD-124) | IMPL | tool-authority req 1; E208 step 2 reads through it; a judge declares no extern (author-calls :698) | SH |`
 - **Ledger row:**
-  `| E<NN> | port-placement | ports/file, lowering/tal/crossing-wraps, lowering/tal/sys, lowering/tal/target-linux, module/resolve | design | **open-ro in the floor.** One declaration, six sites import it. | tool-authority/TA1 | SH |`
+  `| E<NN> | open-ro | design | **open-ro in the floor.** One declaration in ports/file, routed to nb-sys-open-ro; six sites import it | tool-authority/TA1, E208 | SH |`
+  The ledger's columns are `E# | Module | State | Title | Cites | Track`
+  (`docs/elements/ledger.md:190`). `--mint` appends both rows at the end of each
+  file. The ledger row belongs under `## SYS · Syscall crossings`
+  (`docs/elements/ledger.md:188`).
 
 ### The build
 
@@ -270,30 +295,49 @@ NEEDS-AUTHOR: none.
    reads three crossings. `lib/ports/ports.chiral:19` lists `open-ro`.
 2. `crossing-wraps.chiral:20`, `sys.chiral:30-31` and `:1343`,
    `target-linux.manifest:46`: `openat`/`nb-sys-openat` renamed
-   `open-ro`/`nb-sys-open-ro`. `sys.chiral:34` untouched.
+   `open-ro`/`nb-sys-open-ro`, and the sibling comment at `sys.chiral:648`
+   with them. `sys.chiral:34` untouched.
 3. The six declaration lines replaced by `(import "ports/file")`; the comments
    at `resolve.chiral:47-48` and `test-floor.chiral:35`, `:184-190` restated.
-4. The 12 call sites renamed: `resolve.chiral:201`, `test-floor.chiral:359`,
-   `:603`, `e106_drain_control.prog:34-36`, `wield.prog:37`,
-   `paren-audit.prog:213`, `prose-lint.prog:233`, `shape-census.prog:596`,
-   `e170_resolve_observe.prog:41`.
+4. The 11 call sites in 8 files renamed: `resolve.chiral:201`,
+   `test-floor.chiral:359`, `:603`, `e106_drain_control.prog:34-36`,
+   `wield.prog:37`, `paren-audit.prog:213`, `prose-lint.prog:233`,
+   `shape-census.prog:596`, `e170_resolve_observe.prog:41`. A grep of
+   `nb-sys-openat` and of `openat` as a called name across `lib/`, `prog/`,
+   `tools/` and `bin/` finds no other code reference. `bin/chirality-bin` holds
+   the string once and is replaced at promotion.
 5. The build rule: `C1` from `bin/chirality-bin`, `C2` from `C1`, `cmp`,
-   promote. Emission is untouched, so the first agreement is expected at
-   `C1 == C2`; stop at `C4` (`working-discipline.md:36-50`).
-6. Docs repointed in the same commit: 37 citations in `docs/` name one of the
-   six declaration lines (`module/resolve.chiral:49` 7, `shape-census.prog:58`
-   6, each of the other four 6), plus the E208 SPEC's mentions of the read-only
-   `openat` and the arc's requirement 1 observation.
+   promote; stop at `C4` (`working-discipline.md:36-50`). The wrapper's label
+   is part of the native library every output carries
+   (`lib/ports/ports.chiral:26-29`), and `C1`'s copy was emitted by the old
+   compiler. If the label reaches the emitted bytes, the first agreement is
+   `C2 == C3`. If it does not, the first agreement is `C1 == C2`. Neither was
+   measured, and the commit names which one held.
+6. Docs repointed in the same commit. 25 citations in `docs/` name one of the
+   six declaration lines: 19 in [[arcs/tool-authority-arc]] and 6 in the E208
+   SPEC (`module/resolve.chiral:49` 5, each of the other five 4). The E208
+   SPEC's mentions of the read-only `openat` are repointed too. Six landed
+   docs name the wrapper `nb-sys-openat`: the E104 and E150 SPECs, the E104
+   and E123 examples, and the E150 rows in `catalog.md` and `ledger.md`. Each
+   gets a dated note that the wrapper is now `nb-sys-open-ro`. The arc's own
+   rows go to the revisit (§5 Q2). `records/` rows are dated history and stay.
 
-**Check at land.** Phase 7 compiles every `compile-main` root
-(`tools/test/run-tests.sh:175-196`), which refuses a missed call site as an
-unbound name and a surviving declaration as `r-redeclared`. The five `prog/`
-roots and `prog/resolve.prog` are each built by the promoted binary before and
-after and the ELFs compared; whether wrapper names reach the ELF was not
-measured, so a difference is named in the commit. Phase 5 green with the
-renamed manifest row. The redeclaration is run once by hand,
-`(extern open-ro (=> Bytes I64))` restored in `prog/wield.prog`, and its
-refusal text recorded in the commit message.
+**Check at land.** Phase 7 compiles every `compile-main` root under `lib/`
+and `prog/` (`tools/test/run-tests.sh:175-196`). That covers `prog/resolve.prog`
+and `prog/test-runner.prog`, which reach the resolver and the test floor, and
+it refuses a missed call site as unbound or as `prim not in native subset`
+(§5). Phase 7 reads nothing under `tools/test/`, so
+`tools/test/samples/e170_resolve_observe.prog` is built by hand with the
+promoted binary. Two greps close what no compile refuses. First, the arc's
+requirement 1 grep (`docs/arcs/tool-authority-arc.md:151`) returns zero.
+Second, `grep -rn 'nb-sys-openat' lib prog tools` returns zero. Phase 5 is green
+with the renamed manifest row. The five roots that declared `openat` and
+`prog/resolve.prog` are each built by the promoted binary before and after,
+and the ELFs compared. Whether wrapper names reach a program's ELF was not
+measured, so the commit names any difference. The redeclaration is run once
+by hand with `(extern open-ro (=> Bytes I64))` added to `prog/wield.prog`,
+whose closure holds `ports/file`, and the refusal text goes into the commit
+message.
 
 ### The gate, and its ordering against E208
 
@@ -314,12 +358,21 @@ Written natively on E208's floor, a fixture judge
 | M2: `open-ro`'s line deleted from `file.port` in a mutated source tree, judge rebuilt by the promoted binary | cheap | the judge's own build fails unbound, and row 4's fixture compiles |
 
 Rows 1 to 3 hold under any uid, since root does not bypass `ETXTBSY` (§2). The
-gate holds no count, so `docs/decisions/decision-census-gates.md`'s residue rule
-does not reach it. The tree-wide placement census is `TA12`'s.
+judge's ELF is written by the uid that runs it, so that uid may write it and
+the one refusal left to row 2 is the text-busy one. On an ELF the runner
+cannot write, `O_RDWR` is refused `EACCES` first, as the E208 SPEC measured
+(`:248`). The gate holds no count, so
+`docs/decisions/decision-census-gates.md`'s residue rule does not reach it. The
+tree-wide placement census is `TA12`'s.
 
 **Ordering.** E208 step 2 imports `open-ro` and waits on this element (SPEC
-`:351-361`). This gate needs E208's floor and builder, which land at E208 steps
-2 and 3 (`:305`, `:413`). The order:
+`:393-410`). This gate needs E208's floor and builder, which land at E208 steps
+2 and 3 (`:337`, `:466`). Steps 2 and 2b are held until step 3 can land in the
+same session (`:411-415`), and step 3 waits on `enforcement/N52`
+(`docs/arcs/enforcement-arc.md:606`, `open`, `unminted`). E208 is minted, and
+N52 is a roster row, which the deferral rule admits
+(`docs/definitions/working-discipline.md:76-83`). The wait therefore names
+scheduled work, and no `E#` in it is unminted. The order:
 
 1. TA1 lands, checked by Phase 7, Phase 5, the compiler fixpoint and the
    redeclaration run. Each is a permanent mechanism that stays in force after
@@ -331,11 +384,11 @@ Between 1 and 3 TA1 reads gated and unproven under
 `records/author-calls.md:549`. Nothing stands in for the gate: no throwaway
 judge and no shell check is written for the interval.
 
-- **Size:** about 13 source files and 35 lines (1 declaration, 2 header lines,
-  4 lowering lines, 6 replaced declarations, 12 renamed calls, about 10 comment
-  lines), one compiler generation cycle and promotion, and a docs pass over
-  about 15 files for 37 citations. The judge is about 60 lines. Basis: §2's
-  per-site census; each declaration site and call was read.
+- **Size:** 13 source files and about 35 lines (1 declaration, 2 header lines,
+  5 lowering lines, 6 replaced declarations, 11 renamed calls, about 10 comment
+  lines), one compiler generation cycle and promotion, and a docs pass over 8
+  files: 25 citations in two, and six wrapper-name notes. The judge is about 60
+  lines. Basis: §2's per-site census; each declaration site and call was read.
 - **Related:** [[arcs/tool-authority-arc]], [[banks/port]],
   [[decisions/decision-tool-capability]], `E208`, `tool-authority/TA3`, `TA4`,
   `TA9`, `TA12`, `TA13`, `TA15`.
