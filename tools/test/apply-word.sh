@@ -37,9 +37,10 @@
 #
 # ─── R6 NEEDS A BASELINE BINARY ─────────────────────────────────────────────
 # `bin/chirality-bin` is tracked, so the last promoted compiler is recoverable
-# from git.  E185_BASE_REV names the revision and defaults to `30b288b`, E200's
-# promotion.  It defaulted to `ccff8e8`, the last commit before E185's own
-# promotion, until E200 moved every root's bytes.  E185_BASE_CC overrides it
+# from git.  E185_BASE_REV names the revision and defaults to `e299c0e`, E241
+# step 1's promotion.  It defaulted to `ccff8e8`, the last commit before E185's
+# own promotion, until E200 moved every root's bytes, and then to `30b288b`,
+# E200's promotion, until E241 step 1 moved them again.  E185_BASE_CC overrides it
 # with a path.  With neither, R6 scores `nobase` and this script exits 1: an
 # unscored control is not a passing one.
 #
@@ -58,6 +59,16 @@
 # later.  The mutant rows below are where it has teeth: each builds a compiler
 # from a mutated lib/, and their pins say the $apply mutations leave the
 # fixture's bytes alone.
+#
+# ⚑ E241 STEP 1 IS THE SECOND SUCH CHANGE, AND THE PIN MOVED AGAIN.  Five
+# routines joined `native-lib` (nb-sys-kill, nb-sys-mkdirat, nb-sys-rmdir,
+# nb-sys-open-wo, nb-pollfd3-fill), the compiler grew from 1,261,944 to
+# 1,274,232 bytes, and the fixture's image moved without growing: 37,240 bytes
+# under both, differing from char 275.  Measured 2026-10-05 before the move:
+# 30b288b's binary and the one E241 replaced emit the fixture byte for byte, so
+# R6 was green up to this change and red only for it, with R1 to R5 ok.  The
+# default moves from `30b288b` to `e299c0e`, the commit holding the promoted
+# binary (its sources were swept into `75a9ba8` a commit earlier).
 #
 # ─── THE MUTANTS, AND ALL FIVE ARE SUBSTITUTIONS ────────────────────────────
 # `records/gate-audit.md` GA-19: deleting an arm makes the module non-exhaustive,
@@ -111,7 +122,7 @@ bad() { echo "  FAIL  $1"; fail=$((fail+1)); }
 
 # ─── the baseline compiler for R6 ───────────────────────────────────────────
 BASE_CC="${E185_BASE_CC:-}"
-BASE_REV="${E185_BASE_REV:-30b288b}"
+BASE_REV="${E185_BASE_REV:-e299c0e}"
 if [ -z "$BASE_CC" ] && [ -n "$BASE_REV" ]; then
   BASE_CC="$TMP/base-cc"
   if ! ( cd "$REPO" && git show "$BASE_REV:bin/chirality-bin" ) >"$BASE_CC" 2>/dev/null || [ ! -s "$BASE_CC" ]; then
