@@ -36,8 +36,7 @@
 ; for `read-fd-all` / `compile-all` -- the build-and-run body `observe` and the
 ; in-tree leg of `oracle-ask` are made of, and the same one `run-one` already uses.
 (import "lowering/compile-all")
-; for `bundle-src` / `res-err-msg` / `close` / `nul-byte` (E170 W0.2), and
-; `open-ro`, which it reaches through the resolver's import of `ports/file`.
+; for `bundle-src` / `res-err-msg` / `close` / `nul-byte` and, via ports/file, `open-ro`.
 ; `observe` compiled ONE FILE and did no resolution, so it could observe exactly
 ; the six import-free files in scaffold/samples/ and none of the other 62 -- and a
 ; chirality-in-chirality test needs `prelude` at minimum. The floor does not OWN
@@ -75,11 +74,10 @@
 ; the build-and-run authority itself is still ambient (E80's to reify); what
 ; changes here is that it is reached only with a cap in hand.
 ;
-; ⚑ `open-ro` / `close` / `nul-byte` are NOT redeclared here as of E170 W0.2,
-; and that is forced rather than tidy: a duplicate extern is `load: extern
-; redeclared: open-ro` (the refusal measured on `openat` before E240), and the
-; resolver this file now imports carries both -- `close` declared, `open-ro`
-; through its import of `ports/file` (E240) -- since it opens module files for a
+; ⚑ `open-ro` / `close` / `nul-byte` are NOT redeclared here (E170 W0.2): a
+; duplicate extern is `load: extern redeclared: open-ro` (measured, E240), and
+; the resolver this file imports carries both -- `close` declared, `open-ro`
+; through its import of `ports/file` (E240) -- as it opens module files for a
 ; living. `run-elf` is the floor's own, and it is the one authority the resolver
 ; does not carry: the resolver READS, this file READS AND RUNS. So the read is
 ; named in `ports/file` and the run here, which between them are the whole
