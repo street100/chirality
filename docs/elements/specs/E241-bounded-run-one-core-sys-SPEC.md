@@ -64,8 +64,8 @@ lines quoted below are today's.
 | `crossing-wraps.chiral:22`, `:24`, `:54`, `:56` | `run-elf`, `nb-poll`, `raw-proc-spawn`, `signal` | the same | agrees |
 | `lib/runtime/proc.chiral:20-23`, `:32-33`, `:41-43`, `:110`, `:117` | `SpawnErr` three arms, `Child` one stream, `ExitStatus` two arms, stale comments at `:3-7`, `:108-109`, `:116` | the same; `proc.chiral` imports only the prelude (`:12`) | agrees. `se-nocgroup` is the fourth arm, so the three existing tags keep their numbers |
 | `prog/shilpa/turn.chiral:35-36`, `:46`, `:63-67` | its own copy of `Child` and the extern | the same copy, matched at `:65-67` | **constrains**: the core builds a three-field `child` cell. The copy has to change in the same commit, or its pattern binds the wrong field |
-| `lib/evidence/test-floor.chiral:85`, `:106-110`, `:116-120` | `run-elf`'s `I64` and `ObsR`'s four arms | the same. `test-floor` does not import `runtime/proc`, so `SpawnErr` and `ExitStatus` are out of scope there | **constrains**: `test-floor` gains `(import "runtime/proc")` |
-| the `ObsR` consumers | not counted | six `case` sites match all four arms: `:313-322` (two), `:513-520` (two), `:802-806`, and `oracle-ask` at `:235-266`. The comment at `:99-105` refuses folding a new reason onto `ob-nobuild` as a which-of-N string | **constrains**: every site gains the new arms. A typed `RunEnd` carries them into `MutFail`. The design's "arms of their own" (§6 build step 4) is followed, and the refused run gets one too, as `E208`'s `gj-spawn-err` does |
+| `lib/evidence/test-floor.chiral:85`, `:106-110`, `:116-120` | `run-elf`'s `I64` and `ObsR`'s four arms | the same. `test-floor` does not import `runtime/proc`, so `SpawnErr` and `ExitStatus` are out of scope there. It takes `nul-byte` from `module/resolve` (`:39`, `:48`), which defines its own at `lib/module/resolve.chiral:54`, and `runtime/proc` defines another at `:91`; two defs of one name in one blob is `duplicate label` (`resolve.chiral:59-61`, and the reason `prog/shilpa/turn.chiral:24-26` copies the types instead of importing them) | **constrains**: `test-floor` gains `(import "runtime/proc")`, and in the same commit the resolver's copy is renamed, the precedent `resolve.chiral:56-63` set for `read-fd-all` ("the resolver copy is the one that moved"). Both modules are outside the compiler's closure, and the resolver's copy has one use (`:201`) where `proc.chiral`'s is used by `gate-judge.chiral:32` and the spawn path |
+| the `ObsR` consumers | not counted | six `case` sites in the floor match all four arms with no default: `:313-322` (two, the differ), `:512-520` (two, `mut-run`), and `observe-exs` at `:810-813` and `:821-824`, the second added by `E208` step 2's `ex-has` arm (`1f997c2`). `oracle-ask` (`:235-266`) and `run-src` (`:116-120`) build an `ObsR` and match none. Five fixtures outside the floor also match all four arms: `tools/test/samples/e168_cap_thread.prog:38-51`, `e168_reject_nocap.prog:24-27`, `e168_reject_port_twice.prog:19-22`, `e170_fixed_digest.prog:83-94`, `e170_resolve_observe.prog:74-82`. `mut-fail-show` (`:706-713`) matches every `MutFail` arm. The comment at `:99-105` refuses folding a new reason onto `ob-nobuild` as a which-of-N string | **constrains**: every site gains the new arms, the five fixtures and `mut-fail-show` included, since a `case` missing a constructor is refused (`non-exhaustive case`). A typed `RunEnd` carries them into `MutFail`. The design's "arms of their own" (§6 build step 4) is followed, and the refused run gets one too, as `E208`'s `gj-spawn-err` does |
 | the build closure | `sys.chiral` reaches `prog/compiler.prog:13` | `sys-linkage.chiral:22` → `compile-emit.chiral:17` → `compile-all.chiral:15` → `compiler.prog:13`. `proc.chiral` and `test-floor.chiral` are outside it (imported by `harness.chiral:7`, `a5_proc_spawn.prog:7`, `prog/test-runner.prog:29`) | agrees: one C4 rebuild, in the commit that edits `sys.chiral`, the manifest or `crossing-wraps.chiral` |
 | the names | `nb-run-bounded`, `nb-sys-kill`, `nb-sys-mkdirat`, `nb-sys-rmdir`, `Deadline`, `Grace`, `se-nocgroup`, `timed-out` | a `grep -rnw` over `lib` and `prog` finds none of them. `g-none` is taken as a constructor of `Guard` (`lib/typing/refine.chiral:141`) | **constrains**: constructors share a namespace across a blob that imports both, so `Grace`'s arms are `gr-none`, `gr-cleans`, `gr-untyped` |
 
@@ -88,7 +88,8 @@ signals are sent rather than once the members are dead, and exists from Linux
   helper (step 1); bit 16 of `Reap`'s `code` and `nb-wait`'s three-arm decode
   (steps 2 and 3); `gr-` names (step 3); `turn.chiral`'s copy in the same
   commit as `Child` (step 3); `test-floor`'s import and six `ObsR` sites
-  (step 4); `rmdir` after the reap, with the events fd closed first (step 2).
+  and the resolver's `nul-byte` renamed (step 3); `rmdir` after the reap, with
+  the events fd closed first (step 2).
 - **Refusals:** none. Every target admits Shape A, so `status` stays `draft`.
 
 ## 3. Change plan (ordered, commit-sized)
@@ -234,14 +235,29 @@ grace (§5), and FD-125 for every `cgroup.events`, `mkdirat`, `rmdir`,
 
 ### Step 3: `nb-run-elf` as the second wrapper, and the floor
 - **Target:** `sys.chiral:441-470`. `lib/evidence/test-floor.chiral:85`,
-  `:106-120`, the `ObsR` sites at `:235-266`, `:313-322`, `:513-520` and
-  `:802-806`, and `MutFail` (`:451-456`).
+  `:106-120`, the `ObsR` sites at `:313-322`, `:512-520`, `:810-813` and
+  `:821-824`, `MutFail` (`:451-456`) and `mut-fail-show` (`:706-713`).
+  `lib/module/resolve.chiral:54` and `:201`. The five fixtures of §2 that
+  match `ObsR` (`tools/test/samples/e168_cap_thread.prog`,
+  `e168_reject_nocap.prog`, `e168_reject_port_twice.prog`,
+  `e170_fixed_digest.prog`, `e170_resolve_observe.prog`).
+- **Order against `E208`:** `E208` step 2 landed first, at `1f997c2`: it gave
+  `Expect` the `ex-has` arm and `observe-exs` its second `ObsR` match
+  (`:821-824`), and wrote `gate-judge.chiral`, which imports `runtime/proc` and
+  not `module/resolve`. This step edits the floor after it, so the lines above
+  are read at that commit. The two touch different sums, `Expect` there and
+  `ObsR`/`MutFail` here, and the only shared site is `observe-exs`, which
+  gains `ob-ended` in both of its arms. `E208` step 2b edits only
+  `gate-judge.chiral` and does not collide.
 - **Change:** `nb-run-elf (elf deadline-ms grace-ms root)` calls the core with
   mode ELF and capture off, so the floor's children keep writing to the floor's
   own fds as today. It returns a `RunEnd` declared in `proc.chiral`:
   `(re-ended (s ExitStatus))` or `(re-refused (e SpawnErr))`. An exec failure
   is now `re-refused (se-noexec errno)`, no longer an exit code.
-  `test-floor` imports `runtime/proc`. The extern becomes
+  `test-floor` imports `runtime/proc`, and `resolve.chiral`'s `nul-byte` is
+  renamed `res-nul-byte` at `:54` and `:201`, so the floor's blob holds one
+  `nul-byte`, `proc.chiral`'s (§2); the floor's comments at `:39` and `:77`,
+  which say it takes `nul-byte` from the resolver, are corrected. The extern becomes
   `(extern run-elf (=> Bytes I64 I64 Str RunEnd))`. `ObsR` gains
   `(ob-ended (e RunEnd) (1 bld Builder))`, one typed arm in the place
   `:99-105` requires; `ob-nobuild` carries no new string. `run-src` passes
@@ -252,15 +268,26 @@ grace (§5), and FD-125 for every `cgroup.events`, `mkdirat`, `rmdir`,
   the base as `mu-unbuilt (mf-base-ended e)` and on the mutant as
   `mu-unbuilt (mf-mutant-ended e)` when it is a refusal. A mutant that was
   signaled or timed out goes to the arm a differing observation takes today,
-  since its end differs from the base's exit. `MutFail` gains the two arms.
+  since its end differs from the base's exit. `MutFail` gains the two arms, and
+  `mut-fail-show` a line for each. Each of the five fixtures gains an
+  `ob-ended` arm returning a code of its own, as each existing arm does.
 - **`floor-deadline-ms`:** the implement measures the slowest test ELF the
   floor runs at that commit, sets the constant to ten times that, rounded up to
-  the second, and records both numbers in the commit. No number is guessed
-  here.
+  the second, and records both numbers in the commit. The value is a measured
+  input under a stated rule, and it is the floor's own, as design §4 leaves
+  each consumer its value. The rule is a margin over a measured run, the form
+  FD-100 §3 records for Go (the test's timeout plus a margin) and Bazel (a
+  budget sized by label); the factor ten is this SPEC's choice of margin, and
+  the commit's two numbers are what a later revisit reads. No number is
+  guessed here.
 - **Build rule:** C4, first agreement predicted `C2 == C3`.
 - **Size:** M. About 30 TAL lines and 50 chirality lines.
 
 ### Step 4: the gate
+- **Precondition:** a `research` run has pinned the shell standard's clause on
+  when a trap action runs during `wait`, as an `FD` row in
+  `records/findings.md`, and R5's fixture cites it. Until that row exists, R5
+  does not land, and this step does not land without R5.
 - **Target:** a judge on `E208`'s floor, a phase of its own in
   `tools/test/run-tests.sh`. It lands with `E208`'s step 3 or after, since it
   takes the floor through `E208`'s step 2 and calls the bounded run itself
@@ -339,17 +366,21 @@ grace (§5), and FD-125 for every `cgroup.events`, `mkdirat`, `rmdir`,
   - a `g-cleans` inhabitant among compiled programs, which waits on a
     `nb-signal` that installs a real handler; the row that adds one owes the
     design's §4 answer 5 a revisit;
-  - the `EEXIST` left by a runner killed between `mkdirat` and `rmdir` is
-    reported as a refusal and not swept. No roster row owns a sweep. The arc
-    names one if a host meets it.
+  - the cgroup a runner leaves when it is killed between `mkdirat` and
+    `rmdir`. It is reported as a refusal and not swept: a later run whose pid
+    is the dead runner's child's, reused, meets `EEXIST` and reads
+    `se-nocgroup`. No roster row owns a sweep and this SPEC schedules none. It
+    is a gap, so the commit of step 2 adds a `GAP-` row to
+    `records/lenses/gaps.md` naming it, with `owner: none` (the lens's form for
+    something wanted that nothing schedules).
 - **Follow-on:** `E208` step 3 consumes the four outcomes as `gj-ran`,
   `gj-signaled`, `gj-timed-out` and `gj-spawn-err`
   (`docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md:56-62`);
   this SPEC's `timed-out (end ExitStatus)` gives `gj-run` the direct child's
   end, which its sum drops, so nothing it reads is lost. `concurrency/CC6`.
 - **Prior art:** FD-100, FD-114 §2, §3, §5, FD-125 §1 to §6, each cited at the
-  step it binds in §3. A shell's trap timing (R5) is still unpinned and is
-  owed before step 4.
+  step it binds in §3. A shell's trap timing (R5) is still unpinned; pinning it
+  is step 4's precondition (§3).
 - **Related:** [[arcs/parts/enforcement-N52]], [[arcs/enforcement-arc]],
   [[decisions/decision-child-run-deadline]], [[records/findings]],
   [[elements/specs/E208-gate-judge-floor-adopted-native-SPEC]],

@@ -12,20 +12,23 @@
 ;
 ; NO EXTERN, NO PORTTYPE. Every crossing comes from lib/ports/
 ; (records/author-calls.md:698): `open-ro` (ports/file, the read-only open,
-; E240), `read`, `adopt-fd` and `fd-close` (ports/fd), `put` (ports/stdio).
+; E240), `open-create` (ports/file, the one write), `read`, `write-fd`,
+; `adopt-fd` and `fd-close` (ports/fd), `put` (ports/stdio).
 ; A judge declares none either, and never redeclares `open-ro`.
 ;
 ; What it gives a judge: a file read (`gj-read-path`), the stdin line list
 ; (`gj-stdin-lines`), the outcome sum of a bounded run (`GjRunR`; `gj-run`'s
 ; body and its first caller are step 3's, over enforcement/N52's bounded spawn,
 ; and nothing here stands in for it), a row check (`gj-row`), the residue
-; accounting of decisions/decision-census-gates (`gj-residue`), and the tally
-; (`gj-tally`) that tools/test/run-tests.sh's `run_phase` parses.
+; accounting of decisions/decision-census-gates (`gj-residue`), a mutant's
+; text edit and its whole-file write to a scratch path (`gj-edit`,
+; `gj-write-path`, SPEC §3 step 2b), and the tally (`gj-tally`) that
+; tools/test/run-tests.sh's `run_phase` parses.
 
 (import "prelude/prelude")
 (import "prelude/list")
 (import "prelude/string")
-(import "ports/ports")                ; open-ro, read, adopt-fd, fd-close, put
+(import "ports/ports")                ; open-ro, open-create, read, write-fd, adopt-fd, fd-close, put
 (import "runtime/proc")               ; SpawnErr, nul-byte
 (import "evidence/expect")            ; Obs, Expect, ex-check, obs-show
 
@@ -248,3 +251,80 @@
 (def gj-residue (-> (List Str) (List GjEntry) (List GjFinding))
   (lam (sites entries)
     (append GjFinding (gj-unlisted-of sites entries) (gj-entries-findings sites entries))))
+
+; ===========================================================================
+; 6. A MUTANT'S TEXT EDIT (SPEC §3 step 2b). The refusal rule is the tree's
+;    own (tools/test/keccak-p.sh:30-33): each needle must occur exactly once in
+;    the text as it stands when its pair applies, and the edit must change the
+;    text. Pairs apply in order, so a needle the previous replacement created
+;    is found. Pure. The scratch copy and the mutant's compile stay in the
+;    build half (enforcement/N40); the judge writes only a path the front end
+;    handed it, through `gj-write-path`.
+; ===========================================================================
+(data EditR ()
+  (ed-ok        (text Str))
+  (ed-missing   (needle Str))
+  (ed-repeated  (needle Str) (count I64))
+  (ed-unchanged))
+
+; non-overlapping occurrences of a non-empty needle from `from`, the stride
+; `str-replace` walks (lib/prelude/string.chiral:178-184), so the count is the
+; number of sites it would replace.
+(declare gj-count-from (-> Str Str I64 I64 I64))
+(def gj-count-from
+  (lam (hay needle from n)
+    (let (i (str-find-from hay needle from))
+      (case (<i i 0)
+        (true n)
+        (false (gj-count-from hay needle (+ i (str-len needle)) (+ n 1)))))))
+
+(declare gj-edit-go (-> Str (List (Pair Str Str)) EditR))
+(def gj-edit-go
+  (lam (text eds)
+    (case eds
+      (nil (ed-ok text))
+      ((cons e rest)
+        (case e
+          ((pair needle repl)
+            ; an empty needle is missing: str-replace returns the text unchanged
+            ; on one (lib/prelude/string.chiral:186-190).
+            (case (=i (str-len needle) 0)
+              (true (ed-missing needle))
+              (false
+                (let (k (gj-count-from text needle 0 0))
+                  (case (=i k 0)
+                    (true (ed-missing needle))
+                    (false
+                      (case (=i k 1)
+                        (true (gj-edit-go (str-replace text needle repl) rest))
+                        (false (ed-repeated needle k))))))))))))))
+
+(declare gj-edit (-> Str (List (Pair Str Str)) EditR))
+(def gj-edit
+  (lam (text eds)
+    (let (r (gj-edit-go text eds))
+      (case r
+        ((ed-ok out)
+          (case (str-eq out text)
+            (true (ed-unchanged))
+            (false r)))
+        (_ r)))))
+
+; the text written whole to `path`: open-create (O_CREAT|O_TRUNC), one
+; write-fd, the descriptor released through adopt-fd then fd-close. 0, or the
+; negative errno of the open or the write. A short write is -5 (EIO): the
+; file does not hold the text. `path` is only ever one the front end handed
+; in on stdin as `scratch <path>`.
+(declare gj-write-path (=> Str Str I64))
+(def gj-write-path
+  (lam (path text)
+    (let (fd (open-create (bcat (str->bytes path) nul-byte)))
+      (case (<i fd 0)
+        (true fd)
+        (false
+          (let (bs (str->bytes text))
+            (let (n (write-fd fd bs))
+              (do (gj-close-fd fd)
+                (case (<i n 0)
+                  (true n)
+                  (false (case (=i n (blen bs)) (true 0) (false (- 0 5)))))))))))))
