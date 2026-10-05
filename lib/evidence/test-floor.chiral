@@ -565,7 +565,8 @@
   (lam (es)
     (case es
       (nil 5)
-      ((cons e r) (case e ((ex what want src) (min (prov-rank src) (best-rank r))))))))
+      ((cons e r) (case e ((ex what want src)       (min (prov-rank src) (best-rank r)))
+                          ((ex-has what needle src) (min (prov-rank src) (best-rank r))))))))
 
 ; WEAKEST rank present; the mirror, and its empty case is 0 for the mirror
 ; reason -- 0 is not a rank either, it is "no expectation at all", and folding
@@ -574,7 +575,8 @@
   (lam (es)
     (case es
       (nil 0)
-      ((cons e r) (case e ((ex what want src) (max (prov-rank src) (worst-rank r))))))))
+      ((cons e r) (case e ((ex what want src)       (max (prov-rank src) (worst-rank r)))
+                          ((ex-has what needle src) (max (prov-rank src) (worst-rank r))))))))
 
 ; first failure wins, and it is NAMED -- both which expectation and, for a
 ; mismatch, both observations. Running out of observations is NOT a pass: an
@@ -597,6 +599,13 @@
       ((cons e r)
         (case e
           ((ex what want src)
+            (case got
+              (nil (ff-short what))
+              ((cons o gr)
+                (case (ex-check e o)
+                  ((ck-pass)     (first-fail r gr))
+                  ((ck-fail g w) (ff-fail what (ck-fail g w)))))))
+          ((ex-has what needle src)
             (case got
               (nil (ff-short what))
               ((cons o gr)
@@ -796,6 +805,17 @@
             (case what
               ; nothing here can make an observation somebody else already made,
               ; and pretending to would cost a syscall and lie about the reason.
+              ((obk-given label) (obs-list-r (the (List Obs) nil) bld))
+              ((obk-root path)
+                (case (observe bld path)
+                  ((ob-nofile p b2)  (obs-list-r (the (List Obs) nil) b2))
+                  ((ob-nomatch p b2) (obs-list-r (the (List Obs) nil) b2))
+                  ((ob-nobuild w b2) (obs-list-r (the (List Obs) nil) b2))
+                  ((ob-ok o b2)
+                    (case (observe-exs b2 r)
+                      ((obs-list-r os b3) (obs-list-r (cons o os) b3))))))))
+          ((ex-has what needle src)
+            (case what
               ((obk-given label) (obs-list-r (the (List Obs) nil) bld))
               ((obk-root path)
                 (case (observe bld path)

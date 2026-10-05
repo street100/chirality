@@ -58,7 +58,15 @@
 (data Obs ()
   (ob-exit  (code I64))                    ; the process said this
   (ob-bytes (b Bytes))                     ; the emitter produced these bytes
-  (ob-int   (v I64)))                      ; the evaluator returned this
+  (ob-int   (v I64))                       ; the evaluator returned this
+  (ob-stdout (b Bytes))                    ; a child wrote these bytes to fd 1. Not
+                                           ;   `ob-bytes`: that reads "the emitter
+                                           ;   produced these bytes", and a child's
+                                           ;   stdout is a different observation
+                                           ;   (E208 SPEC §1, design Q2).
+  (ob-stderr (b Bytes)))                   ; a child wrote these bytes to fd 2, a
+                                           ;   third observation, captured apart
+                                           ;   from fd 1 (records/author-calls.md:703).
 
 (data CheckR () (ck-pass) (ck-fail (got Obs) (want Obs)))
 
@@ -82,7 +90,11 @@
       ((ob-bytes w) (case got ((ob-bytes g) (case (bytes=? w g) (true (ck-pass)) (false (ck-fail got want))))
                               (_             (ck-fail got want))))
       ((ob-int w)   (case got ((ob-int g)   (case (=i w g)     (true (ck-pass)) (false (ck-fail got want))))
-                              (_             (ck-fail got want)))))))
+                              (_             (ck-fail got want))))
+      ((ob-stdout w) (case got ((ob-stdout g) (case (bytes=? w g) (true (ck-pass)) (false (ck-fail got want))))
+                               (_              (ck-fail got want))))
+      ((ob-stderr w) (case got ((ob-stderr g) (case (bytes=? w g) (true (ck-pass)) (false (ck-fail got want))))
+                               (_              (ck-fail got want)))))))
 
 ; ===========================================================================
 ; 3. AN EXPECTATION IS A VALUE, AND JUDGMENT IS PURE. `ex` has no arity that
@@ -117,11 +129,44 @@
       ((obk-root p)  p)
       ((obk-given l) l))))
 
-(data Expect () (ex (what ObsKey) (want Obs) (src ExProv)))
+; `ex-has` (E208 step 2) is the substring expectation E207's N1 and M8 pin on a
+; diagnostic (docs/elements/specs/E207-domain-separator-SPEC.md:124-127,
+; :178-181). It is its own constructor rather than an `ob-int 1` computed by
+; `str-contains`, which would drop the searched text from a failing row: here a
+; failure carries the observed bytes themselves.
+(data Expect ()
+  (ex     (what ObsKey) (want Obs) (src ExProv))
+  (ex-has (what ObsKey) (needle Bytes) (src ExProv)))
+
+; does `n` occur in `h` at or after `i`? An empty needle occurs everywhere.
+(declare ex-bytes-has-from (-> Bytes Bytes I64 Bool))
+(def ex-bytes-has-from
+  (lam (h n i)
+    (case (<=i (+ i (blen n)) (blen h))
+      (false false)
+      (true (case (bytes=? (bslice h i (+ i (blen n))) n)
+              (true true)
+              (false (ex-bytes-has-from h n (+ i 1))))))))
+
+; `ex-has` passes when the observation is an `ob-stdout`, `ob-stderr` or
+; `ob-bytes` holding the needle, and fails with the observed value otherwise.
+; `want` in that `ck-fail` is the needle as `ob-bytes`: the bytes looked for.
+(def ex-has-check (-> Bytes Obs CheckR)
+  (lam (needle got)
+    (let (hit (case got
+                ((ob-stdout b) (ex-bytes-has-from b needle 0))
+                ((ob-stderr b) (ex-bytes-has-from b needle 0))
+                ((ob-bytes b)  (ex-bytes-has-from b needle 0))
+                (_             false)))
+      (case hit
+        (true (ck-pass))
+        (false (ck-fail got (ob-bytes needle)))))))
 
 (def ex-check (-> Expect Obs CheckR)
   (lam (e got)
-    (case e ((ex what want src) (obs-cmp want got)))))
+    (case e
+      ((ex what want src)       (obs-cmp want got))
+      ((ex-has what needle src) (ex-has-check needle got)))))
 
 ; The `Obs` rendering below is diagnostics and nothing else -- E166 shipped 68
 ; assertions on a rendering and pinned an inverted comparison for two sessions.
@@ -130,4 +175,6 @@
     (case o
       ((ob-exit c)  (str-cat "exit " (i64->str c)))
       ((ob-bytes b) (str-cat "bytes:" (i64->str (blen b))))
-      ((ob-int v)   (str-cat "int " (i64->str v))))))
+      ((ob-int v)   (str-cat "int " (i64->str v)))
+      ((ob-stdout b) (str-cat "stdout:" (i64->str (blen b))))
+      ((ob-stderr b) (str-cat "stderr:" (i64->str (blen b)))))))

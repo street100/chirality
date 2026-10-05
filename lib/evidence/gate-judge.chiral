@@ -1,0 +1,250 @@
+; gate-judge (E208 step 2) -- the judge floor: what a native judge needs beside
+; the pure core it judges with (evidence/expect). Every top-level name here is
+; prefixed `gj-`. It is built beside the test floor and never inside the
+; compiler (docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md §1).
+;
+; THE CLOSURE RULE. Its imports are evidence/expect, runtime/proc, ports/ports
+; and the preludes, and nothing under lowering/, typing/, surface/, module/ or
+; memory/. A judge on this floor so carries no module that defines what it
+; judges (records/author-calls.md:545, the Q5 closure condition), and it does
+; not carry the compiler's read loop either: it has its own, below, under a
+; prefixed name (the tree's third copy; binary-split/B1 owns unifying them).
+;
+; NO EXTERN, NO PORTTYPE. Every crossing comes from lib/ports/
+; (records/author-calls.md:698): `open-ro` (ports/file, the read-only open,
+; E240), `read`, `adopt-fd` and `fd-close` (ports/fd), `put` (ports/stdio).
+; A judge declares none either, and never redeclares `open-ro`.
+;
+; What it gives a judge: a file read (`gj-read-path`), the stdin line list
+; (`gj-stdin-lines`), the outcome sum of a bounded run (`GjRunR`; `gj-run`'s
+; body and its first caller are step 3's, over enforcement/N52's bounded spawn,
+; and nothing here stands in for it), a row check (`gj-row`), the residue
+; accounting of decisions/decision-census-gates (`gj-residue`), and the tally
+; (`gj-tally`) that tools/test/run-tests.sh's `run_phase` parses.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")                ; open-ro, read, adopt-fd, fd-close, put
+(import "runtime/proc")               ; SpawnErr, nul-byte
+(import "evidence/expect")            ; Obs, Expect, ex-check, obs-show
+
+; ===========================================================================
+; 1. THE FILE READ. Open read-only, read 64K chunks to EOF, release the
+;    descriptor. The chunks are kept in a list and joined ONCE, pairwise: a
+;    loop that `bcat`s each chunk onto the accumulator copies the whole prefix
+;    every round, quadratic in the chunk count (SPEC §3 step 2, measured over
+;    FD-86's 2,685,438 B pin: 56 MB allocated against about 16 MB pairwise).
+; ===========================================================================
+(data GjReadR ()
+  (gj-read-ok  (b Bytes))
+  (gj-read-err (path Str) (errno I64)))   ; open-ro's negative errno, as returned
+
+; balanced concatenation, the shape of `bcat-all`
+; (lib/lowering/mach/asm-reloc.chiral:138-154), copied under a `gj-` name
+; because that module sits inside the compiler's closure.
+(def gj-bcat-pairs (-> (List Bytes) (List Bytes))
+  (lam (bs)
+    (case bs
+      (nil (the (List Bytes) nil))
+      ((cons a rest)
+        (case rest
+          (nil (cons a (the (List Bytes) nil)))
+          ((cons b more) (cons (bcat a b) (gj-bcat-pairs more))))))))
+
+(def gj-bcat-all (-> (List Bytes) Bytes)
+  (lam (bs)
+    (case bs
+      (nil (str->bytes ""))
+      ((cons a rest)
+        (case rest
+          (nil a)
+          (_ (gj-bcat-all (gj-bcat-pairs bs))))))))
+
+; the chunks, newest first; an empty read is EOF.
+(def gj-read-chunks (=> I64 (List Bytes) (List Bytes))
+  (lam (fd acc)
+    (let (chunk (read fd 65536))
+      (case (=i (blen chunk) 0)
+        (true acc)
+        (false (gj-read-chunks fd (cons chunk acc)))))))
+
+; every byte of an open descriptor, joined once.
+(def gj-read-fd (=> I64 Bytes)
+  (lam (fd)
+    (gj-bcat-all (reverse Bytes (gj-read-chunks fd (the (List Bytes) nil))))))
+
+; `fd-close` takes the linear Fd, so a raw descriptor is released by minting
+; the cap and consuming it once (prog/scriba/file-io.chiral:37-38).
+(def gj-close-fd (=> I64 Unit)
+  (lam (fd)
+    (let ((1 cap (adopt-fd fd)))
+      (fd-close cap))))
+
+(def gj-read-path (=> Str GjReadR)
+  (lam (path)
+    (let (fd (open-ro (bcat (str->bytes path) nul-byte)))
+      (case (<i fd 0)
+        (true (gj-read-err path fd))
+        (false
+          (let (bs (gj-read-fd fd))
+            (do (gj-close-fd fd) (gj-read-ok bs))))))))
+
+; ===========================================================================
+; 2. THE STDIN LINE LIST. A judge's inputs arrive as lines on stdin, the
+;    registration witness's idiom. Empty lines carry nothing and are dropped,
+;    so a trailing newline adds no line. A child the judge runs later inherits
+;    this stdin already read to EOF (SPEC §2).
+; ===========================================================================
+(def gj-drop-empty (-> (List Str) (List Str))
+  (lam (ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (=i (str-len l) 0)
+          (true (gj-drop-empty r))
+          (false (cons l (gj-drop-empty r))))))))
+
+(def gj-stdin-lines (=> Unit (List Str))
+  (lam (u)
+    (gj-drop-empty (str-split "\n" (bytes->str (gj-read-fd 0))))))
+
+; ===========================================================================
+; 3. A BOUNDED RUN'S OUTCOME. Four arms and no sentinel exit code: a signal, a
+;    passed deadline and a failed spawn are each their own arm, so a consumer
+;    reads each as a failing row with its reason. `out` is an `ob-stdout` and
+;    `err` an `ob-stderr`, captured apart. `gj-run`, which returns this, runs
+;    over enforcement/N52's bounded spawn (records/author-calls.md:703, ruled
+;    (B)); its body and its first caller land with SPEC §3 step 3, and no
+;    shell `timeout` or `2>file` stands in before then.
+; ===========================================================================
+(data GjRunR ()
+  (gj-ran       (exit Obs) (out Obs) (err Obs))
+  (gj-signaled  (sig I64) (out Bytes) (err Bytes))
+  (gj-timed-out (out Bytes) (err Bytes))
+  (gj-spawn-err (e SpawnErr)))
+
+; ===========================================================================
+; 4. THE ROW AND THE TALLY. A row is an `Expect` checked against an `Obs`,
+;    printed in the suite's `  ok    ` / `  FAIL  ` forms. The tally prints
+;    `<name>: <p> passed, <f> failed`, the line `run_phase` parses
+;    (tools/test/run-tests.sh, the last `[0-9]+ passed, [0-9]+ failed` of the
+;    log), and returns the exit code.
+; ===========================================================================
+(data GjCount () (gj-count (pass I64) (fail I64)))
+
+(def gj-zero GjCount (gj-count 0 0))
+
+; the bytes an observation carries, for a failing row that searched them.
+(def gj-obs-text (-> Obs Str)
+  (lam (o)
+    (case o
+      ((ob-stdout b) (bytes->str b))
+      ((ob-stderr b) (bytes->str b))
+      ((ob-bytes b)  (bytes->str b))
+      (_             ""))))
+
+(def gj-ok (=> GjCount Str GjCount)
+  (lam (c label)
+    (case c
+      ((gj-count p f)
+        (do (put (str-cat "  ok    " (str-cat label "\n")))
+          (gj-count (+ p 1) f))))))
+
+; a row that fails for a reason no observation carries: a signal, a passed
+; deadline, a failed spawn, an unreadable input.
+(def gj-fail (=> GjCount Str Str GjCount)
+  (lam (c label why)
+    (case c
+      ((gj-count p f)
+        (do (put (str-cat "  FAIL  " (str-cat label (str-cat ": " (str-cat why "\n")))))
+          (gj-count p (+ f 1)))))))
+
+(def gj-row (=> GjCount Str Expect Obs GjCount)
+  (lam (c label e got)
+    (case (ex-check e got)
+      ((ck-pass) (gj-ok c label))
+      ((ck-fail g w)
+        (case e
+          ((ex what want src)
+            (gj-fail c label (str-cat "got " (str-cat (obs-show g) (str-cat ", want " (obs-show w))))))
+          ; a substring miss shows the text it searched, not a length.
+          ((ex-has what needle src)
+            (gj-fail c label (str-cat "no " (str-cat (str-cat "\"" (str-cat (bytes->str needle) "\""))
+                               (str-cat " in " (str-cat (obs-show g) (str-cat ": " (gj-obs-text g)))))))))))))
+
+; exit 0 only when nothing failed and something passed: a judge that asserted
+; nothing is not green.
+(def gj-tally (=> Str GjCount I64)
+  (lam (name c)
+    (case c
+      ((gj-count p f)
+        (do (put (str-cat name (str-cat ": " (str-cat (i64->str p)
+                   (str-cat " passed, " (str-cat (i64->str f) " failed\n"))))))
+          (case (=i f 0)
+            (true (case (=i p 0) (true 1) (false 0)))
+            (false 1)))))))
+
+; ===========================================================================
+; 5. THE RESIDUE ACCOUNTING (decisions/decision-census-gates). Every site a
+;    census finds is fixed or listed with a reason and an owning roster row.
+;    The gate blocks on an unlisted site, a stale entry (listed, site gone),
+;    and an entry with no reason or no owner. Pure: sites and entries in,
+;    blocking findings out, in site order then entry order.
+; ===========================================================================
+(data GjEntry () (gj-entry (site Str) (why Str) (owner Str)))
+
+(data GjFinding ()
+  (gj-unlisted   (site Str))
+  (gj-stale      (site Str))
+  (gj-unreasoned (site Str))
+  (gj-unowned    (site Str)))
+
+(def gj-listed (-> Str (List GjEntry) Bool)
+  (lam (s es)
+    (case es
+      (nil false)
+      ((cons e r)
+        (case e
+          ((gj-entry site why owner)
+            (case (str-eq site s) (true true) (false (gj-listed s r)))))))))
+
+(def gj-found (-> Str (List Str) Bool)
+  (lam (s ss)
+    (case ss
+      (nil false)
+      ((cons h r) (case (str-eq h s) (true true) (false (gj-found s r)))))))
+
+(def gj-unlisted-of (-> (List Str) (List GjEntry) (List GjFinding))
+  (lam (ss es)
+    (case ss
+      (nil (the (List GjFinding) nil))
+      ((cons s r)
+        (case (gj-listed s es)
+          (true (gj-unlisted-of r es))
+          (false (cons (gj-unlisted s) (gj-unlisted-of r es))))))))
+
+(def gj-entry-findings (-> (List Str) GjEntry (List GjFinding))
+  (lam (ss e)
+    (case e
+      ((gj-entry site why owner)
+        (let (a (case (gj-found site ss)
+                  (true (the (List GjFinding) nil))
+                  (false (cons (gj-stale site) (the (List GjFinding) nil)))))
+          (let (b (case (=i (str-len why) 0)
+                    (true (cons (gj-unreasoned site) (the (List GjFinding) nil)))
+                    (false (the (List GjFinding) nil))))
+            (let (c (case (=i (str-len owner) 0)
+                      (true (cons (gj-unowned site) (the (List GjFinding) nil)))
+                      (false (the (List GjFinding) nil))))
+              (append GjFinding a (append GjFinding b c)))))))))
+
+(def gj-entries-findings (-> (List Str) (List GjEntry) (List GjFinding))
+  (lam (ss es)
+    (case es
+      (nil (the (List GjFinding) nil))
+      ((cons e r) (append GjFinding (gj-entry-findings ss e) (gj-entries-findings ss r))))))
+
+(def gj-residue (-> (List Str) (List GjEntry) (List GjFinding))
+  (lam (sites entries)
+    (append GjFinding (gj-unlisted-of sites entries) (gj-entries-findings sites entries))))
