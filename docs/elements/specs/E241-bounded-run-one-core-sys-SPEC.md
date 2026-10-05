@@ -3,7 +3,7 @@ element: E241
 slug: bounded-run-one-core-sys
 title: "**The bounded run: one core in sys.chiral that nb-run-cmd and nb-run-elf both call**"
 design: arcs/parts/enforcement-N52.md
-status: draft
+status: audited
 updated: 2026-10-05
 ---
 
@@ -241,11 +241,12 @@ grace (§5), and FD-125 for every `cgroup.events`, `mkdirat`, `rmdir`,
   match `ObsR` (`tools/test/samples/e168_cap_thread.prog`,
   `e168_reject_nocap.prog`, `e168_reject_port_twice.prog`,
   `e170_fixed_digest.prog`, `e170_resolve_observe.prog`).
-- **Order against `E208`:** `E208` step 2 landed first, at `1f997c2`: it gave
+- **Order against `E208`:** `E208` step 2 lands first, and this step is
+  built on its commit. Its edits at `1f997c2` gave
   `Expect` the `ex-has` arm and `observe-exs` its second `ObsR` match
   (`:821-824`), and wrote `gate-judge.chiral`, which imports `runtime/proc` and
-  not `module/resolve`. This step edits the floor after it, so the lines above
-  are read at that commit. The two touch different sums, `Expect` there and
+  not `module/resolve`. The lines above are read at that commit, and the
+  implement re-reads them at its own HEAD if step 2 or 2b has moved them. The two touch different sums, `Expect` there and
   `ObsR`/`MutFail` here, and the only shared site is `observe-exs`, which
   gains `ob-ended` in both of its arms. `E208` step 2b edits only
   `gate-judge.chiral` and does not collide.
