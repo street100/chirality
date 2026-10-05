@@ -230,5 +230,8 @@ reconcile leaves it standing:
 | 1b | waits on the author's answer to `:703` |
 | 1c | `tool-authority/TA1`, the read-only open E208's step 2 needs (SPEC :305-317, `O_RDWR` measured refused `EACCES` and `ETXTBSY`): its full pipeline on its own arc, landing before step 2. Design dispatched |
 | 2 | the SPEC revisit landed in two parts, AMEND, EN-55 (`4ecb3d1`): raw `.chiral` judges, no extern on the floor, four `gj-run` outcomes, step 2b `gj-edit`, `ex-has`, chunked read. SPEC audit dispatched |
-| 3 | waiting on wave 2's PASS |
+| 2, closed | SPEC audit PASS, `status: audited` |
+| 1c | TA1 minted `E240` (`c03033c`); its SPEC landed in `4ec71cc`, audit next; a tool-authority arc revisit is owed before its implement |
+| 1b | `N52` opened (EN-56); its design landed in `4ec71cc`, audit next |
+| 3 | step 1 built, swept into `4ec71cc`: `lib/evidence/expect.chiral` 133 lines, `test-floor.chiral` 1023 to 908, compiler blob 857,342 B `cmp` identical, Phase 2 output identical, 26 e168/e170 fixtures 14 compiled and 12 refused with identical diagnostics, suite `exit=0` 494 passed before and after, 55 docs citations repointed in 21 files. Step 2 waits on `E240`, step 3 on `N52` |
 | 4 | waiting on wave 3 |
