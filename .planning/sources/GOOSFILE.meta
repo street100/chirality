@@ -1,0 +1,7 @@
+id: GOOSFILE
+url: https://raw.githubusercontent.com/golang/go/8921b16049088340b039d679e6b2a6397011c4de/src/os/file.go
+origin: raw
+pinned: 2026-10-05
+sha256: d77653afbcbec5256b56aee25dce3df3ed001f964c9b245b848a5d378884bcb3
+lines: 949
+bytes: 30343

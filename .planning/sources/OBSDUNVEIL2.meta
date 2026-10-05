@@ -1,0 +1,7 @@
+id: OBSDUNVEIL2
+url: https://raw.githubusercontent.com/openbsd/src/e058c89070c24c3cd64241a338ba14f8d7b16e6e/lib/libc/sys/unveil.2
+origin: raw
+pinned: 2026-10-05
+sha256: aa19bbf555752d6604248e555b53fde27b9110a98bdcaa0f068b950e41a13b9f
+lines: 185
+bytes: 4199

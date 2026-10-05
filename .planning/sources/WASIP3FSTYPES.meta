@@ -1,0 +1,7 @@
+id: WASIP3FSTYPES
+url: https://raw.githubusercontent.com/WebAssembly/WASI/90105ffc2a4eed594909f9df2f473596500b49d2/proposals/filesystem/wit/types.wit
+origin: raw
+pinned: 2026-10-05
+sha256: 2def82afe748924cee6da75d6a987007c5620410120dd8dcbab685f7d42437b4
+lines: 658
+bytes: 28277

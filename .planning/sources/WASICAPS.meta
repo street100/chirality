@@ -1,0 +1,7 @@
+id: WASICAPS
+url: https://raw.githubusercontent.com/WebAssembly/WASI/90105ffc2a4eed594909f9df2f473596500b49d2/docs/Capabilities.md
+origin: raw
+pinned: 2026-10-05
+sha256: d9d58a0cba2796cdafe25a98865bee731c69471f2329f814c236065ee0a46059
+lines: 72
+bytes: 3253

@@ -1,0 +1,7 @@
+id: WASIP1RIGHTS
+url: https://raw.githubusercontent.com/WebAssembly/WASI/v0.2.0/legacy/preview1/witx/typenames.witx
+origin: raw
+pinned: 2026-10-05
+sha256: e06e9545a1797120b48a666a4ee78c0760ecbc60789690e22d735f0467cb92ed
+lines: 761
+bytes: 22750

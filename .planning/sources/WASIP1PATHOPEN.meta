@@ -1,0 +1,7 @@
+id: WASIP1PATHOPEN
+url: https://raw.githubusercontent.com/WebAssembly/WASI/v0.2.0/legacy/preview1/witx/wasi_snapshot_preview1.witx
+origin: raw
+pinned: 2026-10-05
+sha256: 8bb1fb59ee64cefed64d9ad0376d93ddec416becaf9b1265c923af03c261260a
+lines: 543
+bytes: 21186

@@ -1,0 +1,7 @@
+id: FBSDCAPLIMIT
+url: https://man.freebsd.org/cgi/man.cgi?query=cap_rights_limit&sektion=2&format=ascii
+origin: raw
+pinned: 2026-10-05
+sha256: f6fcc4b89fd0289fa3748eff778ab1fd16386094beb2eb57da0cb515f14224b1
+lines: 93
+bytes: 3096

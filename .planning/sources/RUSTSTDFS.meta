@@ -1,0 +1,7 @@
+id: RUSTSTDFS
+url: https://raw.githubusercontent.com/rust-lang/rust/260f1acad9d7f70b5b56a636a9dc5a7f76150417/library/std/src/fs.rs
+origin: raw
+pinned: 2026-10-05
+sha256: 714f205bb71832af2d37d8a3ce5b41006d8da55debb9e89c39454be87b0c9821
+lines: 3900
+bytes: 138263
