@@ -9,14 +9,15 @@
 (declare run-python-suite (=> Unit I64))
 (def run-python-suite
   (lam (u)
-    (case (proc-spawn (cons "python3" (cons "-m" (cons "unittest" (cons "discover" (cons "-s" (cons "tests" (cons "-p" (cons "*.py" nil)))))))))
+    (case (proc-spawn (cons "python3" (cons "-m" (cons "unittest" (cons "discover" (cons "-s" (cons "tests" (cons "-p" (cons "*.py" nil)))))))) dl-unbounded gr-untyped)
       ((sp-err e) (- 0 1))
       ((sp-ok c)
         (case c
-          ((child r out)
+          ((child r out err)
             (case (wait r)
               ((exited code) code)
-              ((signaled sg) (- 0 1)))))))))
+              ((signaled sg) (- 0 1))
+              ((timed-out end) (- 0 1)))))))))
 
 (def harness-main (=> I64 I64)
   (lam (n)

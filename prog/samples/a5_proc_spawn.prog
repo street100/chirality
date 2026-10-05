@@ -1,21 +1,25 @@
 ; a5_proc_spawn.chiral — A2 conformance: native process spawn + stdout capture.
-; proc-spawn -> raw-proc-spawn -> nb-run-cmd (fork + pipe + dup2 + execve + drain
-; + wait4) with ZERO CPython. Exit 42 = /bin/echo's stdout captured as "hi".
-; Non-hermetic (needs /bin/echo); confirming, not adversarial.
+; proc-spawn -> raw-proc-spawn -> nb-run-cmd -> nb-run-bounded (E241: fork into
+; a cgroup of its own + pipes + dup2 + execve + a poll loop + wait4 + rmdir) with
+; ZERO CPython. Exit 42 = /bin/echo's stdout captured as "hi". Non-hermetic
+; (needs /bin/echo and a writable cgroup v2 hierarchy); confirming, not
+; adversarial. 5000 ms is far beyond an echo; the grace is gr-untyped since
+; /bin/echo is external.
 (import "prelude/prelude")
 (import "ports/ports")
 (import "runtime/proc")
 
 (def compile-main (=> I64 I64)
   (lam (n)
-    (case (proc-spawn (cons "/bin/echo" (cons "hi" nil)))
+    (case (proc-spawn (cons "/bin/echo" (cons "hi" nil)) (dl-ms 5000) gr-untyped)
       ((sp-ok c)
         (case c
-          ((child r out)
+          ((child r out err)
             (case (wait r)
               ((exited code)
                 (case (=i code 0)
                   (true (let (_ (put (bytes->str out))) (let (_ (put "\n")) 42)))
                   (false 1)))
-              ((signaled sg) 2)))))
+              ((signaled sg) 2)
+              ((timed-out end) 4)))))
       ((sp-err e) 3))))

@@ -3,8 +3,10 @@
 ; The process model wraps fork+execve+wait4 into a typed, linear-obligation
 ; surface.  fork-returns-twice stays locked inside one Category B primitive;
 ; the surface is a single return with a linear Reap obligation.  This is the
-; chirality-native face of E33 — the TAL crossings under it (fork, execveat, wait4,
-; pipe, dup2) live in lib/sys-tal.chiral.
+; chirality-native face of E33.  The TAL under it is nb-run-cmd in
+; lib/lowering/tal/sys.chiral, the argv wrapper over E241's bounded core
+; nb-run-bounded: every child runs in a cgroup v2 cgroup of its own under a
+; caller-written Deadline and a typed Grace.
 ;
 ; Follows .planning/specs/E33-process-spawn-SPEC.md (audited 2026-07-27)
 ; and examples/E33-process-spawn.md (drafted).
@@ -17,20 +19,27 @@
 ; se-nomem: fork/pipe resource failure before any exec.
 ; se-noexec: execve failed — errno carried, child already reaped.
 ; se-badargv: interior NUL in argv, caught before any syscall.
+; se-nocgroup: E241's refusal.  The run's own cgroup could not be made, joined or
+;   held; path names the file (or /proc/self/cgroup) and errno the kernel's
+;   answer (0 for a /proc/self/cgroup with no `0::` line).  The child never
+;   execs, and nothing falls back to an unconfined run
+;   (records/author-calls.md:731).  The fourth arm, so the three tags above keep
+;   their numbers.
 (data SpawnErr ()
   (se-nomem)
   (se-noexec (errno I64))
-  (se-badargv))
+  (se-badargv)
+  (se-nocgroup (path Str) (errno I64)))
 
 ; Reap: a linear obligation to wait on a child.  Dropping it is a type error;
 ; consuming it twice is a type error.  The pid is refinement-locked positive.
 (data Reap ()
   (reap (pid (refine I64 (> 0))) (code I64)))  ; pid + stored exit code
 
-; Child: a live child = a reap obligation + our communication channel.
-; Both fields are linear (usage 1).
+; Child: a live child = a reap obligation + what it wrote, stdout and stderr
+; returned apart (E241).  The reap is linear (usage 1); the bytes are not.
 (data Child ()
-  (child (1 reap Reap) (io Bytes)))   ; io: captured stdout bytes (not linear)
+  (child (1 reap Reap) (io Bytes) (err Bytes)))
 
 ; SpawnRes: the single return from spawn — either a live Child or an error.
 (data SpawnRes ()
@@ -38,9 +47,50 @@
   (sp-err (e SpawnErr)))
 
 ; ExitStatus: wait4's status word decoded — no raw int escapes the membrane.
+; timed-out: the deadline passed with the run's cgroup still populated, so it
+; was sent SIGTERM, given its grace, then cgroup.kill.  It carries the direct
+; child's end, nested, so no raw status word leaves the membrane.
 (data ExitStatus ()
-  (exited   (code (refine I64 (>= 0) (< 256))))
-  (signaled (sig  (refine I64 (> 0)  (< 64)))))
+  (exited    (code (refine I64 (>= 0) (< 256))))
+  (signaled  (sig  (refine I64 (> 0)  (< 64))))
+  (timed-out (end ExitStatus)))
+
+; ---- the bound a caller writes (E241) ---------------------------------------
+
+; Deadline: how long the run may live.  No default: every caller writes one.
+(data Deadline ()
+  (dl-ms (ms (refine I64 (>= 0))))
+  (dl-unbounded))
+
+; Grace: the time between SIGTERM to the direct child and cgroup.kill.
+; gr-none kills at the deadline, gr-cleans waits ms, and gr-untyped is a child
+; whose cleaning is not known, read as grace-untyped-ms.  The `gr-` prefix keeps
+; clear of Guard's g-none (lib/typing/refine.chiral:141).
+(data Grace ()
+  (gr-none)
+  (gr-cleans (ms (refine I64 (>= 0))))
+  (gr-untyped))
+
+; grace-untyped-ms: 10 s, the design's derivation from systemd's and
+; Kubernetes' defaults (docs/arcs/parts/enforcement-N52.md §5, FD-114 §5).
+(def grace-untyped-ms I64 10000)
+
+; The bound crosses the membrane as integers (SPEC §3): dl-ms n is n,
+; dl-unbounded -1; gr-none 0, gr-cleans ms its ms, gr-untyped 10000.
+(declare deadline->ms (-> Deadline I64))
+(def deadline->ms
+  (lam (d)
+    (case d
+      ((dl-ms n) n)
+      ((dl-unbounded) (- 0 1)))))
+
+(declare grace->ms (-> Grace I64))
+(def grace->ms
+  (lam (g)
+    (case g
+      ((gr-none) 0)
+      ((gr-cleans n) n)
+      ((gr-untyped) grace-untyped-ms))))
 
 ; ---- pure edge: validate + marshal argv BEFORE the membrane ------------------
 
@@ -100,49 +150,61 @@
 
 ; ---- Category B substrate (the only fork site) -------------------------------
 
-; raw-proc-spawn: the native fork+execve+wait4 primitive.  Takes a pre-validated
-; NUL-framed pkt (path + argv + envp), launches the child, captures its stdout,
-; returns a Child (reap + stdout bytes) or an error.  This is the ONLY place
-; fork-returns-twice lives; the surface never sees it.
-;
-; Backed by Python host binding (impl_ports.py) for now; the native TAL path
-; (nb-run-cmd in sys-tal.chiral) is the follow-up per SPEC §6 residue.
-(extern raw-proc-spawn (=> Bytes SpawnRes))
+; raw-proc-spawn: the native bounded spawn.  Takes a pre-validated NUL-framed
+; pkt (path + argv), the deadline and grace in ms, and the cgroup v2 root;
+; launches the child in its own cgroup, captures stdout and stderr apart, and
+; returns a Child (reap + both streams) or an error.  This is the ONLY place
+; fork-returns-twice lives; the surface never sees it.  It routes to nb-run-cmd
+; in lib/lowering/tal/sys.chiral (crossing-wraps.chiral).
+(extern raw-proc-spawn (=> Bytes I64 I64 Str SpawnRes))
 
 ; ---- reap: consume the linear Reap, decode the status word -------------------
 
 ; wait: consumes the linear Reap obligation, returns the decoded ExitStatus.
 ; Forgetting to reap is a type error; reaping twice is a type error.
-; Backed by Python host binding (impl_ports.py) for now.
+; It routes to nb-wait in lib/lowering/tal/sys.chiral, which decodes exited,
+; signaled and timed-out from the status word the bounded core stored.
 (extern wait (=> (1 reap Reap) ExitStatus))
 
 ; ---- Category C bridge: typed, single-return proc-spawn ---------------------
 
-; proc-spawn: launch an external program from an argv list.
-; Interior-NUL argv is rejected before any syscall.  Returns either a live
-; Child (with its stdout already captured) or a SpawnErr.
-(declare proc-spawn (=> (List Str) SpawnRes))
-(def proc-spawn
-  (lam (argv)
+; proc-spawn-in: launch an external program from an argv list under a
+; deadline and a grace, in a cgroup made under `root`.  Interior-NUL argv is
+; rejected before any syscall.  Returns either a live Child (its stdout and
+; stderr already captured) or a SpawnErr.  The root is an argument so a
+; refusal can be observed on a root where mkdirat fails.
+(declare proc-spawn-in (=> (List Str) Deadline Grace Str SpawnRes))
+(def proc-spawn-in
+  (lam (argv dl gr root)
     (case (argv->pkt argv)
       (none       (sp-err se-badargv))     ; rejected pre-syscall
-      ((some pkt) (raw-proc-spawn pkt)))))
+      ((some pkt) (raw-proc-spawn pkt (deadline->ms dl) (grace->ms gr) root)))))
+
+; the cgroup v2 hierarchy's mount point
+(def cgroup-root Str "/sys/fs/cgroup")
+
+; proc-spawn: proc-spawn-in under the cgroup v2 root.
+(declare proc-spawn (=> (List Str) Deadline Grace SpawnRes))
+(def proc-spawn
+  (lam (argv dl gr)
+    (proc-spawn-in argv dl gr cgroup-root)))
 
 ; ---- worked use: run a filter child, drain its stdout, check exit ------------
 
 ; run-filter: spawn a program, send it input, collect its stdout, check exit 0.
 ; Returns (some stdout) on success, none on any failure.
-(declare run-filter (=> (List Str) Bytes (Maybe Bytes)))
+(declare run-filter (=> (List Str) Bytes Deadline Grace (Maybe Bytes)))
 (def run-filter
-  (lam (argv input)
-    (case (proc-spawn argv)
+  (lam (argv input dl gr)
+    (case (proc-spawn argv dl gr)
       ((sp-err e) none)
       ((sp-ok c)
         (case c
-          ((child r out)
+          ((child r out err)
             (case (wait r)             ; linear: r consumed
               ((exited code)
                 (case (=i code 0)
                   (true (some out))
                   (false none)))
-              ((signaled sg) none))))))))
+              ((signaled sg) none)
+              ((timed-out end) none))))))))
