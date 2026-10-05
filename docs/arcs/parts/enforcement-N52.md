@@ -440,7 +440,10 @@ NEEDS-AUTHOR sets `status: blocked` and earns a row in [[records/author-calls]].
   `| E<NN> | run-bounded | design | **The bounded run.** One core under nb-run-cmd and nb-run-elf: deadline, typed grace, cgroup.kill, stderr apart, timed-out and refused arms | enforcement/N52, E208, E33 | SH |`
   The ledger's columns are `E# | Module | State | Title | Cites | Track`, and
   the row belongs under `## SYS · Syscall crossings` (`docs/elements/ledger.md:188-190`).
-- **Waits on:** nothing. The three `sys-row`s ride the implement's own commit
+- **Waits on:** for the gate only, `E208`'s step 2, the floor its judge runs on
+  (`docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md:337`).
+  `E208`'s step 3 waits on this row and step 2 does not, so the two do not
+  wait on each other. The three `sys-row`s ride the implement's own commit
   (§4 answer 3).
 
 ### The build
@@ -489,7 +492,7 @@ mutant that hangs reads red at the outer `gj-timed-out`:
 | stderr returns apart | a child writing `o` to fd 1 and `e` to fd 2 | `nb-cmd-child`'s fd 2 `dup2` onto the stdout pipe |
 | an escaped grandchild dies with the run | `/bin/sh -c` starting a background `setsid` grandchild that sleeps 1 s and then writes a marker file, the shell exiting at once; deadline 200 ms. The run reads `timed-out`, since a live descendant holds `populated 1`, and 2 s after it the marker is absent. The marker, not `kill(pid, 0)`, is the observation, because a killed grandchild reparented to a pid 1 that does not reap stays a zombie and `kill` still finds it (`LXKILL:127-130`) | the `cgroup.kill` write replaced by `kill` on the direct child |
 | no writable cgroup is a refusal | the cgroup root argument pointed at a read-only path; the run reads `refused` naming it | the `mkdirat` failure arm routed to the unconfined run: fork, exec and reap with no cgroup step |
-| the grace is honoured for a cleaning child | an external child under `g-cleans 2000`, deadline 200 ms, trapping SIGTERM, writing a marker and exiting after 100 ms; the shell waits in `wait` on a background `sleep`, since a shell defers a trap until a foreground command ends; the marker exists after the run | the grace wait skipped, `cgroup.kill` sent at the deadline |
+| the grace is honoured for a cleaning child | an external child under `g-cleans 2000`, deadline 200 ms, whose SIGTERM trap sleeps 100 ms, then writes a marker and exits, so a kill sent at the first signal lands before the marker; the shell waits in `wait` on a background `sleep`, since a shell runs a trap only once its foreground command ends, a behaviour the SPEC pins; the marker exists after the run | the grace wait skipped, `cgroup.kill` sent at the deadline |
 | `g-none` waits no grace | a compiled child that sets SIGTERM to `SIG_IGN` with `(signal 15 1)`, then loops; `g-none`, deadline 200 ms; the run returns in under the deadline plus 1 s. A child that kept `SIG_DFL` would die at the mutant's SIGTERM and end the grace wait early, and the mutant would survive | `g-none` read as the 10 s default |
 | a signal death no longer reads 0 | a compiled child that divides by zero, which traps on `ud2` (`docs/elements/catalog.md:130`), run through `run-elf` | `nb-run-elf`'s decode restored to byte 1 of the status |
 | the cgroup is removed | after every fixture, an `openat` on the run's cgroup path answers `ENOENT`; the SPEC fixes how `run-<n>` is named so the judge can derive it | the `rmdir` call removed |
