@@ -3,7 +3,7 @@ node: arc-tool-authority
 layer: navigation
 related: [arcs/README, goals/coding-agent, arcs/coding-turn-arc, banks/capability, banks/port, permission-model, status-ledger, decisions/decision-tool-capability, decisions/decision-orchestration-boundary, decisions/decision-syscall-governance, decisions/decision-work-ids, decisions/decision-design-before-mint, elements/catalog, records/author-calls, index]
 status: current
-updated: 2026-09-09
+updated: 2026-10-05
 ---
 
 # Arc: tool-authority
@@ -90,13 +90,13 @@ authority the tree has.
 | G1 | what a registry buys, stated: a naming boundary, not a smaller binary, since `native-lib ++ link-lib` is appended unconditionally | `lib/ports/fd.port:9-12` | IMPLEMENTED |
 | G1 | `open-rw` and `open-create`, the two naming crossings that are in the floor, both taking an absolute NUL-terminated path | `lib/ports/file.port:14`, `:15` | ENFORCED |
 | G1 | `spawn-in-pty`, the third in-floor naming crossing, taking ELF bytes and a slave path | `lib/ports/pty.port:47` | IMPLEMENTED |
-| G1 | `openat`, the O_RDONLY naming crossing. **Declared in no `.port` file at all**, and declared in five files outside the floor | `lib/module/resolve.chiral:49`, `prog/wield.prog:14`, `prog/paren-audit.prog:36`, `prog/prose-lint.prog:45`, `prog/samples/e106_drain_control.prog:18` | SEEDED |
+| G1 | `openat`, the O_RDONLY naming crossing. **Declared in no `.port` file at all**, and declared in six files outside the floor. `E240` places it in `lib/ports/file.port` as `open-ro` | `lib/module/resolve.chiral:49`, `prog/wield.prog:14`, `prog/paren-audit.prog:36`, `prog/prose-lint.prog:45`, `prog/samples/e106_drain_control.prog:18`, `prog/shape-census.prog:58` | SEEDED |
 | G1 | `raw-proc-spawn`, argv resolution, the widest authority reached from a tool schema. Declared under `lib/runtime/`, not under `lib/ports/`, and re-declared once in the agent | `lib/runtime/proc.chiral:110`, re-declared at `prog/shilpa/turn.chiral:46` | IMPLEMENTED |
 | G1 | the placement rule itself, and the flag that nothing checks it | `MAP.md:64-67`, `MAP.md:86` | SEEDED |
 | G1 | 21 files outside `lib/ports/` declare an `extern`; 12 of them declare one of the five naming crossings | measured 2026-09-09 | SEEDED |
 | G2 inheritance | `open-rw` lowers to `openat` with `O_RDWR｜O_NOCTTY｜O_CLOEXEC = 0x80102 = 524546` | `lib/lowering/tal/sys.chiral:646-647`, body at `:654` | ENFORCED |
 | G2 | `open-create` lowers with `O_RDWR｜O_CREAT｜O_TRUNC｜O_NOCTTY｜O_CLOEXEC = 0x80342 = 525122` | `lib/lowering/tal/sys.chiral:663-664`, body at `:670` | ENFORCED |
-| G2 | `openat` lowers with flags hardcoded to **0**, so O_RDONLY with **no `O_CLOEXEC`**, and `AT_FDCWD` hardcoded at `ti-const 2 -100` | `lib/lowering/tal/sys.chiral:27`, `:33`, `:34` | ENFORCED |
+| G2 | `openat` lowers through `nb-sys-openat` with flags hardcoded to **0**, so O_RDONLY with **no `O_CLOEXEC`**, and `AT_FDCWD` hardcoded at `ti-const 2 -100`. `E240` renames the wrapper `nb-sys-open-ro` and keeps both constants | `lib/lowering/tal/sys.chiral:27`, `:30-31`, `:33`, `:34` | ENFORCED |
 | G2 | the port floor's own text disagrees with that lowering in two places: `lib/ports/file.port:14` omits the `O_CLOEXEC` `open-rw` has, and the agent's header repeats the omission | `lib/ports/file.port:14`, `prog/shilpa/tools-fs.chiral:11` | SEEDED |
 | G3 hand-off | `sock-send-fd`, SCM_RIGHTS with linear give-up: the `Fd` is consumed on success because the kernel moved it to the peer, and on error the `Sock` and the `Fd` both come back | `lib/ports/sock.port:68`, discipline stated at `:47-52` | IMPLEMENTED |
 | G3 | its TAL body, built, and registered in the function list | `lib/lowering/tal/sys.chiral:366-367`, listed at `:1338` | IMPLEMENTED |
@@ -148,20 +148,26 @@ shape of the ask, the inheritance defaults and the hand-off mechanism do not.
 ## REQUIREMENTS
 
 1. **Every name-to-descriptor crossing is declared inside `lib/ports/`.**
-   Observed as `grep -rn 'extern openat\|extern raw-proc-spawn'` outside
-   `lib/ports/` returning zero. Today it returns six files:
+   Observed as `grep -rn 'extern openat\|extern open-ro\|extern raw-proc-spawn'`
+   outside `lib/ports/` returning zero. Today it returns eight files:
    `lib/module/resolve.chiral:49`, `prog/wield.prog:14`,
    `prog/paren-audit.prog:36`, `prog/prose-lint.prog:45`,
-   `prog/samples/e106_drain_control.prog:18` and `prog/shilpa/turn.chiral:46`,
-   and neither crossing is declared in any `.port` file.
+   `prog/samples/e106_drain_control.prog:18`, `prog/shape-census.prog:58`,
+   `lib/runtime/proc.chiral:110` and `prog/shilpa/turn.chiral:46`, and neither
+   crossing is declared in any `.port` file. `E240` declares the read-only one
+   as `open-ro` in `lib/ports/file.port`. ⚑ *This read six files, missed
+   `prog/shape-census.prog:58` and `raw-proc-spawn`'s own declaration, and
+   grepped the syscall's name alone; measured 2026-10-05 against the `E240`
+   mint.*
 
 2. **Each naming crossing states its inheritance default where it is declared,
    and the statement matches the lowering.** Observed as `lib/ports/file.port`
    naming `O_CLOEXEC` on `open-rw`, which the lowering sets
-   (`lib/lowering/tal/sys.chiral:647`), and naming the absent flag on `openat`
+   (`lib/lowering/tal/sys.chiral:647`), and naming the absent flag on the
+   read-only open, `openat` today and `open-ro` from `E240`
    (`lib/lowering/tal/sys.chiral:34`, `ti-const 3 0`). Today `lib/ports/file.port:14` omits
    the flag it has, `prog/shilpa/tools-fs.chiral:11` repeats the omission, and no
-   line anywhere states the flag `openat` lacks.
+   line anywhere states the flag the read-only open lacks.
 
 3. **A descriptor can be given to a peer, not only named.** Observed as
    `grep -c 'sock-send-fd' lib/lowering/tal/crossing-wraps.chiral` returning
@@ -196,22 +202,23 @@ and stated as one.
 
 | row | what | group | kind | origin | req | state | element |
 |---|---|---|---|---|---|---|---|
-| `tool-authority/TA1` | `openat` declared in `lib/ports/file.port` beside `open-rw` and `open-create`, and the six out-of-floor declarations (`lib/module/resolve.chiral:49`, `prog/wield.prog:14`, `prog/paren-audit.prog:36`, `prog/prose-lint.prog:45`, `prog/samples/e106_drain_control.prog:18`, `prog/shape-census.prog:58`) become imports of it. The name is already routed at `lib/lowering/tal/crossing-wraps.chiral:20`, so nothing under `lib/lowering/` moves. Placement only: the crossing still returns a raw `I64`, which `TA13` takes. ⚑ *This row read five declarations, measured 2026-09-09. `prog/shape-census.prog` landed 2026-09-29 (`4e9649f`) with a sixth, measured 2026-10-01.* | G1 | port | bind | 1 | specced | `E240` |
+| `tool-authority/TA1` | the read-only open declared in `lib/ports/file.port` beside `open-rw` and `open-create` under the name `open-ro`, and the six out-of-floor `openat` declarations (`lib/module/resolve.chiral:49`, `prog/wield.prog:14`, `prog/paren-audit.prog:36`, `prog/prose-lint.prog:45`, `prog/samples/e106_drain_control.prog:18`, `prog/shape-census.prog:58`) become imports of it. The routing at `lib/lowering/tal/crossing-wraps.chiral:20`, the wrapper's name at `lib/lowering/tal/sys.chiral:30-31` and its list entry at `:1343`, the sibling comment at `:648`, and the manifest row at `lib/lowering/tal/target-linux.manifest:46` move to `nb-sys-open-ro`, and the flag constant at `sys.chiral:34` stays (`docs/elements/specs/E240-read-only-open-declared-floor-SPEC.md` step 1). Placement and name only: the crossing still returns a raw `I64`, which `TA13` takes. ⚑ *This row read five declarations, measured 2026-09-09. `prog/shape-census.prog` landed 2026-09-29 (`4e9649f`) with a sixth, measured 2026-10-01.* ⚑ *This row read `openat` placed under its syscall's name with nothing under `lib/lowering/` moving, an inference from the routing that holds for that name only. The design chose `open-ro` (`docs/arcs/parts/tool-authority-TA1.md` §5 Q2), minted `c03033c`; corrected 2026-10-05 ([[records/tool-authority]] TA-02).* | G1 | port | bind | 1 | specced | `E240` |
 | `tool-authority/TA2` | `raw-proc-spawn`'s declaration placed against `MAP.md:64-67`. It declares a crossing and lives at `lib/runtime/proc.chiral:110`, which the rule puts under `lib/ports/`, while `lib/runtime/proc.chiral:3-7` argues the surface must never see fork. The row settles which reading wins for the tree's widest authority and retires the re-declaration at `prog/shilpa/turn.chiral:46`. **Turns on author call 2**: if the agent never holds naming authority, that re-declaration is a defect rather than a workaround | G1 | decision | bind | 1 | open | `unminted` |
-| `tool-authority/TA3` | the flag word each naming crossing opens with, stated in `lib/ports/file.port` against the lowering it actually has: `open-rw` `0x80102` (`lib/lowering/tal/sys.chiral:646-647`), `open-create` `0x80342` (`:663-664`), `openat` `0` (`:34`). Corrects `lib/ports/file.port:14` and `prog/shilpa/tools-fs.chiral:11`, which both omit the `O_CLOEXEC` `open-rw` carries | G2 | port | bind | 2 | open | `unminted` |
-| `tool-authority/TA4` | `openat`'s inheritance default settled: whether the O_RDONLY crossing gets `O_CLOEXEC` like its two siblings, or a second crossing carries the leaking form for the callers that want it. Five call sites, one of them the module resolver at `lib/module/resolve.chiral:49` | G2 | decision | new | 2, 4 | open | `unminted` |
+| `tool-authority/TA3` | the flag word each naming crossing opens with, stated in `lib/ports/file.port` against the lowering it actually has: `open-rw` `0x80102` (`lib/lowering/tal/sys.chiral:646-647`), `open-create` `0x80342` (`:663-664`), the read-only open `0` (`:34`), `openat` today and `open-ro` from `E240`. Corrects `lib/ports/file.port:14` and `prog/shilpa/tools-fs.chiral:11`, which both omit the `O_CLOEXEC` `open-rw` carries | G2 | port | bind | 2 | open | `unminted` |
+| `tool-authority/TA4` | the read-only open's inheritance default settled (`openat` today, `open-ro` from `E240`): whether the O_RDONLY crossing gets `O_CLOEXEC` like its two siblings, or a second crossing carries the leaking form for the callers that want it. Eleven call sites in eight files, one of them the module resolver at `lib/module/resolve.chiral:201` (`docs/elements/specs/E240-read-only-open-declared-floor-SPEC.md:70`). `E240` keeps the flag word byte for byte, so either outcome keeps the name true. ⚑ *This read five call sites, counted 2026-09-09; recounted 2026-10-05.* | G2 | decision | new | 2, 4 | open | `unminted` |
 | `tool-authority/TA5` | `sock-send-fd` routed in `lib/lowering/tal/crossing-wraps.chiral`, so the linear give-up declared at `lib/ports/sock.port:47-52` reaches the `nb-sys-send-fd` body at `lib/lowering/tal/sys.chiral:366`, already registered at `:1338`. One table entry, against a crossing `docs/elements/catalog.md:142` files as BUILT and which does not lower | G3 | port | connect | 3 | open | `unminted` |
 | `tool-authority/TA6` | the receive half: a `recvmsg` with SCM_RIGHTS crossing that takes a descriptor off a socket and mints an `Fd`, so a constructed child can hold what it was given. Declared nowhere and lowered nowhere today. `adopt-fd` (`lib/ports/fd.port:32`) is the mint it displaces on this path, since minting from any `I64` is exactly what a received descriptor must not need | G3 | port | new | 3, 4 | open | `unminted` |
 | `tool-authority/TA7` | the spawn shape settled: `raw-proc-spawn` (`lib/runtime/proc.chiral:110`) resolves argv by name, `spawn-in-pty` (`lib/ports/pty.port:47`) takes ELF bytes and can spawn only what the caller holds. Which one a constructed child is spawned through, and what the other becomes. **Turns on author call 3** | G4 | decision | new | 4 | open | `unminted` |
 | `tool-authority/TA8` | a spawn whose child descriptor set is a value the caller supplies, over the `Reap` custody already threaded at `lib/runtime/proc.chiral:27-28` and `:33`. **Turns on author call 1**: while `bash` is in the toolset the child holds a shell (`prog/shilpa/turn.chiral:63`) and the supplied set is decorative | G4 | primitive | new | 4 | open | `unminted` |
-| `tool-authority/TA9` | a dirfd-relative naming crossing, so a child handed a directory descriptor can open beneath it. `nb-sys-openat` hardcodes `AT_FDCWD` at `lib/lowering/tal/sys.chiral:33` (`ti-const 2 -100`), which is why `decision-tool-capability` §6 records "rooted at this subtree" as inexpressible even structurally. This is the one shape that decision's §3 leaves standing | G4 | port | new | 4 | open | `unminted` |
+| `tool-authority/TA9` | a dirfd-relative naming crossing, so a child handed a directory descriptor can open beneath it. `nb-sys-openat`, `nb-sys-open-ro` from `E240`, hardcodes `AT_FDCWD` at `lib/lowering/tal/sys.chiral:33` (`ti-const 2 -100`), which is why `decision-tool-capability` §6 records "rooted at this subtree" as inexpressible even structurally. This is the one shape that decision's §3 leaves standing | G4 | port | new | 4 | open | `unminted` |
 | `tool-authority/TA10` | the ask as a value: a closed sum over the authorities one session may request for another, constructed by the asker and cased by the grantor, replacing the `(List Str)` at `prog/prapanca/core/types.chiral:64-65`. `E43` (`docs/elements/catalog.md:170`) is the element this eventually meets, scoped there to spawn, teardown and link-at-load. This row mints nothing into **OT** and writes no row into `docs/arcs/ownership-and-trust-arc.md` | G5 | primitive | new | 5 | open | `unminted` |
 | `tool-authority/TA11` | what the type system accounts once the kernel enforces: the narrowing recorded through `subtype` (`lib/typing/kernel.chiral:796-799`) on the `prog/prapanca/backend.chiral:56-57` pattern, where a holder derives a narrower handle in a pure arrow while threading its own onward. The accounting must not read as the enforcement, which is the misreading `decision-tool-capability` §5 invites | G5 | law | connect | 5 | open | `unminted` |
 | `tool-authority/TA12` | a check failing when a module outside `lib/ports/` declares a crossing, the rule `MAP.md:86` records as unchecked. **Every `extern`, the five naming crossings first.** [[bug-classes]] `:394` states it as a refusal: a module outside `lib/ports/` that declares a crossing is refused. Measured 2026-10-01: 24 files outside the floor declare an `extern`, 23 under `lib/` and `prog/` and one under `tools/test/samples/`, and 13 declare a naming crossing. Where the check lives is part of the row: `ledger-lint` as the mechanical home, or a load-time refusal beside `cat-fenced` (`lib/module/loader.chiral:295`), which already refuses a `(cat A)` module that binds a crossing. The exemption set, the fixtures under `prog/samples/` among it, is `TA15`'s to name and this check reads it. ⚑ *This row read the five naming crossings only, over 21 and 12 files, measured 2026-09-09. Widened 2026-10-01 to every crossing under [[goals/enforcement]] condition 1.* | G1 | tool | new | 6, 1 | open | `unminted` |
-| `tool-authority/TA13` | the naming crossings mint the capability at the open. `open-rw`, `open-create` and `openat` return a linear `Fd` or an error arm, and `read`, `write-fd` and `fcntl` take the `Fd` and hand it back on the `be-peek` shape (`prog/prapanca/backend.chiral:56-57`). Today `lib/ports/file.port:9-10` states that both opens return a raw fd with the mint `adopt-fd` one seam away on purpose, and `lib/ports/fd.port:34-36` take a raw `I64` that never sees the cap. [[bug-classes]] `:66` names raw descriptors as the leak class's open R cell, `:58` names the raw-`I64` descriptor crossings as ambient, and `:393` states this half of the rule: a linear capability mints at an open. The adopting callers are `prog/shilpa/tools-fs.chiral:32` and `prog/scriba/file-io.chiral:37`. **Design question**: whether the seam `file.port:9-10` argues for survives as a type distinction once the raw word is gone. **Blocking condition**: none measured | G1 | port | connect | 1 | open | `unminted` |
+| `tool-authority/TA13` | the naming crossings mint the capability at the open. `open-rw`, `open-create` and the read-only open (`open-ro` from `E240`) return a linear `Fd` or an error arm, and `read`, `write-fd` and `fcntl` take the `Fd` and hand it back on the `be-peek` shape (`prog/prapanca/backend.chiral:56-57`). Today `lib/ports/file.port:9-10` states that both opens return a raw fd with the mint `adopt-fd` one seam away on purpose, and `lib/ports/fd.port:34-36` take a raw `I64` that never sees the cap. [[bug-classes]] `:66` names raw descriptors as the leak class's open R cell, `:58` names the raw-`I64` descriptor crossings as ambient, and `:393` states this half of the rule: a linear capability mints at an open. The adopting callers are `prog/shilpa/tools-fs.chiral:32` and `prog/scriba/file-io.chiral:37`. **Design question**: whether the seam `file.port:9-10` argues for survives as a type distinction once the raw word is gone. **Blocking condition**: none measured | G1 | port | connect | 1 | open | `unminted` |
 | `tool-authority/TA14` | no linear capability minted from a raw word outside an open or a receive. `adopt-fd` (`lib/ports/fd.port:32`) mints an `Fd` from any `I64`, and two mints over one descriptor check. Re-run 2026-10-01: two `adopt-fd` over one `open-rw` result, each consumed by `fd-close`, passes `bin/chirality check`, a double close of one descriptor and the aliasing [[bug-classes]] `:45` names. `load-extern-linear` (`lib/module/loader.chiral:484-491`) asks only that a linear result enter through a `=>` crossing, which `adopt-fd` meets by construction (`fd.port:25-31`); the boxed-result hole is `checker-core/CK18`'s. **Wanted**: the mint rule as a refusal with a judgment arm and an assertion, the double mint as its case, and `adopt-fd` retired once `TA13` and `TA6` carry the two mints the rule admits. The four `prog/samples/e124_*` fixtures mint through `adopt-fd` and move with it. **Design question**: how the loader tells an open or a receive from any other `=>` crossing, a mint class declared in the port or a closed name list. **Blocking condition**: retirement waits on `TA13` and `TA6`; the refusal does not | G1 | law | new | 1, 3 | designed | `unminted` |
 | `tool-authority/TA15` | every crossing outside `lib/ports/` beyond the naming ones placed in the `.port` file that owns it, or named exempt with its reason. [[bug-classes]] `:394`, beyond `TA1` and `TA2`. Measured 2026-10-01: 20 files outside the floor declare 67 crossings that name nothing, 35 of them in `lib/prelude/prelude.chiral`; the rest sit in `lib/capability/secret.chiral`, `lib/evidence/test-floor.chiral`, `lib/module/resolve.chiral`, `lib/protocol/term.chiral`, `lib/runtime/proc.chiral`, `lib/runtime/supervisor.chiral`, `prog/prapanca/backend.chiral`, `prog/scriba/puffer.chiral`, `prog/shilpa/turn.chiral`, nine fixtures under `prog/samples/` and one under `tools/test/samples/`. **Design question**: whether the prelude's externs are crossings or primitives, which decides most of the count. The exemption set is what `TA12`'s check reads. **Blocking condition**: none measured | G1 | port | bind | 1, 6 | open | `unminted` |
 | `tool-authority/TA16` | `run-filter` (`lib/runtime/proc.chiral:133-148`) takes `input` and never reads it. Declared `(=> (List Str) Bytes (Maybe Bytes))` and commented "send it input" at `:133`, it spawns through `proc-spawn`, whose `child` carries a `Reap` and captured stdout and no stdin (`:32-33`). Nothing in `lib/`, `prog/` or `tools/` calls it, measured 2026-10-01. `enforcement/N10`'s design needs it fed for a native harness that pipes a blob into a compiler (`docs/arcs/parts/enforcement-N10.md:353`, `tools/test/mutant.sh:144`). **Wanted**: the child's stdin a descriptor the caller supplies, written and closed, or the parameter dropped and the comment corrected. Stdin is the first member of `TA8`'s supplied set; a filter child holds no shell, so call 1 does not reach it, and call 3 decides which spawn shape carries it. **Blocking condition**: none measured | G4 | primitive | connect | 4 | open | `unminted` |
+| `tool-authority/TA17` | containment carried by chirality: a child's process tree held as a linear resource the runner owns, so a descendant's escape is refused by type and the kernel mechanism sits beneath a named primitive. Owed by the author's second clause at `records/author-calls.md:731`, *"we need to make sure we give real chirality proper handling when we can later"*, under `docs/definitions/working-discipline.md` §A capability the substrate lacks is a finding. Today `Reap` makes custody of one pid linear (`lib/runtime/proc.chiral:25-28`) and nothing holds its descendants: `nb-spawn-in-pty` calls `setsid` in the child (`lib/lowering/tal/sys.chiral:700`), and a group kill misses a descendant that leaves the group (FD-114). **Consumer**: `enforcement/N52`'s `cgroup.kill` (`docs/arcs/enforcement-arc.md:606`), the kernel mechanism this row names beneath a primitive. **Design question**: what the owned value is, a cgroup, a pidfd or a process descriptor, and how a spawn that hands the child no tree is refused. **Owed research**: FreeBSD `pdfork(2)` and the Windows job object with kill-on-close, unpinned ([[records/enforcement-arc]] EN-56). **Blocking condition**: none measured. `N52` lands the cgroup kill first, and this row types what it kills | G4 | primitive | new | 4 | open | `unminted` |
 
 ### Coverage
 
@@ -220,9 +227,9 @@ Run 2026-09-09 against the table above, and re-run 2026-10-01 when `TA13` to
 
 - **Every requirement is served.** 1 by `TA1`, `TA2`, `TA12`, `TA13`, `TA14`
   and `TA15`; 2 by `TA3` and `TA4`; 3 by `TA5`, `TA6` and `TA14`; 4 by `TA4`,
-  `TA6`, `TA7`, `TA8`, `TA9` and `TA16`; 5 by `TA10` and `TA11`; 6 by `TA12` and
+  `TA6`, `TA7`, `TA8`, `TA9`, `TA16` and `TA17`; 5 by `TA10` and `TA11`; 6 by `TA12` and
   `TA15`. No requirement is unscheduled.
-- **Every row serves a requirement.** All sixteen name at least one. No row is
+- **Every row serves a requirement.** All seventeen name at least one. No row is
   out of scope.
 - **Three of the new rows reach past their requirement's text.** Requirements 1
   and 6 name the naming crossings, and `TA12` and `TA15` take every crossing
@@ -251,6 +258,11 @@ Run 2026-09-09 against the table above, and re-run 2026-10-01 when `TA13` to
     nothing checks the rule.
   - `TA14` is `new` because no rule in the tree restricts which `=>` crossing
     may mint a linear result (`lib/module/loader.chiral:484-491`).
+  - `TA17` is `new` because no type in the tree names a process tree. `Reap`
+    holds one pid (`lib/runtime/proc.chiral:25-28`) and `grep -rln cgroup lib
+    prog` finds no code that places a child. It reaches past requirement 4's
+    descriptor set to the child's lifetime, which is what the child can reach
+    after its parent stops watching.
   - `TA4` and `TA7` are `new` as decisions. Both settle a shape between built
     alternatives rather than build one, which is the `coding-turn/A6` precedent.
   - `TA1`, `TA2`, `TA3`, `TA5` and `TA11` are `bind` or `connect` and each names
@@ -316,6 +328,14 @@ Run 2026-09-09 against the table above, and re-run 2026-10-01 when `TA13` to
 
 ## Resume state
 
+⚑ **2026-10-05: AMEND against the `E240` mint (`c03033c`), and `TA17` opens.**
+The design's Q2 chose `open-ro` (`docs/arcs/parts/tool-authority-TA1.md` §5),
+which moves six lines in three files under `lib/lowering/`. `TA1`, requirements 1 and 2,
+`TA3`, `TA4`, `TA9`, `TA13` and the G1 and G2 rows now name the read-only open
+by its post-mint name. `TA17` seats the containment row
+[[records/enforcement-arc]] EN-56 left owed here. [[records/tool-authority]]
+TA-02 carries the run. **Next**: `E240`'s implement, Step 0 being met.
+
 ⚑ **2026-10-01: RESCOPE. The full-enforcement cascade folds in: `TA13` to `TA16`
 open, `TA12` widens to every crossing, `TA1` counts six out-of-floor `openat`
 declarations, and [[goals/enforcement]] condition 1 joins the goal line.**
@@ -358,7 +378,7 @@ already convicts and nothing blocks. `TA5` stays the first row on the
 Opened 2026-09-09 against [[goals/coding-agent]] condition 1, second half, on
 the day [[decisions/decision-orchestration-boundary]] and
 [[decisions/decision-tool-capability]] were committed. Twelve rows at opening
-and sixteen from 2026-10-01, six requirements, none started and none designed.
+sixteen from 2026-10-01 and seventeen from 2026-10-05, six requirements, none started and none designed.
 Rows spell `TA`.
 
 **Three author calls are open and none blocks this arc.** They are
