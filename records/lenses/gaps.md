@@ -449,3 +449,17 @@ One row per entry. The schema, the states and the two axes are in `README.md`.
 - checked:  2026-10-04
 - owner:    none. Suggested: the lowering arc, beside GAP-29.
 - from:     none
+
+### GAP-33 a bounded run whose runner is killed between `mkdirat` and `rmdir` leaves its `chirality-run-<pid>` cgroup behind, and nothing sweeps it
+
+- state:    open
+- author:   unreviewed
+- note:     none
+- level:    arc
+- about:    lib/lowering/tal/sys.chiral, the bounded core's cgroup lifecycle
+- claim:    E241's SPEC names it: "the cgroup a runner leaves when it is killed between `mkdirat` and `rmdir`. It is reported as a refusal and not swept: a later run whose pid is the dead runner's child's, reused, meets `EEXIST` and reads `se-nocgroup`. No roster row owns a sweep and this SPEC schedules none." (`docs/elements/specs/E241-bounded-run-one-core-sys-SPEC.md:370-373`)
+- measured: **2026-10-06, E241 step 2 cgroup probe (`fff4526`, binary from `526cab9`).** Four runs through `proc-spawn` were all cleaned up. A normal child gave `exited 3` with stdout `out\n` and stderr `err\n` kept apart in 0.05 s. `sleep 1000` under `dl-ms 500` gave `timed-out` in 0.53 s. A `setsid` grandchild was killed by `cgroup.kill`: its marker was still absent 5 s later, while the same line under `timeout 1` with no cgroup wrote it. A TERM-trapping child under `gr-cleans 2000` wrote its marker. After those runs no `chirality-run-*` was left under `/sys/fs/cgroup` and no `sleep` was still running. The crash path itself was not exercised: the probe never killed a runner part-way through.
+- evidence: `docs/elements/specs/E241-bounded-run-one-core-sys-SPEC.md:177-182`, `:370-376`; `lib/lowering/tal/sys.chiral:1660` (the `mkdirat` of `<root><own>/chirality-run-<pid>`); `records/findings.md` FD-125.
+- checked:  2026-10-06
+- owner:    none. Suggested: the arc that next owns `lib/runtime/proc.chiral`, as a sweep of dead-pid `chirality-run-*` directories.
+- from:     none
