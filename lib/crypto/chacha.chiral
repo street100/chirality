@@ -1,12 +1,16 @@
 ; ChaCha20: the block function and the stream xor, RFC 8439. N1 slice 1.
 ;
-; Preconditions, stated rather than typed (N01 SPEC decision 2): key is 32
-; bytes, nonce is 12 bytes, the counter is one u32. Every bget goes through
-; cc-at, the guarded read in the at-byte shape (lib/text/matcher.chiral:310),
-; so a short buffer yields bytes of 0 and never traps. The cost is named and
-; accepted: a short key makes a wrong keystream with no signal beyond this
-; contract; the RFC vector rows in tools/test/crypto.sh pin correct-length
-; behavior.
+; Preconditions, checked at run time and not yet typed (N01 SPEC decision 2;
+; the types are crypto-primitives/K57's): key is 32 bytes, nonce is 12 bytes,
+; every block counter is one u32 in [0, 2^32). chacha-block REFUSES anything
+; else by returning an empty Bytes in place of its 64-byte block, and
+; cx-blocks turns one refused block into an empty stream, so a key or nonce of
+; the wrong length, or a stream whose counter would pass 2^32 - 1, yields no
+; keystream at all: it never wraps onto block 0 (RFC 8439 §2.4; block 0 keys
+; Poly1305, lib/crypto/poly1305.chiral:210). block-init reads key and nonce
+; through cc-u32, so even a direct call never reads past a short buffer
+; (PRB-115; unpack-u32 has no bound check, lowering/tal/bytes.chiral:225-236).
+; The RFC vector rows in tools/test/crypto.sh pin correct-length behavior.
 
 (import "prelude/prelude")
 
@@ -33,6 +37,26 @@
     (cond ((<i i 0) 0)
           ((<i i (blen bs)) (bget bs i))
           (else 0))))
+
+; the LE u32 at byte i, read only inside the buffer: unpack-u32 when all four
+; bytes are in range, else the four guarded bytes, each past the end a 0
+(def cc-u32 (-> Bytes I64 I64)
+  (lam (bs i)
+    (case (and (<=i 0 i) (<=i (+ i 4) (blen bs)))
+      (true (unpack-u32 bs i))
+      (false (bor (cc-at bs i)
+             (bor (shl (cc-at bs (+ i 1)) 8)
+             (bor (shl (cc-at bs (+ i 2)) 16)
+                  (shl (cc-at bs (+ i 3)) 24))))))))
+
+; the empty Bytes: the refusal value, and the stream's starting accumulator
+(def cc-empty Bytes (bslice (pack-u32 0) 0 0))
+
+; the refusal test: a 32-byte key, a 12-byte nonce, a counter in [0, 2^32)
+(def cc-args-ok (-> Bytes Bytes I64 Bool)
+  (lam (key nonce ctr)
+    (and (and (=i (blen key) 32) (=i (blen nonce) 12))
+         (and (<=i 0 ctr) (<=i ctr M32)))))
 
 ; ─── state: sixteen words as one fixed shape ────────────────────────────────
 ; One closed product (SPEC decision 1): the diagonal half of dround replumbs
@@ -86,16 +110,16 @@
 (def C3 I64 1797285236)   ; "te k"
 
 ; init: 4 constants, 8 key words, 1 counter word, 3 nonce words, all LE.
-; unpack-u32 (prelude.chiral:99) reads the little-endian u32 at a byte offset.
+; cc-u32 reads the little-endian u32 at a byte offset, never past the buffer.
 (def block-init (-> Bytes Bytes I64 St)
   (lam (key nonce ctr)
     (st C0 C1 C2 C3
-        (unpack-u32 key 0)  (unpack-u32 key 4)
-        (unpack-u32 key 8)  (unpack-u32 key 12)
-        (unpack-u32 key 16) (unpack-u32 key 20)
-        (unpack-u32 key 24) (unpack-u32 key 28)
+        (cc-u32 key 0)  (cc-u32 key 4)
+        (cc-u32 key 8)  (cc-u32 key 12)
+        (cc-u32 key 16) (cc-u32 key 20)
+        (cc-u32 key 24) (cc-u32 key 28)
         (band ctr M32)
-        (unpack-u32 nonce 0) (unpack-u32 nonce 4) (unpack-u32 nonce 8))))
+        (cc-u32 nonce 0) (cc-u32 nonce 4) (cc-u32 nonce 8))))
 
 ; the feed-forward: each word of the init state added back in, mod 2^32
 (def st-add (-> St St St)
@@ -121,14 +145,16 @@
         (bcat (pack-u32 x12) (bcat (pack-u32 x13)
         (bcat (pack-u32 x14) (pack-u32 x15))))))))))))))))))))
 
-; the block function: init, ten double rounds, feed-forward, serialize
+; the block function: init, ten double rounds, feed-forward, serialize.
+; Refused (an empty Bytes, never 64) unless cc-args-ok holds.
 (def chacha-block (-> Bytes Bytes I64 Bytes)
   (lam (key nonce ctr)
-    (let ((s0 (block-init key nonce ctr)))
-      (st-bytes (st-add s0 (rounds s0 10))))))
+    (case (cc-args-ok key nonce ctr)
+      (true (let ((s0 (block-init key nonce ctr)))
+              (st-bytes (st-add s0 (rounds s0 10)))))
+      (false cc-empty))))
 
 ; ─── the stream xor ─────────────────────────────────────────────────────────
-(def cc-empty Bytes (bslice (pack-u32 0) 0 0))
 
 ; one byte as a Bytes of length 1 (the e151 idiom)
 (def cc-b1 (-> I64 Bytes) (lam (b) (bslice (pack-u32 b) 0 1)))
@@ -149,15 +175,23 @@
           (false run)))
       (false run))))
 
-; the block walk: one keystream block and one accumulator bcat per 64 bytes
+; the block walk: one keystream block and one accumulator bcat per 64 bytes.
+; A refused block (key or nonce the wrong length, or ctr past 2^32 - 1, which
+; is where the old mask wrapped onto block 0) refuses the whole stream: the
+; result is empty and no partial ciphertext escapes.
 (def cx-blocks (-> Bytes Bytes I64 Bytes I64 Bytes Bytes)
   (lam (key nonce ctr msg base acc)
     (case (<i base (blen msg))
-      (true (cx-blocks key nonce (+ ctr 1) msg (+ base 64)
-              (bcat acc (cx-run (chacha-block key nonce ctr) msg base base cc-empty))))
+      (true (let ((ks (chacha-block key nonce ctr)))
+              (case (=i (blen ks) 64)
+                (true (cx-blocks key nonce (+ ctr 1) msg (+ base 64)
+                        (bcat acc (cx-run ks msg base base cc-empty))))
+                (false cc-empty))))
       (false acc))))
 
-; stream encrypt and decrypt are the same xor
+; stream encrypt and decrypt are the same xor. Refused (empty) for a non-empty
+; msg whose key, nonce or counter range cc-args-ok rejects; the caller tells a
+; refusal by (blen out) differing from (blen msg).
 (def chacha-xor (-> Bytes Bytes I64 Bytes Bytes)
   (lam (key nonce ctr msg)
     (cx-blocks key nonce ctr msg 0 cc-empty)))

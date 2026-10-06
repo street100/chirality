@@ -1615,9 +1615,9 @@
 
 ### PRB-115 the built ChaCha20 reads past a short key into neighbouring memory, and its counter wraps onto the block that keys Poly1305
 
-- state:    OPEN
-- author:   unreviewed
-- note:     none
+- state:    FIXED
+- author:   ruled 2026-10-06
+- note:     Fixed 2026-10-06 under `records/author-calls.md:708` (option (a)), uncommitted at this writing. `chacha-block` now refuses a key that is not 32 bytes, a nonce that is not 12 bytes, and a counter outside [0, 2^32). It does so by returning an empty Bytes (`cc-args-ok`, `lib/crypto/chacha.chiral:56-59`; `:150-155`). `cx-blocks` turns one refused block into an empty stream (`:182-189`), so a stream at counter 2^32 − 1 runs over 64 bytes and refuses 65. It no longer wraps onto block 0. `block-init` reads through `cc-u32` (`:43-50`, `:117-122`), so even a direct call reads no byte past a short buffer. In the AEAD, `aead-seal` returns empty and `aead-open` returns `op-bad` when the key or nonce length is wrong or `chacha-xor` refuses (`lib/crypto/poly1305.chiral:217-225`, `:245-259`). Probes are in /root/.claude/hermes/cache/scratch/prb115/ (`before.txt`, `after.txt`). Before the fix: p1 (4-byte key) and p2 (empty nonce) exited 1, two neighbours gave two blocks; p3 exited 1, byte 64 at counter 2^32 − 1 equalled block 0's byte 0; p4 exited 3, the seal ran with a 4-byte key and with a 4-byte nonce. After the fix: p1 to p4 exit 0, every case refused, and 64 B at 2^32 − 1 still runs. p5 exits 0: `block-init` direct with a 4-byte key gives the same state across neighbours, equal to the zero-padded key. `tools/test/crypto.sh` gives 8 ok, 0 FAIL (RFC 8439 §2.3.2, §2.4.2, §2.5.2, §2.8.2). The typed entries (K57 Shape A) are not built: the refusal is a run-time empty value, not a type. `chacha-block` keeps the `(band ctr M32)` mask at `:121`, now unreachable from the entries.
 - level:    source
 - about:    lib/crypto/chacha.chiral:4-6, :93-98, :97; lib/lowering/tal/bytes.chiral:225-236
 - claim:    `lib/crypto/chacha.chiral:4-6` states that a short buffer reads as zeros, and RFC 8439 keys each block by a counter that never repeats under one key and nonce.

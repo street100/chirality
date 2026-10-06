@@ -209,11 +209,20 @@
 (def pl-otk (-> Bytes Bytes Bytes)
   (lam (key nonce) (bslice (chacha-block key nonce 0) 0 32)))
 
-; seal: ciphertext under counter 1, the 16-byte tag appended
+; seal: ciphertext under counter 1, the 16-byte tag appended. Refused, an
+; empty Bytes (shorter than any sealed blob), when the key is not 32 bytes or
+; the nonce not 12 (PRB-115: pl-otk would slice 32 bytes out of chacha-block's
+; empty refusal), or when chacha-xor refuses pt as longer than P_MAX, its
+; counter passing 2^32 - 1 (RFC 8439 §2.8).
 (def aead-seal (-> Bytes Bytes Bytes Bytes Bytes)
   (lam (key nonce aad pt)
-    (let ((ct (chacha-xor key nonce 1 pt)))
-      (bcat ct (poly1305-mac (pl-otk key nonce) (pl-mac-data aad ct))))))
+    (case (cc-args-ok key nonce 0)
+      (false cc-empty)
+      (true
+        (let ((ct (chacha-xor key nonce 1 pt)))
+          (case (=i (blen ct) (blen pt))
+            (true (bcat ct (poly1305-mac (pl-otk key nonce) (pl-mac-data aad ct))))
+            (false cc-empty)))))))
 
 ; open returns a closed sum; a bad tag is a value the caller cases on
 (data OpenR () (op-ok (pt Bytes)) (op-bad))
@@ -230,10 +239,12 @@
   (lam (a b) (te-fold a b 0 0)))
 
 ; open: verify the tag over aad and ciphertext, decrypt only on a match.
-; A sealed blob shorter than its own tag is op-bad, not a slice trap.
+; A sealed blob shorter than its own tag is op-bad, not a slice trap; so is a
+; key not 32 bytes or a nonce not 12, and a ciphertext chacha-xor refuses
+; (PRB-115).
 (def aead-open (-> Bytes Bytes Bytes Bytes OpenR)
   (lam (key nonce aad sealed)
-    (case (<i (blen sealed) 16)
+    (case (or (<i (blen sealed) 16) (not (cc-args-ok key nonce 0)))
       (true (op-bad))
       (false
         (let ((clen (- (blen sealed) 16))
@@ -241,5 +252,8 @@
               (tag (bslice sealed clen (blen sealed))))
           (case (tag-eq tag (poly1305-mac (pl-otk key nonce)
                                           (pl-mac-data aad ct)))
-            (true (op-ok (chacha-xor key nonce 1 ct)))
+            (true (let ((pt (chacha-xor key nonce 1 ct)))
+                    (case (=i (blen pt) clen)
+                      (true (op-ok pt))
+                      (false (op-bad)))))
             (false (op-bad))))))))
