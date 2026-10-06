@@ -185,9 +185,11 @@ Six, each with the observation beside it, measured 2026-09-18.
 
 ## Roster
 
-Thirty rows. Eighteen carry an element minted long before this file and homed by
+Thirty-one rows. Eighteen carry an element minted long before this file and homed by
 no roster until it opened, `CK29` homes `E47` and `CK30` homes `E50` from
-2026-10-03, and ten are unminted. Ids spell `CK`. **This arc mints nothing and
+2026-10-03, and eleven are unminted. Ids spell `CK`. ⚑ *This line read "Thirty
+rows" and "ten are unminted" until `records/author-calls.md:708`, ruled
+2026-10-06, gave PRB-113 `CK31`.* **This arc mints nothing and
 allocates no number.** ⚑ *This line read "Nineteen rows" and "one is unminted"
 against twenty rows after `CK20` opened on 2026-09-30.* ⚑ *It read
 "Twenty-eight rows", "`CK22` homes `E47` from 2026-10-01" and "nine are
@@ -226,6 +228,7 @@ types and lexicographic measures rows of their own beside `CK22`.*
 | `checker-core/CK28` | a full `def` after a `declare` of another type loads, and the program crashes. `docs/definitions/bug-classes.md:438` and `records/lenses/problems.md` PRB-107. `handle-def4` (`lib/surface/parse.chiral:568-583`) loads the four-item form through `load-def` with the type it was given; the two-item completion `handle-finish` (`:589-598`) is the path that reads the declared type. Re-run 2026-10-01: `(declare f (-> I64 I64))`, a `g` calling `(f 7)`, then `(def f (-> Str Str) ...)` passes `bin/chirality check` and exits 139 under `bin/chirality run`. `jg-no-prior-declare` (`lib/module/loader.chiral:435`) refuses the reverse case. **Wanted**: a four-item `def` over a declared name checked equal to the declared type, or refused, with a judgment arm and an assertion. **Blocking condition**: none measured | G2 | law | connect | 3 | designed | `unminted` |
 | `checker-core/CK29` | sized types, the termination promotion: a size carried on an inductive type, so a recursive call is proven decreasing through the size its argument's type records where no case-bound field or stepped parameter shows it. `docs/elements/catalog.md:177` reads `E47` *"Sized types (termination promotion)"*, `not built`, reference class Abel sized types (`PAPER`). A grep for `sized` over `lib/typing/` and `lib/surface/` returns nothing, run 2026-10-03. The classifier names the deferral in its own header: `lib/typing/totality.chiral:11-13` scopes `E11` to the single-function classifier and gates the enforce-by-default flip *"on E47+E50"*. `records/lenses/unspoken.md` UNS-12 admits the element as unhomed. Homed by `records/author-calls.md:555`, ruled 2026-10-03, option (a): sized types serve [[goals/enforcement]] and take a row here beside `CK22`. **Wanted**: the size in the type former and the classifier reading it, so a definition structural recursion cannot prove is proven rather than marked partial. **Blocking condition**: none measured. `CK22`'s design question names this row as the promotion that shrinks the marked set | G3 | primitive | new | 4 | open | `E47` |
 | `checker-core/CK30` | lexicographic and mutual termination measures: a measure over several argument positions ordered, and a recursion group judged across its members. `docs/elements/catalog.md:180` reads `E50` *"Bidirectional/mutual termination + lexicographic measures"*, `not built; totality gap`, reference class size-change and lexicographic (`PAPER`). The classifier refuses both today. `lib/typing/totality.chiral:11-12` puts *"mutual / lexicographic recursion"* outside `E11` and on `E50`; `check-termination` (`:376-387`) is total only when one position decreases on every self-call (`:374-375`), so a measure that needs two positions together is refused, and a walk error, mutual recursion among them, is refused as `not-total` at `:381`. ⚑ `docs/elements/ledger.md:106` reads `E50` `built`, on *"CONFORMANCE-MAP says BUILT, and lib/typing/totality.chiral carries 52 defs"*, against the catalog cell and the classifier's own scope line. Homed by `records/author-calls.md:555`, ruled 2026-10-03, option (a): lexicographic measures serve [[goals/enforcement]] and take a row here beside `CK22`. **Wanted**: the ordered measure and the group judgment, each with a refusal asserted beside an admit. **Blocking condition**: none measured | G3 | law | new | 4 | open | `E50` |
+| `checker-core/CK31` | a record with a quantity-1 field, or a field of linear type, is registered linear at load. `records/lenses/problems.md` PRB-113. The rule is written: `lib/surface/data.chiral:325-330` says any quantity-1 field or any field of linear type makes a data type linear, and `linear-ty` (`:360-383`) decides it with a fuel and seen-list bound. Nothing calls it: `linear-ty` has no caller outside its own recursion, `is-linear` (`lib/typing/kernel.chiral:325-330`) answers true for a data type only when its name is in `sig-ldatas`, and the one site that adds a name is `sig-add-linear-data` on the `porttype` path (`lib/surface/parse.chiral:705-707`), while `kernel.chiral:323` calls `linear-ty` the loader's hook that populates `ldatas`. Measured 2026-10-03: a record holding a state in a quantity-1 field, squeezed twice by a caller binding it at ω, compiles and prints the same value twice (`docs/elements/specs/E206-keccak-sponge-SPEC.md` §2); `(data Box () (box (1 c Cap)))` beside `(porttype Cap)` and a consuming `burn`, cased twice at ω, checks at exit 0 while a bare `Cap` at ω is refused at load, the precedent at `lib/protocol/grid.chiral:28-30`. **Consumers**: `E206`'s sponge state (`crypto-primitives/K4`, its SPEC blocked on this); `crypto-primitives/K55`'s one-time key carrier, option (B) at `records/author-calls.md:704`; `crypto-primitives/K19`'s session state, its row 8; GAP-31, a `Secret` in a quantity-1 field duplicable. Rostered by `records/author-calls.md:708`, ruled 2026-10-06, third in its dependency order after PRB-112 and GAP-28. **Wanted**: `linear-ty` called on every `data` declaration at load, a linear result added to `ldatas`, and the boxed `Cap` refused under an assertion beside the bare one. **Blocking condition**: none measured. The assertion of the field rule's two existing refusals stays `CK15`'s | G4 | law | connect | 3 | open | `unminted` |
 
 ### Coverage
 
@@ -235,10 +238,10 @@ Run 2026-09-18 against the table above, re-run 2026-10-01 when `CK21` to
 - **Every requirement is served.** 1 by `CK1`, `CK2`, `CK3`, `CK4`, `CK7`, `CK8`,
   `CK9`, `CK10`, `CK12`, `CK13`, `CK14`, `CK15`, `CK16`, `CK18`, `CK19`, `CK20`,
   `CK21`, `CK23`, `CK24`, `CK25` and `CK26`; 2 by `CK5`; 3 by `CK10`, `CK14`,
-  `CK16`, `CK18`, `CK20`, `CK22`, `CK27` and `CK28`; 4 by `CK5`, `CK10`,
+  `CK16`, `CK18`, `CK20`, `CK22`, `CK27`, `CK28` and `CK31`; 4 by `CK5`, `CK10`,
   `CK17`, `CK29` and `CK30`; 5 by `CK2`, `CK3`, `CK4`, `CK6` and `CK16`; 6 by `CK1`, `CK2`, `CK7`,
   `CK8`, `CK9`, `CK11`, `CK12`, `CK23` and `CK25`. No requirement is unscheduled.
-- **Every row serves a requirement.** All thirty name at least one. No row
+- **Every row serves a requirement.** All thirty-one name at least one. No row
   is out of scope. `CK22` serves requirement 3 on `PRINCIPLES.md:144-147`, which
   states the compile refuses an unproven definition with no profile clause,
   while the rule refuses one only under `(total)`.
@@ -247,7 +250,8 @@ Run 2026-09-18 against the table above, re-run 2026-10-01 when `CK21` to
   the elements are built, and what the rows carry is the residue: a rule that
   refuses the wrong set, a record that drifted, a gate that never ran. Goal
   condition 4 is exactly the requirement that a built rule run on a path
-  something asserts. Ten rows are `open` and three, `CK20`, `CK27` and `CK28`, are `designed`.
+  something asserts. Eleven rows are `open` and three, `CK20`, `CK27` and `CK28`, are `designed`.
+  ⚑ *This read "Ten rows are `open`" until `CK31` opened 2026-10-06.*
   ⚑ *This read "Ten rows are `open` and `CK20` is `designed`" over eight open
   and three designed; re-counted 2026-10-03 when `CK29` and `CK30` opened.*
 - **Every `origin` is defensible from the measurement.**
@@ -256,7 +260,9 @@ Run 2026-09-18 against the table above, re-run 2026-10-01 when `CK21` to
     refuses to load together, and a per-declaration positivity walk beside a
     group pass that re-runs it per declaration. `CK28` is `connect` for the same
     reason: the declared type and the four-item `def` path both exist and
-    nothing compares them.
+    nothing compares them. `CK31` likewise: `linear-ty` and the `ldatas`
+    registry `is-linear` reads both exist, and no load path calls the one to
+    fill the other.
   - `CK1`, `CK2`, `CK3`, `CK4`, `CK6`, `CK7`, `CK8`, `CK9`, `CK10`, `CK11`,
     `CK12`, `CK13`, `CK15` and `CK18` are `bind` because the code is built and
     what is absent is a surface onto it: a record that matches, or an assertion
@@ -527,6 +533,13 @@ and `CK-04`. What each bears on:
   [[arcs/errors-as-values-arc]] rather than to this arc.
 
 ## Resume state
+
+⚑ **2026-10-06: AMEND. PRB-113 takes `CK31`.** Trigger:
+`records/author-calls.md:708`, `ruled` 2026-10-06, which rosters PRB-113 on this
+arc, third in its dependency order after PRB-112 and GAP-28. `CK31` serves
+requirement 3, `open`, `unminted`; the count line, coverage and origin notes are
+corrected in place. [[records/checker-core]] CK-09 carries the run. **Next**:
+`element-design` on `CK31`, after PRB-112's row on `enforcement` and GAP-28's after it.
 
 ⚑ **2026-10-03: RESCOPE. Author call B is ruled, `CK29` and `CK30` open, and
 `CK22` unblocks.** Trigger: `records/author-calls.md:555`, `ruled` 2026-10-03,
