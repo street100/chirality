@@ -1,9 +1,9 @@
 ---
 node: arc-lowering-and-emit
 layer: navigation
-related: [arcs/README, goals/self-hosting, goals/emitted-speed, arcs/enforcement-arc, arcs/emitted-speed-arc, arcs/checker-core-arc, arcs/sys-face-arc, arcs/independent-judgment-arc, arcs/ownership-and-trust-arc, arcs/runtime-loading-arc, banks/verification, banks/erasure, banks/module, status-ledger, bug-classes, working-discipline, decisions/decision-scope, decisions/decision-work-ids, decisions/decision-backend, elements/catalog, records/homing-triage, records/findings, records/lenses/problems, records/author-calls, index]
+related: [arcs/README, goals/self-hosting, goals/emitted-speed, goals/enforcement, records/lenses/gaps, arcs/enforcement-arc, arcs/emitted-speed-arc, arcs/checker-core-arc, arcs/sys-face-arc, arcs/independent-judgment-arc, arcs/ownership-and-trust-arc, arcs/runtime-loading-arc, banks/verification, banks/erasure, banks/module, status-ledger, bug-classes, working-discipline, decisions/decision-scope, decisions/decision-work-ids, decisions/decision-backend, elements/catalog, records/homing-triage, records/findings, records/lenses/problems, records/author-calls, index]
 status: current
-updated: 2026-09-29
+updated: 2026-10-07
 ---
 
 # Arc: lowering-and-emit
@@ -30,9 +30,18 @@ updated: 2026-09-29
   measured on 2026-09-29 that 56% of a self-compile's self time is linear name
   lookup inside this arc's passes and that no roster row owns it, so
   [[goals/emitted-speed]] is taken for requirement 7 alone. The other two stay
-  refused.
-- reserved element block: **none**. Twenty-three of the thirty-three rows carry an
-  element minted long before this file, and the arc-local ids per
+  refused. ⚑ *2026-10-07: "The other two stay refused" stands for
+  [[goals/independent-judgment]] alone.* [[goals/enforcement]] is taken by the
+  author at `records/author-calls.md:708`, ruled 2026-10-06 and extended
+  2026-10-07, for requirement 8, the entry below.
+- goals: [[goals/enforcement]], condition 2: "**Every refusal speaks a judgment
+  with evidence.**" `docs/goals/enforcement.md:40-45`. Requirement 8 carries it
+  over one refusal, the def that loads and is dropped at lowering, whose skip
+  chain today names the callee and not the type that stopped it. Taken for
+  requirement 8 alone, by the author at `records/author-calls.md:708`.
+- reserved element block: **none**. Twenty-three of the thirty-five rows carry an
+  element minted long before this file, ⚑ *this read "thirty-three rows" until
+  `LE34` and `LE35` were drawn 2026-10-07,* and the arc-local ids per
   [[decisions/decision-work-ids]] spell the letters `LE`, for lowering and emit:
   `lowering-and-emit/LE1` upward. A grep for `LE` followed by a digit over
   `docs/`, `records/` and `.planning/` returns nothing, verified 2026-09-18. The
@@ -160,10 +169,12 @@ deleted.
 
 ## REQUIREMENTS
 
-Seven, each with the observation beside it, the first six measured 2026-09-18
-and the seventh 2026-09-29. `docs/arcs/README.md` asks for six or fewer;
-[[arcs/enforcement-arc]] and [[arcs/emitted-speed-arc]] carry seven, and the
-seventh here serves a second goal the first six do not.
+Eight, each with the observation beside it, the first six measured 2026-09-18,
+the seventh 2026-09-29 and the eighth 2026-10-07. `docs/arcs/README.md` asks for
+six or fewer; [[arcs/enforcement-arc]] and [[arcs/emitted-speed-arc]] carry
+seven, the seventh here serves a second goal the first six do not, and the
+eighth a third, added by the author at `records/author-calls.md:708`. ⚑ *This
+read "Seven" until the author's 2026-10-07 addition there.*
 
 1. **Every root that verifies an element of this arc is dispatched by a phase.**
    Observed as the root's basename appearing in a `tools/test/*.sh` script some
@@ -231,13 +242,33 @@ seventh here serves a second goal the first six do not.
    so this requirement states the work removed and the figure measured, and
    sets no bar.
 
+8. **Every def that loads lowers, or the refusal names why.** Observed by
+   compiling a def the kernel accepts and reading either its emitted label or
+   a refusal that names the type position or the application that does not
+   lower. Today neither holds at two sites, re-run 2026-10-07: a def taking
+   `(Tag t128)` over `(data TagLen () (t64) (t128))`, or `(Vec 16)` over an
+   `I64` index, loads and fails `call target not lowered: need` (and `useV`),
+   because `term->ntalty` sends a `t-tcon` argument that is a global, a literal
+   or a constructor to `(_ (none))` at `lib/lowering/compile-front.chiral:72`
+   and `peel-def` (`:211-223`) drops the def; and a callback held in a local
+   applied at a type, `(cb I64 4)`, fails `call target not lowered` at its
+   caller, because erased positions are looked up only when the head is a
+   global (`:120-121`) and the application falls to `(_ (none))` at `:134`.
+   Both are reported at `lib/lowering/upper/lower.chiral:281`, against the
+   caller, naming the callee alone. The same def generic over `(0 t TagLen)`
+   lowers and exits 4. Serves [[goals/enforcement]] condition 2, taken by the
+   author at `records/author-calls.md:708`.
+
 ## Roster
 
-Thirty-three rows. Twenty-three carry an element minted long before this file
+Thirty-five rows. Twenty-three carry an element minted long before this file
 and homed by no roster until now, `LE27` carries `E203`, minted at its build on
-2026-09-29, and nine are unminted: `LE24`; `LE25`, `LE26` and `LE28` to `LE30`,
-drawn 2026-09-29 for requirement 7; and `LE31` to `LE33`, drawn 2026-10-01 from
-queue FE2 and [[arcs/enforcement-arc]]'s disposition of the same day. ⚑ This
+2026-09-29, and eleven are unminted: `LE24`; `LE25`, `LE26` and `LE28` to `LE30`,
+drawn 2026-09-29 for requirement 7; `LE31` to `LE33`, drawn 2026-10-01 from
+queue FE2 and [[arcs/enforcement-arc]]'s disposition of the same day; and `LE34`
+and `LE35`, drawn 2026-10-07 for requirement 8 by `records/author-calls.md:708`.
+⚑ *This line read "Thirty-three rows" and "nine are unminted" until the author's
+2026-10-07 addition there homed GAP-29 and GAP-32.* ⚑ This
 line read *"seven are unminted: `LE24`, and `LE25` to `LE30`"* after `LE27` took
 `E203`. Ids spell `LE`. **This arc mints nothing and allocates no number.**
 
@@ -276,24 +307,31 @@ line read *"seven are unminted: `LE24`, and `LE25` to `LE30`"* after `LE27` took
 | `lowering-and-emit/LE31` | the closure assertion: a gate that computes the import closure of `prog/compiler.prog` and refuses, naming the module, when a module an element names sits outside it. `docs/definitions/bug-classes.md:218-224` measured that every closure scan in the suite asserts the other direction, a module staying outside: `encoding.sh` G5, `recording.sh` R6, `mul-widen.sh` G6, `render-doc.sh` G9, `matcher.sh` G8 and `tal-check.sh` G18. Requirement 2 is observed today by the census a person runs, recorded under §Resume state. The parts are built: `lib/module/resolve.chiral` holds `collect-imports` (`:74`), `parse-imports` (`:101`), `walk-imports` (`:171`) and `walk-list` (`:184`), and `lib/evidence/test-floor.chiral` holds `Suite` and `Expect`. **This row serves requirement 2 of this arc, of [[arcs/checker-core-arc]] and of [[arcs/substrate-floor-arc]]**, which state the same property and serve it with rows that move modules. Each arc supplies its own list of named modules and the exemptions its rows state, and those arcs' rows are left to their own revisits. **Wanted**: the gate under a phase. **Blocking condition**: none measured. The gate reads import keys through the resolver's own walk, so it moves with the resolver when the module-key call lands (`records/author-calls.md:59`, `unreviewed`; `docs/definitions/bug-classes.md:226-227`) | G6 | tool | connect | 2 | open | `unminted` |
 | `lowering-and-emit/LE32` | the reference interpreter's pure extern face: globals found by lookup, prims answered by a pure dispatch, string literals, constructors by name, and a case default. `lib/evidence/interp.chiral:17-20` states the face deferred and `Term` at `:31-38` carries none of it, so the interpreter runs no program that calls a top-level def, a prim or a string. `docs/elements/specs/E15-reference-interpreter-SPEC.md` §3 decision 2 places the extern face in a separate module and names its owner as the bridge module and `E51`; `E51` is the sys path and these five pieces are pure, so whether they widen `E15`'s `Term` or form the module decision 2 names is the design's, and the work divides from `LE19` on that decision. `docs/arcs/parts/enforcement-N13.md:309` found it for the preserve-check's T1 rung, and `LE20` half (a) runs a compiled program only once it lands. **Wanted**: the five pieces, pure and under `LE19`'s fuel. **Blocking condition**: none measured. `LE19`'s fuel and closed result are the shape it extends | G5 | tool | new | 6 | open | `unminted` |
 | `lowering-and-emit/LE33` | one compiler entry that returns, from a single run, the shipped pre-erase program and the checked `Sig` beside the lowered program, so an instrument reads what the compiler ships and no copy of it. `compile-front` returns only the bridged `FR` and drops the checked `Sig` (`lib/lowering/compile-front.chiral:369-373`). The pre-erase program is built at `lower-defs`' `nil` arm, `filter-erasable` then `prune-fix` (`lib/lowering/compile-back.chiral:252-253`), and consumed there. `prog/optimizer-census.prog:153-163` copies `lower-defs`' per-def loop as `cen-defs` and leaves out both, so the census counts two TFns that never ship (`docs/arcs/parts/enforcement-N12.md:247`, its Reading 2). `docs/arcs/parts/enforcement-N13.md:311` asks for the `Sig` beside the program so a T1 driver reads both from one run, extending the same item. **Wanted**: one function that `back-program` (`:327`) and every census root call, with the checked `Sig` reachable from the same run. **Check**: no emitted byte moves, so the BUILD RULE is the whole check: generations built from one regenerated blob, each checked non-empty before `cmp`, converging at `C1 == C2`, then the suite on the new binary before it is promoted (`docs/definitions/working-discipline.md:19-33`). **Blocking condition**: none measured | G1 | primitive | new | 6 | open | `unminted` |
+| `lowering-and-emit/LE34` | lowering at a concrete type index: a def whose signature names a data-term index, an `I64` literal index or a constructor over an erased variable is lowered, not dropped. `records/lenses/gaps.md` GAP-29. `term->ntalty` (`lib/lowering/compile-front.chiral:60-72`) maps a `t-tcon`'s arguments through `term->ntalty-list`, and an argument that is a global (`t128`), a literal (`16`) or a constructor (`(x-tag t)`) falls to `(_ (none))` at `:72`; `peel-def` (`:211-223`) returns `none` for the def, `peel-globals` (`:226-233`) drops it, and its caller is reported at `lib/lowering/upper/lower.chiral:281` as `call target not lowered: <callee>`. Re-run 2026-10-07: a def `(=> (Tag t128) I64)` and a def `(=> (Vec 16) I64)` load and fail `call target not lowered: need` and `useV`; the same def generic over `(0 t TagLen)` lowers and exits 4. An index position is erased at runtime, as `(t-var i)` already is at `:69`, so the design owes what a concrete index lowers to and how a constructor over an erased variable reads. **Consumers**: `E212`'s strict sites (`crypto-primitives/K27`), each waiting on this row; the round count at `records/author-calls.md:671`; `E214`'s key-and-context index (`crypto-primitives/K36`); `crypto-primitives/K19`'s `x-seal` taking `TagLen` (`docs/arcs/parts/crypto-primitives-K19.md:223`, row 9). Rostered by `records/author-calls.md:708`, ruled 2026-10-06 and extended 2026-10-07, fourth in its dependency order after PRB-112, GAP-28 and PRB-113. **Wanted**: each of the three index forms lowered, under an assertion that runs a def at each beside the generic one, and a def that still does not lower refused with the type position named. **Blocking condition**: none measured | G1 | primitive | new | 8 | open | `unminted` |
+| `lowering-and-emit/LE35` | a type argument applied to a callback held in a local lowers. `records/lenses/gaps.md` GAP-32. `term->ncore`'s `t-app` arm (`lib/lowering/compile-front.chiral:116-127`) reads erased positions only when the spine's head is a `t-global` or a `t-prim` (`:120-121`); a local head gets `nil`, so its type argument is kept and converted, and a type term has no `ncore` form and falls to `(_ (none))` at `:134`. The def holding the call is dropped and its caller reported at `lib/lowering/upper/lower.chiral:281`. Re-run 2026-10-07: `(def go (=> (-> (0 a (type 0)) (-> a a)) I64) (lam (cb) (cb I64 4)))`, called with a global or an inline callback, fails `call target not lowered: go`. E214's callback generic over a `KeyIx` index lowers (`docs/arcs/parts/crypto-primitives-K44.md` §2), so the failing case is a callback generic in `(type 0)`. A separate site from `LE34`, under the same requirement. **Consumers**: the callback-scoped carriers, among them `crypto-primitives/K44`'s keyed snapshot held abstract by a callback (`records/author-calls.md:687` option (b), probes P1, P6, P8); `docs/arcs/parts/crypto-primitives-K55.md` Shape C, no longer chosen, since `records/author-calls.md:704` ruled (B) on 2026-10-06; and any type held abstract by a callback. A continuation that captures its context (`lambda stays upper`, K44 P7) is not this row's. Rostered by `records/author-calls.md:708`, extended 2026-10-07. **Wanted**: erased positions read from the local's own type, so the type argument is dropped, under an assertion that runs the probe above, and a callback application that still does not lower refused with the application named. **Blocking condition**: none measured | G1 | primitive | new | 8 | open | `unminted` |
 
 ### Coverage
 
 Run 2026-09-18 against the table above, re-run 2026-09-29 when `LE25` to
-`LE30` and requirement 7 were drawn, and re-run 2026-10-01 when `LE31` to `LE33`
-were drawn.
+`LE30` and requirement 7 were drawn, re-run 2026-10-01 when `LE31` to `LE33`
+were drawn, and re-run 2026-10-07 when requirement 8, `LE34` and `LE35` were
+drawn.
 
 - **Every requirement is served.** 1 by `LE1` through `LE5`, `LE7` through
   `LE17`, `LE20`, `LE22`, `LE23` and `LE24`; 2 by `LE19`, `LE20` and `LE31`; 3 by `LE16`,
   `LE17` and `LE24`; 4 by `LE1`, `LE4`, `LE5`, `LE6`, `LE7`, `LE14`, `LE15`,
   `LE17`, `LE18` and `LE19`; 5 by `LE18`; 6 by `LE19`, `LE20`, `LE21`, `LE32`
-  and `LE33`; 7 by `LE25` through `LE30`. No requirement is unscheduled.
-- **Every row serves a requirement.** All thirty-three name at least one. No row
-  is out of scope.
+  and `LE33`; 7 by `LE25` through `LE30`; 8 by `LE34` and `LE35`. No requirement
+  is unscheduled.
+- **Every row serves a requirement.** All thirty-five name at least one. No row
+  is out of scope. ⚑ *This read "All thirty-three" until `LE34` and `LE35` were
+  drawn 2026-10-07.*
 - **Eighteen rows are `built`, one is `building`, two are `designed` (`LE18`
   with `E154`, `LE25` unminted), two are `direct` (`LE27` with `E203`, `LE28`
-  unminted), three are `open` with an element and seven are `open` and unminted,
+  unminted), three are `open` with an element and nine are `open` and unminted,
   and the requirements they serve are unmet, which is this arc's premise.** ⚑
+  *This read "seven are `open` and unminted" until `LE34` and `LE35` opened
+  2026-10-07.* ⚑
   This bullet read *"four are `open` with an element and seven are `open` and
   unminted"*, and the state column reads `LE18` and `LE25` `designed` and `LE27`
   and `LE28` `direct`. The state column is the pipeline's authority for
@@ -310,7 +348,10 @@ were drawn.
     appending accumulator, a constant rebuilt per reference, and a prune that
     drops only functions whose callee is missing. `LE32` is `new` because
     `interp.chiral`'s `Term` has no global, prim or string, and `LE33` because no
-    function returns the pre-erase program or the checked `Sig`.
+    function returns the pre-erase program or the checked `Sig`. `LE34` and
+    `LE35` are `new` because the peel has no arm for either: `term->ntalty` has
+    none for a concrete index argument (`lib/lowering/compile-front.chiral:72`),
+    and `term->ncore` reads no erased position off a local head (`:120-121`).
   - `LE20` and `LE23` are `connect` because both halves exist and the join does
     not: two evaluators at zero importers that would have to be required to
     agree, and three finished corpus lanes whose artifacts wait on a phase
@@ -528,6 +569,20 @@ twenty-three: check AE exempts an element an unspoken row admits, so those four
 were never inside the owed 51.
 
 ## Resume state
+
+⚑ **2026-10-07: AMEND. Requirement 8 is added, [[goals/enforcement]] is taken
+for it, and GAP-29 and GAP-32 take `LE34` and `LE35`.** Trigger:
+`records/author-calls.md:708`, `ruled` 2026-10-06, the author's addition of
+2026-10-07: this arc gains an eighth requirement, every def that loads lowers or
+the refusal names why, takes [[goals/enforcement]] for it, and homes GAP-29 as
+`LE34`, with GAP-32 a separate site under the same requirement. Both rows serve
+requirement 8, `open`, `unminted`; the goals field, the requirements count, the
+roster count line and coverage are corrected in place. GAP-29's `about`, which
+cited `lib/lowering/upper/lower.chiral:45-49` (`ttype`, no caller outside that
+file's partition), is corrected to `lib/lowering/compile-front.chiral:60-72`.
+[[records/lowering-and-emit]] LE-05 carries the run. **Next**: `element-design`
+on `LE34`, after PRB-112's row on `enforcement`, GAP-28's after it and
+`checker-core/CK31`; `LE35` waits on nothing.
 
 **Rescoped 2026-10-01 against queue FE2 (`.planning/DISPATCH-QUEUE.md:114`) and
 [[arcs/enforcement-arc]]'s disposition of the same day (`c150aa6`,
