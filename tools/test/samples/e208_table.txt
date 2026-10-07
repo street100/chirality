@@ -1,0 +1,23 @@
+# e208_table.txt: E208 step 4's fixture table, read by tools/test/samples/e208_floor_judge.chiral
+# rows D1 to D4. Every form below is counted by hand in that judge's constants. A
+# line opening with three dashes and a space opens a section, which D3 reads as one file.
+--- table
+run_phase() {
+echo "=== Phase 1: inline behavioral (the compiler) ==="
+run_phase 3 "chirality check CLI (native type-check)"   check-cli.sh
+  run_phase 12 "inside a function body" inner.sh
+# run_phase 9 x.sh
+run_phase "no number" nonum.sh
+run_phase 13 diag   diag.sh
+echo "=== Phase 7: downstream roots compile ==="
+run_phase 41 "judge"	gate-judge.sh
+--- script-reason
+# not-a-phase: a sourceable library, and judges nothing
+--- script-noreason
+# not-a-phase:
+--- judge
+; not-a-phase: a fixture judge reached by its own phase
+--- script-calls
+judge_build "$JUDGE" "$ENTRY" "$S/judge" || exit 1
+# judge_build "$S/old.chiral" old-main "$S/old"
+echo "see # not-a-phase: x"

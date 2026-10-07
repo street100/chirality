@@ -18,9 +18,17 @@
 ;       both miss, and F8 searches what was stdout.
 ;   F8  `ex-has` on F7's stderr: a needle in it passes, one absent fails  [M-H]
 ;   E1-E6  `gj-edit` and `gj-write-path` (SPEC §3 step 2b)               [M-E]
+;   D1  `dt-phases`' exact `ph-dispatched` list over e208_table.txt     [M-D]
+;   D2  `dt-phases`' exact `ph-inline` list over e208_table.txt
+;   D3  `dt-declares-out` and `dt-reason` over its four header sections,
+;       the empty reason and the mid-line `not-a-phase:` included       [M-D2]
+;   D4  `dt-judge-builds` over e208_table.txt: the call, the commented one absent
+;   D5  the reader over the live run-tests.sh: inline phases 1, 2 and 7, and as
+;       many `ph-dispatched` as the table has `run_phase` lines at line start
+;       (E208 SPEC §3 step 4; dispatch-table.chiral, lib/evidence)
 ;   G-P  the judge built with the three compiler variables poisoned still
 ;        builds and prints its tally                                     [M-P]
-;   M-F M-T M-S M-H M-E  each a mutant judge run through `gj-run`, pinned on
+;   M-F M-T M-S M-H M-E M-D M-D2  each a mutant judge run through `gj-run`, pinned on
 ;        its whole red set, or, for M-T, on the outer `gj-timed-out`.
 ;
 ; A mutant judge cannot read its inputs from stdin: a child inherits a stdin
@@ -37,6 +45,7 @@
 (import "runtime/proc")
 (import "evidence/expect")
 (import "evidence/gate-judge")
+(import "evidence/dispatch-table")
 
 ; ---- the constants, each read off the probe source it names ---------------
 
@@ -271,6 +280,166 @@
                        (gj-edit "ab" (cons (pair "a" "ac") (e208-ed1 "cb" "d")))))
               (e208-e6 c5 (e208-get "scratch" ls)))))))))
 
+; ---- D1 to D5: the dispatch-table reader ------------------------------------
+;
+; The constants are read off tools/test/samples/e208_table.txt by hand, each
+; line cited by its number in that file. Its forms, counted: three dispatches at
+; line start (:7 a multi-word quoted title, :11, :13 tab-separated), two inline
+; headers (:6, :12), a commented dispatch (:9), a dispatch with no number
+; (:10), the function's own definition (:5), an indented call (:8), three
+; header sections (:14-:19: a reason, none, a `;` judge header), one
+; `judge_build` call (:21), a commented one (:22) and a mid-line
+; `not-a-phase:` (:23). D3 reads each `--- ` section as one file.
+
+(def e208-phase-show (-> Phase Str)
+  (lam (p)
+    (case p
+      ((ph-dispatched n t s l)
+        (str-cat "d " (str-cat (i64->str n) (str-cat " [" (str-cat t (str-cat "] " (str-cat s (str-cat " @" (str-cat (i64->str l) "; ")))))))))
+      ((ph-inline n t l)
+        (str-cat "i " (str-cat (i64->str n) (str-cat " [" (str-cat t (str-cat "] @" (str-cat (i64->str l) "; "))))))))))
+
+(def e208-phases-show (-> (List Phase) Bool Str)
+  (lam (ps disp)
+    (case ps
+      (nil "")
+      ((cons p r)
+        (let (mine (case p ((ph-dispatched n t s l) disp) ((ph-inline n t l) (not disp))))
+          (case mine
+            (true (str-cat (e208-phase-show p) (e208-phases-show r disp)))
+            (false (e208-phases-show r disp))))))))
+
+(def e208-builds-show (-> (List DtBuild) Str)
+  (lam (bs)
+    (case bs
+      (nil "")
+      ((cons b r)
+        (case b
+          ((dt-build l t) (str-cat (i64->str l) (str-cat " " (str-cat t (str-cat "; " (e208-builds-show r)))))))))))
+
+(def e208-want-d1 Str
+  "d 3 [chirality check CLI (native type-check)] check-cli.sh @7; d 13 [diag] diag.sh @11; d 41 [judge] gate-judge.sh @13; ")
+(def e208-want-d2 Str
+  "i 1 [inline behavioral (the compiler)] @6; i 7 [downstream roots compile] @12; ")
+(def e208-want-d3 Str
+  "table no []; script-reason out [a sourceable library, and judges nothing]; script-noreason out []; judge out [a fixture judge reached by its own phase]; script-calls no []; ")
+(def e208-want-d4 Str
+  "21 judge_build \"$JUDGE\" \"$ENTRY\" \"$S/judge\" || exit 1; ")
+(def e208-want-d5-inline Str "1 2 7 ")
+
+; a row whose observation is a rendering compared byte for byte with its
+; constant, the constant's provenance the fixture line it cites.
+(def e208-str-row (=> GjCount Str Str Str Str GjCount)
+  (lam (c label want law got)
+    (gj-row c label (ex (obk-given label) (ob-bytes (str->bytes want)) (pv-meaning law))
+            (ob-bytes (str->bytes got)))))
+
+; the lines of the section `--- <name>` up to the next `--- `, joined.
+(def e208-section-go (-> (List Str) (List Str))
+  (lam (ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with "--- " l)
+          (true (the (List Str) nil))
+          (false (cons l (e208-section-go r))))))))
+
+(def e208-section (-> Str (List Str) Str)
+  (lam (name ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-eq l (str-cat "--- " name))
+          (true (str-join "\n" (e208-section-go r)))
+          (false (e208-section name r)))))))
+
+(def e208-decl-show (-> Str (List Str) Str)
+  (lam (name ls)
+    (let (t (e208-section name ls))
+      (str-cat name (str-cat (case (dt-declares-out t) (true " out [") (false " no ["))
+                    (str-cat (dt-reason t) "]; "))))))
+
+(def e208-d3-got (-> (List Str) Str)
+  (lam (ls)
+    (str-cat (e208-decl-show "table" ls)
+      (str-cat (e208-decl-show "script-reason" ls)
+        (str-cat (e208-decl-show "script-noreason" ls)
+          (str-cat (e208-decl-show "judge" ls) (e208-decl-show "script-calls" ls)))))))
+
+(def e208-l-d1 Str "D1 dt-phases' ph-dispatched list over e208_table.txt is exactly :7 :11 :13")
+(def e208-l-d2 Str "D2 dt-phases' ph-inline list over e208_table.txt is exactly :6 :12")
+(def e208-l-d3 Str "D3 dt-declares-out and dt-reason over the five sections, empty reason and mid-line form included")
+(def e208-l-d4 Str "D4 dt-judge-builds over e208_table.txt is the call at :21, the commented :22 absent")
+(def e208-l-d5 Str "D5 the live run-tests.sh: inline phases 1 2 7, and one ph-dispatched per run_phase line at line start")
+
+(def e208-d14 (=> GjCount Str GjCount)
+  (lam (c p)
+    (case (gj-read-path p)
+      ((gj-read-err q n)
+        (let (why (str-cat "e208_table.txt unreadable, errno " (i64->str n)))
+          (gj-fail (gj-fail (gj-fail (gj-fail c e208-l-d1 why) e208-l-d2 why) e208-l-d3 why) e208-l-d4 why)))
+      ((gj-read-ok b)
+        (let (text (bytes->str b))
+          (let (ps (dt-phases text))
+            (let (c1 (e208-str-row c e208-l-d1 e208-want-d1
+                       "e208_table.txt:7, :11, :13 open with run_phase <digits>; :5 :8 :9 :10 do not" (e208-phases-show ps true)))
+              (let (c2 (e208-str-row c1 e208-l-d2 e208-want-d2
+                         "e208_table.txt:6 and :12 open with echo \"=== Phase <digits>:" (e208-phases-show ps false)))
+                (let (c3 (e208-str-row c2 e208-l-d3 e208-want-d3
+                           "e208_table.txt:15 and :19 declare with a reason, :17 with none; :23's is mid-line; :5-:13 carry none"
+                           (e208-d3-got (str-split "\n" text))))
+                  (e208-str-row c3 e208-l-d4 e208-want-d4
+                    "e208_table.txt:21 is a judge_build call; :22 is a comment" (e208-builds-show (dt-judge-builds text))))))))))))
+
+; the second reading of D5, by a rule apart from the reader's: a line whose
+; first bytes are `run_phase` and then a space or a tab.
+(def e208-rph-lines (-> (List Str) I64)
+  (lam (ls)
+    (case ls
+      (nil 0)
+      ((cons l r)
+        (+ (case (or (str-starts-with (str-cat "run" "_phase ") l) (str-starts-with (str-cat "run" "_phase\t") l))
+             (true 1) (false 0))
+           (e208-rph-lines r))))))
+
+(def e208-inline-nums (-> (List Phase) Str)
+  (lam (ps)
+    (case ps
+      (nil "")
+      ((cons p r)
+        (case p
+          ((ph-inline n t l) (str-cat (i64->str n) (str-cat " " (e208-inline-nums r))))
+          (_ (e208-inline-nums r)))))))
+
+(def e208-dispatched-count (-> (List Phase) I64)
+  (lam (ps)
+    (case ps
+      (nil 0)
+      ((cons p r)
+        (+ (case p ((ph-dispatched n t s l) 1) (_ 0)) (e208-dispatched-count r))))))
+
+(def e208-d5 (=> GjCount Str GjCount)
+  (lam (c p)
+    (case (gj-read-path p)
+      ((gj-read-err q n) (gj-fail c e208-l-d5 (str-cat "run-tests.sh unreadable, errno " (i64->str n))))
+      ((gj-read-ok b)
+        (let (text (bytes->str b))
+          (let (ps (dt-phases text))
+            (let (inl (e208-inline-nums ps))
+              (let (k (e208-dispatched-count ps))
+                (let (want (e208-rph-lines (str-split "\n" text)))
+                  (case (str-eq inl e208-want-d5-inline)
+                    (false (gj-fail c e208-l-d5 (str-cat "inline phases [" (str-cat inl "], want [1 2 7 ]"))))
+                    (true
+                      (case (=i k want)
+                        (true (gj-ok c (str-cat e208-l-d5 (str-cat ": " (str-cat (i64->str k) " dispatched")))))
+                        (false (gj-fail c e208-l-d5 (str-cat (i64->str k) (str-cat " ph-dispatched, "
+                                 (str-cat (i64->str want) " run_phase lines at line start")))))))))))))))))
+
+(def e208-d-rows (=> GjCount (List Str) GjCount)
+  (lam (c ls)
+    (e208-d5 (e208-d14 c (e208-get "table-fixture" ls)) (e208-get "table" ls))))
+
 ; ---- the mutants and the poison rows (the base run only) ---------------------
 
 ; the first word of every `  FAIL  ` line of a judge's stdout, one per line.
@@ -354,13 +523,15 @@
           (let (c4 (e208-mt c3 (e208-get "mut-t" ls)))
             (let (c5 (e208-mut-row c4 "M-S gj-run hands stderr to out and stdout to err" (e208-get "mut-s" ls) "F2 F4 F7 F8 "))
               (let (c6 (e208-mut-row c5 "M-H ex-has always passes" (e208-get "mut-h" ls) "F8 "))
-                (e208-mut-row c6 "M-E gj-edit accepts a needle found more than once" (e208-get "mut-e" ls) "E2 ")))))))))
+                (let (c7 (e208-mut-row c6 "M-E gj-edit accepts a needle found more than once" (e208-get "mut-e" ls) "E2 "))
+                  (let (c8 (e208-mut-row c7 "M-D dt-phases matches run_phase <digits> anywhere on a line" (e208-get "mut-d" ls) "D1 "))
+                    (e208-mut-row c8 "M-D2 dt-declares-out matches anywhere on a line" (e208-get "mut-d2" ls) "D3 ")))))))))))
 
 (def e208_floor_judge-main (=> I64 I64)
   (lam (n)
     (let (ls (e208-lines unit))
       (let (c1 (e208-f-rows gj-zero ls))
-        (let (c2 (e208-e-rows c1 ls))
+        (let (c2 (e208-d-rows (e208-e-rows c1 ls) ls))
           (let (c3 (case (str-eq (e208-get "mode" ls) "full")
                      (true (e208-m-rows c2 ls))
                      (false c2)))

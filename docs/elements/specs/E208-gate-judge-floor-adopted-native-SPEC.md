@@ -617,6 +617,12 @@ step 7 are where they bind.
     find.*
 - **Check:** compiler blob identical. The floor phase is green with D1 to D5,
   and M-D and M-D2 are killed.
+  ⚑ *2026-10-07, built to the tree's needs where §1 left the shape: the
+  `judge_build` calls `dt-judge-builds` gives are `(data DtBuild () (dt-build
+  (line I64) (text Str)))`, a type §1 did not name; and `e208_table.txt` holds
+  its header forms as `--- <name>` sections, which D3 reads as one file each,
+  because `dt-declares-out` and `dt-reason` read the first declaration of a
+  whole text and five headers cannot share one.*
 - **Size:** M. About 120 to 160 chirality lines, a 20-line fixture, and 10 to
   15 shell lines.
 

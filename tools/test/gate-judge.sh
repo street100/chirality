@@ -12,7 +12,9 @@
 #   - G-P: the judge built through judge_build with the three compiler
 #     variables poisoned, and M-P: the same call against a judge.sh copy whose
 #     compiler line reads the candidate variable, which must build nothing;
-#   - the mutant judges M-F, M-S, M-H and M-E, each built from a scratch lib/
+#   - E208 step 4's table rows D1-D5: the fixture table samples/e208_table.txt
+#     and the live run-tests.sh, handed in as `table-fixture` and `table`;
+#   - the mutant judges M-F, M-S, M-H, M-E, M-D and M-D2, each built from a scratch lib/
 #     with one edit, and M-T, a scratch copy of the judge whose F6 deadline is
 #     dl-unbounded. A mutant judge cannot read stdin (its parent read it to
 #     EOF), so each is a copy of the judge with the probe lines written into its
@@ -72,7 +74,9 @@ probe "$HERE/samples/e208_probe_streams.prog" "$S/streams" || say "e208_probe_st
 LINES="probe $S/probe
 probe-long $S/probe_long
 probe-code $S/probe_code
-streams $S/streams"
+streams $S/streams
+table-fixture $HERE/samples/e208_table.txt
+table $HERE/run-tests.sh"
 BAKED="${LINES//$'\n'/\\n}"
 
 # baked NAME -> a copy of the judge reading LINES and its own scratch path
@@ -116,11 +120,13 @@ mutlib mut-h evidence/expect.chiral \
 mutlib mut-e evidence/gate-judge.chiral \
   '(false (ed-repeated needle k))' \
   '(false (gj-edit-go (str-replace text needle repl) rest))'
+mutlib mut-d evidence/dispatch-table.chiral '(case (=i rp 0)' '(case (<=i 0 rp)'
+mutlib mut-d2 evidence/dispatch-table.chiral '(case (=i dk 0)' '(case (<=i 0 dk)'
 baked mut-t && edit "$S/mut-t.chiral" '(def e208-f6-deadline Deadline (dl-ms 500))' '(def e208-f6-deadline Deadline dl-unbounded)' \
   && { judge_build "$S/mut-t.chiral" "$ENTRY" "$S/mut-t" || say "mut-t did not build"; }
 
 # the judge, last
 judge_build "$JUDGE" "$ENTRY" "$S/judge" || { echo "  FAIL  the fixture judge did not build"; echo "  gate-judge: 0 passed, 1 failed"; exit 1; }
-printf '%s\nscratch %s\nmode full\ngp %s\nmp %s\nmut-f %s\nmut-t %s\nmut-s %s\nmut-h %s\nmut-e %s\n' \
-  "$LINES" "$S/e6" "$S/gp" "$MP" "$S/mut-f" "$S/mut-t" "$S/mut-s" "$S/mut-h" "$S/mut-e" \
+printf '%s\nscratch %s\nmode full\ngp %s\nmp %s\nmut-f %s\nmut-t %s\nmut-s %s\nmut-h %s\nmut-e %s\nmut-d %s\nmut-d2 %s\n' \
+  "$LINES" "$S/e6" "$S/gp" "$MP" "$S/mut-f" "$S/mut-t" "$S/mut-s" "$S/mut-h" "$S/mut-e" "$S/mut-d" "$S/mut-d2" \
   | ( ulimit -s unlimited; "$S/judge" )
