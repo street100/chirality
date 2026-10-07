@@ -433,7 +433,7 @@ One row per entry. The schema, the states and the two axes are in `README.md`.
 - measured: **2026-10-04, K18 probe P5.** A program using custody's `Secret` fails `extern does not lower: secret-seal`. PRB-113 adds that a record holding a `Secret` in a quantity-1 field is duplicable.
 - evidence: K18 §2 probe P5; `records/lenses/problems.md` PRB-113.
 - checked:  2026-10-04
-- owner:    none. Suggested: `key-custody/KC17`.
+- owner:    `key-custody/KC17` (`docs/arcs/key-custody-arc.md:298`), by `records/author-calls.md:708`, the lowering itself under `custody-executes/CU1` to `CU7` and the quantity-1 field under `checker-core/CK31`. ⚑ *2026-10-06: this read "none. Suggested: `key-custody/KC17`."*
 - from:     none
 
 ### GAP-32 a callback generic in `(type 0)` and applied at a concrete type does not lower, so a type held abstract by a callback is enforced at load and never runs
