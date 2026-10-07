@@ -626,3 +626,12 @@ arc's roster. Neither section holds a finding, so neither has a row here.
 - evidence: records/author-calls.md:612, :614, :634-636, :640; docs/decisions/decision-ceremony.md:6, :76-86, :88-97, :148-170, :191-327; docs/arcs/key-custody-arc.md:498, :553, :587-684
 - checked:  2026-10-03
 - element:  `key-custody/KC84` (docs/arcs/key-custody-arc.md:553), with `KC74`, `KC82` and `KC85` to `KC92` (docs/arcs/key-custody-arc.md:611-618)
+
+### KS-64 revisit: the opened key's carrier owns no gap, against the ruling at author-calls 708
+
+- state:    FIXED
+- claim:    `key-custody/KC17` builds the opened key as a linear value over the `Secret` porttype (`lib/capability/secret.chiral:21`), waits on `custody-executes/CU1` and `ownership-and-trust/O7`, and owns no gap; `records/lenses/gaps.md` GAP-31 has no owner, `KC17` only suggested.
+- measured: AMEND. The trigger moved. `records/author-calls.md:708`, ruled 2026-10-06, puts GAP-31 (custody's `Secret` lowering natively) into `KC17`, fifth in the dependency order PRB-112, GAP-28, PRB-113, GAP-29, GAP-31. The row's shape holds. Measured 2026-10-04 by `crypto-primitives/K18` probe P5: a program using `Secret` fails `extern does not lower: secret-seal` (`lib/lowering/upper/lower.chiral:278`), and the lowering is `custody-executes/CU1` to `CU7`'s (`docs/arcs/custody-executes-arc.md:163-169`). PRB-113: a record holding a `Secret` in a quantity-1 field is duplicable, now `checker-core/CK31` (`docs/arcs/checker-core-arc.md:231`), so the opened bundle is linear only once `CK31` lands. `KC17` amended in place to own GAP-31, name its consumers (`K18`'s law part 4, `E214` and `E215`'s root key, `K55`'s one-time key at `records/author-calls.md:704`) and wait on `CK31` as well, marked ⚑; GAP-31's owner set to `KC17`, marked ⚑. Prior art: no published system was surveyed for this fork. The ruling places a gap on a row and settles no design question, so no `FD` row is owed.
+- evidence: records/author-calls.md:704, :708; records/lenses/gaps.md:425-437 (GAP-31); records/lenses/problems.md PRB-113; docs/arcs/key-custody-arc.md:298; docs/arcs/checker-core-arc.md:231; docs/arcs/custody-executes-arc.md:163-169; docs/arcs/parts/crypto-primitives-K18.md:79, :121-122, :228, :312; lib/capability/secret.chiral:21, :36-45; lib/lowering/upper/lower.chiral:278
+- checked:  2026-10-06
+- element:  `key-custody/KC17` (docs/arcs/key-custody-arc.md:298)
