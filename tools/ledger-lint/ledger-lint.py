@@ -913,10 +913,27 @@ def check_p() -> list[str]:
                       "cannot be read and no script can be held to it")
     var = vm.group(1)
     cand = "bin/chirality-bin"
+    judge = ROOT / "tools" / "test" / "judge.sh"
     for f in sorted((ROOT / "tools" / "test").glob("*.sh")) + [cli]:
         text = f.read_text()
         if cand not in text:
             continue
+        # One exemption, the judge builder. E208 G8
+        # (docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md,
+        # step 3) requires `judge_build`'s body in judge.sh to name
+        # bin/chirality-bin and NONE of CHIRALITY_COMPILE,
+        # CHIRALITY_MUTANT_BASE or $CC: a judge built under the override
+        # inside a mutant run would be built by the mutant. Not consulting the
+        # override is that rule held, and G8 gates it, so P stands down -- but
+        # only while every non-comment line naming the candidate sits inside
+        # `judge_build`'s body. A second compile site anywhere else in the
+        # file is outside G8 and is held to P as before.
+        if f == judge:
+            bm = re.search(r"^judge_build\(\)\s*\{(.*?)^\}", text, re.S | re.M)
+            stray = [l for l in text.replace(bm.group(1), "").splitlines()
+                     if cand in l and not l.lstrip().startswith("#")] if bm else [1]
+            if bm and cand in bm.group(1) and var not in bm.group(1) and not stray:
+                continue
         if var not in text:
             errs.append(f"[P] {f.relative_to(ROOT).as_posix()} resolves a compiler (it names "
                         f"{cand}) but never consults {var} -- an exported "
