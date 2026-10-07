@@ -118,14 +118,62 @@
 ;    reads each as a failing row with its reason. `out` is an `ob-stdout` and
 ;    `err` an `ob-stderr`, captured apart. `gj-run`, which returns this, runs
 ;    over enforcement/N52's bounded spawn (records/author-calls.md:703, ruled
-;    (B)); its body and its first caller land with SPEC §3 step 3, and no
-;    shell `timeout` or `2>file` stands in before then.
+;    (B)), built as E241: `proc-spawn` (lib/runtime/proc.chiral) runs the
+;    child in a cgroup v2 cgroup of its own under the caller's Deadline and
+;    Grace, captures stdout and stderr apart, and `wait` decodes the end. No
+;    shell `timeout` and no `2>file` stands in. Prior art: FD-100 (the
+;    deadline held in the parent, both pipes drained together), FD-114 (a
+;    group kill misses a descendant that calls `setsid`; `cgroup.kill`, which
+;    E241 uses, reaches it), FD-125 (the cgroup mechanics E241 measured).
 ; ===========================================================================
 (data GjRunR ()
   (gj-ran       (exit Obs) (out Obs) (err Obs))
   (gj-signaled  (sig I64) (out Bytes) (err Bytes))
   (gj-timed-out (out Bytes) (err Bytes))
   (gj-spawn-err (e SpawnErr)))
+
+; gj-run: the pre-built ELF at `path`, run with itself as argv[0] and no other
+; argument, under `dl` and `gr` (SPEC §3 step 3). It inherits the judge's stdin,
+; already read to EOF (SPEC §2), and its stack limit (RLIMIT_STACK is kept
+; across fork and execve; the spawn path sets none). E241's outcomes map one to
+; one onto the four arms:
+;   sp-err e                  -> gj-spawn-err e  (the refusal: se-nocgroup, a
+;                                failed fork, a bad argv, and an exec failure,
+;                                se-noexec, which a missing path is)
+;   wait gives exited code    -> gj-ran (ob-exit code) (ob-stdout out) (ob-stderr err)
+;   wait gives signaled sig   -> gj-signaled sig out err
+;   wait gives timed-out end  -> gj-timed-out out err  (the direct child's
+;                                nested end is dropped: the deadline passing is
+;                                the outcome, however the kill then landed)
+(declare gj-run (=> Str Deadline Grace GjRunR))
+(def gj-run
+  (lam (path dl gr)
+    (case (proc-spawn (cons path nil) dl gr)
+      ((sp-err e) (gj-spawn-err e))
+      ((sp-ok c)
+        (case c
+          ((child r out err)
+            (case (wait r)
+              ((exited code)   (gj-ran (ob-exit code) (ob-stdout out) (ob-stderr err)))
+              ((signaled sg)   (gj-signaled sg out err))
+              ((timed-out end) (gj-timed-out out err)))))))))
+
+; the outcome named for a failing row's reason. Rendering only.
+(def gj-spawn-err-show (-> SpawnErr Str)
+  (lam (e)
+    (case e
+      ((se-nomem)        "no resources to fork")
+      ((se-noexec n)     (str-cat "exec failed, errno " (i64->str n)))
+      ((se-badargv)      "an argv with a NUL byte")
+      ((se-nocgroup p n) (str-cat "no cgroup of its own: " (str-cat p (str-cat ", errno " (i64->str n))))))))
+
+(def gj-run-show (-> GjRunR Str)
+  (lam (r)
+    (case r
+      ((gj-ran x o e)       (str-cat "ran, " (obs-show x)))
+      ((gj-signaled s o e)  (str-cat "killed by signal " (i64->str s)))
+      ((gj-timed-out o e)   "timed out")
+      ((gj-spawn-err e)     (str-cat "not run: " (gj-spawn-err-show e))))))
 
 ; ===========================================================================
 ; 4. THE ROW AND THE TALLY. A row is an `Expect` checked against an `Obs`,
