@@ -145,10 +145,18 @@
 ;   wait gives timed-out end  -> gj-timed-out out err  (the direct child's
 ;                                nested end is dropped: the deadline passing is
 ;                                the outcome, however the kill then landed)
+;
+; gj-run-argv is the same run over a whole argv, argv[0] the path, for a child
+; that needs arguments: the fixture judge's never-exiting child is
+; `/bin/sleep 1000` (tools/test/samples/e208_floor_judge.chiral, F6).
 (declare gj-run (=> Str Deadline Grace GjRunR))
+(declare gj-run-argv (=> (List Str) Deadline Grace GjRunR))
 (def gj-run
   (lam (path dl gr)
-    (case (proc-spawn (cons path nil) dl gr)
+    (gj-run-argv (cons path nil) dl gr)))
+(def gj-run-argv
+  (lam (argv dl gr)
+    (case (proc-spawn argv dl gr)
       ((sp-err e) (gj-spawn-err e))
       ((sp-ok c)
         (case c

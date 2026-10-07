@@ -1,0 +1,12 @@
+; e208_probe_streams.prog -- E208 step 3's two-stream probe: one byte string
+; to fd 1 and a different one to fd 2 (`write-fd`, lib/ports/fd.port:35), then
+; exit 0. The fixture judge's F7 pins each stream on its own constant and on
+; neither of the other's, and F8 searches its stderr with `ex-has`.
+(import "prelude/prelude")
+(import "ports/ports")
+
+(def compile-main (=> I64 I64)
+  (lam (n)
+    (let (a (write-fd 1 (str->bytes "e208 to stdout\n")))
+      (let (b (write-fd 2 (str->bytes "e208 to stderr\n")))
+        0))))

@@ -1,0 +1,367 @@
+; e208_floor_judge.chiral -- E208 step 3's fixture judge: the judge floor's own
+; phase (suite phase 41), judged natively. A raw entry module
+; (records/author-calls.md:698), its entry `e208_floor_judge-main`, built by
+; tools/test/judge.sh's `judge_build` with the promoted binary, and run last by
+; tools/test/gate-judge.sh, which hands it its inputs on stdin as `<key> <path>`
+; lines. The front end only builds; every verdict is a row here.
+;
+;   F1  the probe's exit code                         (e208_probe.prog)
+;   F2  the probe's stdout bytes, by `bytes=?`        (e208_probe.prog)
+;   F3  a copy printing one byte more: F2's check red, F1's green      [M-F]
+;   F4  a copy exiting with another code: F1's check red, F2's green
+;   F5  a nonexistent path is `gj-spawn-err`
+;   F6  a child that never exits, under a 500 ms deadline, is `gj-timed-out`
+;   F7  stdout and stderr captured apart, each its own constant and neither
+;       the other's                               (e208_probe_streams.prog) [M-S]
+;       M-S's whole red set is F2 F4 F7 F8: with the streams swapped every
+;       probe's stdout reads empty, so F2's constant and F4's F2-side check
+;       both miss, and F8 searches what was stdout.
+;   F8  `ex-has` on F7's stderr: a needle in it passes, one absent fails  [M-H]
+;   E1-E6  `gj-edit` and `gj-write-path` (SPEC §3 step 2b)               [M-E]
+;   G-P  the judge built with the three compiler variables poisoned still
+;        builds and prints its tally                                     [M-P]
+;   M-F M-T M-S M-H M-E  each a mutant judge run through `gj-run`, pinned on
+;        its whole red set, or, for M-T, on the outer `gj-timed-out`.
+;
+; A mutant judge cannot read its inputs from stdin: a child inherits a stdin
+; its parent already read to EOF (SPEC §2), and the tree has no argv crossing
+; (zero-python/Z3). So the front end writes the probe lines into a scratch copy
+; of this file as the constant `e208-baked`, and a judge with a non-empty
+; `e208-baked` reads them from there. Those lines never carry `mode full`, so a
+; mutant judge runs the F and E rows only and never a mutant of its own.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+; ---- the constants, each read off the probe source it names ---------------
+
+; tools/test/samples/e208_probe.prog: `(put "e208 probe\n")` then 7.
+(def e208-ex-f1 Expect
+  (ex (obk-given "e208_probe exit") (ob-exit 7)
+      (pv-meaning "e208_probe.prog's compile-main returns 7")))
+(def e208-ex-f2 Expect
+  (ex (obk-given "e208_probe stdout") (ob-stdout (str->bytes "e208 probe\n"))
+      (pv-meaning "e208_probe.prog puts \"e208 probe\\n\" and nothing else")))
+
+; tools/test/samples/e208_probe_streams.prog: one string to fd 1, another to fd 2.
+(def e208-s-out Str "e208 to stdout\n")
+(def e208-s-err Str "e208 to stderr\n")
+(def e208-ex-f7-out Expect
+  (ex (obk-given "e208_probe_streams stdout") (ob-stdout (str->bytes e208-s-out))
+      (pv-meaning "e208_probe_streams.prog writes \"e208 to stdout\\n\" to fd 1")))
+(def e208-ex-f7-err Expect
+  (ex (obk-given "e208_probe_streams stderr") (ob-stderr (str->bytes e208-s-err))
+      (pv-meaning "e208_probe_streams.prog writes \"e208 to stderr\\n\" to fd 2")))
+(def e208-ex-f8-in Expect
+  (ex-has (obk-given "e208_probe_streams stderr") (str->bytes "to stderr")
+      (pv-meaning "\"to stderr\" is inside what e208_probe_streams.prog writes to fd 2")))
+(def e208-ex-f8-out Expect
+  (ex-has (obk-given "e208_probe_streams stderr") (str->bytes "to stdout")
+      (pv-meaning "\"to stdout\" is written to fd 1 only, so fd 2 does not hold it")))
+
+; F5: a path no checkout holds.
+(def e208-no-such Str "/nonexistent/e208/no-such-elf")
+
+; F6 and M-T: the never-exiting child is `/bin/sleep 1000`, chosen over a
+; probe that tail-calls itself: it is deterministic, it allocates nothing while
+; it waits, and E241's probe already measured it timed out in 0.53 s under this
+; deadline. A self-calling loop allocates as it spins and its peak was never
+; measured. The deadline is 500 ms with no grace. M-T's outer deadline, 3000
+; ms, is the larger, and it bounds a mutant judge whose F6 has none.
+(def e208-hang (List Str) (cons "/bin/sleep" (cons "1000" nil)))
+(def e208-f6-deadline Deadline (dl-ms 500))
+(def e208-mt-outer Deadline (dl-ms 3000))
+; every other run: a probe or a mutant judge, each done in well under a second.
+(def e208-run-deadline Deadline (dl-ms 60000))
+
+; the probe lines a mutant judge reads (above). Empty here.
+(def e208-baked Str "")
+
+; ---- inputs ----------------------------------------------------------------
+
+(def e208-lines (=> Unit (List Str))
+  (lam (u)
+    (case (=i (str-len e208-baked) 0)
+      (true (gj-stdin-lines u))
+      (false (gj-drop-empty (str-split "\n" e208-baked))))))
+
+; the value of the first `<key> <value>` line, or "" when there is none.
+(def e208-get (-> Str (List Str) Str)
+  (lam (key ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (str-sub l (+ (str-len key) 1) (str-len l)))
+          (false (e208-get key r)))))))
+
+(def e208-pass? (-> CheckR Bool)
+  (lam (k) (case k ((ck-pass) true) (_ false))))
+
+; ---- F1 to F8 ---------------------------------------------------------------
+
+(def e208-l1 Str "F1 the probe's exit code is 7 (e208_probe.prog)")
+(def e208-l2 Str "F2 the probe's stdout is its constant, by bytes=?")
+(def e208-l3 Str "F3 a probe printing one byte more: F2's check red, F1's green")
+(def e208-l4 Str "F4 a probe exiting 8: F1's check red, F2's green")
+(def e208-l5 Str "F5 a nonexistent path is gj-spawn-err")
+(def e208-l6 Str "F6 /bin/sleep 1000 under a 500 ms deadline is gj-timed-out")
+(def e208-l7 Str "F7 stdout and stderr apart, each its own constant and neither the other's")
+(def e208-l8 Str "F8 ex-has on stderr: a needle in it passes, an absent one fails")
+
+(def e208-path-run (=> Str GjRunR)
+  (lam (p)
+    (case (=i (str-len p) 0)
+      (true (gj-spawn-err (se-noexec 0)))
+      (false (gj-run p e208-run-deadline gr-none)))))
+
+(def e208-f12 (=> GjCount Str GjCount)
+  (lam (c p)
+    (let (r (e208-path-run p))
+      (case r
+        ((gj-ran x o e)
+          (let (c1 (gj-row c e208-l1 e208-ex-f1 x))
+            (gj-row c1 e208-l2 e208-ex-f2 o)))
+        (_ (gj-fail (gj-fail c e208-l1 (gj-run-show r)) e208-l2 (gj-run-show r)))))))
+
+(def e208-f3 (=> GjCount Str GjCount)
+  (lam (c p)
+    (let (r (e208-path-run p))
+      (case r
+        ((gj-ran x o e)
+          (case (e208-pass? (ex-check e208-ex-f1 x))
+            (false (gj-fail c e208-l3 (str-cat "F1's check went red too: " (obs-show x))))
+            (true (case (e208-pass? (ex-check e208-ex-f2 o))
+                    (true (gj-fail c e208-l3 (str-cat "F2's check compared the longer stdout equal: " (gj-obs-text o))))
+                    (false (gj-ok c e208-l3))))))
+        (_ (gj-fail c e208-l3 (gj-run-show r)))))))
+
+(def e208-f4 (=> GjCount Str GjCount)
+  (lam (c p)
+    (let (r (e208-path-run p))
+      (case r
+        ((gj-ran x o e)
+          (case (e208-pass? (ex-check e208-ex-f2 o))
+            (false (gj-fail c e208-l4 (str-cat "F2's check went red too: " (gj-obs-text o))))
+            (true (case (e208-pass? (ex-check e208-ex-f1 x))
+                    (true (gj-fail c e208-l4 (str-cat "F1's check passed on " (obs-show x))))
+                    (false (gj-ok c e208-l4))))))
+        (_ (gj-fail c e208-l4 (gj-run-show r)))))))
+
+(def e208-f5 (=> GjCount GjCount)
+  (lam (c)
+    (let (r (gj-run e208-no-such e208-run-deadline gr-none))
+      (case r
+        ((gj-spawn-err e) (gj-ok c (str-cat e208-l5 (str-cat ": " (gj-spawn-err-show e)))))
+        (_ (gj-fail c e208-l5 (gj-run-show r)))))))
+
+(def e208-f6 (=> GjCount GjCount)
+  (lam (c)
+    (let (r (gj-run-argv e208-hang e208-f6-deadline gr-none))
+      (case r
+        ((gj-timed-out o e) (gj-ok c e208-l6))
+        (_ (gj-fail c e208-l6 (gj-run-show r)))))))
+
+; the cross checks compare the two captures as plain bytes, so they read the
+; capture and not obs-cmp's `ob-stdout` arm (that arm is F3's, under M-F).
+(def e208-f7 (=> GjCount GjRunR GjCount)
+  (lam (c r)
+    (case r
+      ((gj-ran x o e)
+        (case (e208-pass? (ex-check e208-ex-f7-out o))
+          (false (gj-fail c e208-l7 (str-cat "stdout is not its constant: " (gj-obs-text o))))
+          (true (case (e208-pass? (ex-check e208-ex-f7-err e))
+            (false (gj-fail c e208-l7 (str-cat "stderr is not its constant: " (gj-obs-text e))))
+            (true (case (e208-pass? (obs-cmp (ob-bytes (str->bytes e208-s-err)) (ob-bytes (str->bytes (gj-obs-text o)))))
+              (true (gj-fail c e208-l7 "stdout equals stderr's constant"))
+              (false (case (e208-pass? (obs-cmp (ob-bytes (str->bytes e208-s-out)) (ob-bytes (str->bytes (gj-obs-text e)))))
+                (true (gj-fail c e208-l7 "stderr equals stdout's constant"))
+                (false (gj-ok c e208-l7))))))))))
+      (_ (gj-fail c e208-l7 (gj-run-show r))))))
+
+(def e208-f8 (=> GjCount GjRunR GjCount)
+  (lam (c r)
+    (case r
+      ((gj-ran x o e)
+        (case (e208-pass? (ex-check e208-ex-f8-in e))
+          (false (gj-fail c e208-l8 (str-cat "\"to stderr\" not found in " (gj-obs-text e))))
+          (true (case (e208-pass? (ex-check e208-ex-f8-out e))
+                  (true (gj-fail c e208-l8 (str-cat "\"to stdout\" read as found in " (gj-obs-text e))))
+                  (false (gj-ok c e208-l8))))))
+      (_ (gj-fail c e208-l8 (gj-run-show r))))))
+
+(def e208-f-rows (=> GjCount (List Str) GjCount)
+  (lam (c ls)
+    (let (c1 (e208-f12 c (e208-get "probe" ls)))
+      (let (c3 (e208-f3 c1 (e208-get "probe-long" ls)))
+        (let (c4 (e208-f4 c3 (e208-get "probe-code" ls)))
+          (let (c5 (e208-f5 c4))
+            (let (c6 (e208-f6 c5))
+              (let (rs (e208-path-run (e208-get "streams" ls)))
+                (e208-f8 (e208-f7 c6 rs) rs)))))))))
+
+; ---- E1 to E6: the mutant's text edit ---------------------------------------
+
+(def e208-ed-eq (-> EditR EditR Bool)
+  (lam (a b)
+    (case a
+      ((ed-ok t) (case b ((ed-ok u) (str-eq t u)) (_ false)))
+      ((ed-missing n) (case b ((ed-missing m) (str-eq n m)) (_ false)))
+      ((ed-repeated n k) (case b ((ed-repeated m j) (case (str-eq n m) (true (=i k j)) (false false))) (_ false)))
+      ((ed-unchanged) (case b ((ed-unchanged) true) (_ false))))))
+
+(def e208-ed-show (-> EditR Str)
+  (lam (r)
+    (case r
+      ((ed-ok t) (str-cat "ed-ok \"" (str-cat t "\"")))
+      ((ed-missing n) (str-cat "ed-missing \"" (str-cat n "\"")))
+      ((ed-repeated n k) (str-cat "ed-repeated \"" (str-cat n (str-cat "\" " (i64->str k)))))
+      ((ed-unchanged) "ed-unchanged"))))
+
+; a row over a pure edit: `want` is a constant whose provenance is `src`.
+(def e208-ed-row (=> GjCount Str EditR ExProv EditR GjCount)
+  (lam (c label want src got)
+    (case (e208-ed-eq want got)
+      (true (gj-ok c label))
+      (false (gj-fail c label (str-cat "got " (str-cat (e208-ed-show got) (str-cat ", want " (e208-ed-show want)))))))))
+
+(def e208-ed1 (-> Str Str (List (Pair Str Str)))
+  (lam (n r) (cons (pair n r) (the (List (Pair Str Str)) nil))))
+
+(def e208-e6-text Str "e208 E6: written whole, read back\n")
+
+(def e208-e6 (=> GjCount Str GjCount)
+  (lam (c p)
+    (case (=i (str-len p) 0)
+      (true (gj-fail c "E6 gj-write-path then gj-read-path gives the same bytes" "no scratch path was handed in"))
+      (false
+        (let (w (gj-write-path p e208-e6-text))
+          (case (=i w 0)
+            (false (gj-fail c "E6 gj-write-path then gj-read-path gives the same bytes" (str-cat "write gave " (i64->str w))))
+            (true
+              (case (gj-read-path p)
+                ((gj-read-err q n) (gj-fail c "E6 gj-write-path then gj-read-path gives the same bytes" (str-cat "read gave errno " (i64->str n))))
+                ((gj-read-ok b)
+                  (gj-row c "E6 gj-write-path then gj-read-path gives the same bytes"
+                    (ex (obk-given "E6 scratch") (ob-bytes (str->bytes e208-e6-text))
+                        (pv-meaning "a whole-file write read back whole is the text written"))
+                    (ob-bytes b)))))))))))
+
+(def e208-e-rows (=> GjCount (List Str) GjCount)
+  (lam (c ls)
+    (let (c1 (e208-ed-row c "E1 one needle found once gives ed-ok with the replaced text"
+               (ed-ok "a B c") (pv-meaning "\"b\" occurs once in \"a b c\"; replaced by \"B\"")
+               (gj-edit "a b c" (e208-ed1 "b" "B"))))
+      (let (c2 (e208-ed-row c1 "E2 a needle found twice gives ed-repeated, count 2"
+                 (ed-repeated "x" 2) (pv-meaning "\"x\" occurs twice in \"x+x\"")
+                 (gj-edit "x+x" (e208-ed1 "x" "y"))))
+        (let (c3 (e208-ed-row c2 "E3 a missing needle gives ed-missing"
+                   (ed-missing "z") (pv-meaning "\"z\" does not occur in \"abc\"")
+                   (gj-edit "abc" (e208-ed1 "z" "y"))))
+          (let (c4 (e208-ed-row c3 "E4 a replacement equal to its needle gives ed-unchanged"
+                     (ed-unchanged) (pv-meaning "replacing \"b\" by \"b\" leaves \"abc\" as it was")
+                     (gj-edit "abc" (e208-ed1 "b" "b"))))
+            (let (c5 (e208-ed-row c4 "E5 two needles apply in order; the second exists only after the first"
+                       (ed-ok "ad") (pv-meaning "\"ab\" -> \"acb\" by a->ac, then cb->d gives \"ad\"; \"cb\" is absent from \"ab\"")
+                       (gj-edit "ab" (cons (pair "a" "ac") (e208-ed1 "cb" "d")))))
+              (e208-e6 c5 (e208-get "scratch" ls)))))))))
+
+; ---- the mutants and the poison rows (the base run only) ---------------------
+
+; the first word of every `  FAIL  ` line of a judge's stdout, one per line.
+(def e208-fail-labels (-> (List Str) Str)
+  (lam (ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with "  FAIL  " l)
+          (false (e208-fail-labels r))
+          (true
+            (let (rest (str-sub l 8 (str-len l)))
+              (let (i (str-find rest " "))
+                (str-cat (case (<i i 0) (true rest) (false (str-sub rest 0 i)))
+                         (str-cat " " (e208-fail-labels r)))))))))))
+
+(def e208-reds (-> Obs Str)
+  (lam (o) (e208-fail-labels (str-split "\n" (gj-obs-text o)))))
+
+; a mutant judge, run through gj-run, is killed when it exits 1, prints its
+; tally, and its red set is exactly `pinned` (each label followed by a space).
+(def e208-mut-row (=> GjCount Str Str Str GjCount)
+  (lam (c label p pinned)
+    (case (=i (str-len p) 0)
+      (true (gj-fail c label "no mutant judge was built; an unbuilt mutant measures nothing"))
+      (false
+        (let (r (gj-run p e208-run-deadline gr-none))
+          (case r
+            ((gj-ran x o e)
+              (let (reds (e208-reds o))
+                (case (str-contains (gj-obs-text o) "gate-judge: ")
+                  (false (gj-fail c label (str-cat "no tally; " (str-cat (obs-show x) (str-cat ", stderr " (gj-obs-text e))))))
+                  (true
+                    (case (e208-pass? (obs-cmp (ob-exit 1) x))
+                      (false (gj-fail c label (str-cat "survived: " (str-cat (obs-show x) (str-cat ", red set [" (str-cat reds "]"))))))
+                      (true
+                        (case (str-eq reds pinned)
+                          (true (gj-ok c (str-cat label (str-cat ": RUN, red set [" (str-cat reds "]")))))
+                          (false (gj-fail c label (str-cat "red set [" (str-cat reds (str-cat "], pinned [" (str-cat pinned "]")))))))))))))
+            (_ (gj-fail c label (gj-run-show r)))))))))
+
+(def e208-gp (=> GjCount Str GjCount)
+  (lam (c p)
+    (let (label "G-P the judge built with CHIRALITY_COMPILE, CHIRALITY_MUTANT_BASE and CC all /bin/false runs green")
+      (let (r (e208-path-run p))
+        (case r
+          ((gj-ran x o e)
+            (case (str-contains (gj-obs-text o) "gate-judge: ")
+              (false (gj-fail c label "no tally"))
+              (true (case (e208-pass? (obs-cmp (ob-exit 0) x))
+                      (true (gj-ok c label))
+                      (false (gj-fail c label (str-cat (obs-show x) (str-cat ", red set [" (str-cat (e208-reds o) "]")))))))))
+          (_ (gj-fail c label (gj-run-show r))))))))
+
+(def e208-mp (=> GjCount Str GjCount)
+  (lam (c p)
+    (let (label "M-P a judge.sh copy reading CHIRALITY_COMPILE builds nothing under the same poison")
+      (case (=i (str-len p) 0)
+        (true (gj-fail c label "no output path was handed in"))
+        (false
+          (case (gj-read-path p)
+            ((gj-read-err q n) (gj-ok c (str-cat label (str-cat ": killed, no ELF (errno " (str-cat (i64->str n) ")")))))
+            ((gj-read-ok b) (gj-fail c label (str-cat "survived: the poisoned copy built " (str-cat (i64->str (blen b)) " bytes"))))))))))
+
+(def e208-mt (=> GjCount Str GjCount)
+  (lam (c p)
+    (let (label "M-T F6's deadline dropped: the mutant judge ends as the outer gj-timed-out (3000 ms)")
+      (case (=i (str-len p) 0)
+        (true (gj-fail c label "no mutant judge was built; an unbuilt mutant measures nothing"))
+        (false
+          (let (r (gj-run p e208-mt-outer gr-none))
+            (case r
+              ((gj-timed-out o e) (gj-ok c (str-cat label ": RUN, timed out")))
+              (_ (gj-fail c label (gj-run-show r))))))))))
+
+(def e208-m-rows (=> GjCount (List Str) GjCount)
+  (lam (c ls)
+    (let (c1 (e208-gp c (e208-get "gp" ls)))
+      (let (c2 (e208-mp c1 (e208-get "mp" ls)))
+        (let (c3 (e208-mut-row c2 "M-F obs-cmp's ob-stdout arm always passes" (e208-get "mut-f" ls) "F3 "))
+          (let (c4 (e208-mt c3 (e208-get "mut-t" ls)))
+            (let (c5 (e208-mut-row c4 "M-S gj-run hands stderr to out and stdout to err" (e208-get "mut-s" ls) "F2 F4 F7 F8 "))
+              (let (c6 (e208-mut-row c5 "M-H ex-has always passes" (e208-get "mut-h" ls) "F8 "))
+                (e208-mut-row c6 "M-E gj-edit accepts a needle found more than once" (e208-get "mut-e" ls) "E2 ")))))))))
+
+(def e208_floor_judge-main (=> I64 I64)
+  (lam (n)
+    (let (ls (e208-lines unit))
+      (let (c1 (e208-f-rows gj-zero ls))
+        (let (c2 (e208-e-rows c1 ls))
+          (let (c3 (case (str-eq (e208-get "mode" ls) "full")
+                     (true (e208-m-rows c2 ls))
+                     (false c2)))
+            (gj-tally "gate-judge" c3)))))))

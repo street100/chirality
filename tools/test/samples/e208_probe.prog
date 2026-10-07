@@ -1,0 +1,11 @@
+; e208_probe.prog -- E208 step 3's probe: it prints one fixed byte string and
+; exits with one fixed code. tools/test/gate-judge.sh builds it with $CC, as
+; every probe is built, and the fixture judge
+; (tools/test/samples/e208_floor_judge.chiral) runs it through `gj-run` and
+; pins F1 (the exit code) and F2 (the stdout bytes) on it. F3 and F4 run two
+; copies the fixture judge's edit mode writes: one byte more, another code.
+(import "prelude/prelude")
+(import "ports/ports")
+
+(def compile-main (=> I64 I64)
+  (lam (n) (do (put "e208 probe\n") 7)))
