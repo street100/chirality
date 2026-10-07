@@ -244,3 +244,4 @@ reconcile leaves it standing:
 | 3, step 3 | dispatched: the builder library, the floor's own phase, the first judge |
 | 3, step 3 | built (`638e264`): phase 41, 21 of 21, suite 517 passed, gate PASSED, blob cmp identical; SIGKILL reads signaled 9 through `gj-run` |
 | 4, hand-over | done (`a2619eb`): the native gate form and the release of the suite hold written into the queue for the crypto lane. Owed: the M-T cgroup leak in E241, check P's exemption for `judge.sh`, then E208 steps 4-8 |
+| 4, step 4 | built: `lib/evidence/dispatch-table.chiral` (`dt-phases`, `dt-declares-out`, `dt-reason`, `dt-judge-builds`), fixture `e208_table.txt`, rows D1-D5; M-D killed [D1], M-D2 killed [D3]; phase 41 28 of 28, suite 524 passed, 96 roots, gate PASSED, compiler blob 897,657 B cmp identical. Next: step 5, the witness switched |
