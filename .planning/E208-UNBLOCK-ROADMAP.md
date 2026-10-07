@@ -240,3 +240,5 @@ reconcile leaves it standing:
 | 1c, closed | `E240` built (`89133aa`, `7c7686e`): C1==C2==C3 1,261,944 B, suite green under the candidate and after promotion |
 | 1b | `N52` minted `E241` (`fe675d1`); SPEC written (`1f997c2`), audit running; its build (steps 1-3, three rebuilds) gates `E208` step 3 |
 | 1b, E241 steps 1-2 | built. Step 1 `75a9ba8`/`e299c0e`, pin `c8e7bc2`. Step 2 source `bdf3a44`, promoted `526cab9` (C2 = C3 1,532,280 B; growth accounted, +20,480 B per output for 16 runtime entries), pin `1e62c68`; suite 494 passed, 96 roots, gate PASSED with the promoted binary. Owed: the cgroup probe, the crashed-runner GAP row, step 3 (`nb-run-elf`) |
+| 1b, E241 steps 1-3 | built. Step 2's cgroup probe passed (`3a52af9`, GAP-33). Step 3: sources `7bab21b` (swept unverified) and `34af25c` with the promoted binary (C2 = C3 1,536,376 B), pin `b21e2e5`, floor deadline 1 s from a 14.63 ms slowest floor ELF; suite 496 passed, 96 roots, gate PASSED. E241's gate (step 4) and E240's judge land on E208's floor after step 3 |
+| 3, step 3 | dispatched: the builder library, the floor's own phase, the first judge |
