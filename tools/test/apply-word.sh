@@ -37,11 +37,12 @@
 #
 # ─── R6 NEEDS A BASELINE BINARY ─────────────────────────────────────────────
 # `bin/chirality-bin` is tracked, so the last promoted compiler is recoverable
-# from git.  E185_BASE_REV names the revision and defaults to `526cab9`, E241
-# step 2's promotion.  It defaulted to `ccff8e8`, the last commit before E185's
+# from git.  E185_BASE_REV names the revision and defaults to `34af25c`, E241
+# step 3's promotion.  It defaulted to `ccff8e8`, the last commit before E185's
 # own promotion, until E200 moved every root's bytes, then to `30b288b`,
 # E200's promotion, until E241 step 1 moved them, then to `e299c0e`, E241 step
-# 1's promotion, until E241 step 2 moved them.  E185_BASE_CC overrides it
+# 1's promotion, until E241 step 2 moved them, then to `526cab9`, E241 step
+# 2's promotion, until E241 step 3 moved them.  E185_BASE_CC overrides it
 # with a path.  With neither, R6 scores `nobase` and this script exits 1: an
 # unscored control is not a passing one.
 #
@@ -80,6 +81,16 @@
 # red only for it, with R1 to R5 ok.  The default moves from `e299c0e` to
 # `526cab9`, the commit holding the promoted binary (its sources were swept into
 # `bdf3a44` a commit earlier).
+#
+# ⚑ E241 STEP 3 IS THE FOURTH SUCH CHANGE, AND THE PIN MOVED AGAIN.
+# `nb-run-elf` became the second wrapper over the bounded core, the compiler grew
+# from 1,532,280 to 1,536,376 bytes, and the fixture's image moved without
+# growing: 57,720 bytes under both, differing from char 275.  Measured
+# 2026-10-06 before the move: `526cab9`'s binary is byte-identical to the one
+# E241 step 3 replaced and both emit the fixture byte for byte, so R6 was green
+# up to this change and red only for it.  The default moves from `526cab9` to
+# `34af25c`, the commit holding the promoted binary (two of its sources were
+# swept into `7bab21b` earlier).
 #
 # ─── THE MUTANTS, AND ALL FIVE ARE SUBSTITUTIONS ────────────────────────────
 # `records/gate-audit.md` GA-19: deleting an arm makes the module non-exhaustive,
@@ -133,7 +144,7 @@ bad() { echo "  FAIL  $1"; fail=$((fail+1)); }
 
 # ─── the baseline compiler for R6 ───────────────────────────────────────────
 BASE_CC="${E185_BASE_CC:-}"
-BASE_REV="${E185_BASE_REV:-526cab9}"
+BASE_REV="${E185_BASE_REV:-34af25c}"
 if [ -z "$BASE_CC" ] && [ -n "$BASE_REV" ]; then
   BASE_CC="$TMP/base-cc"
   if ! ( cd "$REPO" && git show "$BASE_REV:bin/chirality-bin" ) >"$BASE_CC" 2>/dev/null || [ ! -s "$BASE_CC" ]; then
