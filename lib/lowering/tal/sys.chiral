@@ -469,36 +469,26 @@
     (t-seq (ti-sys 5 61 (cons 0 (cons 2 (cons 3 (cons 4 nil)))))
       (ti-ret 5)))))))
 
-; nb-run-elf(elf) -> the child's exit code. The test-runner primitive: fork; the
-; child exec-elf's the bytes (becomes that process image; on exec FAILURE it
-; exit-group's the -errno so a broken ELF can never resurrect the runner); the
-; parent wait4's the pid and returns WEXITSTATUS -- byte 1 of the little-endian
-; wait status. A driver over nb-sys-fork / nb-sys-exec-elf / nb-sys-wait4
-; (execveat replaces the image, so a parent could not observe a child's exit
-; until fork+wait4 landed). No ti-sys of its own -> no SYSCALL_TABLE entry, and
-; not sys-faced (it issues no raw syscall/pointer, only composes registered
-; crossings) -- the governance rides the three crossings it calls.
+; nb-run-elf(elf deadline-ms grace-ms root) -> RunEnd: the ELF wrapper over the
+; bounded core (E241 step 3), the second beside nb-run-cmd. Mode 1 runs the ELF
+; bytes through nb-sys-exec-elf in the child, and capture 0 leaves the child on
+; the caller's own fds, so the test floor's children write where they always
+; did. Ended, the status word is decoded by nb-wait into an ExitStatus and
+; wrapped re-ended (tag 0); a refusal is re-refused (tag 1) with the core's
+; SpawnErr, an exec failure among them as se-noexec, no longer an exit code. A
+; child killed by a signal reads signaled, not the 0 that byte 1 of its status
+; held. RunEnd is lib/runtime/proc.chiral's. No ti-sys of its own: the
+; governance rides the registered crossings the core calls.
 (def nb-run-elf-t TIFn
-  (ti-fn "nb-run-elf" 1 11
-    (t-seq (ti-call 1 "nb-sys-fork" nil)
-    (t-seq (ti-const 2 0)
-    (t-seq (ti-prim 3 (op-eqi) 1 2)
-      ; Bool is (data Bool () (true) (false)) -> true=tag0, false=tag1.
-      ; (pid == 0) is TRUE in the child, so tag0 = CHILD, tag1 = PARENT.
-      (ti-tcase 3 false
-        (cons (pair (pair 0 nil)                          ; tag0 = true = CHILD
-          (t-seq (ti-call 9 "nb-sys-exec-elf" (cons 0 nil))
-          (t-seq (ti-call 10 "nb-sys-exit-group" (cons 9 nil))
-            (ti-ret 10))))
-        (cons (pair (pair 1 nil)                          ; tag1 = false = PARENT
-          (t-seq (ti-const 4 4)
-          (t-seq (ti-bnew 5 4)
-          (t-seq (ti-call 6 "nb-sys-wait4" (cons 1 (cons 5 nil)))
-          (t-seq (ti-const 7 1)
-          (t-seq (ti-bget 8 5 7)
-            (ti-ret 8)))))))
-        nil))
-        none))))))
+  (ti-fn "nb-run-elf" 4 16
+(t-seq (ti-const 4 1)
+(t-seq (ti-const 5 0)
+(t-seq (ti-call 6 "nb-run-bounded" (cons 4 (cons 0 (cons 1 (cons 2 (cons 5 (cons 3 nil)))))))
+(ti-tcase 6 true (cons (pair (pair 0 (cons 7 (cons 8 (cons 9 (cons 10 nil))))) (t-seq (ti-cona 12 0 (cons 7 (cons 8 nil)))
+(t-seq (ti-call 13 "nb-wait" (cons 12 nil))
+(t-seq (ti-cona 14 0 (cons 13 nil))
+(ti-ret 14))))) (cons (pair (pair 1 (cons 11 nil)) (t-seq (ti-cona 15 1 (cons 11 nil))
+(ti-ret 15))) nil)) none))))))
 
 ; nb-sys-winsz-t: TIOCGWINSZ (21523 = 0x5413), alloc-inside.
 ; Allocates an 8-byte cell internally, ioctl(fd, 0x5413, ptr),

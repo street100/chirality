@@ -24,6 +24,8 @@
 ; only `oracle-ask`'s `or-fixed` arm produces one and neither port in this chain
 ; is an `or-fixed` -- so they are the compiler enumerating a new constructor at
 ; every consumer, which is what a closed sum with no default arm is FOR.
+; 13..15 = the `ob-ended` arm E241 step 3 added: a built program that was
+; signaled, timed out or refused by the bounded run. Each has a code of its own.
 
 (import "evidence/test-floor")
 
@@ -38,16 +40,19 @@
         ((ob-nofile p b2)  (case b2 ((builder v) 1)))
         ((ob-nomatch p b2) (case b2 ((builder v) 10)))
         ((ob-nobuild w b2) (case b2 ((builder v) 2)))
+        ((ob-ended e b2)   (case b2 ((builder v) 13)))
         ((ob-ok o1 b2)
           (case (observe b2 "prog/samples/exit7.chiral")
             ((ob-nofile p b3)  (case b3 ((builder v) 3)))
             ((ob-nomatch p b3) (case b3 ((builder v) 11)))
             ((ob-nobuild w b3) (case b3 ((builder v) 4)))
+            ((ob-ended e b3)   (case b3 ((builder v) 14)))
             ((ob-ok o2 b3)
               (case (oracle-ask b3 (oracle (or-native "an in-tree leg")) five-src)
                 ((ob-nofile p b4)  (case b4 ((builder v) 5)))
                 ((ob-nomatch p b4) (case b4 ((builder v) 12)))
                 ((ob-nobuild w b4) (case b4 ((builder v) 6)))
+                ((ob-ended e b4)   (case b4 ((builder v) 15)))
                 ((ob-ok o3 b4)
                   (case b4
                     ((builder v)

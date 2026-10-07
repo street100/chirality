@@ -28,6 +28,8 @@
 ;   8,9 the `ob-nomatch` arm E170 W0.3 added to `ObsR`. Neither can fire: only
 ;       `oracle-ask`'s `or-fixed` arm produces one, and neither observer here is
 ;       an oracle ask. They are the compiler enumerating a new constructor.
+;   10,11 the `ob-ended` arm E241 step 3 added to `ObsR`: the root was built and
+;       run and did not end in an exit (signaled, timed out, or refused).
 
 (import "evidence/test-floor")
 
@@ -74,11 +76,13 @@
       ((ob-nofile p b1) (case b1 ((builder v) 1)))
       ((ob-nomatch p b1) (case b1 ((builder v) 8)))
       ((ob-ok o0 b1)    (case b1 ((builder v) 2)))
+      ((ob-ended e b1)  (case b1 ((builder v) 10)))
       ((ob-nobuild w b1)
         (case (observe b1 root)
           ((ob-nofile p b2)   (case b2 ((builder v) 3)))
           ((ob-nomatch p b2)  (case b2 ((builder v) 9)))
           ((ob-nobuild w2 b2) (case b2 ((builder v) 4)))
+          ((ob-ended e b2)    (case b2 ((builder v) 11)))
           ((ob-ok o b2)
             (case (obs-cmp (ob-exit 42) o)
               ((ck-fail g w3) (case b2 ((builder v) 5)))

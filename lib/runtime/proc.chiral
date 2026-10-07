@@ -55,6 +55,15 @@
   (signaled  (sig  (refine I64 (> 0)  (< 64))))
   (timed-out (end ExitStatus)))
 
+; RunEnd: how an ELF run through the bounded core ended (E241 step 3), the
+; extern `run-elf` (lib/evidence/test-floor.chiral) returning it.  re-ended
+; carries the decoded ExitStatus, so a signal death reads `signaled` and not
+; the exit 0 byte 1 of its status held; re-refused carries the SpawnErr, an
+; exec failure among them as se-noexec, no longer read as an exit code.
+(data RunEnd ()
+  (re-ended   (s ExitStatus))
+  (re-refused (e SpawnErr)))
+
 ; ---- the bound a caller writes (E241) ---------------------------------------
 
 ; Deadline: how long the run may live.  No default: every caller writes one.

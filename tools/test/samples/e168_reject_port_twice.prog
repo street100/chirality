@@ -19,6 +19,7 @@
       ((ob-ok a b2)      (oracle-ask b2 o input))
       ((ob-nofile p b2)  (oracle-ask b2 o input))
       ((ob-nomatch p b2) (oracle-ask b2 o input))
-      ((ob-nobuild w b2) (oracle-ask b2 o input)))))
+      ((ob-nobuild w b2) (oracle-ask b2 o input))
+      ((ob-ended e b2)   (oracle-ask b2 o input)))))
 
 (def compile-main (-> I64 I64) (lam (n) 0))

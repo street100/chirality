@@ -38,6 +38,9 @@
 ;      is green before W0.3 and red after, and dropping the `bytes=?` comparison
 ;      from `oracle-ask` puts it back
 ;   10 `or-fixed` stopped ranking 2
+;   11,12 the `ob-ended` arm E241 step 3 added to `ObsR`, on the anchor ask and
+;      the negative control's. A fixed port builds and runs nothing, so neither
+;      can fire; each has a code of its own.
 ;
 ; ⚑ WHAT THIS FIXTURE DELIBERATELY DOES NOT TEST, and why the omission is the
 ; honest answer rather than a gap. The first draft had a fourth ask against an
@@ -83,6 +86,7 @@
               ((ob-nofile p b)   (case b ((builder v) 3)))
               ((ob-nobuild w b)  (case b ((builder v) 4)))
               ((ob-nomatch p b)  (case b ((builder v) 5)))
+              ((ob-ended e b)    (case b ((builder v) 11)))
               ((ob-ok o b)
                 (case (obs-cmp (ob-bytes anchor-bytes) o)
                   ((ck-fail g w) (case b ((builder v) 6)))
@@ -91,6 +95,7 @@
                       ((ob-nofile p2 b2)  (case b2 ((builder v) 7)))
                       ((ob-nobuild w2 b2) (case b2 ((builder v) 8)))
                       ((ob-ok o2 b2)      (case b2 ((builder v) 9)))
+                      ((ob-ended e2 b2)   (case b2 ((builder v) 12)))
                       ((ob-nomatch p2 b2)
                         (case b2
                           ((builder v)
