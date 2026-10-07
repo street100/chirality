@@ -36,7 +36,7 @@
 ; for `read-fd-all` / `compile-all` -- the build-and-run body `observe` and the
 ; in-tree leg of `oracle-ask` are made of, and the same one `run-one` already uses.
 (import "lowering/compile-all")
-; for `bundle-src` / `res-err-msg` / `close` / `nul-byte` and, via ports/file, `open-ro`.
+; for `bundle-src` / `res-err-msg` / `close` and, via ports/file, `open-ro`.
 ; `observe` compiled ONE FILE and did no resolution, so it could observe exactly
 ; the six import-free files in scaffold/samples/ and none of the other 62 -- and a
 ; chirality-in-chirality test needs `prelude` at minimum. The floor does not OWN
@@ -46,6 +46,10 @@
 ; refused and unowned, because `bundle-src` is an in-tree read with no
 ; bin/chirality-resolve.sh in it.
 (import "module/resolve")
+; for `RunEnd` / `ExitStatus` / `SpawnErr`, what `run-elf` returns since E241 step
+; 3, and `nul-byte`. The resolver's copy of `nul-byte` was renamed `res-nul-byte`
+; in the same commit, so this blob holds one.
+(import "runtime/proc")
 
 ; ===========================================================================
 ; 4. THE CAPABILITY -- what separates judging from producing evidence.
@@ -76,13 +80,25 @@
 ;
 ; ⚑ `open-ro` / `close` / `nul-byte` are NOT redeclared here (E170 W0.2): a
 ; duplicate extern is `load: extern redeclared: open-ro` (measured, E240), and
-; the resolver this file imports carries both -- `close` declared, `open-ro`
-; through its import of `ports/file` (E240) -- as it opens module files for a
-; living. `run-elf` is the floor's own, and it is the one authority the resolver
+; the resolver this file imports carries the first two -- `close` declared,
+; `open-ro` through its import of `ports/file` (E240) -- as it opens module files
+; for a living. `nul-byte` is runtime/proc's (E241 step 3). `run-elf` is the floor's own, and it is the one authority the resolver
 ; does not carry: the resolver READS, this file READS AND RUNS. So the read is
 ; named in `ports/file` and the run here, which between them are the whole
 ; read-and-run surface.
-(extern run-elf (=> Bytes I64))  ; ELF bytes -> the child's exit code
+; ELF bytes, deadline ms, grace ms, cgroup v2 root -> how the run ended. Since
+; E241 step 3 it is the bounded core's ELF wrapper (`nb-run-elf`): the child runs
+; in a cgroup of its own under the deadline, and a signal death or a timeout is
+; an end of its own rather than the exit 0 byte 1 of its status held.
+(extern run-elf (=> Bytes I64 I64 Str RunEnd))
+
+; floor-deadline-ms: the deadline every test ELF the floor runs gets (E241 SPEC
+; §3 step 3). The rule is ten times the slowest test ELF the floor runs, rounded
+; up to the second. Measured 2026-10-06 under the binary of 526cab9: the ten
+; ELFs (the six Phase 2 samples, e170_imported_root, and the 41, 5 and id42
+; mutant sources), 50 runs each, slowest single run 14.6 ms; ten times that is
+; 146 ms, which rounds up to 1 s.
+(def floor-deadline-ms I64 1000)
 
 ; A cap that an observation merely CONSUMED would serve exactly one observation
 ; and a gate needs many, so every arm hands a fresh one back -- backend.chiral's
@@ -103,11 +119,17 @@
 ; a string -- the shape docs/pattern-boundary-sums.md refuses and the shape
 ; `MutFail` was retyped out of on 2026-08-25. It carries only the path: the digest
 ; it failed against is in the `OracleId` the caller already holds.
+; ⚑ `ob-ended` is the FIFTH arm, added by E241 step 3: the program was built and
+; run and did not end in an exit -- a signal killed it, its deadline passed, or
+; the bounded run refused it. That is not `ob-ok`, since no exit code was said,
+; and not `ob-nobuild`, since it was built; the `RunEnd` rides typed, not as a
+; reason folded into a string.
 (data ObsR ()
   (ob-ok      (o Obs)    (1 bld Builder))
   (ob-nofile  (path Str) (1 bld Builder))
   (ob-nobuild (why Str)  (1 bld Builder))
-  (ob-nomatch (path Str) (1 bld Builder)))
+  (ob-nomatch (path Str) (1 bld Builder))
+  (ob-ended   (e RunEnd) (1 bld Builder)))
 
 ; Build a source text and run the ELF it becomes: the one place this file
 ; spends build-and-exec authority on caller-supplied source. `observe` below
@@ -117,7 +139,37 @@
   (lam (bld src)
     (case (compile-all (bytes->str src) "main")
       ((ca-err m)  (ob-nobuild m bld))
-      ((ca-ok elf) (ob-ok (ob-exit (run-elf elf)) bld)))))
+      ((ca-ok elf)
+        (case (run-elf elf floor-deadline-ms (grace->ms gr-none) cgroup-root)
+          ((re-ended s)
+            (case s
+              ((exited c) (ob-ok (ob-exit c) bld))
+              ((signaled g) (ob-ended (re-ended s) bld))
+              ((timed-out t) (ob-ended (re-ended s) bld))))
+          ((re-refused e) (ob-ended (re-refused e) bld)))))))
+
+; How a run ended, rendered for a reason line. Rendering only: no verdict reads
+; these strings (E241 step 3).
+(def exit-status-show (-> ExitStatus Str)
+  (lam (st)
+    (case st
+      ((exited c)    (str-cat "exited " (i64->str c)))
+      ((signaled g)  (str-cat "killed by signal " (i64->str g)))
+      ((timed-out t) (str-cat "timed out, then " (exit-status-show t))))))
+
+(def spawn-err-show (-> SpawnErr Str)
+  (lam (e)
+    (case e
+      ((se-nomem)         "no resources to fork")
+      ((se-noexec n)      (str-cat "exec failed, errno " (i64->str n)))
+      ((se-badargv)       "an argv with a NUL byte")
+      ((se-nocgroup p n)  (str-cat "no cgroup of its own: " (str-cat p (str-cat ", errno " (i64->str n))))))))
+
+(def run-end-show (-> RunEnd Str)
+  (lam (r)
+    (case r
+      ((re-ended st)  (exit-status-show st))
+      ((re-refused e) (str-cat "refused: " (spawn-err-show e))))))
 
 ; ===========================================================================
 ; 5. THE SECOND OPINION IS A PORT, NOT AN IMPORT. The 335 Python differentials
@@ -316,10 +368,12 @@
                   ((ob-ok ob bld3)      (differ-r (diff-of ida idb oa ob) bld3))
                   ((ob-nofile p bld3)   (differ-r (df-unasked idb (str-cat "no such file: " p)) bld3))
                   ((ob-nomatch p bld3)  (differ-r (df-unasked idb (str-cat "the committed artifact is not the one its digest names: " p)) bld3))
-                  ((ob-nobuild w bld3)  (differ-r (df-unasked idb w) bld3))))
+                  ((ob-nobuild w bld3)  (differ-r (df-unasked idb w) bld3))
+                  ((ob-ended e bld3)    (differ-r (df-unasked idb (str-cat "the run did not end in an exit: " (run-end-show e))) bld3))))
               ((ob-nofile p bld2)  (do (oracle-drop b2) (differ-r (df-unasked ida (str-cat "no such file: " p)) bld2)))
               ((ob-nomatch p bld2) (do (oracle-drop b2) (differ-r (df-unasked ida (str-cat "the committed artifact is not the one its digest names: " p)) bld2)))
-              ((ob-nobuild w bld2) (do (oracle-drop b2) (differ-r (df-unasked ida w) bld2))))))))))))
+              ((ob-nobuild w bld2) (do (oracle-drop b2) (differ-r (df-unasked ida w) bld2)))
+              ((ob-ended e bld2)   (do (oracle-drop b2) (differ-r (df-unasked ida (str-cat "the run did not end in an exit: " (run-end-show e))) bld2))))))))))))
 
 ; A DIFFERENTIAL-MINTED EXPECTATION IS ITS OWN TYPE, and that is what actually
 ; arms the rank floor. Until 2026-08-25 `diff-expect` returned a plain `Expect`
@@ -448,12 +502,19 @@
 ; stays total over `ObsR` without a default, exactly as `mf-mutant-missing` does.
 ; A second one would invite a reader to believe the two cases can be told apart
 ; at runtime, and there is no runtime in which either fires.
+; ⚑ `mf-base-ended` and `mf-mutant-ended` are E241 step 3's: the base or the
+; mutant was built and run and did not end in an exit. Any such end of the base
+; is a failure to measure, since the base is the reference. The mutant's is one
+; only when the bounded run REFUSED it; a mutant that was signaled or timed out
+; ran, and its end differs from the base's exit, so it is killed (`mut-run`).
 (data MutFail ()
   (mf-base-missing   (path Str))
   (mf-base-nobuild   (why Str))
   (mf-mutant-missing (path Str))
   (mf-mutant-nobuild (why Str))
-  (mf-nomatch        (path Str)))
+  (mf-nomatch        (path Str))
+  (mf-base-ended     (e RunEnd))
+  (mf-mutant-ended   (e RunEnd)))
 
 ; A mutant the compiler REJECTS was never built, so it produces no measurement:
 ; `mu-unbuilt` says that instead of scoring it as a survival, which would report
@@ -503,6 +564,18 @@
                 ((bundle-err e)   (ob-nobuild (res-err-msg e) bld))
                 ((bundle-ok blob) (run-src bld (str->bytes blob)))))))))))
 
+; end-obs: the `Obs` a killed mutant's `mutated` field holds when the mutant was
+; signaled or timed out (E241 step 3). `Obs` has no signal arm (evidence/expect),
+; so a signal death is written as the shell's exit status for one, 128 plus the
+; signal, and a timeout as the end of its direct child. Nothing judges this
+; field: `gate-verdict` reads only that the mutant was killed.
+(def end-obs (-> ExitStatus Obs)
+  (lam (st)
+    (case st
+      ((exited c)    (ob-exit c))
+      ((signaled g)  (ob-exit (+ 128 g)))
+      ((timed-out t) (end-obs t)))))
+
 ; TWO observations are performed here, which is the whole point of the cap being
 ; linear rather than ambient: the type says how many programs this gate built.
 (def mut-run (=> (1 bld Builder) Str Mutant MutRunR)
@@ -513,11 +586,16 @@
           ((ob-nofile p bld2)  (mu-unbuilt (mf-base-missing p) bld2))
           ((ob-nomatch p bld2) (mu-unbuilt (mf-nomatch p) bld2))
           ((ob-nobuild w bld2) (mu-unbuilt (mf-base-nobuild w) bld2))
+          ((ob-ended e bld2)   (mu-unbuilt (mf-base-ended e) bld2))
           ((ob-ok base bld2)
             (case (run-src bld2 src)
               ((ob-nofile p bld3)  (mu-unbuilt (mf-mutant-missing p) bld3))
               ((ob-nomatch p bld3) (mu-unbuilt (mf-nomatch p) bld3))
               ((ob-nobuild w bld3) (mu-unbuilt (mf-mutant-nobuild w) bld3))
+              ((ob-ended e bld3)
+                (case e
+                  ((re-refused x) (mu-unbuilt (mf-mutant-ended e) bld3))
+                  ((re-ended st)  (mu-ok (mu-killed label base (end-obs st)) bld3))))
               ((ob-ok mut bld3)
                 (case (obs-cmp base mut)
                   ((ck-pass)     (mu-ok (mu-survived label base) bld3))
@@ -710,7 +788,9 @@
       ((mf-base-nobuild w)   (str-cat "the base did not build: " w))
       ((mf-mutant-missing p) (str-cat "the mutant was not there: " p))
       ((mf-mutant-nobuild w) (str-cat "the mutant did not build, so it was never run: " w))
-      ((mf-nomatch p)        (str-cat "the committed artifact is not the one its digest names: " p)))))
+      ((mf-nomatch p)        (str-cat "the committed artifact is not the one its digest names: " p))
+      ((mf-base-ended e)     (str-cat "the base was built and did not end in an exit: " (run-end-show e)))
+      ((mf-mutant-ended e)   (str-cat "the mutant was built and its run was refused: " (run-end-show e))))))
 
 (def inadequacy-show (-> Inadequacy Str)
   (lam (i)
@@ -811,6 +891,7 @@
                   ((ob-nofile p b2)  (obs-list-r (the (List Obs) nil) b2))
                   ((ob-nomatch p b2) (obs-list-r (the (List Obs) nil) b2))
                   ((ob-nobuild w b2) (obs-list-r (the (List Obs) nil) b2))
+                  ((ob-ended e b2)   (obs-list-r (the (List Obs) nil) b2))
                   ((ob-ok o b2)
                     (case (observe-exs b2 r)
                       ((obs-list-r os b3) (obs-list-r (cons o os) b3))))))))
@@ -822,6 +903,7 @@
                   ((ob-nofile p b2)  (obs-list-r (the (List Obs) nil) b2))
                   ((ob-nomatch p b2) (obs-list-r (the (List Obs) nil) b2))
                   ((ob-nobuild w b2) (obs-list-r (the (List Obs) nil) b2))
+                  ((ob-ended e b2)   (obs-list-r (the (List Obs) nil) b2))
                   ((ob-ok o b2)
                     (case (observe-exs b2 r)
                       ((obs-list-r os b3) (obs-list-r (cons o os) b3)))))))))))))

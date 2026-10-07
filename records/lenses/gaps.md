@@ -391,7 +391,7 @@ One row per entry. The schema, the states and the two axes are in `README.md`.
 - measured: **2026-10-03.** A module exports every def and every data constructor (`lib/module/loader.chiral:198-206`, measured by the E206 SPEC run, `0911f65`). A `porttype` is opaque but is backed by an extern with no pure value, `docs/decisions/decision-program-kinds.md:137-140` keeps it out of a `.chiral` file, and `enforcement/N46` is rostered to refuse one there (CP-16 run, `3c4e73d`). Name scope by blob order (PRB-112) means a hidden constructor would still reach a module that sits later in the blob.
 - evidence: `lib/module/loader.chiral:198-206`; `docs/translations/keccak-sponge.md:261`; `docs/elements/specs/E206-keccak-sponge-SPEC.md` §2; `records/crypto-primitives.md` CP-16.
 - checked:  2026-10-03
-- owner:    none. Suggested: the language lane, an export control that exports a type and keeps its constructors, after PRB-112's import scope. E206's `start` row and K44's keyed state wait on it.
+- owner:    none. Suggested: the language lane, an export control that exports a type and keeps its constructors, after PRB-112's import scope. E206's `start` row and K44's keyed state wait on it. ⚑ **Rostered 2026-10-06 as `enforcement/N54`** (`docs/arcs/enforcement-arc.md`, state `open`, `unminted`, after `N53`), under `records/author-calls.md:708`; record `records/enforcement-arc.md` EN-57.
 - from:     none
 
 ### GAP-29 a def whose signature names a concrete type index, a value or a constructor over an erased variable, does not lower

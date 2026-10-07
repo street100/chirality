@@ -51,7 +51,12 @@
 
 ; ── File I/O helpers ──
 
-(def nul-byte Bytes (bslice (pack-u32 0) 0 1))
+; NOT named `nul-byte`, for the reason `slurp-fd` below is not `read-fd-all`:
+; lib/evidence/test-floor.chiral imports this module and runtime/proc (E241 step
+; 3), and proc.chiral defines a `nul-byte` of its own, used by gate-judge.chiral
+; and the spawn path. Two defs of one name in one blob is `duplicate label`, so
+; the resolver copy, with one use, is the one that moved.
+(def res-nul-byte Bytes (bslice (pack-u32 0) 0 1))
 
 ; slurp-fd: read an open fd into one Bytes. 64KB chunks until EOF.
 ;
@@ -198,7 +203,7 @@
 (def open-ext (=> Str Str Str I64)
   (lam (root name ext)
     (let (full (str-cat root (str-cat "/" (str-cat name ext))))
-      (open-ro (bcat (str->bytes full) nul-byte)))))
+      (open-ro (bcat (str->bytes full) res-nul-byte)))))
 
 ; close-if: close an fd that was actually opened. A negative fd is a miss, not
 ; a descriptor, and closing it would be closing whatever -errno happens to name.
