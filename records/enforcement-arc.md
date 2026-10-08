@@ -630,3 +630,12 @@ narrowed rather than cleared.
 - evidence: docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md:629-711; prog/gate-registration.chiral; tools/test/registration.sh; tools/test/run-tests.sh:410-411; docs/arcs/parts/enforcement-N10.md:238-247
 - checked:  2026-10-08
 - element:  `enforcement/N10`, `E208`. Step 5 is built and G7 holds the judge's reach from this commit on. **Owed:** the ⚑ at the SPEC's step 5 Check, where a line that reads a judge-naming variable and is no `judge_build` call escapes G8. Step 6 comes next, the closure rows.
+
+### EN-59 `E208` step 7's reach census: 35 sites accounted, `prog/wield.prog` takes `N55`, and G8's variable gap stays owed
+
+- state:    OPEN
+- claim:    [[elements/specs/E208-gate-judge-floor-adopted-native-SPEC]] step 7 seeds the census residue with an owner for every unreached `.prog` and every shell gate, says the implement run *"registers a row for it or returns the gap"* for `wield.prog`, and makes the census a counting gate under [[decisions/decision-census-gates]].
+- measured: **2026-10-08, built.** `prog/gate-registration.chiral` G9 reads 35 sites against 35 entries in `tools/test/census/gate-reach.chiral`, `G9:ok unlisted=0 stale=0 unreasoned=0 unowned=0 unseeded=0`, and M12 to M16 each read their pinned `G9:bad` line. The first reading is `records/census-readings.md` CR-reach-1: `shell=12930 native=4450 reached=3387`, four unreached `prog/*.prog` (`paren-audit` 244, `resolve` 104, `shape-census` 671, `wield` 44). A grep of every arc roster for `wield` found no owning row, so `enforcement/N55` is registered for it (`docs/arcs/enforcement-arc.md`). **Not closed:** a line that reads a judge-naming variable and is no `judge_build` call passes G8. `registration.sh`'s `J=` assignment, read by `judge_blob "$J"` in its `closures` function, is a live instance, and G9 counts files, so it cannot see the gap.
+- evidence: tools/test/census/gate-reach.chiral; prog/gate-registration.chiral; tools/test/registration.sh; records/census-readings.md; docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md
+- checked:  2026-10-08
+- element:  `enforcement/N10`, `E208`; `enforcement/N55` for the wielder. The G8 gap is owed and no roster row names it yet: G8 widened to refuse a variable read on a line that is no `judge_build` call. It is handed to the next `N10` revisit, and the SPEC's step 5 and step 7 ⚑s carry it.

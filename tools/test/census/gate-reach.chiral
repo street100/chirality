@@ -1,0 +1,69 @@
+; gate-reach.chiral -- the reach census's residue (E208 step 7,
+; docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md §3 step 7).
+; A `.chiral` data module, declared by hand, imported by
+; prog/gate-registration.chiral as the key `gate-reach` under the
+; tools/test/census root tools/test/judge.sh's `judge_blob` adds.
+;
+; One entry per census site the witness finds that is neither fixed nor
+; reached: the site, why it stands, and the roster row that owns its fix
+; (decisions/decision-census-gates). G9 blocks on an unlisted site, a stale
+; entry, an entry with no reason or no owner, and a shell entry outside the
+; seed the judge holds (records/author-calls.md:546: no new gate is written in
+; shell, so a shell entry only ever leaves this list, when its gate ports).
+;
+; The sites:
+;   prog/*.prog that no non-comment line of a run-set script names.
+;   tools/test/*.sh that are neither a judge front end (a script with a
+;   `judge_build` call) nor the builder (tools/test/judge.sh).
+;
+; Owners read and cited 2026-10-08:
+;   enforcement/N39  docs/arcs/enforcement-arc.md:593, the gate ports
+;   enforcement/N40  :594, the build half native
+;   enforcement/N55  the native wielder reached or retired, registered by
+;                    this step (no roster row named prog/wield.prog)
+;   zero-python/Z6   docs/arcs/zero-python-arc.md:74
+;   lowering-and-emit/LE16  docs/arcs/lowering-and-emit-arc.md:292
+;   errors-as-values/EV12   docs/arcs/errors-as-values-arc.md:208 (E201)
+
+(import "prelude/prelude")
+(import "evidence/gate-judge")
+
+(def gate-reach-n39 Str "enforcement/N39")
+
+(def gate-reach-entries (List GjEntry)
+  (cons (gj-entry "prog/paren-audit.prog" "wave 0's native paren audit; no gate or CLI subcommand runs it, and tools/paren-audit/paren-audit.py is still the one in use" "zero-python/Z6")
+  (cons (gj-entry "prog/resolve.prog" "the native resolver's entry; nothing pins it against bin/chirality-resolve.sh, the provider the BUILD RULE runs, and the phase that would (Phase 11) is unported" "lowering-and-emit/LE16")
+  (cons (gj-entry "prog/shape-census.prog" "reached only by shape-census.sh, held out of the suite at its :3 until E201's R2 is revisited against decisions/decision-census-gates" "errors-as-values/EV12")
+  (cons (gj-entry "prog/wield.prog" "the native wielder (compile a file by path, no shell resolver); no script, phase or CLI subcommand runs it" "enforcement/N55")
+  (cons (gj-entry "tools/test/apply-spine.sh" "phase 28, judged in bash" gate-reach-n39)
+  (cons (gj-entry "tools/test/apply-word.sh" "phase 25, judged in bash" gate-reach-n39)
+  (cons (gj-entry "tools/test/arity.sh" "phase 24, judged in bash" gate-reach-n39)
+  (cons (gj-entry "tools/test/capture-fields.sh" "phase 26, judged in bash" gate-reach-n39)
+  (cons (gj-entry "tools/test/check-cli.sh" "phase 3, judged in bash" gate-reach-n39)
+  (cons (gj-entry "tools/test/crypto.sh" "phase 31, judged in bash" gate-reach-n39)
+  (cons (gj-entry "tools/test/defunc-blame.sh" "phase 27, judged in bash" gate-reach-n39)
+  (cons (gj-entry "tools/test/diag.sh" "phase 13, judged in bash" gate-reach-n39)
+  (cons (gj-entry "tools/test/doc.sh" "phase 14, judged in bash" gate-reach-n39)
+  (cons (gj-entry "tools/test/encoding.sh" "phase 29, judged in bash" gate-reach-n39)
+  (cons (gj-entry "tools/test/extern-honesty.sh" "phase 37, judged in bash" gate-reach-n39)
+  (cons (gj-entry "tools/test/face.sh" "phase 16, judged in bash" gate-reach-n39)
+  (cons (gj-entry "tools/test/keccak-p.sh" "phase 38, judged in bash" gate-reach-n39)
+  (cons (gj-entry "tools/test/linear-mint.sh" "phase 6, judged in bash" gate-reach-n39)
+  (cons (gj-entry "tools/test/map-integrity.sh" "declared out: it reads .planning/MIGRATION-MAP.tsv and a person runs it after a move; it judges in bash" gate-reach-n39)
+  (cons (gj-entry "tools/test/matcher.sh" "phase 19, judged in bash" gate-reach-n39)
+  (cons (gj-entry "tools/test/membrane.sh" "phase 36, judged in bash" gate-reach-n39)
+  (cons (gj-entry "tools/test/mul-widen.sh" "phase 32, judged in bash; its bash reference is one more N39 port (SPEC step 7, Q7)" gate-reach-n39)
+  (cons (gj-entry "tools/test/mutant.sh" "declared out: a sourceable library plus a matrix driver a person runs by hand; its compiles (mutant.sh:146) are the build half" "enforcement/N40")
+  (cons (gj-entry "tools/test/opt-census.sh" "declared out: a gate that takes no suite phase number; it judges in bash" gate-reach-n39)
+  (cons (gj-entry "tools/test/pretty.sh" "phase 18, judged in bash" gate-reach-n39)
+  (cons (gj-entry "tools/test/profile-target.sh" "phase 4, judged in bash" gate-reach-n39)
+  (cons (gj-entry "tools/test/recording.sh" "phase 30, judged in bash" gate-reach-n39)
+  (cons (gj-entry "tools/test/render-doc.sh" "phase 17, judged in bash" gate-reach-n39)
+  (cons (gj-entry "tools/test/row.sh" "phase 15, judged in bash" gate-reach-n39)
+  (cons (gj-entry "tools/test/run-tests.sh" "declared out: the dispatch table; it builds test-runner.prog and every phase's front end runs under it, the build half" "enforcement/N40")
+  (cons (gj-entry "tools/test/shape-census.sh" "declared out: held until E201's R2 is revisited; its eight mutants judge in bash" gate-reach-n39)
+  (cons (gj-entry "tools/test/span-over.sh" "phase 33, judged in bash" gate-reach-n39)
+  (cons (gj-entry "tools/test/syscall-manifest.sh" "phase 5, judged in bash" gate-reach-n39)
+  (cons (gj-entry "tools/test/tal-check.sh" "declared out: it claims 22, inside Lane B's reserved 21-23 band; it judges in bash" gate-reach-n39)
+  (cons (gj-entry "tools/test/transport.sh" "phase 20, judged in bash" gate-reach-n39)
+  (the (List GjEntry) nil)))))))))))))))))))))))))))))))))))))

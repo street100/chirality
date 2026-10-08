@@ -826,6 +826,45 @@ step 7 are where they bind.
 - **Check:** compiler blob identical. G9 green on the seeded residue, and M12
   to M16 each pinned. The census line printed and cited in the commit message
   with its date.
+  ⚑ *2026-10-08, built to the tree:*
+  - *What a site is.* A reached `prog/*.prog` is counted and accounted by its
+    reach (§2, the census row), so only an unreached top-level `prog/*.prog`
+    is a residue site. Judges are counted native and reached by G7's rule and
+    are no sites; an unreached judge is G7's. A shell script is reached when
+    it is dispatched or a non-comment line of a run-set script names it, so
+    `judge.sh`, sourced by both front ends, reads reached. *Read "every
+    `prog/*.prog`, reached or not" until 2026-10-08.*
+  - *`judge.sh` is no entry.* The Change listed it among the declared-out
+    tooling with a reason, but it is not in the `b1567cb` seed, so M16's rule
+    would refuse its entry. It is the builder (`builder` input), and like the
+    two front ends (`registration.sh`, `gate-judge.sh`: a script carrying a
+    `judge_build` call) it is no site. `registration.sh` is in the seed and is
+    a front end, so it has no entry either.
+  - *Owners.* `mutant.sh` and `run-tests.sh` are owned by `enforcement/N40`,
+    the build half (`mutant.sh:146` is its cited instance), and
+    `map-integrity.sh`, a declared-out script that judges, by `N39`.
+    `resolve.prog`'s owner `LE16` sits at
+    `docs/arcs/lowering-and-emit-arc.md:292` and `shape-census.prog`'s
+    `EV12` at `docs/arcs/errors-as-values-arc.md:208`; *read `:261` and
+    `enforcement-arc.md:825` until 2026-10-08.* `wield.prog` had no row, so
+    this run registered `enforcement/N55` (EN-59).
+  - *The verdict line* every G9 row and M12 to M16 pins is `G9:<ok|bad>
+    unlisted=<n> stale=<n> unreasoned=<n> unowned=<n> unseeded=<n>`. M16's
+    refusal is the `unseeded` count, the shell entries outside the 32-name
+    seed the judge holds (`rg-seed`). The seed was checked against
+    `git ls-tree --name-only b1567cb tools/test/`: 32 `.sh`, today's 34 less
+    `gate-judge.sh` and `judge.sh`.
+  - *The census is computed once* per run and the mutants extend it with
+    their one file. Recomputing it per mutant drove the judge past 7 GB and
+    the kernel killed it.
+  - *`--record` writes only on a green G9*, and refuses when the readings
+    file, the date or the commit is missing.
+  - *Owed, not closed by G9:* step 5's ⚑ above stands. A line reading a
+    judge-naming variable that is no `judge_build` call passes G8, and
+    `registration.sh`'s `J=` line, read by `judge_blob "$J"` in `closures`,
+    is a live instance. G9 counts files and cannot see it. No roster row
+    names the widening yet. It is handed to the next `N10` revisit and is
+    recorded at EN-59.*
 - **Size:** M to L. About 150 to 220 chirality lines and a residue module of about
   40 entries.
 

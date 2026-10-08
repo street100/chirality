@@ -25,11 +25,18 @@
 #            prog/compiler.prog's blob and of the judge's (C1, C2; step 6)
 #   mut-c1-closure / mut-c2-closure    `compiler <key>` and `judge <key>` from
 #            a scratch lib/ with one import added (MC1, MC2). Resolves only.
+#   repo / readings    the tree root and records/census-readings.md, for G9's
+#            reach census (step 7). The residue is tools/test/census/
+#            gate-reach.chiral, compiled into the judge.
+#   record / date / commit    only under `--record`: the judge appends the
+#            next CR-reach-<n> row to the readings file and retires the last.
+#            A plain run only reads it, so the tree stays clean.
 #
 # The rows are the judge's, listed in its header: G1-G6 (every script is
 # dispatched or declares itself out with a reason), G7 reach, G8 builder,
 # M1-M7 in memory pinned on the six-token line with M1's count asserted,
-# M8-M11, and the leak row.  The shell verdict this file held until then and
+# M8-M11, C1-C2 with MC1-MC2, G9 the reach census with M12-M16 in memory,
+# and the leak row.  The shell verdict this file held until then and
 # the native one were run side by side on the base tree and N + 7 mutated
 # trees before the switch (records/enforcement-arc.md, the E208 step 5 row).
 set -uo pipefail
@@ -60,6 +67,11 @@ mutant() {
 }
 
 inputs() {
+  echo "repo $REPO"
+  echo "readings $REPO/records/census-readings.md"
+  if [ "${1:-}" = --record ]; then
+    echo "record yes"; echo "date $(date +%F)"; echo "commit $(git -C "$REPO" rev-parse --short HEAD)"
+  fi
   echo "table $HERE/run-tests.sh"
   for f in "$HERE"/*.sh; do [ -f "$f" ] && echo "script $f"; done
   find "$REPO/prog" "$HERE/samples" -type f \( -name '*.chiral' -o -name '*.prog' \) | LC_ALL=C sort | sed 's/^/prog /'
@@ -68,7 +80,7 @@ inputs() {
   mutant 1 lowering/compile-all.chiral '(import "lowering/compile-front")' '(import "evidence/gate-judge")'
   mutant 2 evidence/gate-judge.chiral '(import "prelude/prelude")' '(import "lowering/compile-all")'
 }
-inputs >"$S/inputs"
+inputs "${1:-}" >"$S/inputs"
 
 # the judge, last
 judge_build "$REPO/prog/gate-registration.chiral" gate-registration-main "$S/judge" \

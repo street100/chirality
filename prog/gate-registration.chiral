@@ -1,5 +1,5 @@
 ; gate-registration.chiral -- the registration witness, judged natively
-; (E208 step 5, docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md
+; (E208 steps 5-7, docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md
 ; §3). A raw entry module (records/author-calls.md:698), its entry
 ; `gate-registration-main`, built by tools/test/judge.sh's `judge_build` with
 ; the promoted binary and run last by tools/test/registration.sh, which hands
@@ -15,6 +15,9 @@
 ;                            roots (step 6)
 ;   mut-c1-closure compiler|judge <key>   the two closures of the MC1 scratch
 ;   mut-c2-closure compiler|judge <key>   tree, and of the MC2 scratch tree
+;   repo <path>      the tree root; census paths are read relative to it
+;   readings <path>  records/census-readings.md, read on every run
+;   record yes / date <d> / commit <c>   only under `registration.sh --record`
 ;
 ; The front end only builds and lists. Every verdict is a row here, and every
 ; file is parsed by evidence/dispatch-table; this module parses nothing itself.
@@ -37,6 +40,14 @@
 ;   C2  the judge closure meets the compiler closure only in prelude/*
 ;       and ports/* keys. Bounded to THIS judge's closure (SPEC step 6):
 ;       a judge whose reader imports surface/sexp is not refused here [MC1,MC2]
+;   G9  the reach census (step 7): every unreached top-level prog/*.prog and
+;       every tools/test/*.sh that is neither a judge front end nor the
+;       builder is listed in tools/test/census/gate-reach.chiral with a reason
+;       and an owner, no entry is stale, and no shell entry is outside the
+;       b1567cb seed (records/author-calls.md:546). Prints the census tree and
+;       `census shell= native= reached=` against the last CR-reach row of
+;       records/census-readings.md; `--record` appends the next row
+;                                                            [M12,M13,M14,M15,M16]
 ;
 ; MC1 and MC2 are real: the front end copies lib/ to a scratch tree, adds the
 ; one import (MC1: lowering/compile-all gains the floor; MC2: the floor gains
@@ -55,11 +66,13 @@
 (import "prelude/prelude")
 (import "prelude/list")
 (import "prelude/string")
+(import "prelude/ord")
 (import "ports/ports")
 (import "runtime/proc")
 (import "evidence/expect")
 (import "evidence/gate-judge")
 (import "evidence/dispatch-table")
+(import "gate-reach")
 
 ; ---- the needles and the names, assembled -------------------------------------
 
@@ -824,11 +837,463 @@
       (rg-mc c1 "MC2 the floor imports lowering/compile-all, in a scratch tree" "C1:ok C2:bad"
         (rg-vals "mut-c2-closure" ls)))))
 
+; ---- G9: the reach census and its residue (E208 step 7) -----------------------
+;
+; The census counts the tree's tooling by kind and by reach (goal enforcement
+; condition 5) and accounts every site under decisions/decision-census-gates
+; with `gj-residue` against tools/test/census/gate-reach.chiral. A site is a
+; top-level prog/*.prog no run-set script names, or a tools/test/*.sh that is
+; neither a judge front end (a script with a `judge_build` call) nor the
+; builder. Judges are counted native and reached by G7's rule; an unreached
+; judge is G7's, not a site.
+
+; the seed of shell entries: every tools/test/*.sh at b1567cb, the commit of
+; the ruling at records/author-calls.md:546, that is not a judge front end. A
+; shell entry outside it is refused (M16): no new gate is written in shell.
+(def rg-seed (List Str)
+  (cons "apply-spine.sh" (cons "apply-word.sh" (cons "arity.sh" (cons "capture-fields.sh"
+  (cons "check-cli.sh" (cons "crypto.sh" (cons "defunc-blame.sh" (cons "diag.sh"
+  (cons "doc.sh" (cons "encoding.sh" (cons "extern-honesty.sh" (cons "face.sh"
+  (cons "keccak-p.sh" (cons "linear-mint.sh" (cons "map-integrity.sh" (cons "matcher.sh"
+  (cons "membrane.sh" (cons "mul-widen.sh" (cons "mutant.sh" (cons "opt-census.sh"
+  (cons "pretty.sh" (cons "profile-target.sh" (cons "recording.sh" (cons "registration.sh"
+  (cons "render-doc.sh" (cons "row.sh" (cons "run-tests.sh" (cons "shape-census.sh"
+  (cons "span-over.sh" (cons "syscall-manifest.sh" (cons "tal-check.sh" (cons "transport.sh"
+  (the (List Str) nil))))))))))))))))))))))))))))))))))
+
+(def rg-cat (-> (List Str) Str) (lam (xs) (str-join "" xs)))
+
+(def rg-shell-dir Str (str-cat "tools/test" "/"))
+(def rg-prog-dir Str (str-cat "prog" "/"))
+(def rg-residue-file Str (str-cat "tools/test/census/" "gate-reach.chiral"))
+
+(def rg-rel (-> Str Str Str)
+  (lam (repo p)
+    (let (pre (str-cat repo "/"))
+      (case (and (<i 1 (str-len repo)) (str-starts-with pre p))
+        (true (str-sub p (str-len pre) (str-len p)))
+        (false p)))))
+
+; the newline count, as `wc -l` reads it.
+(def rg-lines (-> Str I64)
+  (lam (t) (- (length Str (str-split "\n" t)) 1)))
+
+(def rg-top-prog? (-> Str Bool)
+  (lam (rel)
+    (and (str-starts-with rg-prog-dir rel)
+         (and (rg-ends? rel ".prog")
+              (<i (str-find (str-sub rel (str-len rg-prog-dir) (str-len rel)) "/") 0)))))
+
+; the run set's non-comment lines, trimmed, read once per census.
+(def rg-code-lines (-> (List Str) (List Str))
+  (lam (ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (let (t (str-trim l))
+          (case (or (=i (str-len t) 0) (dt-comment? t))
+            (true (rg-code-lines r))
+            (false (cons t (rg-code-lines r)))))))))
+
+(def rg-run-lines (-> (List RgSc) (List Str))
+  (lam (run)
+    (case run
+      (nil (the (List Str) nil))
+      ((cons c r) (append Str (rg-code-lines (str-split "\n" (rg-sc-text c))) (rg-run-lines r))))))
+
+(def rg-names-any (-> Str (List Str) Bool)
+  (lam (name ls)
+    (case ls
+      (nil false)
+      ((cons t r) (case (str-contains t name) (true true) (false (rg-names-any name r)))))))
+
+; one counted file: its repo-relative path, kind, lines, reach, and whether
+; it is a census site.
+(data RgCi () (rg-ci (path Str) (shell Bool) (lines I64) (reached Bool) (site Bool)))
+
+(def rg-ci-path (-> RgCi Str) (lam (c) (case c ((rg-ci p s n r x) p))))
+(def rg-ci-site? (-> RgCi Bool) (lam (c) (case c ((rg-ci p s n r x) x))))
+
+(def rg-census-progs (-> Str (List RgSc) (List Str) (List RgIn) (List RgCi))
+  (lam (repo run rl pins)
+    (case pins
+      (nil (the (List RgCi) nil))
+      ((cons x r)
+        (case x
+          ((rg-in p ok t)
+            (let (rel (rg-rel repo p))
+              (let (rest (rg-census-progs repo run rl r))
+                (case (rg-top-prog? rel)
+                  (true (let (hit (rg-names-any (rg-base p) rl))
+                          (cons (rg-ci rel false (rg-lines t) hit (not hit)) rest)))
+                  (false
+                    (case (and (rg-ends? p ".chiral") (rg-imports? t))
+                      (true (cons (rg-ci rel false (rg-lines t) (rg-reached (rg-base p) run) false) rest))
+                      (false rest))))))))))))
+
+(def rg-census-shells (-> Str (List RgSc) (List Str) (List RgSc) (List RgCi))
+  (lam (bname run rl scs)
+    (case scs
+      (nil (the (List RgCi) nil))
+      ((cons c r)
+        (case c
+          ((rg-sc n t o w)
+            (let (front (or (<i 0 (length DtBuild (dt-judge-builds t))) (str-eq n bname)))
+              (cons (rg-ci (str-cat rg-shell-dir n) true (rg-lines t) (or (rg-has-sc n run) (rg-names-any n rl)) (not front))
+                    (rg-census-shells bname run rl r)))))))))
+
+(def rg-census (-> Str Str Str (List RgSc) (List RgIn) (List RgCi))
+  (lam (repo bname table scs pins)
+    (let (run (rg-run-set table scs))
+      (let (rl (rg-run-lines run))
+        (append RgCi (rg-census-progs repo run rl pins) (rg-census-shells bname run rl scs))))))
+
+(def rg-sites (-> (List RgCi) (List Str))
+  (lam (cs) (map-list RgCi Str rg-ci-path (filter RgCi rg-ci-site? cs))))
+
+; the shell entries outside the seed.
+(def rg-unseeded (-> (List GjEntry) (List Str))
+  (lam (es)
+    (case es
+      (nil (the (List Str) nil))
+      ((cons e r)
+        (case e
+          ((gj-entry s w o)
+            (case (and (str-starts-with rg-shell-dir s) (not (rg-mem (rg-base s) rg-seed)))
+              (true (cons s (rg-unseeded r)))
+              (false (rg-unseeded r)))))))))
+
+(def rg-fk (-> GjFinding I64)
+  (lam (f) (case f ((gj-unlisted s) 0) ((gj-stale s) 1) ((gj-unreasoned s) 2) ((gj-unowned s) 3))))
+
+(def rg-fcount (-> I64 (List GjFinding) I64)
+  (lam (k fs)
+    (case fs
+      (nil 0)
+      ((cons f r) (+ (case (=i (rg-fk f) k) (true 1) (false 0)) (rg-fcount k r))))))
+
+; the one-line verdict every G9 row and mutant pins.
+(def rg-g9-line (-> (List Str) (List GjEntry) Str)
+  (lam (sites es)
+    (let (fs (gj-residue sites es))
+      (let (us (length Str (rg-unseeded es)))
+        (rg-cat (cons "G9:" (cons (case (and (=i (length GjFinding fs) 0) (=i us 0)) (true "ok") (false "bad"))
+                (cons " unlisted=" (cons (i64->str (rg-fcount 0 fs))
+                (cons " stale=" (cons (i64->str (rg-fcount 1 fs))
+                (cons " unreasoned=" (cons (i64->str (rg-fcount 2 fs))
+                (cons " unowned=" (cons (i64->str (rg-fcount 3 fs))
+                (cons " unseeded=" (cons (i64->str us) (the (List Str) nil))))))))))))))))))
+
+(def rg-g9-ok Str "G9:ok unlisted=0 stale=0 unreasoned=0 unowned=0 unseeded=0")
+
+; ---- the view (decisions/decision-census-gates :48-51) -----------------------
+
+(def rg-dir (-> Str Str)
+  (lam (p) (str-sub p 0 (rg-base-go p (- (str-len p) 1)))))
+
+; a blocking item: its site, why it is iffy, and the one fix.
+(data RgBlk () (rg-blk (site Str) (why Str) (fix Str)))
+
+(def rg-entry-line (-> Str Str)
+  (lam (s) (rg-cat (cons "(gj-entry \"" (cons s (cons "\" \"<why it stands>\" \"<owning roster row>\")" (the (List Str) nil)))))))
+
+(def rg-port-fix Str "port its judgment to a native judge (records/author-calls.md:546)")
+
+(def rg-blk-of (-> GjFinding RgBlk)
+  (lam (f)
+    (case f
+      ((gj-unlisted s)
+        (rg-blk s "unlisted: new, or never classified"
+          (case (str-starts-with rg-shell-dir s)
+            (true rg-port-fix)
+            (false (rg-cat (cons "add to " (cons rg-residue-file (cons ": " (cons (rg-entry-line s) (the (List Str) nil))))))))))
+      ((gj-stale s)
+        (rg-blk s "stale: listed, and the site is gone or now reached"
+          (rg-cat (cons "delete its entry from " (cons rg-residue-file (the (List Str) nil))))))
+      ((gj-unreasoned s)
+        (rg-blk s "unreasoned: an exception nobody explains" "write why it stands into its entry's second field"))
+      ((gj-unowned s)
+        (rg-blk s "unowned: an exception nobody owns" "name the owning roster row in its entry's third field")))))
+
+(def rg-blk-unseeded (-> Str RgBlk)
+  (lam (s)
+    (rg-blk s "unseeded: a shell entry outside the seed the judge holds; a shell entry only leaves the list"
+      (rg-cat (cons "delete its entry and " (cons rg-port-fix (the (List Str) nil)))))))
+
+(def rg-blk-site (-> RgBlk Str) (lam (b) (case b ((rg-blk s w f) s))))
+(def rg-blk-cmp (-> RgBlk RgBlk Ord) (lam (a b) (str-cmp (rg-blk-site a) (rg-blk-site b))))
+
+(def rg-say-blks (=> Str (List RgBlk) Unit)
+  (lam (dir bs)
+    (case bs
+      (nil unit)
+      ((cons b r)
+        (case b
+          ((rg-blk s why fix)
+            (let (d (rg-dir s))
+              (do (case (str-eq d dir) (true unit) (false (rg-say (str-cat "    " d))))
+                (do (rg-say (str-cat "      " (rg-base s)))
+                  (do (rg-say (str-cat "        why: " why))
+                    (do (rg-say (str-cat "        fix: " fix))
+                      (rg-say-blks d r))))))))))))
+
+; ---- the dated reading (records/census-readings.md) ---------------------------
+
+(def rg-cr-head Str (str-cat "### CR-" "reach-"))
+(def rg-measured Str "- measured: ")
+
+; the last CR-reach row's number and its measured text; 0 when none.
+(def rg-prev-go (-> (List Str) I64 Str (Pair I64 Str))
+  (lam (ls n m)
+    (case ls
+      (nil (pair n m))
+      ((cons l r)
+        (case (str-starts-with rg-cr-head l)
+          (true (let (t (str-sub l (str-len rg-cr-head) (str-len l)))
+                  (let (k (str-find t " "))
+                    (rg-prev-go r (str->i64 (case (<i k 0) (true t) (false (str-sub t 0 k)))) ""))))
+          (false
+            (case (and (<i 0 n) (and (=i (str-len m) 0) (str-starts-with rg-measured l)))
+              (true (rg-prev-go r n (str-sub l (str-len rg-measured) (str-len l))))
+              (false (rg-prev-go r n m)))))))))
+
+(def rg-kv (-> Str (List Str) (Maybe Str))
+  (lam (k toks)
+    (case toks
+      (nil (the (Maybe Str) none))
+      ((cons t r)
+        (case (str-starts-with (str-cat k "=") t)
+          (true (some (str-sub t (+ (str-len k) 1) (str-len t))))
+          (false (rg-kv k r)))))))
+
+(def rg-delta (-> I64 I64 Str)
+  (lam (was now)
+    (case (=i was now)
+      (true "=")
+      (false (case (<i was now) (true (str-cat "+" (i64->str (- now was)))) (false (i64->str (- now was))))))))
+
+(def rg-fig (-> Str I64 (List Str) Bool Str)
+  (lam (k now toks first)
+    (str-cat (str-cat k (str-cat "=" (i64->str now)))
+      (case first
+        (true "")
+        (false (case (rg-kv k toks)
+                 ((some v) (str-cat " (" (str-cat (rg-delta (str->i64 v) now) ")")))
+                 (none " (new)")))))))
+
+(def rg-rflag (-> Bool Str) (lam (r) (case r (true "r") (false "u"))))
+
+(def rg-site-tok (-> RgCi Str)
+  (lam (c) (case c ((rg-ci p s n r x) (rg-cat (cons p (cons "=" (cons (i64->str n) (cons (rg-rflag r) (the (List Str) nil))))))))))
+
+(def rg-site-delta (-> RgCi (List Str) Str)
+  (lam (c toks)
+    (case c
+      ((rg-ci p s n r x)
+        (case (rg-kv p toks)
+          (none "(new)")
+          ((some v)
+            (let (k (str-len v))
+              (case (=i k 0)
+                (true "(new)")
+                (false
+                  (let (wl (str->i64 (str-sub v 0 (- k 1))))
+                    (let (wr (str-sub v (- k 1) k))
+                      (let (d (rg-delta wl n))
+                        (case (str-eq wr (rg-rflag r))
+                          (true (str-cat "(" (str-cat d ")")))
+                          (false (rg-cat (cons "(" (cons d (cons ", " (cons wr (cons "->" (cons (rg-rflag r) (cons ")" (the (List Str) nil)))))))))))))))))))))))
+
+(def rg-owner-of (-> Str (List GjEntry) Str)
+  (lam (s es)
+    (case es
+      (nil "")
+      ((cons e r) (case e ((gj-entry x w o) (case (str-eq x s) (true o) (false (rg-owner-of s r)))))))))
+
+(def rg-say-tree (=> Str (List RgCi) (List GjEntry) (List Str) Bool Unit)
+  (lam (dir cs es toks first)
+    (case cs
+      (nil unit)
+      ((cons c r)
+        (case c
+          ((rg-ci p s n rr x)
+            (let (d (rg-dir p))
+              (do (case (str-eq d dir) (true unit) (false (rg-say (str-cat "    " d))))
+                (do (rg-say (rg-cat (cons "      " (cons (str-pad (rg-base p) 30 " ")
+                              (cons (str-pad (i64->str n) 6 " ") (cons (rg-rflag rr)
+                              (cons (case first (true "") (false (str-cat "  " (rg-site-delta c toks))))
+                              (cons (case x (true (str-cat "  residue: " (rg-owner-of p es))) (false ""))
+                              (the (List Str) nil)))))))))
+                  (rg-say-tree d r es toks first))))))))))
+
+(def rg-has-ci (-> Str (List RgCi) Bool)
+  (lam (p cs)
+    (case cs
+      (nil false)
+      ((cons c r) (case (str-eq (rg-ci-path c) p) (true true) (false (rg-has-ci p r)))))))
+
+; the sites the last reading held that this census no longer counts.
+(def rg-gone (-> (List Str) (List RgCi) (List Str))
+  (lam (toks cs)
+    (case toks
+      (nil (the (List Str) nil))
+      ((cons t r)
+        (let (k (str-find t "="))
+          (case (and (<i 0 k) (<=i 0 (str-find t "/")))
+            (false (rg-gone r cs))
+            (true (let (p (str-sub t 0 k))
+                    (case (rg-has-ci p cs)
+                      (true (rg-gone r cs))
+                      (false (cons p (rg-gone r cs))))))))))))
+
+(data RgFig () (rg-fig3 (shell I64) (native I64) (reached I64)))
+
+(def rg-figs (-> (List RgCi) RgFig)
+  (lam (cs)
+    (case cs
+      (nil (rg-fig3 0 0 0))
+      ((cons c r)
+        (case (rg-figs r)
+          ((rg-fig3 sh na re)
+            (case c
+              ((rg-ci p s n x y)
+                (case s
+                  (true (rg-fig3 (+ sh n) na re))
+                  (false (rg-fig3 sh (+ na n) (case x (true (+ re n)) (false re)))))))))))))
+
+(def rg-measure (-> RgFig (List RgCi) Str)
+  (lam (f cs)
+    (case f
+      ((rg-fig3 sh na re)
+        (str-join " " (cons (str-cat "shell=" (i64->str sh)) (cons (str-cat "native=" (i64->str na))
+                      (cons (str-cat "reached=" (i64->str re)) (map-list RgCi Str rg-site-tok cs)))))))))
+
+; the previous row retired: its state, its checked date, a pointer forward.
+(def rg-retire-go (-> (List Str) Str Str (List Str))
+  (lam (ls next date)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (cons (case (str-starts-with "- state:" l)
+                (true "- state:    RETIRED")
+                (false (case (str-starts-with "- checked:" l)
+                         (true (str-cat "- checked:  " date))
+                         (false (case (str-starts-with rg-measured l)
+                                  (true (rg-cat (cons rg-measured (cons "superseded by " (cons next (cons " on " (cons date (cons ". " (cons (str-sub l (str-len rg-measured) (str-len l)) (the (List Str) nil))))))))))
+                                  (false l))))))
+              (rg-retire-go r next date))))))
+
+(def rg-ends-nl (-> Str Str)
+  (lam (t) (let (n (str-len t)) (case (and (<i 0 n) (not (=i (bget (str->bytes t) (- n 1)) 10))) (true (str-cat t "\n")) (false t)))))
+
+; the file as it is written: the last CR-reach block retired, the new row appended.
+(def rg-recorded (-> Str I64 Str Str Str)
+  (lam (text n date row)
+    (let (next (str-cat (str-sub rg-cr-head 4 (str-len rg-cr-head)) (i64->str (+ n 1))))
+      (let (body (case (=i n 0)
+                   (true (rg-ends-nl text))
+                   (false (let (k (str-find text (str-cat rg-cr-head (str-cat (i64->str n) " "))))
+                            (case (<i k 0)
+                              (true (rg-ends-nl text))
+                              (false (str-cat (str-sub text 0 k)
+                                       (rg-ends-nl (str-join "\n" (rg-retire-go (str-split "\n" (str-sub text k (str-len text))) next date))))))))))
+        (str-cat body (str-cat "\n" row))))))
+
+(def rg-row (-> I64 Str Str Str RgFig Str)
+  (lam (n date commit measured f)
+    (rg-cat (cons rg-cr-head (cons (i64->str n) (cons " the reach census, " (cons date (cons "\n\n"
+            (cons "- state:    " (cons (case f ((rg-fig3 sh na re) (case (<i 0 sh) (true "OPEN") (false "FIXED")))) (cons "\n"
+            (cons "- claim:    chirality's own tooling is chirality's, observed by reach rather than the ratio alone (docs/goals/enforcement.md:61-63, condition 5)\n"
+            (cons rg-measured (cons measured (cons "\n"
+            (cons "- evidence: " (cons rg-residue-file (cons " and tools/test/registration.sh at " (cons commit (cons ", read by prog/gate-registration.chiral\n"
+            (cons "- checked:  " (cons date (cons "\n- element:  E208\n" (the (List Str) nil))))))))))))))))))))))))
+
+(def rg-g9-rows (=> GjCount (List RgCi) (List Str) GjCount)
+  (lam (c cs ls)
+    (let (u (unit))
+      (let (sites (rg-sites cs))
+        (let (es gate-reach-entries)
+          (let (fs (gj-residue sites es))
+            (let (us (rg-unseeded es))
+              (let (v (rg-g9-line sites es))
+                (let (f (rg-figs cs))
+                  (let (rpath (case (rg-vals "readings" ls) ((cons p r) p) (nil "")))
+                    (let (rtext (case (gj-read-path rpath) ((gj-read-ok b) (bytes->str b)) ((gj-read-err q e) "")))
+                      (case (rg-prev-go (str-split "\n" rtext) 0 "")
+                        ((pair pn pm)
+                          (let (toks (str-split " " pm))
+                            (let (first (=i pn 0))
+                              (case (str-eq v rg-g9-ok)
+                                (false
+                                  (do (rg-say "  the blocking items, directory then file:")
+                                    (do (rg-say-blks "" (list-sort RgBlk rg-blk-cmp (append RgBlk (map-list GjFinding RgBlk rg-blk-of fs) (map-list Str RgBlk rg-blk-unseeded us))))
+                                      (gj-fail c "G9 the reach census accounts every site" v))))
+                                (true
+                                  (let (u0 (do (rg-say (case first (true "  first reading: no CR-reach row in records/census-readings.md")
+                                                         (false (str-cat "  change since CR-reach-" (i64->str pn)))))
+                                             (do (rg-say-tree "" cs es toks first)
+                                               (rg-say-all "    gone since the last reading: " (case first (true (the (List Str) nil)) (false (rg-gone toks cs)))))))
+                                    (let (u1 (case f ((rg-fig3 sh na re)
+                                               (rg-say (rg-cat (cons "  census " (cons (rg-fig "shell" sh toks first) (cons " " (cons (rg-fig "native" na toks first)
+                                                         (cons " " (cons (rg-fig "reached" re toks first) (the (List Str) nil))))))))))))
+                                      (let (c1 (gj-ok c (rg-cat (cons "G9 the reach census accounts every site -- " (cons (i64->str (length Str sites))
+                                                      (cons " sites, " (cons (i64->str (length GjEntry es)) (cons " entries, " (cons v (the (List Str) nil))))))))))
+                                        (case (rg-vals "record" ls)
+                                          (nil c1)
+                                          (_ (let (date (case (rg-vals "date" ls) ((cons d r) d) (nil "")))
+                                               (let (commit (case (rg-vals "commit" ls) ((cons d r) d) (nil "")))
+                                                 (let (row (rg-row (+ pn 1) date commit (rg-measure f cs) f))
+                                                   (case (or (=i (str-len rtext) 0) (or (=i (str-len date) 0) (=i (str-len commit) 0)))
+                                                     (true (gj-fail c1 "record" "the readings file, the date or the commit is missing"))
+                                                     (false (let (w (gj-write-path rpath (rg-recorded rtext pn date row)))
+                                                              (case (=i w 0)
+                                                                (true (gj-ok c1 (str-cat "record -- CR-reach-" (str-cat (i64->str (+ pn 1)) (str-cat " written to " rpath)))))
+                                                                (false (gj-fail c1 "record" (str-cat "the write returned " (i64->str w)))))))))))))))))))))))))))))))))
+
+; ---- M12 to M16: the census's mutants, in memory ------------------------------
+
+(def rg-m-ghost-prog Str (str-cat "ghost" ".prog"))
+(def rg-m-ghost-sh Str (str-cat "ghost-gate" ".sh"))
+
+; M12 and M16 extend the census the base computed with the one mutant file,
+; counted by the same functions: a ghost .prog is named by no run-set line
+; (none of them changes), and a new shell script is not dispatched, so the
+; run set is unchanged too.
+(def rg-g9m-rows (=> GjCount (List RgCi) Str Str Str (List RgSc) GjCount)
+  (lam (c cs repo bname table scs)
+    (let (sites (rg-sites cs))
+      (let (es gate-reach-entries)
+        (case es
+          (nil (gj-fail c "M12-M16" "the residue holds no entry to mutate"))
+          ((cons e0 er)
+            (case e0
+              ((gj-entry s0 w0 o0)
+                (let (c1 (rg-pin c (str-cat "M12 a ghost unreached prog/" (str-cat rg-m-ghost-prog " -- G9:bad, unlisted"))
+                           "G9:bad unlisted=1 stale=0 unreasoned=0 unowned=0 unseeded=0"
+                           (rg-g9-line (rg-sites (append RgCi cs
+                                         (rg-census-progs repo (the (List RgSc) nil) (the (List Str) nil)
+                                           (cons (rg-in (rg-cat (cons repo (cons "/" (cons rg-prog-dir (cons rg-m-ghost-prog (the (List Str) nil)))))) true "") (the (List RgIn) nil)))))
+                                       es)))
+                  (let (c2 (rg-pin c1 (str-cat "M13 the entry for " (str-cat s0 " dropped -- G9:bad, unlisted"))
+                             "G9:bad unlisted=1 stale=0 unreasoned=0 unowned=0 unseeded=0" (rg-g9-line sites er)))
+                    (let (c3 (rg-pin c2 "M14 an entry for a missing site -- G9:bad, stale"
+                               "G9:bad unlisted=0 stale=1 unreasoned=0 unowned=0 unseeded=0"
+                               (rg-g9-line sites (cons (gj-entry (str-cat rg-prog-dir "no-such-tool.prog") "a mutant entry" "enforcement/N39") es))))
+                      (let (c4 (rg-pin c3 (str-cat "M15 the entry for " (str-cat s0 " with an empty owner -- G9:bad, unowned"))
+                                 "G9:bad unlisted=0 stale=0 unreasoned=0 unowned=1 unseeded=0"
+                                 (rg-g9-line sites (cons (gj-entry s0 w0 "") er))))
+                        (rg-pin c4 (str-cat "M16 a new shell gate " (str-cat rg-m-ghost-sh " with its own reasoned entry -- G9:bad, unseeded (records/author-calls.md:546)"))
+                          "G9:bad unlisted=0 stale=0 unreasoned=0 unowned=0 unseeded=1"
+                          (rg-g9-line (rg-sites (append RgCi cs (rg-census-shells bname (rg-run-set table scs) (the (List Str) nil) (cons (rg-mk-sc rg-m-ghost-sh "#!/usr/bin/env bash\necho ok\n") (the (List RgSc) nil)))))
+                                      (append GjEntry es (cons (gj-entry (str-cat rg-shell-dir rg-m-ghost-sh) "a new gate, reasoned" "enforcement/N39") (the (List GjEntry) nil)))))))))))))))))
+
 ; ---- the report ----------------------------------------------------------------------
 
 (def rg-judge (=> RgIn (List RgIn) (List RgIn) Str (List Str) GjCount)
   (lam (tin sins pins btext ls)
     (let (table (case tin ((rg-in p ok t) t)))
+     (let (repo (case (rg-vals "repo" ls) ((cons p r) p) (nil "")))
+     (let (bname (case (rg-vals "builder" ls) ((cons p r) (rg-base p)) (nil "")))
       (let (scs (rg-scs sins))
         (let (base (rg-v6 table scs))
           (let (f6 (rg-findings table scs))
@@ -861,16 +1326,21 @@
                                          (nil (gj-ok c2 "G8 every line naming a judge is a judge_build call, and judge_build names bin/chirality-bin alone"))
                                          (_ (do (rg-say-all "          " f8) (gj-fail c2 "G8 builder" "a judge built by something else")))))
                                 (let (u5 (do (rg-say "") (rg-say "=== C1-C2: the compiler closure and this judge's ===")))
-                                 (let (c3c (rg-c-rows c3 (rg-vals "compiler-closure" ls) (rg-vals "judge-closure" ls)))
+                                 (let (c3b (rg-c-rows c3 (rg-vals "compiler-closure" ls) (rg-vals "judge-closure" ls)))
+                                 (let (u8 (do (rg-say "") (rg-say "=== G9: the reach census and its residue (tools/test/census/gate-reach.chiral) ===")))
+                                 (let (cs (rg-census repo bname table scs pins))
+                                 (let (c3c (rg-g9-rows c3b cs ls))
                                 (let (u3 (do (rg-say "") (rg-say "=== M1-M7: the table's mutants, each pinned on the full six-token line ===")))
                                   (let (c4 (rg-m-rows c3c table scs))
                                     (let (u4 (do (rg-say "") (rg-say "=== M8-M11: reach and builder, each pinned on the full eight-token line ===")))
                                       (let (c5m (rg-mm-rows c4 table scs pins btext))
                                        (let (u6 (do (rg-say "") (rg-say "=== MC1-MC2: the closure mutants, scratch trees, each pinned on the two-token line ===")))
-                                        (let (c5 (rg-mc-rows c5m ls))
+                                        (let (c5mc (rg-mc-rows c5m ls))
+                                        (let (u7 (do (rg-say "") (rg-say "=== M12-M16: the census's mutants, in memory, each pinned on the G9 line ===")))
+                                        (let (c5 (rg-g9m-rows c5mc cs repo bname table scs))
                                         (case (str-eq (rg-v6 table scs) rg-allok)
                                           (true (gj-ok c5 "the copied tree is ALLOK again -- no mutant leaked into the base"))
-                                          (false (gj-fail c5 "a mutant leaked" (rg-v6 table scs))))))))))))))))))))))))))))
+                                          (false (gj-fail c5 "a mutant leaked" (rg-v6 table scs)))))))))))))))))))))))))))))))))))
 
 (def gate-registration-main (=> I64 I64)
   (lam (n)
