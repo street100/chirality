@@ -9,6 +9,12 @@
 ;   script <path>    every tools/test/*.sh, in glob order
 ;   prog <path>      every .chiral and .prog under prog/ and tools/test/samples/
 ;   builder <path>   tools/test/judge.sh
+;   compiler-closure <key>   every (end-module "<key>") of prog/compiler.prog's
+;                            blob, resolved under lib:prog
+;   judge-closure <key>      the same for this judge's blob, under judge_blob's
+;                            roots (step 6)
+;   mut-c1-closure compiler|judge <key>   the two closures of the MC1 scratch
+;   mut-c2-closure compiler|judge <key>   tree, and of the MC2 scratch tree
 ;
 ; The front end only builds and lists. Every verdict is a row here, and every
 ; file is parsed by evidence/dispatch-table; this module parses nothing itself.
@@ -27,6 +33,15 @@
 ;       basename is a `judge_build` call (or the variable assignment a call
 ;       names), and `judge_build`'s body in judge.sh names the promoted binary
 ;       and none of the three compiler variables                    [M9,M10]
+;   C1  no module under evidence/ is in the compiler closure          [MC1]
+;   C2  the judge closure meets the compiler closure only in prelude/*
+;       and ports/* keys. Bounded to THIS judge's closure (SPEC step 6):
+;       a judge whose reader imports surface/sexp is not refused here [MC1,MC2]
+;
+; MC1 and MC2 are real: the front end copies lib/ to a scratch tree, adds the
+; one import (MC1: lowering/compile-all gains the floor; MC2: the floor gains
+; lowering/compile-all), resolves the two blobs there and hands their keys in.
+; Nothing is built. MC1 is pinned on `C1:bad C2:bad`, MC2 on `C1:ok C2:bad`.
 ;
 ; G1 to G6 are the verdict of registration.sh:103-153 at c7ba6fb, ported over
 ; dt-phases' ph-dispatched arm. M1 to M7 run in memory, each pinned on the full
@@ -749,10 +764,70 @@
                 (true (rg-pin c3 "M11 the fixture judge's judge_build line removed, no declaration -- G7:bad"
                         "G1:ok G2:ok G3:ok G4:ok G5:ok G6:ok G7:bad G8:ok" (rg-v8 table cut progs btext)))))))))))
 
+; ---- C1 and C2: the closures (E208 step 6) ------------------------------------
+
+; the key prefixes, assembled like every needle here.
+(def rg-k-ev Str (str-cat "evidence" "/"))
+(def rg-k-prelude Str (str-cat "prelude" "/"))
+(def rg-k-ports Str (str-cat "ports" "/"))
+
+(def rg-mem (-> Str (List Str) Bool)
+  (lam (k ks) (any-list Str (lam (x) (str-eq x k)) ks)))
+
+; C1's findings: the compiler closure's evidence/ keys.
+(def rg-c1-f (-> (List Str) (List Str))
+  (lam (cc) (filter Str (lam (k) (str-starts-with rg-k-ev k)) cc)))
+
+; the shared keys, and C2's findings: those neither prelude/* nor ports/*.
+(def rg-shared (-> (List Str) (List Str) (List Str))
+  (lam (jc cc) (filter Str (lam (k) (rg-mem k cc)) jc)))
+
+(def rg-c2-f (-> (List Str) (List Str) (List Str))
+  (lam (jc cc)
+    (filter Str (lam (k) (not (or (str-starts-with rg-k-prelude k) (str-starts-with rg-k-ports k))))
+            (rg-shared jc cc))))
+
+; the two-token line.
+(def rg-cv (-> (List Str) (List Str) Str)
+  (lam (cc jc) (str-cat (rg-ok-of "C1" (rg-c1-f cc)) (str-cat " " (rg-ok-of "C2" (rg-c2-f jc cc))))))
+
+(def rg-c-rows (=> GjCount (List Str) (List Str) GjCount)
+  (lam (c cc jc)
+    (case (or (=i (length Str cc) 0) (=i (length Str jc) 0))
+      (true (gj-fail c "C1 C2 the closures" "no compiler-closure or no judge-closure key was handed in"))
+      (false
+        (let (u (rg-say (str-cat "  compiler closure " (str-cat (i64->str (length Str cc))
+                  (str-cat " keys, judge closure " (str-cat (i64->str (length Str jc))
+                  (str-cat " keys, shared " (i64->str (length Str (rg-shared jc cc))))))))))
+          (let (f1 (rg-c1-f cc))
+            (let (c1 (case f1
+                       (nil (gj-ok c "C1 no evidence/ module is in the compiler closure"))
+                       (_ (do (rg-say-all "          " f1) (gj-fail c "C1 the compiler closure holds evidence/" (str-join " " f1))))))
+              (let (f2 (rg-c2-f jc cc))
+                (case f2
+                  (nil (gj-ok c1 "C2 the judge closure meets the compiler closure only in prelude/* and ports/*"))
+                  (_ (do (rg-say-all "          " f2) (gj-fail c1 "C2 the judge shares a non-floor module with the compiler" (str-join " " f2)))))))))))))
+
+; a scratch tree's two closures, pinned on the two-token line.
+(def rg-mc (=> GjCount Str Str (List Str) GjCount)
+  (lam (c label want ls)
+    (let (mc (rg-vals "compiler" ls))
+      (let (mj (rg-vals "judge" ls))
+        (case (or (=i (length Str mc) 0) (=i (length Str mj) 0))
+          (true (gj-fail c label "the scratch tree's closures were not handed in"))
+          (false (rg-pin c (str-cat label (str-cat " -- " want)) want (rg-cv mc mj))))))))
+
+(def rg-mc-rows (=> GjCount (List Str) GjCount)
+  (lam (c ls)
+    (let (c1 (rg-mc c "MC1 lowering/compile-all imports the floor, in a scratch tree" "C1:bad C2:bad"
+               (rg-vals "mut-c1-closure" ls)))
+      (rg-mc c1 "MC2 the floor imports lowering/compile-all, in a scratch tree" "C1:ok C2:bad"
+        (rg-vals "mut-c2-closure" ls)))))
+
 ; ---- the report ----------------------------------------------------------------------
 
-(def rg-judge (=> RgIn (List RgIn) (List RgIn) Str GjCount)
-  (lam (tin sins pins btext)
+(def rg-judge (=> RgIn (List RgIn) (List RgIn) Str (List Str) GjCount)
+  (lam (tin sins pins btext ls)
     (let (table (case tin ((rg-in p ok t) t)))
       (let (scs (rg-scs sins))
         (let (base (rg-v6 table scs))
@@ -785,13 +860,17 @@
                               (let (c3 (case f8
                                          (nil (gj-ok c2 "G8 every line naming a judge is a judge_build call, and judge_build names bin/chirality-bin alone"))
                                          (_ (do (rg-say-all "          " f8) (gj-fail c2 "G8 builder" "a judge built by something else")))))
+                                (let (u5 (do (rg-say "") (rg-say "=== C1-C2: the compiler closure and this judge's ===")))
+                                 (let (c3c (rg-c-rows c3 (rg-vals "compiler-closure" ls) (rg-vals "judge-closure" ls)))
                                 (let (u3 (do (rg-say "") (rg-say "=== M1-M7: the table's mutants, each pinned on the full six-token line ===")))
-                                  (let (c4 (rg-m-rows c3 table scs))
+                                  (let (c4 (rg-m-rows c3c table scs))
                                     (let (u4 (do (rg-say "") (rg-say "=== M8-M11: reach and builder, each pinned on the full eight-token line ===")))
-                                      (let (c5 (rg-mm-rows c4 table scs pins btext))
+                                      (let (c5m (rg-mm-rows c4 table scs pins btext))
+                                       (let (u6 (do (rg-say "") (rg-say "=== MC1-MC2: the closure mutants, scratch trees, each pinned on the two-token line ===")))
+                                        (let (c5 (rg-mc-rows c5m ls))
                                         (case (str-eq (rg-v6 table scs) rg-allok)
                                           (true (gj-ok c5 "the copied tree is ALLOK again -- no mutant leaked into the base"))
-                                          (false (gj-fail c5 "a mutant leaked" (rg-v6 table scs))))))))))))))))))))))))
+                                          (false (gj-fail c5 "a mutant leaked" (rg-v6 table scs))))))))))))))))))))))))))))
 
 (def gate-registration-main (=> I64 I64)
   (lam (n)
@@ -811,6 +890,6 @@
                             (case (=i (length RgIn sins) 0)
                               (true (gj-tally "registration" (gj-fail gj-zero "inputs" "no script was handed in")))
                               (false (do (rg-say "")
-                                       (gj-tally "registration" (rg-judge tin sins pins (case bin ((rg-in p ok t) t))))))))
+                                       (gj-tally "registration" (rg-judge tin sins pins (case bin ((rg-in p ok t) t)) ls))))))
                           (nil (gj-tally "registration" (gj-fail gj-zero "inputs" "no builder line was handed in")))))
                       (nil (gj-tally "registration" (gj-fail gj-zero "inputs" "no table line was handed in"))))))))))))))

@@ -21,6 +21,10 @@
 #   script   every tools/test/*.sh
 #   prog     every .chiral and .prog under prog/ and tools/test/samples/
 #   builder  tools/test/judge.sh
+#   compiler-closure / judge-closure   the (end-module "<key>") keys of
+#            prog/compiler.prog's blob and of the judge's (C1, C2; step 6)
+#   mut-c1-closure / mut-c2-closure    `compiler <key>` and `judge <key>` from
+#            a scratch lib/ with one import added (MC1, MC2). Resolves only.
 #
 # The rows are the judge's, listed in its header: G1-G6 (every script is
 # dispatched or declares itself out with a reason), G7 reach, G8 builder,
@@ -39,12 +43,30 @@ JB_REPO="$REPO"
 . "$HERE/judge.sh"
 
 S="$(mktemp -d)"; trap 'rm -rf "$S"' EXIT
+J="$REPO/prog/gate-registration.chiral"
+
+keys() { sed -n 's/^(end-module "\([^"]*\)")$/\1/p'; }
+# closures LIB: the compiler blob's keys and the judge blob's, over LIB.
+closures() {
+  ( chirality_blob_file "$1:$REPO/prog" "$REPO/prog/compiler.prog" ) | keys | sed 's/^/compiler /'
+  ( JB_LIB="$1" judge_blob "$J" gate-registration-main ) | keys | sed 's/^/judge /'
+}
+# mutant N FILE AFTER LINE: a scratch lib/ whose FILE gains LINE after AFTER.
+mutant() {
+  local d="$S/mc$1"; cp -r "$REPO/lib" "$d"
+  awk -v a="$3" -v l="$4" '{print} $0==a{print l; n++} END{exit n!=1}' "$REPO/lib/$2" >"$d/$2" \
+    || { echo "mut-c$1-closure refused"; return; }
+  closures "$d" | sed "s/^/mut-c$1-closure /"
+}
 
 inputs() {
   echo "table $HERE/run-tests.sh"
   for f in "$HERE"/*.sh; do [ -f "$f" ] && echo "script $f"; done
   find "$REPO/prog" "$HERE/samples" -type f \( -name '*.chiral' -o -name '*.prog' \) | LC_ALL=C sort | sed 's/^/prog /'
   echo "builder $HERE/judge.sh"
+  closures "$REPO/lib" | sed 's/^\([a-z]*\) /\1-closure /'
+  mutant 1 lowering/compile-all.chiral '(import "lowering/compile-front")' '(import "evidence/gate-judge")'
+  mutant 2 evidence/gate-judge.chiral '(import "prelude/prelude")' '(import "lowering/compile-all")'
 }
 inputs >"$S/inputs"
 

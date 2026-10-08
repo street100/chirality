@@ -738,6 +738,15 @@ step 7 are where they bind.
 - **Check:** compiler blob identical. C1 and C2 green; MC1 pinned on C1 and C2
   both bad, MC2 on C2 bad with C1 green. ⚑ *Read "each pinned red on their own
   row alone" until 2026-10-04 (SPEC audit); MC1 reaches both rows.*
+  ⚑ *2026-10-08, built to the tree: the front end resolves the two blobs with
+  `chirality_blob_file lib:prog` and `judge_blob`, the judge's own composition,
+  and each mutant over a scratch `lib/` copy edited by one line inserted after
+  an anchor import that must match once (MC1 after
+  `(import "lowering/compile-front")`, MC2 after `(import "prelude/prelude")`).
+  The mutant sections carry `compiler <key>` and `judge <key>` lines. MC1's
+  compiler closure also gains `runtime/proc`, which the floor imports; C2 is
+  bounded to this judge's closure, so a judge whose reader imports
+  `surface/sexp` (E219) is not refused by it.*
 - **Size:** S to M. About 60 to 90 chirality lines and 15 to 25 shell lines.
 
 ### Step 7: the reach census and its residue. Waits on step 6
