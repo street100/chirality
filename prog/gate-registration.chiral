@@ -1,0 +1,816 @@
+; gate-registration.chiral -- the registration witness, judged natively
+; (E208 step 5, docs/elements/specs/E208-gate-judge-floor-adopted-native-SPEC.md
+; §3). A raw entry module (records/author-calls.md:698), its entry
+; `gate-registration-main`, built by tools/test/judge.sh's `judge_build` with
+; the promoted binary and run last by tools/test/registration.sh, which hands
+; it its inputs on stdin as `<key> <path>` lines:
+;
+;   table <path>     tools/test/run-tests.sh, the dispatch table
+;   script <path>    every tools/test/*.sh, in glob order
+;   prog <path>      every .chiral and .prog under prog/ and tools/test/samples/
+;   builder <path>   tools/test/judge.sh
+;
+; The front end only builds and lists. Every verdict is a row here, and every
+; file is parsed by evidence/dispatch-table; this module parses nothing itself.
+;
+;   G1  every dispatched script exists on disk                      [M6]
+;   G2  every script on disk is dispatched or declares itself out   [M1,M2,M8]
+;   G3  no script is both dispatched and declared out               [M4,M7]
+;   G4  every declaration carries a reason                          [M3]
+;   G5  no phase number is dispatched twice                         [M5]
+;   G6  the 21-23 band Lane B reserved stays unused                 [M7]
+;   G7  reach: every judge is named by a `judge_build` call on a non-comment
+;       line of a run-set script, or declares itself out with a reason in its
+;       own `;` header (printed PEND). A .prog carrying the floor import is
+;       bad                                                         [M8,M9,M11]
+;   G8  builder: every non-comment line of a run-set script naming a judge's
+;       basename is a `judge_build` call (or the variable assignment a call
+;       names), and `judge_build`'s body in judge.sh names the promoted binary
+;       and none of the three compiler variables                    [M9,M10]
+;
+; G1 to G6 are the verdict of registration.sh:103-153 at c7ba6fb, ported over
+; dt-phases' ph-dispatched arm. M1 to M7 run in memory, each pinned on the full
+; six-token line, M1's count asserted; M8 to M11 are pinned on the eight-token
+; line. The leak row is registration.sh:294-296's.
+;
+; THE NEEDLES ARE ASSEMBLED (SPEC §2): no string literal here is a needle this
+; module searches the tree for, so this source, which the judge reads as one
+; of its `prog` inputs, cannot satisfy or trip a check by its own text.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+(import "evidence/dispatch-table")
+
+; ---- the needles and the names, assembled -------------------------------------
+
+; the floor import a judge carries at a line start (SPEC §1, *A judge*).
+(def rg-imp Str (str-cat "(import \"evidence/" "gate-judge\")"))
+; the declaration line a script header carries (registration.sh:82).
+(def rg-mark Str (str-cat "# not-a" "-phase:"))
+; the promoted binary judge_build must name, and the three it must not read
+; (SPEC §1, `tools/test/judge.sh`).
+(def rg-promoted Str (str-cat "bin/chirality" "-bin"))
+(def rg-v-compile Str (str-cat "CHIRALITY_" "COMPILE"))
+(def rg-v-mbase Str (str-cat "CHIRALITY_" "MUTANT_BASE"))
+(def rg-v-cc Str (str-cat "$" "CC"))
+(def rg-jb-def Str (str-cat "judge" "_build()"))
+; the run set beyond the dispatched scripts: registration.sh, invoked at
+; run-tests.sh:414-419, and run-tests.sh, which builds test-runner.prog.
+(def rg-self Str (str-cat "registration" ".sh"))
+(def rg-table-name Str (str-cat "run-tests" ".sh"))
+; the judge the mutants M8 and M11 cut off: gate-judge.sh dispatches it
+; (run-tests.sh, phase 41) and builds it with `judge_build "$JUDGE"`
+; (gate-judge.sh:40, :177).
+(def rg-floor-script Str (str-cat "gate-judge" ".sh"))
+(def rg-floor-judge Str (str-cat "e208_floor_judge" ".chiral"))
+; this judge, which M9 cuts off.
+(def rg-me Str (str-cat "gate-registration" ".chiral"))
+
+(def rg-allok Str "G1:ok G2:ok G3:ok G4:ok G5:ok G6:ok")
+
+; ---- inputs -------------------------------------------------------------------
+
+; one input file: its path, whether it read, and its text.
+(data RgIn () (rg-in (path Str) (ok Bool) (text Str)))
+
+; one script: its basename, its text, and its declaration read once.
+(data RgSc () (rg-sc (name Str) (text Str) (out Bool) (why Str)))
+
+(def rg-base-go (-> Str I64 I64)
+  (lam (s i)
+    (case (<i i 0)
+      (true 0)
+      (false (case (=i (bget (str->bytes s) i) 47)
+               (true (+ i 1))
+               (false (rg-base-go s (- i 1))))))))
+
+; the file name: what follows the last `/`.
+(def rg-base (-> Str Str)
+  (lam (p) (str-sub p (rg-base-go p (- (str-len p) 1)) (str-len p))))
+
+(def rg-vals (-> Str (List Str) (List Str))
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (cons (str-sub l (+ (str-len key) 1) (str-len l)) (rg-vals key r)))
+          (false (rg-vals key r)))))))
+
+(def rg-read (=> Str RgIn)
+  (lam (p)
+    (case (gj-read-path p)
+      ((gj-read-ok b) (rg-in p true (bytes->str b)))
+      ((gj-read-err q n) (rg-in p false "")))))
+
+(def rg-read-all (=> (List Str) (List RgIn))
+  (lam (ps)
+    (case ps
+      (nil (the (List RgIn) nil))
+      ((cons p r) (let (x (rg-read p)) (cons x (rg-read-all r)))))))
+
+(def rg-unread (-> (List RgIn) (List Str))
+  (lam (xs)
+    (case xs
+      (nil (the (List Str) nil))
+      ((cons x r)
+        (case x
+          ((rg-in p ok t) (case ok (true (rg-unread r)) (false (cons p (rg-unread r))))))))))
+
+(def rg-mk-sc (-> Str Str RgSc)
+  (lam (name text) (rg-sc name text (dt-declares-out text) (dt-reason text))))
+
+(def rg-scs (-> (List RgIn) (List RgSc))
+  (lam (xs)
+    (case xs
+      (nil (the (List RgSc) nil))
+      ((cons x r)
+        (case x ((rg-in p ok t) (cons (rg-mk-sc (rg-base p) t) (rg-scs r))))))))
+
+(def rg-sc-name (-> RgSc Str) (lam (s) (case s ((rg-sc n t o w) n))))
+(def rg-sc-text (-> RgSc Str) (lam (s) (case s ((rg-sc n t o w) t))))
+
+; ---- lines --------------------------------------------------------------------
+
+(def rg-drop-go (-> (List Str) I64 I64 (List Str))
+  (lam (ls i n)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (=i i n)
+          (true (rg-drop-go r (+ i 1) n))
+          (false (cons l (rg-drop-go r (+ i 1) n))))))))
+
+; the text with its 1-based line `n` deleted.
+(def rg-drop-line (-> Str I64 Str)
+  (lam (text n) (str-join "\n" (rg-drop-go (str-split "\n" text) 1 n))))
+
+(def rg-set-go (-> (List Str) I64 I64 Str (List Str))
+  (lam (ls i n repl)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (=i i n)
+          (true (cons repl (rg-set-go r (+ i 1) n repl)))
+          (false (cons l (rg-set-go r (+ i 1) n repl))))))))
+
+; the text with its 1-based line `n` replaced.
+(def rg-set-line (-> Str I64 Str Str)
+  (lam (text n repl) (str-join "\n" (rg-set-go (str-split "\n" text) 1 n repl))))
+
+; a line appended, as `printf ... >>` appends it (registration.sh:263).
+(def rg-append-line (-> Str Str Str)
+  (lam (text l)
+    (let (n (str-len text))
+      (case (and (<i 0 n) (not (=i (bget (str->bytes text) (- n 1)) 10)))
+        (true (str-cat text (str-cat "\n" (str-cat l "\n"))))
+        (false (str-cat text (str-cat l "\n")))))))
+
+; ---- the dispatched phases ------------------------------------------------------
+
+(data RgD () (rg-d (num I64) (script Str) (line I64)))
+
+(def rg-disp (-> (List Phase) (List RgD))
+  (lam (ps)
+    (case ps
+      (nil (the (List RgD) nil))
+      ((cons p r)
+        (case p
+          ((ph-dispatched n t s l) (cons (rg-d n s l) (rg-disp r)))
+          ((ph-inline n t l) (rg-disp r)))))))
+
+(def rg-disp-of (-> Str (List RgD))
+  (lam (table) (rg-disp (dt-phases table))))
+
+(def rg-names-d (-> Str (List RgD) Bool)
+  (lam (s ds)
+    (case ds
+      (nil false)
+      ((cons d r) (case d ((rg-d n x l) (case (str-eq x s) (true true) (false (rg-names-d s r)))))))))
+
+(def rg-has-sc (-> Str (List RgSc) Bool)
+  (lam (s scs)
+    (case scs
+      (nil false)
+      ((cons c r) (case (str-eq (rg-sc-name c) s) (true true) (false (rg-has-sc s r)))))))
+
+(def rg-num-count (-> I64 (List RgD) I64)
+  (lam (k ds)
+    (case ds
+      (nil 0)
+      ((cons d r) (case d ((rg-d n x l) (+ (case (=i n k) (true 1) (false 0)) (rg-num-count k r))))))))
+
+; ---- G1 to G6: registration.sh:103-139's findings, ported ----------------------
+;
+; "<KIND> <script> <sentence>" lines; none is the whole gate passing. Every row
+; and every mutant's want reads off this one function (records/gate-audit.md
+; GA-18), as in the shell.
+
+(def rg-f-dangling (-> (List RgD) (List RgSc) (List Str))
+  (lam (ds scs)
+    (case ds
+      (nil (the (List Str) nil))
+      ((cons d r)
+        (case d
+          ((rg-d n s l)
+            (case (rg-has-sc s scs)
+              (true (rg-f-dangling r scs))
+              (false (cons (str-cat "DANGLING " (str-cat s (str-cat " phase " (str-cat (i64->str n) " dispatches a script that is not in the directory"))))
+                           (rg-f-dangling r scs))))))))))
+
+; one finding per number, at its first occurrence (registration.sh:113's uniq -d).
+(def rg-f-dup (-> (List RgD) (List RgD) (List Str))
+  (lam (ds seen)
+    (case ds
+      (nil (the (List Str) nil))
+      ((cons d r)
+        (case d
+          ((rg-d n s l)
+            (case (and (=i (rg-num-count n seen) 0) (<i 0 (rg-num-count n r)))
+              (true (cons (str-cat "DUPNUM " (str-cat (i64->str n) (str-cat " phase number " (str-cat (i64->str n) " is dispatched more than once"))))
+                          (rg-f-dup r (cons d seen))))
+              (false (rg-f-dup r (cons d seen))))))))))
+
+(def rg-f-reserved (-> (List RgD) (List Str))
+  (lam (ds)
+    (case ds
+      (nil (the (List Str) nil))
+      ((cons d r)
+        (case d
+          ((rg-d n s l)
+            (case (and (<=i 21 n) (<=i n 23))
+              (true (cons (str-cat "RESERVED " (str-cat s (str-cat " phase " (str-cat (i64->str n) " is inside the 21-23 band Lane B reserved"))))
+                          (rg-f-reserved r)))
+              (false (rg-f-reserved r)))))))))
+
+(def rg-f-one (-> (List RgD) RgSc (List Str))
+  (lam (ds c)
+    (case c
+      ((rg-sc s t ism why)
+        (let (isd (rg-names-d s ds))
+          (let (a (case (and isd ism)
+                    (true (cons (str-cat "CONTRADICTION " (str-cat s " is dispatched by the table AND declares itself out of the suite")) (the (List Str) nil)))
+                    (false (the (List Str) nil))))
+            (let (b (case (and (not isd) (not ism))
+                      (true (cons (str-cat "UNWITNESSED " (str-cat s " is on disk, is dispatched by no dispatch line, and declares no reason to be out")) (the (List Str) nil)))
+                      (false (the (List Str) nil))))
+              (let (e (case (and ism (=i (str-len why) 0))
+                        (true (cons (str-cat "NOREASON " (str-cat s " declares itself out of the suite and names no reason")) (the (List Str) nil)))
+                        (false (the (List Str) nil))))
+                (append Str a (append Str b e))))))))))
+
+(def rg-f-scs (-> (List RgD) (List RgSc) (List Str))
+  (lam (ds scs)
+    (case scs
+      (nil (the (List Str) nil))
+      ((cons c r) (append Str (rg-f-one ds c) (rg-f-scs ds r))))))
+
+(def rg-findings (-> Str (List RgSc) (List Str))
+  (lam (table scs)
+    (let (ds (rg-disp-of table))
+      (append Str (rg-f-dangling ds scs)
+        (append Str (rg-f-dup ds (the (List RgD) nil))
+          (append Str (rg-f-reserved ds) (rg-f-scs ds scs)))))))
+
+(def rg-kind? (-> Str (List Str) Bool)
+  (lam (k fs)
+    (case fs
+      (nil false)
+      ((cons f r) (case (str-starts-with (str-cat k " ") f) (true true) (false (rg-kind? k r)))))))
+
+(def rg-tok (-> Str Str (List Str) Str)
+  (lam (g k fs) (str-cat g (case (rg-kind? k fs) (true ":bad") (false ":ok")))))
+
+; the six-token line (registration.sh:141-153).
+(def rg-v6 (-> Str (List RgSc) Str)
+  (lam (table scs)
+    (let (fs (rg-findings table scs))
+      (str-join " " (cons (rg-tok "G1" "DANGLING" fs)
+                    (cons (rg-tok "G2" "UNWITNESSED" fs)
+                    (cons (rg-tok "G3" "CONTRADICTION" fs)
+                    (cons (rg-tok "G4" "NOREASON" fs)
+                    (cons (rg-tok "G5" "DUPNUM" fs)
+                    (cons (rg-tok "G6" "RESERVED" fs) nil))))))))))
+
+; ---- G7 and G8: reach and builder ------------------------------------------------
+
+; the run set: every dispatched script on disk, registration.sh, run-tests.sh.
+(def rg-run-set (-> Str (List RgSc) (List RgSc))
+  (lam (table scs)
+    (let (ds (rg-disp-of table))
+      (filter RgSc (lam (c) (let (s (rg-sc-name c))
+                              (or (rg-names-d s ds) (or (str-eq s rg-self) (str-eq s rg-table-name)))))
+              scs))))
+
+(def rg-ident? (-> I64 Bool)
+  (lam (c) (or (or (and (<=i 65 c) (<=i c 90)) (and (<=i 97 c) (<=i c 122)))
+               (or (=i c 95) (and (<=i 48 c) (<=i c 57))))))
+
+(def rg-ident-end (-> Bytes I64 I64 I64)
+  (lam (b i n)
+    (case (<i i n)
+      (false i)
+      (true (case (rg-ident? (bget b i)) (true (rg-ident-end b (+ i 1) n)) (false i))))))
+
+; `NAME=` opening a trimmed line gives NAME; a shell variable assignment.
+(def rg-assign-var (-> Str (Maybe Str))
+  (lam (t)
+    (let (b (str->bytes t))
+      (let (n (blen b))
+        (let (e (rg-ident-end b 0 n))
+          (case (and (<i 0 e) (<i e n))
+            (false (the (Maybe Str) none))
+            (true (case (and (=i (bget b e) 61) (not (dt-digit? (bget b 0))))
+                    (true (some (str-sub t 0 e)))
+                    (false (the (Maybe Str) none))))))))))
+
+(def rg-assign? (-> Str Bool)
+  (lam (t) (case (rg-assign-var t) ((some v) true) (none false))))
+
+; does `t` read the variable `v`, as `$v` not followed by a name byte or `${v}`?
+(def rg-reads-var (-> Str Str Bool)
+  (lam (t v)
+    (let (k (str-find t (str-cat "$" v)))
+      (let (e (+ k (+ 1 (str-len v))))
+        (or (str-contains t (str-cat "${" (str-cat v "}")))
+            (and (<=i 0 k)
+                 (case (<i e (str-len t))
+                   (true (not (rg-ident? (bget (str->bytes t) e))))
+                   (false true))))))))
+
+; does a build call's text `t` name the judge file `j`, directly or through a
+; variable an assignment line of the same script sets to a value naming it?
+(def rg-names-via (-> Str Str (List Str) Bool)
+  (lam (t j ls)
+    (case (str-contains t j)
+      (true true)
+      (false
+        (case ls
+          (nil false)
+          ((cons l r)
+            (let (x (str-trim l))
+              (case (and (not (dt-comment? x)) (str-contains x j))
+                (false (rg-names-via t j r))
+                (true (case (rg-assign-var x)
+                        ((some v) (case (rg-reads-var t v) (true true) (false (rg-names-via t j r))))
+                        (none (rg-names-via t j r))))))))))))
+
+(def rg-build-reaches (-> (List DtBuild) Str (List Str) Bool)
+  (lam (bs j ls)
+    (case bs
+      (nil false)
+      ((cons b r)
+        (case b ((dt-build l t) (case (rg-names-via t j ls) (true true) (false (rg-build-reaches r j ls)))))))))
+
+(def rg-reached (-> Str (List RgSc) Bool)
+  (lam (j run)
+    (case run
+      (nil false)
+      ((cons c r)
+        (let (t (rg-sc-text c))
+          (case (rg-build-reaches (dt-judge-builds t) j (str-split "\n" t))
+            (true true)
+            (false (rg-reached j r))))))))
+
+(def rg-ends? (-> Str Str Bool)
+  (lam (s suf)
+    (let (n (str-len s)) (let (k (str-len suf))
+      (and (<=i k n) (str-eq (str-sub s (- n k) n) suf))))))
+
+; the floor import at a line start.
+(def rg-imports? (-> Str Bool)
+  (lam (t) (or (str-starts-with rg-imp t) (str-contains t (str-cat "\n" rg-imp)))))
+
+; a judge: a `.chiral` carrying the import. Its basename, its text.
+(data RgJ () (rg-j (name Str) (text Str)))
+
+(def rg-judges (-> (List RgIn) (List RgJ))
+  (lam (xs)
+    (case xs
+      (nil (the (List RgJ) nil))
+      ((cons x r)
+        (case x
+          ((rg-in p ok t)
+            (case (and (rg-ends? p ".chiral") (rg-imports? t))
+              (true (cons (rg-j (rg-base p) t) (rg-judges r)))
+              (false (rg-judges r)))))))))
+
+(def rg-prog-imports (-> (List RgIn) (List Str))
+  (lam (xs)
+    (case xs
+      (nil (the (List Str) nil))
+      ((cons x r)
+        (case x
+          ((rg-in p ok t)
+            (case (and (rg-ends? p ".prog") (rg-imports? t))
+              (true (cons p (rg-prog-imports r)))
+              (false (rg-prog-imports r)))))))))
+
+(def rg-f7-judges (-> (List RgJ) (List RgSc) (List Str))
+  (lam (js run)
+    (case js
+      (nil (the (List Str) nil))
+      ((cons j r)
+        (case j
+          ((rg-j n t)
+            (case (rg-reached n run)
+              (true (rg-f7-judges r run))
+              (false
+                (case (dt-declares-out t)
+                  (true (case (=i (str-len (dt-reason t)) 0)
+                          (true (cons (str-cat "UNREACHED " (str-cat n " declares itself out and names no reason")) (rg-f7-judges r run)))
+                          (false (rg-f7-judges r run))))
+                  (false (cons (str-cat "UNREACHED " (str-cat n " is a judge no judge_build call of a run-set script names")) (rg-f7-judges r run))))))))))))
+
+(def rg-f7-progs (-> (List Str) (List Str))
+  (lam (ps)
+    (case ps
+      (nil (the (List Str) nil))
+      ((cons p r) (cons (str-cat "PROGJUDGE " (str-cat p " is a .prog carrying the floor import")) (rg-f7-progs r))))))
+
+(def rg-f7 (-> Str (List RgSc) (List RgIn) (List Str))
+  (lam (table scs progs)
+    (append Str (rg-f7-judges (rg-judges progs) (rg-run-set table scs)) (rg-f7-progs (rg-prog-imports progs)))))
+
+(def rg-names-judge (-> Str (List RgJ) (Maybe Str))
+  (lam (t js)
+    (case js
+      (nil (the (Maybe Str) none))
+      ((cons j r) (case j ((rg-j n x) (case (str-contains t n) (true (some n)) (false (rg-names-judge t r)))))))))
+
+(def rg-f8-lines (-> Str (List Str) I64 (List RgJ) (List Str))
+  (lam (s ls i js)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (let (t (str-trim l))
+          (let (rest (rg-f8-lines s r (+ i 1) js))
+            (case (or (dt-comment? t) (or (dt-build-call? t) (rg-assign? t)))
+              (true rest)
+              (false
+                (case (rg-names-judge t js)
+                  ((some n) (cons (str-cat "BYPASS " (str-cat s (str-cat ":" (str-cat (i64->str i) (str-cat " names " (str-cat n " and is no judge_build call"))))))
+                                  rest))
+                  (none rest))))))))))
+
+(def rg-f8-run (-> (List RgSc) (List RgJ) (List Str))
+  (lam (run js)
+    (case run
+      (nil (the (List Str) nil))
+      ((cons c r) (append Str (rg-f8-lines (rg-sc-name c) (str-split "\n" (rg-sc-text c)) 1 js) (rg-f8-run r js))))))
+
+; judge_build's body: the lines after `judge_build() {` up to a line `}`.
+(def rg-body-go (-> (List Str) Bool (List Str))
+  (lam (ls in)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case in
+          (true (case (str-eq (str-trim l) "}") (true (the (List Str) nil)) (false (cons l (rg-body-go r true)))))
+          (false (rg-body-go r (str-starts-with rg-jb-def (str-trim l)))))))))
+
+(def rg-body (-> Str Str)
+  (lam (text) (str-join "\n" (rg-body-go (str-split "\n" text) false))))
+
+(def rg-f8-builder (-> Str (List Str))
+  (lam (btext)
+    (let (b (rg-body btext))
+      (case (=i (str-len b) 0)
+        (true (cons "BUILDER judge.sh has no judge_build body" (the (List Str) nil)))
+        (false
+          (case (and (str-contains b rg-promoted)
+                     (not (or (str-contains b rg-v-compile) (or (str-contains b rg-v-mbase) (str-contains b rg-v-cc)))))
+            (true (the (List Str) nil))
+            (false (cons "BUILDER judge.sh's judge_build body does not name the promoted binary alone" (the (List Str) nil)))))))))
+
+(def rg-f8 (-> Str (List RgSc) (List RgIn) Str (List Str))
+  (lam (table scs progs btext)
+    (append Str (rg-f8-run (rg-run-set table scs) (rg-judges progs)) (rg-f8-builder btext))))
+
+(def rg-ok-of (-> Str (List Str) Str)
+  (lam (g fs) (str-cat g (case fs (nil ":ok") (_ ":bad")))))
+
+; the eight-token line.
+(def rg-v8 (-> Str (List RgSc) (List RgIn) Str Str)
+  (lam (table scs progs btext)
+    (str-cat (rg-v6 table scs)
+      (str-cat " " (str-cat (rg-ok-of "G7" (rg-f7 table scs progs))
+                     (str-cat " " (rg-ok-of "G8" (rg-f8 table scs progs btext))))))))
+
+; ---- printing -------------------------------------------------------------------
+
+(def rg-say (=> Str Unit) (lam (s) (put (str-cat s "\n"))))
+
+(def rg-say-all (=> Str (List Str) Unit)
+  (lam (pre ls)
+    (case ls
+      (nil unit)
+      ((cons l r) (do (rg-say (str-cat pre l)) (rg-say-all pre r))))))
+
+(def rg-pend (=> (List RgSc) I64)
+  (lam (scs)
+    (case scs
+      (nil 0)
+      ((cons c r)
+        (case c
+          ((rg-sc s t o w)
+            (case o
+              (true (do (rg-say (str-cat "  PEND  " (str-cat (str-pad s 20 " ") (str-cat " -- " w))))
+                        (+ 1 (rg-pend r))))
+              (false (rg-pend r)))))))))
+
+(def rg-pend-judges (=> (List RgJ) (List RgSc) I64)
+  (lam (js run)
+    (case js
+      (nil 0)
+      ((cons j r)
+        (case j
+          ((rg-j n t)
+            (case (and (not (rg-reached n run)) (dt-declares-out t))
+              (true (do (rg-say (str-cat "  PEND  " (str-cat (str-pad n 20 " ") (str-cat " -- " (dt-reason t)))))
+                        (+ 1 (rg-pend-judges r run))))
+              (false (rg-pend-judges r run)))))))))
+
+; a row pinned on a verdict line.
+(def rg-pin (=> GjCount Str Str Str GjCount)
+  (lam (c label want got)
+    (case (str-eq want got)
+      (true (gj-ok c label))
+      (false (gj-fail c label (str-cat "got [" (str-cat got (str-cat "], want [" (str-cat want "]")))))))))
+
+; ---- the mutants, in memory -----------------------------------------------------
+
+; M1: every dispatch line deleted in turn. The reddened count is asserted
+; equal to the number of lines the table holds, so a loop whose body never
+; ran is a FAIL (records/gate-audit.md GA-19).
+(def rg-m1-want Str "G1:ok G2:bad G3:ok G4:ok G5:ok G6:ok")
+
+(def rg-m1-go (-> Str (List RgSc) (List RgD) I64 Str (Pair I64 Str))
+  (lam (table scs ds red miss)
+    (case ds
+      (nil (pair red miss))
+      ((cons d r)
+        (case d
+          ((rg-d n s l)
+            (let (v (rg-v6 (rg-drop-line table l) scs))
+              (case (str-eq v rg-m1-want)
+                (true (rg-m1-go table scs r (+ red 1) miss))
+                (false (rg-m1-go table scs r red (str-cat miss (str-cat " " (str-cat s (str-cat "=[" (str-cat v "]")))))))))))))))
+
+(def rg-m1 (=> GjCount Str (List RgSc) GjCount)
+  (lam (c table scs)
+    (let (nd (length RgD (rg-disp-of table)))
+      (case (rg-m1-go table scs (rg-disp-of table) 0 "")
+        ((pair red miss)
+          (case (and (=i (str-len miss) 0) (and (=i red nd) (<i 0 nd)))
+            (true (gj-ok c (str-cat "M1 unregister-a-phase -- all " (str-cat (i64->str nd) " dispatch lines, deleted one at a time, redden G2 and nothing else"))))
+            (false (gj-fail c "M1 unregister-a-phase"
+                     (str-cat (i64->str red) (str-cat " of " (str-cat (i64->str nd) (str-cat " reddened G2 alone; misses:" miss))))))))))))
+
+; the first script declaring itself out, in glob order (registration.sh:232).
+(def rg-first-out (-> (List RgSc) (Maybe RgSc))
+  (lam (scs)
+    (case scs
+      (nil (the (Maybe RgSc) none))
+      ((cons c r) (case c ((rg-sc s t o w) (case o (true (some c)) (false (rg-first-out r)))))))))
+
+(def rg-strip-go (-> (List Str) (List Str))
+  (lam (ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r) (cons (case (str-starts-with rg-mark l) (true rg-mark) (false l)) (rg-strip-go r))))))
+
+; every declaration line cut to its bare mark (registration.sh:235).
+(def rg-strip (-> Str Str)
+  (lam (t) (str-join "\n" (rg-strip-go (str-split "\n" t)))))
+
+(def rg-replace-sc (-> (List RgSc) Str Str (List RgSc))
+  (lam (scs name text)
+    (case scs
+      (nil (the (List RgSc) nil))
+      ((cons c r)
+        (case (str-eq (rg-sc-name c) name)
+          (true (cons (rg-mk-sc name text) (rg-replace-sc r name text)))
+          (false (cons c (rg-replace-sc r name text))))))))
+
+(def rg-m3 (=> GjCount Str (List RgSc) GjCount)
+  (lam (c table scs)
+    (case (rg-first-out scs)
+      (none (gj-fail c "M3 strip-the-reason" "no declared-out script to mutate; the PEND report is vacuous"))
+      ((some v)
+        (case v
+          ((rg-sc s t o w)
+            (let (t2 (rg-strip t))
+              (case (str-eq t2 t)
+                (true (gj-fail c "M3 strip-the-reason" (str-cat "the mutation matched nothing in " s)))
+                (false (rg-pin c (str-cat "M3 strip-the-reason -- " (str-cat s " declares itself out and says nothing: G4:bad, the other five ok"))
+                         "G1:ok G2:ok G3:ok G4:bad G5:ok G6:ok" (rg-v6 table (rg-replace-sc scs s t2))))))))))))
+
+(def rg-find-sc (-> Str (List RgSc) (Maybe RgSc))
+  (lam (s scs)
+    (case scs
+      (nil (the (Maybe RgSc) none))
+      ((cons c r) (case (str-eq (rg-sc-name c) s) (true (some c)) (false (rg-find-sc s r)))))))
+
+; a declaration inserted after the script's first line (registration.sh:249).
+(def rg-m4 (=> GjCount Str (List RgSc) GjCount)
+  (lam (c table scs)
+    (case (rg-disp-of table)
+      (nil (gj-fail c "M4 dispatched-and-declared-out" "the table named no first script"))
+      ((cons d r)
+        (case d
+          ((rg-d n s l)
+            (case (rg-find-sc s scs)
+              (none (gj-fail c "M4 dispatched-and-declared-out" "the table named no first script on disk"))
+              ((some x)
+                (let (t (rg-sc-text x))
+                  (let (k (str-find t "\n"))
+                    (let (t2 (case (<i k 0)
+                               (true (str-cat t (str-cat "\n" (str-cat rg-mark " a mutant claim\n"))))
+                               (false (str-cat (str-sub t 0 (+ k 1)) (str-cat rg-mark (str-cat " a mutant claim\n" (str-sub t (+ k 1) (str-len t))))))))
+                      (rg-pin c (str-cat "M4 dispatched-and-declared-out -- " (str-cat s " cannot be both: G3:bad, the other five ok"))
+                        "G1:ok G2:ok G3:bad G4:ok G5:ok G6:ok" (rg-v6 table (rg-replace-sc scs s t2))))))))))))))
+
+(def rg-rph Str (str-cat "run" "_phase"))
+
+(def rg-m5 (=> GjCount Str (List RgSc) GjCount)
+  (lam (c table scs)
+    (case (rg-disp-of table)
+      ((cons d1 r)
+        (case r
+          ((cons d2 rr)
+            (case d1
+              ((rg-d n1 s1 l1)
+                (case d2
+                  ((rg-d n2 s2 l2)
+                    (rg-pin c (str-cat "M5 one-number-twice -- phase " (str-cat (i64->str n1) " dispatched twice: G5:bad, the other five ok"))
+                      "G1:ok G2:ok G3:ok G4:ok G5:bad G6:ok"
+                      (rg-v6 (rg-append-line table (str-cat rg-rph (str-cat " " (str-cat (i64->str n1) (str-cat " \"a mutant duplicate\" " s2))))) scs)))))))
+          (nil (gj-fail c "M5 one-number-twice" "the table holds fewer than two dispatch lines"))))
+      (nil (gj-fail c "M5 one-number-twice" "the table holds no dispatch line")))))
+
+(def rg-m-rows (=> GjCount Str (List RgSc) GjCount)
+  (lam (c table scs)
+    (let (c1 (rg-m1 c table scs))
+      (let (c2 (rg-pin c1 "M2 an-undeclared-script-appears -- G2:bad, the other five ok"
+                 "G1:ok G2:bad G3:ok G4:ok G5:ok G6:ok"
+                 (rg-v6 table (append RgSc scs (cons (rg-mk-sc "ghost.sh" "") (the (List RgSc) nil))))))
+        (let (c3 (rg-m3 c2 table scs))
+          (let (c4 (rg-m4 c3 table scs))
+            (let (c5 (rg-m5 c4 table scs))
+              (let (c6 (rg-pin c5 "M6 dispatch-a-missing-script -- G1:bad, the other five ok"
+                         "G1:bad G2:ok G3:ok G4:ok G5:ok G6:ok"
+                         (rg-v6 (rg-append-line table (str-cat rg-rph " 99 \"a mutant ghost\" no-such-gate.sh")) scs)))
+                ; tal-check.sh claims phase 22 in its own header and is declared
+                ; out, so registering it there is both trespasses at once.
+                (rg-pin c6 "M7 take-the-reserved-band -- registering tal-check.sh at 22: G6:bad and G3:bad, the other four ok"
+                  "G1:ok G2:ok G3:bad G4:ok G5:ok G6:bad"
+                  (rg-v6 (rg-append-line table (str-cat rg-rph " 22 \"a mutant registration\" tal-check.sh")) scs))))))))))
+
+; ---- M8 to M11: the reach and builder mutants -------------------------------------
+
+(def rg-line-of (-> Str (List RgD) I64)
+  (lam (s ds)
+    (case ds
+      (nil 0)
+      ((cons d r) (case d ((rg-d n x l) (case (str-eq x s) (true l) (false (rg-line-of s r)))))))))
+
+; the build lines of a script that reach judge `j`, last first.
+(def rg-reach-lines (-> (List DtBuild) Str (List Str) (List I64))
+  (lam (bs j ls)
+    (case bs
+      (nil (the (List I64) nil))
+      ((cons b r)
+        (case b
+          ((dt-build l t)
+            (case (rg-names-via t j ls)
+              (true (append I64 (rg-reach-lines r j ls) (cons l (the (List I64) nil))))
+              (false (rg-reach-lines r j ls)))))))))
+
+(def rg-drop-lines (-> Str (List I64) Str)
+  (lam (t ns)
+    (case ns
+      (nil t)
+      ((cons n r) (rg-drop-lines (rg-drop-line t n) r)))))
+
+(def rg-set-lines (-> Str (List I64) Str Str)
+  (lam (t ns repl)
+    (case ns
+      (nil t)
+      ((cons n r) (rg-set-lines (rg-set-line t n repl) r repl)))))
+
+(def rg-reach-of (-> RgSc Str (List I64))
+  (lam (c j) (let (t (rg-sc-text c)) (rg-reach-lines (dt-judge-builds t) j (str-split "\n" t)))))
+
+; every reaching build line of every script, cut.
+(def rg-cut-reach (-> (List RgSc) Str (List RgSc))
+  (lam (scs j)
+    (case scs
+      (nil (the (List RgSc) nil))
+      ((cons c r)
+        (cons (rg-mk-sc (rg-sc-name c) (rg-drop-lines (rg-sc-text c) (rg-reach-of c j))) (rg-cut-reach r j))))))
+
+(def rg-m9-line Str
+  (str-cat "judge_blob prog/" (str-cat rg-me (str-cat " gate-registration-main | \"" (str-cat "$" "CC\" >\"$elf\"")))))
+
+(def rg-m10-needle Str (str-cat "\"$JB_REPO/" (str-cat rg-promoted "\" >\"$out.new\"")))
+(def rg-m10-repl Str
+  (str-cat "\"${" (str-cat rg-v-compile (str-cat ":-$JB_REPO/" (str-cat rg-promoted "}\" >\"$out.new\"")))))
+
+(def rg-mm-rows (=> GjCount Str (List RgSc) (List RgIn) Str GjCount)
+  (lam (c table scs progs btext)
+    (let (l8 (rg-line-of rg-floor-script (rg-disp-of table)))
+      (let (c1 (case (=i l8 0)
+                 (true (gj-fail c "M8 drop gate-judge.sh's dispatch line" "the table dispatches no gate-judge.sh"))
+                 (false (rg-pin c "M8 drop gate-judge.sh's dispatch line -- G2:bad and G7:bad, the fixture judge loses its only reach"
+                          "G1:ok G2:bad G3:ok G4:ok G5:ok G6:ok G7:bad G8:ok"
+                          (rg-v8 (rg-drop-line table l8) scs progs btext)))))
+        (let (c2 (case (rg-find-sc rg-self scs)
+                   (none (gj-fail c1 "M9 registration.sh builds its judge with judge_blob into the suite compiler" "no registration.sh among the scripts"))
+                   ((some x)
+                     (let (ns (rg-reach-of x rg-me))
+                      (case (=i (length I64 ns) 0)
+                       (true (gj-fail c1 "M9 registration.sh builds its judge with judge_blob into the suite compiler" "registration.sh has no judge_build line reaching this judge"))
+                       (false (rg-pin c1 "M9 registration.sh builds its judge with judge_blob into the suite compiler -- G7:bad and G8:bad"
+                             "G1:ok G2:ok G3:ok G4:ok G5:ok G6:ok G7:bad G8:bad"
+                             (rg-v8 table (rg-replace-sc scs rg-self (rg-set-lines (rg-sc-text x) ns rg-m9-line)) progs btext))))))))
+          (let (c3 (case (gj-edit btext (cons (pair rg-m10-needle rg-m10-repl) (the (List (Pair Str Str)) nil)))
+                     ((ed-ok b2) (rg-pin c2 "M10 judge.sh's compiler line reads the candidate-compiler variable -- G8:bad"
+                                   "G1:ok G2:ok G3:ok G4:ok G5:ok G6:ok G7:ok G8:bad" (rg-v8 table scs progs b2)))
+                     (_ (gj-fail c2 "M10 judge.sh's compiler line reads the candidate-compiler variable" "the edit was refused: its needle did not match once"))))
+            (let (cut (rg-cut-reach scs rg-floor-judge))
+              (case (rg-reached rg-floor-judge (rg-run-set table scs))
+                (false (gj-fail c3 "M11 the fixture judge's judge_build line removed" "e208_floor_judge.chiral was not reached to begin with"))
+                (true (rg-pin c3 "M11 the fixture judge's judge_build line removed, no declaration -- G7:bad"
+                        "G1:ok G2:ok G3:ok G4:ok G5:ok G6:ok G7:bad G8:ok" (rg-v8 table cut progs btext)))))))))))
+
+; ---- the report ----------------------------------------------------------------------
+
+(def rg-judge (=> RgIn (List RgIn) (List RgIn) Str GjCount)
+  (lam (tin sins pins btext)
+    (let (table (case tin ((rg-in p ok t) t)))
+      (let (scs (rg-scs sins))
+        (let (base (rg-v6 table scs))
+          (let (f6 (rg-findings table scs))
+            (let (f7 (rg-f7 table scs pins))
+              (let (f8 (rg-f8 table scs pins btext))
+                (let (u0 (do (rg-say "=== registration: the table, the directory, and the gates that do not run ===")
+                         (do (rg-say (str-cat "  " (str-cat (i64->str (length RgD (rg-disp-of table)))
+                                       (str-cat " dispatch lines in " (str-cat (rg-base (case tin ((rg-in p ok t) p)))
+                                       (str-cat ", " (str-cat (i64->str (length RgSc scs)) " scripts")))))))
+                         (do (rg-say (str-cat "  base verdict: " base))
+                             (rg-say (str-cat "  native verdict: " (rg-v8 table scs pins btext)))))))
+                  (let (u1 (do (rg-say "")
+                                (rg-say "--- written, and NOT dispatched: these gates do not run under `bin/chirality test` ---")))
+                    (let (np (rg-pend scs))
+                      (let (nj (rg-pend-judges (rg-judges pins) (rg-run-set table scs)))
+                        (let (u2 (do (rg-say (str-cat "  " (str-cat (i64->str np) (str-cat " of " (str-cat (i64->str (length RgSc scs))
+                                        (str-cat " scripts and " (str-cat (i64->str nj) " judges are outside the dispatch table by their own declaration.")))))))
+                                 (do (rg-say "  A PEND is neither a pass nor a failure.  It is a gate nobody is running.")
+                                 (do (rg-say "")
+                                     (rg-say "=== the rule: every script is dispatched, or declares itself out with a reason ===")))))
+                          (let (c1 (case (str-eq base rg-allok)
+                                     (true (gj-ok gj-zero (str-cat "the directory and the dispatch table agree -- " base)))
+                                     (false (do (rg-say-all "          " f6)
+                                                (gj-fail gj-zero "the directory and the dispatch table DISAGREE" base)))))
+                            (let (c2 (case f7
+                                       (nil (gj-ok c1 (str-cat "G7 every judge is reached by a judge_build call or declares itself out -- "
+                                                        (str-cat (i64->str (length RgJ (rg-judges pins))) " judges"))))
+                                       (_ (do (rg-say-all "          " f7) (gj-fail c1 "G7 reach" "a judge no run script reaches")))))
+                              (let (c3 (case f8
+                                         (nil (gj-ok c2 "G8 every line naming a judge is a judge_build call, and judge_build names bin/chirality-bin alone"))
+                                         (_ (do (rg-say-all "          " f8) (gj-fail c2 "G8 builder" "a judge built by something else")))))
+                                (let (u3 (do (rg-say "") (rg-say "=== M1-M7: the table's mutants, each pinned on the full six-token line ===")))
+                                  (let (c4 (rg-m-rows c3 table scs))
+                                    (let (u4 (do (rg-say "") (rg-say "=== M8-M11: reach and builder, each pinned on the full eight-token line ===")))
+                                      (let (c5 (rg-mm-rows c4 table scs pins btext))
+                                        (case (str-eq (rg-v6 table scs) rg-allok)
+                                          (true (gj-ok c5 "the copied tree is ALLOK again -- no mutant leaked into the base"))
+                                          (false (gj-fail c5 "a mutant leaked" (rg-v6 table scs))))))))))))))))))))))))
+
+(def gate-registration-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (tins (rg-read-all (rg-vals "table" ls)))
+        (let (sins (rg-read-all (rg-vals "script" ls)))
+          (let (pins (rg-read-all (rg-vals "prog" ls)))
+            (let (bins (rg-read-all (rg-vals "builder" ls)))
+              (let (bad (append Str (rg-unread tins) (append Str (rg-unread sins) (append Str (rg-unread pins) (rg-unread bins)))))
+                (case bad
+                  ((cons p r) (gj-tally "registration" (gj-fail gj-zero "every input reads" (str-cat "unreadable: " (str-join " " bad)))))
+                  (nil
+                    (case tins
+                      ((cons tin tr)
+                        (case bins
+                          ((cons bin br)
+                            (case (=i (length RgIn sins) 0)
+                              (true (gj-tally "registration" (gj-fail gj-zero "inputs" "no script was handed in")))
+                              (false (do (rg-say "")
+                                       (gj-tally "registration" (rg-judge tin sins pins (case bin ((rg-in p ok t) t))))))))
+                          (nil (gj-tally "registration" (gj-fail gj-zero "inputs" "no builder line was handed in")))))
+                      (nil (gj-tally "registration" (gj-fail gj-zero "inputs" "no table line was handed in"))))))))))))))

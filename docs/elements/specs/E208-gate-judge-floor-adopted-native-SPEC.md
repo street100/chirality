@@ -702,6 +702,13 @@ step 7 are where they bind.
   witness prints `registration: <p> passed, 0 failed`, with `<p>` at least 9
   plus G7, G8 and M8 to M11. `pretty.sh` G8(e) and M26 stay green with
   `pretty.sh` unedited.
+  ⚑ *2026-10-08, built to the tree: `gate-judge.sh:40-41` names the fixture
+  judge on the assignment lines `JUDGE=` and `ENTRY=` and calls
+  `judge_build "$JUDGE" "$ENTRY"`, so G8 read as written is bad on the base
+  tree and G7 finds no call naming the judge. G8 passes a `NAME=` assignment
+  line, and G7 counts a `judge_build` call reading `$NAME` when an assignment
+  line of the same script sets `NAME` to a value naming the judge. Owed: a
+  line that reads such a variable and is no `judge_build` call escapes G8.*
 - **Size:** L. About 350 to 450 chirality lines in, `registration.sh` going
   from 300 lines to between 40 and 60, and one record row.
 

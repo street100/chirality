@@ -407,7 +407,8 @@ run_phase 41 "the judge floor, judged natively (E208)"   gate-judge.sh
 # would inherit exactly that hole one level up.  This one runs because this file
 # runs, which is the premise of every phase above it.
 #
-# It grades the dispatch table against tools/test/ and costs no compiler.  A
+# It grades the dispatch table against tools/test/ and costs one judge build,
+# prog/gate-registration.chiral by the promoted binary via judge_build.  A
 # deleted `run_phase` line reddens a row HERE, in a file the deletion did not
 # silence.  The other half of the pair is tools/test/pretty.sh G8(e), which
 # asserts that the invocation below still exists -- so neither can be removed
