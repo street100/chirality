@@ -3,7 +3,7 @@ node: goal-enforcement
 layer: navigation
 related: [goals/README, decisions/decision-full-enforcement, bug-classes, arcs/enforcement-arc, arcs/syscall-custody-arc, status-ledger, testing-floors, index]
 status: current
-updated: 2026-10-01
+updated: 2026-10-08
 ---
 
 # Goal: every obligation the principles imply is enforced, or says why not
@@ -60,7 +60,12 @@ updated: 2026-10-01
    and the ledger check are unrostered.
 5. **Chirality's own tooling is chirality's.** Observed as the ratio of lines
    outside the language to native ones, and by reach rather than the ratio
-   alone. [[arcs/enforcement-arc]] row `N10`.
+   alone. [[arcs/enforcement-arc]] row `N10`. The observation is the reach
+   census the registration witness takes on every suite run, read against the
+   dated rows of `records/census-readings.md`: **CR-reach-1, 2026-10-08,
+   `shell=12930 native=4461 reached=3398`** over `tools/test/*.sh`,
+   `prog/*.prog` and the judges (E208). A figure here cites a reading by id
+   and date, and is not counted by hand (`PRB-68`).
 
 [[decisions/decision-full-enforcement]] leaves the mediator's obligations with
 [[goals/independent-judgment]], the ownership-and-trust track's with
@@ -71,6 +76,11 @@ updated: 2026-10-01
 
 A tool that judges chirality source from outside the language is a floor this
 project does not own.
+
+⚑ *2026-10-08: the gate tier's figures and the native ones now come from the
+reach census (condition 5 above, CR-reach-1). The measurement below counts
+more than the census does (Python, `bin/`, `xlat.sh`) and stays as the dated
+reading of that wider scope.*
 
 **Measured 2026-10-01 at `2faa028`, every tool counted:** 22,222 lines outside
 the language and 2,557 native. Outside: `tools/test/*.sh` 12,700 over 31 files,

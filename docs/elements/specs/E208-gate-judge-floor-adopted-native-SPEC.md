@@ -3,8 +3,8 @@ element: E208
 slug: gate-judge-floor-adopted-native
 title: "**The gate judge floor, adopted: a native judge built by the promoted binary reads the artifacts a shell front end built, observes them …"
 design: arcs/parts/enforcement-N10.md
-status: audited
-updated: 2026-10-04
+status: implemented
+updated: 2026-10-08
 ---
 
 # E208 SPEC: **The gate judge floor, adopted: a native judge built by the promoted binary reads the artifacts a shell front end built, observes them …
