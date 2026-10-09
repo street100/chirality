@@ -229,7 +229,7 @@ named and left open, and no step needs one of them answered.
 - **Target:**
   - `tools/test/samples/e221_refresh_fixture.chiral` (new), raw, which asserts
     nothing;
-  - `prog/gate-shamir-refresh.chiral` (new), the judge, raw under `:698`, named
+  - `prog/gate-shamir-refresh.chiral` (new), the judge, raw under `records/author-calls.md:698`, named
     and placed as E208's landed form gives judges;
   - `tools/test/shamir-refresh.sh` (new), the front end, which builds and does
     not judge;

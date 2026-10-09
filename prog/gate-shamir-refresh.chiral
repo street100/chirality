@@ -419,7 +419,7 @@
                                         (str-cat ", end " (case (str-eq (gsr-nth (- (length Str tail) 1) tail) "end") (true "true") (false "false"))))))))))
                                   (_ (gj-run-show r))))
                         (cons (gsr-str-row "TB EXP (TSSDRAFT:290-321) and LOG (:340-371) parse to 256 byte entries each"
-                                (pv-fixed "TSSDRAFT.txt:290-321, :340-371" (str->bytes "")) "true" (case tok (true "true") (false "false")))
+                                (pv-meaning "TSSDRAFT's EXP and LOG are two tables of 256 byte entries (TSSDRAFT:290-321, :340-371); the pin's integrity is E220's T1, its digest K24's") "true" (case tok (true "true") (false "false")))
                         (cons (gsr-str-row "RT2 k = 2 kept: on 65,536 rows each new share is s xor 91x (x = 1..3) and sr-join 2 2 gives s"
                                 (pv-meaning "a fresh split of the same s keeps its free term (SHAMIR79:181-183); references by TSSDRAFT EXP/LOG lookup")
                                 "share-bad 0 join-bad 0" (str-cat (gsr-n "share-bad" yb) (gsr-n " join-bad" jb)))
