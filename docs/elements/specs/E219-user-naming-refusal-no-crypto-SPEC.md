@@ -224,7 +224,8 @@ or on a question the design handed to it.
     never read from it. MU8's one-needle edit swaps it in.
   - **The SPEC-run probes were gone from scratch**, so §2's readings were not
     re-run against P3 to P11. The step-3 fixtures cover the same routes
-    instead: G4 is PRB-112, G5 is P6, G6 is P7, A2 is P10 and A3 is P5.
+    instead: G4 is PRB-112, G5 the hoist route, G6 the declare route, A2
+    the `capability/secret` route and A3 the binder route of §2's probes.
 
 ### Step 2: the rule, `evidence/user-refusal`. Waits on step 1. Buildable now
 - **Target:** new `lib/evidence/user-refusal.chiral`,
@@ -317,7 +318,7 @@ or on a question the design handed to it.
   - **L2 and F0 are added.** L2 checks that each `lib/crypto/` root reads its
     own key as a crypto extent, so a prefix test turned backwards cannot pass
     L1 by reading nothing. F0 checks that every fixture root loads under `$CC`
-    with a `compile-main` appended, so the P6 and P7 routes are compiled and
+    with a `compile-main` appended, so the hoist and declare routes are compiled and
     not only assumed.
   - **No child compile, and no shell.** `gj-run` takes no stdin file:
     `proc-spawn` takes an argv and nothing else (`lib/runtime/proc.chiral:196`).
