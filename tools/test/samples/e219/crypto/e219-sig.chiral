@@ -1,0 +1,5 @@
+; row G1: a def's signature takes User.
+(import "prelude/prelude")
+(import "e219fx/who")
+
+(def sig-f (-> User I64) (lam (u) 0))

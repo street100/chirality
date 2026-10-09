@@ -1,0 +1,3 @@
+; row A3 root: the global b1 loaded beside the binding module
+(import "e219fx/who")
+(import "crypto/e219-bind")

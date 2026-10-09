@@ -1,0 +1,5 @@
+; row G4 (PRB-112): names User and user with no import; the root loads
+; e219fx/who first.
+(import "prelude/prelude")
+
+(def noimp-f (-> I64 User) (lam (n) (user n)))

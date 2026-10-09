@@ -1,0 +1,4 @@
+; row G5 (probe P6): names User, which the root defines after this module.
+(import "prelude/prelude")
+
+(def hoist-f (-> User I64) (lam (u) (case u ((user n) n))))

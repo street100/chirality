@@ -1,0 +1,6 @@
+; row G6 (probe P7): declares who-of, which e219fx/who defines after this
+; module. A declare owns nothing, so who-of is owned by e219fx/who.
+(import "prelude/prelude")
+
+(declare who-of (-> User I64))
+(def decl-f (-> User I64) (lam (u) (who-of u)))

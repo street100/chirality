@@ -1,0 +1,4 @@
+; row W1: declares a type and constructor on the word list.
+(import "prelude/prelude")
+
+(data Principal () (principal (n I64)))

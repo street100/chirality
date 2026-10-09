@@ -3,8 +3,8 @@ element: E219
 slug: user-naming-refusal-no-crypto
 title: "**The user-naming refusal: no crypto module names a type from above custody, and a census over each resolved blob refuses one that does**"
 design: arcs/parts/crypto-primitives-K17.md
-status: audited
-updated: 2026-10-04
+status: implemented
+updated: 2026-10-08
 ---
 
 # E219 SPEC: **The user-naming refusal: no crypto module names a type from above custody, and a census over each resolved blob refuses one that does**
@@ -208,6 +208,23 @@ or on a question the design handed to it.
   the P5 binder root, plus a do-bind blob (new). The readings must equal §2's.
   This is a smoke test, not the gate.
 - **Size:** M, about 130 lines, sized from P5's reader and walk.
+- ⚑ **Built 2026-10-08** (`f139445`). The scratch root read every fixture
+  row's owners as §4 expects: `User` and `user` owned by `<root>` on the hoist
+  route, `who-of` owned by `e219fx/who` on the declare route, and A3's `b1`
+  skipped under `let`, a `case` arm and a do-bind. The compiler blob was
+  897,657 B and byte-identical, with 0 `evidence/` and 0 `crypto/` extents.
+- ⚑ **2026-10-08, against the tree.**
+  - **The module is 368 lines, not about 130.** An inline `lam` passed to
+    `map-list` does not lower in a judge build. The build said `lambda stays
+    upper`. So every walk is a named recursion.
+  - **A root tail holding no form is not an extent.** A `lib/` module resolved
+    as a root ends on its own marker, so `<root>` exists only when the root
+    adds forms.
+  - **`bo-before` is added.** It gives the extents before a key, and owners are
+    never read from it. MU8's one-needle edit swaps it in.
+  - **The SPEC-run probes were gone from scratch**, so §2's readings were not
+    re-run against P3 to P11. The step-3 fixtures cover the same routes
+    instead: G4 is PRB-112, G5 is P6, G6 is P7, A2 is P10 and A3 is P5.
 
 ### Step 2: the rule, `evidence/user-refusal`. Waits on step 1. Buildable now
 - **Target:** new `lib/evidence/user-refusal.chiral`,
@@ -239,6 +256,14 @@ or on a question the design handed to it.
   declaring `KeyHolder` and `UserAcl`, which must read `ur-word` for both,
   since no probe has yet run the case-boundary split natively.
 - **Size:** S to M, about 70 lines.
+- ⚑ **Built 2026-10-08** (`5d343d0`). The owed blob was read natively.
+  `KeyHolder` reads `ur-word … holder`, `UserAcl` reads `ur-word … user`, and
+  `user-id` reads `ur-word … user`. `ur-segs "user-id_XMLParser"` reads
+  `user id xmlparser`. The run set gave 0 refusals.
+- ⚑ **2026-10-08, against the tree.** The module is 184 lines. The segment
+  test is its own def, `ur-seg-match?`, so MU6 is a one-needle edit. A
+  foreign symbol is refused once per extent. `ur-crypto-keys` is added so the
+  judge can tell a blob with no crypto extent.
 
 ### Step 3: the fixtures, the judge and the front end. **Waits on E208** steps 1 to 3. Its mutant rows also wait on E208's landed judge-mutant form (M-F, M-D), and on `records/author-calls.md:703` if that form spawns a child
 - **Target:**
@@ -276,6 +301,32 @@ or on a question the design handed to it.
   `tools/test/samples/_wip/`, which nothing dispatches.
 - **Size:** M. About 150 judge lines, 12 fixture files of about 8 lines each,
   and 40 shell lines.
+- ⚑ **Built 2026-10-08, against the tree.**
+  - **The phase is 44.** 39 and 40 are still claimed, and 41 to 43 are E208's,
+    E220's and E221's.
+  - **The judge is `prog/gate-user-refusal.chiral`.** It is placed as E220's
+    and E221's judges are. The front end is `tools/test/user-refusal.sh`.
+  - **The fixture roots sit in `tools/test/samples/e219-roots/`.** They are
+    outside the `e219` search root. A file inside a root resolves as a module
+    under its key and gets a marker, so its forms would not be `<root>`'s, and
+    G5 needs the root's tail.
+  - **The run set is 147 roots**, not 137, and 10 of the blobs carry a crypto
+    extent, not 3. Since the SPEC run, `lib/crypto/` has grown to six modules
+    (`prim`, `shamir` and `shamir-refresh` were added), and E220's and E221's
+    four fixtures import them. The judge reads every one.
+  - **L2 and F0 are added.** L2 checks that each `lib/crypto/` root reads its
+    own key as a crypto extent, so a prefix test turned backwards cannot pass
+    L1 by reading nothing. F0 checks that every fixture root loads under `$CC`
+    with a `compile-main` appended, so the P6 and P7 routes are compiled and
+    not only assumed.
+  - **No child compile, and no shell.** `gj-run` takes no stdin file:
+    `proc-spawn` takes an argv and nothing else (`lib/runtime/proc.chiral:196`).
+    So each mutant judge gets its inputs the way E208's form does: the front
+    end bakes in the path of its line file (`gur-baked`). E221's
+    `/bin/sh -c 'exec "$0" <"$1"'` form is not needed.
+  - **Five mutants red more rows than the §4 column names.** These are MU1
+    (G4, G5), MU2 (G6, G7), MU3 (G5, G6), MU4 (W2) and MU8 (G6). The judge
+    pins each whole set, and its header gives the reasons.
 
 ### Owed alongside, by the implement run
 - The E219 row in `docs/elements/ledger.md` and its rung in

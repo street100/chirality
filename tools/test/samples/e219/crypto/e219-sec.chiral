@@ -1,0 +1,5 @@
+; row A2 (probe P10): names Secret and secret-seal, capability/secret allowed.
+(import "prelude/prelude")
+(import "capability/secret")
+
+(def sec-f (=> Bytes Secret) (lam (b) (secret-seal b)))

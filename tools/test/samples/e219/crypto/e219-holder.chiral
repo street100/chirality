@@ -1,0 +1,5 @@
+; row W2: compound names, split at the case boundary and at `-`.
+(import "prelude/prelude")
+
+(data KeyHolder () (kh (user-id I64)))
+(data UserAcl () (ua-empty))

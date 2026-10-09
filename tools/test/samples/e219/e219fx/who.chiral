@@ -1,0 +1,10 @@
+; e219fx/who -- E219's fixture holder module (docs/elements/specs/E219-user-naming-refusal-no-crypto-SPEC.md §3 step 3).
+; It defines a type from above custody, its constructor, a function over it, and
+; a global `b1` that a crypto module's local binder shadows (row A3).
+(import "prelude/prelude")
+
+(data User () (user (id I64)))
+
+(def who-of (-> User I64) (lam (u) (case u ((user n) n))))
+
+(def b1 I64 7)

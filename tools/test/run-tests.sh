@@ -396,6 +396,7 @@ run_phase 38 "the Keccak-p[1600, nr] permutation (E205)"   keccak-p.sh
 run_phase 41 "the judge floor, judged natively (E208)"   gate-judge.sh
 run_phase 42 "Shamir over GF(256) (E220)"   shamir.sh
 run_phase 43 "Shares refreshed and re-issued over E220 (E221)"   shamir-refresh.sh
+run_phase 44 "the user-naming refusal (E219)"   user-refusal.sh
 
 # ---- registration: the witness for every dispatch line above ----------------
 # not-a-phase: this file IS the dispatch table; the block below invokes its witness.

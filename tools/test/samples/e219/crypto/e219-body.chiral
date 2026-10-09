@@ -1,0 +1,5 @@
+; row G3: a body applies user and who-of.
+(import "prelude/prelude")
+(import "e219fx/who")
+
+(def body-f (-> I64 I64) (lam (n) (who-of (user n))))

@@ -1,0 +1,368 @@
+; gate-user-refusal.chiral -- E219's native judge
+; (docs/elements/specs/E219-user-naming-refusal-no-crypto-SPEC.md §3 step 3, §4).
+; A raw entry module (records/author-calls.md:698), its entry
+; `gate-user-refusal-main`, built by tools/test/judge.sh's `judge_build` with the
+; promoted binary and run last by tools/test/user-refusal.sh, which hands it its
+; inputs on stdin as lines:
+;
+;   live <root> <blob>          a run-set root resolved under lib:prog
+;   fixture <row> <blob> <elf>  a fixture root under tools/test/samples/e219-roots/,
+;                               resolved under tools/test/samples/e219:lib:prog,
+;                               and the ELF $CC built from it (empty if none)
+;   mode full                   run the mutant rows
+;   mut <label> <elf> <base-src> <mut-src>   a mutant judge, built over a
+;                               scratch lib/ with one defect, its inputs baked
+;                               as the path of the live/fixture lines
+;
+; The judge imports the reader and the rule it runs, and none of what it
+; judges: it reads crypto/* and the arc's ports as text inside blobs the front
+; end resolved (docs/arcs/parts/enforcement-N10.md:222).
+;
+;   T0   every live blob reads whole, or is skip-listed with a reason and an
+;        owner; a stale entry fails (decisions/decision-census-gates)
+;   L1   0 refusals over every live blob read
+;   L2   every lib/crypto/ root reads its own key as a crypto extent
+;   F0   every fixture root loads: $CC built an ELF from it (P6, P7: the
+;        forward routes compile)
+;   G1-G7, W1-W2, A1-A3   the fixture rows of SPEC §4, each its census
+;        rendered and compared byte for byte
+;   M0 and MU1-MU10, each mutant judge run whole through gj-run, its source
+;        asserted to differ from the base, its whole red set pinned.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+(import "evidence/blob-owner")
+(import "evidence/user-refusal")
+
+; the path of a mutant judge's input lines. Empty here; the front end bakes it.
+(def gur-baked Str "")
+
+(def gur-run-deadline Deadline (dl-ms 120000))
+
+; ---- inputs ----------------------------------------------------------------
+
+(def gur-lines (=> Unit (List Str))
+  (lam (u)
+    (case (=i (str-len gur-baked) 0)
+      (true (gj-stdin-lines u))
+      (false (case (gj-read-path gur-baked)
+               ((gj-read-ok b) (gj-drop-empty (str-split "\n" (bytes->str b))))
+               ((gj-read-err q n) (the (List Str) nil)))))))
+
+(def gur-words (-> Str (List Str)) (lam (s) (str-split " " s)))
+
+(declare gur-nth (-> I64 (List Str) Str))
+(def gur-nth
+  (lam (i ls)
+    (case ls
+      (nil "")
+      ((cons l r) (case (=i i 0) (true l) (false (gur-nth (- i 1) r)))))))
+
+; the lines starting `key `, the key dropped
+(declare gur-all (-> Str (List Str) (List Str)))
+(def gur-all
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (cons (str-sub l (+ (str-len key) 1) (str-len l)) (gur-all key r)))
+          (false (gur-all key r)))))))
+
+(def gur-get (-> Str (List Str) Str)
+  (lam (key ls) (case (gur-all key ls) (nil "") ((cons x r) x))))
+
+; ---- one blob's reading ------------------------------------------------------
+
+(data GurRead ()
+  (gur-ok    (keys (List Str)) (refs (List UrRefusal)))
+  (gur-bad   (why Str)))
+
+(def gur-read (=> Str GurRead)
+  (lam (p)
+    (case (gj-read-path p)
+      ((gj-read-err q n) (gur-bad (str-cat "unreadable, errno " (i64->str n))))
+      ((gj-read-ok b)
+        (case (=i (blen b) 0)
+          (true (gur-bad "empty: the root did not resolve"))
+          (false
+            (case (bo-read (bytes->str b))
+              ((bo-read-err m x) (gur-bad m))
+              ((bo-read-ok es) (gur-ok (ur-crypto-keys es) (ur-census es))))))))))
+
+; ---- T0, L1, L2 over the live run set ----------------------------------------
+
+; the skip list. One entry: phase 34's fixture is malformed on purpose.
+(def gur-skip (List GjEntry)
+  (cons (gj-entry "tools/test/samples/shape-census-unreadable.chiral"
+                  "malformed on purpose, phase 34's fixture" "errors-as-values/EV12")
+        (the (List GjEntry) nil)))
+
+; what the live set read: the unreadable roots, every refusal rendered with its
+; root, and the lib/crypto/ roots that did not read their own key
+(data GurLive () (gur-live (n I64) (bad (List Str)) (why Str) (refused Str) (own Str) (ncrypto I64) (nlib I64)))
+
+(def gur-own-key (-> Str Str)
+  (lam (root)
+    (str-cat "crypto/" (str-sub root (str-len "lib/crypto/") (- (str-len root) (str-len ".chiral"))))))
+
+(declare gur-live-go (=> (List Str) GurLive GurLive))
+(def gur-live-go
+  (lam (ls acc)
+    (case ls
+      (nil acc)
+      ((cons l r)
+        (let (w (gur-words l))
+          (let (root (gur-nth 0 w))
+            (case acc
+              ((gur-live n bad why refused own nc nl)
+                (case (gur-read (gur-nth 1 w))
+                  ((gur-bad m)
+                    (gur-live-go r (gur-live (+ n 1) (cons root bad) (str-cat why (str-cat root (str-cat ": " (str-cat m "; ")))) refused own nc nl)))
+                  ((gur-ok ks rs)
+                    (let (lib (str-starts-with "lib/crypto/" root))
+                      (let (own2 (case (and lib (not (bo-mem (gur-own-key root) ks)))
+                                   (true (str-cat own (str-cat root " ")))
+                                   (false own)))
+                        (gur-live-go r (gur-live (+ n 1) bad why
+                                         (case rs (nil refused) (_ (str-cat refused (str-cat root (str-cat ": " (ur-shows rs))))))
+                                         own2
+                                         (case ks (nil nc) (_ (+ nc 1)))
+                                         (case lib (true (+ nl 1)) (false nl))))))))))))))))
+
+(def gur-finding-show (-> GjFinding Str)
+  (lam (f)
+    (case f
+      ((gj-unlisted s)   (str-cat "unreadable and unlisted: " s))
+      ((gj-stale s)      (str-cat "stale skip entry: " s))
+      ((gj-unreasoned s) (str-cat "skip entry with no reason: " s))
+      ((gj-unowned s)    (str-cat "skip entry with no owner: " s)))))
+
+(declare gur-findings-show (-> (List GjFinding) Str))
+(def gur-findings-show
+  (lam (fs) (case fs (nil "") ((cons f r) (str-cat (gur-finding-show f) (str-cat "; " (gur-findings-show r)))))))
+
+(def gur-live-rows (=> GjCount (List Str) GjCount)
+  (lam (c ls)
+    (case (gur-live-go (gur-all "live" ls) (gur-live 0 (the (List Str) nil) "" "" "" 0 0))
+      ((gur-live n bad why refused own nc nl)
+        (let (fs (gj-residue bad gur-skip))
+          (let (c1 (case (and (<i 0 n) (=i (length GjFinding fs) 0))
+                     (true (gj-ok c (str-cat "T0 every live blob read whole or skip-listed: " (str-cat (i64->str n) (str-cat " roots, " (str-cat (i64->str (length Str bad)) " skipped"))))))
+                     (false (gj-fail c "T0 every live blob read whole or skip-listed"
+                              (case (=i n 0) (true "no live root was handed in") (false (str-cat (gur-findings-show fs) why)))))))
+            (let (c2 (case (=i (str-len refused) 0)
+                       (true (gj-ok c1 (str-cat "L1 0 refusals over the live run set; " (str-cat (i64->str nc) " blobs carry a crypto extent"))))
+                       (false (gj-fail c1 "L1 0 refusals over the live run set" refused))))
+              (case (and (<i 0 nl) (=i (str-len own) 0))
+                (true (gj-ok c2 (str-cat "L2 each lib/crypto/ root reads its own key as a crypto extent: " (i64->str nl))))
+                (false (gj-fail c2 "L2 each lib/crypto/ root reads its own key as a crypto extent"
+                         (case (=i nl 0) (true "no lib/crypto/ root was handed in") (false (str-cat "missing: " own)))))))))))))
+
+; ---- the fixture rows --------------------------------------------------------
+
+(def gur-fx Str "tools/test/samples/e219/")
+
+; the expected census of each fixture row, rendered as ur-shows renders it, in
+; extent order then form order then reference order. Each cites the fixture
+; line that makes it so.
+(def gur-want (-> Str Str)
+  (lam (row)
+    (cond ((str-eq row "G1") "foreign crypto/e219-sig User e219fx/who; ")
+          ((str-eq row "G2") "foreign crypto/e219-field User e219fx/who; ")
+          ((str-eq row "G3") "foreign crypto/e219-body who-of e219fx/who; foreign crypto/e219-body user e219fx/who; ")
+          ((str-eq row "G4") "foreign crypto/e219-noimp User e219fx/who; foreign crypto/e219-noimp user e219fx/who; ")
+          ((str-eq row "G5") "foreign crypto/e219-hoist User <root>; foreign crypto/e219-hoist user <root>; ")
+          ((str-eq row "G6") "foreign crypto/e219-decl who-of e219fx/who; foreign crypto/e219-decl User e219fx/who; ")
+          ((str-eq row "G7") "foreign e219fx/port User e219fx/who; ")
+          ((str-eq row "W1") "word crypto/e219-principal Principal principal; word crypto/e219-principal principal principal; ")
+          ((str-eq row "W2") "word crypto/e219-holder KeyHolder holder; word crypto/e219-holder user-id user; word crypto/e219-holder UserAcl user; ")
+          (else ""))))
+
+(def gur-law (-> Str Str)
+  (lam (row)
+    (cond ((str-eq row "G1") "crypto/e219-sig.chiral:5 takes User, defined at e219fx/who.chiral:6")
+          ((str-eq row "G2") "crypto/e219-field.chiral:5 a field of type User (e219fx/who.chiral:6)")
+          ((str-eq row "G3") "crypto/e219-body.chiral:5 applies who-of (e219fx/who.chiral:8) to user (:6)")
+          ((str-eq row "G4") "crypto/e219-noimp.chiral:5 names User and user with no import; e219-roots/r-noimp.chiral loads e219fx/who first (PRB-112)")
+          ((str-eq row "G5") "crypto/e219-hoist.chiral:4 names User and user, defined in the root after it (e219-roots/r-hoist.chiral:5, probe P6)")
+          ((str-eq row "G6") "crypto/e219-decl.chiral:5 declares who-of; e219fx/who.chiral:8 defines it after (probe P7); a declare owns nothing")
+          ((str-eq row "G7") "e219fx/port.port:5 an extern over User, the key on ur-ports")
+          ((str-eq row "W1") "crypto/e219-principal.chiral:4 the type Principal and its constructor principal, one segment each")
+          ((str-eq row "W2") "crypto/e219-holder.chiral:4-5 KeyHolder splits key|holder, user-id user|id, UserAcl user|acl (first listed segment)")
+          ((str-eq row "A1") "crypto/e219-ok.chiral:4-5 ro-oracle and placeholder hold no listed word as a whole segment")
+          ((str-eq row "A2") "crypto/e219-sec.chiral:5 names Secret and secret-seal, owned by capability/secret, allowed (design Q3, probe P10)")
+          ((str-eq row "A3") "crypto/e219-bind.chiral:5-7 b1 bound by let, a case arm and do; the global b1 at e219fx/who.chiral:10 is not referenced")
+          (else "an unknown row"))))
+
+(def gur-what (-> Str Str)
+  (lam (row)
+    (cond ((str-eq row "G1") "a signature naming User is refused")
+          ((str-eq row "G2") "a field of type User is refused")
+          ((str-eq row "G3") "a body applying user and who-of is refused for both")
+          ((str-eq row "G4") "a name reached by blob order with no import is refused")
+          ((str-eq row "G5") "a hoisted data type the root defines later is refused, owner <root>")
+          ((str-eq row "G6") "a declared name defined in a later module is refused, owner the definer")
+          ((str-eq row "G7") "a port on the arc's list naming User is refused")
+          ((str-eq row "W1") "a declared Principal is refused by the word list")
+          ((str-eq row "W2") "KeyHolder, user-id and UserAcl are refused by segment")
+          ((str-eq row "A1") "ro-oracle and placeholder are accepted")
+          ((str-eq row "A2") "Secret and secret-seal are accepted")
+          ((str-eq row "A3") "a local b1 shadowing a foreign global is accepted")
+          (else "an unknown row"))))
+
+(def gur-fx-row (=> GjCount Str GjCount)
+  (lam (c line)
+    (let (w (gur-words line))
+      (let (row (gur-nth 0 w))
+        (let (label (str-cat row (str-cat " " (gur-what row))))
+          (case (gur-read (gur-nth 1 w))
+            ((gur-bad m) (gj-fail c label (str-cat "the fixture blob did not read: " m)))
+            ((gur-ok ks rs)
+              (case ks
+                (nil (gj-fail c label "no crypto extent: the fixture measures nothing"))
+                (_ (gj-row c label
+                     (ex (obk-given row) (ob-bytes (str->bytes (gur-want row))) (pv-meaning (str-cat gur-fx (gur-law row))))
+                     (ob-bytes (str->bytes (ur-shows rs)))))))))))))
+
+(declare gur-fx-rows (=> GjCount (List Str) GjCount))
+(def gur-fx-rows
+  (lam (c ls) (case ls (nil c) ((cons l r) (gur-fx-rows (gur-fx-row c l) r)))))
+
+(def gur-fx-names Str "G1 G2 G3 G4 G5 G6 G7 W1 W2 A1 A2 A3 ")
+
+; F0: every fixture row handed in once, in order, and every fixture ELF built
+(declare gur-fx-labels (-> (List Str) Str))
+(def gur-fx-labels
+  (lam (ls) (case ls (nil "") ((cons l r) (str-cat (gur-nth 0 (gur-words l)) (str-cat " " (gur-fx-labels r)))))))
+
+(declare gur-unbuilt (=> (List Str) Str))
+(def gur-unbuilt
+  (lam (ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (let (w (gur-words l))
+          (let (ok (case (gj-read-path (gur-nth 2 w)) ((gj-read-ok b) (<i 0 (blen b))) ((gj-read-err q n) false)))
+            (case ok
+              (true (gur-unbuilt r))
+              (false (str-cat (gur-nth 0 w) (str-cat " " (gur-unbuilt r)))))))))))
+
+(def gur-f0 (=> GjCount (List Str) GjCount)
+  (lam (c fx)
+    (let (label "F0 the twelve fixture roots are each handed in once and each loads ($CC built it)")
+      (case (str-eq (gur-fx-labels fx) gur-fx-names)
+        (false (gj-fail c label (str-cat "rows [" (str-cat (gur-fx-labels fx) (str-cat "], want [" (str-cat gur-fx-names "]"))))))
+        (true (let (u (gur-unbuilt fx))
+                (case (=i (str-len u) 0)
+                  (true (gj-ok c label))
+                  (false (gj-fail c label (str-cat "did not build: " u))))))))))
+
+; ---- the mutants -------------------------------------------------------------
+
+; the first word of every `  FAIL  ` line of a judge's stdout
+(declare gur-fail-labels (-> (List Str) Str))
+(def gur-fail-labels
+  (lam (ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with "  FAIL  " l)
+          (false (gur-fail-labels r))
+          (true
+            (let (rest (str-sub l 8 (str-len l)))
+              (let (i (str-find rest " "))
+                (str-cat (case (<i i 0) (true rest) (false (str-sub rest 0 i)))
+                         (str-cat " " (gur-fail-labels r)))))))))))
+
+; each mutant's whole red set, measured 2026-10-08. Each holds the row SPEC
+; §4's column names; five red more, each for a reason the fixtures make so:
+;   MU1  G4 and G5 name User in a def's signature too, which the last-item
+;        read skips (G3's body still reads);
+;   MU2  every foreign row, G6 and G7 included: nothing is foreign;
+;   MU3  G5's owner is the root and G6's a module after the extent, neither
+;        imported; G4 is the PRB-112 row the column names;
+;   MU4  W2 is a word row as well;
+;   MU8  G6's definer sits after the declaring extent, as G5's does.
+(def gur-pinned (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "MU1")  "G1 G2 G4 G5 ")
+          ((str-eq label "MU2")  "G1 G2 G3 G4 G5 G6 G7 ")
+          ((str-eq label "MU3")  "G4 G5 G6 ")
+          ((str-eq label "MU4")  "W1 W2 ")
+          ((str-eq label "MU5")  "G7 ")
+          ((str-eq label "MU6")  "A1 ")
+          ((str-eq label "MU7")  "G6 ")
+          ((str-eq label "MU8")  "G5 G6 ")
+          ((str-eq label "MU9")  "A3 ")
+          ((str-eq label "MU10") "W2 ")
+          (else "?"))))
+
+(def gur-mwhat (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "MU1")  "bo-refs reads a def's last item only and skips data")
+          ((str-eq label "MU2")  "ur-allowed returns true")
+          ((str-eq label "MU3")  "a symbol is foreign only when its owner is a module the extent imports")
+          ((str-eq label "MU4")  "the word check removed")
+          ((str-eq label "MU5")  "ur-crypto? reads crypto/ alone, ignoring ur-ports")
+          ((str-eq label "MU6")  "the segment test replaced by a substring test")
+          ((str-eq label "MU7")  "bo-defined counts declare")
+          ((str-eq label "MU8")  "owners mapped only over the extents before the current one")
+          ((str-eq label "MU9")  "bo-refs skips no binders")
+          ((str-eq label "MU10") "segments split at - alone")
+          (else "an unknown mutant"))))
+
+(def gur-mut-row (=> GjCount Str GjCount)
+  (lam (c line)
+    (let (w (gur-words line))
+      (let (label (gur-nth 0 w))
+        (let (lab (str-cat label (str-cat " " (gur-mwhat label))))
+          (let (base (case (gj-read-path (gur-nth 2 w)) ((gj-read-ok b) (bytes->str b)) ((gj-read-err q n) "")))
+            (let (mut (case (gj-read-path (gur-nth 3 w)) ((gj-read-ok b) (bytes->str b)) ((gj-read-err q n) "")))
+              (case (or (=i (str-len base) 0) (str-eq base mut))
+                (true (gj-fail c lab "the mutant source is empty or equal to the base: the edit changed nothing"))
+                (false
+                  (case (=i (str-len (gur-nth 1 w)) 0)
+                    (true (gj-fail c lab "no mutant judge was built; an unbuilt mutant measures nothing"))
+                    (false
+                      (let (r (gj-run (gur-nth 1 w) gur-run-deadline gr-none))
+                        (case r
+                          ((gj-ran x o e)
+                            (let (reds (gur-fail-labels (str-split "\n" (gj-obs-text o))))
+                              (case (str-contains (gj-obs-text o) "user-refusal: ")
+                                (false (gj-fail c lab (str-cat "no tally; " (str-cat (obs-show x) (str-cat ", stderr " (gj-obs-text e))))))
+                                (true
+                                  (case (=i (str-len reds) 0)
+                                    (true (gj-fail c lab "survived: every row green"))
+                                    (false
+                                      (case (str-eq reds (gur-pinned label))
+                                        (true (gj-ok c (str-cat lab (str-cat ": RUN, killed, red set [" (str-cat reds "]")))))
+                                        (false (gj-fail c lab (str-cat "red set [" (str-cat reds (str-cat "], pinned [" (str-cat (gur-pinned label) "]")))))))))))))
+                          (_ (gj-fail c lab (gj-run-show r))))))))))))))))
+
+(declare gur-muts (=> GjCount (List Str) GjCount))
+(def gur-muts
+  (lam (c ms) (case ms (nil c) ((cons m r) (gur-muts (gur-mut-row c m) r)))))
+
+(def gur-mut-names Str "MU1 MU2 MU3 MU4 MU5 MU6 MU7 MU8 MU9 MU10 ")
+
+(def gate-user-refusal-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gur-lines unit))
+      (let (fx (gur-all "fixture" ls))
+        (let (c1 (gur-fx-rows (gur-f0 (gur-live-rows gj-zero ls) fx) fx))
+          (let (c2 (case (str-eq (gur-get "mode" ls) "full")
+                     (true
+                       (let (ms (gur-all "mut" ls))
+                         (gur-muts
+                           (gj-row c1 "M0 the ten mutants SPEC §4 names are each handed in once"
+                             (ex (obk-given "M0") (ob-bytes (str->bytes gur-mut-names)) (pv-meaning "docs/elements/specs/E219-user-naming-refusal-no-crypto-SPEC.md §4, the judge mutants"))
+                             (ob-bytes (str->bytes (gur-fx-labels ms))))
+                           ms)))
+                     (false c1)))
+            (gj-tally "user-refusal" c2)))))))

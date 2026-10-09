@@ -1,0 +1,5 @@
+; row G5 root: User defined here, after the crypto module that names it
+(import "prelude/prelude")
+(import "crypto/e219-hoist")
+
+(data User () (user (id I64)))

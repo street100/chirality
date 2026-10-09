@@ -1,0 +1,7 @@
+; row A3: binds b1 in a let, a case arm and a do, while e219fx/who defines a
+; global b1 the root loads.
+(import "prelude/prelude")
+
+(def bind-let (-> I64 I64) (lam (n) (let (b1 (+ n 1)) b1)))
+(def bind-case (-> (Maybe I64) I64) (lam (m) (case m ((some b1) b1) (none 0))))
+(def bind-do (=> I64 I64) (lam (n) (do (<- b1 (+ n 2)) b1)))

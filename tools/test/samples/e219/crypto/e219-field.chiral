@@ -1,0 +1,5 @@
+; row G2: a data field of type User.
+(import "prelude/prelude")
+(import "e219fx/who")
+
+(data Box () (box (u User)))
