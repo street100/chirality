@@ -1,0 +1,578 @@
+; gate-shamir-refresh.chiral -- E221's native judge
+; (docs/elements/specs/E221-shares-refreshed-re-issued-over-SPEC.md §3 steps 2
+; and 3, §4). A raw entry module (records/author-calls.md:698), its entry
+; `gate-shamir-refresh-main`, built by tools/test/judge.sh's `judge_build` with
+; the promoted binary and run last by tools/test/shamir-refresh.sh, which hands
+; it its inputs on stdin as `<key> <value>` lines:
+;
+;   fixture <elf>      tools/test/samples/e221_refresh_fixture.chiral, built
+;                      with $CC against lib/
+;   tss <path>         .planning/sources/TSSDRAFT.txt, EXP and LOG read in place
+;   cc <path>          the compiler the fixture was built with ($CC)
+;   c1 <blob> / c2 <blob>   e221_c1_once / e221_c2_twice resolved under lib/
+;   mut <label> <elf> <base-src> <mut-src> <c1-blob> <c2-blob>   a mutant: the
+;                      fixture and the two compile blobs over a scratch lib/
+;                      with the edit, and the file it edited
+;   mode full          run the mutant rows
+;
+; The judge imports no crypto module and runs no field multiply: every
+; reference is a lookup into a 65,536-byte product table it builds from
+; TSSDRAFT's EXP (:290-321) and LOG (:340-371), product = EXP[(LOG a + LOG b)
+; mod 255], 0 on a zero operand (TSSDRAFT:269-270). The pin's line and byte
+; counts are E220's T1 row, in phase 42; its digest waits on
+; records/author-calls.md:700.
+;
+;   T0   the fixture ran to exit 0, stderr empty, the dom block in its fixed
+;        layout, dsec = bytes 0..255, `end` last
+;   TB   EXP and LOG parse to 256 byte entries each
+;   RT2  k = 2 kept: on 65,536 rows (a1, i) every new share y_x[i] equals
+;        s_i xor 91x (x = 1..3) and sr-join 2 2 gives s_i       [M-OLDIX M-KEEP]
+;   RT3  k = 3 kept: the five new shares equal Horner of (s, 7, 200), every
+;        printed join gives the k3 secret                        [M-OLDIX M-KEEP]
+;   RI   sr-reissue at x = 3 equals s_i xor 3*91 on 65,536 rows at (2, 3), and
+;        at x = 5 equals the k3 reference                        [M-WX]
+;   MX   the raw forged mix (old x = 1, new x = 2) equals s on exactly the 256
+;        rows a1 = 91 and no other; the real mix is sj-mixed 1 2 on all 256
+;        splits (SHAMIR79:185-186)                               [M-MIX]
+;   IX   every new share carries the new index; the old set offered after its
+;        refresh is sj-stale, rf-stale, ri-stale; a 1 -> 2 -> 3 chain joins
+;                                                                [M-OLDIX M-STALE]
+;   RF-* each refusal is its constructor (translation §4 row 14, design Q8)
+;                                                    [M-X0 M-MIX M-CLIMB]
+;   RR   no reuse: each new share differs from the old at its x in every byte,
+;        and the old-new mix does not give s (FD-106 item 2)    [M-REUSE M-KEEP]
+;   C1   a caller binding the set at 1 and refreshing once compiles  [M-LIN]
+;   C2   the same caller refreshing twice is refused, `linear binder usage
+;        mismatch`; the refusal row, no mutant
+;   M0 and nine mutants, each run whole through gj-run, its source asserted to
+;        differ from the base, its whole red set pinned.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+; ---- inputs ----------------------------------------------------------------
+
+(def gsr-get (-> Str (List Str) Str)
+  (lam (key ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (str-sub l (+ (str-len key) 1) (str-len l)))
+          (false (gsr-get key r)))))))
+
+(def gsr-all (-> Str (List Str) (List Str))
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (cons (str-sub l (+ (str-len key) 1) (str-len l)) (gsr-all key r)))
+          (false (gsr-all key r)))))))
+
+(def gsr-words (-> Str (List Str)) (lam (s) (str-split " " s)))
+
+(declare gsr-nth (-> I64 (List Str) Str))
+(def gsr-nth
+  (lam (i ls)
+    (case ls
+      (nil "")
+      ((cons l r) (case (=i i 0) (true l) (false (gsr-nth (- i 1) r)))))))
+
+(declare gsr-dec-go (-> Str I64 I64 I64))
+(def gsr-dec-go
+  (lam (s i acc)
+    (case (<i i (str-len s))
+      (true
+        (let (c (bget (str->bytes (str-sub s i (+ i 1))) 0))
+          (case (and (<=i 48 c) (<=i c 57))
+            (true (gsr-dec-go s (+ i 1) (+ (* acc 10) (- c 48))))
+            (false (- 0 1)))))
+      (false acc))))
+
+(def gsr-dec (-> Str I64)
+  (lam (s) (case (=i (str-len s) 0) (true (- 0 1)) (false (gsr-dec-go s 0 0)))))
+
+(def gsr-read (=> Str Bytes)
+  (lam (p)
+    (case (=i (str-len p) 0)
+      (true (str->bytes ""))
+      (false (case (gj-read-path p) ((gj-read-ok b) b) ((gj-read-err q n) (str->bytes "")))))))
+
+(def gsr-lines (-> Bytes (List Str)) (lam (b) (str-split "\n" (bytes->str b))))
+
+; ---- hex -------------------------------------------------------------------
+; the judge's own hex reader (dispatch queue, the native gate form item 5).
+(def gsr-hexv (-> I64 I64)
+  (lam (c)
+    (cond ((and (<=i 48 c) (<=i c 57)) (- c 48))
+          ((and (<=i 97 c) (<=i c 102)) (- c 87))
+          (else (- 0 1)))))
+
+(def gsr-at (-> Bytes I64 I64)
+  (lam (b i) (cond ((<i i 0) (- 0 1)) ((<i i (blen b)) (bget b i)) (else (- 0 1)))))
+
+(declare gsr-hexk (-> Bytes I64 I64 I64 I64))
+(def gsr-hexk
+  (lam (b i k acc)
+    (case (<i 0 k)
+      (true (let (v (gsr-hexv (gsr-at b i)))
+              (case (<i v 0) (true (- 0 1)) (false (gsr-hexk b (+ i 1) (- k 1) (bor (shl acc 4) v))))))
+      (false acc))))
+
+(def gsr-hexs (-> Str I64)
+  (lam (s) (case (=i (str-len s) 0) (true (- 0 1)) (false (gsr-hexk (str->bytes s) 0 (str-len s) 0)))))
+
+; byte i of a hex string, or -1
+(def gsr-hb (-> Bytes I64 I64) (lam (h i) (gsr-hexk h (* 2 i) 2 0)))
+
+; ---- the product table from TSSDRAFT ---------------------------------------
+(def gsr-b1 (-> I64 Bytes) (lam (v) (bslice (pack-u32 v) 0 1)))
+(def gsr-strip (-> Str Str) (lam (s) (str-trim s)))
+(def gsr-line (-> (List Str) I64 Str) (lam (ls n) (gsr-nth (- n 1) ls)))
+
+(declare gsr-range (-> (List Str) I64 I64 (List Str)))
+(def gsr-range
+  (lam (ls lo hi)
+    (case (<i hi lo) (true (the (List Str) nil)) (false (cons (gsr-line ls lo) (gsr-range ls (+ lo 1) hi))))))
+
+; one table entry: `0x..` hex or decimal, else -1
+(def gsr-entry (-> Str I64)
+  (lam (s)
+    (let (t (gsr-strip s))
+      (case (str-starts-with "0x" t)
+        (true (gsr-hexs (str-lower (str-sub t 2 (str-len t)))))
+        (false (gsr-dec t))))))
+
+(declare gsr-entries (-> (List Str) (List I64)))
+(def gsr-entries
+  (lam (ls)
+    (case ls
+      (nil (the (List I64) nil))
+      ((cons l r)
+        (append I64 (map-list Str I64 gsr-entry (gj-drop-empty (map-list Str Str gsr-strip (str-split "," l))))
+                    (gsr-entries r))))))
+
+(declare gsr-ibytes (-> (List I64) Bytes))
+(def gsr-ibytes
+  (lam (vs) (case vs (nil (str->bytes "")) ((cons v r) (bcat (gsr-b1 (band v 255)) (gsr-ibytes r))))))
+
+(def gsr-all-byte (-> (List I64) Bool)
+  (lam (vs) (not (any-list I64 (lam (v) (or (<i v 0) (<i 255 v))) vs))))
+
+; entries lo..hi-1 of the table, entry i = a*b for a = i/256, b = i%256
+(declare gsr-tab-go (-> Bytes Bytes I64 I64 Bytes))
+(def gsr-tab-go
+  (lam (ex lg lo hi)
+    (case (<i (- hi lo) 2)
+      (true
+        (let (a (shr lo 8))
+          (let (b (band lo 255))
+            (gsr-b1 (case (or (=i a 0) (=i b 0)) (true 0) (false (bget ex (% (+ (bget lg a) (bget lg b)) 255))))))))
+      (false (let (mid (/ (+ lo hi) 2)) (bcat (gsr-tab-go ex lg lo mid) (gsr-tab-go ex lg mid hi)))))))
+
+(def gsr-mul (-> Bytes I64 I64 I64) (lam (t a b) (bget t (+ (shl (band a 255) 8) (band b 255)))))
+
+; the table, with whether EXP and LOG each parsed to 256 byte entries
+(data GsrTab () (gsr-tab (t Bytes) (ok Bool)))
+
+(def gsr-tab-read (=> Str GsrTab)
+  (lam (tp)
+    (let (tt (gsr-lines (gsr-read tp)))
+      (let (exl (gsr-entries (gsr-range tt 290 321)))
+        (let (lgl (gsr-entries (gsr-range tt 340 371)))
+          (let (ok (and (and (=i (length I64 exl) 256) (gsr-all-byte exl))
+                        (and (=i (length I64 lgl) 256) (gsr-all-byte lgl))))
+            (case ok
+              (true (gsr-tab (gsr-tab-go (gsr-ibytes exl) (gsr-ibytes lgl) 0 65536) true))
+              (false (gsr-tab (str->bytes "") false)))))))))
+
+; ---- the dom block's layout (the fixture's header) --------------------------
+(def gsr-dsec-len I64 518)                   ; "dsec " + 512 hex + "\n"
+(def gsr-dline I64 3099)                     ; "d " + 16 + 6 * (" " + 512) + " " + flag + "\n"
+(def gsr-tailoff I64 793862)                 ; 518 + 256 * 3099
+
+(def gsr-loff (-> I64 I64) (lam (a1) (+ gsr-dsec-len (* a1 gsr-dline))))
+
+; field f (0 Y1, 1 Y2, 2 Y3, 3 J, 4 RI, 5 FG) byte i on line a1, or -1
+(def gsr-fb (-> Bytes I64 I64 I64 I64)
+  (lam (o a1 f i) (gsr-hexk o (+ (gsr-loff a1) (+ 19 (+ (* f 513) (* 2 i)))) 2 0)))
+
+; the 16 index digits on line a1
+(def gsr-idx (-> Bytes I64 Str)
+  (lam (o a1) (bytes->str (bslice o (+ (gsr-loff a1) 2) (+ (gsr-loff a1) 18)))))
+
+(def gsr-flag (-> Bytes I64 I64) (lam (o a1) (gsr-at o (+ (gsr-loff a1) 3097))))
+
+(declare gsr-lines-ok (-> Bytes I64 Bool))
+(def gsr-lines-ok
+  (lam (o a1)
+    (case (<i a1 256)
+      (true
+        (let (b (gsr-loff a1))
+          (case (and (and (=i (gsr-at o b) 100) (=i (gsr-at o (+ b 1)) 32))
+                     (and (and (=i (gsr-at o (+ b 18)) 32) (=i (gsr-at o (+ b 3096)) 32))
+                          (and (=i (gsr-at o (+ b 3098)) 10)
+                               (and (=i (gsr-at o (+ b 531)) 32) (=i (gsr-at o (+ b 2583)) 32)))))
+            (true (gsr-lines-ok o (+ a1 1)))
+            (false false))))
+      (false true))))
+
+(declare gsr-dsec-ok (-> Bytes I64 Bool))
+(def gsr-dsec-ok
+  (lam (o i)
+    (case (<i i 256)
+      (true (case (=i (gsr-hexk o (+ 5 (* 2 i)) 2 0) i) (true (gsr-dsec-ok o (+ i 1))) (false false)))
+      (false true))))
+
+(def gsr-layout-ok (-> Bytes Bool)
+  (lam (o)
+    (and (<i gsr-tailoff (blen o))
+      (and (str-eq (bytes->str (bslice o 0 5)) "dsec ")
+        (and (gsr-dsec-ok o 0)
+          (and (=i (gsr-at o 517) 10) (gsr-lines-ok o 0)))))))
+
+(def gsr-tail (-> Bytes (List Str))
+  (lam (o)
+    (case (<i gsr-tailoff (blen o))
+      (true (gj-drop-empty (gsr-lines (bslice o gsr-tailoff (blen o)))))
+      (false (the (List Str) nil)))))
+
+; ---- rows ------------------------------------------------------------------
+(data GsrRow () (gsr-row (label Str) (e Expect) (got Obs)))
+
+(def gsr-str-row (-> Str ExProv Str Str GsrRow)
+  (lam (label src want got) (gsr-row label (ex (obk-given label) (ob-bytes (str->bytes want)) src) (ob-bytes (str->bytes got)))))
+
+(def gsr-n (-> Str I64 Str) (lam (k v) (str-cat k (str-cat " " (i64->str v)))))
+
+; ---- RT2, RI, MX over the dom block, one walk ------------------------------
+; counts: y-bad (shares off s xor 91x), j-bad, ri-bad, fg-eq (forged = s),
+; fg-off (forged = s off a1 = 91, or not s on a1 = 91), flag-bad
+(data GsrDom () (gsr-dom (yb I64) (jb I64) (rb I64) (fe I64) (fo I64) (mb I64)))
+
+(def gsr-b (-> Bool I64) (lam (c) (case c (true 0) (false 1))))
+
+(declare gsr-dom-row (-> Bytes Bytes I64 I64 GsrDom GsrDom))
+(def gsr-dom-row
+  (lam (o t a1 i acc)
+    (case (<i i 256)
+      (true
+        (case acc
+          ((gsr-dom yb jb rb fe fo mb)
+            (let (y1 (bxor i (gsr-mul t 1 91)))
+              (let (y2 (bxor i (gsr-mul t 2 91)))
+                (let (y3 (bxor i (gsr-mul t 3 91)))
+                  (let (feq (=i (gsr-fb o a1 5 i) i))
+                    (gsr-dom-row o t a1 (+ i 1)
+                      (gsr-dom
+                        (+ yb (+ (gsr-b (=i (gsr-fb o a1 0 i) y1)) (+ (gsr-b (=i (gsr-fb o a1 1 i) y2)) (gsr-b (=i (gsr-fb o a1 2 i) y3)))))
+                        (+ jb (gsr-b (=i (gsr-fb o a1 3 i) i)))
+                        (+ rb (gsr-b (=i (gsr-fb o a1 4 i) y3)))
+                        (+ fe (case feq (true 1) (false 0)))
+                        (+ fo (gsr-b (case feq (true (=i a1 91)) (false (not (=i a1 91))))))
+                        mb)))))))))
+      (false acc))))
+
+(declare gsr-dom-walk (-> Bytes Bytes I64 GsrDom GsrDom))
+(def gsr-dom-walk
+  (lam (o t a1 acc)
+    (case (<i a1 256)
+      (true
+        (let (r (gsr-dom-row o t a1 0 acc))
+          (case r
+            ((gsr-dom yb jb rb fe fo mb)
+              (gsr-dom-walk o t (+ a1 1) (gsr-dom yb jb rb fe fo (+ mb (gsr-b (=i (gsr-flag o a1) 49)))))))))
+      (false acc))))
+
+; lines whose new shares are not at (2,1) (2,2) (2,3), and whose re-issued
+; share is not at (2,3)
+(declare gsr-idx-bad (-> Bytes I64 I64 I64 I64))
+(def gsr-idx-bad
+  (lam (o a1 lo bad)
+    (case (<i a1 256)
+      (true (gsr-idx-bad o (+ a1 1) lo
+              (+ bad (gsr-b (case (=i lo 0)
+                              (true (str-eq (str-sub (gsr-idx o a1) 0 12) "020102020203"))
+                              (false (str-eq (str-sub (gsr-idx o a1) 12 16) "0203")))))))
+      (false bad))))
+
+; ---- the k3 references ----------------------------------------------------
+; f(x)[i] = s_i xor x * (7 xor x * 200), Horner as TSSDRAFT §4
+; the count of bad bytes of one share hex at x against the k3 reference
+(declare gsr-k3-cnt (-> Bytes Bytes Bytes I64 I64 I64 I64))
+(def gsr-k3-cnt
+  (lam (t sec y x i bad)
+    (case (<i i 256)
+      (true (gsr-k3-cnt t sec y x (+ i 1)
+              (+ bad (gsr-b (=i (gsr-hb y i) (bxor (gsr-hb sec i) (gsr-mul t x (bxor 7 (gsr-mul t x 200)))))))))
+      (false (+ bad (gsr-b (=i (blen y) 512)))))))
+
+; "<six> <x> <hex>" shares in order: x = 1..n at index six, each against the reference
+(declare gsr-k3-shares (-> Bytes Bytes (List Str) I64 I64 Str))
+(def gsr-k3-shares
+  (lam (t sec ls x bad)
+    (case ls
+      (nil (str-cat (gsr-n "shares" (- x 1)) (gsr-n " bad" bad)))
+      ((cons l r)
+        (let (w (gsr-words l))
+          (gsr-k3-shares t sec r (+ x 1)
+            (+ bad (case (and (str-eq (gsr-nth 0 w) "5") (=i (gsr-dec (gsr-nth 1 w)) x))
+                     (true (gsr-k3-cnt t sec (str->bytes (gsr-nth 2 w)) x 0 0))
+                     (false 1)))))))))
+
+(declare gsr-k3-joins (-> Str (List Str) I64 I64 Str))
+(def gsr-k3-joins
+  (lam (sec ls k bad)
+    (case ls
+      (nil (str-cat (gsr-n "joins" k) (gsr-n " bad" bad)))
+      ((cons l r)
+        (gsr-k3-joins sec r (+ k 1) (let (w (gsr-words l)) (+ bad (gsr-b (str-eq (str-cat (gsr-nth 1 w) (str-cat " " (gsr-nth 2 w))) (str-cat "sj-ok " sec))))))))))
+
+; ---- RR -------------------------------------------------------------------
+; bytes where the two hex strings agree (or either is short)
+(declare gsr-agree (-> Bytes Bytes I64 I64 I64))
+(def gsr-agree
+  (lam (a b i n)
+    (case (<i i 16)
+      (true (gsr-agree a b (+ i 1) (+ n (case (and (<=i 0 (gsr-hb a i)) (not (=i (gsr-hb a i) (gsr-hb b i)))) (true 0) (false 1)))))
+      (false n))))
+
+(declare gsr-rr-pairs (-> (List Str) (List Str) I64 I64 Str))
+(def gsr-rr-pairs
+  (lam (olds news k agree)
+    (case olds
+      (nil (str-cat (gsr-n "pairs" k) (gsr-n " agree" agree)))
+      ((cons ol orest)
+        (case news
+          (nil (str-cat (gsr-n "pairs" k) (gsr-n " agree" (+ agree 1))))
+          ((cons nl nrest)
+            (let (ow (gsr-words ol))
+              (let (nw (gsr-words nl))
+                (gsr-rr-pairs orest nrest (+ k 1)
+                  (+ agree (case (str-eq (gsr-nth 1 ow) (gsr-nth 1 nw))
+                             (true (gsr-agree (str->bytes (gsr-nth 2 ow)) (str->bytes (gsr-nth 2 nw)) 0 0))
+                             (false 16))))))))))))
+
+; ---- the compile rows ------------------------------------------------------
+; the compiler reads its blob on stdin and a gj-run child inherits the judge's
+; stdin, already read to EOF, so the child is /bin/sh redirecting the blob in.
+; The shell only opens the file: the exit code and stderr are the compiler's,
+; and the verdict is the row's.
+(def gsr-cc-deadline Deadline (dl-ms 120000))
+
+(def gsr-compile (=> Str Str GjRunR)
+  (lam (cc blob)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "exec \"$0\" <\"$1\" >/dev/null" (cons cc (cons blob nil))))) gsr-cc-deadline gr-none)))
+
+(def gsr-c-show (-> GjRunR Str)
+  (lam (r)
+    (case r
+      ((gj-ran x out err) (str-cat "ran " (obs-show x)))
+      (_ (gj-run-show r)))))
+
+(def gsr-c-err (-> GjRunR Obs)
+  (lam (r) (case r ((gj-ran x out err) err) (_ (ob-stderr (str->bytes ""))))))
+
+(def gsr-c-rows (=> Str Str Str (List GsrRow))
+  (lam (cc c1 c2)
+    (let (r1 (gsr-compile cc c1))
+      (let (r2 (gsr-compile cc c2))
+        (cons (gsr-str-row "C1 a caller binding the set at 1 and refreshing once compiles"
+                (pv-meaning "a quantity-1 binder used exactly once is admitted (SPEC §2 probes c-once, l-once)")
+                "ran exit 0" (gsr-c-show r1))
+        (cons (gsr-row "C2 the same caller refreshing twice is refused: linear binder usage mismatch"
+                (ex-has (obk-given "C2") (str->bytes "linear binder usage mismatch")
+                  (pv-meaning "a quantity-1 binder used twice is refused at load (SPEC §2 probes c-twice, l-twice; PRB-113 bounds it to a caller at 1)"))
+                (case (str-eq (gsr-c-show r2) "ran exit 0") (true (ob-stderr (str->bytes "compiled"))) (false (gsr-c-err r2))))
+              (the (List GsrRow) nil)))))))
+
+; ---- every fixture row over one run ---------------------------------------
+(def gsr-ref (-> (List Str) Str Str Str GsrRow)
+  (lam (tail name want law)
+    (gsr-str-row (str-cat "RF-" (str-cat name (str-cat " " law))) (pv-meaning law) want (gsr-get (str-cat "ref " name) tail))))
+
+(def gsr-rows (-> GsrTab GjRunR (List GsrRow))
+  (lam (tb r)
+    (case tb
+      ((gsr-tab t tok)
+        (let (o (case r ((gj-ran x out err) (case out ((ob-stdout b) b) (_ (str->bytes "")))) (_ (str->bytes ""))))
+          (let (lay (gsr-layout-ok o))
+            (let (tail (gsr-tail o))
+              (let (d (case lay (true (gsr-dom-walk o t 0 (gsr-dom 0 0 0 0 0 0))) (false (gsr-dom 1 1 1 0 1 1))))
+                (let (k3s (str->bytes (gsr-get "k3-sec" tail)))
+                  (let (kri (gsr-words (gsr-get "k3-ri" tail)))
+                    (case d
+                      ((gsr-dom yb jb rb fe fo mb)
+                        (cons (gsr-str-row "T0 the fixture ran to exit 0 with stderr empty, its dom block whole and `end` last"
+                                (pv-meaning "tools/test/samples/e221_refresh_fixture.chiral's header: dsec, 256 d lines of 3,099 bytes, the tail, end")
+                                "ran exit 0, stderr 0, layout true, end true"
+                                (case r
+                                  ((gj-ran x out err)
+                                    (str-cat "ran " (str-cat (obs-show x) (str-cat ", stderr " (str-cat (i64->str (str-len (gj-obs-text err)))
+                                      (str-cat ", layout " (str-cat (case lay (true "true") (false "false"))
+                                        (str-cat ", end " (case (str-eq (gsr-nth (- (length Str tail) 1) tail) "end") (true "true") (false "false"))))))))))
+                                  (_ (gj-run-show r))))
+                        (cons (gsr-str-row "TB EXP (TSSDRAFT:290-321) and LOG (:340-371) parse to 256 byte entries each"
+                                (pv-fixed "TSSDRAFT.txt:290-321, :340-371" (str->bytes "")) "true" (case tok (true "true") (false "false")))
+                        (cons (gsr-str-row "RT2 k = 2 kept: on 65,536 rows each new share is s xor 91x (x = 1..3) and sr-join 2 2 gives s"
+                                (pv-meaning "a fresh split of the same s keeps its free term (SHAMIR79:181-183); references by TSSDRAFT EXP/LOG lookup")
+                                "share-bad 0 join-bad 0" (str-cat (gsr-n "share-bad" yb) (gsr-n " join-bad" jb)))
+                        (cons (gsr-str-row "RT3 k = 3 kept: the five new shares are Horner of (s, 7, 200), every printed join gives s"
+                                (pv-meaning "Lagrange at zero over any 3 points of a degree-2 polynomial is its free term (SHAMIR79:97-99)")
+                                "shares 5 bad 0; joins 3 bad 0"
+                                (str-cat (gsr-k3-shares t k3s (gsr-all "k3-sh" tail) 1 0)
+                                  (str-cat "; " (gsr-k3-joins (gsr-get "k3-sec" tail) (gsr-all "k3-j" tail) 0 0))))
+                        (cons (gsr-str-row "RI re-issue is exact: at x = 3 it is s xor 3*91 on 65,536 rows, index (2,3); at x = 5 it is the k3 reference"
+                                (pv-meaning "interpolation at x_j through t points of the split is the split's share at x_j (SLIP39:134)")
+                                "x3-bad 0 x3-idx-bad 0; x5 ri-ok 5 5 bad 0"
+                                (str-cat (gsr-n "x3-bad" rb)
+                                  (str-cat (case lay (true (gsr-n " x3-idx-bad" (gsr-idx-bad o 0 1 0))) (false " x3-idx-bad ?"))
+                                    (str-cat "; x5 " (str-cat (gsr-nth 0 kri) (str-cat " " (str-cat (gsr-nth 1 kri) (str-cat " " (str-cat (gsr-nth 2 kri)
+                                      (gsr-n " bad" (gsr-k3-cnt t k3s (str->bytes (gsr-nth 3 kri)) 5 0 0)))))))))))
+                        (cons (gsr-str-row "MX the raw stale mix gives s on exactly the 256 rows a1 = 91 and no other; the real mix is sj-mixed 1 2 on all 256 splits"
+                                (pv-meaning "pieces of two editions do not combine (SHAMIR79:185-186); under a fresh split they coincide only where a1 = 91 (SPEC §2 probe rf3)")
+                                "s-rows 256 off-91 0 not-mixed 0" (str-cat (gsr-n "s-rows" fe) (str-cat (gsr-n " off-91" fo) (gsr-n " not-mixed" mb))))
+                        (cons (gsr-str-row "IX every new share carries the new index; the old set after its refresh is sj-stale, rf-stale, ri-stale; a 1 -> 2 -> 3 chain joins"
+                                (pv-meaning "the split index is the run-time guard against a stale set (design Q8; translation §4 row 14)")
+                                (str-cat "idx-bad 0; join sj-stale 1 2; refresh rf-stale 1 2; reissue ri-stale 1 2; chain sj-ok " (gsr-get "rr-sec" tail))
+                                (str-cat (case lay (true (gsr-n "idx-bad" (gsr-idx-bad o 0 0 0))) (false "idx-bad ?"))
+                                  (str-cat "; join " (str-cat (gsr-get "ix join" tail) (str-cat "; refresh " (str-cat (gsr-get "ix refresh" tail)
+                                    (str-cat "; reissue " (str-cat (gsr-get "ix reissue" tail) (str-cat "; chain " (gsr-get "ix chain" tail))))))))))
+                        (cons (gsr-ref tail "ri-x0" "ri-zero" "re-issue at x = 0 is refused: f(0) is the secret")
+                        (cons (gsr-ref tail "ri-xn1" "ri-undecl 4" "re-issue at x = n + 1 is refused: an undeclared holder")
+                        (cons (gsr-ref tail "ri-xneg" "ri-undecl -1" "re-issue at x = -1 is refused: an undeclared holder")
+                        (cons (gsr-ref tail "sj-mix" "sj-mixed 1 2" "a join over two indices is refused (translation §4 row 14)")
+                        (cons (gsr-ref tail "rf-mix" "rf-mixed 1 2" "a refresh over two indices is refused (translation §4 row 14)")
+                        (cons (gsr-ref tail "ri-mix" "ri-mixed 1 2" "a re-issue over two indices is refused (translation §4 row 14)")
+                        (cons (gsr-ref tail "rf-eq" "rf-noclimb 2 2" "a refresh to the same index is refused: the index climbs (SPEC §1)")
+                        (cons (gsr-ref tail "rf-down" "rf-noclimb 2 1" "a refresh to a lower index is refused: an index that recurs re-admits an old set (SPEC §1)")
+                        (cons (gsr-ref tail "rf-short" "rf-join j-short 1 2" "a refresh of t - 1 shares carries E220's j-short whole")
+                        (cons (gsr-ref tail "rf-coefs" "rf-split spl-coefs 3 16" "a refresh with a short coefficient string carries E220's spl-coefs whole")
+                        (cons (gsr-ref tail "ri-stale" "ri-stale 1 2" "a re-issue from the old set is refused (design Q8)")
+                        (cons (gsr-str-row "RR no reuse: each new share differs from the old at its x in every byte, and the old-new mix does not give s"
+                                (pv-meaning "fresh coefficients give pieces independent of the old (FD-106 item 2, derived, unpinned)")
+                                "pairs 3 agree 0; mix not s"
+                                (str-cat (gsr-rr-pairs (gsr-all "rr-old" tail) (gsr-all "rr-new" tail) 0 0)
+                                  (str-cat "; mix " (case (str-eq (gsr-get "rr-mix" tail) (str-cat "j-ok " (gsr-get "rr-sec" tail)))
+                                                      (true "gives s") (false (case (=i (str-len (gsr-get "rr-sec" tail)) 32) (true "not s") (false "?")))))))
+                              (the (List GsrRow) nil))))))))))))))))))))))))))))))))
+
+(def gsr-run-deadline Deadline (dl-ms 120000))
+
+(def gsr-pass? (-> GsrRow Bool)
+  (lam (r) (case r ((gsr-row l e got) (case (ex-check e got) ((ck-pass) true) (_ false))))))
+
+(def gsr-first-word (-> Str Str)
+  (lam (s) (let (i (str-find s " ")) (case (<i i 0) (true s) (false (str-sub s 0 i))))))
+
+(declare gsr-reds (-> (List GsrRow) Str))
+(def gsr-reds
+  (lam (rs)
+    (case rs
+      (nil "")
+      ((cons r q)
+        (case (gsr-pass? r)
+          (true (gsr-reds q))
+          (false (case r ((gsr-row l e g) (str-cat (gsr-first-word l) (str-cat " " (gsr-reds q)))))))))))
+
+(declare gsr-print (=> GjCount (List GsrRow) GjCount))
+(def gsr-print
+  (lam (c rs)
+    (case rs
+      (nil c)
+      ((cons r q) (case r ((gsr-row l e g) (gsr-print (gj-row c l e g) q)))))))
+
+; ---- the mutants -----------------------------------------------------------
+; each pinned on its whole red set, measured 2026-10-08 and checked against the
+; SPEC's §4 mutant column. Two red more rows than that column names:
+;   M-OLDIX wraps the new shares at index 1, so with cur = 2 every later call
+;   reads them stale: the joins of RT2, RT3 and RI refuse, IX and MX lose their
+;   index, the mixed sets are no longer mixed, and the refusal rows that need a
+;   current set (rf-short, rf-coefs) answer rf-stale first.
+;   M-KEEP never calls sh-split, so the shares are the old polynomial's: RT2,
+;   RT3, RI and RR red as the SPEC says, MX's forged mix gives s on every row,
+;   and rf-coefs reads rf-ok, no split refusal being reachable.
+(def gsr-pinned (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "M-OLDIX")  "RT2 RT3 RI MX IX RF-sj-mix RF-rf-mix RF-ri-mix RF-rf-short RF-rf-coefs ")
+          ((str-eq label "M-CLIMB")  "RF-rf-down ")
+          ((str-eq label "M-WX")     "RI ")
+          ((str-eq label "M-X0")     "RF-ri-x0 ")
+          ((str-eq label "M-MIX")    "MX RF-sj-mix RF-rf-mix RF-ri-mix ")
+          ((str-eq label "M-STALE")  "IX ")
+          ((str-eq label "M-KEEP")   "RT2 RT3 RI MX RF-rf-coefs RR ")
+          ((str-eq label "M-REUSE")  "RR ")
+          ((str-eq label "M-LIN")    "C1 ")
+          (else "?"))))
+
+(def gsr-what (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "M-OLDIX")  "the refresh wraps its shares at the old index six")
+          ((str-eq label "M-CLIMB")  "the climb (<i cur nix) weakened to (not (=i cur nix)), the design's i' != i")
+          ((str-eq label "M-WX")     "re-issue evaluates at x + 1")
+          ((str-eq label "M-X0")     "re-issue's x = 0 test compares against 999")
+          ((str-eq label "M-MIX")    "the index scan's mixed arm continues")
+          ((str-eq label "M-STALE")  "the six = cur comparison in sr-join and sr-refresh is true")
+          ((str-eq label "M-KEEP")   "the refresh re-evaluates the old polynomial at 1..n instead of splitting")
+          ((str-eq label "M-REUSE")  "the fixture's rr new coefficients set to the old")
+          ((str-eq label "M-LIN")    "sr-refresh's set at omega, not quantity 1")
+          (else "an unknown mutant"))))
+
+(def gsr-mut-row (=> GjCount GsrTab Str Str GjCount)
+  (lam (c tb cc line)
+    (let (w (gsr-words line))
+      (let (label (gsr-nth 0 w))
+        (let (lab (str-cat label (str-cat " " (gsr-what label))))
+          (let (base (gsr-read (gsr-nth 2 w)))
+            (let (mut (gsr-read (gsr-nth 3 w)))
+              (case (or (=i (blen base) 0) (str-eq (bytes->str base) (bytes->str mut)))
+                (true (gj-fail c lab "the mutant source is empty or equal to the base: the edit changed nothing"))
+                (false
+                  (case (=i (str-len (gsr-nth 1 w)) 0)
+                    (true (gj-fail c lab "no mutant fixture was built; an unbuilt mutant measures nothing"))
+                    (false
+                      (let (r (gj-run (gsr-nth 1 w) gsr-run-deadline gr-none))
+                        (let (reds (gsr-reds (append GsrRow (gsr-rows tb r) (gsr-c-rows cc (gsr-nth 4 w) (gsr-nth 5 w)))))
+                          (case (=i (str-len reds) 0)
+                            (true (gj-fail c lab "survived: every row green"))
+                            (false
+                              (case (str-eq reds (gsr-pinned label))
+                                (true (gj-ok c (str-cat lab (str-cat ": RUN, killed, red set [" (str-cat reds "]")))))
+                                (false (gj-fail c lab (str-cat "red set [" (str-cat reds (str-cat "], pinned [" (str-cat (gsr-pinned label) "]"))))))))))))))))))))))
+
+(declare gsr-muts (=> GjCount GsrTab Str (List Str) GjCount))
+(def gsr-muts
+  (lam (c tb cc ms)
+    (case ms
+      (nil c)
+      ((cons m r) (gsr-muts (gsr-mut-row c tb cc m) tb cc r)))))
+
+(def gsr-mut-names Str "M-OLDIX M-CLIMB M-WX M-X0 M-MIX M-STALE M-KEEP M-LIN M-REUSE ")
+
+(declare gsr-labels (-> (List Str) Str))
+(def gsr-labels
+  (lam (ms) (case ms (nil "") ((cons m r) (str-cat (gsr-nth 0 (gsr-words m)) (str-cat " " (gsr-labels r)))))))
+
+(def gate-shamir-refresh-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (tb (gsr-tab-read (gsr-get "tss" ls)))
+        (let (cc (gsr-get "cc" ls))
+          (let (r (gj-run (gsr-get "fixture" ls) gsr-run-deadline gr-none))
+            (let (c1 (gsr-print gj-zero (append GsrRow (gsr-rows tb r) (gsr-c-rows cc (gsr-get "c1" ls) (gsr-get "c2" ls)))))
+              (let (c2 (case (str-eq (gsr-get "mode" ls) "full")
+                         (true
+                           (let (ms (gsr-all "mut" ls))
+                             (gsr-muts
+                               (gj-row c1 "M0 the nine mutants SPEC §4 names are each handed in once"
+                                 (ex (obk-given "M0") (ob-bytes (str->bytes gsr-mut-names)) (pv-meaning "docs/elements/specs/E221-shares-refreshed-re-issued-over-SPEC.md §4 Mutant"))
+                                 (ob-bytes (str->bytes (gsr-labels ms))))
+                               tb cc ms)))
+                         (false c1)))
+                (gj-tally "shamir-refresh" c2)))))))))

@@ -3,8 +3,8 @@ element: E221
 slug: shares-refreshed-re-issued-over
 title: "**Shares refreshed and re-issued over E220: refresh consumes k shares of one split, rebuilds inside the ceremony, and splits the same …"
 design: arcs/parts/crypto-primitives-K62.md
-status: audited
-updated: 2026-10-04
+status: implemented
+updated: 2026-10-08
 ---
 
 # E221 SPEC: **Shares refreshed and re-issued over E220: refresh consumes k shares of one split, rebuilds inside the ceremony, and splits the same …
@@ -212,6 +212,18 @@ named and left open, and no step needs one of them answered.
   - `rf2`, `rf3` and `cur` re-run from a scratch root against the module, as a
     smoke test only.
 - **Size:** M, about 110 lines.
+- ⚑ **Built 2026-10-08** (`abe9167`). A scratch root refreshed at (2, 3), read
+  the old set back as `sj-stale`, re-issued at 3 equal to the new share 3, and
+  answered `rf-noclimb` and `ri-zero`; a quantity-1 caller compiled once and was
+  refused twice. Blob 897,657 B identical, `(module crypto/` 0.
+- ⚑ **2026-10-08, against the tree.**
+  - **A variable pattern arm does not bind.** `(r (sj-join r))` loads as
+    `unknown name r`, so each pass-through binds the result with `let` and
+    cases it with `_`.
+  - **`sr-reissue` also refuses x > 255** as `ri-undecl`, beside x < 0 and
+    x > n, so no x reaches E220's join that its `j-badx` would refuse.
+  - **`sr-at-all`** evaluates the joined polynomial at 1..n. Only M-KEEP calls
+    it, so the M-KEEP rewrite is one needle.
 
 ### Step 2: the fixture, the front end, the judge and the run-time rows. **Waits on E208** (steps 1 to 3), **the bounded child run of `records/author-calls.md:703`** (its roster row not yet opened), and step 1
 - **Target:**
@@ -310,6 +322,23 @@ named and left open, and no step needs one of them answered.
   E208 would be a shell gate, which `:546` forbids. Drafts can sit under
   `tools/test/samples/_wip/`, which nothing dispatches.
 - **Size:** M to L. About 140 fixture lines, 260 judge lines and 50 shell lines.
+- ⚑ **Built 2026-10-08, against the tree.**
+  - **The phase number is 43.** 41 is E208's and 42 is E220's.
+  - **The judge holds its own table parser.** E220's step 3 landed its parser
+    inside `prog/gate-shamir.chiral`, not as a module, so the judge parses
+    TSSDRAFT:290-321 and :340-371 itself and builds the product table from them.
+  - **The `dom` block is fixed-layout and read by offset**: 518 bytes of
+    `dsec`, then 256 lines of 3,099 bytes. The capture is 799,871 B, and
+    `gj-run` held it whole, so no split by a1 range was needed.
+  - **The `ix` and `ref` sections run over a 16-byte secret**, the `rr` set's.
+    RF holds eleven rows: re-issue at 0, at n + 1 and at −1; a mixed set to
+    each entry; refresh at nix = cur and nix < cur; t − 1 shares; a short
+    coefficient string; and re-issue from the old set.
+  - **M-OLDIX and M-KEEP red more rows than §4 names.** M-OLDIX wraps the new
+    shares at index 1. With cur = 2, every later call reads them as stale, so
+    RT2, RT3, RI, MX, IX, three RF-mix rows, RF-rf-short and RF-rf-coefs go
+    red. M-KEEP never calls `sh-split`, so MX's forged mix gives s on every
+    row, and RF-rf-coefs reads `rf-ok`. Each red set is pinned whole.
 
 ### Step 3: the compile rows. Waits on step 2
 - **Target:** `tools/test/samples/e221_c1_once.chiral` and
@@ -326,6 +355,13 @@ named and left open, and no step needs one of them answered.
   - C2 stays refused under M-LIN. It is the refusal row and convicts no
     mutant, which is recorded as such.
 - **Size:** S, about 30 sample lines and 40 judge lines.
+- ⚑ **Built 2026-10-08, against the tree.** The compiler reads its blob only
+  on stdin, and a `gj-run` child inherits the judge's stdin, already at EOF.
+  The C rows therefore run `gj-run-argv` over `/bin/sh -c 'exec "$0" <"$1"
+  >/dev/null' CC BLOB`. The shell only opens the file. The exit code and stderr
+  are the compiler's, and the verdict is the judge's. The front end resolves
+  each blob per lib/, base and mutant, and passes paths only. C2's refusal row
+  is `ex-has` on the compiler's stderr. M-LIN reds C1 alone.
 
 ### Owed alongside, by the implement run
 - The E221 row in `docs/elements/ledger.md` and its rung in

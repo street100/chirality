@@ -1,0 +1,19 @@
+; e221_c2_twice.chiral -- E221's compile row C2 (SPEC §3 step 3). The C1
+; caller, binding a (List RShare) at quantity 1, refreshes it TWICE. It must be
+; refused at load with `linear binder usage mismatch`; prog/gate-shamir-refresh.chiral
+; compiles it and reads stderr. It is the refusal row and convicts no mutant.
+; A caller binding the set at omega would compile (PRB-113, SPEC §4).
+(import "prelude/prelude")
+(import "prelude/list")
+(import "crypto/prim")
+(import "crypto/shamir")
+(import "crypto/shamir-refresh")
+
+(declare e221-twice (-> (1 l (List RShare)) I64))
+(def e221-twice
+  (lam (l)
+    (case (sr-refresh 1 2 3 pm-empty 2 l)
+      ((rf-ok q) (case (sr-refresh 1 2 3 pm-empty 3 l) ((rf-ok p) 1) (_ 3)))
+      (_ 2))))
+
+(def compile-main (=> I64 I64) (lam (n) (e221-twice (the (List RShare) nil))))

@@ -1,0 +1,256 @@
+; e221_refresh_fixture.chiral -- E221's fixture (SPEC §3 step 2). It imports
+; crypto/shamir-refresh and crypto/shamir, PRINTS what they compute, and
+; asserts nothing: it always exits 0, so a mutant cannot pass by rechecking its
+; own arithmetic (the tools/test/crypto.sh:13-16 idiom). Every verdict is a row
+; of prog/gate-shamir-refresh.chiral, which reads this output and imports no
+; crypto module. Built by tools/test/shamir-refresh.sh with $CC, against lib/
+; and against one scratch lib/ per module mutant.
+;
+; Output, every value lowercase hex. First a FIXED-LAYOUT block the judge reads
+; by offset (no line split over 790 KB):
+;   dsec <512 hex>\n          the dom secret, bytes 0..255
+;   256 `d` lines, a1 = 0..255, each 3,099 bytes:
+;     "d " IDX " " Y1 " " Y2 " " Y3 " " J " " RI " " FG " " M "\n"
+;     IDX  16 hex: (six, px) of new shares 1, 2, 3 and of the re-issued share,
+;          two digits each, or `zz`
+;     Y1..Y3  the new shares' py: the old split (index 1, coefficient a1 in
+;          every byte) refreshed at cur 1 -> nix 2 under coefficient 91
+;     J    sr-join 2 2 over the first two new shares
+;     RI   sr-reissue 2 2 3 3 over the new set
+;     FG   E220's raw sh-join 2 of the forged mix: old py at x = 1, new py at x = 2
+;     M    `1` when sr-join 2 2 of the real mix (old rshare x = 1, new rshare
+;          x = 2) is exactly sj-mixed 1 2, else `0`
+;     Each 512-hex field is `z` x 512 when its call refused or its length is off.
+; Then lines:
+;   k3-sec <hex>              the k3 secret; old coefficients (19, 83), new (7, 200)
+;   k3-sh <six> <x> <hex>     each new share of the (3, 5) refresh
+;   k3-j <which> <ctor-or-hex>  sr-join 2 3 over first, last, interleaved triples
+;   k3-ri <six> <x> <hex>     sr-reissue 2 3 5 5 over the first three
+;   ix <name> <ctor>          the old set offered again after its refresh
+;   ref <name> <ctor> <fields...>   one call per refusal
+;   rr-sec / rr-old <x> / rr-new <x> / rr-mix   the reuse section
+;   end
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "crypto/prim")
+(import "crypto/shamir")
+(import "crypto/shamir-refresh")
+
+; ─── hex text ───────────────────────────────────────────────────────────────
+(def fz-nib (-> I64 Str) (lam (v) (str-sub "0123456789abcdef" (band v 15) (+ (band v 15) 1))))
+
+(declare fz-hexk (-> I64 I64 Str))
+(def fz-hexk
+  (lam (v k)
+    (case (<i 0 k)
+      (true (str-cat (fz-hexk (shr v 4) (- k 1)) (fz-nib v)))
+      (false ""))))
+
+(declare fz-bhex-go (-> Bytes I64 I64 Str))
+(def fz-bhex-go
+  (lam (b lo hi)
+    (case (<i (- hi lo) 2)
+      (true (case (<i lo hi) (true (fz-hexk (bget b lo) 2)) (false "")))
+      (false (let (mid (/ (+ lo hi) 2)) (str-cat (fz-bhex-go b lo mid) (fz-bhex-go b mid hi)))))))
+(def fz-bhex (-> Bytes Str) (lam (b) (fz-bhex-go b 0 (blen b))))
+
+(declare fz-zs (-> I64 Str))
+(def fz-zs (lam (k) (case (<i k 2) (true (case (=i k 1) (true "z") (false ""))) (false (let (h (fz-zs (/ k 2))) (str-cat h (str-cat h (fz-zs (% k 2)))))))))
+
+; a 256-byte value as 512 hex, or 512 `z`
+(def fz-f512 (-> Bytes Str) (lam (b) (case (=i (blen b) 256) (true (fz-bhex b)) (false (fz-zs 512)))))
+
+(def fz-line (=> Str Unit) (lam (s) (put (str-cat s "\n"))))
+
+; n bytes, byte i = (seed + mul * i) mod 256, built by halves
+(declare fz-gen (-> I64 I64 I64 I64 Bytes))
+(def fz-gen
+  (lam (seed mul lo hi)
+    (case (<i (- hi lo) 2)
+      (true (case (<i lo hi) (true (pm-b1 (band (+ seed (* mul lo)) 255))) (false pm-empty)))
+      (false (let (mid (/ (+ lo hi) 2)) (bcat (fz-gen seed mul lo mid) (fz-gen seed mul mid hi)))))))
+
+; the two-byte pattern (a, b) repeated k times
+(declare fz-pair (-> I64 I64 I64 Bytes))
+(def fz-pair
+  (lam (a b k)
+    (case (<i k 2)
+      (true (case (=i k 1) (true (bcat (pm-b1 a) (pm-b1 b))) (false pm-empty)))
+      (false (let (h (fz-pair a b (/ k 2))) (bcat h (bcat h (fz-pair a b (% k 2)))))))))
+
+; ─── the outcomes as text ───────────────────────────────────────────────────
+(def fz-i (-> I64 Str) (lam (v) (i64->str v)))
+(def fz-2 (-> Str I64 I64 Str) (lam (c a b) (str-cat c (str-cat " " (str-cat (fz-i a) (str-cat " " (fz-i b)))))))
+
+(def fz-join (-> JoinR Str)
+  (lam (r)
+    (case r
+      ((j-ok s)      (str-cat "j-ok " (fz-bhex s)))
+      ((j-short h n) (fz-2 "j-short" h n))
+      ((j-dupx x)    (str-cat "j-dupx " (fz-i x)))
+      ((j-badx x)    (str-cat "j-badx " (fz-i x)))
+      ((j-len p)     (str-cat "j-len " (fz-i p))))))
+
+(def fz-split (-> SplitR Str)
+  (lam (r)
+    (case r
+      ((spl-ok ss)     (str-cat "spl-ok " (fz-i (sh-len ss))))
+      ((spl-thresh t)  (str-cat "spl-thresh " (fz-i t)))
+      ((spl-count n)   (str-cat "spl-count " (fz-i n)))
+      ((spl-coefs h n) (fz-2 "spl-coefs" h n)))))
+
+(def fz-sj (-> SJoinR Str)
+  (lam (r)
+    (case r
+      ((sj-ok s)      (str-cat "sj-ok " (fz-bhex s)))
+      ((sj-stale h c) (fz-2 "sj-stale" h c))
+      ((sj-mixed a b) (fz-2 "sj-mixed" a b))
+      ((sj-join j)    (str-cat "sj-join " (fz-join j))))))
+
+(def fz-rshare (-> RShare Str)
+  (lam (r) (case r ((rshare i s) (str-cat (fz-i i) (str-cat " " (str-cat (fz-i (sh-x s)) (str-cat " " (fz-bhex (sh-y s))))))))))
+
+(def fz-rf (-> RefreshR Str)
+  (lam (r)
+    (case r
+      ((rf-ok l)        (str-cat "rf-ok " (fz-i (length RShare l))))
+      ((rf-stale h c)   (fz-2 "rf-stale" h c))
+      ((rf-mixed a b)   (fz-2 "rf-mixed" a b))
+      ((rf-noclimb c n) (fz-2 "rf-noclimb" c n))
+      ((rf-join j)      (str-cat "rf-join " (fz-join j)))
+      ((rf-split q)     (str-cat "rf-split " (fz-split q))))))
+
+(def fz-ri (-> ReissueR Str)
+  (lam (r)
+    (case r
+      ((ri-ok s)       (str-cat "ri-ok " (fz-rshare s)))
+      ((ri-zero)       "ri-zero")
+      ((ri-undecl x)   (str-cat "ri-undecl " (fz-i x)))
+      ((ri-stale h c)  (fz-2 "ri-stale" h c))
+      ((ri-mixed a b)  (fz-2 "ri-mixed" a b))
+      ((ri-join j)     (str-cat "ri-join " (fz-join j))))))
+
+(def fz-rl (-> RefreshR (List RShare)) (lam (r) (case r ((rf-ok l) l) (_ (the (List RShare) nil)))))
+
+(def fz-sl (-> SplitR (List Share)) (lam (r) (case r ((spl-ok l) l) (_ (the (List Share) nil)))))
+
+(declare fz-nth (-> I64 (List RShare) (List RShare)))
+(def fz-nth
+  (lam (i l)
+    (case l
+      (nil l)
+      ((cons s r) (case (=i i 0) (true (cons s (the (List RShare) nil))) (false (fz-nth (- i 1) r)))))))
+
+; the share at position i, or a placeholder share at index -1
+(def fz-at (-> I64 (List RShare) RShare)
+  (lam (i l) (case (fz-nth i l) ((cons s r) s) (nil (rshare (- 0 1) (share 0 pm-empty))))))
+
+(def fz-two (-> RShare RShare (List RShare)) (lam (a b) (cons a (cons b (the (List RShare) nil)))))
+(def fz-three (-> RShare RShare RShare (List RShare)) (lam (a b c) (cons a (cons b (cons c (the (List RShare) nil))))))
+
+; two hex digits of a small value, or zz outside 0..255
+(def fz-h2 (-> I64 Str) (lam (v) (case (and (<=i 0 v) (<i v 256)) (true (fz-hexk v 2)) (false "zz"))))
+
+(def fz-idx (-> RShare Str) (lam (r) (case r ((rshare i s) (str-cat (fz-h2 i) (fz-h2 (sh-x s)))))))
+
+(def fz-y (-> RShare Bytes) (lam (r) (sh-y (sr-sh r))))
+
+; ─── dom: k = 2 over every a1 ───────────────────────────────────────────────
+(def fz-dsec Bytes (fz-gen 0 1 0 256))
+(def fz-new91 Bytes (fz-gen 91 0 0 256))
+
+; the old split at index 1 under coefficient a1 in every byte
+(def fz-old (-> Bytes Bytes I64 (List RShare))
+  (lam (sec coefs i) (sr-wrap i (fz-sl (sh-split sec 2 3 coefs)))))
+
+(def fz-dline (=> I64 Unit)
+  (lam (a1)
+    (let (old (fz-old fz-dsec (fz-gen a1 0 0 256) 1))
+      (let (o1 (fz-at 0 old))
+        (let (nw (fz-rl (sr-refresh 1 2 3 fz-new91 2 (fz-old fz-dsec (fz-gen a1 0 0 256) 1))))
+          (let (n1 (fz-at 0 nw))
+            (let (n2 (fz-at 1 nw))
+              (let (n3 (fz-at 2 nw))
+                (let (j (case (sr-join 2 2 (fz-two n1 n2)) ((sj-ok s) s) (_ pm-empty)))
+                  (let (ri (case (sr-reissue 2 2 3 3 nw) ((ri-ok s) s) (_ (rshare (- 0 1) (share 0 pm-empty)))))
+                    (let (fg (case (sh-join 2 (cons (sr-sh o1) (cons (sr-sh n2) (the (List Share) nil)))) ((j-ok s) s) (_ pm-empty)))
+                      (let (m (case (sr-join 2 2 (fz-two o1 n2)) ((sj-mixed a b) (case (and (=i a 1) (=i b 2)) (true "1") (false "0"))) (_ "0")))
+                        (fz-line (str-join " " (cons "d" (cons (str-cat (fz-idx n1) (str-cat (fz-idx n2) (str-cat (fz-idx n3) (fz-idx ri))))
+                                   (cons (fz-f512 (fz-y n1)) (cons (fz-f512 (fz-y n2)) (cons (fz-f512 (fz-y n3))
+                                   (cons (fz-f512 j) (cons (fz-f512 (fz-y ri)) (cons (fz-f512 fg)
+                                   (cons m (the (List Str) nil))))))))))))))))))))))))
+
+(declare fz-dom (=> I64 Unit))
+(def fz-dom
+  (lam (a1)
+    (case (<i a1 256)
+      (true (do (fz-dline a1) (fz-dom (+ a1 1))))
+      (false unit))))
+
+; ─── k3: (t, n) = (3, 5) ────────────────────────────────────────────────────
+(def fz-k3sec Bytes (fz-gen 5 13 0 256))
+
+(declare fz-sh-lines (=> Str (List RShare) Unit))
+(def fz-sh-lines
+  (lam (tag l)
+    (case l
+      (nil unit)
+      ((cons s r) (do (fz-line (str-cat tag (fz-rshare s))) (fz-sh-lines tag r))))))
+
+(def fz-k3 (=> Unit Unit)
+  (lam (u)
+    (let (nw (fz-rl (sr-refresh 4 3 5 (fz-pair 7 200 256) 5
+                (sr-wrap 4 (fz-sl (sh-split fz-k3sec 3 5 (fz-pair 19 83 256)))))))
+      (do (fz-line (str-cat "k3-sec " (fz-bhex fz-k3sec)))
+          (fz-sh-lines "k3-sh " nw)
+          (fz-line (str-cat "k3-j first " (fz-sj (sr-join 5 3 (fz-three (fz-at 0 nw) (fz-at 1 nw) (fz-at 2 nw))))))
+          (fz-line (str-cat "k3-j last " (fz-sj (sr-join 5 3 (fz-three (fz-at 2 nw) (fz-at 3 nw) (fz-at 4 nw))))))
+          (fz-line (str-cat "k3-j mixed " (fz-sj (sr-join 5 3 (fz-three (fz-at 4 nw) (fz-at 0 nw) (fz-at 2 nw))))))
+          (fz-line (str-cat "k3-ri " (fz-ri (sr-reissue 5 3 5 5 (fz-three (fz-at 0 nw) (fz-at 1 nw) (fz-at 2 nw))))))))))
+
+; ─── rr, ix, ref: a 16-byte secret ──────────────────────────────────────────
+(def fz-rrsec Bytes (fz-gen 40 7 0 16))
+; old and new differ in every byte: (3 + 29 i) and (4 + 31 i) mod 256 differ
+; for i in 0..15. M-REUSE edits the new string to the old.
+(def fz-rr-old Bytes (fz-gen 3 29 0 16))
+(def fz-rr-new Bytes (fz-gen 4 31 0 16))
+
+(def fz-rrold (List RShare) (fz-old fz-rrsec fz-rr-old 1))
+
+(def fz-ref (=> Str Str Unit) (lam (name v) (fz-line (str-cat "ref " (str-cat name (str-cat " " v))))))
+
+(def fz-rest (=> Unit Unit)
+  (lam (u)
+    (let (nw (fz-rl (sr-refresh 1 2 3 fz-rr-new 2 (fz-old fz-rrsec fz-rr-old 1))))
+      (let (mix (fz-two (fz-at 0 fz-rrold) (fz-at 1 nw)))
+        (do (fz-line (str-cat "rr-sec " (fz-bhex fz-rrsec)))
+            (fz-sh-lines "rr-old " fz-rrold)
+            (fz-sh-lines "rr-new " nw)
+            (fz-line (str-cat "rr-mix " (fz-join (sh-join 2 (cons (sr-sh (fz-at 0 fz-rrold)) (cons (sr-sh (fz-at 1 nw)) (the (List Share) nil)))))))
+            (fz-line (str-cat "ix join " (fz-sj (sr-join 2 2 fz-rrold))))
+            (fz-line (str-cat "ix refresh " (fz-rf (sr-refresh 2 2 3 fz-rr-new 3 (fz-old fz-rrsec fz-rr-old 1)))))
+            (fz-line (str-cat "ix reissue " (fz-ri (sr-reissue 2 2 3 3 fz-rrold))))
+            (fz-line (str-cat "ix chain " (fz-sj (sr-join 3 2 (fz-rl (sr-refresh 2 2 3 fz-rr-old 3 (fz-rl (sr-refresh 1 2 3 fz-rr-new 2 (fz-old fz-rrsec fz-rr-old 1)))))))))
+            (fz-ref "ri-x0"    (fz-ri (sr-reissue 2 2 3 0 nw)))
+            (fz-ref "ri-xn1"   (fz-ri (sr-reissue 2 2 3 4 nw)))
+            (fz-ref "ri-xneg"  (fz-ri (sr-reissue 2 2 3 (- 0 1) nw)))
+            (fz-ref "sj-mix"   (fz-sj (sr-join 2 2 mix)))
+            (fz-ref "rf-mix"   (fz-rf (sr-refresh 2 2 3 fz-rr-new 3 (fz-two (fz-at 0 fz-rrold) (fz-at 1 nw)))))
+            (fz-ref "ri-mix"   (fz-ri (sr-reissue 2 2 3 3 mix)))
+            (fz-ref "rf-eq"    (fz-rf (sr-refresh 2 2 3 fz-rr-new 2 (fz-rl (sr-refresh 1 2 3 fz-rr-new 2 (fz-old fz-rrsec fz-rr-old 1))))))
+            (fz-ref "rf-down"  (fz-rf (sr-refresh 2 2 3 fz-rr-new 1 (fz-rl (sr-refresh 1 2 3 fz-rr-new 2 (fz-old fz-rrsec fz-rr-old 1))))))
+            (fz-ref "rf-short" (fz-rf (sr-refresh 2 2 3 fz-rr-new 3 (cons (fz-at 0 nw) (the (List RShare) nil)))))
+            (fz-ref "rf-coefs" (fz-rf (sr-refresh 2 2 3 (fz-gen 1 1 0 3) 3 (fz-rl (sr-refresh 1 2 3 fz-rr-new 2 (fz-old fz-rrsec fz-rr-old 1))))))
+            (fz-ref "ri-stale" (fz-ri (sr-reissue 2 2 3 3 fz-rrold))))))))
+
+(def compile-main (=> I64 I64)
+  (lam (n)
+    (do (fz-line (str-cat "dsec " (fz-bhex fz-dsec)))
+        (fz-dom 0)
+        (fz-k3 unit)
+        (fz-rest unit)
+        (fz-line "end")
+        0)))

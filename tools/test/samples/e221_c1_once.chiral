@@ -1,0 +1,16 @@
+; e221_c1_once.chiral -- E221's compile row C1 (SPEC §3 step 3). A caller that
+; binds a (List RShare) at quantity 1 and refreshes it once. It must compile;
+; prog/gate-shamir-refresh.chiral compiles it and reads the exit code. Under
+; M-LIN (sr-refresh's set at omega) the caller's binder is never consumed at 1,
+; and the load refuses it (SPEC §2 probe c-once-mlin).
+(import "prelude/prelude")
+(import "prelude/list")
+(import "crypto/prim")
+(import "crypto/shamir")
+(import "crypto/shamir-refresh")
+
+(declare e221-once (-> (1 l (List RShare)) I64))
+(def e221-once
+  (lam (l) (case (sr-refresh 1 2 3 pm-empty 2 l) ((rf-ok q) 1) (_ 2))))
+
+(def compile-main (=> I64 I64) (lam (n) (e221-once (the (List RShare) nil))))
