@@ -1,0 +1,684 @@
+; gate-shamir.chiral -- E220's native judge (docs/elements/specs/E220-shamir-over-gf-256-held-SPEC.md
+; §3 steps 3 to 5, §4). A raw entry module (records/author-calls.md:698), its
+; entry `gate-shamir-main`, built by tools/test/judge.sh's `judge_build` with the
+; promoted binary and run last by tools/test/shamir.sh, which hands it its
+; inputs on stdin as `<key> <value>` lines:
+;
+;   fixture <elf>          tools/test/samples/e220_shamir_fixture.chiral, built
+;                          with $CC against lib/
+;   tss <path> / tss-meta <path>        .planning/sources/TSSDRAFT.txt and .meta
+;   fips <path> / fips-meta <path>      .planning/sources/FIPS197.txt and .meta
+;   tss-line <name> <n>    a TSSDRAFT line read in place: secret, share1, share2
+;   fips-line <n>          a FIPS197 product line read in place (two of them)
+;   mut <label> <elf> <base-src> <mut-src>   a module mutant: the fixture built
+;                          over a scratch lib/ with one edit, and the file it edited
+;   mode full              run the mutant rows
+;
+; The judge imports neither crypto module and never runs a field multiply of
+; its own: every product it reads is the fixture's, and the references are the
+; pins (SPEC §2). It holds no transcription of a published value; each is read
+; from its pin line.
+;
+;   T0  the fixture's stdout whole: 256 `m` lines of 1024 hex, the `inv` line,
+;       `end`, exit 0, stderr empty
+;   T1  each pin's line and byte counts equal its .meta. Integrity is NOT
+;       established: the digest row D waits on records/author-calls.md:700
+;       (decisions/decision-pin-digest, crypto-primitives/K24), and this hex
+;       reader is the judge's own until K24's pin reader lands
+;   T2  EXP (TSSDRAFT:290-321) and LOG (:340-371) parse to 256 entries each,
+;       EXP[0..254] is a permutation of 1..255, LOG[EXP[i]] = i for i 0..254.
+;       EXP[255] and LOG[0] are placeholders and are never read (TSSDRAFT:325-326)
+;   T3  EXP[i+1] = mul(3, EXP[i]) for i 0..253, mul read unclipped    [M-11D M-101 M3]
+;   F1  every product equals EXP[(LOG a + LOG b) mod 255], or 0 when either
+;       operand is 0 (TSSDRAFT:269-270), on all 65,536 pairs         [M-11D M-101 M3]
+;   F2  every product is under 256                                     [M3]
+;   F3  the two FIPS197 products, read in place at :453 and :496      [M-11D M-101 M3]
+;   L1 L2  commutativity; identity and zero, on the module's own table
+;   L3  a * inv(a) = 1 for all 255 nonzero a, every inverse a byte    [M-101 M3]
+;   L4 L5  associativity and distributivity over all 2^24 triples, by lookup
+;       into a 65,536-byte table of the products (SPEC §2 probe X)
+;   S1  for every x in 1..255 the row a -> mul(x, a) is a permutation: k = 2
+;       secrecy, the bijection a1 -> s xor x*a1 (SHAMIR79:97-99)
+;   S0  the row at x = 0 is not: why a share at x = 0 is refused
+;   V0  the fixture's TSS §9 inputs equal the pin lines TSSDRAFT:1093, :1097, :1099
+;   V1  sh-join 2 over them gives the secret at TSSDRAFT:1093         [M-11D M-101]
+;   V2  sh-split's share 2 from a1 read back equals TSSDRAFT:1099     [M-11D M-101]
+;   R1  every round trip's join equals its declared secret; every split's
+;       x values are 1..n, no 0 (TSSDRAFT:382, :406-407)            [M-X0 M-K1]
+;   R2  each refusal is its constructor (translation §4 rows 3, 4, 6, 7, 12) [M-DUP M-K1]
+;   M-11D M-101 M3 M-X0 M-K1 M-DUP  each a mutant fixture run through gj-run,
+;       its source asserted to differ from the base, its whole red set pinned.
+;
+; A mutant fixture's rows are the same functions over its output, so a mutant's
+; red set is exactly what the base rows would print on it.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+; ---- inputs ----------------------------------------------------------------
+
+(def gsh-get (-> Str (List Str) Str)
+  (lam (key ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (str-sub l (+ (str-len key) 1) (str-len l)))
+          (false (gsh-get key r)))))))
+
+; every value of `<key> <value>` lines, in order
+(def gsh-all (-> Str (List Str) (List Str))
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (cons (str-sub l (+ (str-len key) 1) (str-len l)) (gsh-all key r)))
+          (false (gsh-all key r)))))))
+
+(def gsh-words (-> Str (List Str)) (lam (s) (str-split " " s)))
+
+(declare gsh-nth (-> I64 (List Str) Str))
+(def gsh-nth
+  (lam (i ls)
+    (case ls
+      (nil "")
+      ((cons l r) (case (=i i 0) (true l) (false (gsh-nth (- i 1) r)))))))
+
+(declare gsh-dec-go (-> Str I64 I64 I64))
+(def gsh-dec-go
+  (lam (s i acc)
+    (case (<i i (str-len s))
+      (true
+        (let (c (bget (str->bytes (str-sub s i (+ i 1))) 0))
+          (case (and (<=i 48 c) (<=i c 57))
+            (true (gsh-dec-go s (+ i 1) (+ (* acc 10) (- c 48))))
+            (false (- 0 1)))))
+      (false acc))))
+
+; a decimal string's value, or -1
+(def gsh-dec (-> Str I64)
+  (lam (s) (case (=i (str-len s) 0) (true (- 0 1)) (false (gsh-dec-go s 0 0)))))
+
+(def gsh-read (=> Str Bytes)
+  (lam (p)
+    (case (=i (str-len p) 0)
+      (true (str->bytes ""))
+      (false (case (gj-read-path p) ((gj-read-ok b) b) ((gj-read-err q n) (str->bytes "")))))))
+
+(def gsh-lines (-> Bytes (List Str)) (lam (b) (str-split "\n" (bytes->str b))))
+
+; ---- hex -------------------------------------------------------------------
+; the judge's own hex reader (dispatch queue, the native gate form item 5:
+; K24's pin reader is not on the floor). -1 for a byte that is no hex digit.
+(def gsh-hexv (-> I64 I64)
+  (lam (c)
+    (cond ((and (<=i 48 c) (<=i c 57)) (- c 48))
+          ((and (<=i 97 c) (<=i c 102)) (- c 87))
+          ((and (<=i 65 c) (<=i c 70)) (- c 55))
+          (else (- 0 1)))))
+
+(def gsh-at (-> Bytes I64 I64)
+  (lam (b i) (cond ((<i i 0) (- 0 1)) ((<i i (blen b)) (bget b i)) (else (- 0 1)))))
+
+; k hex digits of b at i, or -1 when any is not a digit
+(declare gsh-hexk (-> Bytes I64 I64 I64 I64))
+(def gsh-hexk
+  (lam (b i k acc)
+    (case (<i 0 k)
+      (true (let (v (gsh-hexv (gsh-at b i)))
+              (case (<i v 0) (true (- 0 1)) (false (gsh-hexk b (+ i 1) (- k 1) (bor (shl acc 4) v))))))
+      (false acc))))
+
+(def gsh-hexs (-> Str I64)
+  (lam (s) (case (=i (str-len s) 0) (true (- 0 1)) (false (gsh-hexk (str->bytes s) 0 (str-len s) 0)))))
+
+(def gsh-nib (-> I64 Str) (lam (v) (str-sub "0123456789abcdef" (band v 15) (+ (band v 15) 1))))
+
+; a value as two hex digits, or four when it leaves the byte, or "?"
+(def gsh-hx (-> I64 Str)
+  (lam (v)
+    (cond ((<i v 0) "?")
+          ((<i v 256) (str-cat (gsh-nib (shr v 4)) (gsh-nib v)))
+          (else (str-cat (gsh-nib (shr v 12)) (str-cat (gsh-nib (shr v 8)) (str-cat (gsh-nib (shr v 4)) (gsh-nib v))))))))
+
+; ---- the fixture's layout (tools/test/samples/e220_shamir_fixture.chiral) ---
+
+(def gsh-mline I64 1027)                       ; "m " + 1024 hex + "\n"
+(def gsh-invoff I64 262912)                    ; 256 * 1027
+(def gsh-tailoff I64 266997)                   ; + "inv " + 4080 hex + "\n"
+
+; the unclipped product a*b the fixture printed, or -1
+(def gsh-p (-> Bytes I64 I64 I64)
+  (lam (o a b) (gsh-hexk o (+ (* a gsh-mline) (+ 2 (* 4 b))) 4 0)))
+
+; the inverse of a (1..255) the fixture printed, 64 bits, or -1 when not hex
+(def gsh-inv (-> Bytes I64 I64)
+  (lam (o a) (gsh-hexk o (+ gsh-invoff (+ 4 (* 16 (- a 1)))) 16 0)))
+
+; every byte in [i, j) is a hex digit
+(declare gsh-allhex (-> Bytes I64 I64 Bool))
+(def gsh-allhex
+  (lam (b i j)
+    (case (<i i j)
+      (true (case (<i (gsh-hexv (gsh-at b i)) 0) (true false) (false (gsh-allhex b (+ i 1) j))))
+      (false true))))
+
+(declare gsh-mlines-ok (-> Bytes I64 Bool))
+(def gsh-mlines-ok
+  (lam (o a)
+    (case (<i a 256)
+      (true
+        (let (off (* a gsh-mline))
+          (case (and (and (=i (gsh-at o off) 109) (=i (gsh-at o (+ off 1)) 32))
+                     (and (=i (gsh-at o (+ off 1026)) 10) (gsh-allhex o (+ off 2) (+ off 1026))))
+            (true (gsh-mlines-ok o (+ a 1)))
+            (false false))))
+      (false true))))
+
+(def gsh-layout-ok (-> Bytes Bool)
+  (lam (o)
+    (and (gsh-mlines-ok o 0)
+      (and (str-eq (bytes->str (bslice o gsh-invoff (+ gsh-invoff 4))) "inv ")
+        (and (gsh-allhex o (+ gsh-invoff 4) (- gsh-tailoff 1))
+             (=i (gsh-at o (- gsh-tailoff 1)) 10))))))
+
+; the text after the inv line, as lines
+(def gsh-tail (-> Bytes (List Str))
+  (lam (o)
+    (case (<i gsh-tailoff (blen o))
+      (true (gj-drop-empty (gsh-lines (bslice o gsh-tailoff (blen o)))))
+      (false (the (List Str) nil)))))
+
+; ---- the 65,536-byte product table (SPEC §2 probe X) ------------------------
+(def gsh-b1 (-> I64 Bytes) (lam (v) (bslice (pack-u32 v) 0 1)))
+
+; entries lo..hi-1 of the table, entry i = the low byte of p(i/256, i%256)
+(declare gsh-tab-go (-> Bytes I64 I64 Bytes))
+(def gsh-tab-go
+  (lam (o lo hi)
+    (case (<i (- hi lo) 2)
+      (true (gsh-b1 (band (gsh-p o (shr lo 8) (band lo 255)) 255)))
+      (false (let (mid (/ (+ lo hi) 2)) (bcat (gsh-tab-go o lo mid) (gsh-tab-go o mid hi)))))))
+
+(def gsh-tab (-> Bytes Bytes) (lam (o) (gsh-tab-go o 0 65536)))
+
+(def gsh-t (-> Bytes I64 I64 I64) (lam (t a b) (bget t (+ (shl a 8) b))))
+
+; ---- the pins --------------------------------------------------------------
+
+; the 1-based line n of a text
+(def gsh-line (-> (List Str) I64 Str) (lam (ls n) (gsh-nth (- n 1) ls)))
+
+(declare gsh-range (-> (List Str) I64 I64 (List Str)))
+(def gsh-range
+  (lam (ls lo hi)
+    (case (<i hi lo) (true (the (List Str) nil)) (false (cons (gsh-line ls lo) (gsh-range ls (+ lo 1) hi))))))
+
+(def gsh-strip (-> Str Str) (lam (s) (str-trim s)))
+
+; one table entry: `0x..` hex or decimal, else -1
+(def gsh-entry (-> Str I64)
+  (lam (s)
+    (let (t (gsh-strip s))
+      (case (str-starts-with "0x" t)
+        (true (gsh-hexs (str-sub t 2 (str-len t))))
+        (false (gsh-dec t))))))
+
+(declare gsh-entries (-> (List Str) (List I64)))
+(def gsh-entries
+  (lam (ls)
+    (case ls
+      (nil (the (List I64) nil))
+      ((cons l r)
+        (append I64 (map-list Str I64 gsh-entry (gj-drop-empty (map-list Str Str gsh-strip (str-split "," l))))
+                    (gsh-entries r))))))
+
+(declare gsh-ibytes (-> (List I64) Bytes))
+(def gsh-ibytes
+  (lam (vs) (case vs (nil (str->bytes "")) ((cons v r) (bcat (gsh-b1 (band v 255)) (gsh-ibytes r))))))
+
+(def gsh-all-byte (-> (List I64) Bool)
+  (lam (vs) (not (any-list I64 (lam (v) (or (<i v 0) (<i 255 v))) vs))))
+
+; the `<key>: <n>` value of a .meta
+(def gsh-meta (-> Bytes Str I64)
+  (lam (m key) (gsh-dec (gsh-strip (gsh-get (str-cat key ":") (gsh-lines m))))))
+
+(declare gsh-nl (-> Bytes I64 I64 I64))
+(def gsh-nl
+  (lam (b i n) (case (<i i (blen b)) (true (gsh-nl b (+ i 1) (+ n (case (=i (bget b i) 10) (true 1) (false 0))))) (false n))))
+
+; the value after `= ` on a pin line, lowercased
+(def gsh-after-eq (-> Str Str)
+  (lam (l) (let (i (str-find l "= ")) (case (<i i 0) (true "") (false (str-lower (gsh-strip (str-sub l (+ i 2) (str-len l)))))))))
+
+; the contents of the first three `{..}` on a line
+(declare gsh-braces (-> Str I64 (List Str)))
+(def gsh-braces
+  (lam (l from)
+    (let (i (str-find-from l "{" from))
+      (case (<i i 0)
+        (true (the (List Str) nil))
+        (false (let (j (str-find-from l "}" i))
+                 (case (<i j 0) (true (the (List Str) nil))
+                   (false (cons (str-sub l (+ i 1) j) (gsh-braces l (+ j 1)))))))))))
+
+; ---- rows ------------------------------------------------------------------
+; a row is its label, its expectation and the observation; the base run prints
+; it through gj-row and a mutant's red set is the labels whose check fails.
+(data GshRow () (gsh-row (label Str) (e Expect) (got Obs)))
+
+(def gsh-fixed (-> Str ExProv) (lam (where) (pv-fixed where (str->bytes ""))))
+
+(def gsh-int-row (-> Str ExProv I64 GshRow)
+  (lam (label src bad) (gsh-row label (ex (obk-given label) (ob-int 0) src) (ob-int bad))))
+
+(def gsh-str-row (-> Str ExProv Str Str GshRow)
+  (lam (label src want got) (gsh-row label (ex (obk-given label) (ob-bytes (str->bytes want)) src) (ob-bytes (str->bytes got)))))
+
+(def gsh-bool-row (-> Str ExProv Bool GshRow)
+  (lam (label src ok) (gsh-int-row label src (case ok (true 0) (false 1)))))
+
+; ---- the pin context, read once -------------------------------------------
+; the pin context: EXP and LOG, the T1/T2 rows, the TSS §9 values read at the
+; lines the front end names (`tss-line <name> <n>`), and the FIPS197 lines it
+; names (`fips-line <n>`), each read in place.
+(data GshPins () (gsh-pins (exp Bytes) (log Bytes) (rows (List GshRow)) (sec Str) (y1 Str) (y2 Str) (fl (List Str))))
+
+(def gsh-count-row (=> Str Str Str Str GshRow)
+  (lam (label name tp mp)
+    (let (t (gsh-read tp))
+      (let (m (gsh-read mp))
+        (let (want (str-cat "lines " (str-cat (i64->str (gsh-meta m "lines")) (str-cat " bytes " (i64->str (gsh-meta m "bytes"))))))
+          (gsh-str-row (str-cat label (str-cat " " (str-cat name "'s line and byte counts equal its .meta (integrity not established; D, the digest, waits on records/author-calls.md:700)")))
+            (gsh-fixed mp) want
+            (str-cat "lines " (str-cat (i64->str (gsh-nl t 0 0)) (str-cat " bytes " (i64->str (blen t)))))))))))
+
+; EXP[0..254] holds every value 1..255: no 0, and four 64-bit masks all ones
+(declare gsh-mask (-> (List I64) I64 I64 I64 I64 I64 Bool))
+(def gsh-mask
+  (lam (vs k w0 w1 w2 w3)
+    (case (<i k 255)
+      (true
+        (case vs
+          (nil false)
+          ((cons v r)
+            (let (q (shr (band v 255) 6))
+              (let (bit (shl 1 (band v 63)))
+                (gsh-mask r (+ k 1) (case (=i q 0) (true (bor w0 bit)) (false w0)) (case (=i q 1) (true (bor w1 bit)) (false w1))
+                          (case (=i q 2) (true (bor w2 bit)) (false w2)) (case (=i q 3) (true (bor w3 bit)) (false w3))))))))
+      (false (and (and (=i w0 (- 0 2)) (=i w1 (- 0 1))) (and (=i w2 (- 0 1)) (=i w3 (- 0 1))))))))
+
+(declare gsh-loginv (-> Bytes Bytes I64 I64 I64))
+(def gsh-loginv
+  (lam (ex lg i bad)
+    (case (<i i 255)
+      (true (gsh-loginv ex lg (+ i 1) (+ bad (case (=i (bget lg (bget ex i)) i) (true 0) (false 1)))))
+      (false bad))))
+
+(def gsh-pins-read (=> (List Str) GshPins)
+  (lam (ls)
+    (let (tt (gsh-lines (gsh-read (gsh-get "tss" ls))))
+      (let (ft (gsh-lines (gsh-read (gsh-get "fips" ls))))
+        (let (exl (gsh-entries (gsh-range tt 290 321)))
+          (let (lgl (gsh-entries (gsh-range tt 340 371)))
+            (let (exb (gsh-ibytes exl))
+              (let (lgb (gsh-ibytes lgl))
+                (let (t1a (gsh-count-row "T1-tss" "TSSDRAFT.txt" (gsh-get "tss" ls) (gsh-get "tss-meta" ls)))
+                  (let (t1b (gsh-count-row "T1-fips" "FIPS197.txt" (gsh-get "fips" ls) (gsh-get "fips-meta" ls)))
+                    (let (src (gsh-fixed "TSSDRAFT.txt:290-321, :340-371"))
+                      (let (okexp (and (=i (length I64 exl) 256) (gsh-all-byte exl)))
+                        (let (oklog (and (=i (length I64 lgl) 256) (gsh-all-byte lgl)))
+                          (let (rows (cons t1a (cons t1b
+                                       (cons (gsh-bool-row "T2-exp EXP at TSSDRAFT:290-321 parses to 256 byte entries" src okexp)
+                                       (cons (gsh-bool-row "T2-perm EXP[0..254] is a permutation of 1..255 (EXP[255], a placeholder, unread)" src
+                                               (and okexp (gsh-mask exl 0 0 0 0 0)))
+                                       (cons (gsh-bool-row "T2-log LOG at TSSDRAFT:340-371 parses to 256 byte entries" src oklog)
+                                       (cons (gsh-int-row "T2-inv LOG[EXP[i]] = i for i 0..254 (LOG[0], a placeholder, unread)" src
+                                               (case (and okexp oklog) (true (gsh-loginv exb lgb 0 0)) (false 1)))
+                                             (the (List GshRow) nil))))))))
+                            (gsh-pins exb lgb rows
+                              (gsh-after-eq (gsh-line tt (gsh-dec (gsh-get "secret" (gsh-all "tss-line" ls)))))
+                              (gsh-after-eq (gsh-line tt (gsh-dec (gsh-get "share1" (gsh-all "tss-line" ls)))))
+                              (gsh-after-eq (gsh-line tt (gsh-dec (gsh-get "share2" (gsh-all "tss-line" ls)))))
+                              (map-list Str Str (lam (k) (gsh-line ft (gsh-dec k))) (gsh-all "fips-line" ls)))))))))))))))))
+
+; ---- T0, T3, F1, F2, F3 ----------------------------------------------------
+
+(declare gsh-t3 (-> Bytes Bytes I64 I64 I64))
+(def gsh-t3
+  (lam (o ex i bad)
+    (case (<i i 254)
+      (true (gsh-t3 o ex (+ i 1) (+ bad (case (=i (gsh-p o 3 (bget ex i)) (bget ex (+ i 1))) (true 0) (false 1)))))
+      (false bad))))
+
+; F1 and F2 in one walk over the 65,536 pairs: (bad-f1, bad-f2)
+(data GshFF () (gsh-ff (f1 I64) (f2 I64)))
+(declare gsh-f12 (-> Bytes Bytes Bytes I64 I64 I64 GshFF))
+(def gsh-f12
+  (lam (o ex lg i b1 b2)
+    (case (<i i 65536)
+      (true
+        (let (a (shr i 8))
+          (let (b (band i 255))
+            (let (p (gsh-p o a b))
+              (let (want (case (or (=i a 0) (=i b 0)) (true 0) (false (bget ex (% (+ (bget lg a) (bget lg b)) 255)))))
+                (gsh-f12 o ex lg (+ i 1) (+ b1 (case (=i p want) (true 0) (false 1)))
+                         (+ b2 (case (and (<=i 0 p) (<i p 256)) (true 0) (false 1)))))))))
+      (false (gsh-ff b1 b2)))))
+
+; one FIPS197 line `{x} • {y} = {z}`: the pin's reading and the fixture's
+(def gsh-f3-one (-> Bytes Str (List Str))
+  (lam (o l)
+    (let (bs (gsh-braces l 0))
+      (let (a (gsh-hexs (gsh-nth 0 bs)))
+        (let (b (gsh-hexs (gsh-nth 1 bs)))
+          (let (head (str-cat (gsh-nth 0 bs) (str-cat "*" (str-cat (gsh-nth 1 bs) "="))))
+            (cons (str-cat head (str-cat (gsh-nth 2 bs) "; "))
+                  (cons (str-cat head (str-cat (case (and (and (<=i 0 a) (<i a 256)) (and (<=i 0 b) (<i b 256)))
+                                                 (true (gsh-hx (gsh-p o a b))) (false "?")) "; "))
+                        (the (List Str) nil)))))))))
+
+(declare gsh-f3-all (-> Bytes (List Str) Str Str (List Str)))
+(def gsh-f3-all
+  (lam (o fl w g)
+    (case fl
+      (nil (cons w (cons g (the (List Str) nil))))
+      ((cons l r)
+        (let (wg (gsh-f3-one o l))
+          (gsh-f3-all o r (str-cat w (gsh-nth 0 wg)) (str-cat g (gsh-nth 1 wg))))))))
+
+; ---- L1 to L5, S1, S0, by lookup -------------------------------------------
+
+(declare gsh-l1 (-> Bytes I64 I64 I64))
+(def gsh-l1
+  (lam (t i bad)
+    (case (<i i 65536)
+      (true (gsh-l1 t (+ i 1) (+ bad (case (=i (gsh-t t (shr i 8) (band i 255)) (gsh-t t (band i 255) (shr i 8))) (true 0) (false 1)))))
+      (false bad))))
+
+(declare gsh-l2 (-> Bytes I64 I64 I64))
+(def gsh-l2
+  (lam (t a bad)
+    (case (<i a 256)
+      (true (gsh-l2 t (+ a 1) (+ bad (+ (case (=i (gsh-t t 1 a) a) (true 0) (false 1)) (case (=i (gsh-t t 0 a) 0) (true 0) (false 1))))))
+      (false bad))))
+
+(declare gsh-l3 (-> Bytes Bytes I64 I64 I64))
+(def gsh-l3
+  (lam (o t a bad)
+    (case (<i a 256)
+      (true (let (v (gsh-inv o a))
+              (gsh-l3 o t (+ a 1) (+ bad (case (and (and (<=i 0 v) (<i v 256)) (=i (gsh-t t a (band v 255)) 1)) (true 0) (false 1))))))
+      (false bad))))
+
+(declare gsh-l4 (-> Bytes I64 I64 I64))
+(def gsh-l4
+  (lam (t i bad)
+    (case (<i i 16777216)
+      (true
+        (let (a (shr i 16))
+          (let (b (band (shr i 8) 255))
+            (let (c (band i 255))
+              (gsh-l4 t (+ i 1) (+ bad (case (=i (gsh-t t (gsh-t t a b) c) (gsh-t t a (gsh-t t b c))) (true 0) (false 1))))))))
+      (false bad))))
+
+(declare gsh-l5 (-> Bytes I64 I64 I64))
+(def gsh-l5
+  (lam (t i bad)
+    (case (<i i 16777216)
+      (true
+        (let (a (shr i 16))
+          (let (b (band (shr i 8) 255))
+            (let (c (band i 255))
+              (gsh-l5 t (+ i 1) (+ bad (case (=i (gsh-t t a (bxor b c)) (bxor (gsh-t t a b) (gsh-t t a c))) (true 0) (false 1))))))))
+      (false bad))))
+
+; row x of the table holds every value 0..255: four 64-bit masks all ones
+(declare gsh-perm-go (-> Bytes I64 I64 I64 I64 I64 I64 Bool))
+(def gsh-perm-go
+  (lam (t x a w0 w1 w2 w3)
+    (case (<i a 256)
+      (true
+        (let (v (gsh-t t x a))
+          (let (q (shr v 6))
+            (let (bit (shl 1 (band v 63)))
+              (gsh-perm-go t x (+ a 1) (case (=i q 0) (true (bor w0 bit)) (false w0)) (case (=i q 1) (true (bor w1 bit)) (false w1))
+                           (case (=i q 2) (true (bor w2 bit)) (false w2)) (case (=i q 3) (true (bor w3 bit)) (false w3)))))))
+      (false (and (and (=i w0 (- 0 1)) (=i w1 (- 0 1))) (and (=i w2 (- 0 1)) (=i w3 (- 0 1))))))))
+
+(def gsh-perm (-> Bytes I64 Bool) (lam (t x) (gsh-perm-go t x 0 0 0 0 0)))
+
+(declare gsh-s1 (-> Bytes I64 I64 I64))
+(def gsh-s1
+  (lam (t x bad)
+    (case (<i x 256)
+      (true (gsh-s1 t (+ x 1) (+ bad (case (gsh-perm t x) (true 0) (false 1)))))
+      (false bad))))
+
+; ---- V0 to V2, R1, R2 over the tail ---------------------------------------
+
+; the joined secret of every rtj line against its rt line: "joins <k> bad <b>"
+(declare gsh-r1j (-> (List Str) (List Str) I64 I64 Str))
+(def gsh-r1j
+  (lam (rts rtj k bad)
+    (case rtj
+      (nil (str-cat "joins " (str-cat (i64->str k) (str-cat " bad " (i64->str bad)))))
+      ((cons l r)
+        (let (w (gsh-words l))
+          (let (want (gsh-get (str-cat (gsh-nth 0 w) (str-cat " " (gsh-nth 1 w))) rts))
+            (gsh-r1j rts r (+ k 1) (+ bad (case (and (<i 0 (str-len want)) (str-eq want (gsh-nth 3 w))) (true 0) (false 1))))))))))
+
+; the x values of a split's shares, in order: "1,2,3,"
+(declare gsh-xs (-> Str (List Str) Str))
+(def gsh-xs
+  (lam (tag rts)
+    (case rts
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with tag l)
+          (true (str-cat (gsh-nth 0 (gsh-words (str-sub l (str-len tag) (str-len l)))) (str-cat "," (gsh-xs tag r))))
+          (false (gsh-xs tag r)))))))
+
+(declare gsh-upto (-> I64 I64 Str))
+(def gsh-upto (lam (i n) (case (<i n i) (true "") (false (str-cat (i64->str i) (str-cat "," (gsh-upto (+ i 1) n)))))))
+
+(def gsh-r1x-want Str
+  (str-cat "2 3:" (str-cat (gsh-upto 1 3) (str-cat "; 3 5:" (str-cat (gsh-upto 1 5) (str-cat "; 5 8:" (str-cat (gsh-upto 1 8) "; ")))))))
+
+(def gsh-r1x-got (-> (List Str) Str)
+  (lam (rts)
+    (str-cat "2 3:" (str-cat (gsh-xs "2 3 " rts) (str-cat "; 3 5:" (str-cat (gsh-xs "3 5 " rts) (str-cat "; 5 8:" (str-cat (gsh-xs "5 8 " rts) "; "))))))))
+
+; R2: the refusal name, its constructor and fields, and the law it holds to
+(def gsh-r2 (-> (List Str) Str Str Str GshRow)
+  (lam (tail name want law)
+    (gsh-str-row (str-cat "R2-" (str-cat name (str-cat " " law))) (pv-meaning law) want (gsh-get (str-cat "ref " name) tail))))
+
+(def gsh-tail-rows (-> GshPins (List Str) (List GshRow))
+  (lam (pins tail)
+    (case pins
+      ((gsh-pins exb lgb prow sec y1 y2 fl)
+        (let (u0 0)
+          (let (u1 0)
+            (let (u2 0)
+              (let (tsrc (gsh-fixed "TSSDRAFT.txt:1093, :1097, :1099"))
+                (let (ins (gsh-all "tss-in" tail))
+                  (let (rts (gsh-all "rts" tail))
+                    (cons (gsh-str-row "V0 the fixture's TSS §9 inputs are the pin's, read in place" tsrc
+                            (str-cat "1 " (str-cat y1 (str-cat "; 2 " (str-cat y2 (str-cat "; " sec)))))
+                            (str-cat (gsh-nth 0 ins) (str-cat "; " (str-cat (gsh-nth 1 ins) (str-cat "; " (gsh-get "tss-secret" tail))))))
+                    (cons (gsh-str-row "V1 sh-join 2 over TSS §9's shares gives the secret at TSSDRAFT:1093" tsrc sec (gsh-get "tss-join" tail))
+                    (cons (gsh-str-row "V2 sh-split's share 2, a1 read back, is TSSDRAFT:1099 (the tree's reading)" tsrc (str-cat "2 " y2) (gsh-get "tss-split" tail))
+                    (cons (gsh-str-row "R1-join every round trip's join, first t, last t and interleaved, is its declared secret"
+                            (pv-meaning "Lagrange at zero over any t points of a degree t-1 polynomial is its free term (SHAMIR79:97-99)")
+                            "joins 9 bad 0" (gsh-r1j (gsh-all "rt" tail) (gsh-all "rtj" tail) 0 0))
+                    (cons (gsh-str-row "R1-x every split's x values are 1..n, no 0"
+                            (pv-meaning "shares are emitted at x = 1..n, so x = 0 never arises (TSSDRAFT:382, :406-407)")
+                            gsh-r1x-want (gsh-r1x-got rts))
+                    (cons (gsh-r2 tail "x0" "j-badx 0" "a join offered x = 0 is refused, translation §4 row 4")
+                    (cons (gsh-r2 tail "dupx" "j-dupx 3" "two shares at one x are refused, translation §4 row 4")
+                    (cons (gsh-r2 tail "short" "j-short 2 3" "t - 1 shares are refused, translation §4 row 6")
+                    (cons (gsh-r2 tail "len" "j-len 1" "shares of unequal length are refused, translation §4 row 7")
+                    (cons (gsh-r2 tail "t1" "spl-thresh 1" "a split with t = 1 is refused, translation §4 row 12")
+                    (cons (gsh-r2 tail "n256" "spl-count 256" "a split with n = 256 is refused, translation §4 row 3")
+                    (cons (gsh-r2 tail "tgtn" "spl-count 3" "a split with t > n is refused, translation §4 row 3")
+                    (cons (gsh-r2 tail "coefs" "spl-coefs 3 4" "a short coefficient string is refused: (t-1) * blen secret bytes")
+                          (the (List GshRow) nil))))))))))))))))))))))))
+
+; ---- every row over one fixture run ---------------------------------------
+
+(def gsh-meaning (-> Str ExProv) (lam (law) (pv-meaning law)))
+
+(def gsh-rows (-> GshPins GjRunR (List GshRow))
+  (lam (pins r)
+    (case pins
+      ((gsh-pins exb lgb prow sec y1 y2 fl)
+        (let (o (case r ((gj-ran x out err) (case out ((ob-stdout b) b) (_ (str->bytes "")))) (_ (str->bytes ""))))
+          (let (t0 (gsh-str-row "T0 the fixture ran to exit 0 with stderr empty, its mul and inv sections whole and `end` last"
+                     (gsh-meaning "tools/test/samples/e220_shamir_fixture.chiral's header: 256 m lines of 1024 hex, inv of 4080, end")
+                     "ran exit 0, stderr 0, layout true, end true"
+                     (case r
+                       ((gj-ran x out err)
+                         (str-cat "ran " (str-cat (obs-show x) (str-cat ", stderr " (str-cat (i64->str (str-len (gj-obs-text err)))
+                           (str-cat ", layout " (str-cat (case (gsh-layout-ok o) (true "true") (false "false"))
+                             (str-cat ", end " (case (str-eq (gsh-nth (- (length Str (gsh-tail o)) 1) (gsh-tail o)) "end") (true "true") (false "false"))))))))))
+                       (_ (gj-run-show r)))))
+            (let (ff (gsh-f12 o exb lgb 0 0 0))
+              (let (f3 (gsh-f3-all o fl "" ""))
+                (let (t (gsh-tab o))
+                  (let (fsrc (gsh-fixed "TSSDRAFT.txt:269-270, :290-321, :340-371"))
+                    (append GshRow prow
+                      (cons t0
+                      (cons (gsh-int-row "T3 EXP[i+1] = mul(3, EXP[i]) for i 0..253, mul unclipped" (gsh-fixed "TSSDRAFT.txt:290-321") (gsh-t3 o exb 0 0))
+                      (cons (gsh-int-row "F1 every product of 65,536 equals EXP[(LOG a + LOG b) mod 255], 0 on a zero operand" fsrc
+                              (case ff ((gsh-ff a b) a)))
+                      (cons (gsh-int-row "F2 every product is under 256" (gsh-meaning "a GF(256) element is a byte; the product is printed unclipped (SPEC §2 probe W)")
+                              (case ff ((gsh-ff a b) b)))
+                      (cons (gsh-row "F3 the FIPS197 products {57}*{83} and {57}*{13}, read in place at FIPS197:453, :496"
+                              (ex (obk-given "F3") (ob-bytes (str->bytes (gsh-nth 0 f3))) (gsh-fixed "FIPS197.txt:453, :496"))
+                              (ob-bytes (str->bytes (gsh-nth 1 f3))))
+                      (cons (gsh-int-row "L1 mul(a, b) = mul(b, a), all pairs" (gsh-meaning "a field is commutative") (gsh-l1 t 0 0))
+                      (cons (gsh-int-row "L2 mul(1, a) = a and mul(0, a) = 0, all a" (gsh-meaning "1 is the identity and 0 absorbs") (gsh-l2 t 0 0))
+                      (cons (gsh-int-row "L3 mul(a, inv a) = 1 for all 255 nonzero a, every inverse a byte" (gsh-meaning "every nonzero field element is a unit") (gsh-l3 o t 1 0))
+                      (cons (gsh-int-row "L4 associativity over all 2^24 triples, by lookup" (gsh-meaning "a field is associative") (gsh-l4 t 0 0))
+                      (cons (gsh-int-row "L5 distributivity over all 2^24 triples, by lookup" (gsh-meaning "a field is distributive over xor") (gsh-l5 t 0 0))
+                      (cons (gsh-int-row "S1 for every x in 1..255, a -> mul(x, a) is a permutation (k = 2 secrecy)"
+                              (gsh-meaning "a1 -> s xor x*a1 is a bijection for x nonzero, SHAMIR79:97-99 over GF(256)") (gsh-s1 t 1 0))
+                      (cons (gsh-bool-row "S0 the row at x = 0 is not a permutation: why a share at x = 0 is refused"
+                              (gsh-meaning "0 * a = 0, so f(0) is the secret and its y string is the secret verbatim") (not (gsh-perm t 0)))
+                            (gsh-tail-rows pins (gsh-tail o)))))))))))))))))))))))))
+
+(def gsh-run-deadline Deadline (dl-ms 120000))
+
+(def gsh-pass? (-> GshRow Bool)
+  (lam (r) (case r ((gsh-row l e got) (case (ex-check e got) ((ck-pass) true) (_ false))))))
+
+(def gsh-first-word (-> Str Str)
+  (lam (s) (let (i (str-find s " ")) (case (<i i 0) (true s) (false (str-sub s 0 i))))))
+
+(declare gsh-reds (-> (List GshRow) Str))
+(def gsh-reds
+  (lam (rs)
+    (case rs
+      (nil "")
+      ((cons r q)
+        (case (gsh-pass? r)
+          (true (gsh-reds q))
+          (false (case r ((gsh-row l e g) (str-cat (gsh-first-word l) (str-cat " " (gsh-reds q)))))))))))
+
+(declare gsh-print (=> GjCount (List GshRow) GjCount))
+(def gsh-print
+  (lam (c rs)
+    (case rs
+      (nil c)
+      ((cons r q) (case r ((gsh-row l e g) (gsh-print (gj-row c l e g) q)))))))
+
+; ---- the mutants -----------------------------------------------------------
+; each pinned on its whole red set, measured 2026-10-08 and checked against
+; the SPEC's §4 mutant column. Two differ from that column, each by more rows:
+;   M3 also reds F3 (the anchors read the unclipped product, and 87*131 under
+;   27 leaves the byte) and L3 (gf-inv composes unclipped products, so the
+;   printed 64-bit inverse is no byte). The SPEC's "M3 leaves L1 to L5 green"
+;   held of a byte table; the inv section is printed whole. M3 still leaves L1,
+;   L2, L4, L5, S1, V1, V2 and R1 green, the clipped readings (SPEC §2 probe V).
+;   M-K1 also reds R2-dupx and R2-len: at t = 2 the join takes one share, so
+;   neither the duplicate nor the second length is in the set it scans.
+(def gsh-pinned (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "M-11D") "T3 F1 F3 V1 V2 ")
+          ((str-eq label "M-101") "T3 F1 F3 L3 S1 V1 V2 R1-join ")
+          ((str-eq label "M3")    "T3 F1 F2 F3 L3 ")
+          ((str-eq label "M-X0")  "V2 R1-join R1-x ")
+          ((str-eq label "M-K1")  "V1 R1-join R2-dupx R2-len ")
+          ((str-eq label "M-DUP") "R2-dupx ")
+          (else "?"))))
+
+(def gsh-what (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "M-11D") "R283 -> 285, another irreducible polynomial")
+          ((str-eq label "M-101") "R283 -> 257, x^8 + 1, reducible")
+          ((str-eq label "M3")    "R283 -> 27, bit 8 dropped")
+          ((str-eq label "M-X0")  "sh-split-go starts at x = 0")
+          ((str-eq label "M-K1")  "sh-join takes t - 1 shares")
+          ((str-eq label "M-DUP") "sh-px's duplicate arm returns px-clean")
+          (else "an unknown mutant"))))
+
+(def gsh-mut-row (=> GjCount GshPins Str GjCount)
+  (lam (c pins line)
+    (let (w (gsh-words line))
+      (let (label (gsh-nth 0 w))
+        (let (lab (str-cat label (str-cat " " (gsh-what label))))
+          (let (base (gsh-read (gsh-nth 2 w)))
+            (let (mut (gsh-read (gsh-nth 3 w)))
+              (case (or (=i (blen base) 0) (bytes=? base mut))
+                (true (gj-fail c lab "the mutant source is empty or equal to the base: the edit changed nothing"))
+                (false
+                  (case (=i (str-len (gsh-nth 1 w)) 0)
+                    (true (gj-fail c lab "no mutant fixture was built; an unbuilt mutant measures nothing"))
+                    (false
+                      (let (r (gj-run (gsh-nth 1 w) gsh-run-deadline gr-none))
+                        (let (reds (gsh-reds (gsh-rows pins r)))
+                          (case (=i (str-len reds) 0)
+                            (true (gj-fail c lab "survived: every row green"))
+                            (false
+                              (case (str-eq reds (gsh-pinned label))
+                                (true (gj-ok c (str-cat lab (str-cat ": RUN, killed, red set [" (str-cat reds "]")))))
+                                (false (gj-fail c lab (str-cat "red set [" (str-cat reds (str-cat "], pinned [" (str-cat (gsh-pinned label) "]"))))))))))))))))))))))
+
+(declare gsh-muts (=> GjCount GshPins (List Str) GjCount))
+(def gsh-muts
+  (lam (c pins ms)
+    (case ms
+      (nil c)
+      ((cons m r) (gsh-muts (gsh-mut-row c pins m) pins r)))))
+
+; the six the catalog row names, each handed in exactly once
+(def gsh-mut-names Str "M-11D M-101 M3 M-X0 M-K1 M-DUP ")
+
+(declare gsh-labels (-> (List Str) Str))
+(def gsh-labels
+  (lam (ms) (case ms (nil "") ((cons m r) (str-cat (gsh-nth 0 (gsh-words m)) (str-cat " " (gsh-labels r)))))))
+
+(def gate-shamir-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (pins (gsh-pins-read ls))
+        (let (r (gj-run (gsh-get "fixture" ls) gsh-run-deadline gr-none))
+          (let (c1 (gsh-print gj-zero (gsh-rows pins r)))
+            (let (c2 (case (str-eq (gsh-get "mode" ls) "full")
+                       (true
+                         (let (ms (gsh-all "mut" ls))
+                           (gsh-muts
+                             (gj-row c1 "M0 the six mutants the catalog row names are each handed in once"
+                               (ex (obk-given "M0") (ob-bytes (str->bytes gsh-mut-names)) (pv-meaning "docs/elements/catalog.md's E220 row; SPEC §4 Mutant"))
+                               (ob-bytes (str->bytes (gsh-labels ms))))
+                             pins ms)))
+                       (false c1)))
+              (gj-tally "shamir" c2))))))))

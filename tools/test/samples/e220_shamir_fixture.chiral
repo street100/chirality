@@ -1,0 +1,229 @@
+; e220_shamir_fixture.chiral -- E220's fixture (SPEC §3 steps 3 to 5). It
+; imports crypto/prim and crypto/shamir, PRINTS what they compute, and asserts
+; nothing: it always exits 0, so a mutant cannot pass by rechecking its own
+; arithmetic (the tools/test/crypto.sh:13-16 idiom). Every verdict is a row of
+; prog/gate-shamir.chiral, which reads this output and imports neither module.
+; Built by tools/test/shamir.sh with $CC, against lib/ and against one scratch
+; lib/ per module mutant.
+;
+; Output, one record per line, every value lowercase hex:
+;   m <1024 hex>            256 lines, a = 0..255: gf-mul a b for b = 0..255,
+;                           FOUR digits each and UNCLIPPED (SPEC §2 probe W:
+;                           M3 shows only above the byte)
+;   inv <4080 hex>          gf-inv a for a = 1..255, sixteen digits each, the
+;                           whole 64-bit value
+;   tss-in <x> <y>          the two TSSDRAFT §9 shares this file holds
+;   tss-secret <s>          the §9 secret this file holds
+;   tss-join <s>            sh-join 2 over the two shares, or `tss-join refused`
+;   tss-split <x> <y>       sh-split secret 2 2 a1, a1 = share1 xor secret
+;   rt <t> <n> <secret>     a round trip's declared secret
+;   rts <t> <n> <x> <y>     each share of its split, in list order
+;   rtj <t> <n> <which> <s> its join over the first t, the last t, and an
+;                           interleaved t-subset, or `refused`
+;   ref <name> <ctor> <fields...>   one call per refusal (SPEC §3 step 5)
+;   end
+;
+; ⚑ 2026-10-08: products print in four hex digits, not the SPEC's three. Under
+; M3 an unclipped product reaches 2^15 (acc xors a's of up to 15 bits), so
+; three digits would truncate the very bits M3 is convicted on.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "crypto/prim")
+(import "crypto/shamir")
+
+; ─── hex text ───────────────────────────────────────────────────────────────
+(def fx-nib (-> I64 Str) (lam (v) (str-sub "0123456789abcdef" (band v 15) (+ (band v 15) 1))))
+
+; the low `k` nibbles of v, high first. shr is logical, so a negative v prints
+; as its two's-complement bits.
+(declare fx-hexk (-> I64 I64 Str))
+(def fx-hexk
+  (lam (v k)
+    (case (<i 0 k)
+      (true (str-cat (fx-hexk (shr v 4) (- k 1)) (fx-nib v)))
+      (false ""))))
+
+(declare fx-bhex-go (-> Bytes I64 I64 Str))
+(def fx-bhex-go
+  (lam (b lo hi)
+    (case (<i (- hi lo) 2)
+      (true (case (<i lo hi) (true (fx-hexk (bget b lo) 2)) (false "")))
+      (false (let (mid (/ (+ lo hi) 2)) (str-cat (fx-bhex-go b lo mid) (fx-bhex-go b mid hi)))))))
+(def fx-bhex (-> Bytes Str) (lam (b) (fx-bhex-go b 0 (blen b))))
+
+; bytes from a list of byte values
+(declare fx-bytes (-> (List I64) Bytes))
+(def fx-bytes
+  (lam (vs)
+    (case vs
+      (nil pm-empty)
+      ((cons v r) (bcat (pm-b1 v) (fx-bytes r))))))
+
+(def fx-line (=> Str Unit) (lam (s) (put (str-cat s "\n"))))
+
+; ─── mul and inv ────────────────────────────────────────────────────────────
+; the products a*b for b in lo..hi-1, split in halves so the text is built in
+; n log n copies
+(declare fx-mrow (-> I64 I64 I64 Str))
+(def fx-mrow
+  (lam (a lo hi)
+    (case (<i (- hi lo) 2)
+      (true (case (<i lo hi) (true (fx-hexk (gf-mul a lo) 4)) (false "")))
+      (false (let (mid (/ (+ lo hi) 2)) (str-cat (fx-mrow a lo mid) (fx-mrow a mid hi)))))))
+
+(declare fx-mul (=> I64 Unit))
+(def fx-mul
+  (lam (a)
+    (case (<i a 256)
+      (true (do (fx-line (str-cat "m " (fx-mrow a 0 256))) (fx-mul (+ a 1))))
+      (false unit))))
+
+(declare fx-irow (-> I64 I64 Str))
+(def fx-irow
+  (lam (lo hi)
+    (case (<i (- hi lo) 2)
+      (true (case (<i lo hi) (true (fx-hexk (gf-inv lo) 16)) (false "")))
+      (false (let (mid (/ (+ lo hi) 2)) (str-cat (fx-irow lo mid) (fx-irow mid hi)))))))
+
+; ─── the outcomes as text ───────────────────────────────────────────────────
+(def fx-join-show (-> JoinR Str)
+  (lam (r)
+    (case r
+      ((j-ok s)      (fx-bhex s))
+      ((j-short h n) (str-cat "refused j-short " (str-cat (i64->str h) (str-cat " " (i64->str n)))))
+      ((j-dupx x)    (str-cat "refused j-dupx " (i64->str x)))
+      ((j-badx x)    (str-cat "refused j-badx " (i64->str x)))
+      ((j-len p)     (str-cat "refused j-len " (i64->str p))))))
+
+(def fx-join-ref (-> JoinR Str)
+  (lam (r)
+    (case r
+      ((j-ok s)      (str-cat "j-ok " (fx-bhex s)))
+      ((j-short h n) (str-cat "j-short " (str-cat (i64->str h) (str-cat " " (i64->str n)))))
+      ((j-dupx x)    (str-cat "j-dupx " (i64->str x)))
+      ((j-badx x)    (str-cat "j-badx " (i64->str x)))
+      ((j-len p)     (str-cat "j-len " (i64->str p))))))
+
+(def fx-split-ref (-> SplitR Str)
+  (lam (r)
+    (case r
+      ((spl-ok ss)       (str-cat "spl-ok " (i64->str (sh-len ss))))
+      ((spl-thresh t)    (str-cat "spl-thresh " (i64->str t)))
+      ((spl-count n)     (str-cat "spl-count " (i64->str n)))
+      ((spl-coefs h n)   (str-cat "spl-coefs " (str-cat (i64->str h) (str-cat " " (i64->str n))))))))
+
+(def fx-shares (-> SplitR (List Share))
+  (lam (r) (case r ((spl-ok ss) ss) (_ (the (List Share) nil)))))
+
+; ─── tss: TSSDRAFT §9 (TSSDRAFT:1093, :1097, :1099) ─────────────────────────
+; the judge checks these four constants against the pin lines in place, so a
+; mistyped constant here reads red there.
+(def fx-secret Bytes (fx-bytes (cons 116 (cons 101 (cons 115 (cons 116 (cons 0 nil)))))))
+(def fx-y1 Bytes (fx-bytes (cons 185 (cons 250 (cons 7 (cons 225 (cons 133 nil)))))))
+(def fx-y2 Bytes (fx-bytes (cons 245 (cons 64 (cons 155 (cons 69 (cons 17 nil)))))))
+
+(declare fx-xorb (-> Bytes Bytes I64 Bytes Bytes))
+(def fx-xorb
+  (lam (a b i acc)
+    (case (<i i (blen a))
+      (true (fx-xorb a b (+ i 1) (bcat acc (pm-b1 (bxor (pm-at a i) (pm-at b i))))))
+      (false acc))))
+
+(def fx-share-line (=> Str Share Unit)
+  (lam (tag s)
+    (case s ((share x y) (fx-line (str-cat tag (str-cat (i64->str x) (str-cat " " (fx-bhex y)))))))))
+
+(declare fx-nth (-> I64 (List Share) (List Share)))
+(def fx-nth
+  (lam (i ss)
+    (case ss
+      (nil (the (List Share) nil))
+      ((cons s r) (case (=i i 0) (true (cons s (the (List Share) nil))) (false (fx-nth (- i 1) r)))))))
+
+(def fx-tss (=> Unit Unit)
+  (lam (u)
+    (let (s1 (share 1 fx-y1))
+      (let (s2 (share 2 fx-y2))
+        (do (fx-share-line "tss-in " s1)
+            (fx-share-line "tss-in " s2)
+            (fx-line (str-cat "tss-secret " (fx-bhex fx-secret)))
+            (fx-line (str-cat "tss-join " (fx-join-show (sh-join 2 (cons s1 (cons s2 nil))))))
+            (let (a1 (fx-xorb fx-y1 fx-secret 0 pm-empty))
+              (case (fx-nth 1 (fx-shares (sh-split fx-secret 2 2 a1)))
+                ((cons s r) (fx-share-line "tss-split " s))
+                (nil (fx-line "tss-split refused")))))))))
+
+; ─── rt: round trips at (2, 3), (3, 5), (5, 8) ──────────────────────────────
+; declared secrets and coefficients; every top coefficient (degree t-1, at
+; i*(t-1) + (t-2)) is nonzero in every byte, so a join from t-1 shares misses.
+(declare fx-gen (-> I64 I64 I64 I64 (List I64)))
+(def fx-gen
+  (lam (seed mul k i)
+    (case (<i i k)
+      (true (cons (+ 1 (% (+ seed (* mul i)) 255)) (fx-gen seed mul k (+ i 1))))
+      (false (the (List I64) nil)))))
+
+(declare fx-shares-lines (=> Str (List Share) Unit))
+(def fx-shares-lines
+  (lam (tag ss)
+    (case ss
+      (nil unit)
+      ((cons s r) (do (fx-share-line tag s) (fx-shares-lines tag r))))))
+
+(declare fx-drop (-> I64 (List Share) (List Share)))
+(def fx-drop
+  (lam (k ss) (case (<i 0 k) (true (case ss (nil ss) ((cons s r) (fx-drop (- k 1) r)))) (false ss))))
+
+; every other share from the first, then the rest in order: an interleaved
+; t-subset of n
+(declare fx-odd (-> (List Share) (List Share)))
+(def fx-odd
+  (lam (ss) (case ss (nil ss) ((cons s r) (cons s (case r (nil r) ((cons q rr) (fx-odd rr))))))))
+
+(declare fx-even (-> (List Share) (List Share)))
+(def fx-even
+  (lam (ss) (case ss (nil ss) ((cons s r) (fx-odd r)))))
+
+(def fx-rt (=> I64 I64 I64 Unit)
+  (lam (t n seed)
+    (let (secret (fx-bytes (fx-gen seed 37 6 0)))
+      (let (coefs (fx-bytes (fx-gen (+ seed 11) 53 (* 6 (- t 1)) 0)))
+        (let (tag (str-cat (i64->str t) (str-cat " " (str-cat (i64->str n) " "))))
+          (let (ss (fx-shares (sh-split secret t n coefs)))
+            (do (fx-line (str-cat "rt " (str-cat tag (fx-bhex secret))))
+                (fx-shares-lines (str-cat "rts " tag) ss)
+                (fx-line (str-cat "rtj " (str-cat tag (str-cat "first " (fx-join-show (sh-join t ss))))))
+                (fx-line (str-cat "rtj " (str-cat tag (str-cat "last " (fx-join-show (sh-join t (fx-drop (- (sh-len ss) t) ss)))))))
+                (fx-line (str-cat "rtj " (str-cat tag (str-cat "mixed " (fx-join-show (sh-join t (append Share (fx-odd ss) (fx-even ss)))))))))))))))
+
+; ─── ref: one call per refusal ──────────────────────────────────────────────
+(def fx-b2 Bytes (fx-bytes (cons 1 (cons 2 nil))))
+(def fx-b3 Bytes (fx-bytes (cons 1 (cons 2 (cons 3 nil)))))
+
+(def fx-ref (=> Str Str Unit) (lam (name v) (fx-line (str-cat "ref " (str-cat name (str-cat " " v))))))
+
+(def fx-refs (=> Unit Unit)
+  (lam (u)
+    (do (fx-ref "x0"     (fx-join-ref (sh-join 2 (cons (share 0 fx-b2) (cons (share 1 fx-b2) nil)))))
+        (fx-ref "dupx"   (fx-join-ref (sh-join 2 (cons (share 3 fx-b2) (cons (share 3 fx-b3) nil)))))
+        (fx-ref "short"  (fx-join-ref (sh-join 3 (cons (share 1 fx-b2) (cons (share 2 fx-b2) nil)))))
+        (fx-ref "len"    (fx-join-ref (sh-join 2 (cons (share 1 fx-b2) (cons (share 2 fx-b3) nil)))))
+        (fx-ref "t1"     (fx-split-ref (sh-split fx-b2 1 3 pm-empty)))
+        (fx-ref "n256"   (fx-split-ref (sh-split fx-b2 2 256 fx-b2)))
+        (fx-ref "tgtn"   (fx-split-ref (sh-split fx-b2 4 3 (fx-bytes (cons 1 (cons 2 (cons 3 (cons 4 (cons 5 (cons 6 nil))))))))))
+        (fx-ref "coefs"  (fx-split-ref (sh-split fx-b2 3 5 fx-b3))))))
+
+(def compile-main (=> I64 I64)
+  (lam (n)
+    (do (fx-mul 0)
+        (fx-line (str-cat "inv " (fx-irow 1 256)))
+        (fx-tss unit)
+        (fx-rt 2 3 5)
+        (fx-rt 3 5 77)
+        (fx-rt 5 8 140)
+        (fx-refs unit)
+        (fx-line "end")
+        0)))

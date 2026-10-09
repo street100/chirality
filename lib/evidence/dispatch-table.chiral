@@ -35,6 +35,26 @@
 ; line's text with its surrounding whitespace removed.
 (data DtBuild () (dt-build (line I64) (text Str)))
 
+; ---- the line split -------------------------------------------------------
+; dt-lines is `str-split "\n"` piece for piece, a trailing "" on a trailing
+; newline included, but linear: it walks one index with `str-find-from` and
+; slices each line once. The prelude's `str-split` re-slices the remaining
+; suffix at every piece (lib/prelude/string.chiral:39-45), so it allocates
+; quadratically: measured 2026-10-08 on tools/test/row.sh (40,768 B, 782
+; lines), 16,671,976 arena bytes against 67,688 here. The arena is never
+; reclaimed, so the registration witness, which splits every run-set script
+; once per judge, reached 6.3 GB and was OOM-killed when a fourth judge
+; (prog/gate-shamir.chiral, E220) landed.
+(declare dt-lines-go (-> Str I64 (List Str)))
+(def dt-lines-go
+  (lam (s i)
+    (let (j (str-find-from s "\n" i))
+      (case (<i j 0)
+        (true (cons (str-sub s i (str-len s)) (the (List Str) nil)))
+        (false (cons (str-sub s i j) (dt-lines-go s (+ j 1))))))))
+
+(def dt-lines (-> Str (List Str)) (lam (s) (dt-lines-go s 0)))
+
 ; ---- the needles, assembled ------------------------------------------------
 (def dt-rph  Str (str-cat "run" "_phase"))
 (def dt-echo Str (str-cat "echo \"=== Ph" "ase "))
@@ -153,7 +173,7 @@
           (none (dt-phases-go r (+ n 1))))))))
 
 (def dt-phases (-> Str (List Phase))
-  (lam (text) (dt-phases-go (str-split "\n" text) 1)))
+  (lam (text) (dt-phases-go (dt-lines text) 1)))
 
 ; ---- dt-declares-out and dt-reason --------------------------------------------
 
@@ -184,7 +204,7 @@
 
 (def dt-declares-out (-> Str Bool)
   (lam (text)
-    (case (dt-first-decl (str-split "\n" text))
+    (case (dt-first-decl (dt-lines text))
       ((some x) true)
       (none false))))
 
@@ -192,7 +212,7 @@
 ; or the text declares nothing (registration.sh:96's `reason_of`).
 (def dt-reason (-> Str Str)
   (lam (text)
-    (case (dt-first-decl (str-split "\n" text))
+    (case (dt-first-decl (dt-lines text))
       ((some x) (str-trim x))
       (none ""))))
 
@@ -230,4 +250,4 @@
             (false (dt-builds-go r (+ n 1)))))))))
 
 (def dt-judge-builds (-> Str (List DtBuild))
-  (lam (text) (dt-builds-go (str-split "\n" text) 1)))
+  (lam (text) (dt-builds-go (dt-lines text) 1)))

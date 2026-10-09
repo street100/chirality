@@ -176,7 +176,7 @@
 
 ; the text with its 1-based line `n` deleted.
 (def rg-drop-line (-> Str I64 Str)
-  (lam (text n) (str-join "\n" (rg-drop-go (str-split "\n" text) 1 n))))
+  (lam (text n) (str-join "\n" (rg-drop-go (dt-lines text) 1 n))))
 
 (def rg-set-go (-> (List Str) I64 I64 Str (List Str))
   (lam (ls i n repl)
@@ -189,7 +189,7 @@
 
 ; the text with its 1-based line `n` replaced.
 (def rg-set-line (-> Str I64 Str Str)
-  (lam (text n repl) (str-join "\n" (rg-set-go (str-split "\n" text) 1 n repl))))
+  (lam (text n repl) (str-join "\n" (rg-set-go (dt-lines text) 1 n repl))))
 
 ; a line appended, as `printf ... >>` appends it (registration.sh:263).
 (def rg-append-line (-> Str Str Str)
@@ -401,7 +401,7 @@
       (nil false)
       ((cons c r)
         (let (t (rg-sc-text c))
-          (case (rg-build-reaches (dt-judge-builds t) j (str-split "\n" t))
+          (case (rg-build-reaches (dt-judge-builds t) j (dt-lines t))
             (true true)
             (false (rg-reached j r))))))))
 
@@ -490,7 +490,7 @@
   (lam (run js)
     (case run
       (nil (the (List Str) nil))
-      ((cons c r) (append Str (rg-f8-lines (rg-sc-name c) (str-split "\n" (rg-sc-text c)) 1 js) (rg-f8-run r js))))))
+      ((cons c r) (append Str (rg-f8-lines (rg-sc-name c) (dt-lines (rg-sc-text c)) 1 js) (rg-f8-run r js))))))
 
 ; judge_build's body: the lines after `judge_build() {` up to a line `}`.
 (def rg-body-go (-> (List Str) Bool (List Str))
@@ -503,7 +503,7 @@
           (false (rg-body-go r (str-starts-with rg-jb-def (str-trim l)))))))))
 
 (def rg-body (-> Str Str)
-  (lam (text) (str-join "\n" (rg-body-go (str-split "\n" text) false))))
+  (lam (text) (str-join "\n" (rg-body-go (dt-lines text) false))))
 
 (def rg-f8-builder (-> Str (List Str))
   (lam (btext)
@@ -615,7 +615,7 @@
 
 ; every declaration line cut to its bare mark (registration.sh:235).
 (def rg-strip (-> Str Str)
-  (lam (t) (str-join "\n" (rg-strip-go (str-split "\n" t)))))
+  (lam (t) (str-join "\n" (rg-strip-go (dt-lines t)))))
 
 (def rg-replace-sc (-> (List RgSc) Str Str (List RgSc))
   (lam (scs name text)
@@ -733,7 +733,7 @@
       ((cons n r) (rg-set-lines (rg-set-line t n repl) r repl)))))
 
 (def rg-reach-of (-> RgSc Str (List I64))
-  (lam (c j) (let (t (rg-sc-text c)) (rg-reach-lines (dt-judge-builds t) j (str-split "\n" t)))))
+  (lam (c j) (let (t (rg-sc-text c)) (rg-reach-lines (dt-judge-builds t) j (dt-lines t)))))
 
 ; every reaching build line of every script, cut.
 (def rg-cut-reach (-> (List RgSc) Str (List RgSc))
@@ -876,7 +876,7 @@
 
 ; the newline count, as `wc -l` reads it.
 (def rg-lines (-> Str I64)
-  (lam (t) (- (length Str (str-split "\n" t)) 1)))
+  (lam (t) (- (length Str (dt-lines t)) 1)))
 
 (def rg-top-prog? (-> Str Bool)
   (lam (rel)
@@ -899,7 +899,7 @@
   (lam (run)
     (case run
       (nil (the (List Str) nil))
-      ((cons c r) (append Str (rg-code-lines (str-split "\n" (rg-sc-text c))) (rg-run-lines r))))))
+      ((cons c r) (append Str (rg-code-lines (dt-lines (rg-sc-text c))) (rg-run-lines r))))))
 
 (def rg-names-any (-> Str (List Str) Bool)
   (lam (name ls)
@@ -1196,7 +1196,7 @@
                             (case (<i k 0)
                               (true (rg-ends-nl text))
                               (false (str-cat (str-sub text 0 k)
-                                       (rg-ends-nl (str-join "\n" (rg-retire-go (str-split "\n" (str-sub text k (str-len text))) next date))))))))))
+                                       (rg-ends-nl (str-join "\n" (rg-retire-go (dt-lines (str-sub text k (str-len text))) next date))))))))))
         (str-cat body (str-cat "\n" row))))))
 
 (def rg-row (-> I64 Str Str Str RgFig Str)
@@ -1219,7 +1219,7 @@
                 (let (f (rg-figs cs))
                   (let (rpath (case (rg-vals "readings" ls) ((cons p r) p) (nil "")))
                     (let (rtext (case (gj-read-path rpath) ((gj-read-ok b) (bytes->str b)) ((gj-read-err q e) "")))
-                      (case (rg-prev-go (str-split "\n" rtext) 0 "")
+                      (case (rg-prev-go (dt-lines rtext) 0 "")
                         ((pair pn pm)
                           (let (toks (str-split " " pm))
                             (let (first (=i pn 0))

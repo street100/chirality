@@ -394,6 +394,7 @@ run_phase 37 "extern honesty, load and emit (E204)"   extern-honesty.sh
 # KECCAKIV1600 pin, and three mutants each building a fixture over a scratch lib/.
 run_phase 38 "the Keccak-p[1600, nr] permutation (E205)"   keccak-p.sh
 run_phase 41 "the judge floor, judged natively (E208)"   gate-judge.sh
+run_phase 42 "Shamir over GF(256) (E220)"   shamir.sh
 
 # ---- registration: the witness for every dispatch line above ----------------
 # not-a-phase: this file IS the dispatch table; the block below invokes its witness.

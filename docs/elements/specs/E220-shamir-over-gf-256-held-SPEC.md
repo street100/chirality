@@ -3,8 +3,8 @@ element: E220
 slug: shamir-over-gf-256-held
 title: "**Shamir over GF(256), held to requirement 3: split and join by Lagrange at zero under 0x11B, coefficients as an argument, x = 0, duplicate …"
 design: arcs/parts/crypto-primitives-K59.md
-status: audited
-updated: 2026-10-04
+status: implemented
+updated: 2026-10-08
 ---
 
 # E220 SPEC: **Shamir over GF(256), held to requirement 3: split and join by Lagrange at zero under 0x11B, coefficients as an argument, x = 0, duplicate …
@@ -209,6 +209,8 @@ or on a document that hands the call to this SPEC.
   importing `crypto/prim` must type-check. Nothing in the suite reaches the
   module yet.
 - **Size:** S, about 60 lines.
+- ⚑ **Built 2026-10-08** (`6cea452`). 87·131 = 193, 87·19 = 254, and
+  a·a⁻¹ = 1 for all 255 nonzero a on a scratch root; blob 897,657 B identical.
 
 ### Step 2: split and join, `crypto/shamir`. Waits on step 1. Buildable now
 - **Target:** new `lib/crypto/shamir.chiral`, `(module crypto/shamir (cat A) (alt upper))`,
@@ -240,6 +242,11 @@ or on a document that hands the call to this SPEC.
   from a scratch root importing it, as a smoke test only. Its rows are not the
   gate.
 - **Size:** M, about 170 lines.
+- ⚑ **2026-10-08, against the tree.** `sp-ok` is `runtime/proc`'s spawn
+  constructor (`lib/runtime/proc.chiral:46`), and a judge imports both. The
+  split sum's arms are `spl-ok`, `spl-thresh`, `spl-count` and `spl-coefs`.
+  `j-len` carries the 0-based index of the first share whose length differs
+  from the first share's. Built in `6cea452`.
 
 ### Step 3: the fixture, the front end, the judge and the field differential. **Waits on E208** (steps 1 to 3) **and on the bounded child run of `records/author-calls.md:703`**, whose roster row (`enforcement/N52` or a `concurrency` row) is not yet opened
 - **Target:**
@@ -300,6 +307,28 @@ or on a document that hands the call to this SPEC.
   pure row functions can be drafted under `tools/test/samples/_wip/`, which
   nothing dispatches, and committed only with E208's floor.
 - **Size:** M to L. About 120 fixture lines, 250 judge lines and 50 shell lines.
+- ⚑ **2026-10-08, against the tree.**
+  - **Products print as four hex digits, not three.** Under M3 an unclipped
+    product reaches 2^15, because `acc` XORs values of `a` up to 15 bits wide.
+    Three digits would truncate the bits M3 is convicted on.
+  - **`inv` prints the whole 64-bit value.**
+  - **T0's capture holds whole.** `gj-run` captured the fixture's 267,934 B of
+    stdout in one run, so no split by row range was needed.
+  - **The phase number is 42.** 39 and 40 are claimed, and 41 is E208's.
+  - **T1 covers both pins.** It checks TSSDRAFT and FIPS197 line and byte
+    counts against their `.meta`. The hex reader is the judge's own, since
+    K24's pin reader is not on the floor.
+  - **V0 is added.** It checks the fixture's TSS §9 inputs against the pin
+    lines read in place. The fixture holds the bytes, and the judge holds no
+    transcription.
+  - **The registration witness went OOM when this judge landed.** Its peak
+    was 6.3 GB on an 8 GB host, and any fourth `.chiral` judge pushed it
+    over. The cause was the prelude's `str-split "\n"`, which is quadratic
+    in arena bytes: 16.7 MB for `row.sh` alone, against 67.7 KB for a linear
+    split. `dt-lines` (`lib/evidence/dispatch-table.chiral`) replaces every
+    line split in the reader and the witness. Peak is now 422 MB, and the
+    witness stays 25 of 25. `evidence/` is outside the compiler closure, and
+    the blob is identical.
 
 ### Step 4: the laws and k = 2 secrecy. Waits on step 3
 - **Target:** `prog/gate-shamir.chiral`.
@@ -328,6 +357,9 @@ or on a document that hands the call to this SPEC.
     associativity (probe V, `assoc-w27`), but the judge does not multiply. The
     kill rests on T3, F1 and F2.
 - **Size:** S to M, about 120 judge lines.
+- ⚑ **2026-10-08, measured.** M3 also turns **L3** red. The printed
+  inverse is `gf-pow` over unclipped products, so under 27 it is no byte.
+  M3 leaves L1, L2, L4, L5 and S1 green, as stated above.
 
 ### Step 5: the vectors, the round trips and the refusals. Waits on step 4
 - **Target:** the fixture (new sections) and `prog/gate-shamir.chiral`.
@@ -377,6 +409,16 @@ or on a document that hands the call to this SPEC.
     `pm-b1` clips each output byte, and the clipped bytes equal the 283 ones
     (probe V, `v1-w27`).
 - **Size:** M, about 100 fixture lines and 150 judge lines.
+- ⚑ **2026-10-08, measured red sets**, each pinned whole in the judge:
+  - M-11D: T3, F1, F3, V1, V2.
+  - M-101: T3, F1, F3, L3, S1, V1, V2, R1-join.
+  - M3: T3, F1, F2, F3, L3. F3 reads the unclipped product too.
+  - M-X0: V2, R1-join, R1-x.
+  - M-K1: V1, R1-join, R2-dupx, R2-len. At t = 2 the join takes one share,
+    so neither the duplicate nor the second length is scanned.
+  - M-DUP: R2-dupx.
+
+  M3 leaves V1, V2 and R1 green, as the SPEC stated.
 
 ### Owed alongside, by the implement run
 - The E220 row in `docs/elements/ledger.md` and its rung in
