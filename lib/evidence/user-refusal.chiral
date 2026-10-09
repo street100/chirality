@@ -1,0 +1,184 @@
+; user-refusal (E219 step 2) -- the user-naming refusal as data and pure
+; functions: no crypto module names a type from above custody. Every top-level
+; name here is prefixed `ur-`. Pure: it prints nothing, and a judge renders
+; what `ur-census` returns (docs/elements/specs/E219-user-naming-refusal-no-
+; crypto-SPEC.md §3 step 2; the design is docs/arcs/parts/crypto-primitives-K17.md).
+;
+; Over one resolved blob, for each crypto extent (a key under crypto/, or a
+; key on `ur-ports`):
+;   - every symbol it references (evidence/blob-owner's `bo-refs`, binders
+;     skipped) whose owner, read over the whole blob, is outside `ur-allowed`
+;     is a refusal `ur-foreign`;
+;   - every name it declares (a def, extern, porttype, data type, constructor
+;     or field) with a segment on `ur-words`, and no entry in `ur-exempt`, is
+;     a refusal `ur-word`, the shape-A tripwire on declared names.
+; A symbol nothing in the blob defines (I64, Str, Bytes) has no owner and is
+; not refused. Each (module, symbol) is refused once.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "evidence/blob-owner")
+
+(module evidence/user-refusal (cat A) (alt upper))
+
+(data UrRefusal ()
+  (ur-foreign (mod Str) (sym Str) (owner Str))
+  (ur-word    (mod Str) (name Str) (seg Str)))
+
+(def ur-show (-> UrRefusal Str)
+  (lam (r)
+    (case r
+      ((ur-foreign m s o) (str-cat "foreign " (str-cat m (str-cat " " (str-cat s (str-cat " " (str-cat o "; ")))))))
+      ((ur-word m n g)    (str-cat "word " (str-cat m (str-cat " " (str-cat n (str-cat " " (str-cat g "; "))))))))))
+
+(declare ur-shows (-> (List UrRefusal) Str))
+(def ur-shows
+  (lam (rs) (case rs (nil "") ((cons r t) (str-cat (ur-show r) (ur-shows t))))))
+
+; ---- the allowed set (design Q3, Q4) ------------------------------------------
+;   prelude/     the language's own floor; every module may name it
+;   crypto/      the arc's own modules name each other
+;   capability/secret   the custody primitive the arc seals into (Q3; probe P10)
+; E215's entropy port enters here, and on `ur-ports`, once E215's SPEC names
+; its key; key-custody/KC17's opened key by the same kind of edit (Q4).
+(def ur-allowed (-> Str Bool)
+  (lam (k)
+    (or (str-starts-with "prelude/" k)
+        (or (str-starts-with "crypto/" k)
+            (str-eq k "capability/secret")))))
+
+; ---- the arc's ports (design Q5) ----------------------------------------------
+; No .port this arc declares exists yet. The one entry is the fixture's:
+;   e219fx/port   fixture: the `.port` row (tools/test/samples/e219/e219fx/port.port);
+;                 keys under e219fx/ exist only in E219's fixture root.
+(def ur-ports (List Str) (cons "e219fx/port" (the (List Str) nil)))
+
+(def ur-crypto? (-> Str Bool)
+  (lam (k) (or (str-starts-with "crypto/" k) (bo-mem k ur-ports))))
+
+; ---- the word list and its exemptions -----------------------------------------
+(def ur-words (List Str)
+  (cons "user" (cons "principal" (cons "identity" (cons "permission" (cons "holder" (cons "acl" (the (List Str) nil))))))))
+
+; each later entry is (name, reason). Empty: under the split below 0 of the
+; 4,875 names defined in lib/ and prog/ match a listed word (SPEC §2).
+(def ur-exempt (List (Pair Str Str)) (the (List (Pair Str Str)) nil))
+
+(declare ur-exempt? (-> Str (List (Pair Str Str)) Bool))
+(def ur-exempt?
+  (lam (n es)
+    (case es
+      (nil false)
+      ((cons e r) (case e ((pair m why) (case (str-eq m n) (true true) (false (ur-exempt? n r)))))))))
+
+; segments: split at `-`, `_` and a lower-to-upper case boundary, then case
+; folded. A `-` split alone never splits CamelCase: 172 of the 365 data names
+; in lib/ are compound (SPEC §2, probe P8).
+(def ur-lower? (-> I64 Bool) (lam (c) (and (<=i 97 c) (<=i c 122))))
+(def ur-upper? (-> I64 Bool) (lam (c) (and (<=i 65 c) (<=i c 90))))
+(def ur-sep? (-> I64 Bool) (lam (c) (or (=i c 45) (=i c 95))))
+
+(def ur-cut (-> Str I64 I64 (List Str) (List Str))
+  (lam (s a i acc)
+    (case (<i a i) (true (cons (str-lower (str-sub s a i)) acc)) (false acc))))
+
+(declare ur-segs-go (-> Str Bytes I64 I64 (List Str) (List Str)))
+(def ur-segs-go
+  (lam (s b a i acc)
+    (case (<i i (blen b))
+      (false (reverse Str (ur-cut s a i acc)))
+      (true
+        (let (c (bget b i))
+          (cond ((ur-sep? c) (ur-segs-go s b (+ i 1) (+ i 1) (ur-cut s a i acc)))
+                ((and (ur-upper? c) (and (<i 0 i) (ur-lower? (bget b (- i 1)))))
+                  (ur-segs-go s b i (+ i 1) (ur-cut s a i acc)))
+                (else (ur-segs-go s b a (+ i 1) acc))))))))
+
+(def ur-segs (-> Str (List Str))
+  (lam (s) (ur-segs-go s (str->bytes s) 0 0 (the (List Str) nil))))
+
+; the segment test: a segment is a listed word when it IS the word. Not a
+; substring test: `placeholder` and `ro-oracle` hold `holder` and `acl` inside
+; one segment and pass (row A1).
+(def ur-seg-match? (-> Str Str Bool) (lam (g w) (str-eq g w)))
+
+(declare ur-listed (-> Str (List Str) Bool))
+(def ur-listed
+  (lam (g ws)
+    (case ws
+      (nil false)
+      ((cons w r) (case (ur-seg-match? g w) (true true) (false (ur-listed g r)))))))
+
+; the first segment of `n` on the word list, or ""
+(declare ur-word-seg-go (-> (List Str) Str))
+(def ur-word-seg-go
+  (lam (gs)
+    (case gs
+      (nil "")
+      ((cons g r) (case (ur-listed g ur-words) (true g) (false (ur-word-seg-go r)))))))
+
+(def ur-word-seg (-> Str Str) (lam (n) (ur-word-seg-go (ur-segs n))))
+
+; ---- the census ---------------------------------------------------------------
+
+(declare ur-word-names (-> Str (List Str) (List UrRefusal)))
+(def ur-word-names
+  (lam (k ns)
+    (case ns
+      (nil (the (List UrRefusal) nil))
+      ((cons n r)
+        (let (g (ur-word-seg n))
+          (case (or (=i (str-len g) 0) (ur-exempt? n ur-exempt))
+            (true (ur-word-names k r))
+            (false (cons (ur-word k n g) (ur-word-names k r)))))))))
+
+(declare ur-words-of (-> Str (List Sexp) (List UrRefusal)))
+(def ur-words-of
+  (lam (k fs)
+    (case fs
+      (nil (the (List UrRefusal) nil))
+      ((cons f r) (append UrRefusal (ur-word-names k (append Str (bo-defined f) (bo-fields f))) (ur-words-of k r))))))
+
+; the foreign symbols of one extent, each once: `seen` holds those refused
+(declare ur-foreign-syms (-> BoExt (List (Pair Str Str)) (List Str) (List Str) (List Sexp) (List UrRefusal)))
+(def ur-foreign-syms
+  (lam (e own seen ss fs)
+    (case ss
+      (nil (case fs
+             (nil (the (List UrRefusal) nil))
+             ((cons f r) (ur-foreign-syms e own seen (bo-refs f) r))))
+      ((cons s r)
+        (let (o (bo-owner s own))
+          (case (and (<i 0 (str-len o)) (and (not (ur-allowed o)) (not (bo-mem s seen))))
+            (true (cons (ur-foreign (bo-key e) s o) (ur-foreign-syms e own (cons s seen) r fs)))
+            (false (ur-foreign-syms e own seen r fs))))))))
+
+(def ur-extent (-> (List BoExt) BoExt (List UrRefusal))
+  (lam (exts e)
+    (let (k (bo-key e))
+      (append UrRefusal
+        (ur-foreign-syms e (bo-owners exts) (the (List Str) nil) (the (List Str) nil) (bo-forms e))
+        (ur-words-of k (bo-forms e))))))
+
+(declare ur-census-go (-> (List BoExt) (List BoExt) (List UrRefusal)))
+(def ur-census-go
+  (lam (exts es)
+    (case es
+      (nil (the (List UrRefusal) nil))
+      ((cons e r)
+        (case (ur-crypto? (bo-key e))
+          (true (append UrRefusal (ur-extent exts e) (ur-census-go exts r)))
+          (false (ur-census-go exts r)))))))
+
+; every refusal over the extents of one blob, in extent order
+(def ur-census (-> (List BoExt) (List UrRefusal))
+  (lam (exts) (ur-census-go exts exts)))
+
+; the keys of the crypto extents of one blob
+(declare ur-crypto-keys (-> (List BoExt) (List Str)))
+(def ur-crypto-keys
+  (lam (es)
+    (case es
+      (nil (the (List Str) nil))
+      ((cons e r) (case (ur-crypto? (bo-key e)) (true (cons (bo-key e) (ur-crypto-keys r))) (false (ur-crypto-keys r)))))))
