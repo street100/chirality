@@ -53,14 +53,14 @@ under `lib/` or `prog/` was edited.
 | what exists | where | rung | reached by |
 |---|---|---|---|
 | the rule, in prose: any q=1 field, or any field of linear type, makes a data type linear | `lib/surface/data.chiral:325-330` | DESIGNED | a comment |
-| `linear-ty` / `fields-lin`, a walk bounded by fuel and a seen-list, over its own carrier sums `TyV`, `LFld`, `LDecl`, `LinR` | `lib/surface/data.chiral:332-383` | SEEDED | nothing. A grep for each of the 14 names (`linear-ty`, `fields-lin`, `TyV`, `LFld`, `LDecl`, `LinR`, `seen-has`, `ldecl-fields`, `lin-join`, `lin-yes`, `lin-defer`, `tv-atom`, `lfld`, `ldcl`) over `lib`, `prog` and `tools` finds only `data.chiral`, plus `linear-ty` once in the comment at `kernel.chiral:323`. No `Term`→`TyV` translator exists |
+| `linear-ty` / `fields-lin`, a walk bounded by fuel and a seen-list, over its own carrier sums `TyV`, `LFld`, `LDecl`, `LinR` | `lib/surface/data.chiral:332-384` | SEEDED | nothing. A grep for each of the 14 names (`linear-ty`, `fields-lin`, `TyV`, `LFld`, `LDecl`, `LinR`, `seen-has`, `ldecl-fields`, `lin-join`, `lin-yes`, `lin-defer`, `tv-atom`, `lfld`, `ldcl`) over `lib`, `prog` and `tools` finds only `data.chiral`, plus `linear-ty` once in the comment at `kernel.chiral:323`. No `Term`→`TyV` translator exists |
 | the registry read: `is-linear` answers true for a `v-tcon` only when its name is in `sig-ldatas`. It reads the name and ignores the arguments | `lib/typing/kernel.chiral:325-330` | IMPLEMENTED | every binder, through `linear-binder-bad` (`:360-361`) |
 | the Term-side twin `ty-result-linear`, the same two registries | `lib/typing/kernel.chiral:367-372` | IMPLEMENTED | `load-extern-linear` (`lib/module/loader.chiral:484-491`), E159's rule |
 | the one writer: `sig-add-linear-data` | `lib/module/loader.chiral:101-102` | IMPLEMENTED | only the indexed-`porttype` path (`lib/surface/parse.chiral:704-707`) |
 | the field rule: a non-1 field whose type is linear is refused at declaration, `jg-linear-field-decl` | `lib/module/loader.chiral:510-511`, `:541-542` | IMPLEMENTED, unasserted (`CK15`) | `check-dfields`, from `load-data` (`:562-574`) and `grp-check` (`:589-600`) |
 | the same rule at the use site: a q≠1 field holding a linear value *after instantiation* is refused, `jg-linear-field` | `lib/typing/kernel.chiral:1033-1043` | IMPLEMENTED | every constructor and every case branch |
 | the load order: porttypes install first, then the whole data group (`load-data-group`, `loader.chiral:601-608`), then every form in order | `lib/surface/parse.chiral:1440-1450` | IMPLEMENTED | `load-source`, every compile |
-| the precedent: `Grid` carries `(1 store (Pool n))`, and all ten of its operations already take `(1 g (Grid n))` | `lib/protocol/grid.chiral:28-32`, `:130-139` | written as linear, not registered | — |
+| the precedent: `Grid` carries `(1 store (Pool n))`, five of its operations already take `(1 g (Grid n))` and `grid-new` returns one | `lib/protocol/grid.chiral:28-32`, `:131-135`, `:139` | written as linear, not registered | — |
 | a comment claiming the registration: "the whole `SockVec` registers linear (`is-linear` reads `ldatas`)" | `lib/capability/lincoll.chiral:8-10`, `:24-25` | false today | — |
 | the only pure extern returning a record with a q1 field: `be-peek : (-> (1 b Backend) BePeekR)`, with `BePeekR = (be-peek-r (base Str) (1 b Backend))` | `prog/prapanca/backend.chiral:56-57`; E145, `docs/elements/catalog.md:465` | IMPLEMENTED | 75 files under `prog/` and 3 roots under `tools/test/samples/` |
 
@@ -174,7 +174,7 @@ refuses `b`; `Cq1` refuses `b` because `Box` is linear.
   the pinned texts.
 - **Rust's derived `Copy`** is the source for the per-instantiation shape (a
   generic is `Copy` only when its parameters are). A grep for the `Copy` rule
-  over `.planning/sources/` finds it only in `RUSTREFINDEX:54`, for array repeat
+  over the pinned sources finds it only in `RUSTREFINDEX:54`, for array repeat
   operands. **Owed research**: pin the Rust Reference's `Copy` section
   (special-types-and-traits) and the `derive(Copy)` bound rule, and pin ATS's
   `viewtype`/`datavtype` sort rule (`ATSBASICS` is pinned, but no line of it is
@@ -219,7 +219,7 @@ declaration fix, each measured in scratch, plus a gate.
   registration, because `data.chiral:329` forbids "a silent admission".
 - **Costs:** about 40 lines of adapter. It keeps the second type representation
   `TyV` beside `Term`, which is the defect requirement 4 names for the two term
-  sums (`docs/arcs/checker-core-arc.md:54-60`). It needs a fuel number with
+  sums (`docs/arcs/checker-core-arc.md:161-167`). It needs a fuel number with
   nothing under it, and it may need a new arm with its own assertion.
 - **Forbids:** nothing the measured census needs. It decides the second
   disjunct, which §2 measured as never changing a verdict.
@@ -231,7 +231,7 @@ declaration fix, each measured in scratch, plus a gate.
   `sig-add-data` and before `check-dctors`. `load-data-group` registers every
   member after `grp-add` and before `grp-check`. The second disjunct of
   `data.chiral:327` is enforced by the existing field rule (`:541-542`) and not
-  decided again. `data.chiral:325-383` and its four carrier sums are deleted.
+  decided again. `data.chiral:325-384` and its four carrier sums are deleted.
   The comments at `kernel.chiral:321-324` and `lincoll.chiral:9-10`, `:25` are
   made true.
 - **Costs:** the walk the row's *Wanted* names is not called but retired, and
@@ -254,8 +254,9 @@ declaration fix, each measured in scratch, plus a gate.
 
 - **Parameterised types.** Registration is by name, as `is-linear` reads it
   (`kernel.chiral:329`). A q1 field over a parameter makes the type linear at
-  every instantiation, so `(Ln I64)` is linear like `(Ln Cap)`. This is Idris's
-  `Lin a`. Rust's per-instantiation shape is needed only if an ω field could
+  every instantiation, so `(Ln I64)` is linear like `(Ln Cap)`. The declaration
+  is Idris's `Lin a`, and the reading is not: Idris releases the field at ω
+  (§2), and here the whole type is linear at every instantiation. Rust's per-instantiation shape is needed only if an ω field could
   hold a linear value at some instantiation, and the tree refuses that at
   construction and at elimination (`kernel.chiral:1033-1043`; probes P2, P10).
   `lincoll.chiral:14-16` already states the polymorphic form "type-checks
@@ -278,13 +279,13 @@ declaration fix, each measured in scratch, plus a gate.
 
 | # | Question | Disposition | Rationale / owner |
 |---|----------|-------------|-------------------|
-| 1 | Call `linear-ty`, as the row's *Wanted* says, or register on q=1 and retire the walk | RESOLVED: Shape B | Requirement 4 (`docs/arcs/checker-core-arc.md:54-60`, no second sum for one thing); the field rule (`loader.chiral:541-542`) makes the second disjunct redundant; measured identical (§2, `C1` against `Cq1`). The design audit should confirm the departure from the row's wording |
+| 1 | Call `linear-ty`, as the row's *Wanted* says, or register on q=1 and retire the walk | RESOLVED: Shape B | Requirement 4 (`docs/arcs/checker-core-arc.md:161-167`, no second sum for one thing); the field rule (`loader.chiral:541-542`) makes the second disjunct redundant; measured identical (§2, `C1` against `Cq1`). The design audit should confirm the departure from the row's wording |
 | 2 | Is a parameterised type linear per instantiation or per name | RESOLVED: per name | `is-linear` is name-keyed (`kernel.chiral:329`); ω fields cannot hold a linear value at any instantiation (`kernel.chiral:1033-1043`); `lincoll.chiral:14-16` |
 | 3 | Recursion and mutual groups | RESOLVED: registration needs no walk; group members register before `grp-check` | §4; probes P6, P12 |
 | 4 | E145's `be-peek` under E159's result rule: change it to `=>`, or narrow E159 to admit a pure extern that threads a q1 argument | RESOLVED: `be-peek` takes `=>` | E159 refuses a pure extern with a linear result (`loader.chiral:484-491`) and already refuses the bare threading form (`(extern thread (-> (1 b Backend) Backend))`, refused by the shipped compiler). `CK18`'s row asks for the boxed form refused as well. Measured: 75 files and three roots restored, e145 and e137 run to 42. E145's "pure" claims are corrected in the same change |
 | 5 | Which assertions the gate needs, and which mutants | RESOLVED: §6 | requirement 1 and requirement 6; the run-the-mutant rule, `docs/definitions/testing-floors.md:287` |
 | 6 | A `Secret` in a q1 field (GAP-31) | DEFERRED(`key-custody/KC17`) | `records/author-calls.md:708` homes GAP-31 there; this row makes the record linear, and the native lowering is KC17's |
-| 7 | Constructors kept in their module, for K55's one-time key | DEFERRED(GAP-28's row) | `records/author-calls.md:704`; this row is the linearity half only |
+| 7 | Constructors kept in their module, for K55's one-time key | DEFERRED(`enforcement/N54`) | `records/author-calls.md:704`; this row is the linearity half only |
 
 **NEEDS-AUTHOR:** none.
 
@@ -296,9 +297,11 @@ declaration fix, each measured in scratch, plus a gate.
 - **Band:** `UNASSIGNED`. The checker-core arc reserves no block
   (`docs/arcs/checker-core-arc.md`, *reserved element block*).
 - **Catalog row:**
-  `| E<NN> | **A data type with a quantity-1 field is registered linear at load, before its fields are judged** | law | Linear Haskell and Idris 2 per-field quantities (LINHASKTEX:1714-1725, IDRISQTT:146-199), departed from: here linearity is the type's | internal | linear-ty (data.chiral:360-383) had no caller and only an indexed porttype reached ldatas, so a record holding a port or a one-time state was duplicable at ω (PRB-113). Registration on the q1 field alone, with the field rule enforcing the rest, measured identical to the two-disjunct rule over lib/ and prog/; the walk and its four carrier sums retire. be-peek (E145) takes => under E159 | checker-core |`
+  `| E<NN> | **A data type with a quantity-1 field is registered linear at load, before its fields are judged** | law | Linear Haskell and Idris 2 per-field quantities (LINHASKTEX:1714-1725, IDRISQTT:146-199), departed from: here linearity is the type's | internal | linear-ty (data.chiral:360-384) had no caller and only an indexed porttype reached ldatas, so a record holding a port or a one-time state was duplicable at ω (PRB-113). Registration on the q1 field alone, with the field rule enforcing the rest, measured identical to the two-disjunct rule over lib/ and prog/; the walk and its four carrier sums retire. be-peek (E145) takes => under E159 | SH |`
 - **Ledger row:**
-  `| E<NN> | CK | lib/module/loader.chiral | design | checker-core |`
+  `| E<NN> | linear-record | design | **A data type with a quantity-1 field is registered linear at load**, in `lib/module/loader.chiral`, before its fields are judged | SH |`
+  The CK table's columns are `E# | Module | State | Title | Track`, and the row
+  belongs under `## CK · Checker core` (`docs/elements/ledger.md:78-81`).
 - **Size:** 9 files, and the build rule applies. `lib/module/loader.chiral` is
   inside the compiler closure. The rebuild was measured in scratch at one
   generation, about 2 s, converging at `C1 == C2`, because emission is
@@ -306,19 +309,21 @@ declaration fix, each measured in scratch, plus a gate.
   - `lib/module/loader.chiral`: about 20 lines added. The q1 scan, and the
     register calls in `load-data` (`:571`) and `load-data-group` (`:605-608`).
     The scratch patch was 54 lines including a fixpoint Shape B does not need.
-  - `lib/surface/data.chiral`: `:325-383` deleted, 59 lines.
+  - `lib/surface/data.chiral`: `:325-384` deleted, 60 lines.
   - `lib/typing/kernel.chiral`: the comment at `:321-324`.
   - `lib/capability/lincoll.chiral`: comments at `:9-10` and `:25` checked true.
     No code changes.
   - `prog/prapanca/backend.chiral`: `:57` `->` to `=>`, and the comment at
     `:50-54`.
-  - `lib/lowering/tal/erase.chiral`: comment at `:125-128`.
+  - `lib/lowering/tal/erase.chiral`: comment at `:125-129`.
   - `tools/test/samples/e145_be_peek_roundtrip.prog`: `:28` and `:30` to `=>`.
   - A new `tools/test/linear-record.sh`, about 160 lines on
     `tools/test/linear-mint.sh`'s plan, and one `run_phase` line in
     `tools/test/run-tests.sh`.
   - Records: the catalog cells for E8 (`:102`, the walk retired) and E145
-    (`:465`); ledger `:149`; PRB-113 closed; `status-ledger.md:189` made true.
+    (`:465`); ledger `:149`; PRB-113 closed; `status-ledger.md:189` made true;
+    `checker-core/CK15`'s roster cell, which names the depth-bounded walk in
+    `lib/surface/data.chiral` as part of the judgment.
   - **Gate rows (refuse):** P0 bare `Cap` at ω, the existing control; P1 boxed
     `Cap` at ω; P7 the sponge `(1 st I64)` at ω; P9 the boxed mint through `->`;
     P8 a record nested at ω; P12 a group member at ω over a sibling declared
@@ -329,15 +334,17 @@ declaration fix, each measured in scratch, plus a gate.
     to exit 42.
   - **Mutants, each run red:** M1, the registration removed from
     `load-data-group` (every refuse row passes, because `load-source` loads
-    every `data` through the group, `parse.chiral:1446`; the single-declaration
+    every `data` through the group, `parse.chiral:1446`, and so does the
+    compiler's `load-source-batched`, `lib/module/load-batch.chiral:112`; the single-declaration
     `load-data` is reached from the indexed-porttype path and `load-items`, and
     it carries the same call for consistency); M2, registration after the field
     check (P8 and P12 pass); M3, the scan reads the first constructor only (P17
     passes); M4, the scan registers on any quantity (A2 refused).
-    Unmeasured, and to be run by the build: the five mutants' outcomes.
+    Unmeasured, and to be run by the build: the four mutants' outcomes.
   - Basis: the scratch patch and both differentials, with the 75-file count
     taken from the differential.
 - **Related:** [[records/lenses/problems]] PRB-113; `checker-core/CK15` (E8's
   refusals, still asserted there); `checker-core/CK18` (the boxed mint, closed
-  as a consequence); `crypto-primitives/K4`, `K55`, `K19`; GAP-28's row;
+  as a consequence); `crypto-primitives/K4`, `K55`, `K19`; GAP-28's row,
+  `enforcement/N54`;
   `key-custody/KC17`.
