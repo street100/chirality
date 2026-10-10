@@ -3,8 +3,9 @@
 ; This file delivers the two PURE STANDALONE algorithms (coverage verdict +
 ; bounded sound-by-recheck ctor-param solver); the Con/Case CHECK-HANDLERS
 ; (check-con/check-case, Step 4) are deferred -- they need E10 narrow-hooks (not
-; built) and the VTCon/VCon eval arms E3 deferred. Positivity->E7, linear-kind->
-; E8, termination->E11, telescopes->E48.
+; built) and the VTCon/VCon eval arms E3 deferred. Positivity->E7, linear-kind:
+; registered at load by `grp-register` (module/loader, E242); E8's walk retired.
+; Termination->E11, telescopes->E48.
 ;
 ; E04 slice 4a-ii: field + param types are the shared kernel Term (imported from
 ; the "syntax" leaf) -- the Step-4 integration this file's header always named.
@@ -321,64 +322,3 @@
                   (compute-sp-go sig under nparams (+ p 1) ctors))))))
 (def compute-sp (-> (List (Pair Str (List SP))) DataDecl (List SP))
   (lam (sig decl) (case decl ((data-decl dname params ctors) (compute-sp-go sig dname (llen Term params) 0 ctors)))))
-
-; ============================================================ E8: linear-kind
-; Ported from data.py _linear_data (77): a bounded abstract walk deciding
-; whether a data type is linear (holds a linear resource). Any q=1 field, or any
-; field whose type is linear, makes it linear. Fuel + a seen-list bound the walk
-; (mutual linear-ty<->fields-lin, E50); exhaustion is lin-defer (never a silent
-; admission). Arrows are opaque -> lin-no (shapes-not-captures, the settled
-; boundary). Distinct names (TyV/LFld/LDecl) so E6/E7's Ty/Field are untouched.
-(data TyV ()
-  (tv-atom (aname Str) (lin Bool))          ; porttype atoms carry their flag
-  (tv-tcon (tname Str) (targs (List TyV)))  ; declared data applied to args
-  (tv-arrow)                                ; closures: opaque to this walk
-  (tv-other))
-(data LFld  () (lfld (lq I64) (lty TyV)))
-(data LDecl () (ldcl (ldname Str) (lfields (List LFld))))
-(data LinR  () (lin-yes) (lin-no) (lin-defer))
-
-(declare seen-has (-> (List Str) Str Bool))
-(def seen-has
-  (lam (seen n) (case seen (nil false)
-                  ((cons x r) (case (str= x n) (true true) (false (seen-has r n)))))))
-
-(declare ldecl-fields (-> (List LDecl) Str (List LFld)))    ; assoc lookup
-(def ldecl-fields
-  (lam (decls n) (case decls (nil nil)
-                   ((cons d r) (case d ((ldcl dn fs)
-                     (case (str= dn n) (true fs) (false (ldecl-fields r n)))))))))
-
-; join with lin-defer sticky (an undecided branch is never dropped); lin-yes wins.
-(def lin-join (-> LinR LinR LinR)
-  (lam (a b)
-    (case a
-      ((lin-yes)   (lin-yes))
-      ((lin-defer) (case b ((lin-yes) (lin-yes)) (_ (lin-defer))))
-      ((lin-no)    b))))
-
-(declare linear-ty  (-> (List LDecl) (List Str) I64 TyV LinR))
-(declare fields-lin (-> (List LDecl) (List Str) I64 (List LFld) LinR))
-(def linear-ty
-  (lam (decls seen fuel ty)
-    (case ty
-      ((tv-atom name lin) (case lin (true (lin-yes)) (false (lin-no))))
-      ((tv-arrow) (lin-no))
-      ((tv-other) (lin-no))
-      ((tv-tcon name args)
-        (case (<=i fuel 0)
-          (true (lin-defer))
-          (false (case (seen-has seen name)
-                   (true (lin-no))
-                   (false (fields-lin decls (cons name seen) (- fuel 1)
-                                      (ldecl-fields decls name))))))))))
-(def fields-lin
-  (lam (decls seen fuel fields)
-    (case fields
-      (nil (lin-no))
-      ((cons f rest)
-        (case f ((lfld q ty)
-          (case (=i q 1)
-            (true (lin-yes))
-            (false (lin-join (linear-ty decls seen fuel ty)
-                             (fields-lin decls seen fuel rest))))))))))
