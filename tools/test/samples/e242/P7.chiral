@@ -1,0 +1,6 @@
+; E242 phase 45 row P7 (docs/arcs/parts/checker-core-CK31.md §2 probe P7): refused: a sponge (sp (1 st I64)) at omega, squeezed twice.
+; Imports prelude only; tools/test/linear-record.sh appends compile-main.
+(import "prelude/prelude")
+(data Sp () (sp (1 st I64)))
+(def sq (=> (1 s Sp) I64) (lam (s) (case s ((sp x) x))))
+(def twice (=> (w s Sp) I64) (lam (s) (+ (sq s) (sq s))))

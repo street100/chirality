@@ -1,0 +1,6 @@
+; E242 phase 45 row P6 (docs/arcs/parts/checker-core-CK31.md §2 probe P6): refused: the recursive tail vtail at omega (SPEC D4: not `tl`).
+; Imports prelude only; tools/test/linear-record.sh appends compile-main.
+(import "prelude/prelude")
+(porttype Cap)
+(extern burn (=> (1 c Cap) Unit))
+(data V () (vn) (vc (1 hd Cap) (vtail V)))

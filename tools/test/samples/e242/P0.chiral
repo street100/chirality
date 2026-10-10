@@ -1,0 +1,7 @@
+; E242 phase 45 row P0 (docs/arcs/parts/checker-core-CK31.md §2 probe P0): refused: a bare Cap at omega (the control).
+; Imports prelude only; tools/test/linear-record.sh appends compile-main.
+(import "prelude/prelude")
+(porttype Cap)
+(extern burn (=> (1 c Cap) Unit))
+(def twice (=> (w c Cap) Unit)
+  (lam (c) (case (burn c) (_ (burn c)))))

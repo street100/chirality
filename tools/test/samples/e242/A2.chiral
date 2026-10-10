@@ -1,0 +1,5 @@
+; E242 phase 45 row A2 (docs/arcs/parts/checker-core-CK31.md §2 probe A2): admitted: (p (x I64) (y I64)) at omega, cased twice (no q1 field).
+; Imports prelude only; tools/test/linear-record.sh appends compile-main.
+(import "prelude/prelude")
+(data P () (p (x I64) (y I64)))
+(def twice (-> (w v P) I64) (lam (v) (+ (case v ((p x y) x)) (case v ((p x y) y)))))

@@ -1,0 +1,6 @@
+; E242 phase 45 row P12 (docs/arcs/parts/checker-core-CK31.md §2 probe P12): refused: A over B, B declared later in the group.
+; Imports prelude only; tools/test/linear-record.sh appends compile-main.
+(import "prelude/prelude")
+(porttype Cap)
+(data A () (ma (b B)))
+(data B () (mb (1 c Cap)))

@@ -1,0 +1,6 @@
+; E242 phase 45 row P9 (docs/arcs/parts/checker-core-CK31.md §2 probe P9): refused: (extern mint (-> I64 Box)), a linear result through a pure arrow.
+; Imports prelude only; tools/test/linear-record.sh appends compile-main.
+(import "prelude/prelude")
+(porttype Cap)
+(data Box () (box (1 c Cap)))
+(extern mint (-> I64 Box))

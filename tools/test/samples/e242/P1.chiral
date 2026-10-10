@@ -1,0 +1,8 @@
+; E242 phase 45 row P1 (docs/arcs/parts/checker-core-CK31.md §2 probe P1): refused: Box with a (1 c Cap) field, at omega, cased twice.
+; Imports prelude only; tools/test/linear-record.sh appends compile-main.
+(import "prelude/prelude")
+(porttype Cap)
+(extern burn (=> (1 c Cap) Unit))
+(data Box () (box (1 c Cap)))
+(def twice (=> (w b Box) Unit)
+  (lam (b) (case b ((box c) (case (burn c) (_ (case b ((box d) (burn d)))))))))

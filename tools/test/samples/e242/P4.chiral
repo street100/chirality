@@ -1,0 +1,8 @@
+; E242 phase 45 row P4 (docs/arcs/parts/checker-core-CK31.md §2 probe P4): refused: (Ln Cap) over (1 x A), at omega.
+; Imports prelude only; tools/test/linear-record.sh appends compile-main.
+(import "prelude/prelude")
+(porttype Cap)
+(extern burn (=> (1 c Cap) Unit))
+(data Ln ((A (type 0))) (mk (1 x A)))
+(def put (=> (1 c Cap) (Ln Cap)) (lam (c) (mk c)))
+(def dup (=> (w l (Ln Cap)) Unit) (lam (l) (case l ((mk a) (case (burn a) (_ (case l ((mk b) (burn b)))))))))

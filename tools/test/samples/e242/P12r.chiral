@@ -1,0 +1,6 @@
+; E242 phase 45 row P12r (docs/arcs/parts/checker-core-CK31.md §2 probe P12r): refused: the same group, B first.
+; Imports prelude only; tools/test/linear-record.sh appends compile-main.
+(import "prelude/prelude")
+(porttype Cap)
+(data B () (mb (1 c Cap)))
+(data A () (ma (b B)))

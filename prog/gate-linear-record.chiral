@@ -1,0 +1,253 @@
+; gate-linear-record.chiral -- E242's native judge
+; (docs/elements/specs/E242-data-type-with-quantity-1-SPEC.md §3 step 3, §4).
+; A raw entry module (records/author-calls.md:698), its entry
+; `gate-linear-record-main`, built by tools/test/judge.sh's `judge_build` with
+; the promoted binary and run last by tools/test/linear-record.sh, which hands
+; it its inputs on stdin as lines:
+;
+;   cc <path>             the compiler under test ($CC)
+;   fx <row> <blob>       a fixture of tools/test/samples/e242/, resolved under
+;                         lib:prog with a compile-main appended; A4c is
+;                         tools/test/samples/e145_be_peek_roundtrip.prog,
+;                         resolved and not appended (it defines its own)
+;   elf <row> <path>      A4r, A5r: the e145 and e137 ELFs $CC built
+;   mode full             run the mutant rows
+;   mut <label> <compiler> <base-src> <mut-src>   a compiler built from
+;                         prog/compiler.prog over a scratch lib/ with one edit
+;                         to module/loader, and the file it edited
+;
+; Each fixture compiles as a child, `/bin/sh -c 'exec "$0" <"$1" >/dev/null'
+; <cc> <blob>`: a gj-run child inherits the judge's stdin, already read to EOF,
+; so the shell opens the blob and the exit code and stderr are the compiler's.
+;
+;   P0 P1 P4 P6 P7 P8 P9 P12 P12r P17   refused, each on its needle
+;   A1 A2 A3 A4c                         compile, exit 0
+;   A4r A5r                              the e145 and e137 ELFs exit 42
+;   M0 and M1-M4, each mutant compiler run over every fixture row, its source
+;        asserted to differ from the base, its whole red set pinned (SPEC §4).
+;
+; Each row's probe is docs/arcs/parts/checker-core-CK31.md §2's. The judge
+; declares no extern and no porttype.
+
+(import "prelude/prelude")
+(import "prelude/list")
+(import "prelude/string")
+(import "ports/ports")
+(import "runtime/proc")
+(import "evidence/expect")
+(import "evidence/gate-judge")
+
+; ---- inputs ----------------------------------------------------------------
+
+(def glr-get (-> Str (List Str) Str)
+  (lam (key ls)
+    (case ls
+      (nil "")
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (str-sub l (+ (str-len key) 1) (str-len l)))
+          (false (glr-get key r)))))))
+
+(def glr-all (-> Str (List Str) (List Str))
+  (lam (key ls)
+    (case ls
+      (nil (the (List Str) nil))
+      ((cons l r)
+        (case (str-starts-with (str-cat key " ") l)
+          (true (cons (str-sub l (+ (str-len key) 1) (str-len l)) (glr-all key r)))
+          (false (glr-all key r)))))))
+
+(def glr-words (-> Str (List Str)) (lam (s) (str-split " " s)))
+
+(declare glr-nth (-> I64 (List Str) Str))
+(def glr-nth
+  (lam (i ls)
+    (case ls
+      (nil "")
+      ((cons l r) (case (=i i 0) (true l) (false (glr-nth (- i 1) r)))))))
+
+(def glr-read (=> Str Bytes)
+  (lam (p)
+    (case (=i (str-len p) 0)
+      (true (str->bytes ""))
+      (false (case (gj-read-path p) ((gj-read-ok b) b) ((gj-read-err q n) (str->bytes "")))))))
+
+; ---- one compile -----------------------------------------------------------
+(def glr-deadline Deadline (dl-ms 120000))
+
+(def glr-compile (=> Str Str GjRunR)
+  (lam (cc blob)
+    (gj-run-argv (cons "/bin/sh" (cons "-c" (cons "exec \"$0\" <\"$1\" >/dev/null" (cons cc (cons blob nil))))) glr-deadline gr-none)))
+
+(def glr-show (-> GjRunR Str)
+  (lam (r)
+    (case r
+      ((gj-ran x out err) (str-cat "ran " (obs-show x)))
+      (_ (gj-run-show r)))))
+
+; what a refuse row observes: the compiler's stderr, or `compiled` when it
+; built the fixture.
+(def glr-err (-> GjRunR Obs)
+  (lam (r)
+    (case (str-eq (glr-show r) "ran exit 0")
+      (true (ob-stderr (str->bytes "compiled")))
+      (false (case r ((gj-ran x out err) err) (_ (ob-stderr (str->bytes (gj-run-show r)))))))))
+
+; ---- rows ------------------------------------------------------------------
+(data GlrRow () (glr-row (label Str) (e Expect) (got Obs)))
+
+(def glr-omega Str "function parameter of a linear type at quantity omega")
+
+; a refuse row: the fixture's compile fails with `needle` on stderr
+(def glr-refuse (=> Str (List Str) Str Str Str Str GlrRow)
+  (lam (cc ls id title needle law)
+    (glr-row (str-cat id (str-cat " " title))
+      (ex-has (obk-given id) (str->bytes needle) (pv-meaning law))
+      (glr-err (glr-compile cc (glr-get (str-cat "fx " id) ls))))))
+
+; an admit row: the fixture compiles, exit 0
+(def glr-admit (=> Str (List Str) Str Str Str GlrRow)
+  (lam (cc ls id title law)
+    (glr-row (str-cat id (str-cat " " title))
+      (ex (obk-given id) (ob-bytes (str->bytes "ran exit 0")) (pv-meaning law))
+      (ob-bytes (str->bytes (glr-show (glr-compile cc (glr-get (str-cat "fx " id) ls))))))))
+
+; the fixture rows, in SPEC §4's order, compiled by `cc`
+(def glr-fx-rows (=> Str (List Str) (List GlrRow))
+  (lam (cc ls)
+    (cons (glr-refuse cc ls "P0" "a bare Cap at omega is refused (the control)" glr-omega
+            "a porttype bound at omega is refused by the binder rule (CK31 §2 probe P0)")
+    (cons (glr-refuse cc ls "P1" "Box with a (1 c Cap) field, at omega and cased twice, is refused" glr-omega
+            "a data type with a q1 field is linear, so a binder of it at omega is refused (CK31 §2 probe P1; PRB-113)")
+    (cons (glr-refuse cc ls "P4" "(Ln Cap) over (1 x A), at omega, is refused" glr-omega
+            "registration is by name: a parameterised type with a q1 field is linear at every instance (CK31 §2 probe P4, Q2)")
+    (cons (glr-refuse cc ls "P6" "(vc (1 hd Cap) (vtail V)): the recursive tail at omega is refused" "linear field declared non-1: vtail"
+            "V registers before its fields are judged, so its own tail at omega is a linear field at omega (CK31 §2 probe P6; SPEC D4)")
+    (cons (glr-refuse cc ls "P7" "a sponge (sp (1 st I64)) at omega, squeezed twice, is refused" glr-omega
+            "a q1 field registers the type whatever the field's type (CK31 §2 probe P7)")
+    (cons (glr-refuse cc ls "P8" "(outer (b Box)): a field of a registered type at omega is refused" "linear field declared non-1: b"
+            "the field rule refuses a non-1 field of a linear type, and Box is linear once registered (CK31 §2 probe P8)")
+    (cons (glr-refuse cc ls "P9" "(extern mint (-> I64 Box)) is refused: a linear result through a pure arrow" "extern mint returns the linear Box through a pure"
+            "E159 refuses a pure extern with a linear result, and Box is linear once registered (CK31 §2 probe P9; CK18)")
+    (cons (glr-refuse cc ls "P12" "A over B, B declared later in the group: A's field at omega is refused" "linear field declared non-1: b"
+            "every group member registers before any member's fields are judged (CK31 §2 probe P12)")
+    (cons (glr-refuse cc ls "P12r" "the same group with B first: A's field at omega is refused" "linear field declared non-1: b"
+            "registration does not depend on declaration order (CK31 §2 probe P12, reversed)")
+    (cons (glr-refuse cc ls "P17" "a q1 field in the second constructor only, at omega, is refused" glr-omega
+            "any constructor's q1 field registers the type (CK31 §2 probe P17)")
+    (cons (glr-admit cc ls "A1" "Box at 1, cased once, compiles"
+            "a linear record used once at 1 is admitted (CK31 §2 probe A1)")
+    (cons (glr-admit cc ls "A2" "(p (x I64) (y I64)) at omega, cased twice, compiles"
+            "a type with no q1 field does not register (CK31 §2 probe A2)")
+    (cons (glr-admit cc ls "A3" "(vc (1 hd Cap) (1 tl V)) drained at 1 compiles"
+            "a recursive linear record with its tail at 1 is admitted (CK31 §2 probe A3)")
+    (cons (glr-admit cc ls "A4c" "tools/test/samples/e145_be_peek_roundtrip.prog compiles"
+            "be-peek and launder cross (=>) since BePeekR is linear (SPEC §3 step 1; E145 under E159)")
+          (the (List GlrRow) nil)))))))))))))))))
+
+; the ELF rows, base only
+(def glr-elf-row (=> (List Str) Str Str Str GlrRow)
+  (lam (ls id title law)
+    (glr-row (str-cat id (str-cat " " title))
+      (ex (obk-given id) (ob-bytes (str->bytes "ran exit 42")) (pv-meaning law))
+      (ob-bytes (str->bytes (glr-show (gj-run (glr-get (str-cat "elf " id) ls) glr-deadline gr-none)))))))
+
+(def glr-elf-rows (=> (List Str) (List GlrRow))
+  (lam (ls)
+    (cons (glr-elf-row ls "A4r" "the e145 be-peek round trip runs to exit 42"
+            "the laundered base equals the original (tools/test/samples/e145_be_peek_roundtrip.prog header)")
+    (cons (glr-elf-row ls "A5r" "the e137 linear Backend leaf runs to exit 42"
+            "prapanca/backend checks and runs with be-peek at => (tools/test/samples/e137_backend_linear.prog)")
+          (the (List GlrRow) nil)))))
+
+(def glr-pass? (-> GlrRow Bool)
+  (lam (r) (case r ((glr-row l e got) (case (ex-check e got) ((ck-pass) true) (_ false))))))
+
+(def glr-first-word (-> Str Str)
+  (lam (s) (let (i (str-find s " ")) (case (<i i 0) (true s) (false (str-sub s 0 i))))))
+
+(declare glr-reds (-> (List GlrRow) Str))
+(def glr-reds
+  (lam (rs)
+    (case rs
+      (nil "")
+      ((cons r q)
+        (case (glr-pass? r)
+          (true (glr-reds q))
+          (false (case r ((glr-row l e g) (str-cat (glr-first-word l) (str-cat " " (glr-reds q)))))))))))
+
+(declare glr-print (=> GjCount (List GlrRow) GjCount))
+(def glr-print
+  (lam (c rs)
+    (case rs
+      (nil c)
+      ((cons r q) (case r ((glr-row l e g) (glr-print (gj-row c l e g) q)))))))
+
+; ---- the mutants -----------------------------------------------------------
+; each pinned on its whole red set, SPEC §4's column, measured 2026-10-10.
+;   M4 registers prelude's List, so every fixture fails `non-1: tl` first.
+(def glr-pinned (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "M1") "P1 P4 P6 P7 P8 P9 P12 P12r P17 ")
+          ((str-eq label "M2") "P6 P8 P12 P12r ")
+          ((str-eq label "M3") "P6 P17 ")
+          ((str-eq label "M4") "P0 P1 P4 P6 P7 P8 P9 P12 P12r P17 A1 A2 A3 A4c ")
+          (else "?"))))
+
+(def glr-what (-> Str Str)
+  (lam (label)
+    (cond ((str-eq label "M1") "nothing registers: (let (s3 (grp-register s2 decls)) becomes (let (s3 s2)")
+          ((str-eq label "M2") "fields judged against the unregistered sig: grp-check reads s2")
+          ((str-eq label "M3") "only the first constructor is scanned in dctors-q1?")
+          ((str-eq label "M4") "any field registers its type: dfields-q1? is true at the first field")
+          (else "an unknown mutant"))))
+
+(def glr-mut-row (=> GjCount (List Str) Str GjCount)
+  (lam (c ls line)
+    (let (w (glr-words line))
+      (let (label (glr-nth 0 w))
+        (let (lab (str-cat label (str-cat " " (glr-what label))))
+          (let (base (glr-read (glr-nth 2 w)))
+            (let (mut (glr-read (glr-nth 3 w)))
+              (case (or (=i (blen base) 0) (str-eq (bytes->str base) (bytes->str mut)))
+                (true (gj-fail c lab "the mutant source is empty or equal to the base: the edit changed nothing"))
+                (false
+                  (case (=i (blen (glr-read (glr-nth 1 w))) 0)
+                    (true (gj-fail c lab "no mutant compiler was built; an unbuilt mutant measures nothing"))
+                    (false
+                      (let (reds (glr-reds (glr-fx-rows (glr-nth 1 w) ls)))
+                        (case (=i (str-len reds) 0)
+                          (true (gj-fail c lab "survived: every row green"))
+                          (false
+                            (case (str-eq reds (glr-pinned label))
+                              (true (gj-ok c (str-cat lab (str-cat ": RUN, killed, red set [" (str-cat reds "]")))))
+                              (false (gj-fail c lab (str-cat "red set [" (str-cat reds (str-cat "], pinned [" (str-cat (glr-pinned label) "]")))))))))))))))))))))
+
+(declare glr-muts (=> GjCount (List Str) (List Str) GjCount))
+(def glr-muts
+  (lam (c ls ms)
+    (case ms
+      (nil c)
+      ((cons m r) (glr-muts (glr-mut-row c ls m) ls r)))))
+
+(def glr-mut-names Str "M1 M2 M3 M4 ")
+
+(declare glr-labels (-> (List Str) Str))
+(def glr-labels
+  (lam (ms) (case ms (nil "") ((cons m r) (str-cat (glr-nth 0 (glr-words m)) (str-cat " " (glr-labels r)))))))
+
+(def gate-linear-record-main (=> I64 I64)
+  (lam (n)
+    (let (ls (gj-stdin-lines unit))
+      (let (cc (glr-get "cc" ls))
+        (let (c1 (glr-print gj-zero (append GlrRow (glr-fx-rows cc ls) (glr-elf-rows ls))))
+          (let (c2 (case (str-eq (glr-get "mode" ls) "full")
+                     (true
+                       (let (ms (glr-all "mut" ls))
+                         (glr-muts
+                           (gj-row c1 "M0 the four mutants SPEC §4 names are each handed in once"
+                             (ex (obk-given "M0") (ob-bytes (str->bytes glr-mut-names)) (pv-meaning "docs/elements/specs/E242-data-type-with-quantity-1-SPEC.md §4 Mutants"))
+                             (ob-bytes (str->bytes (glr-labels ms))))
+                           ls ms)))
+                     (false c1)))
+            (gj-tally "linear-record" c2)))))))

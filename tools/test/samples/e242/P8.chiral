@@ -1,0 +1,7 @@
+; E242 phase 45 row P8 (docs/arcs/parts/checker-core-CK31.md §2 probe P8): refused: (outer (b Box)), a field of a linear type at omega.
+; Imports prelude only; tools/test/linear-record.sh appends compile-main.
+(import "prelude/prelude")
+(porttype Cap)
+(extern burn (=> (1 c Cap) Unit))
+(data Box () (box (1 c Cap)))
+(data Outer () (outer (b Box)))

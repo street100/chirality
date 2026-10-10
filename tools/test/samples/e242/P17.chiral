@@ -1,0 +1,7 @@
+; E242 phase 45 row P17 (docs/arcs/parts/checker-core-CK31.md §2 probe P17): refused: a q1 field in the second constructor only, at omega.
+; Imports prelude only; tools/test/linear-record.sh appends compile-main.
+(import "prelude/prelude")
+(porttype Cap)
+(extern burn (=> (1 c Cap) Unit))
+(data V () (vn (k I64)) (vc (tag I64) (1 hd Cap)))
+(def two (=> (w v V) I64) (lam (v) (case v ((vn k) k) ((vc t h) (case (burn h) (_ t))))))
