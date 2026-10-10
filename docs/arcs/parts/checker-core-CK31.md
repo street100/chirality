@@ -197,6 +197,13 @@ Subtracting §2 leaves three things.
    two in `tools/test/samples/e145_be_peek_roundtrip.prog`, and the claims
    beside them ("Pure (`->`)", `backend.chiral:52`;
    `lib/lowering/tal/erase.chiral:125-128`; the E145 catalog and ledger cells).
+   ⚑ **The `load-data` call is dropped, 2026-10-10, by the SPEC's D1**
+   (`docs/elements/specs/E242-data-type-with-quantity-1-SPEC.md` §3). Neither
+   caller can reach it: the indexed porttype passes `nil` constructors and
+   registers itself (`parse.chiral:704-707`), and `load-items`/`load-unit`
+   have no caller in `lib/`, `prog/` or `tools/`. A call no input reaches is
+   built and unreached, and no mutant can kill it. Registration lands in
+   `load-data-group` only.
 3. **No assertion reads a refusal over a record.** The gate has to put the boxed
    `Cap` beside the bare one, plus the sponge, the boxed mint, nesting, groups,
    recursion and the second arm, each with an admit beside it.
@@ -341,6 +348,12 @@ declaration fix, each measured in scratch, plus a gate.
     check (P8 and P12 pass); M3, the scan reads the first constructor only (P17
     passes); M4, the scan registers on any quantity (A2 refused).
     Unmeasured, and to be run by the build: the four mutants' outcomes.
+  ⚑ **The `load-data` call and its line count are dropped, 2026-10-10, by the
+  SPEC's D1** (`docs/elements/specs/E242-data-type-with-quantity-1-SPEC.md`
+  §3): no input reaches that site, so the loader edit is `load-data-group`
+  only, measured at +23 and −3 lines. The four mutants have since been run,
+  and their red sets are wider than predicted here (M2 adds P6 and P12r, M3
+  adds P6, M4 reddens every row). The SPEC's §4 pins the measured columns.
   - Basis: the scratch patch and both differentials, with the 75-file count
     taken from the differential.
 - **Related:** [[records/lenses/problems]] PRB-113; `checker-core/CK15` (E8's

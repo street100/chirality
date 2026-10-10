@@ -3,7 +3,7 @@ element: E242
 slug: data-type-with-quantity-1
 title: **A data type with a quantity-1 field is registered linear at load, before its fields are judged**
 design: arcs/parts/checker-core-CK31.md
-status: draft
+status: audited
 updated: 2026-10-10
 ---
 
@@ -51,8 +51,8 @@ the fork it settled. Linear Haskell (`LINHASKTEX:1714-1725`) and Idris 2
 its field at ω. The tree departs from them on purpose (`kernel.chiral:321`,
 "linearity is a property of the type"). No `FD` row states the data-linearity
 reading. FD-51 pins both sources, but its subject is inlining. Query run here:
-`grep -n -i 'viewtype\|linear' .planning/sources/ATSBASICS.txt` returns `:555`
-and `:760`, and neither states ATS's `datavtype` sort rule. **Owed research,
+a case-insensitive grep of the `ATSBASICS` pin for `viewtype` and `linear`
+returns `:555` and `:760`, and neither states ATS's `datavtype` sort rule. **Owed research,
 returned:** pin the Rust Reference's `Copy` section and the `derive(Copy)`
 bound rule, and an ATS source quoting the `datavtype` sort rule. No step below
 depends on either.
@@ -64,7 +64,7 @@ depends on either.
 | `lib/module/loader.chiral:101-102` `sig-add-linear-data` | the writer exists | it does, and it conses the name onto `ld` | agrees |
 | `lib/typing/kernel.chiral:325-330` `is-linear` | reads `sig-ldatas` by name | `(v-tcon dn a)` reads `dn` and ignores `a` (`:329`) | agrees |
 | `lib/typing/kernel.chiral:321-324` | comment made true | names "E8's recursive linear-ty" as the loader's hook | constrains: the comment is rewritten in step 2, and that is compiler source |
-| `lib/surface/data.chiral:325-384` | deletable, no reader | its 14 names occur nowhere else in `lib/`, `prog/` or `tools/` (design §2). The header names E8 at `:6-7`. `lib/typing/ty-cmp.chiral:1-12` names "linear-kind" but imports `Ty`, not `TyV`, and is outside the compiler closure (0 of the 63 `end-module` keys in `prog/compiler.prog`'s blob) | agrees. The header line is edited with the deletion |
+| `lib/surface/data.chiral:325-384` | deletable, no reader | its 14 names occur nowhere else in `lib/`, `prog/` or `tools/` (design §2), except the `kernel.chiral:323` comment step 2 rewrites. The header names E8 at `:6-7`. `lib/typing/ty-cmp.chiral:1-12` names "linear-kind" but imports `Ty`, not `TyV`, and is outside the compiler closure (0 of the 63 `end-module` keys in `prog/compiler.prog`'s blob) | agrees. The header line is edited with the deletion |
 | `prog/prapanca/backend.chiral:57` `be-peek` | `->` to `=>` | one extern line. Its comment at `:52-54` reads "Pure (`->`): it crosses no membrane" | agrees. The comment is restated |
 | `tools/test/samples/e145_be_peek_roundtrip.prog:28`, `:30` | both to `=>` | `:28` is the local `be-peek`. `:30` is `launder`, which applies the crossing and has to become `=>` itself | agrees |
 | `lib/lowering/tal/erase.chiral:125-129` | comment only | "pure `->` extern" (`:125`). It sits inside the compiler closure (`lowering/tal/erase` is a key of the compiler blob) | constrains: a comment edit here owes a rebuild (working discipline ⚑) |
@@ -118,8 +118,10 @@ depends on either.
 
   **M4 hides P6 by coincidence.** P6's own expected message is `… non-1: tl`,
   which is what every fixture prints under M4. Step 3 renames P6's tail to
-  `vtail`, so the row pins its own field and M4 reddens it. The renamed row is
-  not yet measured.
+  `vtail`, so the row pins its own field and M4 reddens it. Measured at the
+  audit: under `D2` the renamed P6 is refused `… non-1: vtail`, it checks OK
+  under M1, M2 and M3, and under M4 it prints `… non-1: tl`, which the
+  `vtail` needle does not match.
 
 - **The census (audit note).** `census.py` over `lib/`+`prog/` finds **74
   `data` declarations with a q1 field, 41 under `lib/` and 33 under `prog/`,
@@ -218,7 +220,9 @@ depends on either.
     `chirality_blob_file "$REPO/lib:$REPO/prog"`, and append
     `(def compile-main (=> I64 I64) (lam (n) 0))` to each fixture, as
     `user-refusal.sh:73` does. A raw compile without it fails `no such def:
-    compile-main` (measured on A2). The fixtures import only `prelude`, and
+    compile-main` (measured on A2). The e145 sample gets no append: it defines
+    its own `compile-main` (`e145_be_peek_roundtrip.prog:38`), and appending a
+    second one fails `duplicate label … compile-main` (measured at the audit). The fixtures import only `prelude`, and
     the mutants edit only the loader, which belongs to the compiler and not to
     the fixture text. So one set of blobs serves the base and all four
     mutants.
@@ -320,9 +324,9 @@ whole column.
   - M3 breaks "any constructor".
   - M4 breaks "quantity 1" (any field registers).
 
-  Columns M1 to M3 were measured on the probe forms (§2). M4's column was
-  measured on every row except P6 under its new name `vtail`, which is still
-  to be run by the build.
+  Every column was measured on the probe forms, P6 under its new name
+  `vtail` included (§2), with the mutants built over step 2's loader and the
+  base rows under `D2`.
 - **Done when:** `tools/test/run-tests.sh` shows phase 45 green with all four
   mutants pinned, every other phase matches the baseline, and steps 2 and 4
   each converged at `C1 == C2` under the non-empty guard.
@@ -340,8 +344,8 @@ whole column.
 
 - **Deliberately unbuilt:**
   - The registration call in `load-data` (D1). The design's §3 item 1 and §6
-    still name it. The audit left it to this SPEC, which settles it out. A `⚑`
-    line on the design is the orchestrator's to place.
+    still name it. The audit left it to this SPEC, which settles it out. The
+    design carries a `⚑` at both sites pointing here.
   - `load-items` and `load-unit` (`loader.chiral:611-623`): no caller anywhere,
     and outside E242. No roster row owns them yet. They are offered to the
     checker-core arc as a candidate row (built and unreached).
