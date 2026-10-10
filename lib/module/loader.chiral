@@ -559,6 +559,26 @@
   (lam (acc datas) (case datas (nil acc)
     ((cons d rest) (case d ((data-decl dn ps cs) (sp-cache-go (cons (pair dn (compute-sp acc d)) acc) rest)))))))
 
+;; E242: a data type with a field at quantity 1 is linear, registered by
+;; grp-register before any field of its group is judged. The rule's second
+;; disjunct, a field of linear type, is check-dfields' field rule: a non-1 field
+;; of a linear type is refused, so a loaded one sits at 1 and registers here.
+(declare dfields-q1? (-> (List Field) Bool))
+(def dfields-q1?
+  (lam (fs) (case fs (nil false)
+    ((cons f rest) (case f ((field q fname fty) (case (=i q 1) (true true) (false (dfields-q1? rest)))))))))
+(declare dctors-q1? (-> (List Ctor) Bool))
+(def dctors-q1?
+  (lam (cs) (case cs (nil false)
+    ((cons c rest) (case c ((ctor cn fs) (case (dfields-q1? fs) (true true) (false (dctors-q1? rest)))))))))
+(declare grp-register (-> Sig (List DataDecl) Sig))
+(def grp-register
+  (lam (s decls) (case decls (nil s)
+    ((cons d rest) (case d ((data-decl dn params ctors)
+      (case (dctors-q1? ctors)
+        (true  (grp-register (sig-add-linear-data s dn) rest))
+        (false (grp-register s rest)))))))))
+
 (def load-data (-> Sig DataDecl LoadR)
   (lam (s decl)
     (case decl ((data-decl dn params ctors)
@@ -603,9 +623,10 @@
     (case (grp-add s decls)
       ((ld-err m) (ld-err m))
       ((ld-ok s2)
-        (case (grp-check s2 decls)
-          ((bad! m) (ld-err m))
-          ((ok!)    (ld-ok s2)))))))
+        (let (s3 (grp-register s2 decls))              ; E242: before any field is judged
+          (case (grp-check s3 decls)
+            ((bad! m) (ld-err m))
+            ((ok!)    (ld-ok s3))))))))
 
 ; ---- the unit loop: process defs + data decls in order -------------------------
 (declare load-items (-> Sig (List LItem) LoadR))

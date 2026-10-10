@@ -319,9 +319,10 @@
       (_ false))))
 
 ; is-linear: linearity is a property of the type (kernel.py:208). A prim atom is
-; linear if registered; a data type is linear if in the ldatas registry. (E8's
-; recursive linear-ty is the loader's hook that POPULATES ldatas; at check-time
-; this registry lookup is what the con arm reads.)
+; linear if registered; a data type is linear if in the ldatas registry. (The
+; loader POPULATES ldatas: a data type with a field at quantity 1 is registered
+; by grp-register before its fields are judged (module/loader, E242); at
+; check-time this registry lookup is what the con arm reads.)
 (def is-linear (-> Sig Value Bool)
   (lam (s v)
     (case v
