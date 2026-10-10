@@ -122,11 +122,11 @@
   ; (Backend IS its base URL string at runtime; open/base are runtime no-ops,
   ; the linear discipline is type-level only). Same nb-id mechanism as adopt-fd.
   (cons (pair "backend-open" "nb-id") (cons (pair "be-base" "nb-id")
-  ; E145: be-peek launders a linear str-porttype -- pure `->` extern, lowered
-  ; like the nb-id peels but to nb-be-peek-t (bytes-tal), which ti-cona's the
-  ; two-field (be-peek-r base b) sum so the base is usable (qw) beside a fresh
-  ; q1 handle. Same prim2lib path as the E144 sibling peels; no crossing-wraps
-  ; row (it crosses no membrane, issues no syscall).
+  ; E145: be-peek launders a linear str-porttype -- a `=>` extern (E242: its
+  ; result is linear), lowered like the nb-id peels but to nb-be-peek-t
+  ; (bytes-tal), which ti-cona's the two-field (be-peek-r base b) sum so the
+  ; base is usable (qw) beside a fresh q1 handle. Same prim2lib path as the
+  ; E144 sibling peels; it issues no syscall and carries no crossing-wraps row.
   ; E137: backend-close discharges the linear handle to Unit (consume->fresh-unit,
   ; nb-be-close-t) -- the terminal of every linear Backend chain. Pure `->`, no
   ; crossing-wraps row (crosses no membrane, issues no syscall).

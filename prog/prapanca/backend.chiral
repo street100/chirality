@@ -49,12 +49,14 @@
 ; qw. Mirrors the committed `sock-recv : (=> (1 s Sock) I64 RecvR)` /
 ; `RecvR = (recv-r (bs Bytes) (1 sock Sock))` shape: a struct-returning crossing
 ; whose `case` accounts the two binders atomically (a case does NOT scale its
-; scrutinee's usage the way an application/let does). Pure (`->`): it crosses no
-; membrane and issues no syscall -- it lowers to nb-be-peek-t (bytes-tal), a
-; ti-cona that duplicates the handle pointer into both fields (base=qw, b=q1).
+; scrutinee's usage the way an application/let does). Crossing (`=>`, E242): its
+; result BePeekR is linear (a q1 field), and E159 refuses a pure extern with a
+; linear result. It still issues no syscall -- it lowers to nb-be-peek-t
+; (bytes-tal), a ti-cona that duplicates the handle pointer into both fields
+; (base=qw, b=q1).
 ; Every be-* below be-peeks the handle to reach the base URL and thread the cap.
 (data BePeekR () (be-peek-r (base Str) (1 b Backend)))
-(extern be-peek (-> (1 b Backend) BePeekR))
+(extern be-peek (=> (1 b Backend) BePeekR))
 
 ; build a request URL from a base string (extracted via be-peek) + path.
 (def be-url (-> Str Str Str)

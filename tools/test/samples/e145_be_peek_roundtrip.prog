@@ -12,6 +12,9 @@
 ; the handle stays q1. The plain E144 peel cannot do this — using `(be-base b)` in
 ; any qw position scales the q1 handle to qw ("linear binder usage mismatch").
 ;
+; E242: BePeekR has a q1 field, so it is registered linear at load; be-peek and
+; launder are `=>` (E159 refuses a pure extern with a linear result).
+;
 ; Exit: 42 = the laundered/round-tripped base equals the original; 20 = mismatch.
 ;
 ; DISCRIMINATING: a pre-E145 compiler has no `nb-be-peek` (bytes-tal.chiral) and no
@@ -25,9 +28,9 @@
 (extern backend-open (=> Str Backend))   ; E159: a linear result must be minted by a crossing
 (extern be-base (-> (1 b Backend) Str))
 (data BePeekR () (be-peek-r (base Str) (1 b Backend)))
-(extern be-peek (-> (1 b Backend) BePeekR))
+(extern be-peek (=> (1 b Backend) BePeekR))   ; E242: BePeekR is linear, so be-peek crosses
 
-(def launder (-> (1 b Backend) Str)
+(def launder (=> (1 b Backend) Str)
   (lam (b)
     (case (be-peek b)
       ((be-peek-r base1 b2)
