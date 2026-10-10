@@ -100,3 +100,12 @@ its FLAGs as measurements it bears.
 - evidence: records/author-calls.md:704, :708; records/lenses/problems.md PRB-113; records/lenses/gaps.md GAP-31; lib/typing/kernel.chiral:323-330; lib/surface/parse.chiral:705-707; lib/surface/data.chiral:325-383; lib/protocol/grid.chiral:28-30; docs/elements/specs/E206-keccak-sponge-SPEC.md §2; docs/arcs/checker-core-arc.md `checker-core/CK31`
 - checked:  2026-10-06
 - element:  `checker-core/CK31`, `unminted`, state `open`, next stage `element-design` after PRB-112 and GAP-28. PRB-113's `owner:` points at the row. No element minted, nothing under `lib/` or `prog/` changed
+
+### CK-10 `CK31` is built as E242: a data type with a quantity-1 field is registered linear at load
+
+- state:    FIXED
+- claim:    `checker-core/CK31` (PRB-113): `(data Box () (box (1 c Cap)))` bound at ω and cased twice compiled, `linear-ty` had no caller, and only `porttype` added a name to `ldatas`.
+- measured: **2026-10-10.** Built from the audited SPEC in four compiler-touching steps and one of records. Step 1 moved `be-peek` to `=>`, and its compiler was byte-identical. Step 2 added `grp-register` to `load-data-group` before `grp-check`, with a fixpoint at `C1 == C2`, 1,536,376 B, differing from the shipped binary at char 3040. Step 3 is Phase 45, 21 rows: P1 is refused beside P0, and M1 to M4 are each killed on the red set the SPEC's §4 pins. Step 4 retired E8's walk, with a fixpoint at `C1 == C2`, 1,532,280 B, differing at char 98. The suite moved from 636 passed to 657 passed, 0 failed, and 96 roots both times. The SPEC's departures are dated ⚑ in its steps: a 21st row, `M0`, and comment line counts.
+- evidence: `tools/test/linear-record.sh`; `prog/gate-linear-record.chiral` `glr-pinned`; `tools/test/samples/e242/`; `lib/module/loader.chiral` `grp-register`; commits `ccb0230`, `1783a72`, `c514f8a`, `44f972b`.
+- checked:  2026-10-10
+- element:  E242, built. PRB-113 FIXED. Still owed: constructor privacy (`enforcement/N54`, GAP-28), a `Secret` in a q1 field (`key-custody/KC17`, GAP-31), the field rule asserted (`CK15`), and the Rust `Copy` and ATS `datavtype` pins the SPEC's §2 names as research. `load-items` and `load-unit` have no caller and are offered to this arc as a candidate row.

@@ -3,7 +3,7 @@ element: E242
 slug: data-type-with-quantity-1
 title: **A data type with a quantity-1 field is registered linear at load, before its fields are judged**
 design: arcs/parts/checker-core-CK31.md
-status: audited
+status: implemented
 updated: 2026-10-10
 ---
 
@@ -172,6 +172,9 @@ depends on either.
 - **Green on landing:** the 75 files check OK under the shipped binary, and
   e145 runs to 42 (measured, §2).
 - **Size:** S. 3 files, about 8 lines.
+- ⚑ **Built 2026-10-10 (`ccb0230`).** As measured: `C1` was byte-identical to
+  the promoted binary at 1,536,376 B, so there was nothing to promote. Suite: 636
+  passed, 96 roots.
 
 ### Step 2: registration before the field check
 - **Target:** in `lib/module/loader.chiral`, the lines above `load-data`
@@ -201,6 +204,10 @@ depends on either.
   them. Run the full suite before promoting.
 - **Size:** M. +23 and −3 lines in `loader.chiral` (measured diff), and 4
   comment lines in `kernel.chiral`.
+- ⚑ **Built 2026-10-10 (`1783a72`).** `C1` was 1,536,376 B and differed from the
+  shipped binary at char 3040. `C1 == C2`, and `C2` was promoted. The candidate
+  suite gave 636 passed, 96 roots. The helper comment is four lines, and the
+  `kernel.chiral` comment is five.
 
 ### Step 3: the gate, phase 45 (E208 native form)
 - **Target:**
@@ -253,6 +260,14 @@ depends on either.
   files, and 1 dispatch line. No compiler source changes, so no rebuild.
   `registration.sh` reads the new script as dispatched (its G1 and G2), and
   G7 and G8 read the judge as reached by a `judge_build` call.
+- ⚑ **Built 2026-10-10 (`c514f8a`).** The judge prints 21 rows, not 20. Beside
+  §4's 16 base rows and four mutant rows, it carries `M0`, which checks that the
+  four mutants are each handed in once (E221's form). A refuse row whose
+  fixture compiles observes `compiled`. The front end hands in `cc` for the
+  base compiles, and the judge reads a missing mutant compiler as a failed row.
+  Under the pre-step-2 binary, measured in scratch, the nine refuse rows other
+  than P0 fail and the rest pass. Suite: 657 passed, 96 roots, registration 25
+  of 25.
 
 ### Step 4: retire E8's walk
 - **Target:** `lib/surface/data.chiral:325-384`, deleted: the E8 comment,
@@ -264,6 +279,10 @@ depends on either.
   `D1` is 1,532,280 B, and `D1 == D2`. Promote after the suite, phase 45
   included, is green.
 - **Size:** S. −60 lines, 1 comment line.
+- ⚑ **Built 2026-10-10 (`44f972b`).** `C1` was 1,532,280 B and differed from the
+  step-2 binary at char 98. `C1 == C2`, and `C2` was promoted. The candidate
+  suite gave 657 passed, 96 roots, and phase 45 gave 21 of 21, with its mutants
+  built over the final loader. The header edit is two lines.
 
 ### Step 5: the records (docs only, no rebuild)
 - `docs/elements/catalog.md:102` E8: the walk was retired by E242, and the

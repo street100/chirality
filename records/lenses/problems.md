@@ -1587,15 +1587,15 @@
 
 ### PRB-113 a record with a quantity-1 field is not linear, because `linear-ty` is never called and only `porttype` registers a linear data type
 
-- state:    OPEN
+- state:    FIXED
 - author:   unreviewed
 - note:     none
 - level:    arc
 - about:    lib/surface/data.chiral linear-kind, lib/typing/kernel.chiral is-linear
 - claim:    `lib/surface/data.chiral:325-330` says any quantity-1 field, or any field of linear type, makes a data type linear, and `lib/typing/kernel.chiral:323` calls the recursive `linear-ty` the loader's hook that populates `ldatas`. `docs/definitions/status-ledger.md:189` reads `is-linear` off the `latoms` and `ldatas` registries the loader populates. The E206 design rated its sponge state's linearity ENFORCED on that rule (`docs/arcs/parts/crypto-primitives-K4.md`, carrier row 1), and the arc leans on it for keyed state (`docs/arcs/crypto-primitives-arc.md:700`, `K44`).
 - measured: **2026-10-03.** `is-linear` at `lib/typing/kernel.chiral:325-330` answers true for a data type only when its name is in `sig-ldatas`. The one site that adds a name is `sig-add-linear-data` on the `porttype` path at `lib/surface/parse.chiral:705-707`. `linear-ty` at `lib/surface/data.chiral:360-383` has no caller outside its own recursion. The E206 SPEC run's probes (`docs/elements/specs/E206-keccak-sponge-SPEC.md` §2, `0911f65`): a record holding a state in a quantity-1 field, squeezed twice by a caller binding it at ω, compiles and prints the same value twice; the double use is refused only when the caller writes its own binder at quantity 1, with the field at 1 or at ω.
-- evidence: re-runnable: the P1 and P2 probes as the SPEC's §2 states them. `lib/typing/kernel.chiral:323-330`; `lib/surface/parse.chiral:705-707`; `lib/surface/data.chiral:325-383`.
-- checked:  2026-10-03
+- evidence: ⚑ **FIXED 2026-10-10 by E242** (`1783a72`, `44f972b`): `grp-register` in `lib/module/loader.chiral` registers every `data` type with a quantity-1 field before its group's fields are judged, and Phase 45 (`tools/test/linear-record.sh`) asserts the refusal: P1 is this row's `Box` probe, refused `function parameter of a linear type at quantity omega` beside the bare `Cap` (P0), and P7 is the sponge state. Under the pre-E242 binary the nine refuse rows other than P0 compile. `linear-ty` is retired. Before: re-runnable: the P1 and P2 probes as the SPEC's §2 states them. `lib/typing/kernel.chiral:323-330`; `lib/surface/parse.chiral:705-707`; `lib/surface/data.chiral:325-383`.
+- checked:  2026-10-10
 - owner:    none. Suggested: the language lane, a load-time call of `linear-ty` on every `data` declaration that registers a linear result in `ldatas`. Blocks E206 (`crypto-primitives/K4`) as designed (CP-16 reopened its design). It reaches the precedent at `lib/protocol/grid.chiral:28-30`, measured by the CP-16 run: `(porttype Cap)`, `(extern burn (=> (1 c Cap) Unit))` and `(data Box () (box (1 c Cap)))`, a def taking the `Box` at ω cases it twice and burns the field each time, and it checks with exit 0, while a bare `Cap` at ω is refused at load. That probe is the fix's refusal row. ⚑ **Rostered 2026-10-06 as `checker-core/CK31`** (`docs/arcs/checker-core-arc.md`, state `open`, `unminted`), under `records/author-calls.md:708`; record `records/checker-core.md` CK-09.
 - from:     none
 
