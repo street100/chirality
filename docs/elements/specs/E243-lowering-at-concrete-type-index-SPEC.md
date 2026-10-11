@@ -3,7 +3,7 @@ element: E243
 slug: lowering-at-concrete-type-index
 title: **Lowering at a concrete type index, and the peel's refusal named**
 design: arcs/parts/lowering-and-emit-LE34.md
-status: draft
+status: audited
 updated: 2026-10-10
 ---
 
@@ -82,11 +82,12 @@ refusal, for example GHC's representation-polymorphism check and rustc's
 | `lib/lowering/skip-diag.chiral:15` `SkReason`; `:25-38` the three accessors; `:92-105` `blame-chain`; `:41-52` `defunc-lines` | one constructor, an arm in each accessor, a leaf, and a widened printer | there is no `_` arm in any accessor, so all three must gain the arm or the module stops compiling. `blame-chain` walks every tag except `"extern"` through `skwhy-name`. An `sk-peel` whose `skwhy-name` is its own def would walk to itself until the fuel of 100 runs out, so the leaf arm is required, not defensive. `diag.chiral:753-755` reads `skwhy-tag` and `skwhy-name` only, and nothing else outside `skip-diag` cases on `SkReason` (grep) | agrees, and the leaf is a requirement |
 | `tools/test/defunc-blame.sh:357-358` (phase 27, M4) | not named | M4's needle is `(str-eq (skwhy-tag w) "defunc")` in `skip-diag.chiral`. It matches once today. Widening `defunc-lines` must keep that text exactly once and keep its meaning, or phase 27's M4 goes stale. `e188_slot_break` has no peel-dropped def (`le34/counts.txt`), so M4's pinned `cause=` value is unaffected if the new branch only adds `"peel"` lines | constrains (step 2) |
 | `blame-chain`'s `sk-peel` leaf, the leaf-label mutant | the gate carries a mutant that renders the leaf through `leaf-label` (design §6) | no chain can reach an `sk-peel` record. The caller of a peel-dropped def fails at `lib/lowering/upper/lower.chiral:280-281` as an `sk-extern` leaf. `sk-callee` names only a callee missing from the lowered TFns, and a peel-dropped def's callers never lower. So no compiled fixture can redden that mutant, and running it against fixtures alone "passes by looking at nothing" | constrains: the gate kills it with a unit probe (row U1) that calls `format-blame` on a hand-built chain, the form `tools/test/samples/e158_doc.prog:154` uses |
-| peel-dropped defs that nothing reaches | the design's predicted W2 line names `useB` only | `lib/capability/secret.chiral:53` `send-revealed (=> (1 pw Secret) …)` drops at the peel in every program that imports `capability/secret` (`le34/counts.txt`: `e170_port_twin` drops it). With every dropped def recorded, W2's cause clause also lists `send-revealed does not lower: parameter 1: Secret …`. Over the 134-root census, `e170_port_twin` is the only root that drops anything, and it compiles. So no root's error text moves, but a fixture that imports `capability/secret` prints the extra cause | constrains: the gate's needles are substrings (`ex-has`), and §5 records the noise |
+| peel-dropped defs that nothing reaches | the design's predicted W2 line names `useB` only | `lib/capability/secret.chiral:53` `send-revealed (=> (1 pw Secret) …)` drops at the peel in every program that imports `capability/secret` (`le34/counts.txt`: `e170_port_twin` drops it). With every dropped def recorded, W2's cause clause also lists `send-revealed does not lower: parameter 1: Secret …`. Over the 134-root census, `e170_port_twin` is the only root that drops anything, and it compiles. So no root's error text moves, but a fixture that imports `capability/secret` prints the extra cause. The SPEC audit measured a second source: a type-alias def such as `SecT` has codomain `(type 0)`, so it also drops at the peel, and A6, K4 and N9 also list `SecT does not lower: codomain: (type 0) has no runtime carrier` | constrains: the gate's needles are substrings (`ex-has`), and §5 records the noise |
 | X10 (third-audit observation) | not named by the design's gate | under F, X10's def peels, but `datas->n` drops `Box`, whose field `(case a ((tb t) t))` has no carrier, and the failure becomes `con: unknown data`. That line names no position. `datas->n` drops a data type with no record, and its generic twin X10g fails the same way at HEAD | constrains: not a gate row. §4 "does not prove" and §5 record it |
 | `tools/test/capture-fields.sh:240-241` (phase 26, M4) | "M2 to M5 patch `term->ntalty` text that the threaded `km` argument rewrites, so their needles move" (design §6) | **only M4's needle moves.** With HEAD's `capture-fields.sh` run against shape F's tree under `le34f/C2`, R1 to R4 are ok, and M1, M2, M3 and M5 run and hold their pins. M4 fails `needle matched 0 time(s)`. The `t-tcon` line becomes `((t-tcon dn args) (case (term->ntalty-targs km (kmap-get km dn) args) ((some ts) (some (nt-data dn ts))) (none (none))))`. With M4's needle repointed to that line, M4 runs `bad absent absent absent` as pinned, and the script reads 9 ok, 0 FAIL (measured) | constrains: one needle line in step 1 |
 | `tools/test/apply-word.sh` (phase 25), whose M1, M4 and M5 mutate `compile-front.chiral` | not named | all three needles match once under F. With `E185_BASE_CC=bin/chirality-bin` and `CHIRALITY_COMPILE=le34f/C2`, it reads 11 ok, 0 FAIL, and R6's fixture ELF is byte-identical (measured). Without a base it scores `nobase` as it does at HEAD, which is the script's own rule (`:46`) | agrees |
 | `tools/test/diag.sh:251` | not named | `keep … '(fr-err (msg Str))'` still holds under F and step 2 | agrees |
+| step 2 as a whole (SPEC audit) | not prototyped by this run | the SPEC audit built step 2 over step 1 in scratch (`le34c/audit/`: `lib/`, `r/`, `m/`, `NOTES.md`). `C1 == C2 == C3` at 1,544,568 B, and `C1` first differs from `bin/chirality-bin` at char 98. The 134-root census is 133 identical, and `e170_port_twin` is at equal size (53,624 B) and exits 0. Phase 25 reads 11 ok (base `bin/chirality-bin`), phase 26 reads 9 ok with step 1's M4 needle, and phase 27 reads 11 ok with `E187_BASE_CC` at `21e1b28`'s binary. Phase 27's M4 needle matches once. Every §4 needle matches once in the step-2 text, and so do MP's and ML's needles below | agrees (measured) |
 | `tools/test/run-tests.sh:400` | the next free phase | the last line is phase 45. Grep across `docs/`, `records/`, `tools/` and `.planning/` finds no claim on phase 46 | agrees: phase **46** |
 | term printing in `compile-front` | `pp-term-doc` | `pp-term-doc : (-> Term Doc)` (`lib/surface/pretty.chiral:398`) and `doc->str : (-> I64 Doc Str)` (`lib/prelude/doc.chiral:189`) are both in the closure already, through `typing/diag` (`diag.chiral:58-59`), which `compile-front` imports (`:23`). An explicit import of each adds no module to the closure | agrees |
 
@@ -166,10 +167,13 @@ from approach (a) alone.
     `name`, `skwhy-tag` answers `"peel"`, and `skwhy-detail` answers `why`.
   - `blame-chain`: a record tagged `"peel"` is a leaf rendered
     `(cons dn nil)`, ahead of the walk arm, and never through `leaf-label`.
+    Spell its arm `(true (cons dn nil))`. That text is ML's needle and must
+    occur once in `skip-diag.chiral`.
   - `defunc-lines`: an `sk-peel` record renders as `<name> does not lower:
     <why>`. Keep `(str-eq (skwhy-tag w) "defunc")` verbatim and once, as phase
     27's M4 needle (§2): add the `"peel"` test as the `false` branch of that
-    one. `format-causes` and `join-semi` are unchanged. Restate the E187 comment
+    one, spelled `(false (case (str-eq (skwhy-tag w) "peel")`. That text is
+    MP's needle and must occur once. `format-causes` and `join-semi` are unchanged. Restate the E187 comment
     above `skwhy-detail` to say that two tags print in the cause clause.
 - **Change, `compile-front.chiral`:**
   - `peel-why : (-> km em sp Str Term Term Str)`. It runs only where `peel-def`
@@ -199,17 +203,19 @@ from approach (a) alone.
     in the closure.
 - **Build rule:** compiler source. The compiler's own blob peels 1,553 of 1,553
   globals (design §2), so none of the new code runs on itself, and emission is
-  untouched. Expect `C1 == C2` (`working-discipline.md:35-41`). This is **not
-  measured**: the prototype carried the classifier only. Guard every `cmp`,
+  untouched. Expect `C1 == C2` (`working-discipline.md:35-41`). The SPEC audit
+  measured it on a step-2 prototype: `C1 == C2 == C3` at 1,544,568 B, and `C1`
+  first differs from `bin/chirality-bin` at char 98 (§2). Guard every `cmp`,
   stop at `C4`, and report sizes and the first differing char.
 - **Green on landing:** the suite on `C2` before promotion, with phases 25, 26
   and 27 named. Re-run the census, which should match step 1's: no root that
   drops a def at the peel fails to compile, so no error text moves. Check each
   gate needle of §4 for a count of 1 in the step-2 text before building the
   gate.
-- **Size:** M. About 15 lines in `skip-diag.chiral`, and about 55 in
-  `compile-front.chiral` (`peel-why` about 45, `peel-globals` and `bridge-sig`
-  about 10).
+- **Size:** M. The audit's prototype adds 12 lines to `skip-diag.chiral` and
+  91 to `compile-front.chiral`, removing 7. Most of the 91 are the body arm's
+  walk, which descends as `term->ncore` does to find the first refused subterm.
+  It is still one commit.
 
 ### Step 3: the gate, phase 46 (E208 native form)
 - **Target:**
@@ -223,10 +229,12 @@ from approach (a) alone.
     `le34f/probes/`: `x5_depcase`. One header line each cites its probe id in
     the design's §2 or §4.
   - `tools/test/samples/e243/u1_peel_leaf.prog`: a probe importing
-    `prelude/prelude`, `ports/stdio` and `lowering/skip-diag`. It prints
+    `prelude/prelude`, `ports/stdio` and `lowering/skip-diag`, with
+    `compile-main` at `(=> I64 I64)` because `put` is effectful. It prints
     `(format-blame "compile-main" (cons (mk-skrec "compile-main" (sk-callee
     "need")) (cons (mk-skrec "need" (sk-peel "need" "parameter 1: x")) nil)))`
-    and exits 0.
+    and exits 0. The audit measured exactly that stdout over step 2's `lib/`.
+    Over HEAD's `lib/`, the probe fails to load (`unknown name sk-peel`).
   - `tools/test/peel-index.sh`: the front end. `prog/gate-peel-index.chiral`:
     the judge, entry `gate-peel-index-main`.
   - After `tools/test/run-tests.sh:400`, add `run_phase 46 "a def at a concrete
@@ -276,10 +284,12 @@ from approach (a) alone.
 
 ## 4. Conformance gate
 
-The cause needles are predicted from the design's §4 ("The refusal"). They are
-**not measured**, because the refusal half was never prototyped. Step 2 measures
-them, and step 3 pins what step 2 prints, as long as the position and the type
-match the cells below.
+The cause needles come from the design's §4 ("The refusal"). The SPEC audit
+measured them on its step-2 prototype (§2), and each cell below is a substring
+of what that prototype prints. For example, Q9 prints `the entry def does not
+lower: compile-main | compile-main does not lower: body: I64; keep does not
+lower: parameter 1: (type 0) has no runtime carrier`. Step 3 pins what step 2
+prints, as long as the position and the type match the cells below.
 
 | row | fixture | expect (symptom; cause) | MA | MD | ME | M1 | MP | ML |
 |---|---|---|---|---|---|---|---|---|
@@ -308,7 +318,11 @@ A `·` means the row stays green under that mutant, and each column pins the
 whole red set. The MA, MD, ME and M1 columns of the nineteen fixtures are
 **measured** on lowering against refusal (§2). Under step 2, a row that lowers
 under a mutant also loses its cause needle, so its cell reads red either way.
-MP and ML are predicted.
+The SPEC audit measured all six columns over its step-2 prototype, judging each
+row as phase 46 will (exit 4, or both needles in stderr). The red sets match
+every column whole, and the base reddens nothing. MP reddens the nine refusal
+rows. ML reddens no fixture and reddens U1, whose stdout becomes `… compile-main
+<- need: extern does not lower: need`.
 
 - **Mutants**, each built over the post-step-2 `lib/` with one edit:
   - **MA**, the classifier reverted: `(term->ntalty-targs km (kmap-get km dn)
@@ -328,10 +342,11 @@ MP and ML are predicted.
     `(case (eval-term nil k) ((v-type n) true) ((v-pi q s d c) true) (_
     false))`. This breaks "anything the evaluator leaves stuck is a type
     argument". X5 alone separates it (third audit).
-  - **MP**, the printer drops `sk-peel`: the `"peel"` branch of `defunc-lines`
-    answers `(defunc-lines r)`. This breaks "the refusal names why".
-  - **ML**, the leaf through `leaf-label`: the `"peel"` leaf in `blame-chain`
-    renders `(leaf-label dn (skwhy-name w))`. This breaks E187's rule that the
+  - **MP**, the printer drops `sk-peel`: in `skip-diag.chiral`, `(false (case
+    (str-eq (skwhy-tag w) "peel")` → `(false (case false`, so the `"peel"`
+    branch of `defunc-lines` answers `(defunc-lines r)`. This breaks "the refusal names why".
+  - **ML**, the leaf through `leaf-label`: in `skip-diag.chiral`, `(true (cons
+    dn nil))` → `(true (cons (leaf-label dn (skwhy-name w)) nil))`. This breaks E187's rule that the
     symptom stays byte-identical (`compile-all.chiral:36-41`).
 - **Baseline:** phase 46, its fixtures and its judge are absent. At HEAD, P1,
   P3 to P6, R1, S1, K1 and K2 are refused (design §2), so all nine lowering
@@ -356,8 +371,8 @@ MP and ML are predicted.
   position. Nothing lowers that should not, and X10g fails the same way at HEAD
   (design §4, third-audit note). No row asserts it.
 - **Noise in the cause clause:** every def the peel dropped is listed, reached
-  or not (D5). Needles are substrings, so `send-revealed`'s record in W2's line
-  is neither asserted nor refused.
+  or not (D5). Needles are substrings, so `send-revealed`'s record in W2's line,
+  and `SecT`'s in A6's, K4's and N9's, are neither asserted nor refused.
 - **N17 and X5b:** a dependent index kind is refused. No row asserts it, because
   the design gives it up on purpose (§1, non-goals).
 - **Runtime layout:** an index has none (Shard A). The gate reads exit codes,
@@ -376,8 +391,9 @@ MP and ML are predicted.
     whose constructors no longer lower. It is **owed** a roster row under
     [[arcs/lowering-and-emit-arc]] requirement 8, opened by the parent session.
     `sk-peel` is the channel it would use.
-  - Cause-clause noise from dropped defs that nothing reaches (`send-revealed`
-    under `capability/secret`). That is `lowering-and-emit/LE30`'s reachability
+  - Cause-clause noise from dropped defs that nothing reaches: `send-revealed`
+    under `capability/secret`, and every type-alias def such as `SecT`, whose
+    codomain is `(type 0)`. That is `lowering-and-emit/LE30`'s reachability
     prune. Once LE30 lands, the clause can be filtered to reached defs.
   - Dependent index kinds (N17, X5b): evaluating the kind under the earlier
     arguments, as `check-tparams` does. No consumer writes one, and no row
