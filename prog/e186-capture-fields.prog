@@ -18,7 +18,7 @@
 ;                         `(ndctor cn ftys)`
 ;
 ; ⚑ NEITHER ARGUMENT TOUCHES THE STATED CHANNEL.  `datas->n`
-; (lib/lowering/compile-front.chiral:254-261) takes no `sp` parameter, and
+; (lib/lowering/compile-front.chiral:289-298) takes no `sp` parameter, and
 ; `peel-def` / `peel-globals` -- the two functions that consult `sp` -- are not
 ; on this path.  That is the measurement E186's SPEC decision 2 rests on: the
 ; ruling's own gate is buildable inside E186's boundary, and E187's stated
@@ -36,7 +36,7 @@
 ; at 0, 1, 2 and 3 so the arity IS the identifier.
 ;
 ; ⚑ THE KNOB IS `e186-no-ground-spelling?`.  Its arms are the exact preimage of
-; the word under `term->ntalty` (compile-front.chiral:58-72): `t-var`, `t-pi`,
+; the word under `term->ntalty` (compile-front.chiral:82-97): `t-var`, `t-pi`,
 ; and the `t-refine` recursion, because a refinement lowers as its base and so
 ; `(refine <t-var> ...)` reaches the word too.  A future shard that adds a THIRD
 ; erasing arm to `term->ntalty` must widen this predicate in the same change; R4

@@ -55,9 +55,34 @@
   (false false))))
 
 ; ---- a type Term -> a ground NTalTy (or none: stays upper) --------------------
-(declare term->ntalty      (-> Term (Maybe NTalTy)))
-(declare term->ntalty-list (-> (List Term) (Maybe (List NTalTy))))
-(def term->ntalty (lam (t)
+; LE34 (shape F): the KIND MAP.  A data name -> one flag per declared parameter,
+; false (an erased index, the uniform word whatever term fills it) ONLY where the
+; parameter's kind, evaluated as check-tparams evaluates it (eval-term: `the`
+; erased, beta and let reduced), is POSITIVELY a value type -- a primitive type,
+; a data type, or a refinement over one.  Every other kind -- a universe, an
+; arrow, a neutral (a dependent kind over an earlier parameter), anything the
+; evaluator leaves stuck -- is true: a type argument, which must lower or refuse.
+; The kind is read as the kernel reads it, and an unknown reading refuses.
+(declare kval-index? (-> Value Bool))
+(def kval-index? (lam (v) (case v
+  ((v-primty n) true)
+  ((v-tcon dn as) true)
+  ((v-refine b cs) (kval-index? b))
+  (_ false))))
+(declare kind-univ? (-> Term Bool))
+(def kind-univ? (lam (k) (not (kval-index? (eval-term nil k)))))
+(declare kind-flags (-> (List Term) (List Bool)))
+(def kind-flags (lam (ps) (case ps (nil nil) ((cons k r) (cons (kind-univ? k) (kind-flags r))))))
+(declare kmap-of (-> (List DataDecl) (List (Pair Str (List Bool)))))
+(def kmap-of (lam (ds) (case ds (nil nil)
+  ((cons d r) (case d ((data-decl dn ps cs) (cons (pair dn (kind-flags ps)) (kmap-of r))))))))
+(declare kmap-get (-> (List (Pair Str (List Bool))) Str (List Bool)))
+(def kmap-get (lam (m g) (case m (nil nil)
+  ((cons e r) (case e ((pair k v) (case (str-eq k g) (true v) (false (kmap-get r g)))))))))
+(declare term->ntalty      (-> (List (Pair Str (List Bool))) Term (Maybe NTalTy)))
+(declare term->ntalty-list (-> (List (Pair Str (List Bool))) (List Term) (Maybe (List NTalTy))))
+(declare term->ntalty-targs (-> (List (Pair Str (List Bool))) (List Bool) (List Term) (Maybe (List NTalTy))))
+(def term->ntalty (lam (km t)
   (case t
     ((t-primty n)
       (case (str-eq n "I64") (true (some (nt-i64)))
@@ -65,17 +90,27 @@
           (false (case (str-eq n "Bytes") (true (some (nt-bytes)))
             (false (case (porttype-str? n) (true (some (nt-str)))
               (false (case (porttype-word? n) (true (some (nt-i64))) (false (none))))))))))))
-    ((t-tcon dn args) (case (term->ntalty-list args) ((some ts) (some (nt-data dn ts))) (none (none))))
-    ((t-refine base atoms) (term->ntalty base))  ; E125: a refinement is proof-irrelevant / erased at runtime — lower as its base (e.g. (refine I64 (>0)) -> I64), so refine-typed extern args (sock-recv's n) lower
+    ((t-tcon dn args) (case (term->ntalty-targs km (kmap-get km dn) args) ((some ts) (some (nt-data dn ts))) (none (none))))
+    ((t-refine base atoms) (term->ntalty km base))  ; E125: a refinement is proof-irrelevant / erased at runtime — lower as its base (e.g. (refine I64 (>0)) -> I64), so refine-typed extern args (sock-recv's n) lower
     ((t-var i) (some (nt-word)))   ; B1: an erased type variable in a KEPT position
     ((t-pi _ _ _ _) (some (nt-word))) ; B1: arrow types (kept by ty-kept-doms) are pointer-sized
     (_ (none)))))
-(def term->ntalty-list (lam (ts)
+(def term->ntalty-list (lam (km ts)
   (case ts
     (nil (some nil))
-    ((cons x r) (case (term->ntalty x)
+    ((cons x r) (case (term->ntalty km x)
       (none (none))
-      ((some t) (case (term->ntalty-list r) (none (none)) ((some ts2) (some (cons t ts2))))))))))
+      ((some t) (case (term->ntalty-list km r) (none (none)) ((some ts2) (some (cons t ts2))))))))))
+; a flag list shorter than the arguments (an undeclared name) reads the rest as
+; types, which is today's rule for every argument
+(def term->ntalty-targs (lam (km fl as)
+  (case fl
+    (nil (term->ntalty-list km as))
+    ((cons f fr) (case as
+      (nil (some nil))
+      ((cons a r) (let (h (case f (true (term->ntalty km a)) (false (some (nt-word)))))
+        (case h (none (none))
+          ((some t) (case (term->ntalty-targs km fr r) (none (none)) ((some ts2) (some (cons t ts2)))))))))))))
 
 ; ---- peel a Pi-chain type Term into (parameter domains, codomain) -------------
 (data Peel () (peeled (params (List Term)) (cod Term)))
@@ -208,57 +243,59 @@
 ; because `cod-key-eq` (closconv.chiral:365-380) keeps a ground codomain concrete
 ; on purpose, and `erased` still comes from `ty-erased`, which returns nil for a
 ; dispatcher because `mk-pi` gives every binder q=2.
-(declare peel-def (-> (List (Pair Str (List I64))) (List (Pair Str (List NTalTy))) Str Term Term (Maybe NDef)))
-(def peel-def (lam (em sp name ty body)
-  (case (term->ntalty (ty-cod ty))
+(declare peel-def (-> (List (Pair Str (List Bool))) (List (Pair Str (List I64))) (List (Pair Str (List NTalTy))) Str Term Term (Maybe NDef)))
+(def peel-def (lam (km em sp name ty body)
+  (case (term->ntalty km (ty-cod ty))
     (none (none))
     ((some ret) (case (sp-get sp name)
       ((some sptys) (case (term->ncore em body)
         (none (none))
         ((some nb) (some (ndef name sptys ret (ty-erased ty 0) nb)))))
-      ((none) (case (term->ntalty-list (ty-kept-doms ty))
+      ((none) (case (term->ntalty-list km (ty-kept-doms ty))
         (none (none))
         ((some ptys) (case (term->ncore em body)
           (none (none))
           ((some nb) (some (ndef name ptys ret (ty-erased ty 0) nb))))))))))))
 
 ; ---- peel EVERY lowerable global into an NDef list (non-lowerable ones dropped)
-(declare peel-globals (-> (List (Pair Str (List I64))) (List (Pair Str (List NTalTy))) (List (Pair Str (Pair Term Term))) (List NDef)))
-(def peel-globals (lam (em sp gs)
+(declare peel-globals (-> (List (Pair Str (List Bool))) (List (Pair Str (List I64))) (List (Pair Str (List NTalTy))) (List (Pair Str (Pair Term Term))) (List NDef)))
+(def peel-globals (lam (km em sp gs)
   (case gs
     (nil nil)
     ((cons p r) (case p ((pair nm tb) (case tb ((pair ty body)
-      (case (peel-def em sp nm ty body)
-        (none      (peel-globals em sp r))
-        ((some nd) (cons nd (peel-globals em sp r))))))))))))
+      (case (peel-def km em sp nm ty body)
+        (none      (peel-globals km em sp r))
+        ((some nd) (cons nd (peel-globals km em sp r))))))))))))
 
 ; ---- thread the user DATA declarations: kernel DataDecl -> neutral NData ------
 ; The field-type peel reuses term->ntalty. A data type with a field that does not
 ; lower is dropped whole (a def using it then fails to lower too, cleanly).
-(declare field-tys->n (-> (List Field) (Maybe (List NTalTy))))
-(def field-tys->n (lam (fs)
+(declare field-tys->n (-> (List (Pair Str (List Bool))) (List Field) (Maybe (List NTalTy))))
+(def field-tys->n (lam (km fs)
   (case fs
     (nil (some nil))
     ((cons f rest) (case f ((field q fn fty)
-      (case (term->ntalty fty)
+      (case (term->ntalty km fty)
         (none (none))
-        ((some nt) (case (field-tys->n rest) (none (none)) ((some more) (some (cons nt more))))))))))))
-(declare ctors->n (-> (List Ctor) (Maybe (List NDCtor))))
-(def ctors->n (lam (cs)
+        ((some nt) (case (field-tys->n km rest) (none (none)) ((some more) (some (cons nt more))))))))))))
+(declare ctors->n (-> (List (Pair Str (List Bool))) (List Ctor) (Maybe (List NDCtor))))
+(def ctors->n (lam (km cs)
   (case cs
     (nil (some nil))
     ((cons c rest) (case c ((ctor cn fields)
-      (case (field-tys->n fields)
+      (case (field-tys->n km fields)
         (none (none))
-        ((some ftys) (case (ctors->n rest) (none (none)) ((some more) (some (cons (ndctor cn ftys) more))))))))))))
-(declare datas->n (-> (List DataDecl) (List NData)))
-(def datas->n (lam (ds)
+        ((some ftys) (case (ctors->n km rest) (none (none)) ((some more) (some (cons (ndctor cn ftys) more))))))))))))
+(declare datas->n-k (-> (List (Pair Str (List Bool))) (List DataDecl) (List NData)))
+(def datas->n-k (lam (km ds)
   (case ds
     (nil nil)
     ((cons d rest) (case d ((data-decl dn params ctors)
-      (case (ctors->n ctors)
-        (none      (datas->n rest))
-        ((some ncs) (cons (ndata dn ncs) (datas->n rest))))))))))
+      (case (ctors->n km ctors)
+        (none      (datas->n-k km rest))
+        ((some ncs) (cons (ndata dn ncs) (datas->n-k km rest))))))))))
+(declare datas->n (-> (List DataDecl) (List NData)))
+(def datas->n (lam (ds) (datas->n-k (kmap-of ds) ds)))
 
 ; ---- membership: is the entry among the peeled defs? -------------------------
 (declare has-def (-> (List NDef) Str Bool))
@@ -323,19 +360,19 @@
 ; ---- extract the pure externs' tal sigs (mirrors lower.py prim_sigs) ----------
 ; kept-filter the params (drop q=0), ttype each; a prim whose type does not lower
 ; (effectful/higher-order/open) is DROPPED (it is not a pure prim at this floor).
-(declare prim->n (-> (Pair Str Term) (Maybe NPrim)))
-(def prim->n (lam (p)
+(declare prim->n (-> (List (Pair Str (List Bool))) (Pair Str Term) (Maybe NPrim)))
+(def prim->n (lam (km p)
   (case p ((pair nm ty)
-    (case (term->ntalty-list (ty-kept-doms ty))
+    (case (term->ntalty-list km (ty-kept-doms ty))
       (none (none))
-      ((some ptys) (case (term->ntalty (ty-cod ty))
+      ((some ptys) (case (term->ntalty km (ty-cod ty))
         (none (none))
         ((some ret) (some (nprim nm ptys ret))))))))))
-(declare prims->n (-> (List (Pair Str Term)) (List NPrim)))
-(def prims->n (lam (ps)
-  (case ps (nil nil) ((cons p r) (case (prim->n p)
-    (none (prims->n r))
-    ((some np) (cons np (prims->n r))))))))
+(declare prims->n (-> (List (Pair Str (List Bool))) (List (Pair Str Term)) (List NPrim)))
+(def prims->n (lam (km ps)
+  (case ps (nil nil) ((cons p r) (case (prim->n km p)
+    (none (prims->n km r))
+    ((some np) (cons np (prims->n km r))))))))
 
 ; E185: the bridge now takes closconv-sig's CCOut, which is the rewritten Sig
 ; beside what the pass stated about the names it invented.  `def-sigs`
@@ -346,11 +383,11 @@
     (case cc ((ccout sig sp dsk)
     (case (glookup (sig-globals sig) name)
       (none (fr-err (str-cat "no such def: " name)))
-      ((some tb) (let (defs (peel-globals (emap-app (build-emap (sig-globals sig)) (build-pmap (sig-prims sig))) sp (sig-globals sig)))
+      ((some tb) (let (km (kmap-of (sig-datas sig))) (let (defs (peel-globals km (emap-app (build-emap (sig-globals sig)) (build-pmap (sig-prims sig))) sp (sig-globals sig)))
         (case (has-def defs name)
           (false (fr-err (str-cat "the entry def does not lower: " name)))
-          (true  (fr-ok defs (datas->n (sig-datas sig)) (prims->n (sig-prims sig))
-                        (ports-manifest (sig-profiles sig)) dsk))))))))))
+          (true  (fr-ok defs (datas->n-k km (sig-datas sig)) (prims->n km (sig-prims sig))
+                        (ports-manifest (sig-profiles sig)) dsk)))))))))))
 
 ; THE FRONT ENTRY: source string + entry name -> FR (fr-ok NDef / fr-err msg).
 ; Pure chirality: parse + elaborate + typecheck (load-source) then peel. The whole

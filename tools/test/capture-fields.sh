@@ -238,7 +238,7 @@ fi
 # M4: `field-tys->n` fails on the (List Str) field, `ctors->n` returns none for
 # the whole DataDecl, `datas->n` drops $clo0, and the subject never arrives.
 if mutate M4 "lowering/compile-front.chiral" \
-    '((t-tcon dn args) (case (term->ntalty-list args) ((some ts) (some (nt-data dn ts))) (none (none))))' \
+    '((t-tcon dn args) (case (term->ntalty-targs km (kmap-get km dn) args) ((some ts) (some (nt-data dn ts))) (none (none))))' \
     '((t-tcon dn args) (none))'; then
   run_mutant M4 "bad absent absent absent" "the applied-data arm stops lowering, \$clo0 is dropped"
 fi

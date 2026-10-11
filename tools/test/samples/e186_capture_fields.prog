@@ -7,7 +7,7 @@
 ; spelling (which must stay concrete) and a capture whose source type has none
 ; (which must reach the erased word).  `site-fields->term`
 ; (lib/lowering/upper/closconv-driver.chiral:153-163) writes one field per kept
-; capture, and `term->ntalty` (lib/lowering/compile-front.chiral:58-72) decides
+; capture, and `term->ntalty` (lib/lowering/compile-front.chiral:82-97) decides
 ; which of the two a field gets.
 ;
 ; ─── THE FOUR SITES, AND THE ARITIES ARE THE IDENTIFIER ─────────────────────
