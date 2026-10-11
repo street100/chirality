@@ -21,6 +21,9 @@
 (import "lowering/upper/closconv-driver")     ; closconv-sig: defunctionalize HO defs before peel
 (import "lowering/lowspec")             ; NTalTy / NCore / NArm / NDef
 (import "typing/diag")                  ; E157: dg-msg -- the front entry is EGRESS
+(import "lowering/skip-diag")           ; E243: sk-peel, format-causes
+(import "surface/pretty")              ; E243: pp-term-doc
+(import "prelude/doc")                 ; E243: doc->str
 (import "typing/totality-check")        ; E11: tot-gate -- the `(total)` profile gate
 
 ; Qty -> the I64 quantity code lower.Core uses (inverse of kernel i->qty).
@@ -257,15 +260,96 @@
           (none (none))
           ((some nb) (some (ndef name ptys ret (ty-erased ty 0) nb))))))))))))
 
+;  E243: WHY the peel dropped a def -- the position and the type.
+(declare peel-pp (-> Term Str))
+(def peel-pp (lam (t) (doc->str 1000 (pp-term-doc t))))
+(declare peel-flags (-> (List (Pair Str (List Bool))) Str (List Bool)))
+(def peel-flags (lam (km dn) (kmap-get km dn)))
+(declare why-targs (-> (List (Pair Str (List Bool))) Str (List Bool) (List Term) I64 Str))
+(declare why-ty (-> (List (Pair Str (List Bool))) Term Str))
+(def why-ty (lam (km t)
+  (case t
+    ((t-tcon dn args) (why-targs km dn (peel-flags km dn) args 1))
+    ((t-refine base atoms) (why-ty km base))
+    (_ (str-cat (peel-pp t) " has no runtime carrier")))))
+(declare fl-head (-> (List Bool) Bool))
+(def fl-head (lam (fl) (case fl (nil true) ((cons x y) x))))
+(declare fl-tail (-> (List Bool) (List Bool)))
+(def fl-tail (lam (fl) (case fl (nil fl) ((cons x y) y))))
+(def why-targs (lam (km dn fl as j)
+  (case as
+    (nil (str-cat dn " has no runtime carrier"))
+    ((cons a r)
+      (case (case (fl-head fl) (true (term->ntalty km a)) (false (some (nt-word))))
+        (none (str-cat "type argument " (str-cat (i64->str j) (str-cat " of " (str-cat dn (str-cat ": " (peel-pp a)))))))
+        ((some x) (why-targs km dn (fl-tail fl) r (+ j 1))))))))
+(declare why-doms (-> (List (Pair Str (List Bool))) (List Term) I64 (Maybe Str)))
+(def why-doms (lam (km ds k)
+  (case ds
+    (nil (none))
+    ((cons d r) (case (term->ntalty km d)
+      (none (some (str-cat "parameter " (str-cat (i64->str k) (str-cat ": " (why-ty km d))))))
+      ((some x) (why-doms km r (+ k 1))))))))
+; the first subterm term->ncore refuses, descending as term->ncore does
+(declare ncore-blame (-> (List (Pair Str (List I64))) Term (Maybe Term)))
+(declare ncore-blame-list (-> (List (Pair Str (List I64))) (List Term) (Maybe Term)))
+(declare ncore-blame-keep (-> (List (Pair Str (List I64))) (List Term) (List I64) I64 (Maybe Term)))
+(declare ncore-blame-arms (-> (List (Pair Str (List I64))) (List KArm) (Maybe Term)))
+(def ncore-blame (lam (em t)
+  (case (term->ncore em t)
+    ((some x) (none))
+    (none (case (case t
+        ((t-ann tm ty) (ncore-blame em tm))
+        ((t-lam b) (ncore-blame em b))
+        ((t-app f a) (case (tspine t nil) ((pair head args)
+          (let (es (case head ((t-global g) (emap-get em g)) ((t-prim g) (emap-get em g)) (_ nil)))
+          (case (ncore-blame em head)
+            ((some h) (some h))
+            (none (ncore-blame-keep em args es 0)))))))
+        ((t-let q v b) (case (ncore-blame em v) ((some h) (some h)) (none (ncore-blame em b))))
+        ((t-con dn cn args) (ncore-blame-list em args))
+        ((t-case scrut arms dflt) (case (ncore-blame em scrut) ((some h) (some h))
+          (none (case (ncore-blame-arms em arms) ((some h) (some h))
+            (none (case dflt (none (none)) ((some d) (ncore-blame em d))))))))
+        (_ (none)))
+      ((some h) (some h))
+      (none (some t)))))))
+(def ncore-blame-list (lam (em ts)
+  (case ts (nil (none))
+    ((cons x r) (case (ncore-blame em x) ((some h) (some h)) (none (ncore-blame-list em r)))))))
+(def ncore-blame-keep (lam (em args es pos)
+  (case args (nil (none))
+    ((cons a r) (case (mem-if es pos)
+      (true (ncore-blame-keep em r es (+ pos 1)))
+      (false (case (ncore-blame em a) ((some h) (some h)) (none (ncore-blame-keep em r es (+ pos 1))))))))))
+(def ncore-blame-arms (lam (em as)
+  (case as (nil (none))
+    ((cons a r) (case a ((karm cn nv b)
+      (case (ncore-blame em b) ((some h) (some h)) (none (ncore-blame-arms em r)))))))))
+(declare peel-why (-> (List (Pair Str (List Bool))) (List (Pair Str (List I64))) (List (Pair Str (List NTalTy))) Str Term Term Str))
+(def peel-why (lam (km em sp name ty body)
+  (let (bw (case (ncore-blame em body)
+             (none "body")
+             ((some h) (str-cat "body: " (peel-pp h)))))
+  (case (term->ntalty km (ty-cod ty))
+    (none (str-cat "codomain: " (why-ty km (ty-cod ty))))
+    ((some ret) (case (sp-get sp name)
+      ((some sptys) bw)
+      (none (case (why-doms km (ty-kept-doms ty) 1)
+        ((some w) w)
+        (none bw)))))))))
+
 ; ---- peel EVERY lowerable global into an NDef list (non-lowerable ones dropped)
-(declare peel-globals (-> (List (Pair Str (List Bool))) (List (Pair Str (List I64))) (List (Pair Str (List NTalTy))) (List (Pair Str (Pair Term Term))) (List NDef)))
+; E243: each dropped def leaves an sk-peel record naming why.
+(declare peel-globals (-> (List (Pair Str (List Bool))) (List (Pair Str (List I64))) (List (Pair Str (List NTalTy))) (List (Pair Str (Pair Term Term))) (Pair (List NDef) (List SkRec))))
 (def peel-globals (lam (km em sp gs)
   (case gs
-    (nil nil)
+    (nil (pair nil nil))
     ((cons p r) (case p ((pair nm tb) (case tb ((pair ty body)
+      (case (peel-globals km em sp r) ((pair nds rs)
       (case (peel-def km em sp nm ty body)
-        (none      (peel-globals km em sp r))
-        ((some nd) (cons nd (peel-globals km em sp r))))))))))))
+        (none      (pair nds (cons (mk-skrec nm (sk-peel nm (peel-why km em sp nm ty body))) rs)))
+        ((some nd) (pair (cons nd nds) rs)))))))))))))
 
 ; ---- thread the user DATA declarations: kernel DataDecl -> neutral NData ------
 ; The field-type peel reuses term->ntalty. A data type with a field that does not
@@ -383,11 +467,11 @@
     (case cc ((ccout sig sp dsk)
     (case (glookup (sig-globals sig) name)
       (none (fr-err (str-cat "no such def: " name)))
-      ((some tb) (let (km (kmap-of (sig-datas sig))) (let (defs (peel-globals km (emap-app (build-emap (sig-globals sig)) (build-pmap (sig-prims sig))) sp (sig-globals sig)))
+      ((some tb) (let (km (kmap-of (sig-datas sig))) (case (peel-globals km (emap-app (build-emap (sig-globals sig)) (build-pmap (sig-prims sig))) sp (sig-globals sig)) ((pair defs peel-recs)
         (case (has-def defs name)
-          (false (fr-err (str-cat "the entry def does not lower: " name)))
+          (false (fr-err (str-cat "the entry def does not lower: " (str-cat name (format-causes peel-recs)))))
           (true  (fr-ok defs (datas->n-k km (sig-datas sig)) (prims->n km (sig-prims sig))
-                        (ports-manifest (sig-profiles sig)) dsk)))))))))))
+                        (ports-manifest (sig-profiles sig)) (lapp-skip dsk peel-recs)))))))))))))
 
 ; THE FRONT ENTRY: source string + entry name -> FR (fr-ok NDef / fr-err msg).
 ; Pure chirality: parse + elaborate + typecheck (load-source) then peel. The whole

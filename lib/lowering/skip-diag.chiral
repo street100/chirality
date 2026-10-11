@@ -12,7 +12,7 @@
 ; the global at the site; `why` is one of two discriminants, "no declared type"
 ; or "family arity disagrees with the global's".  The blame the site knows
 ; travels as a value, not as a formatted sentence.
-(data SkReason () (sk-extern (op Str)) (sk-callee (name Str)) (sk-defunc (name Str) (why Str)))
+(data SkReason () (sk-extern (op Str)) (sk-callee (name Str)) (sk-defunc (name Str) (why Str)) (sk-peel (name Str) (why Str)))
 (data SkRec () (mk-skrec (def-name Str) (why SkReason)))
 
 ; ---- Accessor functions (no nested-case in callers) ----
@@ -23,10 +23,10 @@
   (lam (r) (case r ((mk-skrec dn why) why))))
 
 (def skwhy-name (-> SkReason Str)
-  (lam (w) (case w ((sk-extern op) op) ((sk-callee name) name) ((sk-defunc name why) name))))
+  (lam (w) (case w ((sk-extern op) op) ((sk-callee name) name) ((sk-defunc name why) name) ((sk-peel name why) name))))
 
 (def skwhy-tag (-> SkReason Str)
-  (lam (w) (case w ((sk-extern op) "extern") ((sk-callee name) "callee") ((sk-defunc name why) "defunc"))))
+  (lam (w) (case w ((sk-extern op) "extern") ((sk-callee name) "callee") ((sk-defunc name why) "defunc") ((sk-peel name why) "peel"))))
 
 ; ---- E187: the defunctionalization cause channel ----------------------------
 ; `blame-chain` below reads `skwhy-name` and `skwhy-tag` and never `why`, and
@@ -34,10 +34,13 @@
 ; chain that leafs first nor rendered when it is.  The cause therefore travels
 ; as a SECOND clause beside the chain: `format-blame`'s own output stays
 ; byte-identical on every program, which is what E187's R5 gates.
+; E243: two tags print in that cause clause, `defunc` and `peel`.  A `sk-peel`
+; record names a def the peel dropped and why (the position and the type); in
+; `blame-chain` it is a leaf rendered as its def alone.
 (def skwhy-detail (-> SkReason Str)
-  (lam (w) (case w ((sk-extern op) op) ((sk-callee name) name) ((sk-defunc name why) why))))
+  (lam (w) (case w ((sk-extern op) op) ((sk-callee name) name) ((sk-defunc name why) why) ((sk-peel name why) why))))
 
-; one rendered line per defunc-tagged record, through the accessors only.
+; one rendered line per defunc- or peel-tagged record, through the accessors only.
 (def defunc-lines (-> (List SkRec) (List Str))
   (lam (skips)
     (case skips
@@ -48,7 +51,10 @@
             (true (cons (str-cat "defunctionalization refused: "
                                  (str-cat (skwhy-name w) (str-cat ": " (skwhy-detail w))))
                         (defunc-lines r)))
-            (false (defunc-lines r))))))))
+            (false (case (str-eq (skwhy-tag w) "peel")
+              (true (cons (str-cat (skwhy-name w) (str-cat " does not lower: " (skwhy-detail w)))
+                          (defunc-lines r)))
+              (false (defunc-lines r))))))))))
 
 ; ---- Join a cause list with "; " -- a cause list is not a chain -------------
 (def join-semi (-> (List Str) Str)
@@ -102,8 +108,10 @@
                 (case (str-eq tag "extern")
                   (true (let (op (skwhy-name w))
                     (cons (leaf-label dn op) nil)))
-                  (false (let (cn (skwhy-name w))
-                    (cons dn (blame-chain skips cn (- fuel 1)))))))))))))))
+                  (false (case (str-eq tag "peel")
+                    (true (cons dn nil))
+                    (false (let (cn (skwhy-name w))
+                      (cons dn (blame-chain skips cn (- fuel 1)))))))))))))))))
 
 ; ---- Join name list with " <- " ----
 (def join-arrows (-> (List Str) Str)
