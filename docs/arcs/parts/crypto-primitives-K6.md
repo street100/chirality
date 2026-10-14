@@ -6,8 +6,8 @@ kind: primitive
 origin: new
 req: 2; read with 1, 7, 8 and 9
 status: blocked
-blocked-on: NEEDS-AUTHOR 5, the keyed regime's tree; NEEDS-AUTHOR 6, the chaining value's length
-updated: 2026-10-04
+blocked-on: NEEDS-AUTHOR 6, the chaining value's length
+updated: 2026-10-14
 ---
 
 # crypto-primitives/K6: the tree mode for chunked marks
@@ -63,6 +63,10 @@ Measured 2026-10-04 at `867cc7d`.
 | no entry takes a capacity, a rate, a suffix or a round count | `docs/arcs/crypto-primitives-arc.md:106`; checks 1 and 7 at `docs/arcs/parts/crypto-primitives-K4.md:293`, `:299` | DESIGNED | Shape choice in §4 |
 | the commitment is exactly SHAKE256, suffix included, the use label inside the message | `records/author-calls.md:673` | ruled | every node call |
 | every unkeyed hash at 24 rounds; one keyed mode, the 12-round duplex | `records/author-calls.md:639` | ruled | every node call; the keyed root |
+| the keyed tree: keyed by layer, the root for the guarded lookup and a node only at the levels whose sibling paths are seen outside the domain, a site rule in `:637`'s form | `records/author-calls.md:692` | ruled 2026-10-14 | Q4 |
+| the keyed duplex's tag-only entries: no token, each tag-only label's N its `enc(u)` alone, τ 64 or 128 bits | `docs/arcs/parts/crypto-primitives-K19.md:245`, `:251-252`, catalog row `:322` | DESIGNED (`E244`, `docs/elements/ledger.md:497`) | every keyed node |
+| the tag length as a site rule: a closed `TagLen` index on the tag, a strict site naming its arm, a site table | `docs/arcs/parts/crypto-primitives-K27.md:184-193`; `records/author-calls.md:637` | DESIGNED (`E212`, `docs/elements/ledger.md:483`) | the band's form |
+| a value one member hands another carries the 64-byte commitment; no row gives a domain key a rotation, and one would re-index the keyed roots | `records/author-calls.md:685`; `docs/decisions/decision-domain-commitment.md:195-200` | dissolved | Q4's collision and re-key lines |
 | the arrangement varies, the formulas stay as published, every new arrangement owes its own evidence | `records/author-calls.md:621` | ruled | the CV length, Q3 |
 | the floor is 4 KB of RAM; the wire is the second budget | `records/author-calls.md:628` | ruled | fanout, parcel size |
 | every new gate is chirality, on `E208`'s judge floor | `records/author-calls.md:546` | ruled; `E208` at `design` (`docs/elements/ledger.md:479`) | the gate |
@@ -98,6 +102,15 @@ Measured 2026-10-04 at `867cc7d`.
   validated "_when and only when_ the decoder validates the final chunk", and
   must not be exposed before (BAOSPEC:90-93). Bao keeps the length out of the
   hash so its root equals plain BLAKE3 (BAOSPEC:142-150).
+- **BLAKE3's keyed mode.** `keyed_hash` takes the caller's key as the key
+  words and sets the `KEYED_HASH` flag "for every compression"
+  (BLAKE3SPEC:641-648), so its tree is keyed at every node, K-all's shape.
+  No published tree keys a band of levels and leaves the rest plain; one query
+  run 2026-10-14 for a Merkle tree keyed at its upper levels alone returned
+  none. Tahoe-LAFS mixes a per-user convergence secret into its keys against
+  two named attacks, confirmation of a file and learning the remaining
+  information, which are Q4's guess test; that source is unpinned and owed
+  (§6).
 
 ## 3. The delta
 
@@ -110,7 +123,7 @@ chunked name is. `E207` holds no arm for any tree node. The pricing at
 no per-parcel proof.
 
 **Verdict:** a real delta. One element: the tree's node functions, its shape,
-its root, the per-parcel check, and three `E207` arms. The inclusion proof's
+its root, the per-parcel check, and six `E207` arms, three of them the keyed band's (Q4). The inclusion proof's
 wire encoding and its verified-subtree cache stay `K29`'s (`:230`).
 
 ## 4. The shapes
@@ -202,29 +215,147 @@ parcel present. Shape-only binding leaves that proof open until the right
 edge arrives. Direct binding meets both at every parcel and meets `E217`'s
 condition by its first option (`docs/arcs/parts/crypto-primitives-K5.md:227-229`).
 
-### Q4 The keyed regime's chunked name: the author's
+### Q4 The keyed regime's chunked name: ruled, keyed by layer
 
 A keyed domain's name is the 12-round duplex under `x-name` over the value,
 16 B (`docs/arcs/parts/crypto-primitives-K5.md:188-199`). `E217` reads a
 chunked root at the regime's name length (`:232`) and says nothing of how a
-keyed tree is built. Nothing in the tree holds it.
+keyed tree is built. Nothing in the tree holds it. The author ruled the third
+option, keyed by layer (`records/author-calls.md:692`).
 
 - **K-root: unkeyed interior, keyed root.** Leaves and internal nodes as in
   Shape B at 24 rounds; the root is the duplex under the domain key over
   `left_encode(size) || left_encode(n) || C`, under a new `DuplexUse` arm
-  `x-root`, `0x85`, `L = 128`. It needs its own arm by the configuration rule:
+  `x-root`, `L = 128`. It needs its own arm by the configuration rule:
   under `x-name` a whole value whose bytes equal a root's input would share
-  its name. **Costs:** one duplex call per parcel check; `x-root`'s fixed
-  nonce per domain key is `K30`'s, as `x-name`'s is (`docs/arcs/parts/crypto-primitives-K5.md:199`). The interior
+  its name. **Costs:** one duplex call per parcel check. The interior
   chaining values are unkeyed hashes of content, so whoever reads a sibling
   path can test a guessed parcel against it, unless the give is sealed.
   **Forbids:** a chunked name computed outside the domain.
+  ⚑ *2026-10-14: this said `x-root` sat at `0x85` and that its fixed nonce
+  per domain key was `K30`'s. `K45` claims `0x85` for `x-cache`, so the tag is
+  assigned at mint (`docs/arcs/parts/crypto-primitives-K45.md:307`), and `E244`
+  fixed the nonce: a tag-only label's N is its `enc(u)` alone and runs with no
+  token (`docs/arcs/parts/crypto-primitives-K19.md:251-252`).*
 - **K-all: every node keyed.** Every leaf and node is a duplex call under
-  the domain key. **Costs:** a keyed call per node, each node's nonce for
-  `K30` to settle, and the interior's collision resistance among insiders
-  resting on the 12-round duplex, as the whole keyed name already does.
-  **Forbids:** what K-root forbids, and a guess tested against a path by
-  anyone outside the domain.
+  the domain key. **Costs:** the interior's collision resistance among
+  insiders resting on the 12-round duplex, as the whole keyed name already
+  does. **Forbids:** what K-root forbids, and a guess tested against a path by
+  anyone outside the domain. BLAKE3's `keyed_hash` is this shape
+  (BLAKE3SPEC:641-648).
+  ⚑ *2026-10-14: this priced K-all at a keyed call per node, each node's nonce
+  for `K30`. `E244`'s tag-only calls take no nonce (`docs/arcs/parts/crypto-primitives-K19.md:252`), and the
+  keyed call costs less compute than the unkeyed one it replaces (the table
+  below).*
+- **K-layer, ruled: the root keyed, and a band of levels keyed above a floor
+  the site declares.**
+  - **Form.** Heights count from the leaves at 0, a node one above its left
+    child. The site declares the band's floor `k`, the lowest height at which a
+    step of a path is seen outside the domain. The parcels group into blocks
+    of `2^k` in index order, the last one shorter, and Q2's split holds each
+    block as one subtree: it peels powers of two of at least `2^k` until the
+    remainder is the last block. Nodes inside a block are Shape B's, unkeyed
+    at 24 rounds, 64 B. A block's top and every node above it are keyed, 16 B,
+    `E244`'s tag-only call under the domain key: `x-leaf` over the parcel
+    where a block holds one parcel, `x-node` over two children otherwise. The
+    root is `x-root b` over `left_encode(size) || left_encode(n) || C`, the
+    band `b` in the label's field, since two bands run over one value under
+    one key (the configuration rule, `docs/arcs/parts/crypto-primitives-K23.md:196`).
+  - **K-root and K-all are its two ends.** A floor at or above the root's
+    height leaves one block, the root over two unkeyed children, which is
+    K-root. A floor of 0 makes every parcel a block and every node keyed, which
+    is K-all.
+  - **Why the band covers every level above its floor.** Keying the block tops and
+    leaving the nodes above them unkeyed closes the same guess test, since
+    every node above depends on a keyed value. Those nodes are tied to the
+    domain either way, a keyed node over two 16 B values costs about what an
+    unkeyed node over two 64 B values does, and each step above the floor then
+    carries 16 B in place of 64. The ruling's "a node keyed at the levels seen
+    outside" is the band.
+  - **Costs,** computed 2026-10-14 by a scratch script over the formulas, nothing
+    run on this backend. A 24-round call counts 1 and a 12-round call 0.5.
+    SHAKE256 is `floor(x / 136) + 1` calls (Q2). A tag-only keyed call over
+    `x` bytes is taken as `1 + ceil(x / 192)` 12-round calls, the SUV's call
+    and one per absorbing block at `Ra` = 192 B (`docs/arcs/parts/crypto-primitives-K19.md:84-86`), an
+    estimate within one call that `E244`'s SPEC confirms against the Engine.
+    1 GiB in 4 KiB parcels, `N` = 262,144, height 18, 64 B unkeyed values:
+
+    | band | build, per parcel | one parcel's check | a lone parcel's path | of which inside the asker's slice | a domain-key re-key |
+    |---|---|---|---|---|---|
+    | seam regime | 32.0 | 50 | 1,152 B | none | none |
+    | K-root, `k >= 18` | 32.0 | 49 | 1,152 B | 1,152 B | 1 call |
+    | `k = 12` | 32.0 | 49 | 864 B | 768 B | 127 calls |
+    | `k = 8` | 32.0 | 49 | 672 B | 512 B | 2,047 calls |
+    | `k = 4` | 32.0 | 49 | 480 B | 256 B | 32,767 calls |
+    | K-all, `k = 0` | 12.5 | 29.5 | 288 B | none | 3,276,799 calls, every byte re-read |
+
+    Compute does not price keying: a keyed 4 KiB leaf is about 11.5 against the
+    unkeyed leaf's 31, and a keyed node about 1 against 1. What a keyed layer
+    costs is four things. **Re-keying:** a domain-key rotation, which has no
+    row (`records/author-calls.md:685`), recomputes every keyed node, about
+    `2N / 2^k` calls over the stored unkeyed values at `k >= 1`, and every parcel re-read
+    at `k = 0`. **Crossing to the seam:** the seam tree shares every node
+    inside a block, so naming the value at the seam rebuilds the nodes above
+    the floor unkeyed, the same order. **One name per band:** the band rides in
+    the root's label, so a value moved to a site of another band is renamed, a
+    change by `K27`'s legitimate means. **Three arms** in `DuplexUse` against
+    K-root's one. The collision line moves nothing: a keyed value is 16 B, so
+    an insider builds two subtrees under one keyed node at about 2^64, the work
+    `x-root` and `x-name` already admit at the name, and `:685`'s commitment
+    carries collision for a value one member hands another.
+  - **Forbids:** a chunked name computed outside the domain; a guess tested
+    against any step seen outside the domain; a step inside a block carried in
+    a slice outside the asker's, once the type below holds.
+
+**The site rule: which levels, and who declares them.** A step is seen outside
+the domain where a party outside it reads the step: a hop reads its next link
+and the length, a holder which value is wanted, and the asker the value
+(`.planning/REACH-MODEL.md:488-499`). A path in the asker's slice is read by
+members alone. So the floor is the lowest step that a reader outside the
+domain holds, in a give or in a store. The session's application, for the
+author's veto, as `:637`'s was:
+
+| band | the site | floor |
+|---|---|---|
+| `b-sealed` | a domain value whose every give carries its whole path in the asker's slice, fetched among members | none, K-root |
+| `b-open` | a domain value whose path a party outside the domain reads: a holder outside it that stores and serves the path, which it cannot compute, or a give whose path rides outside the asker's slice | `k = 0`, K-all |
+
+A floor between the two exists only where a give splits a path, the steps
+inside a block sealed with the parcel and the steps above it readable outside.
+No design holds such a give, and `K29`'s encoding is where one would be
+decided; the re-key column is what an intermediate floor buys. The profile
+declares the band per kind of site, as it declares a tag's length (`:637`):
+the band sits beside `TagLen` in `E212`'s site table and changes only by
+`K27`'s legitimate means. Neither the asker nor the holder names it per fetch.
+
+**The type: a level cannot be keyed wrong.**
+
+- **The band is a closed sum,** `Band`, arms `b-sealed` and `b-open`, indexing
+  the chunked keyed mark as `TagLen` indexes a tag
+  (`docs/arcs/parts/crypto-primitives-K27.md:184-193`). A strict site names
+  its arm, so a `b-sealed` name where `b-open` is required fails to load, as a
+  `(Tag t64)` does at a `t128` site (`docs/arcs/parts/crypto-primitives-K27.md:94`). A split-give site adds an
+  arm `b-at k` by the extension rule.
+- **A step's kind is its type.** `Low` is a 64 B value from `E206` under
+  `g-leaf` or `g-node`; `(High i)` is a 16 B value from `E244` under key `i`,
+  indexed by `E214`'s key term. The node functions are typed so that the
+  wrong composition has no term: `g-node` takes two `Low`; the block top takes
+  two `Low` or a parcel and returns `(High i)`; `x-node` over the band takes
+  two `(High i)`. The module has no function for an unkeyed node over a keyed
+  child.
+- **The position is the module's.** The node functions are private. The
+  module exports a build and a check that take the band as an erased index
+  `(0 b Band)` and compute each node's kind from its position, so no entry
+  takes "keyed" as an argument and no caller keys a level. A path is
+  `(Path i b)`, its `Low` steps below its `(High i)` steps, and under `b-open`
+  it holds no `Low` step.
+- **A `Low` step is expressible only in the asker's slice** of a give, `§10`'s
+  envelope and `K29`'s encoding. This is UNS-55's direction read for the tree,
+  that what may not be seen outside is inexpressible outside its declared
+  place (`records/lenses/unspoken.md:759-771`). The module's privacy and its
+  kept constructors stand on `enforcement/N53` and `N54`, unbuilt, the floor
+  UNS-55 names; until they land the boundary is the tree's convention, and a
+  wrong band still fails at the first parcel by the root's label.
 
 ## 5. The call
 
@@ -263,9 +394,16 @@ one shorter.
 | leaf `i` | `enc(g-leaf) \|\| P_i` | 64 B |
 | internal | `enc(g-node) \|\| CV_l \|\| CV_r` | 64 B |
 | root, seam | `enc(g-root) \|\| left_encode(size) \|\| left_encode(n) \|\| C` | 24 B |
+| block top of one parcel, keyed | `E244` tag-only under the domain key and `x-leaf`, over `P_i` | 16 B |
+| block top or node above it, keyed | `E244` tag-only under the domain key and `x-node`, over `CV_l \|\| CV_r` | 16 B |
+| root, keyed, band `b` | `E244` tag-only under the domain key and `x-root b`, over `left_encode(size) \|\| left_encode(n) \|\| C` | 16 B |
 
 `C` is empty at `N = 0`, `CV_0` at `N = 1`, and the two children of the top
-split at `N >= 2`, so the root takes the place of the top internal node.
+split at `N >= 2`, so the root takes the place of the top internal node. In
+the keyed regime the band's floor `k` (Q4) splits the rows: a node inside a
+block of `2^k` parcels takes the first two rows, a block's top and every node
+above it the keyed rows. Under `b-sealed` every node but the root is unkeyed;
+under `b-open` every node is keyed.
 
 **The labels this hands `E207`,** each by the extension rule
 (`docs/arcs/parts/crypto-primitives-K23.md:211-214`):
@@ -281,14 +419,28 @@ string equals or begins another, which the gate's exhaustive check reruns.
 The root needs its own arm because a whole value whose bytes equal a root's
 input would otherwise share its seam name, the configuration rule's case
 (`:196`). `L` carries the chaining length, so NEEDS-AUTHOR 6 changes these bytes
-if it changes the length. Under K-root a fourth arm, `DuplexUse`
-`x-root`, `0x85`, 128, joins.
+if it changes the length.
+
+The keyed regime adds three `DuplexUse` arms, each tag-only, at the next free
+`DuplexUse` tags at mint, since `K45`'s `x-cache` also claims `0x85`
+(`docs/arcs/parts/crypto-primitives-K45.md:307`):
+
+| sum | arm | T | L, bits | F | encoded |
+|---|---|---|---|---|---|
+| `DuplexUse` | `x-leaf` | next free | 128 | none | `T 01 80` |
+| `DuplexUse` | `x-node` | next free | 128 | none | `T 01 80` |
+| `DuplexUse` | `x-root b` | next free | 128 | `b`, one byte, the band's code | `T 01 80 b` |
+
+`x-leaf` and `x-node` part for the reason `g-leaf` and `g-node` do: at
+`n = 32` a parcel's bytes equal two keyed children. `x-root` parts from both
+and from `x-name` for the root's reason above, and it carries `b` because two
+bands run over one value under one key.
 
 **Requirement 9's four placements** (`docs/arcs/crypto-primitives-arc.md:1159`):
 
 | placement | the seam regime | the keyed regime |
 |---|---|---|
-| type indices | none; the labels fixed inside the module; `size` and `n` from the mark | `E214`'s key term `i` on the root, as `(KName i)` |
+| type indices | none; the labels fixed inside the module; `size` and `n` from the mark | `E214`'s key term `i` on the root, as `(KName i)`; the band `b`, a closed `Band` arm the site names; a step typed `Low` or `(High i)`, a path `(Path i b)` (Q4) |
 | grades in and out | the content's grade in, the root's out; no declassification claimed | as at left; whether a keyed root over a secret declassifies is `K54`'s |
 | witness | a parcel check returns that parcel `i` of the mark `(root, size, n)` is held; forgeable until GAP-28 and PRB-112 close, as `E217`'s is (`docs/arcs/parts/crypto-primitives-K5.md:258`) | the same, indexed by `i` |
 | effects | none: every node function and the check are total and pure over bytes handed in | none |
@@ -304,22 +456,25 @@ Sakura's, and no translation holds it; a row is owed (§6).
 | 2 | Fanout | RESOLVED | binary; `records/author-calls.md:628`; Q2's table |
 | 3 | How the root binds the count | RESOLVED | direct, `size` and `n` absorbed by the root; `.planning/REACH-MODEL.md:74-82`, BAOSPEC:90-93 |
 | 4 | The parcel size | RESOLVED | free per mark, `E217`'s refinement; the medium's bound is `R4`, the floor target's is `K13` (`docs/arcs/crypto-primitives-arc.md:214`) |
-| 5 | The keyed regime's chunked name, K-root or K-all | NEEDS-AUTHOR | nothing in the tree holds a keyed tree; recommended K-root, below |
+| 5 | The keyed regime's chunked name, K-root or K-all | RESOLVED | keyed by layer, ruled at `records/author-calls.md:692`: the root keyed, and a band keyed from the floor a site declares up; `b-sealed` is K-root and `b-open` K-all; the site table beside `TagLen` in `E212` (`records/author-calls.md:637`); the type and costs in Q4 |
 | 6 | The chaining value's length | NEEDS-AUTHOR | two rulings pull apart; recommended 64 B, below |
 | 7 | The inclusion proof's encoding and the verified-subtree cache | DEFERRED(`K29`) | `docs/arcs/crypto-primitives-arc.md:230` |
-| 8 | The fixed nonce under `x-root` | DEFERRED(`K30`) | `docs/arcs/crypto-primitives-arc.md:231`, as for `x-name` |
-| 9 | The keyed root's duplex call | DEFERRED(`K19`) | `docs/arcs/crypto-primitives-arc.md:220` |
+| 8 | The nonce under `x-leaf`, `x-node` and `x-root b` | RESOLVED for the mode; DEFERRED(`K30`) per site | `E244`: a tag-only label's N is its `enc(u)` alone, and the call takes no token (`docs/arcs/parts/crypto-primitives-K19.md:251-252`); whether a site also takes one is `K30`'s |
+| 9 | The keyed node's and root's duplex call | RESOLVED | `E244`'s tag-only entry (`docs/elements/ledger.md:497`); its tag-only label list gains the three arms, owed to `E244` (§6) |
 
-**NEEDS-AUTHOR 5, in plain words.** Inside a domain a name is keyed so no
-outsider can compute it. For a value fetched in parcels, should the key go
-into the top of the tree only, or into every piece? Top only (K-root) keeps
-the inner hashes at 24 rounds and costs one keyed call per parcel check, and
-anyone who reads a parcel's proof can test a guess about another parcel's
-content unless the give is sealed. Every piece (K-all) stops that test and
-rests the inner hashes on the 12-round keyed mode. **Recommended:** K-root.
-`records/author-calls.md:638` keeps outsiders from computing a name, and the
-root carries the name; `:639` keeps unkeyed hashing at 24 rounds; and a give
-is read by a hop only as §10's envelope allows (`.planning/REACH-MODEL.md:88-90`), which leaves whether the path is sealed to that envelope.
+⚑ *2026-10-14: rows 8 and 9 deferred the nonce to `K30` and the call to `K19`,
+before `K19` minted as `E244` with its tag-only calls (`docs/arcs/parts/crypto-primitives-K19.md:252`).*
+
+**Question 5, as ruled.** The author asked *"shouldnt we layer it so we use
+at one level for guarded lookup and then at another level to the per-node
+degree?"* and ruled that option (`records/author-calls.md:692`). The root is
+keyed so no outsider computes the name. The levels whose steps a party
+outside the domain reads are keyed so that party tests no guess. The levels
+below them stay unkeyed at 24 rounds and shared with the seam tree. Two
+readings of the ruling are the session's, for the author's veto: the band
+runs from its floor to the root, and the two sites the tree holds today are
+`b-sealed` and `b-open`, with an intermediate floor waiting on a give that
+splits a path (Q4).
 
 **NEEDS-AUTHOR 6, in plain words.** Each step of a parcel's proof is one
 chaining value. The published size at this capacity is 64 B (SAKURA:271,
@@ -330,7 +485,12 @@ shortest that still covers the seam name's 192 bits against substitution
 proof is 1,152 B at 64, 864 B at 48 and 576 B at 32. **Recommended:** 64 B.
 `:621` keeps arrangements as published, and a shorter value owes its own
 evidence; the wire saving per full fetch is under 1% of the value at 4 KiB
-parcels.
+parcels. Under `:692`'s ruling every keyed step is 16 B, since `E244`'s
+tag-only outputs stop at 128 bits (`docs/arcs/parts/crypto-primitives-K19.md:245`)
+and no `E244` arm squeezes a longer keyed value without a token. This
+question then reaches the unkeyed steps alone: every step of the seam tree,
+of a `b-sealed` tree, and inside a block. The ruling narrows its reach and
+settles none of its options.
 
 ## 6. The mint packet
 
@@ -340,12 +500,15 @@ parcels.
 - **Band:** `UNASSIGNED`. The arc holds no reserved block (bundle header);
   the mint takes the next free number tree-wide.
 - **Catalog row:**
-  `| E<NN> | **The chunk tree: a chunked mark's root over its parcels, binary, every node SHAKE256 under its own label, the root binding size and parcel size.** A leaf is SHAKE256 of g-leaf and one parcel read to 64 bytes, an internal node SHAKE256 of g-node and its two children's 64-byte values, and the root SHAKE256 of g-root, left_encode(size), left_encode(n) and the top split's children, read to the seam name's 24 bytes. The left subtree is full and holds the largest power of two below the count. One parcel and its sibling path check against the mark's root, size and n alone, so a false size fails at the first parcel checked. g-leaf, g-node and g-root enter E207's DigestUse at 0x02, 0x03 and 0x04. The keyed regime's root and the chaining length wait on two author calls. | primitive | OURS | Not built | SHAKE256, FIPS 202 §6.2; Sakura (BDPV 2013) §5.4 and its three soundness conditions; BLAKE3's tree rule; KangarooTwelve's count in the final node, RFC 9861 §3.2 | SH |`
+  `| E<NN> | **The chunk tree: a chunked mark's root over its parcels, binary, every node SHAKE256 under its own label, the root binding size and parcel size.** A leaf is SHAKE256 of g-leaf and one parcel read to 64 bytes, an internal node SHAKE256 of g-node and its two children's 64-byte values, and the root SHAKE256 of g-root, left_encode(size), left_encode(n) and the top split's children, read to the seam name's 24 bytes. The left subtree is full and holds the largest power of two below the count. One parcel and its sibling path check against the mark's root, size and n alone, so a false size fails at the first parcel checked. g-leaf, g-node and g-root enter E207's DigestUse at 0x02, 0x03 and 0x04. In a keyed domain the tree is keyed by layer: the root is the keyed duplex under x-root b at 16 bytes, b the band a site declares beside its tag length; every node from the band's floor up is a 16-byte tag-only keyed call under x-leaf or x-node, and every node below it is the unkeyed leaf or node named first; b-sealed keys the root alone and b-open every node. A step's kind is its type, Low or High i, and no entry takes whether a node is keyed. The chaining length waits on an author call. | primitive | OURS | Not built | SHAKE256, FIPS 202 §6.2; Sakura (BDPV 2013) §5.4 and its three soundness conditions; BLAKE3's tree rule; KangarooTwelve's count in the final node, RFC 9861 §3.2; BLAKE3's keyed_hash keyed at every node | SH |`
 - **Ledger row:**
-  `| E<NN> | chunk-tree | design | the chunk tree: binary over parcels of n bytes, g-leaf and g-node at 64-byte values, the root under g-root binding size and n at 24 bytes, the shape rule, the per-parcel check | E206, E207, E217, E208 | SH |`
+  `| E<NN> | chunk-tree | design | the chunk tree: binary over parcels of n bytes, g-leaf and g-node at 64-byte values, the root under g-root binding size and n at 24 bytes, the shape rule, the per-parcel check; keyed by layer, x-leaf, x-node and x-root b at 16 bytes over the site's band, the Low and High i step types | E206, E207, E217, E208, E212, E214, E244 | SH |`
 - **Size:** one new module in `lib/crypto/`, about 150 lines: three node
-  functions, the split rule, the path builder and the check. Three arms in
-  `E207`'s sum and encoder, about 10 lines. A native gate of about 200 lines.
+  functions, the split rule, the path builder and the check; the keyed band
+  adds three node functions, the block rule and the two step types, about 60
+  lines more on the same basis. Three `DigestUse` and three `DuplexUse` arms
+  in `E207`'s sum and encoder, about 20 lines. A native gate of about 260
+  lines.
   The basis is a count of functions against `lib/crypto/chacha.chiral`'s 163
   lines (bundle §3), unmeasured.
 - **The gate,** native on `E208`'s floor (`records/author-calls.md:546`):
@@ -362,17 +525,28 @@ parcels.
   5. at `n = 128`, two children's values presented as a parcel one level up
      fail; mutant: `g-leaf` and `g-node` on one tag;
   6. a root differs from the seam name of its own input bytes; mutant: the
-     root under `g-seam-name`.
+     root under `g-seam-name`;
+  7. the keyed band: at every `N` from 0 to 300 and floors 0 to 3 and above
+     the height, the tree equals a second builder that forms the blocks first
+     and the tree over their tops, and the floor at or above the height equals
+     K-root's construction; mutant: the floor one height low;
+  8. one value's `b-sealed` and `b-open` roots differ, and a mark checked under
+     the other band fails at parcel 0; mutant: `x-root` without its `b` field;
+  9. under `b-open` no path holds a `Low` step, under `b-sealed` no `High`
+     step, and a 32 B parcel under `x-leaf` differs from two keyed children
+     under `x-node`; mutant: `g-node` in place of `x-node` above the floor.
   The tree has no published vector. Its expected roots come from a second
   SHAKE256 outside the tree, declared as data with that provenance, a lower
   rank than a published number; each single call is checked by `E206`'s
-  known answers.
+  known answers, and each keyed call by `E244`'s.
 - **Waits on:** `E206`, `blocked` on `records/author-calls.md:675`. Either
   answer serves the tree: every input but a leaf is at most 149 B, and under
   one-shot entries a leaf holds its whole parcel, which acceptance holds
   anyway where a target buffers it in RAM. `E207`'s revisit to enter the
-  three arms. `E208` for the gate. NEEDS-AUTHOR 5 and 6. The keyed half also
-  waits on `K19` and `K30`.
+  six arms. `E208` for the gate. NEEDS-AUTHOR 6. The keyed half also waits
+  on `E244` (`docs/elements/ledger.md:497`), on `E212`'s site table for the
+  band, on `E217` for the band index on a chunked keyed mark, and on
+  `enforcement/N53` and `N54` for the module privacy the step types stand on.
 - **Rows owed, none added here:**
   - **KR1, research.** Pin Bertoni, Daemen, Peeters and Van Assche,
     "Sufficient conditions for sound tree and sequential hashing modes",
@@ -382,5 +556,14 @@ parcels.
     conditions and its bound rendered into this tree's forms, with Shape B's
     labels as the carrier for each condition. No roster row holds it;
     `docs/translations/keccak-sponge.md:432` passes the reading on.
+  - **KR2, research.** Pin Tahoe-LAFS's convergence-secret document and its
+    two attacks, confirmation of a file and learning the remaining
+    information, the published statement of Q4's guess test; and query again
+    for a published tree keyed at a band of its levels.
+  - **Revisits the ruling owes elsewhere:** `E207` for the three `DuplexUse`
+    arms; `E244`'s tag-only label list (`docs/arcs/parts/crypto-primitives-K19.md:252`)
+    for `x-leaf`, `x-node` and `x-root b`; `E212`'s site table for the band
+    column; `E217` for `(DomMark i b)` on a chunked mark; `K29` for the step
+    types in its encoding and a `Low` step held to the asker's slice.
 - **Related:** [[arcs/crypto-primitives-arc]] rows `K5`, `K13`, `K19`, `K23`,
-  `K29`, `K30`, `K42`; [[translations/keccak-sponge]].
+  `K27`, `K29`, `K30`, `K42`, `K45`; elements `E212`, `E244`; [[translations/keccak-sponge]].
